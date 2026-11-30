@@ -1,0 +1,9 @@
+# Decompiled game code, research dumps and probe runs: never commit.
+.cache/
+[Bb]in/
+[Oo]bj/
+artifacts/
+# Local agent settings.
+.claude/CLAUDE.md
+.claude/settings.local.json
+.vs/

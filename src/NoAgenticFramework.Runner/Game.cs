@@ -1,0 +1,688 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
+using NoAgenticFramework.Shared;
+
+namespace NoAgenticFramework.Runner;
+
+/// <summary>
+/// Everything the runner does to the game and the PC outside the run folder: finding the install, preflight, the
+/// temporary mission, launching and stopping the game by PID, and the whole-key PlayerPrefs snapshot and restore.
+/// </summary>
+public static partial class Game
+{
+    public const string ProcessName = "NuclearOption";
+    const string SteamAppId = "2168680";
+    const string PrefsKey = @"Software\Shockfront\NuclearOption";
+
+    public static string LocalLow => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow", "Shockfront", "NuclearOption");
+
+    public static string MissionsDir => Path.Combine(LocalLow, "Missions");
+
+    /// <summary>--game-dir, then NUCLEAR_OPTION_DIR, then every Steam library in libraryfolders.vdf.</summary>
+    public static string FindGameDir(string? explicitDir)
+    {
+        string? given = explicitDir ?? Environment.GetEnvironmentVariable("NUCLEAR_OPTION_DIR");
+        if (given is not null)
+        {
+            return IsGame(given) ? Path.GetFullPath(given) : throw new HarnessException($"{given} is not a Nuclear Option install (no NuclearOption.exe)");
+        }
+
+        var steam = SteamDir();
+        var libraries = new List<string>();
+        if (steam is not null)
+        {
+            libraries.Add(steam);
+            string vdf = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
+            if (File.Exists(vdf))
+            {
+                libraries.AddRange(VdfPath().Matches(File.ReadAllText(vdf)).Select(m => m.Groups[1].Value.Replace(@"\\", @"\")));
+            }
+        }
+
+        return libraries.Select(l => Path.Combine(l, "steamapps", "common", "Nuclear Option")).FirstOrDefault(IsGame)
+            ?? throw new HarnessException("Nuclear Option not found in any Steam library; pass --game-dir or set NUCLEAR_OPTION_DIR");
+    }
+
+    static bool IsGame(string dir) => File.Exists(Path.Combine(dir, "NuclearOption.exe"));
+
+    static string? SteamDir() => (Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string)?.Replace('/', '\\');
+
+    [GeneratedRegex("\"path\"\\s+\"((?:\\\\.|[^\"\\\\])+)\"")]
+    private static partial Regex VdfPath();
+
+    /// <summary>Steam build id and the game's build hash, read from files: a content host can rewrite Application.version.</summary>
+    public static string Build(string gameDir)
+    {
+        string hash = File.Exists(Path.Combine(gameDir, "build-hash.txt")) ? File.ReadAllText(Path.Combine(gameDir, "build-hash.txt")).Trim() : "unknown";
+        string manifest = Path.Combine(gameDir, "..", "..", $"appmanifest_{SteamAppId}.acf");
+        var id = File.Exists(manifest) ? Regex.Match(File.ReadAllText(manifest), "\"buildid\"\\s+\"(\\d+)\"").Groups[1].Value : "";
+        return $"{(id.Length > 0 ? id : "unknown")} ({hash})";
+    }
+
+    public static bool AnyGameRunning() => RunningGamePids().Count > 0;
+
+    /// <summary>The PIDs of every NuclearOption process, whoever started it.</summary>
+    public static IReadOnlyList<int> RunningGamePids()
+    {
+        var running = Process.GetProcessesByName(ProcessName);
+        try
+        {
+            return running.Select(p => p.Id).ToList();
+        }
+        finally
+        {
+            Array.ForEach(running, p => p.Dispose());
+        }
+    }
+
+    /// <summary>
+    /// Refuses when a NuclearOption runs that this runner did not start (<paramref name="ours"/> are the PIDs it launched, a
+    /// group's earlier peers among them): the owner's own game, which a launch would share PlayerPrefs, the Missions folder and
+    /// the window with. Checked before every launch, since a game can start between preflight and a group client's launch.
+    /// <paramref name="running"/> stands in for the process list in tests.
+    /// </summary>
+    public static void RefuseOwnerGame(IReadOnlyCollection<int> ours, Func<IReadOnlyList<int>>? running = null)
+    {
+        var others = (running ?? RunningGamePids)().Where(pid => !ours.Contains(pid)).ToList();
+        if (others.Count > 0)
+        {
+            throw new HarnessException($"Nuclear Option is already running (pid {string.Join(", ", others)}) and this run did not start it: the owner's game or another run's; "
+                + "wait for it to end or close it, then run again. Nothing was launched.");
+        }
+    }
+
+    /// <summary>Every precondition a person would otherwise find out about mid-run, checked before anything is written.</summary>
+    public static void Preflight(string gameDir, bool live)
+    {
+        RefuseOwnerGame(Array.Empty<int>());
+
+        // A mod's Build.ps1 -Install waits for the game to exit, then copies into BepInEx/plugins (NO-Missile-Indicators/build/
+        // Build.ps1:31-34): in live it would copy under the run, and between the run's exit and its restore.
+        const string Shells = "Get-CimInstance Win32_Process -Filter \"Name='pwsh.exe' or Name='powershell.exe'\" | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }";
+        if (live && Tool("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(Shells))])
+            .Out.Split('\n').FirstOrDefault(IsInstallWaiter) is { } waiter)
+        {
+            throw new HarnessException($"a Build.ps1 -Install waiter is pending (PowerShell pid {waiter.Trim()}); live runs once it has copied and exited");
+        }
+
+        if (Process.GetProcessesByName("steam").Length == 0)
+        {
+            throw new HarnessException("Steam is not running; start it, the game needs it");
+        }
+
+        if (!File.Exists(Path.Combine(gameDir, "BepInEx", "core", "BepInEx.Preloader.dll")))
+        {
+            throw new HarnessException($"BepInEx 5 is not installed in {gameDir}");
+        }
+
+        // Every tier but live roots BepInEx in the run's profile, or turns it off for a bare peer, with Doorstop 4's command
+        // line (Program's Args). Doorstop 3, in BepInEx 5.4.21 and earlier, ignores those flags and boots the install's own
+        // BepInEx and mods. Its doorstop_config.ini names the key targetAssembly where Doorstop 4's names target_assembly.
+        string doorstopConfig = Path.Combine(gameDir, "doorstop_config.ini");
+        if (!live && !(File.Exists(doorstopConfig) && File.ReadAllText(doorstopConfig).Contains("target_assembly", StringComparison.Ordinal)))
+        {
+            throw new HarnessException($"BepInEx 5.4.22 or later (Doorstop 4) is needed; {gameDir} runs an older Doorstop, which would ignore the run's profile and boot the install's own BepInEx");
+        }
+
+        try
+        {
+            Directory.CreateDirectory(MissionsDir);
+            string probe = Path.Combine(MissionsDir, $".no-agentic-preflight-{Guid.NewGuid():N}");
+            new FileStream(probe, FileMode.CreateNew, FileAccess.Write).Dispose();
+            File.Delete(probe);
+            using var key = Registry.CurrentUser.OpenSubKey(PrefsKey, writable: true)
+                ?? throw new HarnessException($"HKCU\\{PrefsKey} does not exist; start the game once by hand");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            throw new HarnessException("the Missions folder or the PlayerPrefs key is not writable: " + e.Message);
+        }
+    }
+
+    /// <summary>A PowerShell command line that runs a mod's Build.ps1 with -Install, in any case.</summary>
+    public static bool IsInstallWaiter(string commandLine) =>
+        commandLine.Contains("Build.ps1", StringComparison.OrdinalIgnoreCase) && commandLine.Contains("-Install", StringComparison.OrdinalIgnoreCase);
+
+    public static string MissionFolder(string missionName) => Path.Combine(MissionsDir, "_agentic " + missionName);
+
+    /// <summary>Copies the mission in as <c>Missions/_agentic &lt;name&gt;/</c>, the user-mission route <c>-mission</c> loads.</summary>
+    public static void InstallMission(string missionFile, string missionName, string? aircraft = null, int? livery = null)
+    {
+        string folder = MissionFolder(missionName);
+        if (Directory.Exists(folder))
+        {
+            throw new HarnessException($"{folder} already exists and no session owns it; remove it by hand");
+        }
+
+        string name = Path.GetFileName(folder);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, name + ".json"), SavedMission.WithAircraft(File.ReadAllText(missionFile), aircraft, livery));
+        File.WriteAllText(Path.Combine(folder, "meta.json"), JsonSerializer.Serialize(new { FileName = name }));
+    }
+
+    /// <summary>
+    /// <c>--save-mission</c>: writes <paramref name="json"/> as <c>Missions/&lt;title&gt;/</c> in <see cref="InstallMission"/>'s
+    /// layout, so the game lists it under that name, for the player to keep: the one write outside a run folder the framework
+    /// never removes. Refuses a title <see cref="SavedMission.TitleError"/> names, and a folder or file already there, so it
+    /// never writes over a mission.
+    /// </summary>
+    public static string SaveMission(string json, string title)
+    {
+        if (SavedMission.TitleError(title) is { } refused)
+        {
+            throw new ArgumentException(refused);
+        }
+
+        string folder = Path.Combine(MissionsDir, title);
+        if (Directory.Exists(folder) || File.Exists(folder))
+        {
+            throw new ArgumentException($"--save-mission \"{title}\": {folder} already exists, and the framework never writes over a mission; pick another title");
+        }
+
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, title + ".json"), json);
+        File.WriteAllText(Path.Combine(folder, "meta.json"), JsonSerializer.Serialize(new { FileName = title }));
+        return folder;
+    }
+
+    public static IReadOnlyList<string> MissionNames() =>
+        Directory.Exists(MissionsDir) ? Directory.GetDirectories(MissionsDir).Select(Path.GetFileName).Order().ToList()! : new List<string>();
+
+    /// <summary>Every value of the PlayerPrefs key as kind and text, for the restore check.</summary>
+    public static SortedDictionary<string, string> ReadPrefs()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(PrefsKey);
+        var values = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var name in key?.GetValueNames() ?? Array.Empty<string>())
+        {
+            object? v = key!.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            string text = v switch
+            {
+                byte[] b => Convert.ToBase64String(b),
+                string[] s => string.Join("\n", s),
+                _ => Convert.ToString(v, CultureInfo.InvariantCulture) ?? "",
+            };
+            values[name] = key.GetValueKind(name) + ":" + text;
+        }
+
+        return values;
+    }
+
+    public static void ExportPrefs(string regFile) => ExportKey(PrefsKey, regFile);
+
+    /// <summary>
+    /// Writes an HKCU key as a .reg file from each value's raw type and bytes. reg export stops without an error at the first
+    /// value name past 255 characters, and Rewired's controller maps run past 270, so its PlayerPrefs snapshot left out every
+    /// value after the first one, the window size among them. reg import takes those names and Unity's 8-byte REG_DWORDs.
+    /// </summary>
+    internal static void ExportKey(string subKey, string regFile)
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(subKey) ?? throw new HarnessException($"HKCU\\{subKey} does not exist; start the game once by hand");
+        var reg = new StringBuilder($"Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\{subKey}]\r\n");
+        foreach (var name in key.GetValueNames())
+        {
+            uint size = 0;
+            int err = RegQueryValueEx(key.Handle, name, IntPtr.Zero, out uint type, null, ref size);
+            var data = new byte[size];
+            if (err != 0 || (err = RegQueryValueEx(key.Handle, name, IntPtr.Zero, out type, data, ref size)) != 0)
+            {
+                throw new HarnessException($"reading {name} under HKCU\\{subKey} failed: Win32 error {err}");
+            }
+
+            reg.Append(name.Length == 0 ? "@" : "\"" + name.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"").Append(type == 3 ? "=hex:" : $"=hex({type:x}):");
+            for (int i = 0; i < size; i++)
+            {
+                reg.Append(i == 0 ? "" : i % 25 == 0 ? ",\\\r\n  " : ",").Append(data[i].ToString("x2"));
+            }
+
+            reg.Append("\r\n");
+        }
+
+        File.WriteAllText(regFile, reg.Append("\r\n").ToString(), Encoding.Unicode);
+    }
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "RegQueryValueExW")]
+    static extern int RegQueryValueEx(SafeRegistryHandle key, string name, IntPtr reserved, out uint type, byte[]? data, ref uint size);
+
+    /// <summary>
+    /// Puts back what a run changed outside its folder, for the run itself and for the next call's recovery alike. PlayerPrefs,
+    /// when <paramref name="prefs"/> and the run folder holds its snapshot: delete the values the run added, then import the
+    /// whole-key export. Unity keeps 29 float prefs as 8-byte REG_DWORDs, which a value-by-value write can't put back. Then
+    /// the mission folder. Returns one line per thing restored.
+    /// </summary>
+    public static List<string> RestoreRun(string runDir, string? missionFolder, bool prefs = true)
+    {
+        var restored = new List<string>();
+        string regFile = Path.Combine(runDir, Runs.PrefsReg), namesFile = Path.Combine(runDir, Runs.PrefsJson);
+        if (prefs && File.Exists(regFile) && File.Exists(namesFile))
+        {
+            var namesBefore = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(namesFile))!;
+            using (var key = Registry.CurrentUser.OpenSubKey(PrefsKey, writable: true))
+            {
+                foreach (var name in key?.GetValueNames().Where(n => !namesBefore.ContainsKey(n)) ?? Enumerable.Empty<string>())
+                {
+                    key!.DeleteValue(name);
+                }
+            }
+
+            Reg("import", regFile);
+            restored.Add("restored PlayerPrefs from " + regFile);
+        }
+
+        if (missionFolder is not null && Directory.Exists(missionFolder))
+        {
+            Directory.Delete(missionFolder, recursive: true);
+            restored.Add("removed " + missionFolder);
+        }
+
+        return restored;
+    }
+
+    static void Reg(params string[] args)
+    {
+        if (Tool("reg.exe", args) is (not 0, _, var err))
+        {
+            throw new HarnessException($"reg {args[0]} failed: {err.Trim()}");
+        }
+    }
+
+    /// <summary>
+    /// Runs a command-line tool to its end: exit code, stdout and stderr. Both pipes are drained, so neither can fill and stall
+    /// it. Stdout is read as UTF-8, as git writes it, not in the console's code page, so a non-ASCII repo root reads intact on
+    /// the repo line.
+    /// </summary>
+    internal static (int Exit, string Out, string Err) Tool(string exe, IEnumerable<string> args)
+    {
+        var psi = new ProcessStartInfo(exe)
+        {
+            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, StandardOutputEncoding = System.Text.Encoding.UTF8,
+        };
+        foreach (var a in args)
+        {
+            psi.ArgumentList.Add(a);
+        }
+
+        using var p = Process.Start(psi)!;
+        var err = p.StandardError.ReadToEndAsync();
+        string output = p.StandardOutput.ReadToEnd();
+        p.WaitForExit();
+        return (p.ExitCode, output, err.Result);
+    }
+
+    /// <summary>
+    /// Starts the game; it takes the foreground about 3 s later whatever the launch flags, which <see cref="Minimize"/> or
+    /// <see cref="HandBackFocus"/> undoes. ShellExecute, so the game inherits none of the runner's handles. Refuses first
+    /// when a game this run did not start (<paramref name="ours"/> lists the PIDs it did) is running, see <see cref="RefuseOwnerGame"/>.
+    /// With <paramref name="steam"/> (<c>--steam</c>), Steam starts it instead, as its Play button does, so Steam's overlay
+    /// starts with it and the player's Steam launch options apply: the process started here is Steam's, which hands the
+    /// arguments to the running client and exits, and the game's own PID is the NuclearOption process that appears next.
+    /// </summary>
+    public static Process Launch(string gameDir, string arguments, IReadOnlyCollection<int> ours, bool steam = false)
+    {
+        RefuseOwnerGame(ours);
+        if (!steam)
+        {
+            return Process.Start(new ProcessStartInfo(Path.Combine(gameDir, "NuclearOption.exe"), arguments) { UseShellExecute = true, WorkingDirectory = gameDir })!;
+        }
+
+        var before = RunningGamePids();
+        string steamExe = Path.Combine(SteamDir() ?? throw new HarnessException(@"--steam: Steam's folder is not in HKCU\Software\Valve\Steam (SteamPath); run without --steam"), "steam.exe");
+        using (Process.Start(new ProcessStartInfo(steamExe, SteamArguments(arguments)) { UseShellExecute = true }))
+        {
+        }
+
+        var game = Process.GetProcessById(NewGamePid(before, RunningGamePids, Thread.Sleep));
+
+        // A Process opened by PID holds no handle, and without one ExitCode throws once the game has exited.
+        _ = game.SafeHandle;
+        return game;
+    }
+
+    /// <summary>steam.exe's command line for <c>--steam</c>: the game's arguments as they stand, after Steam's own launch flag.</summary>
+    internal static string SteamArguments(string gameArguments) => $"-applaunch {SteamAppId} {gameArguments}";
+
+    /// <summary>How long Steam may take from <c>-applaunch</c> to the game's process; it took about 2 s with Steam already running.</summary>
+    internal const int SteamStartWaitS = 60;
+
+    const int SteamPollMs = 250;
+
+    /// <summary>
+    /// The PID of the first NuclearOption process <paramref name="running"/> lists that <paramref name="before"/>, the list
+    /// taken before Steam was asked, did not, polled until <see cref="SteamStartWaitS"/> runs out; then a <c>harness:</c> error.
+    /// </summary>
+    internal static int NewGamePid(IReadOnlyCollection<int> before, Func<IReadOnlyList<int>> running, Action<int> sleep)
+    {
+        for (int waitedMs = 0; ; waitedMs += SteamPollMs)
+        {
+            if (running().FirstOrDefault(pid => !before.Contains(pid)) is var pid and not 0)
+            {
+                return pid;
+            }
+
+            if (waitedMs >= SteamStartWaitS * 1000)
+            {
+                throw new HarnessException($"--steam: no new NuclearOption process appeared within {SteamStartWaitS} s of steam.exe -applaunch {SteamAppId}. "
+                    + "A Steam window may be waiting for a person (an update, a cloud sync conflict), or Steam already counts the game as running; "
+                    + "look at Steam, or run without --steam");
+            }
+
+            sleep(SteamPollMs);
+        }
+    }
+
+    /// <summary>
+    /// The game arguments the runner sets itself (Program's Args and <see cref="GroupRun.NetArgs"/>), which a <c>--game-arg</c>
+    /// may not repeat: the game applies every occurrence in order (CommandParser.Parse), so a later one would replace the
+    /// mission, the network mode, the window, the frame cap or the log the run reads. Then the game's other ways online
+    /// (<c>-joinLobby</c>, <c>-address</c>, <c>-DedicatedServer</c>, <c>-SteamServerInit</c>), which the offline guarantee
+    /// keeps out. The framework's own flags all start with <c>-agentic</c> and Doorstop's with <c>--doorstop-</c>, so those go by prefix.
+    /// </summary>
+    internal static readonly string[] RunnerArgs =
+    [
+        "-ServerRemoteCommands", "-autoHost", "-autoConnect", "-mission", "-state", "-socket", "-port", "-closeafter", "-screen-fullscreen", "-limitframerate",
+        "-batchmode", "-nographics", "-popupwindow", "-screen-width", "-screen-height", "-logFile",
+        "-joinLobby", "-address", "-DedicatedServer", "-SteamServerInit",
+    ];
+
+    static readonly string[] RunnerArgPrefixes = [Protocol.LaunchFlag, "--doorstop-"];
+
+    /// <summary>
+    /// For a <c>--join @&lt;file&gt;</c> run: deletes the <c>.menu</c> marker and, with <paramref name="target"/>, the file itself, so
+    /// neither an earlier run's address nor its marker is taken as this run's. Called before launch with both and after the
+    /// run with the marker alone, the address being the host side's to write. These are the join contract's files, named
+    /// for that by whoever runs the pair; nothing else is deleted: a blank or directory path, or an existing file that is not
+    /// a regular file of at most <see cref="JoinRules.MaxAddressFileBytes"/> bytes holding nothing or a target, or a marker that is
+    /// not a small file holding one timestamp, is refused before anything is deleted (before launch as a harness error naming
+    /// the file to fix or remove by hand, after the run by deleting nothing).
+    /// </summary>
+    internal static void ClearJoinFiles(string? join, bool target)
+    {
+        if (join is null || !join.StartsWith(JoinRules.FilePrefix, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        string file = join[JoinRules.FilePrefix.Length..];
+        if ((JoinFileProblem(file) ?? MenuProblem(file + JoinRules.MenuSuffix)) is { } problem)
+        {
+            if (target)
+            {
+                throw new HarnessException($"--join {join}: {problem}; nothing was deleted, so fix or remove it by hand (or give another path)");
+            }
+
+            return;
+        }
+
+        if (target)
+        {
+            if (!Directory.Exists(Path.GetDirectoryName(file)))
+            {
+                throw new HarnessException($"--join {join}: the folder for the address file does not exist, so the game could never write its .menu marker there");
+            }
+
+            File.Delete(file + JoinRules.MenuSuffix);
+            File.Delete(file);
+            return;
+        }
+
+        try
+        {
+            File.Delete(file + JoinRules.MenuSuffix);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The run has ended either way; the next run's start deletes it again.
+        }
+    }
+
+    /// <summary>Why <paramref name="file"/> can't be a join address file the runner may delete, or null.</summary>
+    static string? JoinFileProblem(string file)
+    {
+        if (string.IsNullOrWhiteSpace(file) || file.EndsWith(Path.DirectorySeparatorChar) || file.EndsWith(Path.AltDirectorySeparatorChar) || Directory.Exists(file))
+        {
+            return "the address file's path is blank or a folder";
+        }
+
+        var info = new FileInfo(file);
+        if (!info.Exists)
+        {
+            return null;
+        }
+
+        try
+        {
+            return info.Attributes.HasFlag(FileAttributes.ReparsePoint) || info.Length > JoinRules.MaxAddressFileBytes || !JoinRules.IsAddressFileBody(File.ReadAllBytes(file))
+                ? $"{file} exists and is not an address file (a regular file of at most {JoinRules.MaxAddressFileBytes} bytes holding nothing or a join target)"
+                : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"{file} exists and can't be read to check it is an address file ({e.GetType().Name})";
+        }
+    }
+
+    /// <summary>The longest <c>.menu</c> marker the runner deletes: the plugin writes one UTC timestamp in round-trip form.</summary>
+    const int MaxMenuMarkerBytes = 64;
+
+    /// <summary>Why <paramref name="marker"/> can't be a <c>.menu</c> marker the plugin wrote, which the runner may delete, or null.</summary>
+    static string? MenuProblem(string marker)
+    {
+        if (Directory.Exists(marker))
+        {
+            return $"{marker} is a folder, not the game's .menu marker";
+        }
+
+        var info = new FileInfo(marker);
+        if (!info.Exists)
+        {
+            return null;
+        }
+
+        try
+        {
+            return info.Attributes.HasFlag(FileAttributes.ReparsePoint) || info.Length > MaxMenuMarkerBytes
+                || !DateTime.TryParse(File.ReadAllText(marker).Trim(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _)
+                ? $"{marker} exists and is not the game's .menu marker (a small file holding one timestamp)"
+                : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"{marker} exists and can't be read to check it is the game's .menu marker ({e.GetType().Name})";
+        }
+    }
+
+    /// <summary>
+    /// How a session outside a group goes online: offline single player by default; <c>--steam-mp</c> hosts the mission as a
+    /// Steam game (no lobby is listed, so players join by the host's SteamID with the game's own -autoConnect &lt;SteamID64&gt;);
+    /// <c>--join</c> loads no mission and hosts nothing, since the host sends its own once the plugin has joined it (RemoteJoin).
+    /// </summary>
+    internal static string SessionNetArgs(bool steamMp, string? join, string missionArg) =>
+        join is not null ? $"{Protocol.SteamMpFlag} {Protocol.JoinFlag} \"{join}\""
+        : steamMp ? $"{Protocol.SteamMpFlag} -autoHost -mission \"{missionArg}\" -socket Steam"
+        : $"-autoHost -mission \"{missionArg}\" -state SinglePlayer -socket Offline";
+
+    /// <summary>The <c>--join</c> target as run.json's saved launch arguments and <c>status</c> show it: its kind only, never the host's address or SteamID64 or the address file's path.</summary>
+    internal static string? RecordedJoin(string? join) => join is null ? null : $"<{JoinRules.RecordKind(join)}>";
+
+    /// <summary>Why a <c>--game-arg</c> is refused, or null: one the runner sets (<see cref="RunnerArgs"/>, in any case), or one holding a double quote, which would split the command line.</summary>
+    internal static string? GameArgError(string arg) =>
+        arg.Contains('"') ? $"--game-arg {arg}: a game argument may not hold a double quote"
+        : RunnerArgs.Contains(arg, StringComparer.OrdinalIgnoreCase) || RunnerArgPrefixes.Any(p => arg.StartsWith(p, StringComparison.OrdinalIgnoreCase))
+            ? $"--game-arg {arg}: the runner owns this argument (it sets or keeps out {string.Join(" ", RunnerArgs)}, every -agentic flag and every --doorstop- flag); drop it"
+        : null;
+
+    /// <summary>A <c>--game-arg</c> as the command line carries it: quoted when it holds a space.</summary>
+    internal static string QuoteGameArg(string arg) => arg.Any(char.IsWhiteSpace) ? $"\"{arg}\"" : arg;
+
+    /// <summary>The process holding the foreground window, or 0 when none does.</summary>
+    public static int ForegroundPid()
+    {
+        GetWindowThreadProcessId(GetForegroundWindow(), out uint pid);
+        return (int)pid;
+    }
+
+    /// <summary>
+    /// Minimizes the game's window: null when it has no window yet or is already minimized, else whether the request went
+    /// through. SW_MINIMIZE activates the next window in Z order, so the game loses focus even when no window was in front
+    /// before launch, and minimized runs keep 1.00x sim and valid captures (spike C).
+    /// </summary>
+    public static bool? Minimize(Process game)
+    {
+        var window = MainWindow(game);
+        return window == IntPtr.Zero || IsIconic(window) ? null : ShowWindowAsync(window, SwMinimize);
+    }
+
+    public static bool IsMinimized(Process game) => IsIconic(MainWindow(game));
+
+    /// <summary>
+    /// With <c>--show</c>: gives focus back to the window that had it before launch: null when the game has no window yet or
+    /// no window was in front, else whether that worked. The foreground lock refuses SetForegroundWindow from a background
+    /// process while the user is active, so the call runs attached to the game window's input thread, which also takes the
+    /// activation away from a game window Windows activated inside its own thread without the foreground.
+    /// </summary>
+    public static bool? HandBackFocus(Process game, IntPtr previous)
+    {
+        var window = MainWindow(game);
+        return window == IntPtr.Zero || previous == IntPtr.Zero ? null : SetForeground(previous, window);
+    }
+
+    /// <summary>
+    /// With <c>launch --computer-use</c>: restores the game's window and brings it to the front for Codex to drive: null when it
+    /// has no window yet, else whether that worked. Attached to the input thread of the window in front, for the foreground
+    /// lock's sake, as <see cref="HandBackFocus"/> attaches to the game's.
+    /// </summary>
+    public static bool? BringToFront(Process game)
+    {
+        var window = MainWindow(game);
+        if (window == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        if (IsIconic(window))
+        {
+            ShowWindowAsync(window, SwRestore);
+        }
+
+        return SetForeground(window, GetForegroundWindow());
+    }
+
+    /// <summary>SetForegroundWindow on <paramref name="window"/>, run attached to the input thread of <paramref name="holder"/>, the window that holds the activation.</summary>
+    static bool SetForeground(IntPtr window, IntPtr holder)
+    {
+        uint thread = GetWindowThreadProcessId(holder, out _), self = GetCurrentThreadId();
+        bool attached = AttachThreadInput(self, thread, true);
+        bool ok = SetForegroundWindow(window);
+        if (attached)
+        {
+            AttachThreadInput(self, thread, false);
+        }
+
+        return ok;
+    }
+
+    internal static IntPtr MainWindow(Process game)
+    {
+        game.Refresh();
+        return game.MainWindowHandle;
+    }
+
+    /// <summary>
+    /// Keeps Windows from sleeping while this thread runs a run or a launch's boot (the display may still turn off); off
+    /// clears the request, which Windows also drops when the runner exits. The game holds its own request for a launch
+    /// session, which outlives the runner.
+    /// </summary>
+    public static void KeepAwake(bool on) => SetThreadExecutionState(on ? EsContinuous | EsSystemRequired : EsContinuous);
+
+    /// <summary>
+    /// Whether the Windows session the runner belongs to is locked (WTSSessionInfoEx). Runs go on while it is, and a
+    /// screenshot taken then may be blank. Null when Windows can't say.
+    /// </summary>
+    public static bool? SessionLocked()
+    {
+        if (!WTSQuerySessionInformation(IntPtr.Zero, WtsCurrentSession, WtsSessionInfoEx, out var info, out _))
+        {
+            return null;
+        }
+
+        try
+        {
+            // WTSINFOEXW: Level, then the level-1 data, 8-byte aligned for the LARGE_INTEGER times it ends with: SessionId at 8,
+            // SessionState at 12, SessionFlags at 16. The session id read back proves the layout before the flags are trusted.
+            using var self = Process.GetCurrentProcess();
+            return Marshal.ReadInt32(info, 0) == 1 && Marshal.ReadInt32(info, 8) == self.SessionId ? Marshal.ReadInt32(info, 16) == WtsSessionStateLock : null;
+        }
+        finally
+        {
+            WTSFreeMemory(info);
+        }
+    }
+
+    const uint EsContinuous = 0x80000000, EsSystemRequired = 0x00000001;
+    const int WtsCurrentSession = -1, WtsSessionInfoEx = 25, WtsSessionStateLock = 0;
+
+    [DllImport("kernel32.dll")]
+    static extern uint SetThreadExecutionState(uint flags);
+
+    [DllImport("wtsapi32.dll", EntryPoint = "WTSQuerySessionInformationW")]
+    static extern bool WTSQuerySessionInformation(IntPtr server, int sessionId, int infoClass, out IntPtr buffer, out int bytes);
+
+    [DllImport("wtsapi32.dll")]
+    static extern void WTSFreeMemory(IntPtr memory);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+
+    [DllImport("user32.dll")]
+    static extern bool SetForegroundWindow(IntPtr h);
+
+    [DllImport("user32.dll")]
+    static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
+
+    const int SwMinimize = 6, SwRestore = 9;
+
+    // Async: a synchronous ShowWindow on another process's window waits for its thread, which a hung game never frees.
+    [DllImport("user32.dll")]
+    static extern bool ShowWindowAsync(IntPtr h, int command);
+
+    [DllImport("user32.dll")]
+    static extern bool IsIconic(IntPtr h);
+
+    [DllImport("kernel32.dll")]
+    static extern uint GetCurrentThreadId();
+}
+
+/// <summary>File names inside a run folder, and how its JSON files are written.</summary>
+public static class Runs
+{
+    public const string Story = "story.md";
+    public const string Verdict = "verdict.json";
+    public const string Record = "run.json";
+    public const string PlayerLog = "player.log";
+    public const string LogOutput = "LogOutput.log";
+    public const string PrefsReg = "prefs.reg";
+    public const string PrefsJson = "prefs.json";
+
+    /// <summary>The one-line JSON launch and call print, readable as it stands.</summary>
+    internal static readonly JsonSerializerOptions OneLine = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>run.json, verdict.json and the PlayerPrefs snapshot: indented, snake_case names, enums as snake_case words.</summary>
+    public static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
+    };
+}

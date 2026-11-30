@@ -1,0 +1,271 @@
+using NoAgenticFramework.Shared;
+using static NoAgenticFramework.Tests.Program;
+
+namespace NoAgenticFramework.Tests;
+
+/// <summary>Decision 4's fail-closed verdict rules and the built-in log check against a recorded LogOutput.log.</summary>
+internal static class VerdictTests
+{
+    public static readonly (string Name, Action Test)[] All =
+    {
+        ("every step passing with a check is PASS, exit 0", AllPassIsPass),
+        ("an outside touch outranks a failed check", OutsideTouchOutranksFail),
+        ("a failed check outranks a later harness stop", FailOutranksInconclusive),
+        ("a failed check still decides a run whose restore did not complete, and the restore is told as the first note", FailWithIncompleteRestore),
+        ("a run that never evaluated a check is not a PASS", NoCheckIsInconclusive),
+        ("a run that stopped early is not a PASS", EarlyStopIsInconclusive),
+        ("the game's own errors don't fail the plugin under test", GameNoiseIsClean),
+        ("an error from the plugin's log source fails it", SourceErrorFails),
+        ("a Unity exception with a frame in the plugin fails it: a global type, a sibling namespace, or a .NET-style frame", FramesOutsideThePluginNamespace),
+        ("an error the framework logs makes the run inconclusive", FrameworkErrorIsHarness),
+        ("a framework error outranks a failed check", FrameworkErrorOutranksFail),
+        ("other mods' errors are noise, collapsed with counts, never judged", OtherModErrorsAreNoise),
+        ("the scenario's own pause is not an outside touch; the game's is", AgenticPauseIsNotOutside),
+        ("a restart's own time-scale writes are not outside touches, and a key or mouse press never is one", RestartAndHumanInput),
+        ("a measurement whose steps all held is MEASURED, exit 0, its reason listing what each record read", MeasuredRun),
+        ("in a measurement a failed check is FAIL, a failed require or wait INCONCLUSIVE, and no record or an early stop never MEASURED", MeasuredFailsClosed),
+        ("a player loss before a step that did not pass is told as before it began or during its window, and a restart in between clears it", PlayerLoss),
+        ("the owner's takeover ends the run INCONCLUSIVE owner:, naming its mission time and key or button, never harness:", OwnerTakeover),
+        ("a takeover taints the run: it outranks a failed check before it, a failed log check after it and an outside touch", TakeoverTaints),
+    };
+
+    static void OwnerTakeover()
+    {
+        var taken = new StepResult(StepKinds.Gate, "owner", Outcome.Inconclusive, 50.1, Verdict.OwnerTookOver(50.1, EventNames.TakeoverKey, 42.5));
+        var verdict = Verdict.Decide(new[] { new StepResult(StepKinds.Wait, "level", Outcome.Pass, 20, "ok"), taken }, 3, Array.Empty<string>());
+        ExpectText($"{verdict.Outcome} {verdict.Reason}", "Inconclusive owner: taken over by the player at mission time 42.5 s (t=50.1) with F7, so the steps from there"
+            + " did not run and the run can't PASS or FAIL; story.md tells what the player did; run the scenario again for a verdict");
+        ExpectText(Verdict.OwnerTookOver(42.5, "Hold here", null), "owner: taken over by the player at t=42.5 with Hold here on the F8 panel, so the steps from there"
+            + " did not run and the run can't PASS or FAIL; story.md tells what the player did; run the scenario again for a verdict");
+    }
+
+    static void TakeoverTaints()
+    {
+        var taken = new StepResult(StepKinds.Gate, "owner", Outcome.Inconclusive, 50.1, Verdict.OwnerTookOver(50.1, EventNames.TakeoverKey, 42.5));
+        var failed = new StepResult(StepKinds.Check, "climbed", Outcome.Fail, 30, "own.alt_msl_m 900 (> 1000)");
+        var noisy = new StepResult(StepKinds.Builtin, "mod errors", Outcome.Fail, null, "1 error line");
+        foreach (var (results, touches) in new[] { (new[] { failed, taken }, Array.Empty<string>()), (new[] { taken, noisy }, Array.Empty<string>()), (new[] { taken }, new[] { "time_scale by game" }) })
+        {
+            var verdict = Verdict.Decide(results, 3, touches);
+            Expect(verdict.Outcome == Outcome.Inconclusive && verdict.Reason == taken.Detail, $"{verdict.Outcome} {verdict.Reason}");
+        }
+
+        Expect(Verdict.Decide(new[] { failed }, 1, Array.Empty<string>()).Outcome == Outcome.Fail, "without a takeover the failure decides");
+    }
+
+    static readonly StepResult[] Measured =
+    {
+        Step(StepKinds.Gate, Outcome.Pass), Step(CommandNames.Fly, Outcome.Pass), Step(StepKinds.Wait, Outcome.Pass),
+        new(StepKinds.Record, "damage taken", Outcome.Measured, 41.2, "damage.hp_frac 0.38 (the latest of 2 damage events since \"shot\", at t=41.2)"),
+        new(StepKinds.Record, "survived", Outcome.Measured, 44.1, "own.alive true"), Step(StepKinds.Builtin, Outcome.Pass),
+    };
+
+    static void MeasuredRun()
+    {
+        var v = Verdict.Decide(Measured, 4, Array.Empty<string>(), measure: true);
+        Expect(v.Outcome == Outcome.Measured && v.ExitCode == 0, $"expected MEASURED 0, got {v}");
+        ExpectText(Verdict.Word(v.Outcome), "MEASURED");
+        ExpectText(v.Reason, "2 records: damage taken: damage.hp_frac 0.38 (the latest of 2 damage events since \"shot\", at t=41.2); survived: own.alive true");
+        var passing = Measured.Append(Step(StepKinds.Check, Outcome.Pass)).ToList();
+        Expect(Verdict.Decide(passing, 5, Array.Empty<string>(), measure: true).Outcome == Outcome.Measured, "a check that holds leaves a measurement MEASURED");
+        Expect(Verdict.Decide(passing, 5, Array.Empty<string>()).Outcome == Outcome.Pass, "records in a scenario that isn't a measurement leave it PASS");
+    }
+
+    static void MeasuredFailsClosed()
+    {
+        Outcome Decide(StepResult extra, int steps = 5) => Verdict.Decide(Measured.Append(extra).ToList(), steps, Array.Empty<string>(), measure: true).Outcome;
+        Expect(Decide(Step(StepKinds.Check, Outcome.Fail)) == Outcome.Fail, "a failed check is FAIL, records or not");
+        Expect(Decide(Step(StepKinds.Require, Outcome.Inconclusive, "setup: require not met")) == Outcome.Inconclusive, "a require not met is INCONCLUSIVE setup");
+        Expect(Decide(Step(StepKinds.Wait, Outcome.Inconclusive, "harness: the game exited")) == Outcome.Inconclusive, "a wait cut short is INCONCLUSIVE harness");
+        Expect(Verdict.Decide(Measured, 6, Array.Empty<string>(), measure: true).Outcome == Outcome.Inconclusive, "a run that stopped early is never MEASURED");
+        Expect(Verdict.Decide(Measured, 4, new[] { "the game changed the time scale from 1 to 0 at t=5 (a pause menu?)" }, measure: true).Outcome == Outcome.Inconclusive, "an outside touch outranks the records");
+        var v = Verdict.Decide(Measured.Where(r => r.Kind != StepKinds.Record).ToList(), 2, Array.Empty<string>(), measure: true);
+        Expect(v.Outcome == Outcome.Inconclusive, $"expected INCONCLUSIVE, got {v}");
+        ExpectText(v.Reason, "setup: no record step was evaluated");
+    }
+
+    static readonly string[] Indicators = { "NoMissileIndicators." };
+
+    static StepResult Step(string kind, Outcome o, string detail = "ok") => new(kind, kind + " step", o, 1, detail);
+
+    static readonly StepResult[] Passing =
+    {
+        Step(StepKinds.Gate, Outcome.Pass), Step(CommandNames.Fly, Outcome.Pass), Step(StepKinds.Wait, Outcome.Pass),
+        Step(StepKinds.Check, Outcome.Pass), Step(StepKinds.Builtin, Outcome.Pass),
+    };
+
+    static void AllPassIsPass()
+    {
+        var v = Verdict.Decide(Passing, 3, Array.Empty<string>());
+        Expect(v.Outcome == Outcome.Pass && v.ExitCode == 0, $"expected PASS 0, got {v}");
+    }
+
+    static void OutsideTouchOutranksFail()
+    {
+        var results = Passing.Append(Step(StepKinds.Check, Outcome.Fail)).ToList();
+        var v = Verdict.Decide(results, 4, new[] { "the game changed the time scale from 1 to 0 at t=9" });
+        Expect(v.Outcome == Outcome.Inconclusive && v.ExitCode == 2, $"expected INCONCLUSIVE, got {v}");
+        ExpectContains(v.Reason, "harness: the game changed the time scale");
+    }
+
+    static void FailOutranksInconclusive()
+    {
+        var results = new[]
+        {
+            Step(CommandNames.Fly, Outcome.Pass), Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850 (3,000 +/- 100)"),
+            Step(StepKinds.Wait, Outcome.Inconclusive, "harness: the game exited"),
+        };
+        var v = Verdict.Decide(results, 4, Array.Empty<string>());
+        Expect(v.Outcome == Outcome.Fail && v.ExitCode == 1, $"expected FAIL, got {v}");
+        ExpectContains(v.Reason, "own.alt_msl_m 2,850");
+    }
+
+    static void FailWithIncompleteRestore()
+    {
+        var restore = new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null,
+            "harness: restore incomplete, the next no-agentic call retries it: 1 PlayerPrefs values differ (Volume), Missions match");
+        var results = new[] { Step(CommandNames.Fly, Outcome.Pass), Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850 (3,000 +/- 100)"), restore };
+        var v = Verdict.Decide(results, 2, Array.Empty<string>());
+        Expect(v.Outcome == Outcome.Fail && v.ExitCode == 1, $"expected FAIL, got {v}");
+        ExpectText(Verdict.RestoreProblem(results, v) ?? "", restore.Detail);
+        var passed = new[] { Step(CommandNames.Fly, Outcome.Pass), Step(StepKinds.Check, Outcome.Pass), restore };
+        var told = Verdict.Decide(passed, 2, Array.Empty<string>());
+        Expect(told.Reason == restore.Detail && Verdict.RestoreProblem(passed, told) is null, "a restore that is the verdict's reason is not told twice");
+    }
+
+    static void NoCheckIsInconclusive()
+    {
+        var v = Verdict.Decide(new[] { Step(CommandNames.Fly, Outcome.Pass), Step(StepKinds.Wait, Outcome.Pass) }, 2, Array.Empty<string>());
+        Expect(v.Outcome == Outcome.Inconclusive, $"expected INCONCLUSIVE, got {v}");
+        ExpectText(v.Reason, "setup: no check step was evaluated");
+    }
+
+    static void EarlyStopIsInconclusive()
+    {
+        var v = Verdict.Decide(Passing, 5, Array.Empty<string>());
+        Expect(v.Outcome == Outcome.Inconclusive, $"expected INCONCLUSIVE, got {v}");
+        ExpectText(v.Reason, "harness: only 3 of 5 steps ran");
+    }
+
+    static List<(string Level, string Source, string Text)> Log(string extra = "") =>
+        Verdict.ParseBepInExLog(File.ReadAllText(Fixture("clean.LogOutput.log")) + extra);
+
+    static void GameNoiseIsClean()
+    {
+        var r = Verdict.LogCheck(Log(), "NO Missile Indicators", Indicators);
+        Expect(r.Outcome == Outcome.Pass, $"expected PASS, got {r}");
+        Expect(Verdict.FrameworkErrors(Log()) is null, "the framework logged no error");
+    }
+
+    static void SourceErrorFails()
+    {
+        var r = Verdict.LogCheck(Log("[Error  :NO Missile Indicators] Disabled after an error; the game is unaffected. System.InvalidOperationException: boom\n"),
+            "NO Missile Indicators", Indicators);
+        Expect(r.Outcome == Outcome.Fail, $"expected FAIL, got {r}");
+        ExpectContains(r.Detail, "Disabled after an error");
+    }
+
+    /// <summary>The prefixes the plugin reports for a mod with its plugin class in MyMod.Core, a HUD in MyMod.Hud and a global type.</summary>
+    static void FramesOutsideThePluginNamespace()
+    {
+        var prefixes = new[] { "MyMod.Core.", "MyMod.Hud.", "Arrow." };
+        static string Thrown(string frame) => $"[Error  : Unity Log] NullReferenceException\nStack trace:\n{frame} (at <0a1b2c3d>:0)\n";
+        Expect(Verdict.LogCheck(Log(Thrown("Arrow.LateUpdate ()")), "My Mod", prefixes).Outcome == Outcome.Fail, "a frame in a global type");
+        Expect(Verdict.LogCheck(Log(Thrown("MyMod.Hud.Marker.Draw ()")), "My Mod", prefixes).Outcome == Outcome.Fail, "a frame in a sibling namespace");
+        Expect(Verdict.LogCheck(Log(Thrown("ArrowLayer.LateUpdate ()")), "My Mod", prefixes).Outcome == Outcome.Pass, "a game type whose name starts the same");
+        Expect(Verdict.LogCheck(Log("[Error  : Unity Log] NullReferenceException in SlowUpdate\n  at MyMod.Hud.Marker.Draw () [0x00101] in <0a1b2c3d>:0\n"), "My Mod", prefixes)
+            .Outcome == Outcome.Fail, "a caught exception the game logs, its frames .NET-style");
+    }
+
+    static void FrameworkErrorIsHarness()
+    {
+        var r = Verdict.FrameworkErrors(Log("[Error  :NO Agentic Framework] Fly released after an error: System.NullReferenceException\n  at NoAgenticFramework.Fly.FixedUpdatePrefix ()\n"));
+        Expect(r is { Outcome: Outcome.Inconclusive }, $"expected INCONCLUSIVE, got {r}");
+        ExpectContains(r!.Detail, "harness: the framework logged 1 error line, first: [Error NO Agentic Framework] Fly released after an error");
+        var thrown = Verdict.FrameworkErrors(Log("[Error  : Unity Log] NullReferenceException\nStack trace:\nNoAgenticFramework.Plugin.Update () (at <0>:0)\n"));
+        Expect(thrown is { Outcome: Outcome.Inconclusive }, "a throw in the plugin's Update, logged by Unity");
+    }
+
+    /// <summary>Fly drops out after an error, so the check that then fails, or the wait that stalls, says nothing about the mod.</summary>
+    static void FrameworkErrorOutranksFail()
+    {
+        var framework = Verdict.FrameworkErrors(Log("[Error  :NO Agentic Framework] Fly released after an error: System.NullReferenceException\n"))!;
+        var failed = Verdict.Decide(Passing.Append(Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850 (3,000 +/- 100)")).Append(framework).ToList(), 4, Array.Empty<string>());
+        Expect(failed.Outcome == Outcome.Inconclusive && failed.ExitCode == 2, $"expected INCONCLUSIVE, got {failed}");
+        ExpectContains(failed.Reason, "harness: the framework logged");
+        var stalled = Verdict.Decide(new[] { Step(StepKinds.Wait, Outcome.Inconclusive, "setup: not met within 30 s"), framework }, 3, Array.Empty<string>());
+        ExpectContains(stalled.Reason, "harness: the framework logged");
+    }
+
+    /// <summary>
+    /// A mirror run's errors, shaped as in 20261001-162903-smoke: NO_Tactitools' patch failure (thrown in its Awake, through
+    /// HarmonyLib) twice, NoWingmen's quit error (first frame the game's), a mod logging an error itself, the game's own
+    /// exception, and errors judged elsewhere: the mod under test's thrown frame and the framework's error.
+    /// </summary>
+    static void OtherModErrorsAreNoise()
+    {
+        const string patch = "[Error  : Unity Log] ArgumentException: Undefined target method for patch method static void NO_Tactitools.Core.Patch::Prefix()\nStack trace:\n"
+            + "HarmonyLib.PatchClassProcessor.Patch () (at <4>:0)\nNO_Tactitools.Core.Plugin.Awake () (at <8>:0)\n";
+        var log = Log(patch + patch
+            + "[Error  : Unity Log] \nNullReferenceException\nStack trace:\nVirtualMFD.SetupButtons () (at <6>:0)\nNoWingmen.Mfd.WingScreen.Dispose () (at <8>:0)\n"
+            + "[Error  :NVG Config] Could not read the config\n"
+            + "[Error  : Unity Log] NullReferenceException\nStack trace:\nNoMissileIndicators.Plugin.LateUpdate () (at <0>:0)\n"
+            + "[Error  :NO Agentic Framework] Fly released after an error\n"
+            + "[Error  :NO Missile Indicators] Disabled after an error\n");
+        var loaded = new List<(string, string[])> { ("NO_Tactitools", new[] { "NO_Tactitools.Core." }), ("NoWingmen", new[] { "NoWingmen.", "NoWingmen.Mfd." }) };
+        var noise = Verdict.Noise(log, new List<(string, string[])> { ("NO Missile Indicators", Indicators) }, loaded);
+        ExpectText(string.Join(" | ", noise.Select(n => $"{n.Count}x {n.Source}: {n.Text}")),
+            "1x Unity Log: NullReferenceException in SlowUpdate: System.NullReferenceException: Object reference not set to an instance of an object"
+            + " | 1x Unity Log: Leak warning: NuclearOption.Jobs.JobsAllocator`1[System.Int32] still allocated when sorting: 33 / 256"
+            + " | 2x NO_Tactitools: ArgumentException: Undefined target method for patch method static void NO_Tactitools.Core.Patch::Prefix()"
+            + " | 1x NoWingmen: NullReferenceException | 1x NVG Config: Could not read the config");
+    }
+
+    static TraceRecord Scale(double t, string by) =>
+        Record(RecordKinds.Event, t, (RecordFields.Name, EventNames.TimeScale), (RecordFields.From, 1.0), (RecordFields.To, 0.0), (RecordFields.By, by));
+
+    static void AgenticPauseIsNotOutside()
+    {
+        Expect(Verdict.OutsideTouches(new[] { Scale(5, EventNames.ByAgentic) }, 0, 10).Count == 0, "a time step's own pause");
+        var touches = Verdict.OutsideTouches(new[] { Scale(5, EventNames.ByGame), Scale(12, EventNames.ByGame) }, 0, 10);
+        ExpectText(string.Join(" | ", touches), "the game changed the time scale from 1 to 0 at t=5 (a pause menu?)");
+    }
+
+    static TraceRecord Restart(bool accepted) => Record(RecordKinds.Command, 6, (RecordFields.Name, CommandNames.Restart), ("reply.ok", accepted));
+
+    static TraceRecord Event(double t, string name, params (string, object)[] fields) =>
+        Record(RecordKinds.Event, t, new[] { (RecordFields.Name, (object)name) }.Concat(fields).ToArray());
+
+    /// <summary>A restart's own pause and resume fall between its accepted command and mission_ready; anything else the game writes is an outside touch, and a key or mouse press never is.</summary>
+    static void RestartAndHumanInput()
+    {
+        var restart = new[] { Restart(true), Scale(6, EventNames.ByGame), Scale(6, EventNames.ByGame), Event(6, EventNames.MissionReady), Scale(8, EventNames.ByGame) };
+        ExpectText(string.Join(" | ", Verdict.OutsideTouches(restart, 0, 10)), "the game changed the time scale from 1 to 0 at t=8 (a pause menu?)");
+        ExpectText(Verdict.OutsideTouches(new[] { Restart(false), Scale(6, EventNames.ByGame) }, 0, 10).Single(), "the game changed the time scale from 1 to 0 at t=6 (a pause menu?)");
+
+        var pressed = new[] { Event(0.5, EventNames.HumanInput, (EventFields.Device, EventFields.Mouse)), Event(5, EventNames.HumanInput, (EventFields.Device, EventFields.Key)) };
+        Expect(Verdict.OutsideTouches(pressed, 3, 10).Count == 0, "a press inside the steps' window is the owner's, held off the aircraft by the input lock");
+    }
+
+    static void PlayerLoss()
+    {
+        var failed = new StepResult(StepKinds.Check, "S1 fires", Outcome.Fail, 88.35, "no event");
+        var refused = new StepResult(CommandNames.Act, "eject=true", Outcome.Inconclusive, 88.45, "setup: act refused");
+        var passed = new StepResult(StepKinds.Wait, "level", Outcome.Pass, 20, "ok");
+        var shotDown = new List<TraceRecord> { Event(1, EventNames.MissionReady), Event(43.59, EventNames.Destroyed) };
+        ExpectText(Verdict.PlayerLoss(new[] { passed, failed, refused }, shotDown) ?? "", "player aircraft destroyed at t=43.59, during the step from t=20 to t=88.35 that did not pass");
+        var shotFirst = new List<TraceRecord> { Event(1, EventNames.MissionReady), Event(12.5, EventNames.Destroyed) };
+        ExpectText(Verdict.PlayerLoss(new[] { passed, failed, refused }, shotFirst) ?? "", "player aircraft destroyed at t=12.5, before the step that began at t=20 and did not pass");
+        Expect(Verdict.PlayerLoss(new[] { passed }, shotDown) is null, "nothing to explain on a pass");
+
+        var restarted = shotDown.Append(Event(50, EventNames.MissionReady)).ToList();
+        Expect(Verdict.PlayerLoss(new[] { failed }, restarted) is null, "a restart after the loss brings a fresh aircraft");
+
+        var early = new StepResult(StepKinds.Check, "early", Outcome.Fail, 10, "no");
+        var ejected = new List<TraceRecord> { Event(30, EventNames.Eject) };
+        ExpectText(Verdict.PlayerLoss(new[] { failed }, ejected) ?? "", "player ejected at t=30, during the step from t=0 to t=88.35 that did not pass");
+        Expect(Verdict.PlayerLoss(new[] { early, failed, refused }, ejected) is null, "a FAIL taken before the loss decides the verdict, and a later loss never explains it away");
+        var builtin = new StepResult(StepKinds.Builtin, "no errors from the mod", Outcome.Fail, null, "1 line");
+        Expect(Verdict.PlayerLoss(new[] { builtin, refused }, ejected) is null, "a builtin log check's FAIL is the mod's, whatever came after");
+    }
+}

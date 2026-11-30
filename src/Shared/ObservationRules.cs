@@ -1,0 +1,169 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace NoAgenticFramework.Shared;
+
+/// <summary>
+/// The pure rules behind the sample's angles and the observation events, Unity-free so the tests pin them. The plugin
+/// passes in vector components from the game (global axes: x east, y up, z north).
+/// </summary>
+public static class ObservationRules
+{
+    /// <summary>Compass degrees of a horizontal direction, clockwise from north (+z) toward east (+x), in [0, 360) to two decimals.</summary>
+    public static double CompassDeg(double x, double z) => Wrap360(Math.Atan2(x, z) * 180 / Math.PI);
+
+    /// <summary>A compass bearing seen from a heading: clockwise from the nose, in [0, 360).</summary>
+    public static double RelativeDeg(double bearingDeg, double headingDeg) => Wrap360(bearingDeg - headingDeg);
+
+    /// <summary>Nose above the horizon, from the forward vector's vertical part.</summary>
+    public static double PitchDeg(double forwardY) => Math.Asin(Math.Max(-1, Math.Min(1, forwardY))) * 180 / Math.PI;
+
+    /// <summary>Bank, positive with the right wing down, from the right and up vectors' vertical parts.</summary>
+    public static double RollDeg(double rightY, double upY) => Math.Atan2(-rightY, upY) * 180 / Math.PI;
+
+    /// <summary>
+    /// Body rates in deg/s from an angular velocity in the body's own frame (rad/s, Unity's x right, y up, z forward, each
+    /// positive clockwise looking along its axis), signed as the sample's attitude: pitch nose up, roll right wing down, yaw nose right.
+    /// </summary>
+    public static (double PitchDps, double RollDps, double YawDps) BodyRatesDps(double wx, double wy, double wz) =>
+        (-wx * 180 / Math.PI, -wz * 180 / Math.PI, wy * 180 / Math.PI);
+
+    /// <summary>
+    /// Angle of attack and sideslip in degrees from the air-relative velocity in the body's frame: the nose above the flight path
+    /// is positive attack, the aircraft moving to the right of its nose positive sideslip. Both 0 below 1 m/s.
+    /// </summary>
+    public static (double AoaDeg, double SideslipDeg) AirAnglesDeg(double vx, double vy, double vz)
+    {
+        double speed = Math.Sqrt(vx * vx + vy * vy + vz * vz);
+        return speed < 1 ? (0, 0) : (Math.Atan2(-vy, vz) * 180 / Math.PI, Math.Asin(vx / speed) * 180 / Math.PI);
+    }
+
+    /// <summary>The sea-level air density the game's fly-by-wire measures dynamic pressure against (ControlsFilter.cs:226).</summary>
+    public const double SeaLevelDensity = 1.225;
+
+    /// <summary>Equivalent airspeed: the true airspeed at sea-level density that gives the same dynamic pressure.</summary>
+    public static double EasMps(double tasMps, double airDensity) => tasMps * Math.Sqrt(Math.Max(0, airDensity) / SeaLevelDensity);
+
+    /// <summary>
+    /// What flies the pilot, by the game state's class name, as one of <see cref="SampleFields.PilotStates"/>; the framework's
+    /// hold runs inside the player's own state, so <paramref name="holding"/> tells it apart.
+    /// </summary>
+    public static string PilotWord(string? stateClass, bool holding) => stateClass switch
+    {
+        "PilotPlayerState" => holding ? "hold" : "player",
+        "AIPilotCombatModes" => "combat",
+        "AIPilotTakeoffState" => "takeoff",
+        "AIPilotLandingState" or "AIPilotShortLandingState" => "landing",
+        "AIPilotTaxiState" => "taxi",
+        "PilotParkedState" => "parked",
+        _ => "other",
+    };
+
+    /// <summary>The landing gear's state (LandingGear.GearState by name) as one of <see cref="SampleFields.GearStates"/>.</summary>
+    public static string GearWord(string gearState) => gearState switch
+    {
+        "LockedRetracted" => "up",
+        "LockedExtended" => "down",
+        "Extending" => "extending",
+        "Retracting" => "retracting",
+        _ => "unknown",
+    };
+
+    /// <summary>
+    /// Hit when the missile went off on a unit or by its fuse within <see cref="Protocol.HitRangeM"/> of its target, where the
+    /// game detonates relative to it. Shot down, stopped by the ground or removed there is a miss, however close.
+    /// </summary>
+    public static string MissileResult(double? targetRangeM, string reason) =>
+        targetRangeM <= Protocol.HitRangeM && reason is EventFields.Impact or EventFields.Proximity ? EventFields.Hit : EventFields.Miss;
+
+    /// <summary>
+    /// Why a missile ended: damage setting it off first (it detonated inside Missile.TakeDamage), then from Missile.Detonate's
+    /// arguments the ground or sea, then a unit's armor, then a fuse near the target; anything else is self-destruct. Null
+    /// <paramref name="detonated"/> means it was disabled without detonating.
+    /// </summary>
+    public static string MissileReason((bool HitArmor, bool HitTerrain, bool ShotDown)? detonated, double? targetRangeM) => detonated switch
+    {
+        null => EventFields.Removed,
+        { ShotDown: true } => EventFields.ShotDown,
+        { HitTerrain: true } => EventFields.Terrain,
+        { HitArmor: true } => EventFields.Impact,
+        _ => targetRangeM <= Protocol.HitRangeM ? EventFields.Proximity : EventFields.SelfDestruct,
+    };
+
+    /// <summary>One part's share of <c>hp_frac</c>, which averages it over the parts: its hit points as a fraction of new (100), none once detached.</summary>
+    public static double PartHealth(float hitPoints, bool detached) => detached ? 0 : Math.Max(0, Math.Min(1, hitPoints / 100.0));
+
+    /// <summary>
+    /// How long an RWR ping stays in <c>threats.rwr</c>: the life of the map's ping line, the one vanilla display every ping
+    /// gets and the one that follows the emitter's live position (RadarMapVis, DynamicMap.cs:21-48).
+    /// </summary>
+    public static float RwrLifeS(bool detected, bool isTarget) => isTarget ? 4f : detected ? 2f : 1f;
+
+    /// <summary>
+    /// Whether a listed UI instance (its Graphic enabled and active in the hierarchy) can be seen: every canvas above it
+    /// enabled, not <paramref name="culled"/> by a RectMask2D it lies wholly outside, an effective alpha above zero, and its
+    /// rect, centred at <paramref name="xPx"/>, <paramref name="yPx"/> with that size, at least partly on a screen of
+    /// <paramref name="screenW"/> by <paramref name="screenH"/> pixels. A stencil Mask, or a RectMask2D clipping it only in
+    /// part, leaves it visible.
+    /// </summary>
+    public static bool UiVisible(bool canvas, bool culled, double alpha, double xPx, double yPx, double wPx, double hPx, double screenW, double screenH) =>
+        canvas && !culled && alpha > 0 && xPx + wPx / 2 > 0 && xPx - wPx / 2 < screenW && yPx + hPx / 2 > 0 && yPx - hPx / 2 < screenH;
+
+    /// <summary>
+    /// A screen direction as <c>rot_deg</c> measures it: counter-clockwise from up, in [0, 360) to two decimals, from a
+    /// vector with x right and y up. An arrow rotated by this angle points its up axis along the vector.
+    /// </summary>
+    public static double ScreenDeg(double right, double up) => Wrap360(Math.Atan2(up, right) * 180 / Math.PI - 90);
+
+    /// <summary>
+    /// An angle in [0, 360) to two decimals. Rounded before the turn into range, so 359.999 reads 0 rather than 360, and after
+    /// it, so 0.01 doesn't read 0.0099999.
+    /// </summary>
+    public static double Wrap360(double deg) => Math.Round((Math.Round(deg, 2) % 360 + 360) % 360, 2) % 360;
+
+    /// <summary>
+    /// The <c>ui</c> command's list: the graphics whose name holds <paramref name="filter"/>, any case (every one for an empty
+    /// filter), by path, at most <paramref name="max"/>, and how many more matched.
+    /// </summary>
+    public static (List<(string Name, string Path, bool Visible)> Listed, int More) UiListing(IEnumerable<(string Name, string Path, bool Visible)> graphics, string filter, int max)
+    {
+        var matched = graphics.Where(g => g.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).OrderBy(g => g.Path, StringComparer.Ordinal).ToList();
+        return (matched.Take(max).ToList(), Math.Max(0, matched.Count - max));
+    }
+
+    /// <summary>
+    /// The scene's graphic names closest to a watched <paramref name="name"/> that none carries, for its refusal: those holding
+    /// it first, then by edit distance, ignoring case; at most three.
+    /// </summary>
+    public static List<string> ClosestNames(string name, IEnumerable<string> names) => names.Distinct()
+        .OrderBy(n => n.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0 ? 0 : 1)
+        .ThenBy(n => EditDistance(n.ToLowerInvariant(), name.ToLowerInvariant())).ThenBy(n => n, StringComparer.Ordinal)
+        .Take(3).ToList();
+
+    /// <summary>A frames event's mean and 95th percentile (nearest rank) of one or more frame times in ms, to three decimals.</summary>
+    public static (double MeanMs, double P95Ms) FrameStats(IReadOnlyList<float> frameMs)
+    {
+        var sorted = frameMs.OrderBy(ms => ms).ToList();
+        return (Math.Round(sorted.Average(), 3), Math.Round(sorted[(int)Math.Ceiling(0.95 * sorted.Count) - 1], 3));
+    }
+
+    /// <summary>Levenshtein distance: the fewest single-character insertions, deletions and substitutions from a to b.</summary>
+    static int EditDistance(string a, string b)
+    {
+        var row = Enumerable.Range(0, b.Length + 1).ToArray();
+        for (int i = 1; i <= a.Length; i++)
+        {
+            int diagonal = row[0];
+            row[0] = i;
+            for (int j = 1; j <= b.Length; j++)
+            {
+                int above = row[j];
+                row[j] = Math.Min(Math.Min(row[j] + 1, row[j - 1] + 1), diagonal + (a[i - 1] == b[j - 1] ? 0 : 1));
+                diagonal = above;
+            }
+        }
+
+        return row[b.Length];
+    }
+}

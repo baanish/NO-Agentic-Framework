@@ -1,0 +1,27 @@
+// Stock Fighter1 holds combat fire, flies a climb and slow pass, then fires on order last, since its missile may kill the player.
+// The lead must run this before treating the aircraft controls as game-verified.
+{
+  "mission": "hostile_fighter",
+  "mods": "clean",
+  "timeout": 220,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "ai": { "unit": "Bandit1", "hold_fire": true } },
+    { "wait": { "path": "truth.seen_by_enemy", "eq": true }, "timeout": 60 },
+    { "check": { "not": { "event": "ai_launch", "shooter": "Bandit1" } }, "for": 8, "label": "combat AI holds missile fire while tracking the player" },
+    { "require": { "path": "own.alive", "eq": true } },
+    { "ai": { "unit": "Bandit1", "flares": 2 } },
+    { "ai": { "path": "Bandit1", "points": "29842,-10492,3500,220;29342,-13492,3000,170" } },
+    { "check": { "path": "truth.ai.Bandit1.state", "eq": "agentic path" }, "within": 2 },
+    { "wait": { "path": "truth.ai.Bandit1.points_reached", "eq": 2 }, "timeout": 80 },
+    { "require": { "path": "own.alive", "eq": true } },
+    { "spawn": { "kind": "aircraft", "type": "Multirole1", "faction": "Boscali", "speed_mps": 220, "left_m": 3000, "name": "Jammer1", "hold_fire": true } },
+    { "ai": { "unit": "Jammer1", "jammer": 2 } },
+    { "ai": { "unit": "Bandit1", "fire": 0.2, "target": "own", "station": 1 } },
+    { "check": { "event": "ai_launch", "shooter": "Bandit1", "target": "Agentic_Own" }, "within": 3, "label": "ordered release works while hold fire is on" },
+    { "ai": { "unit": "Bandit1", "hold_fire": false } },
+    { "ai": { "release": "Bandit1" } },
+    { "check": { "not": { "path": "truth.ai.Bandit1.state", "eq": "agentic path" } }, "within": 2 }
+  ]
+}

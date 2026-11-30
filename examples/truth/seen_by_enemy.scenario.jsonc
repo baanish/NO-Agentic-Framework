@@ -1,0 +1,24 @@
+// The truth tier: seen by the enemy. Bandit1, a hostile fighter, finds the player: truth.seen_by_enemy turns
+// true once a side hostile to the player holds a track on the player's aircraft, before Bandit1 fires, and the track is live
+// (under 4 s old) when it does. Its missile then shows in the truth tier's missiles, which no player sees until the game's
+// warning. Once its side has found the player, a pin holds Bandit1's combat AI on the player: left to itself, a Bandit1 whose
+// first look came before its side's track turned away, found no target and headed home 15 s later without firing (run
+// 20261002-235302-seen_by_enemy). Its radar finds the player's KR-67 only inside about 15.7 km, so it finds the player on its
+// own because the template starts it 17 km out: its scans find the KR-67 4 to 8 s in, before it turns for home about 10 s in.
+// A pin never gives the AI's side a track, so the live track at the launch is the side's own. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/truth/seen_by_enemy.scenario.jsonc
+{
+  "mission": "hostile_fighter",   // the airborne start and Bandit1, a Boscali Fighter1 9.2 nm ahead, flying at the player
+  "mods": "clean",
+  "timeout": 150,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "mark": { "label": "start" } },
+    { "wait": { "path": "truth.seen_by_enemy", "eq": true }, "timeout": 30, "label": "Bandit1's side tracks the player" },
+    { "check": { "not": { "event": "ai_launch", "since": "start" } }, "label": "before Bandit1 fires" },
+    { "ai": { "pin": "Bandit1", "target": "own" } },
+    { "check": { "event": "ai_launch", "shooter": "Bandit1", "since": "start" }, "within": 40, "label": "then Bandit1 fires at the player" },
+    { "check": { "all": [ { "path": "truth.seen_by_enemy_age_s", "lt": 4 }, { "path": "truth.missiles.count", "gt": 0 } ] },
+      "label": "on a live track, and its missile is in flight in the truth tier" },
+  ],
+}

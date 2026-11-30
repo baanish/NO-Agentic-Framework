@@ -1,0 +1,27 @@
+// UI readback on the fixture mod: its arrow, a copy of the HUD's target arrow, sits on the screen edge toward
+// the nearest known missile's HUD marker. A Boscali AAM2 spawned behind and to the left of the player gets the arrow pointed at
+// its marker within 15 deg for 3 s; the label shows the text this scenario seeded into the mod's config; a screenshot keeps the
+// HUD with both for a human. Clean tier: the framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/arrow_points_at_missile.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 for Primeva, 3,000 m MSL, heading 0; Boscali present, so it has an HQ to fire for
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "config": { "com.baanish.nuclearoption.agenticfixture": { "Fixture": { "Label": "SEEDED BY THE SCENARIO" } } },
+  "ui": ["AgenticFixtureArrow", "AgenticFixtureLabel"],
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "check": { "all": [ { "visible": "AgenticFixtureArrow" }, { "visible": "AgenticFixtureLabel", "with_text": "SEEDED BY THE SCENARIO" } ] },
+      "within": 2, "label": "the arrow and the seeded label are on screen" },
+    { "mark": { "label": "spawn" } },
+    { "spawn": { "kind": "missile", "type": "AAM2", "faction": "Boscali", "back_m": 4200, "left_m": 1800, "speed_mps": 400, "name": "m1" } },
+    { "wait": { "event": "warning_on", "missile": "m1" }, "timeout": 5, "label": "the game warned about m1" },
+    { "screenshot": { "name": "arrow" } },   // for a human: the arrow on the left edge, the seeded label, the HUD around them
+    { "check": { "ui_points_at": { "ui": "AgenticFixtureArrow", "missile": "m1", "tol_deg": 15 } }, "within": 1, "for": 3,
+      "label": "the arrow points at m1's HUD marker within 15 deg for 3 s" },
+    { "check": { "log": "^Fixture state: hide=None, arrow points at missile \\d+$", "source": "NO Agentic Fixture", "since": "spawn" },
+      "label": "the fixture logged turning toward the missile" },
+  ],
+}

@@ -1,0 +1,754 @@
+using System.Text.RegularExpressions;
+using NoAgenticFramework.Runner;
+using NoAgenticFramework.Shared;
+using static NoAgenticFramework.Tests.Program;
+
+namespace NoAgenticFramework.Tests;
+
+/// <summary>Loading scenarios: the bundled ones, and every mistake refused with the valid set before any launch.</summary>
+internal static class ScenarioFileTests
+{
+    public static readonly (string Name, Action Test)[] All =
+    {
+        ("every bundled scenario and example lints clean under its file's name, and every selftest case has its scenario", BundledScenariosLint),
+        ("an unknown condition field is refused with the valid fields", UnknownConditionField),
+        ("an unknown path is refused with the valid paths", UnknownPath),
+        ("near takes a tol, and tol without near is refused", TolWithoutNear),
+        ("launch ignores the steps but lints the rest", LaunchIgnoresSteps),
+        ("stage reads and validates launch steps without requiring a verdict check", StageReadsSteps),
+        ("a run scenario needs a steps field", StepsRequired),
+        ("the shared loader refuses a measurement without a record", MeasureWithoutRecord),
+        ("the shared loader refuses a record-only scenario without measure", RecordWithoutMeasure),
+        ("saved loadouts validate their shape offline and their count against the game's hardpoint sets", SavedLoadoutCounts),
+        ("mods defaults to mirror; a tier this build doesn't run is refused", Tiers),
+        ("a wait or log without a timeout is refused", WaitWithoutTimeout),
+        ("every error is reported, not only the first", AllErrors),
+        ("a plugins entry listed twice is refused", PluginsEntryTwice),
+        ("a bound of the wrong type for its path is refused", BoundOfTheWrongType),
+        ("a timeout shorter than the hold and for windows is refused", TimeoutTooShort),
+        ("runs accept a five-hour timeout and refuse anything longer", TimeoutCap),
+        ("conditions nest: all, any and not over fields, events and logs", ConditionsNest),
+        ("an unknown event or event field is refused with the valid set", UnknownEvent),
+        ("a missile path or filter names an earlier spawn, and a spawn name is one unique path segment", MissilePathsNeedASpawn),
+        ("a string outside a path's or event field's fixed values is refused", ChoicesAreChecked),
+        ("an event filter of the wrong type is refused", EventFilterOfTheWrongType),
+        ("since must name an earlier mark step", SinceNeedsAnEarlierMark),
+        ("a log regex that doesn't compile is refused", BadRegex),
+        ("an unknown command argument is refused with that command's arguments", UnknownCommandArgument),
+        ("a catalog step takes a known kind, and a type with hardpoints only", CatalogArgs),
+        ("every name lint lists as valid appears in lint --list", ListIsComplete),
+        ("lint reports repeated pose arguments in both fly and spawn steps", RepeatedPoseArguments),
+        ("lint --list includes the call-only handoff argument", HandoffArguments),
+        ("the five mission rules, each with its own error", MissionRules),
+        ("a contact path names a unit the mission places, never the player's own aircraft or scenery", ContactsByName),
+        ("ui paths and named checks name a watched UI name, and each named check's fields are checked", UiNamesAndNamedChecks),
+        ("config seeds and steps take their arguments; a seed is a string, a number or true/false", ConfigArguments),
+        ("a config step needs a value, and in clean a config GUID must be a plugin the run loads", ConfigLint),
+        ("a missing or wrong-shaped ui gets one error naming it; with_text \"\" is refused; a screenshot names one file, unique in any case", UiArgumentsAndShots),
+        ("a unit spawn's name keys contacts and act targets until a restart; an act step does one thing", ActsAndUnitSpawns),
+        ("ai and analyze steps name units, shot_valid an earlier analysis, and a condition reads the player tier or the truth tier, never both", AiStepsAndTruthTier),
+        ("a record step reads a path, or an event's field since a mark; a measurement needs a record and no check, any other scenario a check", RecordsAndMeasure),
+        ("truth.units, truth.missiles and seen_by_enemy are truth paths, keyed by mission unit and missile spawn, typed, with fixed values", TruthPaths),
+        ("a slices step names a setting, its on and off values and its timing, count a multiple of 4, and holds for the time it takes", Slices),
+        ("a named value takes its fields and in a condition one comparator; a record of one, or on_minus_off anywhere, needs since; log_value needs a group", NamedValues),
+        ("sample_hz is a whole number from 1 to 100, and an engine path keys an engine by its index", SampleRateAndEngines),
+        ("time accepts numeric scales from 0 to 4 and refuses missing, nonnumeric or out-of-range scales", TimeScaleRange),
+        ("the minimum wall-time budget follows requested acceleration, resume and restart", AcceleratedTimeoutBudget),
+        ("speed is a number above 0 up to 4; a group takes only 1, and a speed beside the scenario's own time steps is refused", SpeedField),
+        ("builtin:<name> runs one of the game's own missions as an observer, which reads faction counts and refuses every step on the player's aircraft", BuiltInObserver),
+    };
+
+    static void SpeedField()
+    {
+        Expect(Parse(Check).Speed is null, "no speed unless the scenario names one");
+        foreach (var (text, expected) in new[] { ("0.5", 0.5), ("1", 1.0), ("2.75", 2.75), ("4", 4.0) })
+        {
+            Expect(Parse(Check, Top + $" \"speed\": {text},").Speed == expected, $"speed {text} is taken");
+        }
+
+        foreach (var bad in new[] { "0", "-1", "4.5", "\"4\"", "true", "null" })
+        {
+            ExpectText(Errors(Check, Top + $" \"speed\": {bad},")[0], "speed: " + CommandArgs.SpeedRange);
+        }
+
+        const string group = "\"mission\": \"group_airborne\", \"peers\": { \"host\": { \"role\": \"host\", \"mods\": \"clean\" }, \"client\": { \"role\": \"client\", \"mods\": \"none\" } },";
+        ExpectText(Errors(Check, group + " \"speed\": 4,")[0], "speed: a group refuses time, so it plays at 1x");
+        Expect(Parse(Check, group + " \"speed\": 1,").Speed == 1, "a group may say 1x");
+        ExpectText(Errors("{ \"time\": { \"scale\": 2 } }, " + Check, Top + " \"speed\": 2,")[0],
+            "speed: the scenario's own time steps set its timing, so drop the speed or the time steps");
+    }
+
+    static void AcceleratedTimeoutBudget()
+    {
+        const string flight = "{ \"time\": { \"scale\": 4 } }, { \"check\": { \"path\": \"own.alive\", \"eq\": true }, \"for\": 1800 }";
+        Expect(Parse(flight, Top + " \"timeout\": 500,").TimeoutS == 500, "30 sim minutes at requested 4x fit a 500 wall-second timeout");
+        ExpectText(Errors(flight, Top + " \"timeout\": 450,")[0], "timeout: 450 s can't fit the steps' 450 s of hold and for windows, plus boot; raise it");
+
+        const string accelerated = "{ \"time\": { \"scale\": 4 } }, { \"check\": { \"path\": \"own.alive\", \"eq\": true }, \"for\": 100 }, ";
+        foreach (string reset in new[] { "{ \"time\": { \"scale\": 1 } }", "{ \"restart\": {} }" })
+        {
+            var steps = accelerated + reset + ", { \"check\": { \"path\": \"own.alive\", \"eq\": true }, \"for\": 60 }";
+            ExpectText(Errors(steps, Top + " \"timeout\": 85,")[0], "timeout: 85 s can't fit the steps' 85 s of hold and for windows, plus boot; raise it");
+            Parse(steps, Top + " \"timeout\": 100,");
+        }
+
+        foreach (string scale in new[] { "0", "0.5" })
+        {
+            ExpectText(Errors("{ \"time\": { \"scale\": " + scale + " } }, { \"check\": { \"path\": \"own.alive\", \"eq\": true }, \"for\": 60 }", Top + " \"timeout\": 60,")[0],
+                "timeout: 60 s can't fit the steps' 60 s of hold and for windows, plus boot; raise it");
+        }
+    }
+
+    static void TimeScaleRange()
+    {
+        foreach (var (text, expected) in new[] { ("0", 0f), ("0.5", 0.5f), ("1", 1f), ("2.75", 2.75f), ("4", 4f), ("4e0", 4f) })
+        {
+            Expect(CommandArgs.TryTimeScale(text, out float scale) && scale == expected, "the time command accepts " + text);
+        }
+
+        foreach (var text in new[] { null, "", "-0.01", "4.00000001", "5", "NaN", "Infinity", "-Infinity", "true", "1,5" })
+        {
+            Expect(!CommandArgs.TryTimeScale(text, out _), "the time command refuses " + text);
+        }
+
+        foreach (var scale in new[] { "0", "0.5", "1", "1.234567", "2", "4" })
+        {
+            var scenario = Parse("{ \"time\": { \"scale\": " + scale + " } }, " + Check);
+            ExpectText(scenario.Steps[0].Args.Single(), "scale=" + scale);
+        }
+
+        ExpectText(Errors("{ \"time\": {} }, " + Check)[0], "steps[0].time.scale: a number from 0 to 4 (0 pauses, 1 is normal)");
+        foreach (var scale in new[] { "-0.01", "4.00000001", "5", "\"4\"", "true", "null", "[]", "{}" })
+        {
+            ExpectContains(Errors("{ \"time\": { \"scale\": " + scale + " } }, " + Check)[0], "steps[0].time.scale:");
+        }
+
+        ExpectContains(ScenarioFile.List(Templates), "time scale: a number from 0 to 4 (0 pauses, 1 is normal)");
+    }
+
+    static void SampleRateAndEngines()
+    {
+        Expect(Parse(Check).SampleHz == 10, "10 Hz by default");
+        foreach (int hz in Enumerable.Range(1, 10).Append(50).Append(100))
+        {
+            Expect(Parse(Check, Top + $" \"sample_hz\": {hz},").SampleHz == hz, $"{hz} Hz when asked");
+        }
+
+        ExpectText(Errors(Check, Top + " \"sample_hz\": 0,")[0],
+            "sample_hz: a whole number from 1 to 100 (the plugin caps it at the game's physics rate)");
+        foreach (var bad in new[] { "-1", "101", "25.5", "\"1\"", "null" })
+        {
+            Expect(Errors(Check, Top + $" \"sample_hz\": {bad},")[0].StartsWith("sample_hz:", StringComparison.Ordinal), $"sample_hz {bad} is refused");
+        }
+
+        var s = Parse("{ \"check\": { \"all\": [ { \"path\": \"own.engines.0.thrust_n\", \"gt\": 0 }, { \"path\": \"own.engines.15.type\", \"eq\": \"Turbofan\" } ] } }");
+        ExpectText(string.Join(", ", s.Steps[0].Condition!.Paths), "own.engines.0.thrust_n, own.engines.15.type");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"own.engines.fan_1.thrust_n\", \"gt\": 0 } }")[0], "an engine is keyed by its index, never \"fan_1\" (keys: 0, 1, 2");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"own.engines.16.thrust_n\", \"gt\": 0 } }")[0], "never \"16\"");
+    }
+
+    const string Slicing = "{ \"slices\": { \"guid\": \"g\", \"section\": \"S\", \"key\": \"BusyMs\", \"on\": 2, \"off\": 0, \"count\": 8, \"slice_s\": 3, \"settle_s\": 1 } }, ";
+
+    static void Slices()
+    {
+        const string Mirror = "\"mission\": \"airborne\",";
+        var step = Parse(Slicing + Check, Mirror).Steps[0];
+        ExpectText($"{step.Label} | {string.Join(" ", step.Args)} | {step.Slices}", "BusyMs on=2 off=0 | guid=g section=S key=BusyMs | SlicePlan { On = 2, Off = 0, Count = 8, SliceS = 3, SettleS = 1 }");
+        Expect(step.HoldS == 8 * 3 + 5 * 1, $"eight 3 s slices and a 1 s settle after each of five flips, not {step.HoldS} s");
+        ExpectContains(Errors(Slicing + Check, Mirror + " \"timeout\": 20,")[0], "timeout: 20 s can't fit the steps' 29 s");
+        ExpectContains(Errors(Slicing.Replace("\"count\": 8", "\"count\": 6") + Check, Mirror)[0], "steps[0].slices.count: a multiple of 4, since the slices run on, off, off, on");
+        ExpectContains(Errors("{ \"slices\": { \"key\": \"BusyMs\" } }, " + Check, Mirror)[0], "steps[0].slices: needs every one of guid, section, key, on, off, count, slice_s, settle_s");
+        ExpectContains(Errors(Slicing + Check)[0], "steps[0].slices.guid: no plugin in this clean run has the GUID \"g\"");
+        ExpectContains(Errors(Slicing.Replace("\"guid\": \"g\"", "\"guid\": \"../plugins/g\"") + Check, Mirror)[0], "steps[0].slices.guid: \"../plugins/g\" is not a plugin GUID");
+    }
+
+    static void NamedValues()
+    {
+        const string Measure = Top + " \"measure\": true,", Mark = "{ \"mark\": { \"label\": \"ab\" } }, ", LogValue = "\"log_value\": { \"match\": \"^busy ([0-9.]+) ms$\"";
+        var s = Parse(Mark + "{ \"check\": { " + LogValue + ", \"source\": \"Fixture\", \"gt\": 1 } } }, { \"check\": { \"on_minus_off\": { \"field\": \"p95_ms\", \"since\": \"ab\", \"between\": [1, 3] } } },"
+            + " { \"record\": { " + LogValue + ", \"since\": \"ab\" } } }, { \"record\": { \"on_minus_off\": { \"field\": \"mean_ms\", \"since\": \"ab\" } } }", Measure);
+        Expect(s.Steps[1].Condition is LogValueCondition { Source: "Fixture", Since: null, Bound.Op: Comparator.Gt } && s.Steps[2].Condition is OnMinusOffCondition { Field: "p95_ms", Since: "ab", Bound.Op: Comparator.Between },
+            "each named value with its fields and comparator");
+        ExpectText(string.Join(" | ", s.Steps.Skip(3).Select(r => r.Label)), "log_value /^busy ([0-9.]+) ms$/ | on_minus_off mean_ms");
+
+        ExpectContains(Errors("{ \"check\": { \"log_value\": { \"match\": \"busy [0-9.]+ ms\", \"gt\": 1 } } }")[0], "steps[0].check.log_value.match: needs a regex with a group, ( ), around the number");
+        ExpectContains(Errors("{ \"check\": { " + LogValue + " } } }")[0], "steps[0].check.log_value: needs exactly one comparator");
+        ExpectContains(Errors(Mark + "{ \"check\": { \"on_minus_off\": { \"field\": \"mean_ms\", \"since\": \"ab\", \"eq\": \"fast\" } } }")[0],
+            "steps[1].check.on_minus_off: on_minus_off is a number, so its bound is a number");
+        ExpectContains(Errors(Mark + "{ \"record\": { " + LogValue + ", \"since\": \"ab\", \"gt\": 1 } } }", Measure)[0], "steps[1].record.log_value: unknown field \"gt\" (valid: match, source, since)");
+        ExpectContains(Errors("{ \"record\": { " + LogValue + " } } }", Measure)[0], "steps[0].record.log_value: needs \"since\", the mark it counts from");
+        ExpectContains(Errors("{ \"check\": { \"on_minus_off\": { \"field\": \"mean_ms\", \"gt\": 1 } } }")[0], "steps[0].check.on_minus_off: needs \"since\", the mark it counts from");
+        ExpectContains(Errors(Mark + "{ \"check\": { \"on_minus_off\": { \"field\": \"label\", \"since\": \"ab\", \"gt\": 1 } } }")[0],
+            "steps[1].check.on_minus_off.field: \"label\" is not a frames figure (valid: mean_ms, p95_ms, trace_ms, frames)");
+    }
+
+    static void RecordsAndMeasure()
+    {
+        const string Measure = Top + " \"measure\": true,";
+        const string Mark = "{ \"mark\": { \"label\": \"shot\" } }, ";
+        var s = Parse(Mark + "{ \"record\": { \"path\": \"own.hp_frac\" } }, { \"record\": { \"event\": \"damage\", \"field\": \"hp_frac\", \"since\": \"shot\" }, \"label\": \"damage taken\" }", Measure);
+        Expect(s.Measure && !s.ReadsTruth, "a measurement of the player tier");
+        ExpectText($"{s.Steps[1].Label} | {s.Steps[2].Label} | {((RecordCondition)s.Steps[2].Condition!).Of}", "own.hp_frac | damage taken | damage.hp_frac");
+        Expect(s.Steps[1].DeadlineS == 0 && s.Steps[1].HoldS == 0, "a record reads once");
+        Expect(Parse("{ \"record\": { \"path\": \"truth.seen_by_enemy\" } }", Measure).ReadsTruth, "a record of a truth path records truth");
+        Expect(Parse("{ \"record\": { \"path\": \"own.hp_frac\" } }, " + Check).Steps.Count == 2, "a scenario that isn't a measurement may record too");
+
+        ExpectContains(Errors(Mark + "{ \"record\": { \"event\": \"damage\", \"field\": \"hp_frac\" } }", Measure)[0], "steps[1].record: an event record needs \"since\", the mark it counts from");
+        ExpectContains(Errors(Mark + "{ \"record\": { \"event\": \"damage\", \"field\": \"hp\", \"since\": \"shot\" } }", Measure)[0],
+            "steps[1].record.field: \"hp\" is not a field of damage (fields: amount, parts, hp_frac)");
+        ExpectContains(Errors("{ \"record\": { \"path\": \"own.hp_frac\", \"event\": \"damage\" } }", Measure)[0], "steps[0].record: needs { \"path\": \"<path>\" } or { \"event\"");
+        ExpectContains(Errors("{ \"record\": { \"path\": \"own.hp\" } }", Measure)[0], "steps[0].record.path: unknown path \"own.hp\"");
+        ExpectContains(Errors("{ \"record\": { \"path\": \"own.hp_frac\" }, \"within\": 3 }", Measure)[0], "steps[0]: unknown field \"within\" (valid: label, record)");
+        ExpectContains(Errors(Check, Top + " \"measure\": \"yes\",")[0], "measure: true or false");
+    }
+
+    static void TruthPaths()
+    {
+        var s = Parse(SpawnM1 + "{ \"check\": { \"all\": [ { \"path\": \"truth.units.SAM1.pos.x\", \"gt\": 0 }, { \"path\": \"truth.units.Bandit1.track_error_m\", \"gt\": 1000 },"
+            + " { \"path\": \"truth.units.SAM1.side\", \"eq\": \"hostile\" }, { \"path\": \"truth.units.Bandit1.seen_by_enemy\", \"eq\": false },"
+            + " { \"path\": \"truth.missiles.m1.seeker_mode\", \"eq\": \"active_lock\" }, { \"path\": \"truth.missiles.m1.range_m\", \"lt\": 5000 },"
+            + " { \"path\": \"truth.seen_by_enemy\", \"eq\": true }, { \"path\": \"truth.seen_by_enemy_age_s\", \"lt\": 4 } ] } }", Units, FixturesDir);
+        Expect(s.ReadsTruth, "truth paths record truth");
+
+        ExpectContains(Errors("{ \"check\": { \"path\": \"truth.units.SAM9.alive\", \"eq\": true } }", Units, FixturesDir)[0],
+            "steps[0].check.path: no unit in the mission or an earlier spawn is named \"SAM9\" (units by name: Bandit1, Bandit 1.A, SAM1)");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"truth.units.SAM1.side\", \"eq\": \"enemy\" } }", Units, FixturesDir)[0], "truth.units.SAM1.side is one of friendly, hostile, neutral, never \"enemy\"");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"truth.units.SAM1.alive\", \"eq\": 1 } }", Units, FixturesDir)[0], "truth.units.SAM1.alive is true or false");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"truth.seen_by_enemy\", \"gt\": 0 } }", Units, FixturesDir)[0], "truth.seen_by_enemy is true or false");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"truth.missiles.m1.target\", \"eq\": \"own\" } }", Units, FixturesDir)[0],
+            "no earlier missile spawn step is named \"m1\" (earlier spawns: none)");
+        ExpectContains(Errors(SpawnM1 + "{ \"check\": { \"path\": \"truth.missiles.m1.seeker_mode\", \"eq\": \"locked\" } }", Units, FixturesDir)[0],
+            "truth.missiles.m1.seeker_mode is one of active_lock, active_search, passive, never \"locked\"");
+    }
+
+    static void ActsAndUnitSpawns()
+    {
+        const string T1 = "{ \"spawn\": { \"kind\": \"aircraft\", \"type\": \"COIN\", \"back_m\": -3000, \"speed_mps\": 150, \"name\": \"T1\" } }, ";
+        var s = Parse(T1 + "{ \"wait\": { \"path\": \"contacts.T1.live\", \"eq\": true }, \"timeout\": 20 }, { \"act\": { \"target\": \"T1\" } }, "
+            + "{ \"act\": { \"station\": 0 } }, { \"act\": { \"fire\": 0.2 } }, { \"act\": { \"eject\": true } }, { \"restart\": {} }, " + T1 + Check);
+        ExpectText(string.Join(" | ", s.Steps.Where(x => x.IsCommand).Select(x => x.Label)),
+            "kind=aircraft type=COIN back_m=-3000 speed_mps=150 name=T1 | target=T1 | station=0 | fire=0.2 | eject=true |  | kind=aircraft type=COIN back_m=-3000 speed_mps=150 name=T1");
+
+        ExpectContains(Errors("{ \"act\": { \"gear\": \"up\", \"fire\": 1 } }, " + Check)[0], "steps[0].act: takes exactly one action (valid: ");
+        ExpectText(Parse("{ \"act\": { \"hold\": \"Throttle\", \"dir\": \"+\", \"seconds\": 3 } }, " + Check).Steps[0].Label, "hold=Throttle dir=+ seconds=3");
+        ExpectContains(Errors("{ \"act\": { \"hold\": \"Throttle\", \"dir\": \"up\", \"seconds\": 3 } }, " + Check)[0], "steps[0].act: dir=up: ");
+        Expect(Parse("{ \"act\": { \"chaff\": 1 } }, { \"act\": { \"jammer\": 1 } }, " + Check).Steps.Count == 3, "chaff and jammer are act steps");
+        ExpectContains(Errors("{ \"act\": { \"eject\": false } }, " + Check)[0], "steps[0].act.eject: is true");
+        ExpectContains(Errors(T1 + "{ \"act\": { \"target\": \"T2\" } }, " + Check)[0], "steps[1].act.target: no unit in the mission or an earlier spawn is named \"T2\" (units by name: T1)");
+        ExpectContains(Errors(SpawnM1 + "{ \"check\": { \"path\": \"contacts.m1.live\", \"eq\": true } }")[0], "no unit in the mission or an earlier spawn is named \"m1\"");
+        ExpectContains(Errors(T1 + "{ \"restart\": {} }, { \"check\": { \"path\": \"contacts.T1.live\", \"eq\": true } }")[0], "steps[2].check.path: no unit in the mission or an earlier spawn is named \"T1\"");
+        ExpectContains(Errors(T1 + SpawnM1.Replace("\"m1\"", "\"T1\"") + Check)[0], "steps[1].spawn.name: an earlier spawn step is already named \"T1\"");
+        ExpectContains(Errors("{ \"spawn\": { \"kind\": \"tank\", \"type\": \"x\" } }, " + Check)[0], "steps[0].spawn.kind: \"tank\" is not a kind (valid: missile, aircraft, vehicle, ship)");
+        ExpectContains(Errors("{ \"restart\": { \"now\": true } }, " + Check)[0], "steps[0].restart: unknown field \"now\" (it takes none)");
+
+        ExpectContains(Errors(T1.Replace("T1", "SAM1") + Check, Units, FixturesDir)[0], "steps[0].spawn.name: the mission already places a unit named \"SAM1\"");
+        Expect(Parse("{ \"act\": { \"target\": \"SAM1\" } }, " + Check, Units, FixturesDir).Steps.Count == 2, "a mission unit is a target");
+        ExpectText(Parse(T1 + "{ \"act\": { \"target\": \"SAM1,T1,Bandit1\" } }, " + Check, Units, FixturesDir).Steps[1].Args.Single(),
+            "target=SAM1,T1,Bandit1");
+        ExpectContains(Errors(T1 + "{ \"act\": { \"target\": \"T1,T2\" } }, " + Check)[0], "steps[1].act.target: no unit in the mission or an earlier spawn is named \"T2\"");
+        Expect(Parse("{ \"act\": { \"target\": \"all:missiles\" } }, " + Check).Steps.Count == 2, "an all-kind needs no named unit in lint");
+        ExpectContains(Errors("{ \"act\": { \"target\": \"all:tanks\" } }, " + Check)[0], "steps[0].act.target: target=all:tanks: use all:<kind>");
+        ExpectContains(ScenarioFile.List(Templates), "target=<UniqueName>[,<UniqueName>...] in order, or target=all:<kind>");
+    }
+
+    const string Mirror = "\"mission\": \"airborne\", \"mods\": \"mirror\",";
+
+    /// <summary>A clean run on Fixtures/units.mission.json: the player, Bandit1, "Bandit 1.A" (a name with a dot and a space), SAM1 and a tree.</summary>
+    const string Units = "\"mission\": \"units.mission.json\", \"mods\": \"clean\",";
+
+    static readonly string FixturesDir = Fixture("");
+
+    /// <summary>The game-AI layer's steps and the truth tier, against a mission that places an AI fighter and a SAM.</summary>
+    static void AiStepsAndTruthTier()
+    {
+        Parse("{ \"ai\": { \"unit\": \"Bandit1\", \"hold_fire\": true } }, { \"ai\": { \"unit\": \"Bandit1\", \"fire\": 1, \"station\": 1, \"target\": \"own,SAM1\" } }, " + Check, Units, FixturesDir);
+        ExpectContains(Errors("{ \"ai\": { \"unit\": \"Bandit1\", \"fire\": 1, \"station\": 1, \"target\": \"own,SAM9\" } }, " + Check, Units, FixturesDir)[0], "no unit in the mission or an earlier spawn is named \"SAM9\"");
+        ExpectContains(Errors("{ \"ai\": { \"unit\": \"Bandit9\", \"flares\": 1 } }, " + Check, Units, FixturesDir)[0], "no unit in the mission or an earlier spawn is named \"Bandit9\"");
+        ExpectContains(Errors("{ \"spawn\": { \"kind\": \"aircraft\", \"hold_fire\": \"yes\" } }, " + Check)[0], "hold_fire takes true or false");
+        ExpectContains(Errors("{ \"spawn\": { \"kind\": \"vehicle\", \"hold_fire\": true } }, " + Check)[0], "hold_fire takes true or false");
+        ExpectContains(Errors("{ \"spawn\": { \"kind\": \"aircraft\", \"livery\": 3 } }, " + Check)[0], "livery takes a livery name");
+        ExpectContains(Errors("{ \"spawn\": { \"kind\": \"vehicle\", \"livery\": \"BDF Forest Green\" } }, " + Check)[0], "livery takes a livery name");
+        const string Truth = "{ \"check\": { \"path\": \"truth.ai.Bandit1.state\", \"eq\": \"Using Missiles\" } }";
+        var s = Parse("{ \"ai\": { \"pin\": \"Bandit1\", \"target\": \"own\" } }, { \"ai\": { \"path\": \"Bandit1\", \"points\": \"1000,2000,3000;4000,5000,3000\" } },"
+            + " { \"ai\": { \"release\": \"Bandit1\" } }, { \"act\": { \"station\": 1 } }, { \"analyze\": { \"target\": \"Bandit1\" } }, { \"check\": { \"shot_valid\": \"Bandit1\" } },"
+            + " { \"check\": { \"all\": [ { \"path\": \"truth.ai.Bandit1.points_reached\", \"eq\": 2 }, { \"event\": \"warning_on\" } ] } }, " + Truth, Units, FixturesDir);
+        ExpectText(string.Join(" | ", s.Steps.Where(x => x.IsCommand).Select(x => x.Label)),
+            "pin=Bandit1 target=own | path=Bandit1 points=1000,2000,3000;4000,5000,3000 | release=Bandit1 | station=1 | target=Bandit1");
+        Expect(s.Steps[5].Condition is ShotValidCondition { Target: "Bandit1" } && s.ReadsTruth, "shot_valid over the analyzed target, and a truth path read");
+        Expect(!Parse(Check, Units, FixturesDir).ReadsTruth, "no truth path, no truth records");
+
+        ExpectContains(Errors("{ \"check\": { \"all\": [ { \"path\": \"truth.ai.Bandit1.state\", \"eq\": \"No Target\" }, { \"path\": \"own.alt_msl_m\", \"gt\": 100 } ] } }", Units, FixturesDir)[0],
+            "steps[0].check: reads a player-tier path (own.alt_msl_m) and a truth path (truth.ai.Bandit1.state) together; a condition reads one tier, so split it into two steps");
+        ExpectContains(Errors(Truth.Replace("Bandit1", "Bandit9"), Units, FixturesDir)[0],
+            "steps[0].check.path: no AI aircraft in the mission or an earlier aircraft spawn is named \"Bandit9\" (aircraft by name: own, Bandit1, Bandit 1.A)");
+        ExpectContains(Errors(Truth.Replace("Bandit1", "SAM1"), Units, FixturesDir)[0], "no AI aircraft in the mission or an earlier aircraft spawn is named \"SAM1\"");
+        ExpectContains(Errors("{ \"spawn\": { \"kind\": \"vehicle\", \"type\": \"Truck2-T\", \"name\": \"V1\" } }, " + Truth.Replace("Bandit1", "V1"), Units, FixturesDir)[0],
+            "(aircraft by name: own, Bandit1, Bandit 1.A)");
+        Expect(Parse(Truth.Replace("Bandit1", TruthFields.Own), Units, FixturesDir).ReadsTruth, "truth.ai.own reads the player's own pilot");
+
+        // fly: each mode's arguments, and ai's target a unit
+        var fly = Parse("{ \"fly\": { \"mode\": \"takeoff\", \"alt_msl_m\": 1500, \"hdg_deg\": 90, \"throttle\": 1 } }, { \"fly\": { \"mode\": \"ai\", \"target\": \"Bandit1\" } },"
+            + " { \"fly\": { \"mode\": \"ai\" } }, { \"fly\": { \"mode\": \"land\" } }, { \"fly\": { \"mode\": \"off\" } }, " + Check, Units, FixturesDir);
+        ExpectText(string.Join(" | ", fly.Steps.Where(x => x.IsCommand).Select(x => x.Label)),
+            "mode=takeoff alt_msl_m=1500 hdg_deg=90 throttle=1 | mode=ai target=Bandit1 | mode=ai | mode=land | mode=off");
+        ExpectContains(Errors("{ \"fly\": { \"mode\": \"land\", \"throttle\": 1 } }, " + Check, Units, FixturesDir)[0], "steps[0].fly: mode=land takes no other argument, not throttle");
+        ExpectContains(Errors("{ \"fly\": { \"mode\": \"ai\", \"target\": \"Bandit9\" } }, " + Check, Units, FixturesDir)[0], "steps[0].fly.target: no unit in the mission or an earlier spawn is named \"Bandit9\"");
+        Expect(Parse("{ \"spawn\": { \"kind\": \"aircraft\", \"type\": \"COIN\", \"faction\": \"Boscali\", \"speed_mps\": 150, \"name\": \"T1\" } }, "
+            + Truth.Replace("Bandit1", "T1"), Units, FixturesDir).ReadsTruth, "an aircraft spawn keys truth.ai");
+        Expect(Parse("{ \"check\": { \"event\": \"ai_launch\", \"shooter\": \"Bandit1\" }, \"within\": 30 }", Units, FixturesDir).ReadsTruth,
+            "waiting on ai_launch, a truth-tier event, records truth");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"truth.ai.Bandit1.alt_m\", \"gt\": 1 } }", Units, FixturesDir)[0], "unknown path \"truth.ai.Bandit1.alt_m\" (valid: truth.ai.count, truth.ai.*.id");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"truth.ai.Bandit1.state\", \"gt\": 1 } }", Units, FixturesDir)[0], "truth.ai.Bandit1.state is a string");
+
+        ExpectContains(Errors("{ \"ai\": { \"pin\": \"Bandit1\" } }, " + Check, Units, FixturesDir)[0], "steps[0].ai: takes pin with target, path with points, or release alone");
+        ExpectContains(Errors("{ \"ai\": { \"release\": \"Bandit1\", \"target\": \"own\" } }, " + Check, Units, FixturesDir)[0], "takes pin with target, path with points, or release alone");
+        ExpectContains(Errors("{ \"ai\": { \"pin\": \"Bandit2\", \"target\": \"SAM9\" } }, " + Check, Units, FixturesDir)[0], "steps[0].ai.pin: no unit in the mission or an earlier spawn is named \"Bandit2\"");
+        ExpectContains(Errors("{ \"ai\": { \"pin\": \"Bandit1\", \"target\": \"SAM9\" } }, " + Check, Units, FixturesDir)[0], "steps[0].ai.target: no unit in the mission or an earlier spawn is named \"SAM9\"");
+        ExpectContains(Errors("{ \"ai\": { \"path\": \"Bandit1\", \"points\": \"1000,2000\" } }, " + Check, Units, FixturesDir)[0], "steps[0].ai.points: \"1000,2000\" is not a point");
+        ExpectContains(Errors("{ \"analyze\": {} }, " + Check, Units, FixturesDir)[0], "steps[0].analyze: needs \"target\"");
+        ExpectContains(Errors("{ \"check\": { \"shot_valid\": \"Bandit1\" } }", Units, FixturesDir)[0], "steps[0].check.shot_valid: no earlier analyze step names \"Bandit1\" (analyzed: none)");
+        ExpectContains(Errors("{ \"analyze\": { \"target\": \"Bandit1\" } }, { \"restart\": {} }, { \"check\": { \"shot_valid\": \"Bandit1\" } }", Units, FixturesDir)[0],
+            "steps[2].check.shot_valid: no earlier analyze step names \"Bandit1\"");
+    }
+
+    /// <summary>A clean run loads the framework and its plugins entries alone, so lint knows every GUID a config can name there.</summary>
+    static void ConfigLint()
+    {
+        string fixture = Path.Combine(RepoRoot, "tests", "fixtures", "FixtureMod", "bin", "Release", "netstandard2.1").Replace('\\', '/');
+        string clean = $"\"mission\": \"airborne\", \"mods\": \"clean\", \"plugins\": [\"{fixture}\"],";
+        string step = "{ \"config\": { \"guid\": \"GUID\", \"section\": \"Fixture\", \"key\": \"Hide\", \"value\": \"Alpha\" } }, ";
+        string seed = " \"config\": { \"GUID\": { \"Fixture\": { \"Label\": \"x\" } } },";
+        const string Guid = "com.baanish.nuclearoption.agenticfixture";
+        Expect(Parse(step.Replace("GUID", Guid) + Check, clean + seed.Replace("GUID", Guid)).Config.Count == 1, "the fixture's GUID in a clean run that lists it");
+        var e = Errors(step.Replace("GUID", "com.example.typo") + Check, clean + seed.Replace("GUID", "com.example.mymod"));
+        ExpectContains(e[0], $"config.com.example.mymod: no plugin in this clean run has the GUID \"com.example.mymod\" (plugins: {Guid}, com.baanish.nuclearoption.agenticframework)");
+        ExpectContains(e[1], "steps[0].config.guid: no plugin in this clean run has the GUID \"com.example.typo\"");
+        Expect(Parse(step.Replace("GUID", "com.example.mymod") + Check, Mirror + seed.Replace("GUID", "com.example.mymod")).Steps.Count == 2,
+            "in mirror the install's plugins load too, so the ready gate asks the game instead");
+
+        ExpectText(string.Join(" | ", Errors("{ \"config\": { \"guid\": \"g\", \"section\": \"S\", \"key\": \"K\" } }, " + Check, Mirror)),
+            "steps[0].config: needs \"value\" (a config step sets a setting; read one with no-agentic call config)");
+        ExpectContains(Errors("{ \"config\": { \"guid\": \"g\", \"section\": \"S\", \"key\": \"K\", \"value\": 1, \"dry_run\": true } }, " + Check, Mirror)[0],
+            "unknown field \"dry_run\" (valid: guid, section, key, value)");
+    }
+
+    static void UiArgumentsAndShots()
+    {
+        string top = Top + " \"ui\": [\"Arrow\"],";
+        ExpectText(string.Join(" | ", Errors(SpawnM1 + "{ \"check\": { \"ui_on_edge\": { \"missile\": \"m1\", \"edge\": \"bottom\" } } }", top)),
+            "steps[1].check.ui_on_edge: needs \"ui\", a watched UI name");
+        ExpectText(string.Join(" | ", Errors("{ \"check\": { \"visible\": [\"Arrow\"] } }", top)), "steps[0].check.visible: needs a string");
+        ExpectText(string.Join(" | ", Errors("{ \"watch\": { \"ui\": [\"Arrow\"] } }, " + Check)), "steps[0].watch.ui: needs a string");
+        ExpectContains(Errors("{ \"check\": { \"visible\": \"Arrow\", \"with_text\": \"\" } }", top)[0],
+            "steps[0].check.with_text: true for any text, or the text itself (\"\" is no text; a blank label is { \"all\": [ { \"visible\": \"Arrow\" },");
+        ExpectContains(Errors("{ \"screenshot\": { \"name\": \"arrow\" } }, { \"screenshot\": { \"name\": \"Arrow\" } }, " + Check)[0],
+            "steps[1].screenshot.name: an earlier screenshot step is already named \"arrow\" (Windows file names ignore case)");
+        ExpectContains(Errors("{ \"screenshot\": { \"name\": \"../a\" } }, " + Check)[0], "steps[0].screenshot: needs a \"name\" of letters, digits, _ and -");
+        Expect(Parse("{ \"screenshot\": { \"name\": \"arrow-1\" } }, " + Check).Steps.Count == 2, "letters, digits and - name a screenshot");
+    }
+
+    static void ContactsByName()
+    {
+        var s = Parse("{ \"check\": { \"all\": [ { \"path\": \"contacts.SAM1.live\", \"eq\": true }, { \"path\": \"contacts.Bandit 1.A.range_m\", \"lt\": 9000 },"
+            + " { \"path\": \"contacts.SAM1.side\", \"eq\": \"hostile\" }, { \"path\": \"contacts.SAM1.bearing_deg\", \"near\": 0, \"tol\": 20 } ] } }", Units, FixturesDir);
+        ExpectText(string.Join(", ", s.Steps[0].Condition!.Paths), "contacts.SAM1.live, contacts.Bandit 1.A.range_m, contacts.SAM1.side, contacts.SAM1.bearing_deg");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"contacts.Agentic_Own.live\", \"eq\": true } }", Units, FixturesDir)[0],
+            "steps[0].check.path: no unit in the mission or an earlier spawn is named \"Agentic_Own\" (units by name: Bandit1, Bandit 1.A, SAM1)");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"contacts.Tree.live\", \"eq\": true } }", Units, FixturesDir)[0], "no unit in the mission or an earlier spawn is named \"Tree\"");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"contacts.SAM1.side\", \"eq\": \"enemy\" } }", Units, FixturesDir)[0], "contacts.SAM1.side is one of friendly, hostile, neutral");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"contacts.SAM1.speed\", \"gt\": 1 } }", Units, FixturesDir)[0], "unknown path \"contacts.SAM1.speed\"");
+    }
+
+    static void UiNamesAndNamedChecks()
+    {
+        string top = Top + " \"ui\": [\"Arrow\"],";
+        var s = Parse(SpawnM1 + "{ \"watch\": { \"ui\": \"Label, Other\" } }, { \"check\": { \"all\": [ { \"visible\": \"Label\", \"with_text\": \"SEEDED\" },"
+            + " { \"ui_points_at\": { \"ui\": \"Arrow\", \"missile\": \"m1\", \"tol_deg\": 15 } }, { \"ui_on_edge\": { \"ui\": \"Arrow\", \"missile\": \"m1\", \"edge\": \"bottom\" } },"
+            + " { \"not\": { \"visible\": \"Other\", \"with_text\": true } }, { \"path\": \"ui.Other.enabled_count\", \"eq\": 0 } ] } }", top);
+        ExpectText($"{string.Join(" ", s.Ui)} | {string.Join(" ", s.Steps[1].Args)}", "Arrow | ui=Label, Other");
+        Expect(s.Steps[2].Condition is AllCondition { Parts: [VisibleCondition { Ui: "Label", WithText: "SEEDED" }, PointsAtCondition { Missile: "m1", TolDeg: 15 },
+            OnEdgeCondition { Edge: "bottom" }, NotCondition { Inner: VisibleCondition { WithText: "" } }, FieldCondition] }, "visible, ui_points_at, ui_on_edge, not visible with text, a ui path");
+        ExpectText(string.Join(", ", s.Steps[2].Condition!.Paths.Take(2)), "ui.Label.count, ui.Label.enabled_count");
+
+        ExpectContains(Errors("{ \"check\": { \"visible\": \"Nope\" } }", top)[0], "steps[0].check: \"Nope\" is not watched; list it in \"ui\" or an earlier watch step (watched: Arrow)");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"ui.Nope.count\", \"eq\": 0 } }", top)[0], "steps[0].check.path: \"Nope\" is not watched");
+        ExpectContains(Errors("{ \"check\": { \"visible\": \"Late\" } }, { \"watch\": { \"ui\": \"Late\" } }", top)[0], "\"Late\" is not watched");
+        ExpectContains(Errors(SpawnM1 + "{ \"check\": { \"ui_points_at\": { \"ui\": \"Arrow\", \"missile\": \"m1\" } } }", top)[0], "steps[1].check.ui_points_at: needs \"tol_deg\"");
+        ExpectContains(Errors(SpawnM1 + "{ \"check\": { \"ui_on_edge\": { \"ui\": \"Arrow\", \"missile\": \"m1\", \"edge\": \"middle\" } } }", top)[0],
+            "steps[1].check.ui_on_edge.edge: \"middle\" is not an edge (valid: top, bottom, left, right)");
+        ExpectContains(Errors("{ \"check\": { \"ui_on_edge\": { \"ui\": \"Arrow\", \"edge\": \"top\" } } }", top)[0], "needs \"missile\"");
+        ExpectContains(Errors(SpawnM1 + "{ \"check\": { \"ui_points_at\": { \"ui\": \"Arrow\", \"missile\": \"m9\", \"tol_deg\": 5 } } }", top)[0], "no earlier missile spawn step is named \"m9\"");
+        ExpectContains(Errors("{ \"check\": { \"ui_points_at\": { \"ui\": \"Arrow\", \"tol\": 5 } } }", top)[0], "unknown field \"tol\" (valid: ui, missile, tol_deg)");
+        ExpectContains(Errors("{ \"check\": { \"visible\": \"Arrow\", \"with_text\": 1 } }", top)[0], "with_text: true for any text, or the text itself");
+        ExpectContains(Errors(Check, Top + " \"ui\": [\"Hud.Arrow\"],")[0], "ui[0]: \"Hud.Arrow\" is not a UI name this build can watch");
+        ExpectContains(Errors("{ \"watch\": { \"ui\": \"A,,B\" } }, " + Check)[0], "steps[0].watch.ui: \"\" is not a UI name");
+    }
+
+    static void ConfigArguments()
+    {
+        var s = Parse("{ \"config\": { \"guid\": \"com.example.mymod\", \"section\": \"General\", \"key\": \"Enabled\", \"value\": false } }, " + Check,
+            Mirror + " \"config\": { \"com.example.mymod\": { \"General\": { \"Enabled\": true, \"Speed\": 0.5, \"Label\": \"x\" } } },");
+        ExpectText(string.Join(" ", s.Steps[0].Args), "guid=com.example.mymod section=General key=Enabled value=false");
+        ExpectText(string.Join(" | ", s.Config.Select(c => $"{c.Guid} [{c.Section}] {c.Key} = {c.Value}")),
+            "com.example.mymod [General] Enabled = true | com.example.mymod [General] Speed = 0.5 | com.example.mymod [General] Label = x");
+        ExpectContains(Errors(Check, Mirror + " \"config\": { \"com.example.mymod\": { \"General\": { \"Enabled\": [true] } } },")[0],
+            "config.com.example.mymod.General.Enabled: a setting is a string, a number or true/false");
+        ExpectContains(Errors(Check, Mirror + " \"config\": { \"com.example.mymod\": true },")[0], "config.com.example.mymod: needs an object");
+        ExpectContains(Errors("{ \"config\": { \"guid\": \"g\", \"section\": \"S\" } }, " + Check)[0], "steps[0].config: needs \"key\"");
+    }
+
+    internal const string Top = "\"mission\": \"airborne\", \"mods\": \"clean\",";
+
+    internal static Scenario Parse(string steps, string top = Top, string baseDir = "") =>
+        ScenarioFile.Parse($"{{ {top} \"steps\": [ {steps} ] }}", baseDir.Length > 0 ? baseDir : Templates, "test", Templates);
+
+    internal static IReadOnlyList<string> Errors(string steps, string top = Top, string baseDir = "") => Refused(() => Parse(steps, top, baseDir));
+
+    internal static IReadOnlyList<string> Refused(Func<Scenario> parse)
+    {
+        try
+        {
+            parse();
+        }
+        catch (ScenarioException e)
+        {
+            return e.Errors;
+        }
+
+        throw new InvalidOperationException("expected the scenario to be refused");
+    }
+
+    internal const string Check = "{ \"check\": { \"path\": \"own.alt_msl_m\", \"gt\": 100 } }";
+
+    /// <summary>An observer of the game's own Escalation, and a check it can run.</summary>
+    internal const string Observer = "\"mission\": \"builtin:Escalation\", \"observe\": true, \"mods\": \"clean\",";
+
+    internal const string ObserverCheck = "{ \"check\": { \"path\": \"mission.time_s\", \"gt\": 0 } }";
+
+    static void BuiltInObserver()
+    {
+        var s = Parse("{ \"wait\": { \"path\": \"mission.time_s\", \"gt\": 5 }, \"timeout\": 30 }, { \"check\": { \"path\": \"truth.factions.Primeva.supply.COIN\", \"eq\": 8 } }, "
+            + "{ \"check\": { \"path\": \"truth.factions.Boscali.alive.FleetCarrier1\", \"eq\": 0 } }, { \"camera\": { \"mode\": \"orbit\", \"target\": \"FleetCarrier1@Primeva\", "
+            + "\"distance_m\": 400, \"hdg_deg\": 150, \"pitch_deg\": 15 } }, { \"time\": { \"scale\": 4 } }, { \"screenshot\": { \"name\": \"carrier\" } }", Observer);
+        Expect(s.BuiltIn && s.Observe && s.MissionName == "Escalation" && s.MissionFile.Length == 0 && s.ReadsTruth, "builtin: names the game's own mission, observed, its faction counts read as truth");
+        Expect(!Parse(Check).BuiltIn && !Parse(Check).Observe, "a template is no built-in mission, and a run flies unless it observes");
+
+        ExpectText(Errors(ObserverCheck, "\"mission\": \"builtin:Escalation\", \"mods\": \"clean\",")[0],
+            "mission: builtin:Escalation starts the player on the faction screen with no aircraft, so it runs with \"observe\": true");
+        ExpectText(Errors(ObserverCheck, "\"mission\": \"builtin:\", \"observe\": true, \"mods\": \"clean\",")[0], "mission: builtin:<name> names one of the game's own missions, such as builtin:Escalation");
+        ExpectText(Errors(ObserverCheck, Top + " \"observe\": \"yes\",")[0], "observe: true or false");
+        ExpectText(string.Join(" | ", Errors(ObserverCheck, "\"mission\": \"builtin:Escalation\", \"observe\": true, \"peers\": { \"host\": { \"role\": \"host\", \"mods\": \"clean\" }, \"client\": { \"role\": \"client\", \"mods\": \"none\" } },")),
+            "observe: a group's peers each fly a slot of their own, so only a single-player run observes | mission: a group hosts a mission file on loopback, so builtin:Escalation runs single player only");
+        foreach (var path in new[] { "truth.factions.Primeva.supply", "truth.factions.Primeva.money.COIN", "truth.factions.Primeva" })
+        {
+            ExpectContains(Errors($"{{ \"check\": {{ \"path\": \"{path}\", \"gt\": 0 }} }}", Observer)[0], $"steps[0].check.path: unknown path \"{path}\"");
+        }
+
+        // Every step that needs the player's aircraft is refused before launch, on a mission whose units lint can read: the
+        // watched.mission.json fixture is hostile_fighter with its player aircraft taken out, since an observer's mission has none.
+        string dir = Path.GetDirectoryName(Fixture("watched.mission.json"))!;
+        const string Watched = "\"mission\": \"watched.mission.json\", \"observe\": true, \"mods\": \"clean\",";
+        Parse("{ \"ai\": { \"path\": \"Bandit1\", \"points\": \"0,0,3000\" } }, { \"check\": { \"path\": \"truth.units.Bandit1.alive\", \"eq\": true } }, " + ObserverCheck, Watched, dir);
+        foreach (var (step, refused) in new[]
+        {
+            ("{ \"fly\": { \"mode\": \"off\" } }", "fly mode=off needs the player's aircraft"),
+            ("{ \"act\": { \"gear\": \"up\" } }", "act gear=up needs the player's aircraft"),
+            ("{ \"spawn\": { \"kind\": \"missile\", \"type\": \"AAM2\", \"faction\": \"Boscali\", \"back_m\": 3000, \"name\": \"m1\" } }", "spawn kind=missile type=AAM2 faction=Boscali back_m=3000 name=m1 needs the player's aircraft"),
+            ("{ \"analyze\": { \"target\": \"Bandit1\" } }", "analyze target=Bandit1 needs the player's aircraft"),
+            ("{ \"restart\": {} }", "restart needs the player's aircraft"),
+            ("{ \"camera\": { \"mode\": \"orbit\", \"target\": \"own\", \"distance_m\": 40, \"hdg_deg\": 0, \"pitch_deg\": 0 } }", "camera mode=orbit target=own distance_m=40 hdg_deg=0 pitch_deg=0 needs the player's aircraft"),
+            ("{ \"camera\": { \"mode\": \"cockpit\", \"hdg_deg\": 0, \"pitch_deg\": 0 } }", "camera mode=cockpit hdg_deg=0 pitch_deg=0 needs the player's aircraft"),
+            ("{ \"ai\": { \"pin\": \"Bandit1\", \"target\": \"own\" } }", "ai pin=Bandit1 target=own needs the player's aircraft"),
+            ("{ \"wait\": { \"path\": \"own.alive\", \"eq\": true }, \"timeout\": 5 }", "own.alive reads the player's aircraft"),
+            ("{ \"check\": { \"path\": \"contacts.Bandit1.live\", \"eq\": true } }", "contacts.Bandit1.live reads the player's aircraft"),
+            ("{ \"check\": { \"path\": \"truth.ai.own.state\", \"eq\": \"player controlled\" } }", "truth.ai.own.state reads the player's aircraft"),
+            ("{ \"check\": { \"path\": \"truth.seen_by_enemy_age_s\", \"lt\": 4 } }", "truth.seen_by_enemy_age_s reads the player's aircraft"),
+            ("{ \"wait\": { \"event\": \"damage\" }, \"timeout\": 5 }", "damage is an event on the player's aircraft"),
+            ("{ \"wait\": { \"event\": \"mission_ready\" }, \"timeout\": 5 }", "mission_ready is an event on the player's aircraft"),
+        })
+        {
+            ExpectText(Errors(step + ", " + ObserverCheck, Watched, dir)[0], $"steps[0]: {refused}, and an observer has none");
+        }
+    }
+
+    /// <summary>
+    /// The examples are read where they stand, since the fixture ones name the fixture mod's build folder by a relative path.
+    /// Each loads under its file's name, which names its run folder and its story.
+    /// </summary>
+    static void BundledScenariosLint()
+    {
+        string examples = Path.Combine(RepoRoot, "examples");
+        var files = Directory.GetFiles(Templates, "*" + ScenarioFile.Extension, SearchOption.AllDirectories)
+            .Concat(Directory.GetFiles(examples, "*" + ScenarioFile.Extension, SearchOption.AllDirectories)).ToList();
+        Expect(files.Count >= 12, $"expected the smoke and selftest templates and the examples, found {files.Count}");
+        foreach (var file in files)
+        {
+            ExpectText(ScenarioFile.Load(file, Templates).Name + ScenarioFile.Extension, Path.GetFileName(file));
+        }
+
+        foreach (var (name, _, _) in SelfTest.Cases)
+        {
+            Expect(File.Exists(Path.Combine(Templates, "selftest", name + ScenarioFile.Extension)), $"selftest/{name}{ScenarioFile.Extension} is missing");
+        }
+
+        var exit = ScenarioFile.Load(Path.Combine(Templates, "selftest", "game_exit" + ScenarioFile.Extension), Templates);
+        Expect(exit.Steps.Any(s => s.Kind == CommandNames.Mark && s.Args.Contains($"{CommandArgs.Label}={SelfTest.EndGameMark}")), "game_exit marks where the selftest ends the game");
+    }
+
+    static void UnknownConditionField()
+    {
+        var e = Errors("{ \"check\": { \"path\": \"own.alt_msl_m\", \"near\": 3000, \"tolerance\": 50 } }");
+        ExpectContains(e[0], "steps[0].check: unknown field \"tolerance\" (valid: path, eq, lt, gt, between, near, tol)");
+    }
+
+    static void UnknownPath()
+    {
+        var e = Errors("{ \"check\": { \"path\": \"own.altitude\", \"gt\": 100 } }");
+        ExpectContains(e[0], "steps[0].check.path: unknown path \"own.altitude\" (valid: own.id, ");
+        ExpectContains(e[0], SampleFields.OwnAltMslM);
+    }
+
+    /// <summary>near carries its tol, and for is a hold, never a deadline; tol goes with near alone.</summary>
+    static void TolWithoutNear()
+    {
+        Expect(Parse("{ \"check\": { \"path\": \"own.alt_msl_m\", \"near\": 3000, \"tol\": 100 }, \"for\": 60 }").Steps[0]
+            is { HoldS: 60, DeadlineS: 0, Condition: FieldCondition { Op: Comparator.Near, Tol: 100 } }, "near 3,000 +/- 100 for 60 s");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"own.alt_msl_m\", \"gt\": 100, \"tol\": 5 } }")[0], "\"tol\" goes with \"near\" and only with it");
+    }
+
+    /// <summary>An agent launches a draft to learn what its steps should be, so launch neither reads nor requires them.</summary>
+    static void StageReadsSteps()
+    {
+        Scenario Stage(string steps) => ScenarioFile.Parse("{ \"mission\": \"airborne\", \"mods\": \"clean\", \"steps\": [" + steps + "] }", Templates, "stage", Templates, launch: true, stage: true);
+        Expect(Stage("{ \"require\": { \"path\": \"own.alive\", \"eq\": true } }").Steps.Count == 1, "stage keeps a require-only scene's steps");
+        ExpectContains(Refused(() => Stage("{ \"fly\": { \"mode\": \"typo\" } }"))[0], "mode");
+    }
+
+    static void LaunchIgnoresSteps()
+    {
+        var draft = ScenarioFile.Parse("{ \"mission\": \"airborne\", \"mods\": \"clean\", \"steps\": [ { \"fly\": { \"mode\": \"of\" } } ] }", Templates, "draft", Templates, launch: true);
+        Expect(draft.Steps.Count == 0 && draft.MissionName == "airborne" && draft.Tier == "clean", "a launch loads the mission and tier, and no steps");
+        Expect(ScenarioFile.Parse("{ \"mission\": \"airborne\" }", Templates, "bare", Templates, launch: true).Steps.Count == 0, "a launch needs no steps at all");
+        ExpectContains(Refused(() => ScenarioFile.Parse("{ \"mission\": \"airborne\", \"mods\": \"full\" }", Templates, "bad", Templates, launch: true))[0], "mods: \"full\" is not a tier");
+    }
+
+    static void StepsRequired() =>
+        ExpectText(Refused(() => ScenarioFile.Parse("{ \"mission\": \"airborne\" }", Templates, "draft", Templates)).Single(), "steps: missing");
+
+    static void MeasureWithoutRecord() =>
+        ExpectText(Refused(() => ScenarioFile.Load(Fixture("measure_without_record.scenario.jsonc"), Templates)).Single(),
+            "steps: \"measure\": true but no record step, so the run could never be MEASURED");
+
+    static void RecordWithoutMeasure() =>
+        ExpectText(Refused(() => ScenarioFile.Load(Fixture("record_without_measure.scenario.jsonc"), Templates)).Single(),
+            "steps: no check step, so the run could never PASS (a measurement says \"measure\": true and records instead)");
+
+    static void SavedLoadoutCounts()
+    {
+        string json = File.ReadAllText(Fixture("saved_loadouts.mission.json"));
+        Expect(MissionLint.LoadoutErrors(json).Count == 0, "offline lint defers prefab counts");
+        ExpectText(string.Join(" | ", MissionLint.LoadoutErrors(json, _ => 4)),
+            "aircraft Three (mod_jet).savedLoadout.Selected: 3 entries, but the aircraft has 4 hardpoint sets; supply one entry per hardpoint set, or [] for the default loadout");
+        Expect(MissionLint.LoadoutErrors(json, _ => 3).Count == 0, "matching counts and default selections pass");
+        ExpectContains(MissionLint.Errors(File.ReadAllText(Fixture("malformed_loadout.mission.json"))).Single(), "needs an array");
+    }
+
+    static void Tiers()
+    {
+        ExpectText(Parse(Check, "\"mission\": \"airborne\",").Tier, "mirror");
+        ExpectContains(Errors(Check, "\"mission\": \"airborne\", \"mods\": \"full\",")[0], "mods: \"full\" is not a tier this build runs (valid: clean, mirror, live)");
+    }
+
+    static void WaitWithoutTimeout()
+    {
+        ExpectContains(Errors("{ \"wait\": { \"path\": \"own.alt_msl_m\", \"gt\": 100 } }, " + Check)[0], "a wait needs \"timeout\"");
+        ExpectContains(Errors("{ \"log\": \"loaded\" }, " + Check)[0], "a log needs \"timeout\"");
+    }
+
+    static void AllErrors()
+    {
+        var e = Errors("{ \"spawnn\": {} }, { \"check\": { \"path\": \"own.nope\", \"gt\": 1 }, \"within\": -1 }", "\"mission\": \"nowhere\", \"mods\": \"clean\", \"sound\": true,");
+        string[] starts =
+        {
+            "unknown field \"sound\"", "mission: \"nowhere\" is neither a template", "steps[0]: needs exactly one step kind (valid: ", "steps[0]: unknown field \"spawnn\"",
+            "steps[1].check.path: unknown path \"own.nope\"", "steps[1].within: needs a number above zero",
+        };
+        Expect(e.Count == starts.Length && starts.All(s => e.Any(x => x.StartsWith(s, StringComparison.Ordinal))), "the six errors, in any order: " + string.Join(" | ", e));
+    }
+
+    static void PluginsEntryTwice()
+    {
+        string folder = AppContext.BaseDirectory.Replace('\\', '/').TrimEnd('/');
+        var e = Errors(Check, $"\"mission\": \"airborne\", \"mods\": \"clean\", \"plugins\": [\"{folder}\", \"{folder}/\"],");
+        ExpectContains(e[0], "plugins[1]: ");
+        ExpectContains(e[0], " is already a plugins entry");
+    }
+
+    static void BoundOfTheWrongType()
+    {
+        ExpectContains(Errors("{ \"check\": { \"path\": \"own.alive\", \"eq\": 1 } }")[0], "steps[0].check: own.alive is true or false, so it takes \"eq\": true or false");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"focused\", \"gt\": 0 } }")[0], "focused is true or false");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"own.type\", \"near\": 1, \"tol\": 0 } }")[0], "own.type is a string");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"own.alt_msl_m\", \"eq\": \"3000\" } }")[0], "own.alt_msl_m is a number");
+        Expect(Parse("{ \"check\": { \"path\": \"own.alive\", \"eq\": true } }").Steps[0].Condition is FieldCondition { Value: true }, "own.alive eq true is valid");
+    }
+
+    /// <summary>The smoke template's steps with "timeout": 60: every run would end harness: at the timeout.</summary>
+    static void TimeoutTooShort() =>
+        ExpectContains(Errors("{ \"wait\": { \"path\": \"own.alt_msl_m\", \"near\": 3000, \"tol\": 100 }, \"timeout\": 30, \"hold\": 3 }, "
+                + "{ \"check\": { \"path\": \"own.alt_msl_m\", \"near\": 3000, \"tol\": 100 }, \"for\": 60 }", "\"mission\": \"airborne\", \"mods\": \"clean\", \"timeout\": 60,")[0],
+            "timeout: 60 s can't fit the steps' 63 s of hold and for windows");
+
+    static void TimeoutCap()
+    {
+        ExpectText(Errors(Check, Top + " \"timeout\": 18001,")[0], "timeout: 18,001 s is above 18,000 s, the maximum run timeout");
+        Expect(Parse(Check, Top + " \"timeout\": 18000,").TimeoutS == 18000, "five hours is the longest run lint allows");
+        Expect(Parse("{ \"check\": { \"path\": \"own.alive\", \"eq\": true }, \"for\": 700 }", Top + " \"timeout\": 900,").Steps[0].HoldS == 700,
+            "a window longer than the idle watchdog fits a long run");
+    }
+
+    static void ConditionsNest()
+    {
+        var s = Parse("{ \"mark\": { \"label\": \"go\" } }, "
+            + "{ \"require\": { \"any\": [ { \"path\": \"own.type\", \"eq\": \"COIN\" }, { \"not\": { \"path\": \"own.alive\", \"eq\": false } } ] }, \"within\": 2 }, "
+            + "{ \"log\": \"^mark go$\", \"source\": \"NO Agentic Framework\", \"timeout\": 5 }, "
+            + "{ \"check\": { \"all\": [ { \"event\": \"mark\", \"label\": \"go\" }, { \"log\": \"loaded\", \"since\": \"go\" } ] }, \"for\": 1 }");
+        ExpectText(string.Join(" ", s.Steps.Select(x => x.Kind)), "mark require log check");
+        Expect(s.Steps[1].Condition is AnyCondition { Parts: [FieldCondition, NotCondition { Inner: FieldCondition }] } && s.Steps[1].DeadlineS == 2, "require any(field, not(field)) within 2");
+        Expect(s.Steps[2].Condition is LogCondition { Source: "NO Agentic Framework" } && s.Steps[2].DeadlineS == 5, "a log step is a wait on a log condition");
+        Expect(s.Steps[3].Condition is AllCondition { Parts: [EventCondition { Name: "mark" }, LogCondition { Since: "go" }] }, "all(event, log since go)");
+        ExpectContains(Errors("{ \"check\": { \"all\": [] } }")[0], "steps[0].check.all: needs at least one condition");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"own.alt_msl_m\", \"gt\": 1, \"event\": \"mark\" } }")[0], "needs exactly one of path, event, log, all, any, not");
+    }
+
+    static void UnknownEvent()
+    {
+        ExpectContains(Errors("{ \"check\": { \"event\": \"warning\" } }")[0], "steps[0].check.event: unknown event \"warning\" (valid: ");
+        ExpectContains(Errors("{ \"check\": { \"event\": \"time_scale\", \"scale\": 0 } }")[0], "unknown field \"scale\" (valid: from, to, by, event, since)");
+    }
+
+    const string SpawnM1 = "{ \"spawn\": { \"kind\": \"missile\", \"type\": \"AAM2\", \"faction\": \"Boscali\", \"back_m\": 3000, \"speed_mps\": 450, \"name\": \"m1\" } }, ";
+
+    /// <summary>threats.missiles.m1 is the missile an earlier spawn named m1; any other name could never be in the trace.</summary>
+    static void MissilePathsNeedASpawn()
+    {
+        var s = Parse(SpawnM1 + "{ \"check\": { \"all\": [ { \"path\": \"threats.missiles.m1.range_m\", \"lt\": 2000 }, { \"path\": \"threats.missiles.m1.marker\", \"eq\": \"live\" },"
+            + " { \"path\": \"threats.missiles.m1.cam.z\", \"lt\": 0 }, { \"event\": \"missile_end\", \"missile\": \"m1\", \"result\": \"hit\" } ] } }");
+        ExpectText(string.Join(" ", s.Steps[0].Args), "kind=missile type=AAM2 faction=Boscali back_m=3000 speed_mps=450 name=m1");
+        ExpectText(string.Join(", ", s.Steps[1].Condition!.Paths), "threats.missiles.m1.range_m, threats.missiles.m1.marker, threats.missiles.m1.cam.z");
+        ExpectContains(Errors(SpawnM1 + "{ \"check\": { \"path\": \"threats.missiles.m2.range_m\", \"lt\": 2000 } }")[0], "steps[1].check.path: no earlier missile spawn step is named \"m2\" (earlier spawns: m1)");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"threats.missiles.m1.range_m\", \"lt\": 2000 } }, " + SpawnM1.TrimEnd(' ', ','))[0], "no earlier missile spawn step is named \"m1\" (earlier spawns: none)");
+        ExpectContains(Errors(SpawnM1 + "{ \"check\": { \"path\": \"threats.missiles.m1.speed\", \"lt\": 2000 } }")[0], "unknown path \"threats.missiles.m1.speed\"");
+        ExpectContains(Errors(SpawnM1 + "{ \"check\": { \"event\": \"warning_on\", \"missile\": \"m3\" } }")[0], "steps[1].check.missile: no earlier missile spawn step is named \"m3\"");
+        ExpectContains(Errors(SpawnM1 + SpawnM1 + Check)[0], "steps[1].spawn.name: an earlier spawn step is already named \"m1\"");
+        ExpectContains(Errors(SpawnM1.Replace("\"m1\"", "\"m.1\"") + Check)[0], "steps[0].spawn.name: \"m.1\" names a path segment");
+        ExpectContains(Errors(SpawnM1.Replace("\"m1\"", "\"own\"") + Check)[0], "steps[0].spawn.name: \"own\" means the player");
+    }
+
+    /// <summary>A string outside a field's fixed values could never match, so the check would FAIL after the boot.</summary>
+    static void ChoicesAreChecked()
+    {
+        ExpectContains(Errors("{ \"check\": { \"path\": \"own.gear\", \"eq\": \"retracted\" } }")[0], "steps[0].check.eq: own.gear is one of up, down, extending, retracting, unknown, never \"retracted\"");
+        ExpectContains(Errors(SpawnM1 + "{ \"check\": { \"path\": \"threats.missiles.m1.marker\", \"eq\": \"stale\" } }")[0], "threats.missiles.m1.marker is one of live, outdated, none");
+        ExpectContains(Errors(SpawnM1 + "{ \"check\": { \"event\": \"missile_end\", \"missile\": \"m1\", \"result\": \"kill\" } }")[0], "steps[1].check.result: result is one of hit, miss, never \"kill\"");
+        ExpectContains(Errors("{ \"check\": { \"event\": \"gear\", \"state\": \"locked\" } }")[0], "state is one of up, down, extending, retracting, unknown");
+        Expect(Parse("{ \"check\": { \"all\": [ { \"path\": \"own.gear\", \"eq\": \"up\" }, { \"event\": \"gear\", \"state\": \"down\" }, { \"path\": \"own.station.ready\", \"eq\": true } ] } }")
+            .Steps[0].Condition is AllCondition { Parts.Count: 3 }, "gear up, a gear event going down, and a ready station are valid");
+    }
+
+    /// <summary>The trace writes "to" as the number 0, so a "0" string filter could never match and the check would FAIL after the boot.</summary>
+    static void EventFilterOfTheWrongType()
+    {
+        ExpectContains(Errors("{ \"check\": { \"event\": \"time_scale\", \"to\": \"0\" } }")[0], "steps[0].check.to: to is a number");
+        ExpectContains(Errors("{ \"check\": { \"event\": \"time_scale\", \"by\": 1 } }")[0], "steps[0].check.by: by is a string");
+        ExpectContains(Errors("{ \"check\": { \"event\": \"mark\", \"label\": true } }")[0], "steps[0].check.label: label is a string");
+        Expect(Parse("{ \"check\": { \"event\": \"time_scale\", \"to\": 0, \"by\": \"agentic\" } }").Steps[0].Condition is EventCondition { Filters.Count: 2 }, "to 0 by agentic is valid");
+        Expect(Parse("{ \"check\": { \"event\": \"ai_launch\", \"range_nm\": { \"between\": [10, 20] }, \"type\": \"AAM2\" } }").Steps[0].Condition
+            is EventCondition { Filters: var f } && f[EventFields.RangeNm] is NumberBound { Op: Comparator.Between, Low: 10, High: 20 }, "a number field compares");
+        foreach (var bad in new[] { "{ \"lt\": \"5\" }", "{ \"between\": [20, 10] }", "{ \"lt\": 1, \"gt\": 0 }", "{ \"near\": 5 }", "{}" })
+        {
+            ExpectContains(Errors($"{{ \"check\": {{ \"event\": \"ai_launch\", \"range_m\": {bad} }} }}")[0],
+                "steps[0].check.range_m: a number, or exactly one of { \"lt\": n }, { \"gt\": n } or { \"between\": [low, high] }");
+        }
+
+        ExpectContains(Errors("{ \"check\": { \"event\": \"ai_launch\", \"shooter\": { \"lt\": 1 } } }")[0], "steps[0].check.shooter: shooter is a string");
+    }
+
+    static void SinceNeedsAnEarlierMark()
+    {
+        var e = Errors("{ \"mark\": { \"label\": \"a\" } }, { \"check\": { \"event\": \"time_scale\", \"since\": \"b\" } }, { \"mark\": { \"label\": \"b\" } }");
+        ExpectContains(e[0], "steps[1].check.since: no earlier mark step is labelled \"b\" (earlier marks: a)");
+        ExpectContains(Errors("{ \"mark\": {} }, " + Check)[0], "steps[0].mark: needs a \"label\"");
+        ExpectContains(Errors("{ \"mark\": { \"label\": \"a\" } }, { \"restart\": {} }, { \"check\": { \"event\": \"damage\", \"since\": \"a\" } }")[0],
+            "steps[2].check.since: no earlier mark step is labelled \"a\" (earlier marks: none)");
+    }
+
+    static void BadRegex() =>
+        ExpectContains(Errors("{ \"log\": \"(unclosed\", \"timeout\": 5 }, " + Check)[0], "steps[0].log: not a valid regex");
+
+    static void UnknownCommandArgument()
+    {
+        ExpectContains(Errors("{ \"time\": { \"speed\": 0 } }, " + Check)[0], "steps[0].time: unknown field \"speed\" (valid: scale)");
+        ExpectContains(Errors("{ \"fly\": { \"mode\": \"hold\" }, \"label\": \"x\" }, " + Check)[0], "steps[0]: unknown field \"label\" (valid: fly)");
+    }
+
+    static void CatalogArgs()
+    {
+        ExpectText(Errors("{ \"catalog\": { \"kind\": \"hardpoints\" } }, " + Check)[0],
+            "steps[0].catalog: kind=hardpoints needs type=<aircraft jsonKey> (catalog kind=aircraft lists them)");
+        ExpectText(Errors("{ \"catalog\": { \"kind\": \"aircraft\", \"type\": \"Multirole1\" } }, " + Check)[0], "steps[0].catalog: type= goes with kind=hardpoints only");
+        ExpectContains(Errors("{ \"catalog\": { \"kind\": \"loadouts\" } }, " + Check)[0], "steps[0].catalog: kind=loadouts is not a catalog (valid: missile, aircraft, vehicle, ship, loadout");
+        Parse("{ \"catalog\": { \"kind\": \"hardpoints\", \"type\": \"Multirole1\" } }, " + Check);
+    }
+
+    /// <summary>Every "(valid: ...)" list lint can print, provoked one by one; each name must be a word in lint --list.</summary>
+    static void RepeatedPoseArguments()
+    {
+        var errors = Errors("""
+            { "fly": { "mode": "off", "mode": "off" } },
+            { "spawn": { "kind": "aircraft", "type": "COIN", "name": "other", "faction": "Boscali", "speed_mps": 100, "speed_mps": 100 } },
+            """ + Check);
+        ExpectText(string.Join(" | ", errors), "steps[0].fly: duplicate field \"mode\" | steps[1].spawn: duplicate field \"speed_mps\"");
+    }
+
+    static void HandoffArguments() =>
+        ExpectContains(ScenarioFile.List(Templates), "call-only handoff arguments: mute\n");
+
+    static void ListIsComplete()
+    {
+        var provoked = new[]
+        {
+            Errors("{ \"nope\": {} }, " + Check),
+            Errors("{ \"fly\": { \"altitude\": 1 } }, { \"mark\": { \"text\": \"x\" } }, { \"time\": { \"speed\": 1 } }, { \"catalog\": { \"kind\": \"nope\", \"name\": 1 } }, " + Check),
+            Errors("{ \"wait\": { \"path\": \"own.x\", \"gt\": 1 }, \"timeout\": 1, \"held\": 1 }, { \"log\": \"x\", \"timeout\": 1, \"src\": \"\" }, " + Check),
+            Errors("{ \"require\": { \"path\": \"own.alt_msl_m\", \"gte\": 1 }, \"timeout\": 1 }, { \"check\": { \"path\": \"own.alt_msl_m\", \"gt\": 1 }, \"timeout\": 1 }"),
+            Errors("{ \"check\": { \"event\": \"nope\" } }, { \"check\": { \"event\": \"time_scale\", \"speed\": 1 } }, { \"check\": { \"log\": \"x\", \"level\": \"Error\" } }, { \"check\": {} }"),
+            Errors("{ \"check\": { \"path\": \"own.alt_msl_m\", \"near\": 1, \"tolerance\": 1 } }"),
+            Errors("{ \"check\": { \"path\": \"truth.ai.nope\", \"eq\": 1 } }, { \"ai\": { \"pin\": \"x\", \"points\": \"1,2,3\" } }, { \"analyze\": { \"target\": \"x\", \"station\": 1 } }"),
+            Errors(Check, "\"mission\": \"nowhere\", \"mods\": \"full\", \"sound\": true,"),
+            Errors("{ \"config\": { \"name\": 1 } }, { \"watch\": { \"names\": 1 } }, { \"screenshot\": { \"file\": 1 } }, { \"check\": { \"visible\": \"x\", \"text\": 1 } },"
+                + " { \"check\": { \"ui_points_at\": { \"angle\": 1 } } }, { \"check\": { \"ui_on_edge\": { \"side\": 1 } } }, { \"check\": { \"ui_on_edge\": { \"edge\": \"mid\" } } }"),
+            Errors(Slicing.Replace("\"settle_s\": 1", "\"settle_s\": 1, \"seconds\": 1") + "{ \"check\": { \"log_value\": { \"regex\": 1 } } }, { \"check\": { \"on_minus_off\": { \"field\": \"x\", \"value\": 1 } } }"),
+        }.SelectMany(e => e).ToList();
+        var listed = Regex.Split(ScenarioFile.List(Templates), "[\\s,:()\"]+").ToHashSet();
+        var valid = provoked.SelectMany(e => Regex.Matches(e, @"\(valid: ([^)]*)\)|needs exactly one of (.*)$|template \(([^)]*)\)").Select(m => m.Groups.Values.Skip(1).First(g => g.Success).Value))
+            .SelectMany(v => v.Split(", ")).ToHashSet();
+        Expect(valid.Count >= 40, $"provoked only {valid.Count} valid names: {string.Join(" ", valid)}");
+        var missing = valid.Where(v => !listed.Contains(v)).ToList();
+        Expect(missing.Count == 0, "lint accepts but --list omits: " + string.Join(", ", missing));
+    }
+
+    /// <summary>Fixtures/bad.mission.json breaks all five rules at once.</summary>
+    static void MissionRules()
+    {
+        ExpectText(string.Join(" | ", MissionLint.Errors(File.ReadAllText(Fixture("bad.mission.json")))),
+            "JsonVersion is 5, not 6; open and save the mission in this game's editor"
+            + " | no \"Mission Start\" objective, which the game starts every other objective from"
+            + " | 2 aircraft have \"playerControlled\": true; a single-player run needs exactly one"
+            + " | objective \"Start\" has no faction but ends the game (outcome \"win\"); give it a faction"
+            + " | objective \"Briefing\" is a DialogueBox, which freezes time until someone clicks");
+        ExpectContains(Errors(Check, "\"mission\": \"bad.mission.json\", \"mods\": \"clean\",", FixturesDir)[0], "mission bad.mission.json: JsonVersion is 5");
+        Expect(!MissionLint.Errors(File.ReadAllText(Fixture("bad.mission.json")), steamHost: true).Any(e => e.Contains("playerControlled")),
+            "a Steam host may carry a slot for each player joining from another PC");
+    }
+}

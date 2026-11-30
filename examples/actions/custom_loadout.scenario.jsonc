@@ -1,0 +1,30 @@
+// A custom loadout: the mission beside this file gives the player's KR-67 a loadout the game's default lacks, a double
+// MMR-S3 rack on each outer wing pylon (a hardpoint set spans both wings, so AAM1_double carries 4), and the player fires one of them at a spawned hostile aircraft. It is the recipe for testing
+// a weapon a mod adds (docs/WRITING-SCENARIOS.md, "Test a new weapon"): custom_loadout.mission.json is the airborne
+// template with one mount key per hardpoint set in its player's savedLoadout, each from
+// no-agentic call catalog kind=hardpoints type=Multirole1.
+// The vanilla game alone: clean tier, no mod under test.
+// From the repo root: no-agentic run examples/actions/custom_loadout.scenario.jsonc
+{
+  "mission": "custom_loadout.mission.json",   // airborne's start: x 27342, 3,000 m MSL, heading north, 220 m/s
+  "mods": "clean",
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "back_m": -2500, "speed_mps": 150, "name": "T1" } },   // 2.5 km ahead
+    { "ai": { "path": "T1", "points": "27342,40000,3000" } },   // straight north, so it neither fights nor evades
+    { "wait": { "path": "contacts.T1.live", "eq": true }, "timeout": 10, "label": "the player's HQ tracks T1" },
+    // Stations number each distinct weapon in hardpoint-set order: 0 gun, 1 AAM-29, 2 IRM-S2, 3 MMR-S3 (the outer pylons);
+    // no-agentic call act station=99 lists them
+    { "act": { "station": 3 } },
+    { "act": { "target": "T1" } },
+    { "check": { "all": [ { "path": "own.station.name", "eq": "MMR-S3" }, { "path": "own.station.ammo", "eq": 4 }, { "path": "own.target", "eq": "T1" } ] },
+      "label": "the loadout loaded: the MMR-S3 station holds 4, and T1 is the only target" },
+    { "mark": { "label": "fire" } },
+    { "act": { "fire": 0.2 } },   // one missile: the hold is shorter than its fire interval
+    { "check": { "event": "own_launch", "type": "AAM1", "target": "T1" }, "within": 1, "label": "the player launched an MMR-S3 (AAM1) at T1" },
+    { "check": { "event": "missile_end", "type": "AAM1", "result": "hit", "since": "fire" }, "within": 30, "label": "the MMR-S3 hit T1" },
+    { "check": { "path": "own.station.ammo", "eq": 3 }, "label": "one of the four MMR-S3 is gone" },
+  ],
+}

@@ -1,0 +1,230 @@
+using System.Diagnostics;
+using System.Text.Json;
+using NoAgenticFramework.Shared;
+
+namespace NoAgenticFramework.Runner;
+
+/// <summary>
+/// The interactive half of decision 12, after <c>launch</c> (<see cref="Program"/>'s run with <see cref="RunOptions.Launch"/>)
+/// has handed its ready game over: <c>call</c> pokes the live session, <c>stop</c> ends it, and <see cref="Recover"/> ends a
+/// session whose game went away on its own for whichever command finds it next.
+/// </summary>
+internal static class Interactive
+{
+    /// <summary>
+    /// no-agentic call: sends one command to the live launch session and prints the plugin's JSON reply. Exit 0 when it
+    /// answered ok, 1 when it refused (the reply says why), 2 when the runner didn't deliver the call, printed in the same
+    /// shape with the reason.
+    /// </summary>
+    public static int Call(string command, IReadOnlyList<string> arguments)
+    {
+        static int NotDelivered(string why)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(new Dictionary<string, object> { [ReplyFields.Ok] = false, [ReplyFields.Refused] = why }, Runs.OneLine));
+            return 2;
+        }
+
+        if (Session.CallRefusal(command) is { } refusal)
+        {
+            return NotDelivered(refusal);
+        }
+
+        SessionMarker? marker;
+        try
+        {
+            using var session = Session.Take(Session.Call, m => Recover(m, Console.Error.WriteLine));
+            marker = session.Marker;
+        }
+        catch (HarnessException e)
+        {
+            return NotDelivered(e.Message);
+        }
+
+        if (marker is null)
+        {
+            return NotDelivered("no session is live: its game had exited, so this call recovered the session instead");
+        }
+
+        // In live, BepInEx saves a set value into the install's config of that plugin.
+        if (marker.LiveGameDir is not null && command == CommandNames.Config && arguments.Any(a => a.StartsWith(CommandArgs.Value + "="))
+            && arguments.LastOrDefault(a => a.StartsWith(CommandArgs.DryRun + "=", StringComparison.Ordinal)) is null or (CommandArgs.DryRun + "=false")
+            && arguments.LastOrDefault(a => a.StartsWith(CommandArgs.Guid + "=")) is { } guid)
+        {
+            string given = guid[(CommandArgs.Guid.Length + 1)..];
+            if (Profile.GuidError(given) is { } why)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new Dictionary<string, object> { [ReplyFields.Ok] = false, [ReplyFields.Refused] = why }, Runs.OneLine));
+                return 1;
+            }
+
+            LiveInstall.Track(marker.Run, given);
+        }
+
+        try
+        {
+            var reply = new Channel(marker.Port).Send(command, arguments);
+            Console.WriteLine(reply.GetRawText());
+            return reply.GetProperty(ReplyFields.Ok).GetBoolean() ? 0 : 1;
+        }
+        catch (IOException e)
+        {
+            return NotDelivered("the game didn't answer: " + e.Message);
+        }
+    }
+
+    /// <summary>no-agentic stop: quits the live launch session's game, then ends the session. Exit 0 once the restore went through.</summary>
+    public static int Stop()
+    {
+        try
+        {
+            using var session = Session.Take(Session.Stop, m => Recover(m, Console.WriteLine));
+            if (session.Marker is not { } marker)
+            {
+                return 0;
+            }
+
+            using var game = Process.GetProcessById(marker.GamePid);
+
+            // A Process opened by PID holds no handle, and without one ExitCode throws once the game has exited.
+            _ = game.SafeHandle;
+            string how = RunEnding.Stop(game, new Channel(marker.Port));
+            if (!End(marker, "stop, " + how, playedSince: false, Console.WriteLine))
+            {
+                return 2;
+            }
+
+            session.Release();
+            return 0;
+        }
+        catch (HarnessException e)
+        {
+            Console.WriteLine("stop: " + e.Message);
+            return 2;
+        }
+    }
+
+    /// <summary>
+    /// Ends a session whose game is gone, for the command that found it: a scripted run whose runner died, or a launch session
+    /// whose game quit without stop (the plugin's idle watchdog, a crash, a kill). Throws to keep the marker when the restore
+    /// didn't go through, so the next command retries it.
+    /// </summary>
+    public static void Recover(SessionMarker marker, Action<string> say)
+    {
+        say($"recovering the {marker.Kind} session in {marker.Run}, whose game is gone");
+
+        // A killed game stays in the process list a moment after it exits, and the restore refuses while one is listed.
+        for (var until = DateTime.UtcNow.AddSeconds(10); DateTime.UtcNow < until && Process.GetProcessesByName(Game.ProcessName).Any(p => marker.Pids.Contains(p.Id));)
+        {
+            Thread.Sleep(250);
+        }
+
+        // Every framework game logs into its run folder, so a LocalLow Player.log newer than the marker means Nuclear Option ran
+        // by hand since. The run's export would roll back what that play changed and delete what it added, such as a new
+        // joystick's bindings.
+        bool playedSince = File.GetLastWriteTimeUtc(Path.Combine(Game.LocalLow, "Player.log")) > marker.Written;
+        string regFile = Path.Combine(marker.Run, Runs.PrefsReg);
+        if (playedSince)
+        {
+            say($"  Nuclear Option ran outside no-agentic since; PlayerPrefs left as they are. To roll back to the pre-run snapshot: reg import \"{regFile}\"");
+        }
+        else if (marker.GamePid != 0 && !(File.Exists(regFile) && File.Exists(Path.Combine(marker.Run, Runs.PrefsJson))))
+        {
+            say($"  could not restore PlayerPrefs: {regFile} or the {Runs.PrefsJson} beside it is gone; the run's window mode and resolution (the Screenmanager values) stay changed");
+        }
+
+        if (marker.LiveGameDir is not null && playedSince)
+        {
+            say($"  that play ran with the scenario's seeds and the framework's BepInEx.cfg keys, recording into {Path.Combine(marker.Run, "outputs")}; the install's configs go back "
+                + "to the pre-run snapshot, so a setting changed by hand since is lost, and its LogOutput.log stays as that play left it, not judged as the session's");
+        }
+
+        if (!End(marker, "the game exited without stop, and the next no-agentic command recovered the session", playedSince, say))
+        {
+            throw new HarnessException($"recovering the session in {marker.Run} didn't finish its restore; the next no-agentic command retries it");
+        }
+    }
+
+    /// <summary>
+    /// The end of a session once its game is gone, for stop and recovery alike: restore and collect as a scripted run does,
+    /// leaving PlayerPrefs and the install's LogOutput.log alone when the game was <paramref name="playedSince"/> by hand. A
+    /// launch session that reached ready also gets its built-in log checks, from the plugins its ready gate found, and
+    /// story.md told from its trace with no verdict, since a session checks nothing. Returns whether the restore went through.
+    /// </summary>
+    static bool End(SessionMarker marker, string ended, bool playedSince, Action<string> say)
+    {
+        string runDir = marker.Run, prefsFile = Path.Combine(runDir, Runs.PrefsJson), recordFile = Path.Combine(runDir, Runs.Record);
+        var results = new List<StepResult>();
+        bool restored = false;
+        var prefsBefore = !playedSince && File.Exists(prefsFile) ? JsonSerializer.Deserialize<SortedDictionary<string, string>>(File.ReadAllText(prefsFile)) : null;
+        string mission = Path.GetFileName(marker.Mission);
+        var restore = RunEnding.Restore(() => restored = true, prefsBefore, marker.Mission, Game.MissionNames().Where(m => m != mission).ToList(), runDir,
+            marker.LiveGameDir, results.Add, takeLog: !playedSince);
+        RunEnding.Collect(runDir, results.Add);
+        new[] { "restored", "install" }.SelectMany(k => restore.GetValueOrDefault(k) as List<string> ?? new()).ToList().ForEach(line => say("  " + line));
+
+        // A failed gate ends like a run with its own verdict and story; recovery only restores it.
+        if (marker.Kind != Session.Launch || !File.Exists(recordFile) || File.Exists(Path.Combine(runDir, Runs.Verdict)))
+        {
+            results.ForEach(r => say(RunEnding.StepLine(r)));
+            return restored;
+        }
+
+        var record = JsonSerializer.Deserialize<Dictionary<string, object?>>(File.ReadAllText(recordFile))!;
+        // The ready gate saves under_test at handoff. A launch interrupted during boot has only the artifact record.
+        if (!record.ContainsKey("under_test"))
+        {
+            results.ForEach(r => say(RunEnding.StepLine(r)));
+            return restored;
+        }
+
+        JsonElement Field(string key) => record.TryGetValue(key, out var v) && v is JsonElement e ? e : default;
+        var trace = new TraceFile(Path.Combine(runDir, Protocol.TraceFileName));
+        trace.ReadNew();
+        var underTest = Sources(Field("under_test"));
+        var noise = RunEnding.JudgeLogs(runDir, underTest, Sources(Field("loaded")), results.Add);
+        results.ForEach(r => say(RunEnding.StepLine(r)));
+
+        // The game's own clock: a recovered session's game may have died long before the command that found it.
+        double duration = trace.Records.LastOrDefault()?.Fields.GetValueOrDefault(RecordFields.WallTime) is double rt ? Math.Round(rt, 1) : 0;
+
+        // A retried restore keeps the ending the first attempt recorded: a stop whose restore failed was still a stop.
+        if (Field("ended") is { ValueKind: JsonValueKind.String } told)
+        {
+            ended = told.GetString()!;
+        }
+
+        record["ended"] = ended;
+        record["duration_s"] = duration;
+        record["restore"] = restore;
+        File.WriteAllText(recordFile, JsonSerializer.Serialize(record, Runs.Json));
+        var files = RunEnding.Files(runDir, verdict: false);
+        File.WriteAllText(Path.Combine(runDir, Runs.Story), Story.Build(new StoryRun
+        {
+            Scenario = Field("scenario").GetString()!, Tier = Field("tier").GetString()!, GameBuild = Field("game_build").GetString()!, Folder = runDir,
+            DurationS = duration, FocusedS = RunEnding.FocusedSeconds(trace.Records), Window = Field("focus").GetProperty("window").GetString()!,
+            Repo = Field("repo").GetString()!, Plugins = Field("plugin_lines").EnumerateArray().Select(p => p.GetString()!).ToList(),
+            LaunchedBy = Field("launched_by") is { ValueKind: JsonValueKind.String } by ? by.GetString()! : "",
+            GameArgs = Field("game_args") is { ValueKind: JsonValueKind.Array } ga ? ga.EnumerateArray().Select(a => a.GetString()!).ToList() : new(),
+            TestedSources = underTest, Files = files, Noise = noise, Ended = ended,
+            Artifacts = Field("artifact_lines") is { ValueKind: JsonValueKind.Array } a ? a.EnumerateArray().Select(l => l.GetString()!).ToList() : new(),
+            Notes = Field("steam_mp") is { ValueKind: JsonValueKind.True } ? new[] { "Multiplayer allowed under --steam-mp." } : Array.Empty<string>(),
+            Locked = Field("lock_changes") is { ValueKind: JsonValueKind.Array } lc && lc.GetArrayLength() > 0
+                ? string.Join(", ", lc.EnumerateArray().Select(c => c.GetString())) + " while it booted" : "",
+            Install = RunEnding.InstallLine(Field("install_writes") is { ValueKind: JsonValueKind.Array } w ? w.EnumerateArray().Select(f => f.GetString()!).ToList() : new(), restore),
+        }, null, results, trace.Records));
+        say($"session {Field("scenario").GetString()} ended: {ended}");
+        if (Field("artifact_lines") is { ValueKind: JsonValueKind.Array } lines)
+        {
+            foreach (var line in lines.EnumerateArray())
+            {
+                say(line.GetString()!);
+            }
+        }
+        say($"{runDir}  {string.Join(" ", files)}");
+        return restored;
+    }
+
+    /// <summary>run.json's under_test and loaded lists back into the (source, frame prefixes) pairs the log checks take.</summary>
+    static List<(string Source, string[] FramePrefixes)> Sources(JsonElement list) => list.ValueKind != JsonValueKind.Array ? new()
+        : list.EnumerateArray().Select(s => (s.GetProperty("source").GetString()!, s.GetProperty("frame_prefixes").EnumerateArray().Select(p => p.GetString()!).ToArray())).ToList();
+}

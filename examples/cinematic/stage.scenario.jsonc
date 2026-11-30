@@ -1,0 +1,13 @@
+{
+  "mission": "stage.mission.json",
+  "mods": "clean",
+  "timeout": 120,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "require": { "path": "own.type", "eq": "Fighter1" } },
+    { "fly": { "mode": "hold", "hdg_deg": 0, "alt_msl_m": 3000, "throttle": 0.7 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30 },
+    { "camera": { "mode": "attached", "target": "own", "distance_m": 50, "hdg_deg": 140, "pitch_deg": 10 } },
+    { "check": { "path": "own.alive", "eq": true } }
+  ]
+}

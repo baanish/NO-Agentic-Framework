@@ -1,0 +1,28 @@
+// The pilot's head turned in the cockpit, through the game's own cockpit look. The player's KR-67 (Multirole1) holds level
+// while four shots look straight ahead, down at the panel, at the left console and at the right console. The look lands at
+// once and holds every frame until the next camera step; each sidecar's camera block holds the look the frame reached, in the
+// step's terms: shots/console_left.json reads mode cockpit, hdg_deg -65, pitch_deg -40.
+// The vanilla game alone: clean tier. From the repo root: no-agentic run examples/camera/cockpit_look.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 for Primeva at x 27,342, z -25,992, 3,000 m MSL, heading 0
+  "mods": "clean",
+  "timeout": 90,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "camera": { "mode": "cockpit", "hdg_deg": 0, "pitch_deg": 0 } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 6, "hold": 1, "label": "looking straight ahead" },
+    { "screenshot": { "name": "ahead" } },
+    { "camera": { "mode": "cockpit", "hdg_deg": 0, "pitch_deg": -40 } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 6, "hold": 1, "label": "looking down at the panel" },
+    { "screenshot": { "name": "panel" } },
+    { "camera": { "mode": "cockpit", "hdg_deg": -65, "pitch_deg": -40 } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 6, "hold": 1, "label": "looking at the left console" },
+    { "screenshot": { "name": "console_left" } },
+    { "camera": { "mode": "cockpit", "hdg_deg": 65, "pitch_deg": -40 } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 6, "hold": 1, "label": "looking at the right console" },
+    { "screenshot": { "name": "console_right" } },
+    { "camera": { "mode": "game" } },
+    { "check": { "path": "own.alive", "eq": true }, "label": "the player flew through the shots" },
+  ],
+}

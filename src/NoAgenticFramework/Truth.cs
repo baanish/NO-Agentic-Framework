@@ -1,0 +1,199 @@
+using System;
+using System.Linq;
+using Newtonsoft.Json;
+using NoAgenticFramework.Shared;
+using NuclearOption.SavedMission;
+using UnityEngine;
+using F = NoAgenticFramework.Shared.SampleFields;
+using T = NoAgenticFramework.Shared.TruthFields;
+
+namespace NoAgenticFramework;
+
+/// <summary>Writes the truth block (<see cref="TruthFields"/>) into truth records and the <c>state tier=truth</c> reply, never into a sample.</summary>
+internal static class Truth
+{
+    public static void Write(JsonTextWriter w, Observation observation)
+    {
+        var own = GameManager.GetLocalAircraft(out var local) && !local.disabled ? local : null;
+        GameManager.GetLocalHQ(out var hq);
+        w.WritePropertyName(T.Truth);
+        w.WriteStartObject();
+        GameAi.WriteAi(w);
+        WriteUnits(w, own, hq);
+        WriteMissiles(w, own, observation);
+        WriteFactions(w);
+        if (own != null)
+        {
+            SeenByEnemy(w, own, hq);
+        }
+
+        w.WriteEndObject();
+    }
+
+    /// <summary>Whether a side hostile to the player tracks <paramref name="unit"/>, and how old the freshest such track is (<see cref="EnemyTrackAge"/>).</summary>
+    static void SeenByEnemy(JsonTextWriter w, Unit unit, FactionHQ? hq)
+    {
+        var age = EnemyTrackAge(unit, hq);
+        Observation.Field(w, T.SeenByEnemy, age is not null);
+        if (age is { } seen)
+        {
+            Observation.Field(w, T.SeenByEnemyAgeS, Math.Round(seen, 2));
+        }
+    }
+
+    /// <summary>
+    /// Every unit the mission places or a spawn names, from the game's own name registry, keyed by that name (the map's own
+    /// units carry the game's internal key and are left out, as is the player's aircraft, bound or not), nearest the player
+    /// first and destroyed ones last, at most <see cref="Protocol.MaxContacts"/>. The registry keeps a unit once it is disabled,
+    /// and a destroyed one as a Unity null (UnitRegistry.allUnits drops both at once, UnitRegistry.cs:23-31), so either reads
+    /// alive false, the test DestroyUnitObjective.cs:54 makes; a destroyed one carries its name and alive alone.
+    /// </summary>
+    static void WriteUnits(JsonTextWriter w, Aircraft? own, FactionHQ? hq)
+    {
+        var at = own != null ? own.GlobalPosition() : default;
+        w.WritePropertyName(T.Units);
+        w.WriteStartArray();
+        foreach (var entry in UnitRegistry.customIDLookup
+                     .Where(e => !e.Key.StartsWith(Unit.BUILTIN_UNIT_PREFIX, StringComparison.Ordinal) && e.Value is not (Missile or Scenery)
+                         && e.Value.SavedUnit is not SavedAircraft { playerControlled: true })
+                     .OrderBy(e => e.Value == null ? float.MaxValue : own != null ? FastMath.Distance(at, e.Value.GlobalPosition()) : 0f)
+                     .Take(Protocol.MaxContacts))
+        {
+            var unit = entry.Value;
+            w.WriteStartObject();
+            Observation.Field(w, F.Name, entry.Key);
+            Observation.Field(w, F.Alive, unit != null && !unit.disabled);
+            if (unit == null)
+            {
+                w.WriteEndObject();
+                continue;
+            }
+
+            var pos = unit.GlobalPosition();
+            Observation.Field(w, F.Id, unit.persistentID.Id);
+            Observation.Field(w, F.Type, unit.definition.jsonKey);
+            Observation.Field(w, F.Side, unit.NetworkHQ == null ? F.Neutral : hq != null && unit.NetworkHQ == hq ? F.Friendly : F.Hostile);
+            Observation.Vector(w, F.Pos, pos.x, pos.y, pos.z, 1);
+            if (unit is Aircraft or GroundVehicle or Ship && unit.rb != null)
+            {
+                var v = unit.rb.velocity;
+                Observation.Vector(w, F.VelMps, v.x, v.y, v.z, 2);
+            }
+
+            if (own != null)
+            {
+                Observation.Field(w, F.RangeM, Math.Round(FastMath.Distance(at, pos), 1));
+            }
+
+            // Where the player tier shows it (Observation.WriteContacts): a friendly unit or one with no HQ where it is, any other
+            // where the player's side last knew it.
+            if (unit.NetworkHQ == null || unit.NetworkHQ == hq)
+            {
+                Observation.Field(w, T.TrackErrorM, 0.0);
+            }
+            else if (hq != null && hq.TryGetKnownPosition(unit, out var known))
+            {
+                Observation.Field(w, T.TrackErrorM, Math.Round(FastMath.Distance(known, pos), 1));
+            }
+
+            SeenByEnemy(w, unit, hq);
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    /// <summary>The <c>missiles</c> list of <see cref="TruthFields"/>, nearest the player first, at most <see cref="Protocol.MaxContacts"/>; the target is Missile.targetID.</summary>
+    static void WriteMissiles(JsonTextWriter w, Aircraft? own, Observation observation)
+    {
+        var at = own != null ? own.GlobalPosition() : default;
+        w.WritePropertyName(T.Missiles);
+        w.WriteStartArray();
+        foreach (var missile in UnitRegistry.allUnits.OfType<Missile>().Where(m => m != null && !m.disabled)
+                     .OrderBy(m => own != null ? FastMath.Distance(at, m.GlobalPosition()) : 0f)
+                     .Take(Protocol.MaxContacts))
+        {
+            var seeker = missile.GetComponent<MissileSeeker>();
+            bool aimed = UnitRegistry.TryGetUnit(missile.targetID, out var target) && target != null;
+            w.WriteStartObject();
+            Observation.Field(w, F.Id, missile.persistentID.Id);
+            if (observation.SpawnName(missile) is { } name)
+            {
+                Observation.Field(w, F.Name, name);
+            }
+
+            Observation.Field(w, F.Type, missile.definition.jsonKey);
+            Observation.Field(w, T.Owner, missile.owner != null ? GameAi.ShownName(missile.owner) : "");
+            Observation.Field(w, T.Target, aimed ? GameAi.ShownName(target!) : "");
+            Observation.Field(w, T.Seeker, seeker != null ? seeker.GetSeekerType() : "");
+            Observation.Field(w, T.SeekerMode, missile.seekerMode switch
+            {
+                Missile.SeekerMode.activeLock => T.ActiveLock,
+                Missile.SeekerMode.activeSearch => T.ActiveSearch,
+                _ => T.Passive,
+            });
+            if (aimed)
+            {
+                Observation.Field(w, F.RangeM, Math.Round(FastMath.Distance(missile.GlobalPosition(), target!.GlobalPosition()), 1));
+            }
+
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    /// <summary>
+    /// The <c>factions</c> block of <see cref="TruthFields"/>: per faction HQ, its AircraftSupply counts and its live units (every
+    /// unit of UnitRegistry.allUnits on that HQ, missiles and scenery left out) by type, each in key order.
+    /// </summary>
+    static void WriteFactions(JsonTextWriter w)
+    {
+        w.WritePropertyName(T.Factions);
+        w.WriteStartObject();
+        foreach (var hq in FactionRegistry.GetAllHQs().Where(h => h != null && h.faction != null).OrderBy(h => h.faction.factionName, StringComparer.Ordinal))
+        {
+            w.WritePropertyName(hq.faction.factionName);
+            w.WriteStartObject();
+            w.WritePropertyName(T.Supply);
+            w.WriteStartObject();
+            foreach (var supply in hq.AircraftSupply.OrderBy(s => s.Key.jsonKey, StringComparer.Ordinal))
+            {
+                Observation.Field(w, supply.Key.jsonKey, (long)supply.Value.Count);
+            }
+
+            w.WriteEndObject();
+            w.WritePropertyName(F.Alive);
+            w.WriteStartObject();
+            foreach (var type in UnitRegistry.allUnits.Where(u => u != null && !u.disabled && u.NetworkHQ == hq && u is not (Missile or Scenery))
+                         .GroupBy(u => u.definition.jsonKey).OrderBy(g => g.Key, StringComparer.Ordinal))
+            {
+                Observation.Field(w, type.Key, (long)type.Count());
+            }
+
+            w.WriteEndObject();
+            w.WriteEndObject();
+        }
+
+        w.WriteEndObject();
+    }
+
+    /// <summary>
+    /// The freshest track any side hostile to the player holds on <paramref name="unit"/> (any HQ but the player's
+    /// <paramref name="hq"/> and the unit's own): seconds since it was last spotted, or null with none (FactionHQ.trackingDatabase,
+    /// TrackingInfo.lastSpottedTime on Time.timeSinceLevelLoad).
+    /// </summary>
+    static float? EnemyTrackAge(Unit unit, FactionHQ? hq)
+    {
+        float? age = null;
+        foreach (var enemy in FactionRegistry.GetAllHQs())
+        {
+            if (enemy != null && enemy != hq && enemy != unit.NetworkHQ && enemy.trackingDatabase.TryGetValue(unit.persistentID, out var track))
+            {
+                age = Math.Min(age ?? float.MaxValue, Time.timeSinceLevelLoad - track.lastSpottedTime);
+            }
+        }
+
+        return age;
+    }
+}

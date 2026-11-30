@@ -1,0 +1,5 @@
+{
+  "JsonVersion": 6,
+  "objectives": [{ "UniqueName": "Mission Start" }],
+  "aircraft": [{ "UniqueName": "Malformed", "type": "mod_jet", "playerControlled": true, "savedLoadout": { "Selected": "gun" } }]
+}

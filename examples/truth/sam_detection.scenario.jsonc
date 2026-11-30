@@ -1,0 +1,21 @@
+// A measurement in the truth tier: flying straight at a SAM site, how old its side's
+// track on the player is when the site launches, and the range it launches from. The side already tracks the player from
+// the start (a sensor's first scan comes within its check interval of the spawn, TargetDetector.cs:182, and a Boscali sensor
+// has the player in reach from there), so the run measures no detection range. It ends MEASURED with the two values, judged
+// by nobody; the waits still fail closed, so a site that never tracks or never fires ends INCONCLUSIVE. The vanilla game
+// alone: clean tier.
+// From the repo root: no-agentic run examples/truth/sam_detection.scenario.jsonc
+{
+  "mission": "ground_threats",   // the airborne start, SAM1 (RadarSAM1) 10.3 km ahead and AAA1 (SPAAG1), both Boscali, holding position
+  "mods": "clean",
+  "measure": true,
+  "timeout": 150,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "mark": { "label": "inbound" } },
+    { "wait": { "path": "truth.seen_by_enemy", "eq": true }, "timeout": 60, "label": "the SAM site's side tracks the player" },
+    { "wait": { "event": "ai_launch", "shooter": "SAM1", "since": "inbound" }, "timeout": 60, "label": "SAM1 launches" },
+    { "record": { "path": "truth.seen_by_enemy_age_s" }, "label": "age of the side's track on the player as SAM1 launches, s" },
+    { "record": { "event": "ai_launch", "field": "range_m", "shooter": "SAM1", "since": "inbound" }, "label": "SAM1's launch range, m" },
+  ],
+}

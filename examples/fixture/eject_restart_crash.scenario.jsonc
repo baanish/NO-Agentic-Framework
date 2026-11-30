@@ -1,0 +1,47 @@
+// Lifecycle with the fixture mod loaded: the gear goes down and up, the pilot ejects (eject, and no destroyed
+// for the aircraft the sequence then disables), a restart brings a fresh aircraft with every subscription bound to it and
+// the fixture's arrow rebuilt on the new HUD, then Fly dives into the ground (destroyed, and no touchdown from the wreck's
+// bounces after it) and a second restart recovers again. The built-in log check then holds the fixture to no errors across both reloads.
+// Clean tier: the framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/eject_restart_crash.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL over land (about 400 m of ground below), heading 0, 220 m/s, respawn allowed
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "ui": ["AgenticFixtureArrow"],
+  "timeout": 240,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "act": { "gear": "down" } },
+    { "check": { "event": "gear", "state": "down" }, "within": 8, "label": "the gear came down" },
+    { "act": { "gear": "up" } },
+    { "check": { "all": [ { "event": "gear", "state": "up" }, { "path": "own.gear", "eq": "up" } ] }, "within": 8, "label": "and went up again" },
+
+    { "mark": { "label": "eject" } },
+    { "act": { "eject": true } },
+    { "check": { "all": [ { "event": "eject", "since": "eject" }, { "not": { "event": "destroyed", "since": "eject" } } ] }, "within": 2, "for": 5,
+      "label": "the pilot ejected, and the aircraft left behind is not reported destroyed" },
+
+    { "restart": {} },   // waits for mission_ready
+    { "check": { "event": "mission_ready", "bound": "warning_on warning_off own_launch missile_end damage destroyed eject returned touchdown gear part_detached" },
+      "label": "the new mission is ready with every subscription bound to the new aircraft" },
+    { "check": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.hp_frac", "eq": 1 }, { "path": "own.alt_msl_m", "near": 3000, "tol": 50 },
+                          { "path": "fly.mode", "eq": "off" }, { "visible": "AgenticFixtureArrow" } ] }, "within": 2,
+      "label": "a fresh aircraft at the mission's start, Fly let go, and the fixture's arrow back on the new HUD" },
+
+    // A dive toward a point far below the ground, steeper than AutoAim's terrain warning can pull out of
+    { "mark": { "label": "crash" } },
+    { "fly": { "mode": "hold", "alt_msl_m": -20000, "hdg_deg": 0, "throttle": 1 } },
+    { "wait": { "event": "destroyed", "since": "crash" }, "timeout": 60, "label": "the aircraft hit the ground" },
+    // A crash that reaches the ground before the game disables the jet writes touchdown just before destroyed. The mark lands
+    // 0.1 to 0.2 s after destroyed, usually after the wreck's first impact, so the check reads the wreck's later lift-offs and
+    // re-landings, which the game raises as touchdowns for a disabled aircraft too (Aircraft.cs:1812-1824).
+    { "mark": { "label": "wreck" } },
+    { "check": { "all": [ { "path": "own.alive", "eq": false }, { "not": { "event": "touchdown", "since": "wreck" } } ] }, "for": 5,
+      "label": "the wreck reads not alive, and its bounces are no touchdown" },
+
+    { "restart": {} },
+    { "check": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.hp_frac", "eq": 1 } ] }, "within": 2, "label": "a second restart recovers again" },
+  ],
+}

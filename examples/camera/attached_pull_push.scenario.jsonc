@@ -1,0 +1,35 @@
+// An attached camera holds dead head-on through a pull and a push. The player's KR-67 (Multirole1) levels at 3,000 m, the
+// camera attaches 25 m off its nose (hdg_deg 0, pitch_deg 0 in the aircraft's own frame), and the hold climbs for 4,500 m
+// (a pull) and then dives for 2,000 m (a push); a screenshot at each peak load shows the jet nose-on with its wings level in
+// the frame. Every sample while the camera is attached carries camera.hdg_deg and camera.pitch_deg, where the camera sits in
+// the aircraft's frame, so the trace holds the camera's error off the nose axis at 50 Hz through the whole manoeuvre.
+// The vanilla game alone: clean tier. From the repo root: no-agentic run examples/camera/attached_pull_push.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 for Primeva at 3,000 m MSL, heading 0
+  "mods": "clean",
+  "sample_hz": 50,
+  "timeout": 240,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "camera": { "mode": "attached", "target": "own", "distance_m": 25, "hdg_deg": 0, "pitch_deg": 0 } },
+    { "wait": { "path": "camera.mode", "eq": "attached" }, "timeout": 3, "hold": 1, "label": "the camera holds attached" },
+    { "screenshot": { "name": "level" } },
+    { "fly": { "mode": "hold", "alt_msl_m": 4500, "hdg_deg": 0, "throttle": 1 } },
+    { "wait": { "path": "own.load_g", "gt": 1.8 }, "timeout": 15, "label": "the pull: above 1.8 g" },
+    { "screenshot": { "name": "pull" } },
+    { "wait": { "path": "own.pitch_deg", "gt": 15 }, "timeout": 20, "label": "climbing past 15 degrees nose up" },
+    { "fly": { "mode": "hold", "alt_msl_m": 2000, "hdg_deg": 0, "throttle": 0.6 } },
+    { "wait": { "path": "own.load_g", "lt": 0.6 }, "timeout": 15, "label": "the push: below 0.6 g" },
+    { "screenshot": { "name": "push" } },
+    { "wait": { "path": "own.pitch_deg", "lt": -10 }, "timeout": 20, "label": "diving past 10 degrees nose down" },
+    { "check": { "all": [
+        { "path": "camera.mode", "eq": "attached" },
+        { "any": [ { "path": "camera.hdg_deg", "lt": 0.5 }, { "path": "camera.hdg_deg", "gt": 359.5 } ] },
+        { "path": "camera.pitch_deg", "near": 0, "tol": 0.5 },
+        { "path": "camera.distance_m", "near": 25, "tol": 0.5 } ] },
+      "label": "after the pull and the push the camera still sits on the nose axis, 25 m out" },
+    { "camera": { "mode": "game" } },
+  ],
+}

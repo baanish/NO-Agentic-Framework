@@ -1,0 +1,181 @@
+using System.Diagnostics;
+using System.Text.Json;
+using NoAgenticFramework.Shared;
+
+namespace NoAgenticFramework.Runner;
+
+/// <summary>
+/// session.json: the command that holds the session (<see cref="Session.Run"/> or <see cref="Session.Launch"/>), its run and
+/// mission folders, the game's PID and command port once launched, and when it was last written, which recovery compares
+/// with LocalLow's Player.log to tell whether the game was played by hand since. In the live tier, <see cref="LiveGameDir"/>
+/// is the install recovery restores (<see cref="LiveInstall.Restore"/>), or names when the run folder is gone. A group's run
+/// lists its clients' PIDs in <see cref="ClientPids"/>, and recovery waits until every one is gone.
+/// </summary>
+public sealed record SessionMarker(string Kind, string Run, string Mission, int GamePid = 0, int Port = 0, DateTime Written = default, string? LiveGameDir = null,
+    int[]? ClientPids = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IEnumerable<int> Pids => (ClientPids ?? Array.Empty<int>()).Prepend(GamePid);
+}
+
+/// <summary>
+/// The session every no-agentic process shares (decisions 9 and 12), in <c>%LOCALAPPDATA%\no-agentic</c>. session.json, the
+/// marker, exists from before a run or launch changes anything outside its run folder until its restore succeeds. While the
+/// marker's game is alive (by PID and process name) the session is live and is the lock: run and launch refuse, and call
+/// and stop act on a launch session through its port and run folder. session.lock is held open only while one process
+/// changes the session (a scripted run from start to end, a launch until its game is ready, a stop, a recovery), so two never
+/// interleave and none mistakes a session still booting for an abandoned one. A marker whose game is gone belongs to a
+/// crashed or abandoned session, and the next command recovers it.
+/// </summary>
+public sealed class Session : IDisposable
+{
+    public const string Run = "run", Launch = "launch", Call = "call", Stop = "stop";
+
+    /// <summary>%LOCALAPPDATA%\no-agentic: the session files.</summary>
+    static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "no-agentic");
+    static readonly string MarkerPath = Path.Combine(Dir, "session.json");
+    internal static readonly string LockPath = Path.Combine(Dir, "session.lock");
+
+    internal static SessionMarker? ReadMarker() => File.Exists(MarkerPath) ? JsonSerializer.Deserialize<SessionMarker>(File.ReadAllText(MarkerPath)) : null;
+
+    internal static FileStream OpenLock()
+    {
+        Directory.CreateDirectory(Dir);
+        return new FileStream(LockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    readonly FileStream held;
+    bool released;
+
+    Session(FileStream held, SessionMarker? marker)
+    {
+        this.held = held;
+        Marker = marker;
+    }
+
+    /// <summary>The session this process holds, once <see cref="Write"/>n, or the live launch session call and stop act on.</summary>
+    public SessionMarker? Marker { get; private set; }
+
+    /// <summary>The commands call sends: ready, every command a scenario step can send, and the call-only ui, state and suggest.</summary>
+    public static readonly IReadOnlyList<string> CallCommands = CommandNames.CallArgs.Keys.Prepend(CommandNames.Ready).ToList();
+
+    /// <summary>
+    /// The session rules, apart from the files: why <paramref name="command"/> may not go ahead, or null. No session: run and
+    /// launch start one, and call and stop have nothing to act on. A session whose game is gone refuses nobody, since
+    /// <see cref="Take"/> recovers it first. A live launch session is call's and stop's and refuses run and launch. A live
+    /// scripted run refuses everyone.
+    /// </summary>
+    public static string? Refusal(string command, SessionMarker? marker, bool gameAlive)
+    {
+        bool acts = command is Call or Stop;
+        if (marker is null)
+        {
+            return acts ? "no session is live; start one with no-agentic launch <check>.scenario.jsonc" : null;
+        }
+
+        if (!gameAlive)
+        {
+            return null;
+        }
+
+        string which = $"game pid {marker.GamePid}, run folder {marker.Run}";
+        return marker.Kind != Launch ? $"a scripted run is in progress ({which}); wait for it to end"
+            : acts ? null
+            : $"a launch session is live ({which}); end it with no-agentic stop";
+    }
+
+    /// <summary>
+    /// Why call won't send <paramref name="command"/>, or null. The game answers an unknown command with a bare status code, so
+    /// the runner names the valid ones; quit would end the game with nothing put back, which is stop's job.
+    /// </summary>
+    public static string? CallRefusal(string command) => command == CommandNames.Quit
+        ? "quit would end the game and leave PlayerPrefs and the mission for recovery; no-agentic stop quits, restores and writes story.md"
+        : CallCommands.Contains(command) ? null
+        : $"unknown command \"{command}\" (valid: {string.Join(", ", CallCommands)})";
+
+    /// <summary>
+    /// Takes session.lock and settles what session.json holds for <paramref name="command"/>: refuses with the
+    /// <see cref="Refusal"/>, or recovers a session whose game is gone through <paramref name="recover"/> (which throws to keep
+    /// the marker for the next command), or hands call and stop the live launch session in <see cref="Marker"/>.
+    /// </summary>
+    public static Session Take(string command, Action<SessionMarker> recover)
+    {
+        FileStream held;
+        try
+        {
+            held = OpenLock();
+        }
+        catch (IOException)
+        {
+            throw new HarnessException($"another no-agentic command (a scripted run, a launch still booting, or a stop) holds {LockPath}; try again once it returns");
+        }
+
+        try
+        {
+            var marker = File.Exists(MarkerPath) ? JsonSerializer.Deserialize<SessionMarker>(File.ReadAllText(MarkerPath)) : null;
+            bool alive = marker is not null && marker.Pids.Any(GameAlive);
+            if (Refusal(command, marker, alive) is { } why)
+            {
+                throw new HarnessException(why);
+            }
+
+            if (marker is not null && !alive)
+            {
+                recover(marker);
+                File.Delete(MarkerPath);
+                marker = null;
+            }
+
+            return new Session(held, marker);
+        }
+        catch
+        {
+            held.Dispose();
+            throw;
+        }
+    }
+
+    public void SetGame(int pid, int port) => Write(Marker! with { GamePid = pid, Port = port });
+
+    /// <summary>
+    /// The restore succeeded, so the marker goes on Dispose. Without this it stays: a launch hands its live session to call
+    /// and stop that way, and a failed restore leaves it for the next command to retry.
+    /// </summary>
+    public void Release() => released = true;
+
+    public void Dispose()
+    {
+        if (released)
+        {
+            File.Delete(MarkerPath);
+        }
+
+        held.Dispose();
+    }
+
+    /// <summary>run and launch, and SetGame: the marker goes down before anything outside the run folder changes.</summary>
+    public void Write(SessionMarker marker)
+    {
+        Marker = marker with { Written = DateTime.UtcNow };
+        File.WriteAllText(MarkerPath, JsonSerializer.Serialize(Marker));
+    }
+
+    /// <summary>By name as well as PID: after a reboot the PID may belong to another process, often one this user can't open.</summary>
+    internal static bool GameAlive(int pid)
+    {
+        if (pid == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var p = Process.GetProcessById(pid);
+            return p.ProcessName == Game.ProcessName;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+}

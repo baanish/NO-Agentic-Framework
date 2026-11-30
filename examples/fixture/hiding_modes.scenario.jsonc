@@ -1,0 +1,50 @@
+// UI readback's visible flag on the fixture mod: the mod's Hide setting, set at runtime through the config
+// command, hides its arrow five ways, and each reads not visible within 0.5 s. Graphic.enabled false takes the arrow off the
+// list (enabled_count 0); colour alpha 0, a disabled canvas, a place off screen and a CrossFadeAlpha fade leave it listed
+// (enabled_count 1) but count none visible. Clean tier: the framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/hiding_modes.scenario.jsonc
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "ui": ["AgenticFixtureArrow"],
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 1, "label": "level at 3,000 m" },
+    { "check": { "all": [ { "visible": "AgenticFixtureArrow" }, { "path": "ui.AgenticFixtureArrow.count", "eq": 1 } ] }, "within": 2,
+      "label": "the arrow starts visible" },
+    { "mark": { "label": "modes" } },
+
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "Hide", "value": "Enabled" } },
+    { "check": { "all": [ { "not": { "visible": "AgenticFixtureArrow" } }, { "path": "ui.AgenticFixtureArrow.count", "eq": 0 },
+                          { "path": "ui.AgenticFixtureArrow.enabled_count", "eq": 0 } ] },
+      "within": 0.5, "label": "Graphic.enabled false hides it within 0.5 s, and it is no longer listed" },
+
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "Hide", "value": "Alpha" } },
+    { "check": { "all": [ { "not": { "visible": "AgenticFixtureArrow" } }, { "path": "ui.AgenticFixtureArrow.count", "eq": 0 },
+                          { "path": "ui.AgenticFixtureArrow.enabled_count", "eq": 1 } ] },
+      "within": 0.5, "label": "colour alpha 0 hides it, still listed" },
+
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "Hide", "value": "Canvas" } },
+    { "check": { "all": [ { "not": { "visible": "AgenticFixtureArrow" } }, { "path": "ui.AgenticFixtureArrow.count", "eq": 0 },
+                          { "path": "ui.AgenticFixtureArrow.enabled_count", "eq": 1 } ] },
+      "within": 0.5, "label": "a disabled canvas hides it, still listed" },
+
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "Hide", "value": "OffScreen" } },
+    { "check": { "all": [ { "not": { "visible": "AgenticFixtureArrow" } }, { "path": "ui.AgenticFixtureArrow.count", "eq": 0 },
+                          { "path": "ui.AgenticFixtureArrow.enabled_count", "eq": 1 } ] },
+      "within": 0.5, "label": "a place off screen hides it, still listed" },
+
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "Hide", "value": "CrossFade" } },
+    { "check": { "all": [ { "not": { "visible": "AgenticFixtureArrow" } }, { "path": "ui.AgenticFixtureArrow.count", "eq": 0 },
+                          { "path": "ui.AgenticFixtureArrow.enabled_count", "eq": 1 } ] },
+      "within": 0.5, "label": "CrossFadeAlpha to 0 hides it through the CanvasRenderer, colour alpha still 1, still listed" },
+
+    { "config":{ "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "Hide", "value": "None" } },
+    { "check": { "all": [ { "visible": "AgenticFixtureArrow" }, { "path": "ui.AgenticFixtureArrow.count", "eq": 1 } ] }, "within": 0.5,
+      "label": "Hide None shows it again" },
+    { "check": { "event": "config_set", "key": "Hide", "value": "OffScreen", "since": "modes" }, "label": "the config command traced each set" },
+    { "check": { "log": "^Fixture state: hide=Canvas, ", "source": "NO Agentic Fixture", "since": "modes" }, "label": "the fixture logged each state" },
+  ],
+}

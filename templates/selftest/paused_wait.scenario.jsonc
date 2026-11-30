@@ -1,0 +1,15 @@
+// Selftest, must be INCONCLUSIVE harness: (exit 2): the agent pauses with time scale=0, so sim time stops and the wait
+// after it can never decide. It fails closed after 5 wall seconds instead of reading as not met. The check after it can't
+// hold, so a run that kept going would FAIL instead.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 90,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "time": { "scale": 0 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 20, "hold": 3, "label": "holds 3,000 m while paused" },
+    { "check": { "path": "own.alt_msl_m", "lt": 0 }, "label": "never evaluated" },
+  ],
+}

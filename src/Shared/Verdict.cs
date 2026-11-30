@@ -1,0 +1,322 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace NoAgenticFramework.Shared;
+
+/// <summary>A verdict or a step's result; <see cref="Measured"/> is a measurement scenario's verdict and a record step's result.</summary>
+public enum Outcome { Pass, Fail, Inconclusive, Measured }
+
+/// <summary>Step kinds: the commands in <see cref="CommandNames.StepArgs"/>, the five watch kinds, slices, and the runner's own gate and built-in results.</summary>
+public static class StepKinds
+{
+    public const string Gate = "gate";
+    public const string Builtin = "builtin";
+    public const string Wait = "wait";
+    public const string Log = "log";
+    public const string Require = "require";
+    public const string Check = "check";
+
+    /// <summary>Reads a value into the run's records, never judging it (<see cref="RecordCondition"/>).</summary>
+    public const string Record = "record";
+
+    /// <summary>Interleaved on and off slices of a mod's setting, each slice's frames summarised as a frames event (decision 4).</summary>
+    public const string Slices = "slices";
+
+    public static bool IsCommand(string kind) => CommandNames.StepArgs.ContainsKey(kind);
+
+    public static bool IsScenarioStep(string kind) => kind is not (Gate or Builtin);
+}
+
+/// <summary>Error and Fatal lines from a source nobody judged, collapsed: <see cref="Count"/> repeats of the same first line.</summary>
+public sealed record NoiseLine(string Level, string Source, string Text, int Count);
+
+/// <summary>
+/// One step's result. <see cref="Detail"/> holds the values that decided it; for INCONCLUSIVE it starts with
+/// <c>setup:</c> (fix the scenario) or <c>harness:</c> (report the framework or game).
+/// </summary>
+public sealed record StepResult(string Kind, string Label, Outcome Outcome, double? T, string Detail, string State = "")
+{
+    public bool Contaminated { get; init; }
+}
+
+/// <summary>
+/// What a record step read, as verdict.json lists it under <c>records</c>: its label, what it read (a path, or an event's name
+/// and field), when (the sample read, or the matched event), and the value, a number, string or true/false, or null when the
+/// path or event was absent.
+/// </summary>
+public sealed record RecordedValue(string Label, string Of, double T, object? Value)
+{
+    public IReadOnlyList<MeasurementTouch> Touches { get; init; } = Array.Empty<MeasurementTouch>();
+    public bool Contaminated => Touches.Count > 0;
+}
+
+public sealed record Verdict(Outcome Outcome, string Reason)
+{
+    public int ExitCode => Outcome switch { Outcome.Pass or Outcome.Measured => 0, Outcome.Fail => 1, _ => 2 };
+
+    public static string Word(Outcome o) => o switch { Outcome.Pass => "PASS", Outcome.Fail => "FAIL", Outcome.Measured => "MEASURED", _ => "INCONCLUSIVE" };
+
+    /// <summary>
+    /// Decision 4's fail-closed rules, in order: the owner's takeover, which taints the run from its first press so that nothing
+    /// before or after it (a failure, the log checks) decides it; anything outside the scenario touching the run or the
+    /// framework reporting its own error, then any failure, then any step that couldn't decide, then a run that stopped early
+    /// or checked nothing. Only what is left is PASS, or for a <paramref name="measure"/> scenario MEASURED, its reason listing
+    /// what each record step read, and only when one was read: a measurement whose requires and waits held, whose checks (if
+    /// any) passed, and which ran every step.
+    /// </summary>
+    public static Verdict Decide(IReadOnlyList<StepResult> results, int scenarioSteps, IReadOnlyList<string> outsideTouches, bool measure = false)
+    {
+        if (results.FirstOrDefault(r => r.Outcome == Outcome.Inconclusive && r.Detail.StartsWith(OwnerPrefix, StringComparison.Ordinal)) is { } owner)
+        {
+            return new Verdict(Outcome.Inconclusive, owner.Detail);
+        }
+
+        if (outsideTouches.Count > 0)
+        {
+            return new Verdict(Outcome.Inconclusive, "harness: " + outsideTouches[0]);
+        }
+
+        // Only FrameworkErrors gives a builtin result that is INCONCLUSIVE; a broken framework can fake a failure or a stall.
+        if (results.FirstOrDefault(r => r.Kind == StepKinds.Builtin && r.Outcome == Outcome.Inconclusive) is { } framework)
+        {
+            return new Verdict(Outcome.Inconclusive, framework.Detail);
+        }
+
+        if (results.FirstOrDefault(r => r.Outcome == Outcome.Fail) is { } fail)
+        {
+            return new Verdict(Outcome.Fail, $"{fail.Kind} {fail.Label}: {fail.Detail}");
+        }
+
+        if (results.FirstOrDefault(r => r.Outcome == Outcome.Inconclusive) is { } stop)
+        {
+            return new Verdict(Outcome.Inconclusive, stop.Detail);
+        }
+
+        int ran = results.Count(r => StepKinds.IsScenarioStep(r.Kind));
+        if (ran < scenarioSteps)
+        {
+            return new Verdict(Outcome.Inconclusive, $"harness: only {ran} of {scenarioSteps} steps ran");
+        }
+
+        var records = results.Where(r => r.Kind == StepKinds.Record).ToList();
+        if (measure)
+        {
+            var slices = results.Where(r => r.Kind == StepKinds.Slices).ToList();
+            if (slices.Count > 0 && slices.All(r => r.Contaminated))
+            {
+                return new Verdict(Outcome.Inconclusive, "setup: every slice is contaminated by physical input or a focus change");
+            }
+
+            if (records.Count > 0 && records.All(r => r.Contaminated))
+            {
+                return new Verdict(Outcome.Inconclusive, "setup: every measurement record is contaminated by physical input or a focus change");
+            }
+
+            return records.Count == 0 ? new Verdict(Outcome.Inconclusive, "setup: no record step was evaluated")
+                : new Verdict(Outcome.Measured, $"{records.Count} record{(records.Count == 1 ? "" : "s")}: {string.Join("; ", records.Select(r => $"{r.Label}: {r.Detail}"))}");
+        }
+
+        if (!results.Any(r => r.Kind == StepKinds.Check))
+        {
+            return new Verdict(Outcome.Inconclusive, "setup: no check step was evaluated");
+        }
+
+        return new Verdict(Outcome.Pass, $"{ran} steps passed");
+    }
+
+    /// <summary>The label of the gate result a restore that did not go through, or did not check out, reports (RunEnding.Restore).</summary>
+    public const string RestoreLabel = "restore";
+
+    /// <summary>
+    /// A restore that did not complete, told as the first note, before the reason: a failure still decides the verdict, since it
+    /// is the mod's evidence and no later harness stop outranks it, but the player's game is left to put back. Null when the
+    /// restore went through, or when it is the verdict's own reason.
+    /// </summary>
+    public static string? RestoreProblem(IReadOnlyList<StepResult> results, Verdict verdict) =>
+        results.FirstOrDefault(r => r.Kind == StepKinds.Gate && r.Label == RestoreLabel && r.Outcome == Outcome.Inconclusive) is { } restore
+        && restore.Detail != verdict.Reason ? restore.Detail : null;
+
+    /// <summary>How an INCONCLUSIVE reason caused by the owner's takeover starts.</summary>
+    public const string OwnerPrefix = "owner:";
+
+    /// <summary>
+    /// Why a run stopped at the owner's takeover (<see cref="EventNames.OwnerTakeover"/>), from its first press on: neither the
+    /// mod's fault nor the framework's, and no evidence either way, so the run can't PASS or FAIL and is run again for a verdict.
+    /// <paramref name="missionTimeS"/> is null in a trace that predates it.
+    /// </summary>
+    public static string OwnerTookOver(double t, string button, double? missionTimeS) =>
+        $"{OwnerPrefix} taken over by the player at {(missionTimeS is { } m ? $"mission time {Format.Number(m)} s (t={Format.Number(t)})" : $"t={Format.Number(t)}")}"
+        + $" with {(button == EventNames.TakeoverKey ? button : button + " on the F8 panel")}, so the steps from there did not run and the run can't PASS or FAIL;"
+        + " story.md tells what the player did; run the scenario again for a verdict";
+
+    /// <summary>
+    /// The player's aircraft destroyed, or its pilot ejected, before the step that decided the verdict (the first FAIL, else
+    /// the first INCONCLUSIVE, as <see cref="Decide"/> picks them) was decided, with no restart in between: the first thing to
+    /// know about that step, since a shot-down player fails or refuses whatever comes after. Told first by the verdict output,
+    /// the digest and the story header, as before the step began (where the result before it was decided) or during its
+    /// window, since a loss during a step may be what the step was about. Null when the deciding step is no scenario step (a
+    /// builtin log check) or no loss comes before its decision, so a loss after a real failure never explains it away.
+    /// </summary>
+    public static string? PlayerLoss(IReadOnlyList<StepResult> results, IReadOnlyList<TraceRecord> trace)
+    {
+        var list = results.ToList();
+        int at = list.FindIndex(r => r.Outcome == Outcome.Fail);
+        at = at >= 0 ? at : list.FindIndex(r => r.Outcome == Outcome.Inconclusive);
+        var step = at >= 0 ? list[at] : null;
+        if (step is null || !StepKinds.IsScenarioStep(step.Kind) || step.T is null)
+        {
+            return null;
+        }
+
+        TraceRecord? loss = null;
+        foreach (var r in trace.TakeWhile(r => r.T <= step.T).Where(r => r.Kind == RecordKinds.Event))
+        {
+            string name = r.Text(RecordFields.Name);
+            loss = name == EventNames.MissionReady ? null : name is EventNames.Destroyed or EventNames.Eject ? loss ?? r : loss;
+        }
+
+        if (loss is null)
+        {
+            return null;
+        }
+
+        string what = loss.Text(RecordFields.Name) == EventNames.Destroyed ? "player aircraft destroyed" : "player ejected";
+        double began = list.Take(at).LastOrDefault(r => r.T is not null)?.T ?? 0;
+        return loss.T <= began
+            ? $"{what} at t={Format.Number(loss.T)}, before the step that began at t={Format.Number(began)} and did not pass"
+            : $"{what} at t={Format.Number(loss.T)}, during the step from t={Format.Number(began)} to t={Format.Number(step.T.Value)} that did not pass";
+    }
+
+    static readonly Regex RecordStart = new(@"^\[(Fatal|Error|Warning|Message|Info|Debug)\s*:\s*([^\]]*?)\] ?(.*)$");
+
+    /// <summary>
+    /// BepInEx's LogOutput.log as (level, source, text) records; a record's continuation lines (a stack trace) stay in its text.
+    /// It is complete for every source from the first line, unlike the trace, which starts at the framework's Awake.
+    /// </summary>
+    public static List<(string Level, string Source, string Text)> ParseBepInExLog(string log)
+    {
+        var records = new List<(string Level, string Source, string Text)>();
+        foreach (var line in log.Split('\n'))
+        {
+            var m = RecordStart.Match(line.TrimEnd('\r'));
+            if (m.Success)
+            {
+                records.Add((m.Groups[1].Value, m.Groups[2].Value.Trim(), m.Groups[3].Value));
+            }
+            else if (records.Count > 0)
+            {
+                var last = records[^1];
+                records[^1] = (last.Level, last.Source, last.Text + "\n" + line.TrimEnd('\r'));
+            }
+        }
+
+        return records;
+    }
+
+    /// <summary>
+    /// The built-in log check for one plugin under test: no Error or Fatal line from its log source, and no Unity exception
+    /// with a stack frame in its assembly, which <paramref name="framePrefixes"/> stand for.
+    /// </summary>
+    public static StepResult LogCheck(IReadOnlyList<(string Level, string Source, string Text)> log, string source, IReadOnlyList<string> framePrefixes)
+    {
+        var bad = log.Where(r => r.Level is "Error" or "Fatal" && IsFrom(r.Source, r.Text, source, framePrefixes)).ToList();
+        string label = $"no errors from {source}";
+        return bad.Count == 0
+            ? new StepResult(StepKinds.Builtin, label, Outcome.Pass, null, "0 lines")
+            : new StepResult(StepKinds.Builtin, label, Outcome.Fail, null,
+                $"{bad.Count} error line{(bad.Count == 1 ? "" : "s")}, first: [{bad[0].Level} {bad[0].Source}] {FirstLine(bad[0].Text)}");
+    }
+
+    /// <summary>
+    /// The same check on the framework itself. Its errors (Fly dropping out, a broken trace, a throw in its Update) mean
+    /// the run can't be judged, so they make it INCONCLUSIVE rather than FAIL.
+    /// </summary>
+    public static StepResult? FrameworkErrors(IReadOnlyList<(string Level, string Source, string Text)> log)
+    {
+        var check = LogCheck(log, Protocol.PluginName, FrameworkPrefixes);
+        return check.Outcome == Outcome.Pass ? null
+            : check with { Label = "no errors from the framework", Outcome = Outcome.Inconclusive, Detail = "harness: the framework logged " + check.Detail };
+    }
+
+    public static readonly string[] FrameworkPrefixes = { Protocol.PluginNamespace + "." };
+
+    /// <summary>
+    /// Whether a log record with this source and text is the plugin's: logged under its log source, or a Unity exception with
+    /// a stack frame in its assembly. The log check, the noise list and the story all ask this, so they agree on whose line it is.
+    /// </summary>
+    public static bool IsFrom(string recordSource, string text, string source, IReadOnlyList<string> framePrefixes) =>
+        recordSource == source || (recordSource == "Unity Log" && HasFrameIn(text, framePrefixes));
+
+    /// <summary>
+    /// Every Error and Fatal line that neither the framework nor a plugin under test wrote: other mirrored mods and the game
+    /// itself. Listed in the verdict and story, never judged (decision 9). A Unity exception is listed under the loaded
+    /// plugin whose frame comes first in its stack, so NoWingmen's quit error reads as NoWingmen's. Repeats of one line
+    /// collapse into a count.
+    /// </summary>
+    public static List<NoiseLine> Noise(IReadOnlyList<(string Level, string Source, string Text)> log,
+        IReadOnlyList<(string Source, string[] FramePrefixes)> underTest, IReadOnlyList<(string Source, string[] FramePrefixes)> loaded)
+    {
+        var judged = underTest.Append<(string Source, string[] FramePrefixes)>((Protocol.PluginName, FrameworkPrefixes)).ToList();
+        return log.Where(r => r.Level is "Error" or "Fatal" && !judged.Any(j => IsFrom(r.Source, r.Text, j.Source, j.FramePrefixes)))
+            .GroupBy(r => (r.Level, Source: r.Source == "Unity Log"
+                ? Frames(r.Text).Select(f => loaded.FirstOrDefault(p => p.FramePrefixes.Any(x => f.StartsWith(x, StringComparison.Ordinal))).Source).FirstOrDefault(s => s is not null) ?? r.Source
+                : r.Source, Text: Headline(r.Text)))
+            .Select(g => new NoiseLine(g.Key.Level, g.Key.Source, g.Key.Text, g.Count()))
+            .ToList();
+    }
+
+    /// <summary>
+    /// What touched the run from outside the scenario (decision 7): a time-scale write by the game between
+    /// <paramref name="from"/> and <paramref name="to"/> (a pause menu, a dialogue box). The scenario's own <c>time</c> steps are
+    /// tagged <c>agentic</c>, and a restart's own writes fall between its accepted command and the <c>mission_ready</c> after
+    /// it; neither counts. A key or mouse press (<c>human_input</c>) is not one: the input lock keeps it off the aircraft, so
+    /// the story tells it and the verdict never reads it.
+    /// </summary>
+    public static List<string> OutsideTouches(IReadOnlyList<TraceRecord> trace, double from, double to)
+    {
+        var touches = new List<string>();
+        bool restarting = false;
+        foreach (var r in trace)
+        {
+            string name = r.Text(RecordFields.Name);
+            if (r.Kind == RecordKinds.Command && name == CommandNames.Restart)
+            {
+                restarting |= r.Fields.TryGetValue(RecordFields.Reply + "." + ReplyFields.Ok, out var ok) && ok is true;
+            }
+
+            if (r.Kind != RecordKinds.Event || r.T > to)
+            {
+                continue;
+            }
+
+            if (name == EventNames.MissionReady)
+            {
+                restarting = false;
+            }
+            else if (name == EventNames.TimeScale && r.Text(RecordFields.By) == EventNames.ByGame && !restarting && r.T >= from)
+            {
+                touches.Add($"the game changed the time scale from {r.Text(RecordFields.From)} to {r.Text(RecordFields.To)} at t={Format.Number(r.T)} (a pause menu?)");
+            }
+        }
+
+        return touches;
+    }
+
+    /// <summary>
+    /// A stack frame starting with one of <paramref name="prefixes"/> on any line after the message: Unity's
+    /// "Ns.Type.Method () (at ...)" under "Stack trace:", or .NET's "  at Ns.Type.Method ()" when the game logs a caught
+    /// exception itself.
+    /// </summary>
+    static bool HasFrameIn(string text, IReadOnlyList<string> prefixes) => Frames(text).Any(frame => prefixes.Any(p => frame.StartsWith(p, StringComparison.Ordinal)));
+
+    static IEnumerable<string> Frames(string text) => text.Split('\n').Skip(1)
+        .Select(line => line.Trim())
+        .Select(line => line.StartsWith("at ", StringComparison.Ordinal) ? line[3..] : line);
+
+    public static string FirstLine(string text) => text.Split('\n')[0].TrimEnd('\r');
+
+    /// <summary>The first line with any text, for a record whose message starts with a blank line (the game logs some that way).</summary>
+    public static string Headline(string text) => text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "(no message)";
+}

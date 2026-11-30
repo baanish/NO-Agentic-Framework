@@ -1,0 +1,26 @@
+// The game's aircraft menu, driven as a player's clicks drive it: from the faction screen, open the menu at Sandrift Airbase,
+// select the KR-67, read what the menu shows for it, buy it, press Fly and check the aircraft that spawns. The steps before
+// Fly read the menu's own state (hangar.*), which is where a mod aircraft's missing preview, wrong description, empty livery
+// list or dead Fly button shows.
+// The vanilla game alone: clean tier. From the repo root: no-agentic run examples/hangar/take_an_aircraft.scenario.jsonc
+{
+  "mission": "menu_start",
+  "observe": true,
+  "mods": "clean",
+  "timeout": 150,
+  "steps": [
+    { "hangar": { "open": "Sandrift Airbase" } },
+    { "wait": { "path": "hangar.open", "eq": true }, "timeout": 10, "label": "the aircraft menu is open" },
+    { "hangar": { "select": "Multirole1" } },
+    { "wait": { "path": "hangar.selected", "eq": "Multirole1" }, "timeout": 10, "label": "the KR-67 is selected" },
+    { "check": { "path": "hangar.preview", "eq": true }, "label": "the menu shows a preview aircraft" },
+    { "check": { "path": "hangar.liveries.count", "gt": 0 }, "label": "the menu offers a livery" },
+    { "check": { "path": "hangar.weapons.count", "gt": 0 }, "label": "the menu lists the aircraft's hardpoint sets" },
+    { "screenshot": { "name": "menu_kr67" } },
+    { "hangar": { "buy": true } },
+    { "wait": { "path": "hangar.can_fly", "eq": true }, "timeout": 10, "label": "the Fly button is enabled once the airframe is owned" },
+    { "hangar": { "fly": true } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 30, "label": "the player's aircraft spawned" },
+    { "check": { "path": "own.type", "eq": "Multirole1" }, "label": "it is the aircraft the menu selected" },
+  ],
+}

@@ -1,0 +1,25 @@
+// The game-AI layer: a hostile AI fighter pinned on the player engages it and launches at it. The pin holds
+// Bandit1's combat AI to one target; the truth tier traces its intent (state, target, weapon) and its launch with the range
+// it fired from (ai_launch), and the player tier sees the missile the way the HUD does, through the game's own warning.
+// The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/ai/pinned_bandit.scenario.jsonc
+{
+  "mission": "hostile_fighter",   // the airborne start, and Bandit1 (Boscali Fighter1) 9.2 nm ahead, flying at the player
+  "mods": "clean",
+  "timeout": 150,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "mark": { "label": "start" } },
+    // Pin once Bandit1's own radar has the player: a pin never gives the AI's side a track and is refused until that side has an
+    // accurate one, so Bandit1 fires on its own radar's track. Its radar finds the player's KR-67 only at about 15.7 km
+    // (8.5 nm), and the template starts Bandit1 just outside that, so this comes 4 to 8 s in.
+    { "wait": { "path": "truth.seen_by_enemy", "eq": true }, "timeout": 30, "label": "Bandit1's radar finds the player" },
+    { "ai": { "pin": "Bandit1", "target": "own" } },   // own is the player; the pin takes effect at once, not at the AI's next 5 s tick
+    { "check": { "path": "truth.ai.Bandit1.target", "eq": "Agentic_Own" }, "within": 12, "label": "Bandit1's combat AI holds the player as its target" },
+    { "wait": { "path": "truth.ai.Bandit1.state", "eq": "Using Missiles" }, "timeout": 60, "label": "Bandit1 reaches its missile attack" },
+    // The game's AI chooses when to fire, on its own radar's track: within a second, 7 to 8.5 nm out
+    { "check": { "event": "ai_launch", "shooter": "Bandit1", "range_nm": { "between": [6, 10] }, "since": "start" }, "within": 30,
+      "label": "Bandit1 launches from its own firing solution, 6 to 10 nm out" },
+    { "check": { "event": "warning_on", "since": "start" }, "within": 60, "label": "the game warns the player of a missile Bandit1 launched at it" },
+  ],
+}

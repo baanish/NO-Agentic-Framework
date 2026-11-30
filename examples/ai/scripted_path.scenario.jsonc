@@ -1,0 +1,26 @@
+// The game-AI layer: a hostile AI fighter flies a scripted path through two points, then goes back to its own
+// combat AI on release. The path is a pilot state of the framework's (AutoAim to each point in turn) that neither fights nor
+// evades; the pilot's decision ticks run on meanwhile, so the fresh combat state it is handed back to picks a target within
+// its next assessment. The truth tier traces it all. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/ai/scripted_path.scenario.jsonc
+{
+  "mission": "hostile_fighter",   // the airborne start at x 27342, z -25992, heading north; Bandit1 9.2 nm ahead at z -8992, flying south
+  "mods": "clean",
+  "timeout": 200,
+  "steps": [
+    // The player holds north toward Bandit1's start at about 250 m/s; on its path Bandit1 ignores it.
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    // Global x, z and altitude in metres: east and a little south off the player's track, then south toward the player 2 km
+    // east of its track, so Bandit1 ends the path about 8 km ahead of it, nose toward it: inside the 15.7 km its radar finds
+    // the player's KR-67 at.
+    { "ai": { "path": "Bandit1", "points": "29842,-10492,3500;29342,-13492,3500" } },
+    { "check": { "path": "truth.ai.Bandit1.state", "eq": "agentic path" }, "within": 2, "label": "Bandit1 flies the scripted path" },
+    { "wait": { "path": "truth.ai.Bandit1.points_reached", "eq": 1 }, "timeout": 80, "label": "Bandit1 reached the first point" },
+    { "wait": { "path": "truth.ai.Bandit1.points_reached", "eq": 2 }, "timeout": 80, "label": "Bandit1 reached the second point" },
+    { "ai": { "release": "Bandit1" } },
+    { "check": { "any": [ { "path": "truth.ai.Bandit1.state", "eq": "No Target" }, { "path": "truth.ai.Bandit1.state", "eq": "Flying To Target" },
+                          { "path": "truth.ai.Bandit1.state", "eq": "Using Missiles" } ] }, "within": 5,
+      "label": "released, Bandit1 is back in its own combat AI" },
+    { "check": { "path": "truth.ai.Bandit1.target", "eq": "Agentic_Own" }, "within": 30, "label": "and its 5 s assessment picks the player as its target" },
+  ],
+}

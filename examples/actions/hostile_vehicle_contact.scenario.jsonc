@@ -1,0 +1,19 @@
+// Actions: a hostile truck spawned on the ground ahead becomes a contact once the player's HQ spots it,
+// keyed by the name the spawn gave it, as a mission unit's UniqueName keys its contact. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/actions/hostile_vehicle_contact.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 for Primeva, 3,000 m MSL, heading 0, over land; Boscali present for the truck's faction
+  "mods": "clean",
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    // A transport truck, unarmed, holding position 8 km ahead; no-agentic call catalog kind=vehicle lists the types
+    { "spawn": { "kind": "vehicle", "type": "Truck2-T", "faction": "Boscali", "back_m": -8000, "name": "V1" } },
+    { "check": { "all": [ { "path": "contacts.V1.live", "eq": true }, { "path": "contacts.V1.side", "eq": "hostile" },
+                          { "path": "contacts.V1.type", "eq": "Truck2-T" }, { "path": "contacts.V1.bearing_deg", "near": 0, "tol": 15 } ] },
+      "within": 45, "label": "V1 shows up as a live hostile contact ahead once spotted" },
+    { "act": { "target": "V1" } },
+    { "check": { "path": "own.target", "eq": "V1" }, "label": "the spotted truck can be targeted by its name" },
+  ],
+}

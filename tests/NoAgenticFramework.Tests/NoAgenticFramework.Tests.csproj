@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Game-free tests: the Unity-free files are linked in, so this runs without Nuclear Option installed. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\CliArguments.cs" Link="Runner\CliArguments.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\RunnerDiagnostics.cs" Link="Runner\RunnerDiagnostics.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\Mcp.cs" Link="Runner\Mcp.cs" />
+    <Compile Include="..\..\src\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\ScenarioFile.cs" Link="Runner\ScenarioFile.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\MissionLint.cs" Link="Runner\MissionLint.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\SavedMission.cs" Link="Runner\SavedMission.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\TraceFile.cs" Link="Runner\TraceFile.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\Profile.cs" Link="Runner\Profile.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\ArtifactManifest.cs" Link="Runner\ArtifactManifest.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\SelfTest.cs" Link="Runner\SelfTest.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\Session.cs" Link="Runner\Session.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\Game.cs" Link="Runner\Game.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\Interpreter.cs" Link="Runner\Interpreter.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\SpeedPlan.cs" Link="Runner\SpeedPlan.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\GroupRun.cs" Link="Runner\GroupRun.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\AudioSession.cs" Link="Runner\AudioSession.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\RunEnding.cs" Link="Runner\RunEnding.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\Channel.cs" Link="Runner\Channel.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\Digest.cs" Link="Runner\Digest.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\ScenarioChecks.cs" Link="Runner\ScenarioChecks.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\WindowLayout.cs" Link="Runner\WindowLayout.cs" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+    <!-- The scenario-local check fixtures are the runner's to compile, one of them broken on purpose. -->
+    <Compile Remove="Fixtures\**" />
+    <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\templates\**\*" Link="templates\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

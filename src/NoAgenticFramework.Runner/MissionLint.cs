@@ -1,0 +1,163 @@
+using System.Text.Json;
+
+namespace NoAgenticFramework.Runner;
+
+/// <summary>
+/// The five mission rules of decision 4, checked before launch so a mission that can't run unattended costs no boot.
+/// Objective and outcome <c>Type</c> may be the enum name or its number, as the game's Newtonsoft reader accepts both.
+/// </summary>
+public static class MissionLint
+{
+    const int JsonVersion = 6;
+    const int DialogueBox = 7, EndGame = 8;
+
+    /// <summary>
+    /// The rules' errors; in a group of <paramref name="peers"/>, rule 3 asks for a playerControlled slot per peer but those in
+    /// <paramref name="airbaseJoins"/>, each of which needs its airbase in the mission, held by its faction. A single-peer run
+    /// that hosts over Steam (<paramref name="steamHost"/>) may carry more slots, for players joining from other PCs. An observer's
+    /// mission (<paramref name="observe"/>) must carry none, hosting over Steam too: the game seats the first player in a
+    /// playerControlled aircraft, so an observer given one is never on the faction screen the hangar steps start from. An observer
+    /// that joins a host (<paramref name="joined"/>) is not that first player and watches once the players before it hold every
+    /// slot, which no mission file shows, so its slots are not counted.
+    /// </summary>
+    public static List<string> Errors(string json, int peers = 0, IReadOnlyList<(string Peer, string SpawnAt)>? airbaseJoins = null, bool steamHost = false, bool observe = false, bool joined = false)
+    {
+        JsonElement root;
+        try
+        {
+            root = JsonDocument.Parse(json).RootElement;
+        }
+        catch (JsonException e)
+        {
+            return new List<string> { "not valid JSON: " + e.Message };
+        }
+
+        var errors = new List<string>();
+        errors.AddRange(LoadoutErrors(json));
+        if (!root.TryGetProperty("JsonVersion", out var version) || version.ValueKind != JsonValueKind.Number || version.GetDouble() != JsonVersion)
+        {
+            errors.Add($"JsonVersion is {(version.ValueKind == JsonValueKind.Undefined ? "missing" : version.ToString())}, not {JsonVersion}; open and save the mission in this game's editor");
+        }
+
+        var objectives = List(root, "objectives");
+        if (!objectives.Any(o => Text(o, "UniqueName") == "Mission Start"))
+        {
+            errors.Add("no \"Mission Start\" objective, which the game starts every other objective from");
+        }
+
+        int players = List(root, "aircraft").Count(a => a.TryGetProperty("playerControlled", out var p) && p.ValueKind == JsonValueKind.True);
+        int slotted = peers - (airbaseJoins?.Count ?? 0);
+        if (!(observe && joined) && (observe ? players > 0 : peers > 0 ? players < slotted : steamHost ? players < 1 : players != 1))
+        {
+            errors.Add($"{players} aircraft have \"playerControlled\": true; " + (observe
+                ? "an observer's mission has none, since the game seats the first player in one (a Steam host too), where hangar open and every aircraft step are refused; "
+                + "leave them out, as menu_start does: players who join an observing host come in through the aircraft menu"
+                : peers > 0 ? $"a group of {peers} needs one per peer{(slotted < peers ? $" without a spawn_at, {slotted} here" : "")} (group_airborne has four)"
+                : steamHost ? "a Steam host needs at least one" : "a single-player run needs exactly one"));
+        }
+
+        var airbases = List(root, "airbases").ToList();
+        foreach (var (peer, spawnAt) in airbaseJoins ?? Array.Empty<(string, string)>())
+        {
+            var (faction, airbase) = (spawnAt.Split('|')[0], spawnAt.Split('|')[1]);
+            var held = airbases.FirstOrDefault(a => Text(a, "UniqueName") == airbase || Text(a, "DisplayName") == airbase);
+            if (held.ValueKind == JsonValueKind.Undefined)
+            {
+                errors.Add($"peer {peer}: no airbase \"{airbase}\" (airbases: {string.Join(", ", airbases.Select(a => Text(a, "DisplayName")).Where(n => n.Length > 0))})");
+            }
+            else if (Text(held, "faction") != faction)
+            {
+                errors.Add($"peer {peer}: {airbase} starts with {(Text(held, "faction") is { Length: > 0 } f ? f : "no faction")}, not {faction}");
+            }
+        }
+
+        var endGames = List(root, "outcomes").Where(o => IsType(o, "EndGame", EndGame)).Select(o => Text(o, "UniqueName")).ToHashSet();
+        foreach (var o in objectives)
+        {
+            string name = Text(o, "UniqueName");
+            if (IsType(o, "DialogueBox", DialogueBox))
+            {
+                errors.Add($"objective \"{name}\" is a DialogueBox, which freezes time until someone clicks");
+            }
+
+            // EndGameOutcome.Complete calls DeclareEndGame on the completing objective's faction HQ, null without a faction.
+            var ends = List(o, "Outcomes").Select(x => x.ValueKind == JsonValueKind.String ? x.GetString()! : "").Where(endGames.Contains).ToList();
+            if (Text(o, "Faction").Length == 0 && ends.Count > 0)
+            {
+                errors.Add($"objective \"{name}\" has no faction but ends the game (outcome \"{ends[0]}\"); give it a faction");
+            }
+        }
+
+        return errors;
+    }
+
+    /// <summary>Empty selections request the default. Nonempty selections need one entry per hardpoint set, whose count only the loaded aircraft prefab supplies.</summary>
+    public static List<string> LoadoutErrors(string json, Func<string, int>? hardpointCount = null)
+    {
+        var root = JsonDocument.Parse(json).RootElement;
+        var errors = new List<string>();
+        foreach (var aircraft in List(root, "aircraft"))
+        {
+            if (!aircraft.TryGetProperty("savedLoadout", out var loadout) || loadout.ValueKind == JsonValueKind.Null)
+            {
+                continue;
+            }
+
+            string at = $"aircraft {Text(aircraft, "UniqueName")} ({Text(aircraft, "type")}).savedLoadout.Selected";
+            if (loadout.ValueKind != JsonValueKind.Object || !loadout.TryGetProperty("Selected", out var selected) || selected.ValueKind != JsonValueKind.Array)
+            {
+                errors.Add($"{at}: needs an array of {{ \"Key\": \"<mount key>\" }} entries, or [] for the default loadout");
+                continue;
+            }
+
+            if (selected.EnumerateArray().Any(e => e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("Key", out var key) || key.ValueKind != JsonValueKind.String))
+            {
+                errors.Add($"{at}: each entry needs a string Key (\"\" for an empty hardpoint set)");
+            }
+            else if (selected.GetArrayLength() > 0 && hardpointCount is not null)
+            {
+                int count = hardpointCount(Text(aircraft, "type"));
+                if (selected.GetArrayLength() != count)
+                {
+                    errors.Add($"{at}: {selected.GetArrayLength()} entries, but the aircraft has {count} hardpoint sets; supply one entry per hardpoint set, or [] for the default loadout");
+                }
+            }
+        }
+
+        return errors;
+    }
+
+    /// <summary>
+    /// The UniqueNames a sample's contacts can carry: every unit the mission places (Mission.cs:25-39), but the player's
+    /// own aircraft, which is never its own contact, and scenery, which contacts leave out. In a <paramref name="group"/> each
+    /// playerControlled slot but a peer's own is another peer's aircraft, which that peer sees as a contact, so the slots stay.
+    /// </summary>
+    public static List<string> ContactNames(string json, bool group = false) => Names(json, group, "aircraft", "vehicles", "ships", "buildings", "containers", "missiles", "pilots");
+
+    /// <summary>The UniqueNames truth.ai can carry: the aircraft the mission places, but the player's own, since the truth block lists aircraft only.</summary>
+    public static List<string> AircraftNames(string json) => Names(json, false, "aircraft");
+
+    static List<string> Names(string json, bool slots, params string[] keys)
+    {
+        try
+        {
+            var root = JsonDocument.Parse(json).RootElement;
+            return keys.SelectMany(key => List(root, key))
+                .Where(u => slots || !(u.TryGetProperty("playerControlled", out var p) && p.ValueKind == JsonValueKind.True))
+                .Select(u => Text(u, "UniqueName")).Where(n => n.Length > 0).Distinct().ToList();
+        }
+        catch (JsonException)
+        {
+            return new List<string>();
+        }
+    }
+
+    static List<JsonElement> List(JsonElement obj, string key) =>
+        obj.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().ToList() : new List<JsonElement>();
+
+    static string Text(JsonElement obj, string key) =>
+        obj.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
+
+    static bool IsType(JsonElement obj, string name, int number) =>
+        obj.TryGetProperty("Type", out var t) && (t.ValueKind == JsonValueKind.String ? t.GetString() == name : t.ValueKind == JsonValueKind.Number && t.GetInt32() == number);
+}

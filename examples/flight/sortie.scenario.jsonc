@@ -1,0 +1,133 @@
+// A whole sortie with a strike, on the game's own systems: the player's Multirole1 starts where the game spawns one at
+// Sandrift Airbase, in its first shelter, loaded for a strike (hangar_strike); fly mode=taxi opens the shelter with the
+// hangar's own door sequence and hands the pilot to the game's taxi AI, which takes it to the end of the takeoff runway;
+// fly mode=takeoff takes off northbound and hands over to a hold that turns back south past the field, east of it. On that
+// leg fly mode=ai hands the jet to the game's combat AI to strike two harmless Boscali targets, one at a time: Cricket1, an
+// unarmed Cricket coming head-on up the leg, then a munitions truck spawned on the ground ahead. The AI picks each weapon,
+// when to shoot and how many bombs; the pilot is taken back as it breaks off its bomb run, and a hold dives back down onto
+// the leg. At 8.1 km south of the runway the hold turns left onto a line to the landing AI's aim point; fly mode=land
+// hands over there, 8 to 10 km from touchdown and under 500 m above the ground, where the
+// landing AI turns final at its aim point rather than flying a circuit; fly mode=taxi then takes it off the runway by the
+// exit the landing rolled to and on to the airbase's service point; and act eject=true, stopped at the airbase, ends the
+// sortie as the game's Eject key does there: the game returns the aircraft to its side's inventory (returned). The vanilla
+// game alone: clean tier. Both taxis stay under 12.9 m/s (25 kt). About 290 sim seconds.
+// From the repo root: no-agentic run examples/flight/sortie.scenario.jsonc
+{
+  "mission": "hangar_strike",   // hangar_start's Multirole1 (shelter1 (1), facing 069, doors shut) with stations 0 gun, 1 AAM-29 (AAM2) x6, 2 IRM-S2 (AAM3) x2, 3 GPO-500 x8; Cricket1 19 km south
+  "mods": "clean",
+  "timeout": 480,
+  "steps": [
+    // Taxi out of the shelter to the runway
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.alt_agl_m", "lt": 1 }, { "path": "own.gs_mps", "lt": 0.5 },
+                            { "path": "own.gear", "eq": "down" }, { "path": "own.hdg_deg", "near": 69, "tol": 2 } ] },
+      "label": "parked in the shelter, gear down" },
+    { "ai": { "path": "Cricket1", "points": "29296,-9928,1500" } },   // north up the southbound leg's line, as the mission's description gives it
+    { "mark": { "label": "taxi_out" } },
+    { "fly": { "mode": "taxi" } },
+    { "check": { "path": "fly.mode", "eq": "taxi" }, "within": 1, "label": "the game's taxi AI has the jet" },
+    { "check": { "path": "truth.ai.own.state", "eq": "taxiing to takeoff" }, "within": 5, "label": "the player's pilot taxis to takeoff in the game's taxi state" },
+    // The taxi out takes 42 to 46 s, so this covers all but its slow last metres to the runway's end.
+    { "check": { "path": "own.gs_mps", "lt": 12.9 }, "for": 42, "label": "the taxi out stays under 12.9 m/s (25 kt) for its first 42 s" },
+    { "wait": { "all": [ { "path": "fly.mode", "eq": "off" }, { "path": "own.gs_mps", "lt": 0.5 } ] }, "timeout": 90, "label": "stopped, and the hand-off over" },
+    { "check": { "all": [ { "path": "own.pos.x", "near": 27839, "tol": 15 }, { "path": "own.pos.z", "near": -19545, "tol": 15 }, { "path": "own.alt_agl_m", "lt": 1 },
+                          { "not": { "event": "damage", "since": "taxi_out" } } ] },
+      "label": "parked at the south end of the runway, out of the shelter undamaged" },
+    { "check": { "path": "truth.ai.own.state", "eq": "player controlled" }, "label": "the pilot is back in its own state" },
+
+    // Takeoff, then a hold back south past the field, east of it
+    { "mark": { "label": "takeoff" } },
+    { "fly": { "mode": "takeoff", "alt_msl_m": 300, "hdg_deg": 94, "throttle": 0.9 } },
+    { "check": { "path": "truth.ai.own.state", "eq": "taking off" }, "within": 2, "label": "the game's takeoff state has the jet" },
+    { "wait": { "path": "fly.mode", "eq": "hold" }, "timeout": 60, "label": "the takeoff hands over to the hold" },
+    { "check": { "all": [ { "event": "gear", "state": "up", "since": "takeoff" }, { "path": "own.gear", "eq": "up" } ] }, "within": 10,
+      "label": "the gear comes up after the hand-over" },
+    // A turn this slow and low zooms the hold to about 1,200 m (the game's AutoAim caps the bank there), and the hold sinks
+    // back slowly. The leg aims at 450 m (500 m left the jet 504 m above the ground at the landing hand-over, run
+    // 20261003-172613-sortie), since the ground under it rises to 340 m from 4.5 to 8 km south of the runway (run
+    // 20261003-165319-sortie) and a jet carrying 4 t of bombs zooms less; the turns after it aim at 300 m to be under 500 m
+    // above the ground by the landing.
+    { "wait": { "path": "own.hdg_deg", "near": 94, "tol": 40 }, "timeout": 30, "label": "turning right off the runway heading" },
+    { "fly": { "mode": "hold", "alt_msl_m": 450, "hdg_deg": 184.3, "throttle": 0.9 } },
+    { "wait": { "path": "own.hdg_deg", "near": 184.3, "tol": 3 }, "timeout": 40, "label": "southbound past the field, east of it" },
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+
+    // The strike, by the game's combat AI held to one target at a time, from the roll-out. The truck is spawned along the
+    // heading rolled out on, within 3 degrees of the leg's, so it lies within 300 m of the leg whatever path the turn took.
+    { "spawn": { "kind": "vehicle", "type": "Truck2-M", "faction": "Boscali", "back_m": -5500, "name": "Truck1" } },   // an MSV Munitions truck, unarmed, 5.5 km ahead
+    { "wait": { "path": "contacts.Cricket1.live", "eq": true }, "timeout": 20, "label": "the player's side tracks Cricket1" },
+    { "mark": { "label": "strike" } },
+    { "fly": { "mode": "ai", "target": "Cricket1" } },
+    { "check": { "path": "fly.mode", "eq": "ai" }, "within": 1, "label": "the game's combat AI has the jet" },
+    { "check": { "any": [ { "event": "own_launch", "type": "AAM2", "target": "Cricket1", "since": "strike" },
+                          { "event": "own_launch", "type": "AAM3", "target": "Cricket1", "since": "strike" } ] }, "within": 15,
+      "label": "the AI launched an air-to-air missile at Cricket1" },
+    // Using Missiles lasts until the AI has as many in the air as it judges Cricket1 needs (AIPilotCombatModes.UseMissiles).
+    // Waiting out the kill instead would bring the jet too close to the truck to bomb it.
+    { "wait": { "not": { "path": "truth.ai.own.state", "eq": "Using Missiles" } }, "timeout": 15, "label": "the AI is done shooting at Cricket1" },
+    { "wait": { "path": "contacts.Truck1.live", "eq": true }, "timeout": 15, "label": "the player's side tracks the truck" },
+    { "fly": { "mode": "ai", "target": "Truck1" } },
+    { "check": { "event": "own_launch", "type": "bomb500", "target": "Truck1", "since": "strike" }, "within": 40,
+      "label": "the AI released a GPO-500, the loadout's bomb, at the truck" },
+    // After the release the AI flies its run's heading for 3 s, then breaks off toward the nearest airbase for 15 s
+    // (AIPilotCombatModes.UseBombs, BreakOffAttack), which would turn the jet off the leg while the bombs fall, so the pilot
+    // is taken back as it breaks off.
+    { "wait": { "path": "truth.ai.own.state", "eq": "Breaking Off Attack" }, "timeout": 10, "label": "the AI breaks off its bomb run" },
+    // The bomb run climbs at up to 13 degrees to its release (UseBombs), higher than the 450 m hold sinks back from by the
+    // turn, since a hold aims 5 km ahead; aimed at sea level, it dives until 500 m instead.
+    { "fly": { "mode": "hold", "alt_msl_m": 0, "hdg_deg": 184.3, "throttle": 0.9 } },
+    { "check": { "all": [ { "path": "own.alive", "eq": true }, { "not": { "event": "damage", "since": "strike" } } ] },
+      "label": "the player's aircraft is alive and undamaged after the strike" },
+    { "wait": { "path": "own.alt_msl_m", "lt": 500 }, "timeout": 40, "label": "down to 500 m" },
+    { "fly": { "mode": "hold", "alt_msl_m": 450, "hdg_deg": 184.3, "throttle": 0.9 } },
+    { "check": { "path": "truth.units.Cricket1.alive", "eq": false }, "label": "Cricket1 is destroyed" },
+    { "check": { "path": "truth.units.Truck1.alive", "eq": false }, "within": 20, "label": "the truck is destroyed" },
+    { "wait": { "path": "own.pos.z", "lt": -27600 }, "timeout": 120, "label": "8.1 km south of the runway" },
+
+    // The landing AI turns final only on its 2 s tick, and only while the point it steers for lies behind the jet within its
+    // turning radius: tracking the extended centreline that lasts under 100 m of flight, against 370 m flown per tick, so it
+    // went straight in only now and then and otherwise flew a circuit. Flying straight at its aim point (5.1 km before
+    // touchdown for a Multirole1, 451 m up, at x 27467, z -24488) from 40 to 50 degrees off the runway's course, the point
+    // flips behind 700 to 1,100 m out and stays there for seconds, so the next tick turns final. A left turn puts the jet
+    // on that line.
+    { "fly": { "mode": "hold", "alt_msl_m": 300, "hdg_deg": 94, "throttle": 0.9 } },
+    { "wait": { "path": "own.hdg_deg", "near": 94, "tol": 40 }, "timeout": 30, "label": "turning left through east" },
+    { "fly": { "mode": "hold", "alt_msl_m": 300, "hdg_deg": 319.3, "throttle": 0.9 } },
+    { "wait": { "path": "own.hdg_deg", "near": 319.3, "tol": 3 }, "timeout": 40, "label": "heading for the landing AI's aim point" },
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.pos.x", "between": [29250, 30750] }, { "path": "own.pos.z", "between": [-28500, -27400] },
+                            { "path": "own.alt_agl_m", "lt": 500 } ] },
+      "label": "heading for the aim point, 3.5 to 5 km short of it (8 to 10 km from touchdown), under 500 m above the ground" },
+
+    // Landing, with no circuit
+    { "mark": { "label": "land" } },
+    { "fly": { "mode": "land" } },
+    { "check": { "path": "fly.mode", "eq": "land" }, "within": 1, "label": "the game's landing AI has the jet" },
+    { "check": { "path": "truth.ai.own.state", "eq": "Turning to Final" }, "within": 30, "label": "the landing AI turns final at its aim point: no circuit" },
+    { "wait": { "event": "touchdown", "since": "land" }, "timeout": 90, "label": "touchdown" },
+    { "check": { "all": [ { "path": "own.hdg_deg", "near": 4.3, "tol": 10 }, { "path": "own.pos.x", "between": [27800, 27960] } ] }, "label": "on the runway, northbound" },
+    { "wait": { "all": [ { "path": "fly.mode", "eq": "off" }, { "path": "own.gs_mps", "lt": 0.5 } ] }, "timeout": 60, "label": "stopped, and the hand-off over" },
+    { "check": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.alt_agl_m", "lt": 1 }, { "path": "own.gs_mps", "lt": 1 },
+                          { "not": { "event": "damage", "since": "land" } }, { "not": { "event": "eject", "since": "land" } },
+                          { "not": { "event": "destroyed", "since": "land" } } ] },
+      "for": 1, "label": "stopped on the ground, undamaged, no eject, not destroyed" },
+
+    // Taxi to parking
+    { "mark": { "label": "taxi_in" } },
+    { "fly": { "mode": "taxi" } },
+    { "check": { "path": "truth.ai.own.state", "eq": "taxiing to resupply" }, "within": 3, "label": "the game's taxi AI takes the jet to resupply" },
+    // The taxi in takes 25 to 60 s, by where the landing stopped, so this covers its first 25.
+    { "check": { "path": "own.gs_mps", "lt": 12.9 }, "for": 25, "label": "the taxi in stays under 12.9 m/s (25 kt) for its first 25 s" },
+    // A landing that stops short of the runway exit leaves the taxi AI crawling to it at 4 m/s on the runway before the run
+    // to the service point (run 20261003-172919-sortie: 80 s to the exit, about 60 s after it)
+    { "wait": { "all": [ { "path": "fly.mode", "eq": "off" }, { "path": "own.gs_mps", "lt": 0.5 } ] }, "timeout": 200, "label": "stopped, and the hand-off over" },
+    { "check": { "all": [ { "path": "own.pos.x", "near": 27729, "tol": 50 }, { "path": "own.pos.z", "near": -18976, "tol": 50 },
+                          { "not": { "event": "damage", "since": "taxi_in" } } ] },
+      "label": "parked at Sandrift's service point, undamaged" },
+
+    // The sortie's end, as the game's Eject key ends it at an airbase
+    { "mark": { "label": "sortie_end" } },
+    { "act": { "eject": true } },
+    { "wait": { "event": "returned", "since": "sortie_end" }, "timeout": 10, "label": "the game returned the aircraft to the inventory" },
+    { "check": { "all": [ { "event": "eject", "since": "sortie_end" }, { "not": { "event": "destroyed", "since": "sortie_end" } } ] },
+      "label": "the pilot got out and the aircraft was returned, not lost" },
+  ],
+}

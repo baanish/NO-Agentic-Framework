@@ -1,0 +1,704 @@
+using System.Diagnostics;
+using System.Text.Json;
+using NoAgenticFramework.Runner;
+using NoAgenticFramework.Shared;
+using static NoAgenticFramework.Tests.Program;
+
+namespace NoAgenticFramework.Tests;
+
+/// <summary>The ready gate's config check: seeds and config steps against what a plugin binds, asked the way the game is asked.</summary>
+internal static class InterpreterTests
+{
+    public static readonly (string Name, Action Test)[] All =
+    {
+        ("the ready gate refuses a seed, config step or slices value the plugin doesn't bind or can't convert, and a seed the game doesn't hold, and never sets", ConfigGate),
+        ("the ready gate refuses a log or log_value source that is no loaded plugin's name, a source the game logged from or Unity Log, under not, all and a record too", UnknownLogSource),
+        ("consecutive command steps share an event window from the first, and a restart opens a fresh one at its own command", CommandWindows),
+        ("long windows keep every framework peer alive at 240 s intervals, including while a bare peer's window runs", LongWindows),
+        ("low-rate windows allow three sample periods while rates of 10 Hz or more retain the 0.3 s gap limit", SampleGaps),
+        ("4x windows pass at 10 wall Hz in both tiers and refuse a real sampling gap", AcceleratedWindows),
+        ("owner takeover stops keepalives while the runner continues tracing", OwnerStopsKeepalives),
+        ("an F7 takeover ends the run INCONCLUSIVE at its mission time, and the hand-back ends the runner's wait", TakeoverHandBack),
+        ("keepalives wait for a newly launched peer's trace header without shortening its startup allowance", StartupKeepalives),
+        ("a ping the game doesn't answer leaves the window running and the next keepalive on schedule", DroppedPing),
+        ("at 4x the runner sends time scale before the step the plan names, in the trace as the framework's own write, and nothing at 1x", SpeedSwitches),
+        ("an observer is ready once the mission's clock runs, with no aircraft and no bound events, in the game's own mission of the scenario's name, and its later steps' events are checked once a hangar fly gives it an aircraft", ObserverGate),
+        ("perf brackets reject VSync and frame caps with the slices setup message, and accept uncapped frames", PerfPacing),
+        ("physical input marks the runner's record window while the following check still passes", MeasurementInput),
+        ("the ready gate refuses a saved loadout count mismatch before any scenario step", SavedLoadoutGate),
+        ("staging completes only after every step passes and stops at a failed check or require", StagingCompletion),
+        ("staging refuses an unknown catalog key and a different player aircraft before steps", StagedAircraftGate),
+        ("a video failure during a wait counts the video once and leaves later steps unrun", VideoFailureStopsSteps),
+    };
+
+    static void VideoFailureStopsSteps()
+    {
+        const string steps = """
+            { "video": { "name": "clip", "seconds": 1, "fps": 30, "resolution": "1280x720" } },
+            { "wait": { "path": "own.alive", "eq": true }, "timeout": 5 },
+            { "require": { "path": "own.alive", "eq": false } },
+            { "check": { "path": "own.alive", "eq": true } }
+            """;
+        var (_, results, _) = RunSteps(steps, 1);
+        ExpectText(string.Join(", ", results.Where(r => StepKinds.IsScenarioStep(r.Kind)).Select(r => r.Kind)), "video, wait");
+        ExpectContains(results.Single(r => r.Outcome == Outcome.Inconclusive).Detail, "the recording stopped after 0 of 30 frames");
+        ExpectContains(Verdict.Decide(results, 4, []).Reason, "the recording stopped after 0 of 30 frames");
+    }
+
+    static void StagedAircraftGate()
+    {
+        foreach (string requested in new[] { "Figher1", "Fighter1" })
+        {
+            var clock = new TestClock();
+            using var process = Process.GetCurrentProcess();
+            var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", [], []), Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
+            var scenario = new Scenario { MissionName = "long_run", Aircraft = requested };
+            var results = new List<StepResult>();
+            var interpreter = new Interpreter(scenario, new[] { peer }, clock.GetUtcNow().UtcDateTime.AddSeconds(60), () => { }, results.Add, () => false, clock, clock.Advance);
+            interpreter.Run(p =>
+            {
+                p.Game = process;
+                p.Trace.ReadNew();
+                p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => true, handle: (command, _) => command == CommandNames.Ready
+                    ? JsonSerializer.SerializeToElement(new { ok = true, ready = true, aircraft = "Multirole1", aircraft_keys = new[] { "Fighter1", "COIN" },
+                        mission = "_agentic long_run", disabled = Array.Empty<string>(), bound = Array.Empty<string>(), plugins = Array.Empty<string>(),
+                        discovered = Array.Empty<string>(), dependency_errors = Array.Empty<string>(), mods = Array.Empty<string>() }) : null);
+            });
+            string expected = requested == "Figher1" ? "near matches: Fighter1" : "own.type must be Fighter1";
+            Expect(!interpreter.Ready && results.Count == 1 && results[0].Outcome == Outcome.Inconclusive && results[0].Detail.Contains(expected),
+                string.Join("; ", results.Select(r => r.Detail)));
+        }
+
+        // A content addon registers its aircraft after the game's catalog loads: absent before ready, present at ready, accepted.
+        {
+            var clock = new TestClock();
+            using var process = Process.GetCurrentProcess();
+            var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", [], []), Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
+            var results = new List<StepResult>();
+            var interpreter = new Interpreter(new Scenario { MissionName = "long_run", Aircraft = "baanish_icarus" }, new[] { peer },
+                clock.GetUtcNow().UtcDateTime.AddSeconds(60), () => { }, results.Add, () => false, clock, clock.Advance);
+            int asked = 0;
+            interpreter.Run(p =>
+            {
+                p.Game = process;
+                p.Trace.ReadNew();
+                p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => true, handle: (command, _) => command != CommandNames.Ready ? null
+                    : ++asked == 1 ? JsonSerializer.SerializeToElement(new { ok = true, ready = false, gate = "loading", reason = "mission loading", aircraft_keys = new[] { "Fighter1" } })
+                    : JsonSerializer.SerializeToElement(new { ok = true, ready = true, aircraft = "baanish_icarus", aircraft_keys = new[] { "Fighter1", "baanish_icarus" },
+                        mission = "_agentic long_run", disabled = Array.Empty<string>(), bound = Array.Empty<string>(), plugins = Array.Empty<string>(),
+                        discovered = Array.Empty<string>(), dependency_errors = Array.Empty<string>(), mods = Array.Empty<string>() }));
+            });
+            Expect(!results.Any(r => r.Detail.Contains("absent from the game catalog")), "a key that appears by ready is accepted: " + string.Join("; ", results.Select(r => r.Detail)));
+        }
+    }
+
+    static void PerfPacing()
+    {
+        const string steps = "{ \"perf\": {} }, { \"perf\": { \"label\": \"cost\" } }, { \"check\": { \"path\": \"own.alive\", \"eq\": true } }";
+        foreach (var (vsync, cap) in new[] { (0, 60), (1, 1000), (2, -1), (0, 999), (0, 1000), (0, -1), (0, 2000) })
+        {
+            var run = RunSteps(steps, 1, vsync, cap);
+            var perf = run.Results.Where(r => r.Kind == CommandNames.Perf).ToList();
+            Expect(perf.Count == 2 && perf[0].Outcome == Outcome.Pass, "starting the bracket does not judge earlier frames");
+            bool paced = vsync > 0 || cap is >= 0 and < 1000;
+            Expect(perf[1].Outcome == (paced ? Outcome.Inconclusive : Outcome.Pass), $"vsync {vsync}, cap {cap}: {perf[1]}");
+            if (paced)
+            {
+                ExpectText(perf[1].Detail, $"setup: frames were paced (vsync {vsync}, fps cap {Format.Number(cap)}), which hides a cost under the cap; set VSync off and the FPS limit to Unlimited in the game's graphics settings");
+                Expect(!run.Results.Any(r => r.Kind == StepKinds.Check), "a paced measurement stops before the later check");
+            }
+            else
+            {
+                Expect(run.Results.Any(r => r.Kind == StepKinds.Check && r.Outcome == Outcome.Pass), "uncapped measurements continue to the check");
+            }
+        }
+    }
+
+    static void MeasurementInput()
+    {
+        var clock = new TestClock();
+        using var process = Process.GetCurrentProcess();
+        var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", Array.Empty<PluginEntry>(), Array.Empty<ConfigSetting>()),
+            Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
+        var records = (List<TraceRecord>)peer.Trace.Records;
+        var scenario = new Scenario { MissionName = "long_run", Measure = true, Steps = new[]
+        {
+            new Step { Kind = StepKinds.Record, Label = "health", Condition = new RecordCondition { Path = "own.alive" } },
+            new Step { Kind = StepKinds.Check, Condition = new FieldCondition { Path = "own.alive", Op = Comparator.Eq, Value = true } },
+        } };
+        double t = 0;
+        var results = new List<StepResult>();
+        var interpreter = new Interpreter(scenario, new[] { peer }, clock.GetUtcNow().UtcDateTime.AddSeconds(30), () =>
+        {
+            records.Add(Record(RecordKinds.Event, t += 0.1, (RecordFields.Name, EventNames.HumanInput)));
+            records.Add(Record(RecordKinds.Sample, t, ("own.alive", true)));
+        }, results.Add, () => false, clock, clock.Advance);
+        interpreter.Run(p =>
+        {
+            p.Game = process;
+            p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => p.Trace.Header is not null);
+            p.Trace.ReadNew();
+        });
+        Expect(interpreter.Records.Count == 1 && interpreter.Records[0].Contaminated
+            && results.Single(r => r.Kind == StepKinds.Record).Detail.Contains("contaminated: human_input at t=")
+            && results.Single(r => r.Kind == StepKinds.Check).Outcome == Outcome.Pass,
+            string.Join("; ", results.Select(r => r.Detail)));
+    }
+
+    static void ObserverGate()
+    {
+        Expect(!Interpreter.ObserverReady(GateStates.Active, null, 3.2), "the first active reply only reads the clock");
+        Expect(Interpreter.ObserverReady(GateStates.Active, 3.2, 3.7), "a clock past the last reply's runs");
+        Expect(!Interpreter.ObserverReady(GateStates.Active, 3.2, 3.2), "a clock that stood still is paused");
+        Expect(!Interpreter.ObserverReady(GateStates.NotReady, 3.2, 3.7) && !Interpreter.ObserverReady(GateStates.Active, 3.2, null), "a loading mission is not ready");
+
+        var builtIn = new Scenario { MissionName = "Escalation", BuiltIn = true, Observe = true };
+        Expect(Interpreter.MissionProblem(builtIn, "Escalation", ReplyFields.BuiltInGroup) is null, "Escalation from the game's own missions");
+        ExpectText(Interpreter.MissionProblem(builtIn, "Free Flight", "Free Flight")!,
+            "setup: the game loaded mission \"Free Flight\", not \"Escalation\"; builtin:Escalation names none of the game's own missions, which take their exact names from the game's mission menu");
+        ExpectText(Interpreter.MissionProblem(builtIn, "Escalation", "User")!,
+            "setup: the game loaded \"Escalation\" from its User missions, not its own; a mission of the player's with that name loads first, so rename it");
+        ExpectText(Interpreter.MissionProblem(builtIn, "Escalation", null)!,
+            "setup: the game loaded \"Escalation\" from its unknown missions, not its own; a mission of the player's with that name loads first, so rename it");
+        var joined = ScenarioFile.Joined(builtIn);
+        Expect(joined.Joined && Interpreter.MissionProblem(joined, "Escalation", null) is null, "a joined client loads the host's built-in mission, which has no group, by name");
+        ExpectText(Interpreter.MissionProblem(joined, "Free Flight", null)!,
+            "setup: the game loaded mission \"Free Flight\", not \"Escalation\"; builtin:Escalation names none of the game's own missions, which take their exact names from the game's mission menu");
+        var installed = new Scenario { MissionName = "airborne" };
+        Expect(Interpreter.MissionProblem(installed, "_agentic airborne", "User") is null, "a template as the run's temporary user mission");
+        ExpectText(Interpreter.MissionProblem(installed, "Free Flight", "Free Flight")!,
+            "setup: the game loaded mission \"Free Flight\", not \"_agentic airborne\"; open the mission in the editor to see why it failed to load");
+        ExpectText(Interpreter.MissionProblem(installed, "airborne", "User")!,
+            "setup: the game loaded mission \"airborne\", not \"_agentic airborne\"; open the mission in the editor to see why it failed to load");
+        var joinedFile = ScenarioFile.Joined(installed);
+        Expect(Interpreter.MissionProblem(joinedFile, "_agentic airborne", null) is null && Interpreter.MissionProblem(joinedFile, "airborne", null) is null,
+            "a joined client accepts a framework host's installed name and the bare name a host that is no framework run plays it under");
+        ExpectText(Interpreter.MissionProblem(joinedFile, "Free Flight", null)!,
+            "setup: the game loaded mission \"Free Flight\", not \"_agentic airborne\"; open the mission in the editor to see why it failed to load");
+
+        // The wiring: the plugin says not ready for want of an aircraft, and the observer's gate passes on the clock alone. After a
+        // hangar fly, ready reports the aircraft as flownReady says, with the events flownBound lists.
+        (Interpreter Interpreter, List<StepResult> Results, Queue<double> Clocks, int FlownAsks) Run(string steps, bool flownReady = true, string[]? flownBound = null)
+        {
+            var clock = new TestClock();
+            using var process = Process.GetCurrentProcess();
+            var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", Array.Empty<PluginEntry>(), Array.Empty<ConfigSetting>()),
+                Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
+            var records = (List<TraceRecord>)peer.Trace.Records;
+            var scenario = ScenarioFileTests.Parse(steps, ScenarioFileTests.Observer) with { TimeoutS = 60 };
+            var clocks = new Queue<double>(new[] { 0.0, 0.0, 0.5 });
+            bool flown = false;
+            int flownAsks = 0;
+            JsonElement? Handle(string command, IReadOnlyList<string> args)
+            {
+                if (command == CommandNames.Hangar)
+                {
+                    flown |= args.Contains($"{CommandArgs.FlyNow}=true");
+                    return JsonSerializer.SerializeToElement(new Dictionary<string, object?> { [ReplyFields.Ok] = true });
+                }
+
+                if (command != CommandNames.Ready)
+                {
+                    return null;
+                }
+
+                flownAsks += flown ? 1 : 0;
+                return JsonSerializer.SerializeToElement(new Dictionary<string, object?>
+                {
+                    [ReplyFields.Ok] = true, [ReplyFields.Ready] = flown && flownReady, [ReplyFields.Gate] = GateStates.Active, [ReplyFields.Reason] = "no player aircraft yet",
+                    [ReplyFields.Mission] = "Escalation", [ReplyFields.MissionGroup] = ReplyFields.BuiltInGroup, [ReplyFields.MissionTimeS] = flown ? 1.0 : clocks.Dequeue(), [ReplyFields.Aircraft] = null,
+                    [ReplyFields.Disabled] = Array.Empty<string>(), [ReplyFields.Bound] = flown ? flownBound ?? Array.Empty<string>() : Array.Empty<string>(), [ReplyFields.Plugins] = Array.Empty<string>(),
+                    [ReplyFields.Discovered] = Array.Empty<string>(), [ReplyFields.DependencyErrors] = Array.Empty<string>(), [SampleFields.Mods] = Array.Empty<string>(),
+                });
+            }
+
+            var results = new List<StepResult>();
+            double t = 0;
+            var interpreter = new Interpreter(scenario, new[] { peer }, clock.GetUtcNow().UtcDateTime.AddSeconds(scenario.TimeoutS),
+                () => records.Add(Record(RecordKinds.Sample, t += 0.1, (SampleFields.MissionTimeS, t))), results.Add, () => false, clock, clock.Advance);
+            interpreter.Run(p =>
+            {
+                p.Game = process;
+                p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => p.Trace.Header is not null, handle: Handle);
+                p.Trace.ReadNew();
+            });
+            return (interpreter, results, clocks, flownAsks);
+        }
+
+        string Details(List<StepResult> results) => string.Join("; ", results.Select(r => $"{r.Kind} {r.Outcome} {r.Detail}"));
+        var watched = Run(ScenarioFileTests.ObserverCheck);
+        Expect(watched.Interpreter.Ready && watched.Clocks.Count == 0, Details(watched.Results));
+        ExpectText(watched.Results[0].Detail, "Escalation, observing at mission time 0.5 s");
+        Expect(watched.Results.Skip(1).All(r => r.Outcome == Outcome.Pass), Details(watched.Results));
+
+        // An observer binds nothing at ready: a subscribed event after a hangar fly is checked once ready reports the aircraft.
+        const string Fly = "{ \"hangar\": { \"open\": \"Sandrift Airbase\" } }, { \"hangar\": { \"fly\": true } }, { \"check\": { \"not\": { \"event\": \"touchdown\" } } }, ";
+        var flown = Run(Fly + ScenarioFileTests.ObserverCheck, flownBound: new[] { "damage", "touchdown" });
+        Expect(flown.Results.Count == 5 && flown.Results.All(r => r.Outcome == Outcome.Pass) && flown.FlownAsks == 1, Details(flown.Results));
+
+        var unbound = Run(Fly + ScenarioFileTests.ObserverCheck, flownBound: new[] { "damage" });
+        ExpectText(Details(unbound.Results.Skip(3).ToList()),
+            "gate Inconclusive harness: the steps wait on touchdown, which the plugin couldn't bind (bound: damage; see LogOutput.log)");
+
+        // A spawn the server refuses never reports the aircraft: an event the later steps read can't be checked as bound, so the run
+        // stops; with no event after Fly, the steps go on after the bound and the scenario's own wait reports it.
+        var refused = Run(Fly + ScenarioFileTests.ObserverCheck, flownReady: false);
+        ExpectText(Details(refused.Results.Skip(3).ToList()),
+            "gate Inconclusive harness: no aircraft appeared within 10 s of Fly, so the later steps' events (touchdown) could not be checked as bound");
+        Expect(refused.FlownAsks == 21, Details(refused.Results));
+        var eventless = Run("{ \"hangar\": { \"open\": \"Sandrift Airbase\" } }, { \"hangar\": { \"fly\": true } }, " + ScenarioFileTests.ObserverCheck, flownReady: false);
+        Expect(eventless.Results.Count == 4 && eventless.Results.All(r => r.Outcome == Outcome.Pass) && eventless.FlownAsks == 21, Details(eventless.Results));
+    }
+
+    static void SavedLoadoutGate()
+    {
+        var clock = new TestClock();
+        using var process = Process.GetCurrentProcess();
+        var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", [], []), Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
+        var scenario = new Scenario { MissionName = "long_run", MissionFile = Program.Fixture("saved_loadouts.mission.json"), TimeoutS = 60 };
+        var results = new List<StepResult>();
+        var requests = new List<string>();
+        JsonElement? Handle(string command, IReadOnlyList<string> args)
+        {
+            if (command != CommandNames.Catalog) return null;
+            requests.Add(string.Join(" ", args));
+            return JsonSerializer.SerializeToElement(new { ok = true, sets = new[] { 0, 1, 2, 3 } });
+        }
+
+        var interpreter = new Interpreter(scenario, new[] { peer }, clock.GetUtcNow().UtcDateTime.AddSeconds(60), () => { }, results.Add, () => false, clock, clock.Advance);
+        interpreter.Run(p =>
+        {
+            p.Game = process;
+            p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => p.Trace.Header is not null, handle: Handle);
+            p.Trace.ReadNew();
+        });
+        Expect(!interpreter.Ready && results.Single().Outcome == Outcome.Inconclusive && results[0].Detail.StartsWith("setup: aircraft Three"), "the loadout mismatch blocks readiness");
+        ExpectText(string.Join("; ", requests), "kind=hardpoints type=mod_jet");
+    }
+
+    static void SpeedSwitches()
+    {
+        const string steps = "{ \"wait\": { \"path\": \"own.alive\", \"eq\": true }, \"timeout\": 5 }, { \"check\": { \"path\": \"own.alive\", \"eq\": true } }, "
+            + "{ \"screenshot\": { \"name\": \"a\" } }, { \"check\": { \"path\": \"own.alive\", \"eq\": true } }";
+        var (sent, results, trace) = RunSteps(steps, speed: 4);
+        ExpectText(string.Join("; ", sent), "time scale=4; time scale=1; screenshot name=a; time scale=4");
+        Expect(results.All(r => r.Outcome == Outcome.Pass), string.Join("; ", results.Select(r => r.Detail)));
+        ExpectText(string.Join(" ", SpeedPlan.Switches(trace).Select(s => $"{s.From}>{s.To}")), "1>4 4>1 1>4");
+        ExpectText(string.Join("; ", RunSteps(steps, speed: 1).Sent), "screenshot name=a");
+    }
+
+    /// <summary>The single-player scenario <paramref name="steps"/> run at <paramref name="speed"/> against a channel that answers time and screenshot as the plugin does.</summary>
+    static void StagingCompletion()
+    {
+        foreach (string kind in new[] { "check", "require" })
+        {
+            var failed = RunSteps("{ \"" + kind + "\": { \"path\": \"own.alive\", \"eq\": false } }, { \"screenshot\": { \"name\": \"a\" } }, { \"check\": { \"path\": \"own.alive\", \"eq\": true } }", 1,
+                stage: true, finished: i => Expect(i.Ready && !i.Completed, "the ready gate passed but the scene did not complete"));
+            Expect(failed.Sent.Count == 0 && failed.Results.Any(r => r.Outcome != Outcome.Pass), "failed staging stops before the screenshot");
+        }
+        RunSteps("{ \"screenshot\": { \"name\": \"a\" } }, { \"check\": { \"path\": \"own.alive\", \"eq\": true } }", 1,
+            stage: true, finished: i => Expect(i.Completed, "successful staging completes after all steps"));
+    }
+
+    static (List<string> Sent, List<StepResult> Results, IReadOnlyList<TraceRecord> Trace) RunSteps(string steps, double speed, int vsync = 0, int cap = 1000, bool stage = false, Action<Interpreter>? finished = null)
+    {
+        var clock = new TestClock();
+        using var process = Process.GetCurrentProcess();
+        var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", Array.Empty<PluginEntry>(), Array.Empty<ConfigSetting>()),
+            Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
+        var records = (List<TraceRecord>)peer.Trace.Records;
+        var scenario = new Scenario { MissionName = "long_run", TimeoutS = 60, Steps = ScenarioFileTests.Parse(steps).Steps };
+        var sent = new List<string>();
+        var results = new List<StepResult>();
+        double sampleT = 0;
+        bool videoRecording = false;
+        const string videoFile = "videos/clip.rgb";
+
+        JsonElement? Handle(string command, IReadOnlyList<string> args)
+        {
+            if (command is not (CommandNames.Time or CommandNames.Screenshot or CommandNames.Perf or CommandNames.Video))
+            {
+                return null;
+            }
+
+            sent.Add($"{command} {string.Join(" ", args)}");
+            var reply = new Dictionary<string, object> { [ReplyFields.Ok] = true };
+            if (command == CommandNames.Time)
+            {
+                var latest = records.LastOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == EventNames.TimeScale);
+                records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.TimeScale),
+                    (RecordFields.From, latest?.Fields[RecordFields.To] ?? 1.0), (RecordFields.To, double.Parse(args[0][(CommandArgs.Scale.Length + 1)..])), (RecordFields.By, EventNames.ByAgentic)));
+            }
+            else if (command == CommandNames.Perf)
+            {
+                // Old paced frames must not poison the start of a fresh bracket.
+                if (args.Count == 0)
+                {
+                    records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.Frames),
+                        (EventFields.Vsync, 1.0), (EventFields.FpsCap, 60.0)));
+                }
+                else
+                {
+                    records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.Frames),
+                        (RecordFields.Label, "cost"), (EventFields.Vsync, (double)vsync), (EventFields.FpsCap, (double)cap)));
+                }
+            }
+            else if (command == CommandNames.Video)
+            {
+                reply[ReplyFields.File] = videoFile;
+                reply[EventFields.Frames] = 30;
+                videoRecording = true;
+            }
+            else
+            {
+                string file = "shots/a.png";
+                reply[ReplyFields.File] = file;
+                records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.Screenshot), (EventFields.File, file)));
+            }
+
+            return JsonSerializer.SerializeToElement(reply);
+        }
+
+        var interpreter = new Interpreter(scenario, new[] { peer }, clock.GetUtcNow().UtcDateTime.AddSeconds(scenario.TimeoutS), () =>
+        {
+            if (videoRecording)
+            {
+                records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.Video), (EventFields.File, videoFile), (EventFields.Stopped, "test capture failed")));
+                videoRecording = false;
+            }
+            records.Add(Record(RecordKinds.Sample, sampleT += 0.1, ("own.alive", true)));
+        }, results.Add, () => false, clock, clock.Advance, speed, stage);
+        interpreter.Run(p =>
+        {
+            p.Game = process;
+            p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => p.Trace.Header is not null, handle: Handle);
+            p.Trace.ReadNew();
+        });
+        Expect(interpreter.Ready, string.Join("; ", results.Select(r => r.Detail)));
+        finished?.Invoke(interpreter);
+        return (sent, results, records);
+    }
+
+    static void LongWindows()
+    {
+        foreach (var names in new[] { new[] { "" }, new[] { "host", "client" } })
+        {
+            var run = RunWindow(1, 1, 700, names);
+            Expect(run.Results.All(r => r.Outcome == Outcome.Pass), string.Join("; ", run.Results.Select(r => r.Detail)));
+            foreach (string name in names)
+            {
+                Expect(run.Sent.Where(s => s.Peer == name).Select(s => (s.Command, s.WallS)).SequenceEqual(new[]
+                {
+                    (CommandNames.Ready, 0.0), (CommandNames.Ping, 240.0), (CommandNames.Ping, 480.0),
+                }), $"{name}: ready once, then two keepalives during the 700 s window");
+            }
+
+            int sent = run.Sent.Count;
+            run.Clock.Advance(1000000);
+            Expect(run.Sent.Count == sent, "no keepalive remains scheduled after Run returns");
+        }
+
+        var bare = RunWindow(1, 1, 500, new[] { "host", "client", "bare" }, bare: "bare");
+        Expect(bare.Results.All(r => r.Outcome == Outcome.Pass), string.Join("; ", bare.Results.Select(r => r.Detail)));
+        Expect(!bare.Sent.Any(s => s.Peer == "bare"), "the bare peer receives no command");
+        foreach (string name in new[] { "host", "client" })
+        {
+            Expect(bare.Sent.Where(s => s.Peer == name && s.Command == CommandNames.Ping).Select(s => s.WallS).SequenceEqual(new[] { 240.0, 480.0 }),
+                "keepalives reach " + name + " while the current step reads the bare peer");
+        }
+    }
+
+    static void SampleGaps()
+    {
+        foreach (var (hz, interval, expected) in new[]
+        {
+            (1, 1.0, Outcome.Pass), (1, 3.0, Outcome.Pass), (1, 4.0, Outcome.Inconclusive),
+            (10, 0.2, Outcome.Pass), (10, 0.4, Outcome.Inconclusive), (100, 0.2, Outcome.Pass), (100, 0.4, Outcome.Inconclusive),
+        })
+        {
+            var step = RunWindow(hz, interval, 6, new[] { "" }).Results.Last();
+            Expect(step.Outcome == expected, $"{hz} Hz with {interval} s gaps: {step.Outcome}, {step.Detail}");
+            if (expected == Outcome.Inconclusive)
+            {
+                Expect(step.Detail.StartsWith("harness: sample gap of ", StringComparison.Ordinal), step.Detail);
+            }
+        }
+    }
+
+    static void AcceleratedWindows()
+    {
+        foreach (bool truth in new[] { false, true })
+        {
+            var run = RunWindow(10, 0.1, 6, new[] { "" }, scale: 4, truth: truth);
+            var step = run.Results.Last();
+            Expect(step.Outcome == Outcome.Pass, step.Detail);
+            ExpectText(Format.Number(step.T!.Value), "6.4");
+            ExpectText(Format.Number(run.Clock.Seconds), "1.6");
+            var gap = RunWindow(10, 0.4, 6, new[] { "" }, scale: 4, truth: truth).Results.Last();
+            Expect(gap.Outcome == Outcome.Inconclusive, gap.Detail);
+            ExpectContains(gap.Detail, "harness: sample gap of 1.6 s after t=0");
+
+            var resumed = RunWindow(10, 0.1, 6, new[] { "" }, scale: 4, truth: truth, resumeAtS: 0.15).Results.Last();
+            Expect(resumed.Outcome == Outcome.Pass, resumed.Detail);
+            var resumedGap = RunWindow(10, 0.4, 6, new[] { "" }, scale: 4, truth: truth, resumeAtS: 0.1).Results.Last();
+            Expect(resumedGap.Outcome == Outcome.Inconclusive, resumedGap.Detail);
+            ExpectContains(resumedGap.Detail, "harness: sample gap of 0.7 s after t=0");
+        }
+
+        var paused = RunWindow(10, 0.1, 6, new[] { "" }, scale: 0).Results.Last();
+        ExpectContains(paused.Detail, "harness: sim time stopped at t=0 for 5 s");
+        var slow = RunWindow(10, 0.1, 20, new[] { "" }, scale: 0.5);
+        Expect(slow.Results.Last().Outcome == Outcome.Inconclusive, slow.Results.Last().Detail);
+        ExpectContains(slow.Results.Last().Detail, "the run hit its 30 s timeout");
+    }
+
+    static void OwnerStopsKeepalives()
+    {
+        var run = RunWindow(1, 1, 700, new[] { "host", "client", "bare" }, bare: "bare", takeoverS: 300);
+        Expect(run.Results.Last().Outcome == Outcome.Inconclusive && run.Results.Last().Detail.StartsWith("owner:", StringComparison.Ordinal),
+            string.Join("; ", run.Results.Select(r => r.Detail)));
+        Expect(run.Clock.Seconds >= 710, "the runner keeps tracing through its deadline after takeover");
+        Expect(run.Sent.Where(s => s.Command == CommandNames.Ping).Select(s => s.WallS).SequenceEqual(new[] { 240.0, 240.0 }),
+            "the keepalive due at 480 s must not override the owner's control");
+    }
+
+    static void TakeoverHandBack()
+    {
+        var run = RunWindow(1, 1, 700, new[] { "" }, takeoverS: 300, handBackS: 400);
+        ExpectText(run.Results.Last().Detail, "owner: taken over by the player at mission time 295 s (t=300) with F7, so the steps from there did not run and the run"
+            + " can't PASS or FAIL; story.md tells what the player did; run the scenario again for a verdict");
+        Expect(run.Clock.Seconds is >= 400 and < 402, $"the runner stops waiting once the owner hands back, not at its deadline (stopped at {run.Clock.Seconds} s)");
+    }
+
+    static void StartupKeepalives()
+    {
+        var run = RunWindow(1, 1, 400, new[] { "host", "client" }, delayedClient: true);
+        Expect(run.Results.All(r => r.Outcome == Outcome.Pass), string.Join("; ", run.Results.Select(r => r.Detail)));
+        Expect(run.Sent.Where(s => s.Peer == "host").Select(s => (s.Command, s.WallS)).SequenceEqual(new[]
+        {
+            (CommandNames.Ready, 0.0), (CommandNames.Ping, 240.0), (CommandNames.Ping, 480.0),
+        }), "the host stays alive while the client boots");
+        Expect(run.Sent.Where(s => s.Peer == "client").Select(s => (s.Command, s.WallS)).SequenceEqual(new[]
+        {
+            (CommandNames.Ready, 250.0), (CommandNames.Ping, 480.0),
+        }), "the client's command listener receives nothing before its header at 250 s");
+    }
+
+    static void DroppedPing()
+    {
+        var run = RunWindow(1, 1, 700, new[] { "" }, dropPingS: 240);
+        Expect(run.Results.All(r => r.Outcome == Outcome.Pass), string.Join("; ", run.Results.Select(r => r.Detail)));
+        Expect(run.Sent.Where(s => s.Command == CommandNames.Ping).Select(s => s.WallS).SequenceEqual(new[] { 480.0 }), "the keepalive after the dropped one");
+    }
+
+    static (List<StepResult> Results, List<(string Peer, string Command, double WallS)> Sent, TestClock Clock) RunWindow(
+        int hz, double sampleEveryS, double holdS, string[] names, string? bare = null, double? takeoverS = null, bool delayedClient = false, double? dropPingS = null,
+        double scale = 1, bool truth = false, double? resumeAtS = null, double? handBackS = null)
+    {
+        var clock = new TestClock();
+        var sent = new List<(string Peer, string Command, double WallS)>();
+        using var process = Process.GetCurrentProcess();
+        var peers = names.Select(name => new RunPeer(new PeerSpec(name, name == names[0] ? GroupRules.Host : GroupRules.Client,
+            name == bare ? GroupRules.Bare : "clean", Array.Empty<PluginEntry>(), Array.Empty<ConfigSetting>()),
+            Path.GetDirectoryName(Program.Fixture(delayedClient && name == names[1] ? "long_run_delayed/trace.jsonl" : "long_run/trace.jsonl"))!)).ToList();
+        var scenario = new Scenario
+        {
+            MissionName = "long_run", TimeoutS = holdS + (delayedClient ? 300 : 10), SampleHz = hz,
+            Steps = new[] { new Step { Kind = StepKinds.Check, On = bare ?? names[0], Label = "long window", HoldS = holdS,
+                Condition = new FieldCondition { Path = truth ? "truth.units.own.alive" : bare is null ? "own.alive" : GroupRules.PeerAlive, Op = Comparator.Eq, Value = true } } },
+        };
+        var results = new List<StepResult>();
+        double nextSample = sampleEveryS;
+        bool tookOver = false;
+        bool resumed = false;
+        void Tick()
+        {
+            if (delayedClient && clock.Seconds >= 250 && peers[1].Trace.Header is null)
+            {
+                ((List<TraceRecord>)peers[1].Trace.Records).AddRange(LoadTrace("long_run/trace.jsonl"));
+            }
+
+            while (clock.Seconds + 1e-9 >= nextSample)
+            {
+                double sampleT = resumeAtS is { } sampleAt ? Math.Min(nextSample, sampleAt) * scale + Math.Max(0, nextSample - sampleAt) : nextSample * scale;
+                foreach (var peer in peers.Where(p => p.Game is not null && (p.Bare || p.Trace.Header is not null)))
+                {
+                    if (!resumed && resumeAtS is { } resume && nextSample >= resume)
+                    {
+                        ((List<TraceRecord>)peer.Trace.Records).Add(Record(RecordKinds.Event, resume * scale,
+                            (RecordFields.Name, EventNames.TimeScale), (RecordFields.From, scale), (RecordFields.To, 1.0), (RecordFields.By, EventNames.ByAgentic)));
+                    }
+
+                    ((List<TraceRecord>)peer.Trace.Records).Add(Record(truth ? RecordKinds.Truth : RecordKinds.Sample, Math.Round(sampleT, 3),
+                        ("own.alive", true), ("truth.units.own.alive", true), (GroupRules.PeerAlive, true), (GroupRules.Net + "." + GroupRules.Players, (double)names.Length)));
+                }
+
+                resumed |= resumeAtS is { } resumedAt && nextSample >= resumedAt;
+                nextSample += sampleEveryS;
+            }
+
+            if (!tookOver && takeoverS is { } at && clock.Seconds >= at)
+            {
+                ((List<TraceRecord>)peers[0].Trace.Records).Add(Record(RecordKinds.Event, clock.Seconds,
+                    (RecordFields.Name, EventNames.OwnerTakeover), (EventFields.Button, handBackS is null ? "hold" : EventNames.TakeoverKey), (EventFields.MissionTimeS, clock.Seconds - 5)));
+                tookOver = true;
+            }
+
+            if (tookOver && handBackS is { } back && clock.Seconds >= back)
+            {
+                ((List<TraceRecord>)peers[0].Trace.Records).Add(Record(RecordKinds.Event, clock.Seconds,
+                    (RecordFields.Name, EventNames.OwnerReturn), (EventFields.Button, EventNames.TakeoverKey), (EventFields.MissionTimeS, clock.Seconds - 5)));
+                handBackS = null;
+            }
+        }
+
+        var interpreter = new Interpreter(scenario, peers, clock.GetUtcNow().UtcDateTime.AddSeconds(scenario.TimeoutS), Tick,
+            results.Add, () => false, clock, clock.Advance);
+        interpreter.Run(peer =>
+        {
+            if (delayedClient && peer == peers[1])
+            {
+                clock.Advance(230000);
+            }
+
+            peer.Game = process;
+            peer.Channel = peer.Bare ? null : new TestChannel(clock, (command, time) => sent.Add((peer.Name, command, time)), process.Id, () => peer.Trace.Header is not null, dropPingS);
+            peer.Trace.ReadNew();
+            if (scale != 1)
+            {
+                ((List<TraceRecord>)peer.Trace.Records).Add(Record(RecordKinds.Event, 0,
+                    (RecordFields.Name, EventNames.TimeScale), (RecordFields.From, 1.0), (RecordFields.To, scale), (RecordFields.By, EventNames.ByAgentic)));
+            }
+        });
+        Expect(interpreter.Ready, string.Join("; ", results.Select(r => r.Detail)));
+        return (results, sent, clock);
+    }
+
+    sealed class TestClock : TimeProvider
+    {
+        long ticks;
+        public double Seconds => ticks / (double)TimeSpan.TicksPerSecond;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => ticks;
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddTicks(ticks);
+        public void Advance(int milliseconds) => ticks += milliseconds * TimeSpan.TicksPerMillisecond;
+    }
+
+    sealed class TestChannel(TestClock clock, Action<string, double> sent, int pid, Func<bool> listening, double? dropPingS = null,
+        Func<string, IReadOnlyList<string>, JsonElement?>? handle = null) : Channel(0)
+    {
+        public override JsonElement Send(string command, IReadOnlyList<string> args, int timeoutMs = 15000)
+        {
+            if (handle?.Invoke(command, args) is { } handled)
+            {
+                return handled;
+            }
+
+            Expect(args.Count == 0, "ready and ping take no arguments");
+            if (!listening())
+            {
+                throw new IOException("the command listener is not up before the trace header");
+            }
+
+            if (command == CommandNames.Ping && clock.Seconds == dropPingS)
+            {
+                throw new IOException("no answer within the ping's timeout");
+            }
+
+            sent(command, clock.Seconds);
+            return JsonSerializer.SerializeToElement(new
+            {
+                ok = true, ready = true, pid, mission = "_agentic long_run", aircraft = "Multirole1", disabled = Array.Empty<string>(),
+                bound = Array.Empty<string>(), plugins = Array.Empty<string>(), discovered = Array.Empty<string>(), dependency_errors = Array.Empty<string>(), mods = Array.Empty<string>(),
+            });
+        }
+    }
+
+    static void CommandWindows()
+    {
+        Step Kind(string kind) => new() { Kind = kind };
+        int? window = null;
+        var opened = new List<int?>();
+        foreach (var (step, from) in new[] { (Kind(CommandNames.Config), 10), (Kind(CommandNames.Spawn), 12), (Kind(CommandNames.Restart), 15), (Kind(CommandNames.Spawn), 30),
+            (Kind(StepKinds.Check), 31), (Kind(CommandNames.Mark), 40) })
+        {
+            window = Interpreter.CommandWindow(step, window, from);
+            opened.Add(window);
+        }
+
+        ExpectText(string.Join(" ", opened.Select(w => w?.ToString() ?? "-")), "10 10 15 15 - 40");
+    }
+
+    const string Fixture = "com.baanish.nuclearoption.agenticfixture";
+
+    static readonly string[] Modes = { "None", "Enabled", "Alpha", "Canvas", "OffScreen", "CrossFade" };
+
+    /// <summary>
+    /// The fixture mod's settings as Act.Config answers for them: Hide, an enum the game holds as <paramref name="hide"/>, and
+    /// Label, a string it holds as SEEDED. Every call that carries a value must be a dry run, since the gate may only ask.
+    /// </summary>
+    static Func<IReadOnlyList<string>, JsonElement> Game(string hide) => args =>
+    {
+        var a = args.ToDictionary(x => x[..x.IndexOf('=')], x => x[(x.IndexOf('=') + 1)..]);
+        Expect(!a.ContainsKey(CommandArgs.Value) || a.ContainsKey(CommandArgs.DryRun), "the gate sent a set: " + string.Join(" ", args));
+        string key = a[CommandArgs.Section] + "/" + a[CommandArgs.Key];
+        string? value = a.GetValueOrDefault(CommandArgs.Value);
+        string? held = key == "Fixture/Hide" ? value is null ? hide : Modes.FirstOrDefault(m => m.Equals(value, StringComparison.OrdinalIgnoreCase))
+            : key == "Fixture/Label" ? value ?? "SEEDED" : null;
+        string reply = a[CommandArgs.Guid] != Fixture ? Refusal($"guid={a[CommandArgs.Guid]} is not a loaded plugin (loaded: {Fixture})")
+            : key is not ("Fixture/Hide" or "Fixture/Label") ? Refusal($"{Fixture} has no setting section={a[CommandArgs.Section]} key={a[CommandArgs.Key]} (settings: Fixture/Hide, Fixture/Label)")
+            : held is null ? Refusal($"value={value} is not a HideMode: Requested value '{value}' was not found.")
+            : JsonSerializer.Serialize(new Dictionary<string, object> { [ReplyFields.Ok] = true, [ReplyFields.Value] = held, [ReplyFields.Type] = "HideMode" });
+        return JsonDocument.Parse(reply).RootElement.Clone();
+    };
+
+    static string Refusal(string why) => JsonSerializer.Serialize(new Dictionary<string, object> { [ReplyFields.Ok] = false, [ReplyFields.Refused] = why });
+
+    /// <summary>A mirror scenario, so lint leaves every GUID to the gate, with these seeds over Fixture and this config step's Hide value.</summary>
+    static Scenario WithConfig(string seeds, string stepHide = "Alpha") => ScenarioFile.Parse(
+        $"{{ \"mission\": \"airborne\", \"config\": {{ {seeds} }}, \"steps\": [ {{ \"config\": {{ \"guid\": \"{Fixture}\", \"section\": \"Fixture\", \"key\": \"Hide\", \"value\": \"{stepHide}\" }} }},"
+        + " { \"check\": { \"path\": \"own.alt_msl_m\", \"gt\": 100 } } ] }", Templates, "config", Templates);
+
+    static void UnknownLogSource()
+    {
+        static string Log(string source) => $"{{ \"log\": \"^ready$\", \"source\": \"{source}\" }}";
+        static string LogValue(string source, string tail = "\"gt\": 0") => $"{{ \"log_value\": {{ \"match\": \"^n=(\\\\d+)$\", \"source\": \"{source}\", {tail} }} }}";
+        static string? Problem(string steps, string top = ScenarioFileTests.Top) =>
+            Interpreter.UnknownLogSource(ScenarioFileTests.Parse(steps + ", { \"check\": { \"path\": \"own.alive\", \"eq\": true } }", top), new[] { "F-204 Icarus II", "BepInEx" });
+
+        foreach (string known in new[] { "F-204 Icarus II", "BepInEx", "Unity Log", Protocol.PluginName })
+        {
+            Expect(Problem($"{{ \"check\": {Log(known)} }}, {{ \"check\": {LogValue(known)} }}") is null, $"{known}: a loaded plugin, a source the trace logged from, Unity Log and the framework pass");
+        }
+
+        Expect(Problem("{ \"check\": { \"log\": \"^ready$\" } }") is null, "a log condition with no source names nothing to refuse");
+
+        string refusal(string source) => $"setup: log source \"{source}\" is none the game logs from (a plugin's name, as in its BepInPlugin attribute, or \"Unity Log\"; "
+            + "known: BepInEx, F-204 Icarus II, NO Agentic Framework, Unity Log)";
+        string bad = "F-240 Icarus II";
+        ExpectText(Problem($"{{ \"check\": {{ \"not\": {Log(bad)} }} }}") ?? "", refusal(bad));
+        ExpectText(Problem($"{{ \"check\": {{ \"all\": [ {Log("BepInEx")}, {LogValue(bad)} ] }} }}") ?? "", refusal(bad));
+        ExpectText(Problem($"{{ \"log\": \"^ready$\", \"source\": \"{bad}\", \"timeout\": 5 }}") ?? "", refusal(bad));
+        ExpectText(Problem($"{{ \"mark\": {{ \"label\": \"ab\" }} }}, {{ \"record\": {LogValue(bad, "\"since\": \"ab\"")} }}", ScenarioFileTests.Top + " \"measure\": true,") ?? "", refusal(bad));
+    }
+
+    static void ConfigGate()
+    {
+        string seeded = $"\"{Fixture}\": {{ \"Fixture\": {{ \"Hide\": \"alpha\", \"Label\": \"SEEDED\" }} }}";
+        Expect(Interpreter.ConfigProblem(WithConfig(seeded), Game(hide: "Alpha")) is null, "a seed BepInEx read case-blind, and a step whose value converts");
+
+        ExpectText(Interpreter.ConfigProblem(WithConfig($"\"{Fixture}\": {{ \"Fixture\": {{ \"hide\": \"Alpha\" }} }}"), Game("None")) ?? "",
+            $"setup: config.{Fixture}.Fixture.hide: {Fixture} has no setting section=Fixture key=hide (settings: Fixture/Hide, Fixture/Label)");
+        ExpectText(Interpreter.ConfigProblem(WithConfig("\"com.example.mymod\": { \"General\": { \"Enabled\": true } }"), Game("None")) ?? "",
+            $"setup: config.com.example.mymod.General.Enabled: guid=com.example.mymod is not a loaded plugin (loaded: {Fixture})");
+        ExpectText(Interpreter.ConfigProblem(WithConfig($"\"{Fixture}\": {{ \"Fixture\": {{ \"Hide\": \"Alpah\" }} }}"), Game("None")) ?? "",
+            $"setup: config.{Fixture}.Fixture.Hide: value=Alpah is not a HideMode: Requested value 'Alpah' was not found.");
+        ExpectText(Interpreter.ConfigProblem(WithConfig(seeded), Game(hide: "None")) ?? "",
+            $"setup: config.{Fixture}.Fixture.Hide is \"None\" in game, not the seeded \"Alpha\": the mod clamped or changed it");
+        ExpectText(Interpreter.ConfigProblem(WithConfig(seeded, stepHide: "Fade"), Game(hide: "Alpha")) ?? "",
+            $"setup: the config step guid={Fixture} section=Fixture key=Hide value=Fade: value=Fade is not a HideMode: Requested value 'Fade' was not found.");
+        var slices = ScenarioFile.Parse($"{{ \"mission\": \"airborne\", \"steps\": [ {{ \"slices\": {{ \"guid\": \"{Fixture}\", \"section\": \"Fixture\", \"key\": \"Hide\", \"on\": \"Alpha\","
+            + " \"off\": \"Fade\", \"count\": 4, \"slice_s\": 1, \"settle_s\": 0 } }, { \"check\": { \"path\": \"own.alt_msl_m\", \"gt\": 100 } } ] }", Templates, "slices", Templates);
+        ExpectText(Interpreter.ConfigProblem(slices, Game(hide: "None")) ?? "", "setup: the slices step Hide on=Alpha off=Fade: value=Fade is not a HideMode: Requested value 'Fade' was not found.");
+    }
+}

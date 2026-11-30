@@ -1,0 +1,13 @@
+// A continuous window longer than the idle watchdog, with a low-volume trace.
+// From the repo root: no-agentic run examples/observation/long_run.scenario.jsonc
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "sample_hz": 1,
+  "timeout": 900,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.6 } },
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "check": { "path": "fly.mode", "eq": "hold" }, "for": 700, "label": "the hold stays engaged for 700 s" }
+  ]
+}

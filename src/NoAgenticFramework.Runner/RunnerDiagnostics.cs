@@ -1,0 +1,136 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.Json.Nodes;
+
+namespace NoAgenticFramework.Runner;
+
+internal static class RunnerDiagnostics
+{
+    static readonly string AssemblyPath = typeof(RunnerDiagnostics).Assembly.Location;
+    static readonly string RunningHash = Hash(AssemblyPath);
+    static readonly DateTime RunningWritten = File.GetLastWriteTimeUtc(AssemblyPath);
+    internal static string Version => typeof(RunnerDiagnostics).Assembly.GetName().Version?.ToString() ?? "unknown";
+    static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+    internal static bool InstalledNewer(string hash, DateTime written, string runningHash, DateTime runningWritten) => hash != runningHash && written >= runningWritten;
+
+    internal static JsonObject Identity()
+    {
+        var result = new JsonObject { ["version"] = Version, ["path"] = AssemblyPath, ["sha256"] = RunningHash };
+        try
+        {
+            var tools = new DirectoryInfo(Path.GetDirectoryName(AssemblyPath)!);
+            while (tools is not null && !(tools.Name == "tools" && tools.Parent?.Name == ".cache")) tools = tools.Parent;
+            string store = Path.Combine(tools?.FullName ?? Path.Combine(Directory.GetCurrentDirectory(), ".cache", "tools"), ".store");
+            string? installed = Directory.Exists(store) ? Directory.EnumerateFiles(store, Path.GetFileName(AssemblyPath), SearchOption.AllDirectories)
+                .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault() : null;
+            result["installed_path"] = installed;
+            result["installed_newer"] = installed is null ? null : InstalledNewer(Hash(installed), File.GetLastWriteTimeUtc(installed), RunningHash, RunningWritten);
+            if (result["installed_newer"]?.GetValue<bool>() == true) result["notice"] = "The installed .cache/tools runner is newer. Reconnect the MCP server to use it.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { result["installed_error"] = e.Message; }
+        return result;
+    }
+
+    internal static JsonObject Status(string? folder = null)
+    {
+        var marker = Session.ReadMarker();
+        bool live = marker is not null && marker.Pids.Any(Session.GameAlive);
+        folder ??= marker?.Run;
+        string runs = Path.Combine(Directory.GetCurrentDirectory(), ".agentic", "runs");
+        folder ??= Directory.Exists(runs) ? Directory.EnumerateDirectories(runs).OrderDescending().FirstOrDefault() : null;
+        JsonObject? record = folder is not null && File.Exists(Path.Combine(folder, Runs.Record))
+            ? JsonNode.Parse(File.ReadAllText(Path.Combine(folder, Runs.Record))) as JsonObject : null;
+        return Describe(marker, live, folder, record);
+    }
+
+    /// <summary>A run folder named relatively or in another case is the same folder on Windows.</summary>
+    static bool SameFolder(string a, string? b) => b is not null && string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
+
+    internal static JsonObject Describe(SessionMarker? marker, bool live, string? folder, JsonObject? record)
+    {
+        // The session marker describes the selected run only when it names that folder; another session is reported beside it.
+        var own = marker is not null && SameFolder(marker.Run, folder) ? marker : null;
+        bool ownLive = own is not null && live;
+        var restore = record?["restore"] as JsonObject;
+        bool? complete = restore is null ? null : own is null && restore["skipped"] is null
+            && restore["prefs_differ"] is JsonArray { Count: 0 } && restore["missions_match"]?.GetValue<bool>() == true;
+        var result = new JsonObject
+        {
+            ["live"] = ownLive, ["pid"] = own is null ? record?["pid"]?.DeepClone() : JsonValue.Create(own.GamePid), ["run"] = folder, ["kind"] = own?.Kind ?? record?["launch_kind"]?.GetValue<string>(),
+            ["tier"] = record?["tier"]?.DeepClone(), ["input"] = record?["input"]?.DeepClone(),
+            ["launch_args"] = record?["args"]?.DeepClone(), ["launched_by"] = record?["launched_by"]?.DeepClone(), ["game_args"] = record?["game_args"]?.DeepClone(),
+            ["restore_pending"] = own is not null && !live,
+            ["restore_completed"] = complete, ["restore"] = restore?.DeepClone(), ["runner"] = Identity(),
+        };
+        if (marker is not null && own is null)
+        {
+            result["other_session"] = new JsonObject { ["live"] = live, ["pid"] = marker.GamePid, ["run"] = marker.Run, ["kind"] = marker.Kind };
+        }
+
+        return result;
+    }
+
+    internal static int Doctor(string? gameDir)
+    {
+        int blocked = 0;
+        void Check(string path, Func<string> probe)
+        {
+            try { Console.WriteLine($"ok: {path}: {probe()}"); }
+            catch (Exception e) { blocked++; Console.WriteLine($"blocked: {path}: {e.GetType().Name}: {e.Message}"); }
+        }
+        Check(Session.LockPath, () => { using var held = Session.OpenLock(); return "lock taken and released"; });
+        string temp = Path.Combine(Path.GetTempPath(), $"no-agentic-doctor-{Guid.NewGuid():N}.reg");
+        Check($@"HKCU\Software\Shockfront\NuclearOption -> {temp}", () =>
+        {
+            try { Game.ExportPrefs(temp); return "exported and deleted temp file"; }
+            finally { File.Delete(temp); }
+        });
+        string? install = null;
+        Check(gameDir ?? Environment.GetEnvironmentVariable("NUCLEAR_OPTION_DIR") ?? @"HKCU\Software\Valve\Steam (Steam library lookup)", () =>
+        {
+            install = Game.FindGameDir(gameDir);
+            _ = Directory.EnumerateFileSystemEntries(install).ToList();
+            return install;
+        });
+        Check(install is null ? "BepInEx/core/BepInEx.dll (game lookup blocked)" : Path.Combine(install, "BepInEx", "core", "BepInEx.dll"), () =>
+        {
+            if (install is null) throw new IOException("game folder not found");
+            string path = Path.Combine(install, "BepInEx", "core", "BepInEx.dll");
+            var version = AssemblyName.GetAssemblyName(path).Version;
+            if (version is null || version < new Version(5, 4, 22) || version.Major != 5) throw new IOException($"BepInEx {version}; requires 5.4.22 or later in version 5");
+            _ = File.ReadAllBytes(Path.Combine(install, "BepInEx", "core", "BepInEx.Preloader.dll"));
+            string config = Path.Combine(install, "doorstop_config.ini");
+            if (!File.ReadAllText(config).Contains("target_assembly", StringComparison.Ordinal)) throw new IOException($"{config}: Doorstop 4 target_assembly missing");
+            return version.ToString();
+        });
+        string probe = Path.Combine(Game.MissionsDir, $"_agentic_doctor_{Guid.NewGuid():N}");
+        Check(probe, () => { Directory.CreateDirectory(probe); Directory.Delete(probe); return "test folder created and removed"; });
+        Check("process: NuclearOption.exe", () =>
+        {
+            var games = Process.GetProcessesByName("NuclearOption");
+            try { return games.Length == 0 ? "not running" : throw new IOException($"already running (pid {string.Join(", ", games.Select(p => p.Id))}); one game at a time"); }
+            finally { Array.ForEach(games, p => p.Dispose()); }
+        });
+        // Only the live tier refuses an install BepInEx never ran (Profile.cs); clean and mirror run without its config folder.
+        Check(install is null ? "BepInEx/config (game lookup blocked)" : Path.Combine(install, "BepInEx", "config"), () =>
+            install is null ? throw new IOException("game folder not found")
+                : Directory.Exists(Path.Combine(install, "BepInEx", "config")) ? "present"
+                : "missing, so BepInEx has never run here: clean and mirror still work; live needs the game started once with BepInEx");
+        Check("process: steam.exe", () =>
+        {
+            var steam = Process.GetProcessesByName("steam");
+            try { return steam.Length > 0 ? string.Join(", ", steam.Select(p => $"pid {p.Id} ({p.MainModule?.FileName})")) : throw new IOException("Steam is not running"); }
+            finally { Array.ForEach(steam, p => p.Dispose()); }
+        });
+        Check(install is null ? "appmanifest_2168680.acf (game lookup blocked)" : Path.GetFullPath(Path.Combine(install, "..", "..", "appmanifest_2168680.acf")), () =>
+        {
+            if (install is null) throw new IOException("game folder not found");
+            string build = Game.Build(install);
+            if (build.StartsWith("unknown", StringComparison.Ordinal)) throw new IOException($"build id unavailable: {build}");
+            return $"{build}; hash file {Path.Combine(install, "build-hash.txt")}";
+        });
+        return blocked == 0 ? 0 : 2;
+    }
+}

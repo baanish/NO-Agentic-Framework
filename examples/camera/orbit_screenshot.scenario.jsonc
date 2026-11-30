@@ -1,0 +1,30 @@
+// Camera controls for screenshots, through the game's own camera states. A friendly KR-67 (Multirole1) spawned
+// ahead of the player is shot from an orbit 40 m out, the camera 330 deg clockwise from its nose and 10 deg above it, so from
+// ahead and to its left, a little above; then from a free pose above the mission's start point; then from the cockpit view
+// the game gives back. Each sidecar's camera block holds the pose its camera held, in the terms the camera step took:
+// shots/wing1_orbit.json reads mode orbit, target Wing1, distance_m 40, hdg_deg 330, pitch_deg 10; shots/free_pose.json
+// mode free at the free step's point and angles; shots/cockpit.json mode game, at the player's own position.
+// The vanilla game alone: clean tier. From the repo root: no-agentic run examples/camera/orbit_screenshot.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 for Primeva at x 27,342, z -25,992, 3,000 m MSL, heading 0
+  "mods": "clean",
+  "timeout": 90,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "spawn": { "kind": "aircraft", "type": "Multirole1", "faction": "Primeva", "back_m": -400, "left_m": 150, "speed_mps": 200, "name": "Wing1" } },
+    { "wait": { "path": "contacts.Wing1.live", "eq": true }, "timeout": 5, "label": "Wing1 flies as a live friendly contact" },
+    { "camera": { "mode": "orbit", "target": "Wing1", "distance_m": 40, "hdg_deg": 330, "pitch_deg": 10 } },
+    // The game's View Smoothing eases its camera onto a new pose in about a second, so each shot waits 3 s after its camera step
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 6, "hold": 3, "label": "the camera settles on the orbit" },
+    { "screenshot": { "name": "wing1_orbit" } },
+    { "camera": { "mode": "free", "x": 27342, "z": -26000, "alt_msl_m": 3500, "hdg_deg": 0, "pitch_deg": -15 } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 6, "hold": 3, "label": "the camera settles on the free pose" },
+    { "screenshot": { "name": "free_pose" } },
+    { "camera": { "mode": "game" } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 6, "hold": 3, "label": "the cockpit view is back" },
+    { "screenshot": { "name": "cockpit" } },
+    { "check": { "all": [ { "path": "contacts.Wing1.live", "eq": true }, { "path": "own.alive", "eq": true } ] },
+      "label": "Wing1 and the player flew through the shots" },
+  ],
+}

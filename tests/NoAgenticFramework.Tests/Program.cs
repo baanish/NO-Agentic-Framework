@@ -1,0 +1,108 @@
+using System.Runtime.Versioning;
+using NoAgenticFramework.Runner;
+using NoAgenticFramework.Shared;
+
+// The linked Game.cs reads the PlayerPrefs registry key, as the runner does; both run on Windows only.
+[assembly: SupportedOSPlatform("windows")]
+
+namespace NoAgenticFramework.Tests;
+
+internal static class Program
+{
+    private static int Main()
+    {
+        var tests = new List<(string Name, Action Test)>();
+        tests.AddRange(ConditionsTests.All);
+        tests.AddRange(MeasurementWindowsTests.All);
+        tests.AddRange(WindowTests.All);
+        tests.AddRange(VerdictTests.All);
+        tests.AddRange(StoryTests.All);
+        tests.AddRange(ScenarioFileTests.All);
+        tests.AddRange(ProfileTests.All);
+        tests.AddRange(SessionTests.All);
+        tests.AddRange(CommandSurfaceTests.All);
+        tests.AddRange(GameLaunchTests.All);
+        tests.AddRange(ObservationTests.All);
+        tests.AddRange(NamedChecksTests.All);
+        tests.AddRange(InterpreterTests.All);
+        tests.AddRange(SpeedPlanTests.All);
+        tests.AddRange(GameAiTests.All);
+        tests.AddRange(FlightRulesTests.All);
+        tests.AddRange(ActRulesTests.All);
+        tests.AddRange(CameraRulesTests.All);
+        tests.AddRange(VideoRulesTests.All);
+        tests.AddRange(DigestTests.All);
+        tests.AddRange(GroupTests.All);
+        tests.AddRange(JoinTests.All);
+        tests.AddRange(ScenarioChecksTests.All);
+        tests.AddRange(WindowLayoutTests.All);
+        tests.AddRange(SavedMissionTests.All);
+        tests.AddRange(StagedStateTests.All);
+        tests.AddRange(HangarTests.All);
+        tests.AddRange(AgentNoticeTests.All);
+
+        var failed = 0;
+        foreach (var (name, test) in tests)
+        {
+            try
+            {
+                test();
+                Console.WriteLine($"PASS {name}");
+            }
+            catch (Exception exception)
+            {
+                failed++;
+                Console.WriteLine($"FAIL {name}: {exception.Message}");
+            }
+        }
+
+        Console.WriteLine(failed == 0 ? $"All {tests.Count} tests passed." : $"{failed} of {tests.Count} tests failed.");
+        return failed == 0 ? 0 : 1;
+    }
+
+    internal static string Fixture(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
+
+    internal static IReadOnlyList<TraceRecord> LoadTrace(string fixture)
+    {
+        var trace = new TraceFile(Fixture(fixture));
+        trace.ReadNew();
+        return trace.Records;
+    }
+
+    internal static string Templates => Path.Combine(AppContext.BaseDirectory, "templates");
+
+    /// <summary>The scope of a condition read with no trace around its sample.</summary>
+    internal static readonly ConditionScope NoTrace = new(Array.Empty<TraceRecord>(), 0);
+
+    internal static TraceRecord Record(string kind, double t, params (string Field, object Value)[] fields) =>
+        new() { Kind = kind, T = t, Fields = fields.ToDictionary(f => f.Field, f => f.Value) };
+
+    /// <summary>The repo the tests were built from: the nearest folder above the test binaries holding AGENTS.md.</summary>
+    internal static string RepoRoot
+    {
+        get
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AGENTS.md")))
+            {
+                dir = dir.Parent;
+            }
+
+            return dir?.FullName ?? throw new InvalidOperationException("no AGENTS.md above " + AppContext.BaseDirectory);
+        }
+    }
+
+    internal static void Expect(bool condition, string message)
+    {
+        if (!condition)
+        {
+            throw new InvalidOperationException(message);
+        }
+    }
+
+    internal static void ExpectText(string actual, string expected) =>
+        Expect(actual == expected, $"expected '{expected}', got '{actual}'");
+
+    internal static void ExpectContains(string actual, string part) =>
+        Expect(actual.Contains(part, StringComparison.Ordinal), $"expected '{part}' in '{actual}'");
+}

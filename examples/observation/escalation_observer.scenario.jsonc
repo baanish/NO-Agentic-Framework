@@ -1,0 +1,24 @@
+// Watches the game's own operation Escalation with no aircraft of its own: the run is ready once the mission's clock runs,
+// reads each faction's aircraft supply and live units from the truth tier, frames Boscali's small carrier by its type and
+// faction for a screenshot, and lets the mission play on at the run's 4x. Stock Escalation gives each side 8 COIN in its
+// supply, which the AI fields aircraft from, so the count only falls; Boscali starts with one SmallCarrier1 at sea.
+// The vanilla game alone: clean tier. From the repo root: no-agentic run examples/observation/escalation_observer.scenario.jsonc
+{
+  "mission": "builtin:Escalation",
+  "observe": true,
+  "mods": "clean",
+  "timeout": 240,
+  "steps": [
+    { "wait": { "path": "mission.time_s", "gt": 10 }, "timeout": 30, "label": "the mission's clock runs" },
+    { "check": { "path": "truth.factions.Primeva.supply.COIN", "between": [1, 8] },
+      "label": "Primeva's supply holds the mission's COIN, less any the AI has fielded" },
+    { "check": { "path": "truth.factions.Boscali.alive.SmallCarrier1", "eq": 1 }, "label": "Boscali's small carrier is at sea" },
+    { "camera": { "mode": "orbit", "target": "SmallCarrier1@Boscali", "distance_m": 500, "hdg_deg": 140, "pitch_deg": 20 } },
+    // The game's View Smoothing eases its camera onto a new pose in about a second, so the shot waits 3 s after the camera step
+    { "wait": { "path": "mission.time_s", "gt": 0 }, "timeout": 6, "hold": 3, "label": "the camera settles on the carrier" },
+    { "screenshot": { "name": "boscali_carrier" } },
+    { "wait": { "path": "mission.time_s", "gt": 150 }, "timeout": 160, "label": "the mission plays on to 150 s" },
+    { "record": { "path": "truth.factions.Primeva.supply.COIN" }, "label": "Primeva's COIN supply at 150 s" },
+    { "check": { "path": "truth.factions.Primeva.alive.factory_large", "gt": 0 }, "label": "Primeva still has its large factories" },
+  ],
+}

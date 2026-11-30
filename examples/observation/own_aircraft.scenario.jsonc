@@ -1,0 +1,35 @@
+// Observation of the player's own aircraft: Fly turns the airborne template's Multirole1 onto 090 at 3,000 m,
+// and the sample's own-aircraft fields agree with that hold. The vanilla game alone: clean tier, no mod under test.
+// From the repo root: no-agentic run examples/observation/own_aircraft.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
+  "mods": "clean",
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 90, "throttle": 0.8 } },
+    { "wait": { "all": [ { "path": "own.hdg_deg", "near": 90, "tol": 2 }, { "path": "own.alt_msl_m", "near": 3000, "tol": 50 },
+                         { "path": "own.roll_deg", "near": 0, "tol": 3 } ] },
+      "timeout": 60, "hold": 3, "label": "settled on 090 at 3,000 m" },
+    { "check": { "all": [
+        { "path": "own.alt_msl_m", "near": 3000, "tol": 50 },
+        { "path": "own.hdg_deg", "near": 90, "tol": 3 },
+        { "path": "own.track_deg", "near": 90, "tol": 3 },     // no wind in the template, so track follows heading
+        { "path": "own.roll_deg", "near": 0, "tol": 5 },
+        { "path": "own.vs_mps", "near": 0, "tol": 5 },
+        { "path": "own.vel_mps.x", "gt": 150 },                 // flying east
+        { "path": "own.tas_mps", "between": [150, 450] },
+        { "path": "own.gs_mps", "between": [150, 450] },
+        { "path": "own.mach", "between": [0.45, 1.4] },
+        { "path": "own.alt_agl_m", "gt": 500 },
+        { "path": "own.alive", "eq": true },
+        { "path": "own.gear", "eq": "up" },
+        { "path": "own.type", "eq": "Multirole1" },
+        { "path": "own.hp_frac", "eq": 1 },
+        { "path": "own.fuel_frac", "between": [0.01, 1] },
+        { "path": "own.inputs.throttle", "near": 0.8, "tol": 0.01 },
+        { "path": "threats.missiles.count", "eq": 0 },
+        { "path": "fly.mode", "eq": "hold" },
+      ] },
+      "for": 10, "label": "the own-aircraft fields agree with Fly's hold for 10 s" },
+  ],
+}

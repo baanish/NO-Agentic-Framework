@@ -1,0 +1,44 @@
+// The flight fields on a stock jet: Fly holds the airborne template's Multirole1 level at 3,000 m on 090, sampled at 50 Hz,
+// and each flight field reads what level flight in a hold means. The vanilla game alone: clean tier, no mod under test.
+// The story header's Sampling line gives the rate the plugin took and what sampling cost.
+// From the repo root: no-agentic run examples/observation/flight_telemetry.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
+  "mods": "clean",
+  "sample_hz": 50,
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 90, "throttle": 0.8 } },
+    { "wait": { "all": [ { "path": "own.hdg_deg", "near": 90, "tol": 2 }, { "path": "own.alt_msl_m", "near": 3000, "tol": 50 },
+                         { "path": "own.roll_deg", "near": 0, "tol": 3 } ] },
+      "timeout": 60, "hold": 3, "label": "settled on 090 at 3,000 m" },
+    { "check": { "all": [
+        { "path": "own.pilot", "eq": "hold" },
+        { "path": "own.load_g", "near": 1, "tol": 0.3 },               // level flight: 1 g with gravity in, where g_kin reads about 0
+        { "path": "own.pitch_rate_dps", "near": 0, "tol": 2 },
+        { "path": "own.roll_rate_dps", "near": 0, "tol": 5 },
+        { "path": "own.yaw_rate_dps", "near": 0, "tol": 2 },
+        { "path": "own.aoa_deg", "between": [-2, 10] },                // level at 220 m/s the nose sits a few degrees above the flight path
+        { "path": "own.sideslip_deg", "near": 0, "tol": 2 },
+        { "path": "own.eas_mps", "between": [100, 250] },              // below tas_mps at 3,000 m, where the air is thinner
+        { "path": "own.ctl.out.pitch", "between": [-1, 1] },
+        { "path": "own.ctl.in.pitch", "between": [-1, 1] },
+        { "path": "own.fbw.limit_factor", "between": [0, 1] },
+        { "path": "own.fbw.target_pitch_rate_dps", "near": 0, "tol": 5 },
+        { "path": "own.ap.aim_alt_msl_m", "near": 3000, "tol": 1 },     // the hold aims 5 km ahead at its altitude
+        { "path": "own.ap.aim_range_m", "near": 5000, "tol": 100 },
+        { "path": "own.ap.steer_climb_deg", "near": 0, "tol": 3 },
+        { "path": "own.ap.pitch_err_deg", "near": 0, "tol": 3 },
+        { "path": "own.ap.yaw_err_deg", "near": 0, "tol": 3 },
+        { "path": "own.ap.roll_err_deg", "near": 0, "tol": 5 },
+        { "path": "own.engines.count", "gt": 0 },
+        { "path": "own.engines.0.thrust_n", "gt": 0 },
+        { "path": "own.engines.0.rpm_frac", "between": [0.3, 1] },
+        { "path": "own.engines.0.throttle", "near": 0.8, "tol": 0.01 },
+        // The story's Sampling line reports the cost; this only catches a pathological one, since a single garbage
+        // collection can spike one sample past 2 ms (6.9 ms max at a 0.09 ms median in the first live run).
+        { "path": "sample_ms", "lt": 10 },
+      ] },
+      "for": 5, "label": "the flight fields agree with a level hold for 5 s" },
+  ],
+}

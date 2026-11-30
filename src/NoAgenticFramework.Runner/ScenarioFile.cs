@@ -1,0 +1,1877 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using NoAgenticFramework.Shared;
+
+namespace NoAgenticFramework.Runner;
+
+public sealed record Scenario
+{
+    public string? Aircraft { get; init; }
+    public int? Livery { get; init; }
+    public string Name { get; init; } = "";
+    public string MissionName { get; init; } = "";
+
+    /// <summary>The mission JSON the run installs as a temporary user mission; empty for a built-in mission.</summary>
+    public string MissionFile { get; init; } = "";
+
+    /// <summary><c>"mission": "builtin:&lt;name&gt;"</c>: the game's own mission <see cref="MissionName"/>, loaded by name, nothing installed.</summary>
+    public bool BuiltIn { get; init; }
+
+    /// <summary>
+    /// <c>"observe": true</c>: the run starts with no aircraft of its own, ready once the mission's clock runs, and lint refuses
+    /// every step that needs the player's aircraft (<see cref="ScenarioFile.ObserverRefusal"/>) until a <c>hangar</c> step
+    /// presses Fly in the aircraft selection menu.
+    /// </summary>
+    public bool Observe { get; init; }
+
+    /// <summary>Run with <c>--join</c> (<see cref="ScenarioFile.Joined"/>): one client of a host on another PC, whose mission comes from that host.</summary>
+    public bool Joined { get; init; }
+
+    public string Tier { get; init; } = "";
+
+    public IReadOnlyList<PluginEntry> Plugins { get; init; } = new List<PluginEntry>();
+
+    /// <summary>Wall seconds for the whole run, launch included.</summary>
+    public double TimeoutS { get; init; }
+
+    public IReadOnlyList<Step> Steps { get; init; } = new List<Step>();
+
+    /// <summary>The folder whose git repo story.md names: the scenario's, or for smoke the build folder's.</summary>
+    public string RepoDir { get; init; } = "";
+
+    /// <summary>GameObject names the runner sends to <c>watch</c> once the ready gate passes.</summary>
+    public IReadOnlyList<string> Ui { get; init; } = new List<string>();
+
+    /// <summary>Settings written into the profile's config before launch.</summary>
+    public IReadOnlyList<ConfigSetting> Config { get; init; } = new List<ConfigSetting>();
+
+    /// <summary>
+    /// A measurement (<c>"measure": true</c>): it needs no check, and a run whose steps all held ends MEASURED, listing what
+    /// its record steps read (decision 4).
+    /// </summary>
+    public bool Measure { get; init; }
+
+    /// <summary>Samples a second (<c>"sample_hz"</c>), <see cref="Protocol.TraceHz"/> unless the scenario sets another rate (<see cref="Protocol.SampleHzFlag"/>).</summary>
+    public int SampleHz { get; init; } = Protocol.TraceHz;
+
+    /// <summary>The scenario's own <c>"speed"</c>, null when it names none (<see cref="SpeedPlan.Choose"/>).</summary>
+    public double? Speed { get; init; }
+
+    /// <summary>A step reads a truth path or waits on ai_launch, a truth-tier event, so the run records truth (<see cref="Protocol.TruthFlag"/>).</summary>
+    public bool ReadsTruth => Steps.Any(s => s.Condition is not null && (s.Condition.Paths.Any(TruthFields.IsTruthPath) || s.Condition.Events.Contains(EventNames.AiLaunch)));
+
+    /// <summary>A private loopback group's peers (decision 11), the host first; empty for a single-player run.</summary>
+    public IReadOnlyList<PeerSpec> Peers { get; init; } = new List<PeerSpec>();
+
+    /// <summary>A group's host runs on LagUdp (<c>"lag"</c>): each value null keeps the game's shipped one; null runs plain UDP.</summary>
+    public (double? LatencyMs, double? Drop)? Lag { get; init; }
+}
+
+/// <summary>
+/// A peer of a group: its name, which steps' <c>"on"</c> give, its role, its tier (<see cref="GroupRules.Bare"/> loads nothing),
+/// plugins and seeds, whether a framework client runs with <c>-batchmode -nographics</c>, no window and no rendering, and the
+/// <c>faction|airbase|aircraft</c> it joins at as a player does from the map, where it takes no mission slot, with a
+/// fourth <c>|sortie</c> when it flies one as soon as it is in.
+/// </summary>
+public sealed record PeerSpec(string Name, string Role, string Tier, IReadOnlyList<PluginEntry> Plugins, IReadOnlyList<ConfigSetting> Config, bool Headless = false,
+    string? SpawnAt = null)
+{
+    public bool Bare => Tier == GroupRules.Bare;
+}
+
+/// <summary>One setting the scenario's <c>"config"</c> seeds: <c>key = value</c> in the section of <c>config/&lt;guid&gt;.cfg</c>.</summary>
+public sealed record ConfigSetting(string Guid, string Section, string Key, string Value);
+
+/// <summary>
+/// One step: a command with its k=v arguments, a wait, log, require or check on a condition, or slices. <see cref="DeadlineS"/> is
+/// a wait or log's <c>timeout</c> or a require or check's <c>within</c>; <see cref="HoldS"/> is <c>hold</c> or <c>for</c>
+/// (each kind takes only its own pair, so the other is 0). Both 0 means the condition is read once. In a group, <see cref="On"/>
+/// names the peer it runs against.
+/// </summary>
+public sealed record Step
+{
+    public string Kind { get; init; } = "";
+    public string On { get; init; } = "";
+    public string Label { get; init; } = "";
+    public IReadOnlyList<string> Args { get; init; } = new List<string>();
+    public Condition? Condition { get; init; }
+    public double DeadlineS { get; init; }
+    public double HoldS { get; init; }
+
+    /// <summary>A slices step's values and timing; its <see cref="Args"/> name the setting as a config step's do.</summary>
+    public SlicePlan? Slices { get; init; }
+
+    public bool IsCommand => StepKinds.IsCommand(Kind);
+}
+
+/// <summary>A slices step's plan: the setting's <paramref name="On"/> and <paramref name="Off"/> values, <paramref name="Count"/> slices of <paramref name="SliceS"/>, and the sim seconds discarded after each flip.</summary>
+public sealed record SlicePlan(string On, string Off, int Count, double SliceS, double SettleS);
+
+public sealed class ScenarioException(IReadOnlyList<string> errors) : Exception(string.Join("\n", errors))
+{
+    public IReadOnlyList<string> Errors { get; } = errors;
+}
+
+/// <summary>A run that can't start or finish cleanly because of the PC, the install or the framework; INCONCLUSIVE harness.</summary>
+public sealed class HarnessException(string message) : Exception(message);
+
+/// <summary>
+/// Loads <c>&lt;check&gt;.scenario.jsonc</c> (decision 4): JSON with comments and trailing commas. Anything it doesn't know
+/// (a field, a step kind, an argument, a path, an event, a comparator) is an error naming the valid set, never silently
+/// ignored; <see cref="List"/> prints every valid name from the same tables.
+/// </summary>
+public static class ScenarioFile
+{
+    public const string Extension = ".scenario.jsonc";
+    public const string DefaultTier = Profile.Mirror;
+    const string MissionExtension = ".mission.json";
+    public const string BuiltIn = "builtin:";
+    const string Installed = "installed:", Content = "content:";
+    const double DefaultTimeoutS = 150;
+
+    static readonly string[] TopFields = { "aircraft", "livery", "mission", "observe", "mods", "plugins", "config", "ui", "timeout", "measure", "sample_hz", "speed", "steps", "peers", "lag", "checks" };
+    static readonly string[] Tiers = { Profile.Clean, DefaultTier, Profile.Live };
+    static readonly string[] PeerFields = { "role", "mods", "plugins", "config", "headless", "spawn_at", "sortie" };
+    static readonly string[] PeerTiers = { Profile.Clean, DefaultTier, GroupRules.Bare };
+    static readonly string[] LagFields = { GroupRules.LatencyMs, GroupRules.Drop };
+    static readonly string[] Comparators = Enum.GetNames<Comparator>().Select(n => n.ToLowerInvariant()).ToArray();
+    static readonly string[] FieldKeys = Comparators.Prepend("path").Append("tol").ToArray();
+
+    /// <summary>Each named check's fields; <c>visible</c> takes its UI name as its own value.</summary>
+    static readonly Dictionary<string, string[]> NamedCheckFields = new()
+    {
+        [NamedChecks.Visible] = new[] { NamedChecks.Visible, NamedChecks.WithText },
+        [NamedChecks.UiPointsAt] = new[] { NamedChecks.Ui, NamedChecks.Missile, NamedChecks.TolDeg },
+        [NamedChecks.UiOnEdge] = new[] { NamedChecks.Ui, NamedChecks.Missile, NamedChecks.Edge },
+    };
+
+    /// <summary>Each named value's fields besides a condition's comparator, which a record step takes none of.</summary>
+    static readonly Dictionary<string, string[]> NamedValueFields = new()
+    {
+        [NamedChecks.LogValue] = new[] { NamedChecks.Match, "source", "since" },
+        [NamedChecks.OnMinusOff] = new[] { NamedChecks.Field, "since" },
+    };
+
+    /// <summary>The frames figures on_minus_off compares.</summary>
+    static readonly string[] SliceFigures = { EventFields.MeanMs, EventFields.P95Ms, EventFields.TraceMs, EventFields.Frames };
+
+    static readonly string[] ConditionKinds = new[] { "path", "event", "log", "all", "any", "not" }.Concat(NamedCheckFields.Keys).Append(NamedChecks.ShotValid)
+        .Concat(NamedValueFields.Keys).Append(ScenarioChecks.Custom).ToArray();
+    static readonly string[] LogKeys = { "log", "source", "since" };
+
+    /// <summary>A slices step's fields: the setting as a config step names it, its two values, and the timing.</summary>
+    static readonly string[] SliceFields = { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key, NamedChecks.On, NamedChecks.Off, "count", "slice_s", "settle_s" };
+
+    static readonly Dictionary<string, string[]> WatchModifiers = new()
+    {
+        [StepKinds.Wait] = new[] { "timeout", "hold", "label" },
+        [StepKinds.Log] = new[] { "source", "timeout", "label" },
+        [StepKinds.Require] = new[] { "within", "for", "label" },
+        [StepKinds.Check] = new[] { "within", "for", "label" },
+        [StepKinds.Record] = new[] { "label" },
+    };
+
+    static readonly string[] RecordKeys = new[] { "path", "event", "field", "since" }.Concat(NamedValueFields.Keys).ToArray();
+
+    static readonly string[] StepKindNames = CommandNames.StepArgs.Keys.Concat(WatchModifiers.Keys).Append(StepKinds.Slices).ToArray();
+
+    /// <summary>
+    /// With <paramref name="launch"/>, for <c>no-agentic launch</c>: the steps are neither read nor required, since a launch runs
+    /// none, unless <paramref name="stage"/> retains and validates them for staging. <paramref name="gameDir"/> is the install <c>installed:</c> entries are looked up in, null when none was found.
+    /// </summary>
+    public static Scenario Load(string path, string templatesDir, bool launch = false, string? gameDir = null, bool steamHost = false, bool stage = false, bool joined = false)
+    {
+        string full = Path.GetFullPath(path);
+        string name = Path.GetFileName(full);
+        name = name.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) ? name[..^Extension.Length] : Path.GetFileNameWithoutExtension(name);
+        return Parse(File.ReadAllText(full), Path.GetDirectoryName(full)!, name, templatesDir, launch, gameDir, steamHost, stage, joined);
+    }
+
+    /// <summary>Checks a joined client's scenario for commands the client refuses (<see cref="JoinRules.Refusal"/>).</summary>
+    public static Scenario Joined(Scenario scenario)
+    {
+        var errors = scenario.Steps.Select((step, i) => JoinRules.Refusal(step.Kind) is { } refused ? $"steps[{i}].{step.Kind}: {refused}" : null).OfType<string>().ToList();
+        if (scenario.Peers.Count > 0)
+        {
+            errors.Add("--join cannot be combined with scenario peers: it runs one client of a host on another PC");
+        }
+
+        return errors.Count > 0 ? throw new ScenarioException(errors) : scenario with { Joined = true };
+    }
+
+    /// <summary>
+    /// The bundled smoke scenario with one plugins entry, resolved against the current directory, in mirror; with
+    /// <paramref name="live"/> (<c>--live</c>), in live, since writing the install takes an explicit opt-in.
+    /// </summary>
+    public static Scenario Smoke(string entry, string templatesDir, string? gameDir, bool live = false)
+    {
+        var errors = new List<string>();
+        var plugin = Entry(entry, Directory.GetCurrentDirectory(), gameDir, "smoke", errors);
+        string tier = live ? Profile.Live : DefaultTier;
+        LiveErrors(tier, new[] { plugin }.OfType<PluginEntry>(), gameDir, errors);
+        return errors.Count > 0 ? throw new ScenarioException(errors)
+            : Load(Path.Combine(templatesDir, "smoke" + Extension), templatesDir) with { Plugins = new[] { plugin! }, RepoDir = plugin!.Location, Tier = tier };
+    }
+
+    public static Scenario Parse(string json, string baseDir, string name, string templatesDir, bool launch = false, string? gameDir = null, bool steamHost = false, bool stage = false, bool joined = false)
+    {
+        var errors = new List<string>();
+        JsonElement root;
+        try
+        {
+            root = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }).RootElement;
+        }
+        catch (JsonException e)
+        {
+            throw new ScenarioException(new[] { "not valid JSONC: " + e.Message });
+        }
+
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            throw new ScenarioException(new[] { "the scenario must be one JSON object" });
+        }
+
+        Unknown(root, TopFields, "", errors);
+        var peers = root.TryGetProperty("peers", out var peersJson) ? ParsePeers(peersJson, baseDir, gameDir, errors) : new List<PeerSpec>();
+        foreach (var field in new[] { "mods", "plugins", "config", "ui" }.Where(f => peers.Count > 0 && root.TryGetProperty(f, out _)))
+        {
+            errors.Add($"{field}: a group names mods, plugins and config per peer in \"peers\", and watches UI with a watch step on its peer");
+        }
+
+        (double?, double?)? lag = null;
+        if (root.TryGetProperty("lag", out var lagJson))
+        {
+            double? Value(string field) => lagJson.TryGetProperty(field, out var v) ? Positive(v, "lag." + field, errors, allowZero: true) : null;
+            if (lagJson.ValueKind == JsonValueKind.Object)
+            {
+                Unknown(lagJson, LagFields, "lag", errors);
+                lag = (Value(GroupRules.LatencyMs), Value(GroupRules.Drop));
+            }
+
+            lag ??= lagJson.ValueKind == JsonValueKind.True ? (null, null) : null;
+            if (peers.Count == 0 || lag is null)
+            {
+                errors.Add($"lag: true, or {{ \"{GroupRules.LatencyMs}\": ms, \"{GroupRules.Drop}\": chance }}, runs a group's host on LagUdp, so it needs \"peers\"");
+            }
+        }
+
+        bool observe = false;
+        if (root.TryGetProperty("observe", out var observeJson))
+        {
+            observe = observeJson.ValueKind == JsonValueKind.True;
+            if (observeJson.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                errors.Add("observe: true or false");
+            }
+            else if (observe && peers.Count > 0)
+            {
+                errors.Add("observe: a group's peers each fly a slot of their own, so only a single-player run observes");
+            }
+        }
+
+        string missionName = "", missionFile = "";
+        bool builtIn = false;
+        string? playerAircraft = Str(root, "aircraft", "aircraft", errors);
+        int? livery = null;
+        if (root.TryGetProperty("livery", out var paint))
+        {
+            if (paint.ValueKind == JsonValueKind.Number && paint.TryGetInt32(out int index) && index >= 0) livery = index;
+            else errors.Add("livery: use a nonnegative built-in livery index");
+            if (playerAircraft is null) errors.Add("livery: set aircraft as well");
+        }
+        if (playerAircraft is not null && (string.IsNullOrWhiteSpace(playerAircraft) || observe || peers.Count > 0 || (Str(root, "mission", "mission", errors)?.StartsWith(BuiltIn, StringComparison.Ordinal) ?? false)))
+            errors.Add("aircraft: use a nonempty jsonKey with a single-player mission file and a player aircraft, without observe or peers");
+        List<string> units = new(), aircraft = new();
+        if (Str(root, "mission", "mission", errors) is not { } mission)
+        {
+            errors.Add($"mission: missing (a template, {Names(templatesDir, MissionExtension)}, a {MissionExtension} path, or {BuiltIn}<name> for one of the game's own)");
+        }
+        else if (mission.StartsWith(BuiltIn, StringComparison.Ordinal))
+        {
+            // The game keeps its own missions in its data, so lint reads none of their units: steps read them by faction and type.
+            builtIn = true;
+            missionName = mission[BuiltIn.Length..];
+            if (missionName.Trim().Length == 0)
+            {
+                errors.Add($"mission: {BuiltIn}<name> names one of the game's own missions, such as {BuiltIn}Escalation");
+            }
+            else if (peers.Count > 0)
+            {
+                errors.Add($"mission: a group hosts a mission file on loopback, so {mission} runs single player only");
+            }
+            else if (!observe)
+            {
+                errors.Add($"mission: {mission} starts the player on the faction screen with no aircraft, so it runs with \"observe\": true");
+            }
+        }
+        else
+        {
+            string template = Path.Combine(templatesDir, mission + MissionExtension);
+            string relative = Path.GetFullPath(Path.Combine(baseDir, mission));
+            missionFile = File.Exists(template) ? template : File.Exists(relative) ? relative : "";
+            missionName = Path.GetFileName(mission).Replace(MissionExtension, "", StringComparison.OrdinalIgnoreCase);
+            if (missionFile.Length == 0)
+            {
+                errors.Add($"mission: \"{mission}\" is neither a template ({Names(templatesDir, MissionExtension)}) nor a file next to the scenario (one of the game's own is {BuiltIn}<name>)");
+            }
+            else
+            {
+                string missionJson = File.ReadAllText(missionFile);
+                errors.AddRange(MissionLint.Errors(missionJson, peers.Count, peers.Where(p => p.SpawnAt is not null).Select(p => (p.Name, p.SpawnAt!)).ToList(), steamHost, observe, joined)
+                    .Select(e => $"mission {mission}: {e}"));
+                units = MissionLint.ContactNames(missionJson, group: peers.Count > 0);
+                aircraft = MissionLint.AircraftNames(missionJson);
+            }
+        }
+
+        string tier = Str(root, "mods", "mods", errors) ?? DefaultTier;
+        if (!Tiers.Contains(tier))
+        {
+            errors.Add($"mods: \"{tier}\" is not a tier this build runs (valid: {string.Join(", ", Tiers)})");
+        }
+
+        var plugins = UniqueEntries(root, "plugins", "a plugins entry is a string", (raw, at) => Entry(raw, baseDir, gameDir, at, errors), e => e.Location,
+            StringComparer.OrdinalIgnoreCase, location => $"{location} is already a plugins entry", errors);
+        LiveErrors(tier, plugins, gameDir, errors);
+        errors.AddRange(Profile.ContentErrors(plugins));
+
+        var guids = Guids(tier, plugins, "", errors);
+        var config = ParseConfig(root, "", guids, errors);
+
+        // GameObject names are case-sensitive, so ui entries repeat only exactly.
+        var ui = UniqueEntries(root, "ui", "a UI name is a string", (raw, at) => UiName(raw, at, errors), n => n, StringComparer.Ordinal, n => $"\"{n}\" is already listed", errors);
+
+        // Scenario-local checks, compiled here so that a compile error is a lint error.
+        var checks = ScenarioChecks.Compile(UniqueEntries(root, "checks", "a checks entry is a C# file beside the scenario", (raw, _) => raw, f => f, StringComparer.OrdinalIgnoreCase,
+            f => $"\"{f}\" is already listed", errors), baseDir, errors);
+
+        bool measure = false;
+        if (root.TryGetProperty("measure", out var measureJson))
+        {
+            measure = measureJson.ValueKind == JsonValueKind.True;
+            if (measureJson.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                errors.Add("measure: true or false");
+            }
+        }
+
+        int sampleHz = Protocol.TraceHz;
+        if (root.TryGetProperty("sample_hz", out var hzJson))
+        {
+            if (hzJson.ValueKind != JsonValueKind.Number || !hzJson.TryGetInt32(out sampleHz) || sampleHz < 1 || sampleHz > Protocol.MaxSampleHz)
+            {
+                errors.Add($"sample_hz: a whole number from 1 to {Protocol.MaxSampleHz} (the plugin caps it at the game's physics rate)");
+                sampleHz = Protocol.TraceHz;
+            }
+        }
+
+        double? speed = null;
+        if (root.TryGetProperty("speed", out var speedJson))
+        {
+            if (speedJson.ValueKind != JsonValueKind.Number || !SpeedPlan.TryParse(speedJson.GetRawText(), out double asked))
+            {
+                errors.Add($"speed: {CommandArgs.SpeedRange}");
+            }
+            else if (peers.Count > 0 && asked != 1)
+            {
+                errors.Add("speed: a group refuses time, so it plays at 1x");
+            }
+            else
+            {
+                speed = asked;
+            }
+        }
+
+        double timeout = root.TryGetProperty("timeout", out var t) ? Positive(t, "timeout", errors) : DefaultTimeoutS;
+        if (timeout > Protocol.MaxRunS)
+        {
+            errors.Add($"timeout: {Format.Number(timeout)} s is above {Format.Number(Protocol.MaxRunS)} s, the maximum run timeout");
+        }
+        else if (timeout > Protocol.IdleQuitS - 60 && peers.Any(p => p.Bare))
+        {
+            // A bare peer's -closeafter fires 40 s past the timeout (Program's Args), and it must end before the framework peers'
+            // idle watchdogs can, or a group whose runner died leaves the muted bare session last, the one Windows saves (AudioSession).
+            errors.Add($"timeout: {Format.Number(timeout)} s is above {Format.Number(Protocol.IdleQuitS - 60)} s, the longest a group with a bare peer runs, whose muted game must quit before the host's idle watchdog");
+        }
+
+        // An unstaged launch runs no steps, so a draft scenario's steps are neither read nor required.
+        var steps = new List<Step>();
+        if (launch && !stage || !root.TryGetProperty("steps", out var stepsJson))
+        {
+            if (!launch || stage)
+            {
+                errors.Add("steps: missing");
+            }
+        }
+        else
+        {
+            // Each peer of a group refers to what was made or watched on it; the mission's names are every peer's.
+            int i = 0;
+            Earlier New(IReadOnlyList<string>? loaded, PeerSpec? peer) =>
+                new(new List<string>(), new List<string>(), new List<string>(ui), units, new List<string>(), new List<string>(), loaded, new List<string>(), aircraft, new List<string>()) { Peer = peer, Checks = checks, Networked = steamHost };
+            var earliers = peers.Count == 0 ? new Dictionary<string, Earlier> { [""] = New(guids, null) }
+                : peers.ToDictionary(p => p.Name, p => New(Guids(p.Tier, p.Plugins, "", new List<string>()), p));
+            string host = peers.Count == 0 ? "" : peers[0].Name;
+            // An observer who presses Fly in the aircraft menu has an aircraft from that step on. The plugin acts only on a menu a
+            // hangar open opened, so every other menu action needs one since the last close or Fly, which leaves no menu.
+            bool flewFromMenu = false, menuOpen = false;
+            foreach (var s in Items(stepsJson, "steps", errors))
+            {
+                string at = $"steps[{i++}]", on = peers.Count > 0 && s.ValueKind == JsonValueKind.Object && s.TryGetProperty("on", out _) ? Str(s, "on", at + ".on", errors) ?? host : host;
+                if (!earliers.TryGetValue(on, out var earlier))
+                {
+                    errors.Add($"{at}.on: no peer is named \"{on}\" (peers: {string.Join(", ", earliers.Keys)})");
+                }
+                else if (ParseStep(s, at, errors, earlier) is { } step)
+                {
+                    if (observe && (flewFromMenu ? RestartRefusal(step) : ObserverRefusal(step)) is { } refused)
+                    {
+                        errors.Add($"{at}: {refused}");
+                    }
+
+                    string? action = step.Kind == CommandNames.Hangar ? step.Args.Select(a => a.Split('=')[0]).FirstOrDefault(a => a != CommandArgs.Station) : null;
+                    if (observe && action is not (null or CommandArgs.Open) && !menuOpen)
+                    {
+                        errors.Add($"{at}: hangar {action} acts on the aircraft menu, which no earlier hangar open has opened since the last close or fly; open it first with \"{CommandArgs.Open}\": \"<airbase>\"");
+                    }
+
+                    menuOpen = action == CommandArgs.Open || menuOpen && action != CommandArgs.Close;
+                    flewFromMenu |= menuOpen && action == CommandArgs.FlyNow;
+                    menuOpen &= action != CommandArgs.FlyNow;
+
+                    steps.Add(on == host ? step with { On = on } : step with { On = on, Label = $"{on}: {step.Label}" });
+                }
+            }
+
+            if (!stage && errors.Count == 0 && !measure && !steps.Any(s => s.Kind == StepKinds.Check))
+            {
+                errors.Add("steps: no check step, so the run could never PASS (a measurement says \"measure\": true and records instead)");
+            }
+
+            if (!stage && errors.Count == 0 && measure && !steps.Any(s => s.Kind == StepKinds.Record))
+            {
+                errors.Add("steps: \"measure\": true but no record step, so the run could never be MEASURED");
+            }
+
+            if (speed is not null && steps.Any(s => s.Kind == CommandNames.Time))
+            {
+                errors.Add("speed: the scenario's own time steps set its timing, so drop the speed or the time steps");
+            }
+
+            // This is a lower bound at requested speed, not a boot or throughput estimate. Pause and slow motion retain the 1x bound.
+            double mandatory = 0, requestedScale = 1;
+            foreach (var step in steps)
+            {
+                if (step.Kind == CommandNames.Time && CommandArgs.TryTimeScale(step.Args.FirstOrDefault(a => a.StartsWith(CommandArgs.Scale + "=", StringComparison.Ordinal))?[(CommandArgs.Scale.Length + 1)..], out float scale))
+                {
+                    requestedScale = Math.Max(1, scale);
+                }
+                else if (step.Kind == CommandNames.Restart)
+                {
+                    requestedScale = 1;
+                }
+
+                mandatory += step.HoldS / requestedScale;
+            }
+            if (errors.Count == 0 && mandatory >= timeout)
+            {
+                errors.Add($"timeout: {Format.Number(timeout)} s can't fit the steps' {Format.Number(mandatory)} s of hold and for windows, plus boot; raise it");
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new ScenarioException(errors);
+        }
+
+        return new Scenario
+        {
+            Aircraft = playerAircraft, Livery = livery, Name = name, MissionName = missionName, MissionFile = missionFile, BuiltIn = builtIn, Observe = observe, Tier =peers.Count > 0 ? string.Join("+", peers.Select(p => p.Tier)) : tier,
+            Plugins = plugins, TimeoutS = timeout, Steps = steps, RepoDir = baseDir, Ui = ui, Config = config, Measure = measure, Peers = peers, Lag = lag,
+            SampleHz = sampleHz, Speed = speed,
+        };
+    }
+
+    /// <summary>
+    /// A group's peers (decision 11): one host and at least one client, each keyed by its name, which steps' <c>"on"</c> give,
+    /// with its role, its tier (clean, mirror, or for a client none: a bare peer with no framework, which loads nothing), its
+    /// plugins entries and its config seeds. The host comes first.
+    /// </summary>
+    static List<PeerSpec> ParsePeers(JsonElement json, string baseDir, string? gameDir, List<string> errors)
+    {
+        var peers = new List<PeerSpec>();
+        foreach (var p in json.ValueKind == JsonValueKind.Object ? json.EnumerateObject() : Enumerable.Empty<JsonProperty>())
+        {
+            string at = "peers." + p.Name;
+            if (p.Value.ValueKind != JsonValueKind.Object || !Regex.IsMatch(p.Name, "^[A-Za-z0-9_-]+$"))
+            {
+                errors.Add($"{at}: a peer is named with letters, digits, _ and -, and is an object of {string.Join(", ", PeerFields)}");
+                continue;
+            }
+
+            Unknown(p.Value, PeerFields, at, errors);
+            string role = Str(p.Value, "role", at + ".role", errors) ?? "", tier = Str(p.Value, "mods", at + ".mods", errors) ?? DefaultTier;
+            if (role is not (GroupRules.Host or GroupRules.Client))
+            {
+                errors.Add($"{at}.role: \"{role}\" is not a role (valid: {GroupRules.Host}, {GroupRules.Client})");
+            }
+
+            if (!PeerTiers.Contains(tier) || (tier == GroupRules.Bare && role == GroupRules.Host))
+            {
+                errors.Add($"{at}.mods: \"{tier}\" is not a tier this peer runs (valid: {string.Join(", ", PeerTiers)}; {GroupRules.Bare} only for a client, since the host carries the framework)");
+            }
+
+            var plugins = UniqueEntries(p.Value, "plugins", "a plugins entry is a string", (raw, entryAt) => Entry(raw, baseDir, gameDir, entryAt, errors), e => e.Location,
+                StringComparer.OrdinalIgnoreCase, location => $"{location} is already a plugins entry", errors, at + ".");
+            errors.AddRange(Profile.ContentErrors(plugins).Select(e => $"{at}.plugins: {e}"));
+            var config = ParseConfig(p.Value, at + ".", Guids(tier, plugins, at + ".", errors), errors);
+            if (tier == GroupRules.Bare && plugins.Count + config.Count > 0)
+            {
+                errors.Add($"{at}: a bare peer loads nothing, so it takes no plugins and no config");
+            }
+
+            bool headless = p.Value.TryGetProperty("headless", out var headlessJson) && headlessJson.ValueKind == JsonValueKind.True;
+            if (headlessJson.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.True or JsonValueKind.False))
+            {
+                errors.Add($"{at}.headless: true or false");
+            }
+            else if (headless && (role != GroupRules.Client || tier == GroupRules.Bare))
+            {
+                errors.Add($"{at}.headless: only a framework client runs headless; the framework keeps a headless game from starting the game's own dedicated server");
+            }
+
+            string? spawnAt = null;
+            if (p.Value.TryGetProperty("spawn_at", out var spawnJson))
+            {
+                string[] parts = { "faction", "airbase", "aircraft" };
+                var values = spawnJson.ValueKind == JsonValueKind.Object
+                    ? parts.Select(k => spawnJson.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null).ToList() : new();
+                if (values.Count != 3 || values.Any(v => string.IsNullOrEmpty(v) || v!.Contains('|')) || spawnJson.EnumerateObject().Any(f => !parts.Contains(f.Name)))
+                {
+                    errors.Add($"{at}.spawn_at: {{ \"faction\": \"Primeva\", \"airbase\": \"Sandrift Airbase\", \"aircraft\": \"COIN\" }}, each a name");
+                }
+                else if (tier == GroupRules.Bare)
+                {
+                    errors.Add($"{at}.spawn_at: a bare peer loads nothing, so it can't join at an airbase");
+                }
+                else
+                {
+                    spawnAt = string.Join("|", values);
+                }
+            }
+
+            if (p.Value.TryGetProperty("sortie", out var sortieJson))
+            {
+                if (sortieJson.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                {
+                    errors.Add($"{at}.sortie: true or false");
+                }
+                else if (sortieJson.ValueKind == JsonValueKind.True && spawnAt is null)
+                {
+                    errors.Add($"{at}.sortie: a sortie starts from the airbase spawn_at names, so it needs one");
+                }
+                else if (sortieJson.ValueKind == JsonValueKind.True)
+                {
+                    spawnAt += "|" + Protocol.SpawnAtSortie;
+                }
+            }
+
+            peers.Add(new PeerSpec(p.Name, role, tier, plugins, config, headless, spawnAt));
+        }
+
+        if (peers.Count(p => p.Role == GroupRules.Host) != 1 || peers.Count < 2)
+        {
+            errors.Add("peers: a group is one host and at least one client, each keyed by its name: { \"host\": { \"role\": \"host\", \"mods\": \"clean\" }, \"client\": { \"role\": \"client\", \"mods\": \"none\" } }");
+        }
+
+        return peers.OrderBy(p => p.Role != GroupRules.Host).ToList();
+    }
+
+    /// <summary>
+    /// In clean the framework and the plugins entries are every plugin that loads, so a config GUID or content host none of them
+    /// declares could never bind: their GUIDs, each content entry's host checked against them. Null in mirror and live, where
+    /// the install's plugins load too and only the ready gate can ask.
+    /// </summary>
+    static List<string>? Guids(string tier, IReadOnlyList<PluginEntry> plugins, string at, List<string> errors)
+    {
+        var guids = tier == Profile.Clean
+            ? plugins.Where(e => !e.IsContent).SelectMany(e => Profile.Declared(e.Location)).Select(p => p.Guid).Append(Protocol.PluginGuid).ToList()
+            : null;
+        foreach (var addon in plugins.Where(e => e.IsContent))
+        {
+            KnownGuid(addon.Host, $"{at}plugins: {addon.Source} host", guids, errors);
+        }
+
+        return guids;
+    }
+
+    /// <summary>The <c>"config"</c> seeds under <paramref name="owner"/> (the scenario, or a group's peer): <c>{ "&lt;guid&gt;": { "&lt;section&gt;": { "&lt;key&gt;": value } } }</c>.</summary>
+    static List<ConfigSetting> ParseConfig(JsonElement owner, string at, IReadOnlyList<string>? guids, List<string> errors)
+    {
+        var config = new List<ConfigSetting>();
+        foreach (var plugin in owner.TryGetProperty("config", out var configJson) ? Members(configJson, at + "config", errors) : Enumerable.Empty<JsonProperty>())
+        {
+            KnownGuid(plugin.Name, $"{at}config.{plugin.Name}", guids, errors);
+            foreach (var section in Members(plugin.Value, $"{at}config.{plugin.Name}", errors))
+            {
+                foreach (var key in Members(section.Value, $"{at}config.{plugin.Name}.{section.Name}", errors))
+                {
+                    if (key.Value.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False)
+                    {
+                        config.Add(new ConfigSetting(plugin.Name, section.Name, key.Name, ArgText(key.Value)));
+                    }
+                    else
+                    {
+                        errors.Add($"{at}config.{plugin.Name}.{section.Name}.{key.Name}: a setting is a string, a number or true/false");
+                    }
+                }
+            }
+        }
+
+        return config;
+    }
+
+    /// <summary>Every name lint accepts, from the tables it checks against, for <c>no-agentic lint --list</c>.</summary>
+    public static string List(string templatesDir)
+    {
+        var sb = new StringBuilder();
+        void Line(string heading, IEnumerable<string> names) => sb.Append(heading).Append(": ").AppendJoin(", ", names).Append('\n');
+        Line("Top-level fields", TopFields);
+        Line("Launch staging (runs steps before handing the frozen scene to a person)", new[] { "--stage", "MCP launch stage=true" });
+        Line($"  call-only {CommandNames.Handoff} arguments", CommandNames.CallArgs[CommandNames.Handoff]);
+        Line($"Tiers (\"mods\", default {DefaultTier})", Tiers);
+        Line("Plugins entries", new[] { "a build folder", Installed + "<id>", Content + "<file> host=<guid> keys=<jsonKey>[,...]" });
+        Line("Group (\"peers\": { \"<name>\": { fields } }, one host and at least one client; a step's \"on\" names its peer, the host by default; \"lag\": true or fields)",
+            PeerFields.Append("on").Concat(LagFields));
+        Line("  peer roles and tiers", new[] { GroupRules.Host, GroupRules.Client }.Concat(PeerTiers));
+        Line($"  group paths ({GroupRules.Net}.* on a framework peer, {GroupRules.PeerAlive} on a bare one)", GroupRules.NetPaths.Append(GroupRules.PeerAlive));
+        Line("Mission templates", Names(templatesDir, MissionExtension).Split(", "));
+        Line("Step kinds", StepKindNames);
+        foreach (var (command, args) in CommandNames.StepArgs)
+        {
+            Line($"  {command} arguments", args);
+        }
+
+        Line($"  {CommandNames.Time} {CommandArgs.Scale}", new[] { CommandArgs.TimeScaleRange });
+        Line($"  {CommandNames.Hangar} actions, exactly one a step ({CommandArgs.Weapon} with {CommandArgs.Station}), for a player with no aircraft", HangarRules.Actions);
+        Line($"  {CommandNames.Camera} modes, each with all of its arguments", CameraRules.Shapes.Select(m => m.Value.Length > 0 ? $"{m.Key} ({string.Join(" ", m.Value)})" : m.Key));
+
+        foreach (var (watch, modifiers) in WatchModifiers)
+        {
+            Line($"  {watch} modifiers", modifiers);
+        }
+
+        Line($"  {StepKinds.Slices} fields (count a multiple of 4; label as a modifier)", SliceFields);
+        Line("Conditions", ConditionKinds);
+        Line("  path comparators", Comparators.Append("tol"));
+        Line("  event fields", new[] { "since" }.Concat(EventNames.Fields.Values.SelectMany(f => f)).Distinct());
+        Line("  a number event field takes a number, or an object of one comparator", BoundKeys);
+        Line("  log fields", LogKeys.Skip(1));
+        Line("  record fields (a path, an event's field since a mark with the event's filters, or a named value without its comparator)", RecordKeys);
+        foreach (var (check, fields) in NamedCheckFields)
+        {
+            Line($"  {check} fields", fields);
+        }
+
+        foreach (var (value, fields) in NamedValueFields)
+        {
+            Line($"  {value} fields, and in a condition one path comparator", fields);
+        }
+
+        Line($"  {NamedChecks.OnMinusOff} {NamedChecks.Field} values", SliceFigures);
+
+        Line($"  {NamedChecks.ShotValid} value", new[] { "the UniqueName an earlier analyze step named" });
+        Line($"  {NamedChecks.Edge} values", NamedChecks.Edges);
+        Line($"  {ScenarioChecks.Custom} fields (name: a public static Reading <name>(TraceRecord sample, ConditionScope scope, JsonElement args) of a \"checks\" file)", ScenarioChecks.Fields);
+        Line($"Mod state paths (what a loaded plugin's public {SampleFields.AgenticState}() returns, of any type)", new[] { $"{SampleFields.Mods}.<guid>.<key>" });
+        Line($"Paths ({SampleFields.AnyKey} is a spawn step's name under {SampleFields.ThreatsMissiles}, a mission unit's UniqueName under {SampleFields.Contacts},"
+            + $" a watched UI name under {SampleFields.Ui}, an engine's index from 0 under {SampleFields.OwnEngines})", SampleFields.All.Select(p => p + Kind(p)));
+        Line($"Truth paths ({SampleFields.AnyKey} is an AI aircraft's UniqueName or {TruthFields.Own} for the player's own pilot under {TruthFields.AiList}, a mission unit's UniqueName"
+            + $" under {TruthFields.UnitList}, a missile spawn step's name under {TruthFields.MissileList}, a faction's name then a unit type under {TruthFields.FactionList}; a condition reads player paths or truth paths, never both, and a run records"
+            + $" truth, the {EventNames.AiLaunch} event included, only when a step reads a truth path or waits on {EventNames.AiLaunch})", TruthFields.All.Select(p => p + Kind(p)));
+        Line("Events", EventNames.Fields.Select(e => $"{e.Key} ({string.Join(", ", e.Value.Select(f => f + (EventNames.NumberFields.Contains(f) ? " (number)" : "")
+            + (EventNames.Choices.TryGetValue(f, out var values) ? $" (one of {string.Join(" ", values)})" : "")))})"));
+        Line("Spawn kinds", CommandArgs.SpawnKinds);
+        Line($"Catalog kinds ({CommandArgs.KindHardpoints} takes {CommandArgs.Type}=<aircraft jsonKey>)", CommandArgs.CatalogKinds);
+        Line($"Held actions (act {CommandArgs.Hold}=<action> {CommandArgs.Dir}=+|- {CommandArgs.Seconds}=<s>)", ActRules.HeldActions);
+        Line("Act targets (target=<UniqueName>[,<UniqueName>...] in order, or target=all:<kind>; every target needs a HUD marker)", CommandArgs.ActTargetKinds);
+        return sb.ToString();
+
+        static string Kind(string path) => SampleFields.Bools.Contains(path) || TruthFields.Bools.Contains(path) ? " (true/false)"
+            : Choices(path) is { } values ? $" (one of {string.Join(" ", values)})"
+            : SampleFields.Strings.Contains(path) || TruthFields.Strings.Contains(path) ? " (string)" : "";
+    }
+
+    /// <summary>
+    /// What a step may refer to: mark labels for "since", missile spawn names, watched UI names (the header's and earlier
+    /// watch steps'), unit names for contacts, act targets, ai and analyze (the mission's units and earlier spawns of
+    /// aircraft, vehicles and ships), screenshot names, each used once, in clean the GUIDs of every plugin the run loads
+    /// (null in mirror and live, where the install's plugins load too), the targets of earlier analyze steps for shot_valid, and the
+    /// aircraft among the units, the only ones truth.ai lists. A restart takes the marks, the spawns and the analyses away, so
+    /// a later "since" names a mark in the same mission, and a spawn's name may be used again after it.
+    /// </summary>
+    sealed record Earlier(List<string> Marks, List<string> Spawns, List<string> Ui, IReadOnlyList<string> Units, List<string> SpawnedUnits, List<string> Shots,
+        IReadOnlyList<string>? Guids, List<string> Analyzed, IReadOnlyList<string> Aircraft, List<string> SpawnedAircraft)
+    {
+        /// <summary>The group peer the steps run against; null in a single-player run.</summary>
+        public PeerSpec? Peer { get; init; }
+
+        /// <summary>A two-PC half (run --steam-mp or --join, lint --steam-mp): its sample carries the net group too.</summary>
+        public bool Networked { get; init; }
+
+        /// <summary>Earlier video steps' names, each a file under videos/ used once.</summary>
+        public List<string> Videos { get; } = new();
+
+        /// <summary>The scenario-local checks a custom condition may name, by name.</summary>
+        public IReadOnlyDictionary<string, ScenarioCheck> Checks { get; init; } = new Dictionary<string, ScenarioCheck>();
+
+        public bool Bare => Peer?.Bare == true;
+
+        /// <summary>A step's valid fields, and in a group <c>on</c>.</summary>
+        public string[] Fields(params string[] valid) => Peer is null ? valid : valid.Append("on").ToArray();
+
+        public List<string> AllUnits => Units.Concat(SpawnedUnits).ToList();
+
+        public List<string> AllAircraft => Aircraft.Concat(SpawnedAircraft).ToList();
+    }
+
+    /// <summary>A kind of name a step refers to, which the mission, the header or an earlier step must have made.</summary>
+    enum Ref { Mark, Spawn, Ui, Unit, Aircraft, Analyzed, Engine }
+
+    /// <summary>The keys own.engines writes: each engine's index, up to <see cref="Protocol.MaxEngines"/>.</summary>
+    static readonly IReadOnlyList<string> EngineKeys = Enumerable.Range(0, Protocol.MaxEngines).Select(i => i.ToString(CultureInfo.InvariantCulture)).ToList();
+
+    /// <summary>Each <see cref="Ref"/>'s names so far, and the error for a name not among them ({0} the name, {1} the names).</summary>
+    static readonly Dictionary<Ref, (Func<Earlier, IReadOnlyList<string>> Names, string Missing)> Refs = new()
+    {
+        [Ref.Mark] = (e => e.Marks, "no earlier mark step is labelled \"{0}\" (earlier marks: {1})"),
+        [Ref.Spawn] = (e => e.Spawns, "no earlier missile spawn step is named \"{0}\" (earlier spawns: {1})"),
+        [Ref.Ui] = (e => e.Ui, "\"{0}\" is not watched; list it in \"ui\" or an earlier watch step (watched: {1})"),
+        [Ref.Unit] = (e => e.AllUnits, "no unit in the mission or an earlier spawn is named \"{0}\" (units by name: {1})"),
+        [Ref.Aircraft] = (e => e.AllAircraft.Prepend(TruthFields.Own).ToList(), "no AI aircraft in the mission or an earlier aircraft spawn is named \"{0}\" (aircraft by name: {1})"),
+        [Ref.Analyzed] = (e => e.Analyzed, "no earlier analyze step names \"{0}\" (analyzed: {1})"),
+        [Ref.Engine] = (_ => EngineKeys, "an engine is keyed by its index, never \"{0}\" (keys: {1})"),
+    };
+
+    /// <summary><paramref name="name"/> when it is null or among <paramref name="kind"/>'s names so far; null, with an error at <paramref name="at"/>, otherwise.</summary>
+    static string? Known(Ref kind, string? name, string at, List<string> errors, Earlier earlier)
+    {
+        var names = Refs[kind].Names(earlier);
+        if (name is null || names.Contains(name))
+        {
+            return name;
+        }
+
+        errors.Add($"{at}: " + string.Format(CultureInfo.InvariantCulture, Refs[kind].Missing, name, names.Count > 0 ? string.Join(", ", names) : "none"));
+        return null;
+    }
+
+    static Step? ParseStep(JsonElement s, string at, List<string> errors, Earlier earlier)
+    {
+        if (s.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add($"{at}: a step is an object");
+            return null;
+        }
+
+        var kinds = s.EnumerateObject().Select(p => p.Name).Where(StepKindNames.Contains).ToList();
+        if (kinds.Count != 1)
+        {
+            errors.Add($"{at}: needs exactly one step kind (valid: {string.Join(", ", StepKindNames)})");
+            Unknown(s, earlier.Fields(StepKindNames.Concat(WatchModifiers.Values.SelectMany(m => m)).Distinct().ToArray()), at, errors);
+            return null;
+        }
+
+        string kind = kinds[0];
+        var body = s.GetProperty(kind);
+        if (earlier.Bare && kind is not (StepKinds.Wait or StepKinds.Log or StepKinds.Require or StepKinds.Check))
+        {
+            errors.Add($"{at}: a bare peer runs no command and records nothing; a step on it waits on, requires or checks its log or {GroupRules.PeerAlive}");
+            return null;
+        }
+
+        if (StepKinds.IsCommand(kind))
+        {
+            return ParseCommand(kind, s, body, at, errors, earlier);
+        }
+
+        string label = Str(s, "label", $"{at}.label", errors) ?? "";
+        if (kind == StepKinds.Slices)
+        {
+            return ParseSlices(s, body, label, at, errors, earlier);
+        }
+
+        Unknown(s, earlier.Fields(WatchModifiers[kind].Append(kind).ToArray()), at, errors);
+        double Seconds(string key) => s.TryGetProperty(key, out var v) ? Positive(v, $"{at}.{key}", errors) : 0;
+        if (kind is StepKinds.Wait or StepKinds.Log && !s.TryGetProperty("timeout", out _))
+        {
+            errors.Add($"{at}: a {kind} needs \"timeout\" (sim seconds)");
+        }
+
+        var condition = kind == StepKinds.Log
+            ? LogPattern(body, $"{at}.log", errors) is { } pattern ? new LogCondition { Pattern = pattern, Source = Str(s, "source", $"{at}.source", errors) ?? "" } : null
+            : kind == StepKinds.Record ? ParseRecord(body, $"{at}.record", errors, earlier)
+            : ParseCondition(body, $"{at}.{kind}", errors, earlier);
+
+        // A condition is read against one tier's records, samples or truth records, so it states which it reads.
+        if (condition?.Paths.FirstOrDefault(TruthFields.IsTruthPath) is { } truth && condition.Paths.FirstOrDefault(p => !TruthFields.IsTruthPath(p)) is { } player)
+        {
+            errors.Add($"{at}.{kind}: reads a player-tier path ({player}) and a truth path ({truth}) together; a condition reads one tier, so split it into two steps");
+        }
+
+        return new Step
+        {
+            Kind = kind, Label = label.Length == 0 && condition is RecordCondition record ? record.Of : label, Condition = condition,
+            DeadlineS = Seconds("timeout") + Seconds("within"), HoldS = Seconds("hold") + Seconds("for"),
+        };
+    }
+
+    /// <summary>
+    /// A slices step (decision 4): a setting, named as a config step names it, set to <c>on</c> and <c>off</c> in turn for
+    /// <c>count</c> slices of <c>slice_s</c>, the <c>settle_s</c> after each flip discarded. The count is a multiple of 4, since
+    /// the order on, off, off, on lands a steady drift on both sides alike. Its hold is the time it takes, which the timeout counts.
+    /// </summary>
+    static Step? ParseSlices(JsonElement s, JsonElement body, string label, string at, List<string> errors, Earlier earlier)
+    {
+        int before = errors.Count;
+        Unknown(s, earlier.Fields(StepKinds.Slices, "label"), at, errors);
+        at += "." + StepKinds.Slices;
+        if (body.ValueKind != JsonValueKind.Object || SliceFields.Any(f => !body.TryGetProperty(f, out _)))
+        {
+            errors.Add($"{at}: needs every one of {string.Join(", ", SliceFields)}");
+            return null;
+        }
+
+        Unknown(body, SliceFields, at, errors);
+        var setting = new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key }.Select(k => (Key: k, Value: Str(body, k, $"{at}.{k}", errors))).ToList();
+        if (setting[0].Value is { } guid)
+        {
+            KnownGuid(guid, $"{at}.{CommandArgs.Guid}", earlier.Guids, errors);
+        }
+
+        string[] values = { ArgText(body.GetProperty(NamedChecks.On)), ArgText(body.GetProperty(NamedChecks.Off)) };
+        double count = Positive(body.GetProperty("count"), $"{at}.count", errors), slice = Positive(body.GetProperty("slice_s"), $"{at}.slice_s", errors);
+        double settle = Positive(body.GetProperty("settle_s"), $"{at}.settle_s", errors, allowZero: true);
+        if (count % 4 != 0)
+        {
+            errors.Add($"{at}.count: a multiple of 4, since the slices run on, off, off, on so that a steady drift lands on both sides alike");
+        }
+
+        int flips = Enumerable.Range(0, (int)count).Count(i => i == 0 || NamedChecks.SliceSide(i) != NamedChecks.SliceSide(i - 1));
+        return errors.Count > before ? null : new Step
+        {
+            Kind = StepKinds.Slices, Label = label.Length > 0 ? label : $"{setting[2].Value} on={values[0]} off={values[1]}",
+            Args = setting.Select(a => $"{a.Key}={a.Value}").ToList(), Slices = new SlicePlan(values[0], values[1], (int)count, slice, settle),
+            HoldS = count * slice + flips * settle,
+        };
+    }
+
+    /// <summary>
+    /// A command step: the object of k=v arguments the plugin's command takes. A mark's label becomes valid for later
+    /// <c>"since"</c>, and a spawn's name for later missile paths and filters.
+    /// </summary>
+    static Step? ParseCommand(string kind, JsonElement s, JsonElement body, string at, List<string> errors, Earlier earlier)
+    {
+        var valid = CommandNames.StepArgs[kind];
+        Unknown(s, earlier.Fields(kind), at, errors);
+        if (earlier.Peer is { } peer && GroupRules.Refusal(peer.Role, kind) is { } refused)
+        {
+            errors.Add($"{at}.{kind}: {refused}");
+        }
+
+        if (body.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add($"{at}.{kind}: needs an object of arguments (valid: {string.Join(", ", valid)})");
+            return null;
+        }
+
+        Unknown(body, valid, $"{at}.{kind}", errors);
+        // Lint reads a repeated argument's first value and the plugin keeps its last, so lint could pass what the plugin never does.
+        foreach (var duplicate in body.EnumerateObject().GroupBy(p => p.Name).Where(g => g.Skip(1).Any()))
+        {
+            errors.Add($"{at}.{kind}: duplicate field \"{duplicate.Key}\"");
+        }
+
+        var args = body.EnumerateObject().Select(p => p.Name + "=" + ArgText(p.Value)).ToList();
+        if (kind == CommandNames.Time && (!body.TryGetProperty(CommandArgs.Scale, out var scale) || scale.ValueKind != JsonValueKind.Number
+            || !CommandArgs.TryTimeScale(scale.GetRawText(), out _)))
+        {
+            errors.Add($"{at}.time.scale: {CommandArgs.TimeScaleRange}");
+        }
+
+        if (kind == CommandNames.Config)
+        {
+            foreach (var required in new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key })
+            {
+                if (Str(body, required, $"{at}.config.{required}", errors) is null)
+                {
+                    errors.Add($"{at}.config: needs \"{required}\"");
+                }
+            }
+
+            // A value may be a string, a number or true/false, so its presence is checked apart from the strings above.
+            if (!body.TryGetProperty(CommandArgs.Value, out _))
+            {
+                errors.Add($"{at}.config: needs \"{CommandArgs.Value}\" (a config step sets a setting; read one with no-agentic call config)");
+            }
+
+            if (body.TryGetProperty(CommandArgs.Guid, out var guid) && guid.ValueKind == JsonValueKind.String)
+            {
+                KnownGuid(guid.GetString()!, $"{at}.config.guid", earlier.Guids, errors);
+            }
+        }
+
+        if (kind == CommandNames.Catalog
+            && CommandArgs.CatalogArgsError(Str(body, CommandArgs.Kind, $"{at}.catalog.kind", errors), body.TryGetProperty(CommandArgs.Type, out _)) is { } wrongCatalog)
+        {
+            errors.Add($"{at}.catalog: {wrongCatalog}");
+        }
+
+        // Watched names key ui paths (ui.<name>.count) and named checks; screenshot names are files, used once.
+        if (kind == CommandNames.Watch)
+        {
+            // A ui that isn't a string already has its error; an absent one reads as one empty name.
+            string? names = Str(body, CommandArgs.Ui, $"{at}.watch.ui", errors) ?? (body.TryGetProperty(CommandArgs.Ui, out _) ? null : "");
+            foreach (var watched in names?.Split(',').Select(n => n.Trim()) ?? Array.Empty<string>())
+            {
+                if (UiName(watched, $"{at}.watch.ui", errors) is { } ok && !earlier.Ui.Contains(ok))
+                {
+                    earlier.Ui.Add(ok);
+                }
+            }
+        }
+
+        if (kind == CommandNames.Screenshot)
+        {
+            if (Str(body, CommandArgs.Name, $"{at}.screenshot.name", errors) is not { } shot || !Regex.IsMatch(shot, "^[A-Za-z0-9_-]+$"))
+            {
+                errors.Add($"{at}.screenshot: needs a \"name\" of letters, digits, _ and - (it names shots/<name>.png)");
+            }
+            else if (earlier.Shots.FirstOrDefault(s => s.Equals(shot, StringComparison.OrdinalIgnoreCase)) is { } taken)
+            {
+                errors.Add($"{at}.screenshot.name: an earlier screenshot step is already named \"{taken}\" (Windows file names ignore case)");
+            }
+            else
+            {
+                earlier.Shots.Add(shot);
+            }
+        }
+
+        if (kind == CommandNames.Video)
+        {
+            if (VideoRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrong)
+            {
+                errors.Add($"{at}.video: {wrong}");
+            }
+            else if (earlier.Videos.FirstOrDefault(v => v.Equals(Str(body, CommandArgs.Name, $"{at}.video.name", errors), StringComparison.OrdinalIgnoreCase)) is { } taken)
+            {
+                errors.Add($"{at}.video.name: an earlier video step is already named \"{taken}\" (Windows file names ignore case)");
+            }
+            else
+            {
+                earlier.Videos.Add(Str(body, CommandArgs.Name, $"{at}.video.name", errors)!);
+            }
+        }
+
+        if (kind == CommandNames.Mark)
+        {
+            if (Str(body, CommandArgs.Label, $"{at}.mark.label", errors) is { Length: > 0 } label)
+            {
+                earlier.Marks.Add(label);
+            }
+            else
+            {
+                errors.Add($"{at}.mark: needs a \"label\"");
+            }
+        }
+
+        if (kind == CommandNames.Spawn)
+        {
+            if (body.TryGetProperty(CommandArgs.HoldFire, out var held)
+                && (held.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
+                    || !body.TryGetProperty(CommandArgs.Kind, out var spawnedKind) || spawnedKind.GetString() != CommandArgs.KindAircraft))
+                errors.Add($"{at}.spawn: hold_fire takes true or false for kind=aircraft; leave it out for other kinds");
+            if (body.TryGetProperty(CommandArgs.Livery, out var paint)
+                && (paint.ValueKind != JsonValueKind.String
+                    || !body.TryGetProperty(CommandArgs.Kind, out var paintedKind) || paintedKind.GetString() != CommandArgs.KindAircraft))
+                errors.Add($"{at}.spawn: livery takes a livery name for kind=aircraft; leave it out for other kinds");
+            SpawnName(body, at, errors, earlier);
+        }
+
+        if (kind == CommandNames.Act)
+        {
+            ActTarget(body, at, errors, earlier);
+        }
+
+        if (kind == CommandNames.Ai)
+        {
+            AiStep(body, at, errors, earlier);
+        }
+
+        if (kind == CommandNames.Fly)
+        {
+            string? mode = Str(body, CommandArgs.Mode, $"{at}.fly.{CommandArgs.Mode}", errors);
+            if (FlightRules.ArgsError(mode, body.EnumerateObject().Select(p => p.Name)) is { } wrong)
+            {
+                errors.Add($"{at}.fly: {wrong}");
+            }
+
+            UnitName(body, CommandArgs.Target, $"{at}.fly", errors, earlier);
+        }
+
+        if (kind is CommandNames.Fly or CommandNames.Spawn)
+        {
+            var fields = body.EnumerateObject().ToLookup(p => p.Name);
+            if (ActRules.PoseError(fields.ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } poseError)
+            {
+                errors.Add($"{at}.{kind}: {poseError}");
+            }
+        }
+
+        if (kind == CommandNames.Analyze)
+        {
+            if (UnitName(body, CommandArgs.Target, $"{at}.analyze", errors, earlier) is { } analyzed)
+            {
+                earlier.Analyzed.Add(analyzed);
+            }
+            else if (!body.TryGetProperty(CommandArgs.Target, out _))
+            {
+                errors.Add($"{at}.analyze: needs \"{CommandArgs.Target}\", the UniqueName of the unit the planned shot is at");
+            }
+        }
+
+        if (kind == CommandNames.Hangar)
+        {
+            if (HangarRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrongHangar)
+            {
+                errors.Add($"{at}.hangar: {wrongHangar}");
+            }
+        }
+
+        if (kind == CommandNames.Camera)
+        {
+            if (CameraRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrong)
+            {
+                errors.Add($"{at}.camera: {wrong}");
+            }
+
+            if (body.TryGetProperty(CommandArgs.Target, out var subject)
+                && !(subject.ValueKind == JsonValueKind.String && (subject.GetString() == CommandArgs.Own || CameraRules.TypeAtFaction(subject.GetString()!) is not null)))
+            {
+                UnitName(body, CommandArgs.Target, $"{at}.camera", errors, earlier);
+            }
+        }
+
+        if (kind == CommandNames.Restart)
+        {
+            earlier.Marks.Clear();
+            earlier.Spawns.Clear();
+            earlier.SpawnedUnits.Clear();
+            earlier.SpawnedAircraft.Clear();
+            earlier.Analyzed.Clear();
+        }
+
+        return new Step { Kind = kind, Label = string.Join(" ", args), Args = args };
+    }
+
+    /// <summary>
+    /// Why an observer (<see cref="Scenario.Observe"/>) can't run <paramref name="step"/>, or null when it can: a command that
+    /// flies, fires, spawns from or looks through the player's aircraft, a restart (it waits for mission_ready, which needs one),
+    /// or a condition on the player's aircraft, its contacts, threats or flight, or on an event bound to it, which would only
+    /// wait out its timeout.
+    /// </summary>
+    internal static string? ObserverRefusal(Step step)
+    {
+        string? Arg(string key) => step.Args.FirstOrDefault(a => a.StartsWith(key + "=", StringComparison.Ordinal))?[(key.Length + 1)..];
+        string[] ownPaths = { SampleFields.Own + ".", SampleFields.Contacts + ".", SampleFields.Threats + ".", SampleFields.Fly + ".", $"{TruthFields.AiList}.{TruthFields.Own}.", TruthFields.SeenByEnemyPath };
+        return step.Kind is CommandNames.Fly or CommandNames.Act or CommandNames.Spawn or CommandNames.Analyze or CommandNames.Restart
+            || step.Kind == CommandNames.Camera && (Arg(CommandArgs.Target) == CommandArgs.Own || Arg(CommandArgs.Mode) is CommandArgs.ModeGame or CommandArgs.ModeCockpit)
+            || step.Kind == CommandNames.Ai && Arg(CommandArgs.Target) == CommandArgs.Own
+            ? $"{string.Join(" ", step.Args.Prepend(step.Kind))} needs the player's aircraft, and an observer has none"
+            : step.Condition?.Paths.FirstOrDefault(p => ownPaths.Any(o => p.StartsWith(o, StringComparison.Ordinal))) is { } path
+            ? $"{path} reads the player's aircraft, and an observer has none"
+            : step.Condition?.Events.FirstOrDefault(e => EventNames.Subscribed.Contains(e) || e == EventNames.MissionReady) is { } bound
+            ? $"{bound} is an event on the player's aircraft, and an observer has none"
+            : null;
+    }
+
+    /// <summary>
+    /// An observer who took an aircraft through the aircraft menu can't restart: the mission would reload to the faction screen,
+    /// and a restart waits for mission_ready, which needs the player's aircraft.
+    /// </summary>
+    static string? RestartRefusal(Step step) =>
+        step.Kind == CommandNames.Restart ? "restart reloads the mission to the faction screen, where an observer has no aircraft for mission_ready to wait on" : null;
+
+    /// <summary>
+    /// A spawn's kind decides what its name keys: a missile's <c>threats.missiles.&lt;name&gt;</c> and the missile filters, a
+    /// unit's <c>contacts.&lt;name&gt;</c> and <c>act target=</c>, as a mission UniqueName. Either way one path segment, used
+    /// once, never own (the player), and a unit's not a name the mission already places.
+    /// </summary>
+    static void SpawnName(JsonElement body, string at, List<string> errors, Earlier earlier)
+    {
+        string kind = Str(body, CommandArgs.Kind, $"{at}.spawn.kind", errors) ?? "";
+        if (!CommandArgs.SpawnKinds.Contains(kind))
+        {
+            errors.Add($"{at}.spawn.kind: \"{kind}\" is not a kind (valid: {string.Join(", ", CommandArgs.SpawnKinds)})");
+            return;
+        }
+
+        if (Str(body, CommandArgs.Name, $"{at}.spawn.name", errors) is not { } name)
+        {
+            return;
+        }
+
+        if (!Regex.IsMatch(name, "^[A-Za-z0-9_-]+$"))
+        {
+            errors.Add($"{at}.spawn.name: \"{name}\" names a path segment, so letters, digits, _ and - only");
+        }
+        else if (name == CommandArgs.Own)
+        {
+            errors.Add($"{at}.spawn.name: \"{name}\" means the player (in ai and spawn targets and truth.ai); pick another");
+        }
+        else if (earlier.Spawns.Contains(name) || earlier.SpawnedUnits.Contains(name))
+        {
+            errors.Add($"{at}.spawn.name: an earlier spawn step is already named \"{name}\"");
+        }
+        else if (earlier.Units.Contains(name))
+        {
+            errors.Add($"{at}.spawn.name: the mission already places a unit named \"{name}\"");
+        }
+        else
+        {
+            (kind == CommandArgs.KindMissile ? earlier.Spawns : earlier.SpawnedUnits).Add(name);
+            if (kind == CommandArgs.KindAircraft)
+            {
+                earlier.SpawnedAircraft.Add(name);
+            }
+        }
+    }
+
+    /// <summary>An act step does one thing or holds an input (<see cref="ActRules"/>); <c>eject</c> is <c>true</c>, and targets name known units in order or all of a HUD-marked kind.</summary>
+    static void ActTarget(JsonElement body, string at, List<string> errors, Earlier earlier)
+    {
+        if (ActRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrong)
+        {
+            errors.Add($"{at}.act: {wrong}");
+        }
+
+        if (body.TryGetProperty(CommandArgs.Eject, out var eject) && eject.ValueKind != JsonValueKind.True)
+        {
+            errors.Add($"{at}.act.eject: is true (\"eject\": true)");
+        }
+
+        if (Str(body, CommandArgs.Target, $"{at}.act.target", errors) is { } target)
+        {
+            if (CommandArgs.ParseActTargets(target, out var names, out _) is { } wrongTarget)
+            {
+                errors.Add($"{at}.act.target: {wrongTarget}");
+            }
+            else
+            {
+                foreach (var name in names)
+                {
+                    Known(Ref.Unit, name, $"{at}.act.target", errors, earlier);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// An ai step: pin with target, path with points, or release, each naming a mission unit or an earlier unit spawn (the
+    /// game refuses one that isn't a fixed-wing AI aircraft), a target that is also <c>own</c>, and points that read as points.
+    /// </summary>
+    static void AiStep(JsonElement body, string at, List<string> errors, Earlier earlier)
+    {
+        if (AiRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrong)
+        {
+            errors.Add($"{at}.ai: {wrong}");
+            return;
+        }
+
+        foreach (var key in new[] { CommandArgs.Pin, CommandArgs.Path, CommandArgs.Release, CommandArgs.Unit })
+        {
+            UnitName(body, key, $"{at}.ai", errors, earlier);
+        }
+
+        if (body.TryGetProperty(CommandArgs.Target, out var target) && body.TryGetProperty(CommandArgs.Fire, out _))
+        {
+            foreach (string name in ArgText(target).Split(','))
+                if (name != CommandArgs.Own) Known(Ref.Unit, name, $"{at}.ai.target", errors, earlier);
+        }
+        else if (body.TryGetProperty(CommandArgs.Target, out target) && !(target.ValueKind == JsonValueKind.String && target.GetString() == CommandArgs.Own))
+        {
+            UnitName(body, CommandArgs.Target, $"{at}.ai", errors, earlier);
+        }
+
+        if (Str(body, CommandArgs.Points, $"{at}.ai.{CommandArgs.Points}", errors) is { } points && AiRules.ParsePoints(points, out string why) is null)
+        {
+            errors.Add($"{at}.ai.{CommandArgs.Points}: {why}");
+        }
+    }
+
+    /// <summary>The string under <paramref name="key"/> when it names a mission unit or an earlier unit spawn; null, with an error unless absent, otherwise.</summary>
+    static string? UnitName(JsonElement body, string key, string at, List<string> errors, Earlier earlier) =>
+        Known(Ref.Unit, Str(body, key, $"{at}.{key}", errors), $"{at}.{key}", errors, earlier);
+
+    static Condition? ParseCondition(JsonElement c, string at, List<string> errors, Earlier earlier)
+    {
+        if (c.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add($"{at}: a condition is an object such as {{ \"path\": \"own.alt_msl_m\", \"near\": 3000, \"tol\": 50 }}");
+            return null;
+        }
+
+        var kinds = ConditionKinds.Where(k => c.TryGetProperty(k, out _)).ToList();
+        if (kinds.Count != 1)
+        {
+            errors.Add($"{at}: needs exactly one of {string.Join(", ", ConditionKinds)}");
+            Unknown(c, FieldKeys.Concat(ConditionKinds).Concat(LogKeys).Distinct().ToArray(), at, errors);
+            return null;
+        }
+
+        string kind = kinds[0];
+        var body = c.GetProperty(kind);
+        if (earlier.Bare && kind is not ("path" or "log" or "all" or "any" or "not"))
+        {
+            errors.Add($"{at}: a bare peer's trace holds its player.log and {GroupRules.PeerAlive} alone, so only log and path conditions read it");
+            return null;
+        }
+
+        switch (kind)
+        {
+            case "path":
+                return ParseField(c, at, errors, earlier);
+            case "event":
+                return ParseEvent(c, at, errors, earlier);
+            case "log":
+                Unknown(c, LogKeys, at, errors);
+                var pattern = LogPattern(body, $"{at}.log", errors);
+                string source = Str(c, "source", $"{at}.source", errors) ?? "";
+                string? since = Since(c, at, errors, earlier);
+                return pattern is null ? null : new LogCondition { Pattern = pattern, Source = source, Since = since };
+            case "not":
+                Unknown(c, new[] { kind }, at, errors);
+                return ParseCondition(body, $"{at}.not", errors, earlier) is { } inner ? new NotCondition(inner) : null;
+            case NamedChecks.ShotValid:
+                Unknown(c, new[] { kind }, at, errors);
+                return Known(Ref.Analyzed, Str(c, kind, $"{at}.{kind}", errors), $"{at}.{kind}", errors, earlier) is { } shot ? new ShotValidCondition { Target = shot } : null;
+            case var named when NamedCheckFields.ContainsKey(named):
+                return ParseNamedCheck(kind, c, body, at, errors, earlier);
+            case var value when NamedValueFields.ContainsKey(value):
+                Unknown(c, new[] { kind }, at, errors);
+                return ParseNamedValue(kind, body, at, errors, earlier, record: false);
+            case ScenarioChecks.Custom:
+                Unknown(c, new[] { kind }, at, errors);
+                return ScenarioChecks.Parse(body, $"{at}.{kind}", earlier.Checks, errors);
+            default:
+                Unknown(c, new[] { kind }, at, errors);
+                var parts = Items(body, $"{at}.{kind}", errors).Select((p, i) => ParseCondition(p, $"{at}.{kind}[{i}]", errors, earlier)).ToList();
+                if (parts.Count == 0)
+                {
+                    errors.Add($"{at}.{kind}: needs at least one condition");
+                }
+
+                var parsed = parts.OfType<Condition>().ToList();
+                return parts.Count == 0 || parsed.Count < parts.Count ? null
+                    : kind == "all" ? new AllCondition(parsed) : new AnyCondition(parsed);
+        }
+    }
+
+    /// <summary>
+    /// A named check: <c>{ "visible": "&lt;ui&gt;", "with_text": true | "&lt;text&gt;" }</c>, or <c>ui_points_at</c> and
+    /// <c>ui_on_edge</c> over an object of fields. The UI name must be watched and a missile an earlier spawn's name.
+    /// </summary>
+    static Condition? ParseNamedCheck(string kind, JsonElement c, JsonElement body, string at, List<string> errors, Earlier earlier)
+    {
+        int before = errors.Count;
+        var fields = NamedCheckFields[kind];
+        JsonElement args = c;
+        if (kind == NamedChecks.Visible)
+        {
+            Unknown(c, fields, at, errors);
+        }
+        else if (body.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add($"{at}.{kind}: needs an object of fields (valid: {string.Join(", ", fields)})");
+            return null;
+        }
+        else
+        {
+            Unknown(c, new[] { kind }, at, errors);
+            Unknown(body, fields, $"{at}.{kind}", errors);
+            args = body;
+            at = $"{at}.{kind}";
+        }
+
+        // A ui that isn't a string already has its error from Str.
+        string key = kind == NamedChecks.Visible ? kind : NamedChecks.Ui;
+        string? ui = Str(args, key, $"{at}.{key}", errors);
+        if (ui is null && !args.TryGetProperty(key, out _))
+        {
+            errors.Add($"{at}: needs \"{key}\", a watched UI name");
+        }
+        else
+        {
+            Known(Ref.Ui, ui, at, errors, earlier);
+        }
+
+        string? missile = Str(args, NamedChecks.Missile, $"{at}.{NamedChecks.Missile}", errors);
+        Known(Ref.Spawn, missile, $"{at}.{NamedChecks.Missile}", errors, earlier);
+
+        switch (kind)
+        {
+            case NamedChecks.Visible:
+                string? text = null;
+                if (c.TryGetProperty(NamedChecks.WithText, out var with))
+                {
+                    text = with.ValueKind switch { JsonValueKind.True => "", JsonValueKind.False => null, JsonValueKind.String => with.GetString(), _ => null };
+
+                    // "" stands for any text inside VisibleCondition, so as a value it would check the opposite of a blank label.
+                    if (with.ValueKind is not (JsonValueKind.True or JsonValueKind.False or JsonValueKind.String) || (with.ValueKind == JsonValueKind.String && text!.Length == 0))
+                    {
+                        errors.Add($"{at}.{NamedChecks.WithText}: true for any text, or the text itself (\"\" is no text; a blank label is"
+                            + $" {{ \"all\": [ {{ \"visible\": \"{ui}\" }}, {{ \"not\": {{ \"visible\": \"{ui}\", \"with_text\": true }} }} ] }})");
+                    }
+                }
+
+                return errors.Count > before ? null : new VisibleCondition { Ui = ui!, WithText = text };
+            case NamedChecks.UiPointsAt:
+                double tol = args.TryGetProperty(NamedChecks.TolDeg, out var tolJson) ? Positive(tolJson, $"{at}.{NamedChecks.TolDeg}", errors) : 0;
+                if (tol == 0 && !args.TryGetProperty(NamedChecks.TolDeg, out _))
+                {
+                    errors.Add($"{at}: needs \"{NamedChecks.TolDeg}\"");
+                }
+
+                return errors.Count > before ? null : new PointsAtCondition { Ui = ui!, Missile = missile, TolDeg = tol };
+            default:
+                string edge = Str(args, NamedChecks.Edge, $"{at}.{NamedChecks.Edge}", errors) ?? "";
+                if (missile is null)
+                {
+                    errors.Add($"{at}: needs \"{NamedChecks.Missile}\", the spawn whose instance should sit on the edge");
+                }
+
+                if (!NamedChecks.Edges.Contains(edge))
+                {
+                    errors.Add($"{at}.{NamedChecks.Edge}: \"{edge}\" is not an edge (valid: {string.Join(", ", NamedChecks.Edges)})");
+                }
+
+                return errors.Count > before ? null : new OnEdgeCondition { Ui = ui!, Missile = missile!, Edge = edge };
+        }
+    }
+
+    /// <summary>
+    /// A named value: log_value's match (a regex with a group around the number), source and since, or on_minus_off's field (a
+    /// frames figure) and since; a condition adds exactly one comparator, which a record step takes none of. A record of either,
+    /// and on_minus_off anywhere, needs since: from the step's own start no line or slice would have come yet.
+    /// </summary>
+    static NamedValue? ParseNamedValue(string kind, JsonElement body, string at, List<string> errors, Earlier earlier, bool record)
+    {
+        at += "." + kind;
+        var fields = NamedValueFields[kind];
+        if (body.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add($"{at}: needs an object of fields (valid: {string.Join(", ", fields)})");
+            return null;
+        }
+
+        int before = errors.Count;
+        Unknown(body, record ? fields : fields.Concat(FieldKeys.Skip(1)).ToArray(), at, errors);
+        var bound = record ? null : Bound(body, kind, "", at, errors, errors.Count);
+        string? since = Since(body, at, errors, earlier), source = Str(body, "source", $"{at}.source", errors);
+        if ((record || kind == NamedChecks.OnMinusOff) && !body.TryGetProperty("since", out _))
+        {
+            errors.Add($"{at}: needs \"since\", the mark it counts from");
+        }
+
+        if (kind == NamedChecks.OnMinusOff)
+        {
+            string? field = Str(body, NamedChecks.Field, $"{at}.{NamedChecks.Field}", errors);
+            if (!SliceFigures.Contains(field))
+            {
+                errors.Add($"{at}.{NamedChecks.Field}: \"{field}\" is not a frames figure (valid: {string.Join(", ", SliceFigures)})");
+            }
+
+            return errors.Count > before ? null : new OnMinusOffCondition { Field = field!, Since = since, Bound = bound };
+        }
+
+        var pattern = body.TryGetProperty(NamedChecks.Match, out var match) ? LogPattern(match, $"{at}.{NamedChecks.Match}", errors) : null;
+        if (!body.TryGetProperty(NamedChecks.Match, out _) || pattern?.GetGroupNumbers().Length < 2)
+        {
+            errors.Add($"{at}.{NamedChecks.Match}: needs a regex with a group, ( ), around the number");
+        }
+
+        return errors.Count > before ? null : new LogValueCondition { Pattern = pattern!, Source = source ?? "", Since = since, Bound = bound };
+    }
+
+    static FieldCondition? ParseField(JsonElement c, string at, List<string> errors, Earlier earlier)
+    {
+        int before = errors.Count;
+        Unknown(c, FieldKeys, at, errors);
+        string? path = Str(c, "path", $"{at}.path", errors);
+        string catalogPath = path is null ? "" : CatalogPath(path, at, errors, earlier);
+        return Bound(c, path ?? "", catalogPath, at, errors, before);
+    }
+
+    /// <summary>
+    /// The comparator of a field condition on <paramref name="path"/>, or of a named value (its name, no catalog path, so a
+    /// number): exactly one of eq, lt, gt, between and near with tol, its bound of the type and among the values the path takes.
+    /// Null when any error came after <paramref name="before"/>; the type is judged only when none came before it.
+    /// </summary>
+    static FieldCondition? Bound(JsonElement c, string path, string catalogPath, string at, List<string> errors, int before)
+    {
+        var ops = Comparators.Where(o => c.TryGetProperty(o, out _)).ToList();
+        if (ops.Count != 1)
+        {
+            errors.Add($"{at}: needs exactly one comparator (valid: {string.Join(", ", Comparators)})");
+            return null;
+        }
+
+        var op = Enum.Parse<Comparator>(ops[0], ignoreCase: true);
+        var value = c.GetProperty(ops[0]);
+        bool hasTol = c.TryGetProperty("tol", out var tol);
+        if (hasTol != (op == Comparator.Near))
+        {
+            errors.Add($"{at}: \"tol\" goes with \"near\" and only with it");
+        }
+
+        object bound = 0.0;
+        double high = 0;
+        if (op == Comparator.Between)
+        {
+            var range = value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToList() : new List<JsonElement>();
+            if (range.Count != 2 || range.Any(r => r.ValueKind != JsonValueKind.Number) || range[0].GetDouble() > range[1].GetDouble())
+            {
+                errors.Add($"{at}.between: needs [low, high], two numbers with low <= high");
+            }
+            else
+            {
+                bound = range[0].GetDouble();
+                high = range[1].GetDouble();
+            }
+        }
+        else if (TraceFile.Scalar(value) is { } scalar && (scalar is double || op == Comparator.Eq))
+        {
+            bound = scalar;
+        }
+        else
+        {
+            errors.Add($"{at}.{ops[0]}: needs a number{(op == Comparator.Eq ? ", a string or true/false" : "")}");
+        }
+
+        // A bound of the wrong type, or a string outside the path's values, can never match, so a check on it would FAIL after
+        // the boot for a scenario typo.
+        bool isBool = SampleFields.Bools.Contains(catalogPath) || TruthFields.Bools.Contains(catalogPath) || catalogPath == GroupRules.PeerAlive;
+        bool isString = SampleFields.Strings.Contains(catalogPath) || TruthFields.Strings.Contains(catalogPath) || GroupRules.NetStrings.Contains(catalogPath);
+        bool fits = catalogPath == SampleFields.Mods || (isBool ? op == Comparator.Eq && bound is bool : isString ? op == Comparator.Eq && bound is string : bound is double);
+        if (errors.Count == before && !fits)
+        {
+            errors.Add($"{at}: {path} is {(isBool ? "true or false, so it takes \"eq\": true or false" : isString ? "a string, so it takes \"eq\" with a string" : "a number, so its bound is a number")}");
+        }
+        else if (errors.Count == before && bound is string text && Choices(catalogPath) is { } values && !values.Contains(text))
+        {
+            errors.Add($"{at}.eq: {path} is one of {string.Join(", ", values)}, never \"{text}\"");
+        }
+
+        double tolerance = hasTol && op == Comparator.Near ? Positive(tol, $"{at}.tol", errors, allowZero: true) : 0;
+        return errors.Count > before ? null : new FieldCondition { Path = path, Op = op, Value = bound, Tol = tolerance, High = high };
+    }
+
+    /// <summary>
+    /// The catalog path <paramref name="path"/> reads: itself, or for a keyed item its path with <see cref="SampleFields.AnyKey"/>
+    /// for the key, which must be an earlier spawn's name under threats.missiles, a mission unit's UniqueName under contacts,
+    /// an aircraft's or own under truth.ai (the truth block lists aircraft only), or a watched name under ui. A truth path is checked
+    /// against the truth catalog. Empty, with an error, when unknown.
+    /// </summary>
+    static string CatalogPath(string path, string at, List<string> errors, Earlier earlier)
+    {
+        var catalog = earlier.Bare ? new[] { GroupRules.PeerAlive } : TruthFields.IsTruthPath(path) ? TruthFields.All
+            : earlier.Peer is not null || earlier.Networked ? SampleFields.All.Concat(GroupRules.NetPaths).ToList() : SampleFields.All;
+        if (catalog.Contains(path))
+        {
+            return path;
+        }
+
+        // A faction's name and a unit type's jsonKey key the faction block; a built-in mission's are unknown to lint, so neither is checked.
+        if (TruthFields.IsTruthPath(path) && path.Split('.') is [_, TruthFields.Factions, { Length: > 0 }, TruthFields.Supply or SampleFields.Alive, { Length: > 0 }] parts)
+        {
+            return $"{TruthFields.FactionList}.{SampleFields.AnyKey}.{parts[3]}.{SampleFields.AnyKey}";
+        }
+
+        // A mod's AgenticState() is the mod's to shape, so any path under mods reads; the ready gate asks which plugins have one.
+        if (!earlier.Bare && path.StartsWith(SampleFields.Mods + ".", StringComparison.Ordinal))
+        {
+            return SampleFields.Mods;
+        }
+
+        var keyed = new (string List, Ref Names)[]
+        {
+            (SampleFields.ThreatsMissiles, Ref.Spawn), (SampleFields.Contacts, Ref.Unit), (SampleFields.Ui, Ref.Ui), (SampleFields.OwnEngines, Ref.Engine),
+            (TruthFields.AiList, Ref.Aircraft), (TruthFields.UnitList, Ref.Unit), (TruthFields.MissileList, Ref.Spawn),
+        };
+        var (list, names) = keyed.FirstOrDefault(k => path.StartsWith(k.List + ".", StringComparison.Ordinal));
+        if (list is null)
+        {
+            errors.Add($"{at}.path: unknown path \"{path}\" (valid: {string.Join(", ", catalog)})");
+            return "";
+        }
+
+        // The key may hold dots (a UniqueName can), so a known key is matched whole before the path is split at a dot.
+        var keys = Refs[names].Names(earlier);
+        string rest = path[(list.Length + 1)..];
+        string key = keys.FirstOrDefault(k => rest.StartsWith(k + ".", StringComparison.Ordinal)) ?? rest.Split('.')[0];
+        string template = rest.Length <= key.Length ? "" : $"{list}.{SampleFields.AnyKey}.{rest[(key.Length + 1)..]}";
+        if (!catalog.Contains(template))
+        {
+            errors.Add($"{at}.path: unknown path \"{path}\" (valid: {string.Join(", ", catalog)})");
+            return "";
+        }
+
+        Known(names, key, $"{at}.path", errors, earlier);
+        return template;
+    }
+
+    /// <summary>
+    /// A record step's body: <c>{ "path": "&lt;path&gt;" }</c>, a sample or truth path read on the next record of its tier, or
+    /// <c>{ "event": "&lt;name&gt;", "field": "&lt;field&gt;", "since": "&lt;mark&gt;" }</c> with the event's filters, that field of the
+    /// latest matching event since the mark. An event record needs its mark: from the step's own start no event would have come yet.
+    /// </summary>
+    static RecordCondition? ParseRecord(JsonElement c, string at, List<string> errors, Earlier earlier)
+    {
+        if (NamedValueFields.Keys.FirstOrDefault(k => c.ValueKind == JsonValueKind.Object && c.TryGetProperty(k, out _)) is { } named)
+        {
+            Unknown(c, new[] { named }, at, errors);
+            return ParseNamedValue(named, c.GetProperty(named), at, errors, earlier, record: true) is { } value ? new RecordCondition { Named = value } : null;
+        }
+
+        bool hasPath = c.ValueKind == JsonValueKind.Object && c.TryGetProperty("path", out _);
+        if (c.ValueKind != JsonValueKind.Object || hasPath == c.TryGetProperty("event", out _))
+        {
+            errors.Add($"{at}: needs {{ \"path\": \"<path>\" }} or {{ \"event\": \"<name>\", \"field\": \"<field>\", \"since\": \"<mark>\" }},"
+                + $" or a named value's fields, without a comparator ({string.Join(", ", NamedValueFields.Keys)})");
+            return null;
+        }
+
+        if (hasPath)
+        {
+            Unknown(c, new[] { "path" }, at, errors);
+            return Str(c, "path", $"{at}.path", errors) is { } path && CatalogPath(path, at, errors, earlier).Length > 0 ? new RecordCondition { Path = path } : null;
+        }
+
+        string? field = Str(c, "field", $"{at}.field", errors);
+        if (!c.TryGetProperty("since", out _))
+        {
+            errors.Add($"{at}: an event record needs \"since\", the mark it counts from");
+        }
+
+        if (ParseEvent(c, at, errors, earlier, "field") is not { } e)
+        {
+            return null;
+        }
+
+        if (field is null || !EventNames.Fields[e.Name].Contains(field))
+        {
+            errors.Add($"{at}.field: \"{field}\" is not a field of {e.Name} (fields: {string.Join(", ", EventNames.Fields[e.Name])})");
+            return null;
+        }
+
+        return new RecordCondition { Event = e, Field = field };
+    }
+
+    /// <summary>The fixed values a string path takes, of either tier; null for a free string.</summary>
+    static string[]? Choices(string catalogPath) =>
+        SampleFields.Choices.TryGetValue(catalogPath, out var values) || TruthFields.Choices.TryGetValue(catalogPath, out values) ? values : null;
+
+    static EventCondition? ParseEvent(JsonElement c, string at, List<string> errors, Earlier earlier, string? extraKey = null)
+    {
+        string name = Str(c, "event", $"{at}.event", errors) ?? "";
+        if (!EventNames.Fields.TryGetValue(name, out var fields))
+        {
+            errors.Add($"{at}.event: unknown event \"{name}\" (valid: {string.Join(", ", EventNames.Fields.Keys)})");
+            return null;
+        }
+
+        int before = errors.Count;
+        Unknown(c, fields.Concat(new[] { "event", "since", extraKey }).OfType<string>().ToArray(), at, errors);
+        var filters = new Dictionary<string, object>();
+        foreach (var field in fields.Where(f => c.TryGetProperty(f, out _)))
+        {
+            // A number field may compare instead: { "lt": n }, { "gt": n } or { "between": [low, high] }.
+            bool number = EventNames.NumberFields.Contains(field);
+            if (number && c.GetProperty(field).ValueKind == JsonValueKind.Object)
+            {
+                if (NumberBoundOf(c.GetProperty(field), $"{at}.{field}", errors) is { } bound)
+                {
+                    filters[field] = bound;
+                }
+
+                continue;
+            }
+
+            // A filter of the wrong type, a string outside the field's values, or a missile no spawn named can never equal the
+            // trace's value, so the check would FAIL after the boot.
+            if (TraceFile.Scalar(c.GetProperty(field)) is not { } value || (number ? value is not double : value is not string))
+            {
+                errors.Add($"{at}.{field}: {field} is {(number ? "a number" : "a string")}");
+            }
+            else if (EventNames.Choices.TryGetValue(field, out var values) && !values.Contains((string)value))
+            {
+                errors.Add($"{at}.{field}: {field} is one of {string.Join(", ", values)}, never \"{value}\"");
+            }
+            else if (field != EventFields.Missile || Known(Ref.Spawn, (string)value, $"{at}.{field}", errors, earlier) is not null)
+            {
+                filters[field] = value;
+            }
+        }
+
+        string? since = Since(c, at, errors, earlier);
+        return errors.Count > before ? null : new EventCondition { Name = name, Filters = filters, Since = since };
+    }
+
+    static readonly string[] BoundKeys = { "lt", "gt", "between" };
+
+    /// <summary>A number field's comparing filter: exactly one of lt or gt with a number, or between with [low, high].</summary>
+    static NumberBound? NumberBoundOf(JsonElement body, string at, List<string> errors)
+    {
+        var keys = body.EnumerateObject().Select(p => p.Name).ToList();
+        var value = keys.Count == 1 && BoundKeys.Contains(keys[0]) ? body.GetProperty(keys[0]) : default;
+        var range = value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToList() : new List<JsonElement>();
+        NumberBound? bound = keys is ["between"]
+            ? range.Count == 2 && range.All(r => r.ValueKind == JsonValueKind.Number) && range[0].GetDouble() <= range[1].GetDouble()
+                ? new NumberBound(Comparator.Between, range[0].GetDouble(), range[1].GetDouble()) : null
+            : value.ValueKind == JsonValueKind.Number ? new NumberBound(keys[0] == "lt" ? Comparator.Lt : Comparator.Gt, value.GetDouble()) : null;
+        if (bound is null)
+        {
+            errors.Add($"{at}: a number, or exactly one of {{ \"lt\": n }}, {{ \"gt\": n }} or {{ \"between\": [low, high] }}");
+        }
+
+        return bound;
+    }
+
+    static Regex? LogPattern(JsonElement v, string at, List<string> errors)
+    {
+        if (v.ValueKind != JsonValueKind.String)
+        {
+            errors.Add($"{at}: needs a regex string");
+            return null;
+        }
+
+        try
+        {
+            return new Regex(v.GetString()!, RegexOptions.CultureInvariant);
+        }
+        catch (ArgumentException e)
+        {
+            errors.Add($"{at}: not a valid regex: {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary><c>"since"</c> names the label of an earlier mark step; anything else could never open the window.</summary>
+    static string? Since(JsonElement c, string at, List<string> errors, Earlier earlier) =>
+        Known(Ref.Mark, Str(c, "since", $"{at}.since", errors), $"{at}.since", errors, earlier);
+
+    /// <summary>
+    /// A plugins entry (decision 9), resolved: a build folder, or a DLL standing for the folder it sits in, against
+    /// <paramref name="baseDir"/>; <c>installed:&lt;id&gt;</c> among the install's folders (<see cref="Profile.Installed"/>); or
+    /// <c>content:&lt;file&gt; host=&lt;guid&gt; keys=&lt;jsonKey&gt;[,...]</c>, the file against <paramref name="baseDir"/>.
+    /// </summary>
+    static PluginEntry? Entry(string raw, string baseDir, string? gameDir, string at, List<string> errors)
+    {
+        if (raw.StartsWith(Installed, StringComparison.Ordinal))
+        {
+            var installed = gameDir is null ? new() : Profile.Installed(gameDir);
+            if (installed.FirstOrDefault(i => i.Id == raw[Installed.Length..]).Folder is { } found)
+            {
+                // The ready gate looks for plugins loaded from the folder, so one with none would read as a broken build.
+                if (Profile.Declared(found).Count > 0)
+                {
+                    return new PluginEntry(raw, found, Installed: true);
+                }
+
+                errors.Add($"{at}: {raw} holds no BepInEx plugin, so it is a content addon: name its file as {Content}<file> host=<guid> keys=<jsonKey>[,...]");
+                return null;
+            }
+
+            errors.Add(gameDir is null ? $"{at}: no Nuclear Option install was found to look \"{raw}\" up in; pass --game-dir"
+                : $"{at}: no folder in BepInEx/plugins or disabledPlugins has the id \"{raw[Installed.Length..]}\" (installed: {string.Join(", ", installed.Select(i => i.Id))})");
+            return null;
+        }
+
+        if (raw.StartsWith(Content, StringComparison.Ordinal))
+        {
+            var content = Regex.Match(raw, $"^{Content}(?<file>.+) host=(?<host>\\S+) keys=(?<keys>[^\\s,]+(,[^\\s,]+)*)$");
+            string file = Path.GetFullPath(Path.Combine(baseDir, content.Groups["file"].Value));
+            if (content.Success && File.Exists(file))
+            {
+                return new PluginEntry(file, file, Host: content.Groups["host"].Value, Keys: content.Groups["keys"].Value.Split(','));
+            }
+
+            errors.Add(content.Success ? $"{at}: no file {file}" : $"{at}: a content entry is \"{Content}<file> host=<guid> keys=<jsonKey>[,...]\"");
+            return null;
+        }
+
+        string full = Path.GetFullPath(Path.Combine(baseDir, raw));
+        string folder = full.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? Path.GetDirectoryName(full)! : full.TrimEnd('\\', '/');
+        string? why = raw.Contains(':') && !Path.IsPathRooted(raw) ? $"{at}: \"{raw}\" is not a build folder, {Installed}<id> or {Content}<file> host=<guid> keys=<jsonKey>[,...]"
+            : !Directory.Exists(folder) || Directory.GetFiles(folder, "*.dll").Length == 0 ? $"{at}: no .dll in {folder} (build the mod first)" : null;
+        if (why is not null)
+        {
+            errors.Add(why);
+            return null;
+        }
+
+        return new PluginEntry(folder, folder);
+    }
+
+    /// <summary>
+    /// live runs the install as it is, so only what BepInEx/plugins holds loads there: an installed folder, or a content file
+    /// already under it, which the ready gate checks in place (nothing copied). A build folder or another content file would
+    /// have to be copied into the install, and a disabled folder moved.
+    /// </summary>
+    static void LiveErrors(string tier, IEnumerable<PluginEntry> plugins, string? gameDir, List<string> errors)
+    {
+        foreach (var entry in plugins.Where(_ => tier == Profile.Live))
+        {
+            bool enabled = entry.Location.StartsWith(Path.Combine(gameDir ?? "", "BepInEx", "plugins") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            if (!entry.Installed && !(entry.IsContent && enabled))
+            {
+                errors.Add($"plugins: {entry.Source} can't load in live, which runs the install as it is: "
+                    + (entry.IsContent ? "name the addon's installed file under BepInEx/plugins, or use mirror" : "install it (`Build.ps1 -Install`) or use mirror"));
+            }
+            else if (!enabled)
+            {
+                errors.Add($"plugins: {entry.Source} is in disabledPlugins, which live doesn't load: enable it, or use mirror (smoke without --live)");
+            }
+        }
+    }
+
+    /// <summary>A command argument or seeded setting as BepInEx and the plugin read it: numbers round-trip, true/false lower case.</summary>
+    static string ArgText(JsonElement v) => v.ValueKind switch
+    {
+        JsonValueKind.Number => v.GetDouble().ToString("R", CultureInfo.InvariantCulture),
+        JsonValueKind.True => "true",
+        JsonValueKind.False => "false",
+        _ => v.ToString(),
+    };
+
+    /// <summary>A GameObject name to watch: it becomes a path segment and travels in a comma-separated list, so no dot and no comma.</summary>
+    static string? UiName(string name, string at, List<string> errors)
+    {
+        if (name.Length > 0 && !name.Contains('.') && !name.Contains(','))
+        {
+            return name;
+        }
+
+        errors.Add($"{at}: \"{name}\" is not a UI name this build can watch: a GameObject name, not empty, without a dot or a comma");
+        return null;
+    }
+
+    /// <summary>A config GUID or content host must be a plugin the run loads, when lint knows them all (<paramref name="guids"/>, in clean).</summary>
+    static void KnownGuid(string guid, string at, IReadOnlyList<string>? guids, List<string> errors)
+    {
+        if (Profile.GuidError(guid) is { } why)
+        {
+            errors.Add($"{at}: {why}");
+        }
+        else if (guids is not null && !guids.Contains(guid))
+        {
+            errors.Add($"{at}: no plugin in this clean run has the GUID \"{guid}\" (plugins: {string.Join(", ", guids)})");
+        }
+    }
+
+    /// <summary>A top-level list of strings, each read by <paramref name="read"/> (null once it has added its error) and listed once by its <paramref name="key"/>.</summary>
+    static List<T> UniqueEntries<T>(JsonElement root, string field, string notString, Func<string, string, T?> read, Func<T, string> key, StringComparer same,
+        Func<string, string> twice, List<string> errors, string prefix = "") where T : class
+    {
+        var found = new List<T>();
+        if (!root.TryGetProperty(field, out var json))
+        {
+            return found;
+        }
+
+        int i = 0;
+        foreach (var entry in Items(json, prefix + field, errors))
+        {
+            string at = $"{prefix}{field}[{i++}]";
+            if (entry.ValueKind != JsonValueKind.String)
+            {
+                errors.Add($"{at}: {notString}");
+            }
+            else if (read(entry.GetString()!, at) is { } value)
+            {
+                if (found.Select(key).Contains(key(value), same))
+                {
+                    errors.Add($"{at}: {twice(key(value))}");
+                }
+                else
+                {
+                    found.Add(value);
+                }
+            }
+        }
+
+        return found;
+    }
+
+    static IEnumerable<JsonProperty> Members(JsonElement v, string at, List<string> errors)
+    {
+        if (v.ValueKind == JsonValueKind.Object)
+        {
+            return v.EnumerateObject();
+        }
+
+        errors.Add($"{at}: needs an object (config is {{ \"<guid>\": {{ \"<section>\": {{ \"<key>\": value }} }} }})");
+        return Enumerable.Empty<JsonProperty>();
+    }
+
+    static void Unknown(JsonElement obj, string[] valid, string at, List<string> errors)
+    {
+        foreach (var p in obj.EnumerateObject().Where(p => !valid.Contains(p.Name)))
+        {
+            errors.Add($"{(at.Length > 0 ? at + ": " : "")}unknown field \"{p.Name}\" ({(valid.Length > 0 ? "valid: " + string.Join(", ", valid) : "it takes none")})");
+        }
+    }
+
+    static string? Str(JsonElement obj, string key, string at, List<string> errors)
+    {
+        if (!obj.TryGetProperty(key, out var v))
+        {
+            return null;
+        }
+
+        if (v.ValueKind == JsonValueKind.String)
+        {
+            return v.GetString();
+        }
+
+        errors.Add($"{at}: needs a string");
+        return null;
+    }
+
+    static IEnumerable<JsonElement> Items(JsonElement v, string at, List<string> errors)
+    {
+        if (v.ValueKind == JsonValueKind.Array)
+        {
+            return v.EnumerateArray();
+        }
+
+        errors.Add($"{at}: needs a list");
+        return Enumerable.Empty<JsonElement>();
+    }
+
+    static double Positive(JsonElement v, string at, List<string> errors, bool allowZero = false)
+    {
+        if (v.ValueKind == JsonValueKind.Number && (v.GetDouble() > 0 || (allowZero && v.GetDouble() == 0)))
+        {
+            return v.GetDouble();
+        }
+
+        errors.Add($"{at}: needs a number above zero{(allowZero ? " or zero" : "")}");
+        return 0;
+    }
+
+    static string Names(string dir, string extension) => string.Join(", ",
+        Directory.Exists(dir) ? Directory.GetFiles(dir, "*" + extension).Select(f => Path.GetFileName(f)[..^extension.Length]) : Enumerable.Empty<string>());
+}

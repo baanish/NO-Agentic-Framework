@@ -1,0 +1,840 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using BepInEx;
+using BepInEx.Bootstrap;
+using BepInEx.Logging;
+using Cysharp.Threading.Tasks;
+using HarmonyLib;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using NoAgenticFramework.Shared;
+using NuclearOption.DedicatedServer.Commands;
+using NuclearOption.ModdingApi;
+using NuclearOption.Networking;
+using UnityEngine;
+
+namespace NoAgenticFramework;
+
+/// <summary>
+/// The in-game half of the framework. Inert unless the game was launched with <c>-agentic &lt;run folder&gt;</c>; then it
+/// registers its commands on the game's own loopback command server, writes the trace, and flies through <see cref="Fly"/>.
+/// It never decides pass or fail: the runner judges the trace.
+/// </summary>
+[BepInPlugin(Protocol.PluginGuid, Protocol.PluginName, Protocol.PluginVersion)]
+public sealed class Plugin : BaseUnityPlugin
+{
+    internal static ManualLogSource Log = null!;
+
+    Trace? trace;
+    Observation? observation;
+    readonly UiReadback ui = new();
+    readonly HeldButtons held = new();
+    VideoRecorder? video;
+    InputLock? inputLock;
+    Action<JsonTextWriter>? writeSample;
+    readonly AgentNotice notice = new();
+
+    /// <summary>The truth block, written as a truth record beside every sample, only when the run was launched with <see cref="Protocol.TruthFlag"/>.</summary>
+    Action<JsonTextWriter>? writeTruth;
+    string runDir = "";
+    List<Dictionary<string, object?>>? plugins;
+    List<Dictionary<string, string>>? discovered;
+    bool quitRequested;
+    bool steamMp, multiplayerTold;
+    AirbaseSpawn? airbaseSpawn;
+    float lastCommandAt;
+
+    /// <summary>A `launch --input` session: a person flies with physical input and sends no commands, so the idle watchdog stays off.</summary>
+    bool personDriving;
+
+    /// <summary>The run started with the game's sound off (a locked run or computer use), which a hand-back after a takeover restores.</summary>
+    bool muted;
+
+    /// <summary>The owner holds the controls after F7 (<see cref="ToggleTakeover"/>); F7 again hands back.</summary>
+    bool takenOver;
+    bool handedOff;
+
+    /// <summary>A restart was accepted and the old mission is still running; the gate reads not ready from the command on.</summary>
+    bool restarting;
+
+    /// <summary>mission_ready was written for the mission now loaded.</summary>
+    bool missionReadyTold;
+
+    /// <summary>The private loopback group this peer belongs to (decision 11); null in a single-player run.</summary>
+    LoopbackGroup? group;
+
+    /// <summary>A two-PC half under --steam-mp or run --join: the net group, and a client's join; null otherwise.</summary>
+    RemoteJoin? remote;
+
+    /// <summary>The frame-time sampler: each frame's unscaled ms since the last perf command (null until the first), and the trace's per-frame work over them.</summary>
+    List<float>? frameMs;
+    double traceMs;
+
+    void Awake()
+    {
+        Log = Logger;
+        var args = Environment.GetCommandLineArgs();
+        int at = Array.IndexOf(args, Protocol.LaunchFlag);
+        if (at < 0 || at + 1 >= args.Length)
+        {
+            Logger.LogInfo($"No {Protocol.LaunchFlag} flag: inert.");
+            enabled = false;
+            return;
+        }
+
+        // Runtime only: the game keeps its volume settings in the AudioMixer and never writes AudioListener.volume. A launch
+        // --input session (no input lock, no computer use) is a person playing, who keeps the game's sound.
+        if (args.Contains(Protocol.LockInputFlag) || args.Contains(Protocol.ComputerUseFlag))
+        {
+            muted = true;
+            AudioListener.volume = 0f;
+        }
+
+        // A launch session outlives the runner that started it, so the game itself keeps Windows from sleeping while it runs
+        // (the display may still turn off); Windows drops the request when the game exits.
+        SetThreadExecutionState(EsContinuous | EsSystemRequired);
+        runDir = args[at + 1];
+        steamMp = args.Contains(Protocol.SteamMpFlag);
+        airbaseSpawn = AirbaseSpawn.Load(args);
+        int hz = Array.IndexOf(args, Protocol.SampleHzFlag) is int i and >= 0 && i + 1 < args.Length && int.TryParse(args[i + 1], out var asked) ? asked : Protocol.TraceHz;
+        trace = new Trace(Path.Combine(runDir, Protocol.TraceFileName), hz);
+        observation = new Observation(trace, ui);
+        writeSample = observation.WriteSample;
+        BepInEx.Logging.Logger.Listeners.Add(trace);
+        var harmony = new Harmony(Protocol.PluginGuid);
+        if ((group = LoopbackGroup.Load(runDir, args, harmony)) is { } peer)
+        {
+            writeSample = w =>
+            {
+                observation.WriteSample(w);
+                peer.WriteNet(w);
+            };
+        }
+        else if ((remote = RemoteJoin.Load(args, harmony, RequestQuit, () => quitRequested)) is not null)
+        {
+            writeSample = w =>
+            {
+                observation.WriteSample(w);
+                RemoteJoin.WriteNet(w);
+            };
+        }
+
+        HeadlessClient.Patch(harmony);
+        Fly.Patch(harmony);
+        Handoff.Patch(harmony);
+        Observation.Patch(harmony);
+        FlightTelemetry.Patch(harmony);
+        GameAi.Patch(harmony);
+        if (AccessTools.DeclaredMethod(typeof(ScreenResolutionHelper), nameof(ScreenResolutionHelper.LoadPrefs)) is { } loadResolution)
+        {
+            PatchSite(harmony, "keeping the launch window size", () => harmony.Patch(loadResolution, prefix: new HarmonyMethod(typeof(Plugin), nameof(LoadResolutionPrefix))), loadResolution);
+        }
+        inputLock = args.Contains(Protocol.LockInputFlag) || args.Contains(Protocol.ComputerUseFlag) ? new InputLock(trace, locks: args.Contains(Protocol.LockInputFlag)) : null;
+        personDriving = inputLock == null;
+        writeTruth = args.Contains(Protocol.TruthFlag) ? w => Truth.Write(w, observation!) : null;
+        HangarMenu.Patch(harmony);
+        var sampleBefore = writeSample;
+        writeSample = w =>
+        {
+            sampleBefore(w);
+            HangarMenu.WriteSample(w);
+        };
+
+        // The command table is a plain Dictionary read from the server's side thread, so it is filled here, before the
+        // header tells the runner it may connect.
+        ServerRemoteCommands.GetOrCreate().AddCommands(new List<ServerCommand>
+        {
+            Command(CommandNames.Ready, Ready),
+            Command(CommandNames.Handoff, HandoffCommand),
+            Command(CommandNames.Ping, _ => Ok()),
+            Command(CommandNames.Fly, FlyCommand),
+            Command(CommandNames.Mark, MarkCommand),
+            Command(CommandNames.Time, TimeCommand),
+            Command(CommandNames.Catalog, CatalogCommand),
+            Command(CommandNames.State, StateCommand),
+            Command(CommandNames.Spawn, a => Act.Spawn(a, observation!)),
+            Command(CommandNames.Config, a => Act.Config(a, trace!)),
+            Command(CommandNames.Watch, WatchCommand),
+            Command(CommandNames.Ui, a => ui.List(a.TryGetValue(CommandArgs.Filter, out var filter) ? filter : "")),
+            Command(CommandNames.Screenshot, a => Act.Screenshot(a, this, runDir, trace!, writeSample!)),
+            Command(CommandNames.Camera, ScreenshotCamera.Command),
+            Command(CommandNames.Video, a => video!.Command(a, runDir, trace!)),
+            Command(CommandNames.Act, a => Act.Controls(a, held)),
+            Command(CommandNames.Restart, RestartCommand),
+            Command(CommandNames.Ai, GameAi.Command),
+            Command(CommandNames.Analyze, GameAi.Analyze),
+            Command(CommandNames.Suggest, GameAi.Suggest),
+            Command(CommandNames.Perf, PerfCommand),
+            Command(CommandNames.Hangar, HangarMenu.Command),
+            Command(CommandNames.Quit, _ =>
+            {
+                Fly.Release("the run ended");
+                quitRequested = true;
+                return Ok();
+            }),
+        });
+        lastCommandAt = Time.realtimeSinceStartup;
+        trace.Header();
+        Panel.Install(gameObject, args, trace);
+        gameObject.AddComponent<ScreenshotCamera.AttachedCamera>();
+        video = gameObject.AddComponent<VideoRecorder>();
+        Logger.LogInfo("Active, run folder " + args[at + 1]);
+    }
+
+    void Update()
+    {
+        if (trace is null)
+        {
+            return;
+        }
+
+        // The old mission runs on for a frame or more after a restart's command; once the game stops it, its own state says loading.
+        restarting &= GameManager.gameState == GameState.SinglePlayer && MissionManager.IsRunning;
+        group?.Tick();
+        remote?.Tick();
+        notice.Tick();
+        string gate = Gate(out string why);
+        if (steamMp && group is null && !multiplayerTold && GameManager.gameState is GameState.Multiplayer or GameState.ServerWaiting)
+        {
+            multiplayerTold = true;
+            Logger.LogInfo("Session runs in multiplayer under --steam-mp.");
+        }
+
+        if (gate == GateStates.Violation && !quitRequested)
+        {
+            Logger.LogError($"Quitting: {why}. The framework runs only in offline single player{(group != null ? " or its private loopback group" : "")}.");
+            Fly.Release("quitting");
+            quitRequested = true;
+        }
+
+        // The runner pings during long windows, so silence this long means nobody is driving the game.
+        // In a `launch --input` session a person flies with their own controls and sends no commands, so
+        // silence there means nothing; the person ends the session by closing the game.
+        if (!personDriving && !takenOver && Time.realtimeSinceStartup - lastCommandAt > Protocol.IdleQuitS && !quitRequested)
+        {
+            Logger.LogWarning($"Quitting: no command for {Protocol.IdleQuitS} s.");
+            Fly.Release("quitting");
+            quitRequested = true;
+        }
+
+        // A group's clients are the host's run, which reads the host's trace alone, so only a single-player run or the host takes over.
+        if (!handedOff && Input.GetKeyDown(KeyCode.F7) && gate == GateStates.Active && (group?.Role is null or GroupRules.Host) && !quitRequested)
+        {
+            ToggleTakeover();
+        }
+
+        inputLock?.Tick();
+        if (gate == GateStates.Active)
+        {
+            observation!.Update();
+            Handoff.Tick();
+            airbaseSpawn?.Tick();
+            MissionReady();
+            if (writeTruth != null)
+            {
+                GameAi.WatchLaunches(trace);
+            }
+        }
+        else
+        {
+            missionReadyTold = false;
+        }
+
+        long tickStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        trace.Tick(gate == GateStates.Active, writeSample!, writeTruth);
+        frameMs?.Add(Time.unscaledDeltaTime * 1000f);
+        traceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - tickStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+
+        if (quitRequested)
+        {
+            // Once, before the quit: the trace still takes the event, and nothing re-asserts the lock after it.
+            inputLock?.Release();
+            inputLock = null;
+            Application.Quit();
+        }
+    }
+
+    /// <summary>A failure that ends the session (a join that failed or was dropped): logged as an error, controls let go, quit at the end of the next Update.</summary>
+    void RequestQuit(string why)
+    {
+        if (quitRequested)
+        {
+            return;
+        }
+
+        Logger.LogError("Quitting: " + why);
+        Fly.Release("quitting");
+        quitRequested = true;
+    }
+
+    /// <summary>After PlayerControls has read the player's own buttons this frame, the buttons act holds (<see cref="HeldButtons"/>).</summary>
+    void LateUpdate()
+    {
+        if (trace is not null && Gate(out _) == GateStates.Active)
+        {
+            held.Tick();
+            GameAi.Tick();
+        }
+    }
+
+    /// <summary>mission_ready once per mission load, as soon as the mission runs with the player's aircraft bound.</summary>
+    void MissionReady()
+    {
+        if (missionReadyTold || !GameManager.GetLocalAircraft(out var ac) || !observation!.IsBound(ac))
+        {
+            return;
+        }
+
+        missionReadyTold = true;
+        trace!.Event(EventNames.MissionReady, (EventFields.Mission, MissionManager.CurrentMission?.Name ?? ""), (EventFields.Type, ac.definition.jsonKey),
+            (EventFields.Bound, string.Join(" ", observation.Bound)));
+    }
+
+    /// <summary>
+    /// F7 in the game window (decision 7): the owner takes the run over, or hands it back. Taking over undoes what a run holds:
+    /// the input lock gives the owner's keyboard, mouse and joysticks back, the game's sound comes back, the time scale drops to
+    /// 1x, and the framework lets go of whatever it flew, held or framed, then refuses fly, act, camera, video and hangar from the
+    /// runner (<see cref="Handle"/>). owner_takeover tells the runner, which sends no step from there and ends the run INCONCLUSIVE
+    /// owner:. Handing back locks the input and mutes as the run started, and owner_return ends the runner's wait.
+    /// </summary>
+    void ToggleTakeover()
+    {
+        takenOver = !takenOver;
+        double at = Observation.MissionTimeS() ?? 0;
+        if (takenOver)
+        {
+            // Told first, so the runner stops before anything else changes.
+            trace!.Event(EventNames.OwnerTakeover, (EventFields.Button, EventNames.TakeoverKey), (EventFields.MissionTimeS, at), (RecordFields.By, EventNames.ByHuman));
+            Fly.Release("owner takeover");
+            held.Clear();
+            ScreenshotCamera.LetGo();
+            video?.Stop("the owner took over");
+            inputLock?.Suspend();
+            AudioListener.volume = 1f;
+            if (Time.timeScale != 1f)
+            {
+                float from = Time.timeScale;
+                TimeScaleManager.Scale = 1f;
+                trace.TimeScale(from, 1f, EventNames.ByHuman);
+            }
+
+            Logger.LogInfo($"Takeover on at mission time {at:0.##} s: the owner has the controls and the sound; the run can't PASS or FAIL. F7 hands back.");
+            return;
+        }
+
+        inputLock?.Resume();
+        AudioListener.volume = muted ? 0f : 1f;
+        lastCommandAt = Time.realtimeSinceStartup;
+        trace!.Event(EventNames.OwnerReturn, (EventFields.Button, EventNames.TakeoverKey), (EventFields.MissionTimeS, at), (RecordFields.By, EventNames.ByHuman));
+        Logger.LogInfo($"Takeover off at mission time {at:0.##} s: input {(inputLock != null ? "locked" : "left on")}, sound {(muted ? "muted" : "on")} again.");
+    }
+
+    Dictionary<string, object?> HandoffCommand(Dictionary<string, string> args)
+    {
+        if (group != null || steamMp)
+            return Refuse("handoff needs offline single player; stop and launch --stage without --steam-mp");
+        var camera = SceneSingleton<CameraStateManager>.i;
+        if (camera == null)
+            return Refuse("the game's camera is unavailable; stop and stage again once the mission has a camera");
+
+        ScreenshotCamera.LetGo();
+        held.Clear();
+        // FreeState preserves pitch with this flag, but its entry can look at the old target. Keep the staged pose.
+        var position = camera.transform.position;
+        var rotation = camera.transform.rotation;
+        camera.freeState.DontResetRotationFlag = true;
+        camera.SwitchState(camera.freeState);
+        camera.transform.SetPositionAndRotation(position, rotation);
+        camera.cameraVelocity = Vector3.zero;
+        camera.allowInputs = true;
+        float from = Time.timeScale;
+        TimeScaleManager.Scale = 0f;
+        trace!.TimeScale(from, 0f, EventNames.ByAgentic);
+        inputLock?.Release();
+        inputLock = null;
+        muted = args.TryGetValue(CommandArgs.Mute, out var mute) && mute == "true";
+        AudioListener.volume = muted ? 0f : 1f;
+        personDriving = handedOff = true;
+        takenOver = false;
+        SetForegroundWindow(GetActiveWindow());
+        trace.Event(EventNames.Handoff, (EventFields.MissionTimeS, Observation.MissionTimeS() ?? 0), (RecordFields.By, EventNames.ByAgentic));
+        return Ok();
+    }
+
+    [DllImport("user32.dll")]
+    static extern IntPtr GetActiveWindow();
+
+    [DllImport("user32.dll")]
+    static extern bool SetForegroundWindow(IntPtr window);
+
+    /// <summary>The takeover's hint in the bottom-left corner, IMGUI like the F8 panel, while the owner holds the controls.</summary>
+    void OnGUI()
+    {
+        if (takenOver)
+        {
+            GUI.Box(new Rect(8, Screen.height - 32, 190, 24), "Takeover: F7 to return");
+        }
+    }
+
+    /// <summary>
+    /// The game's own Restart Mission button (RestartMissionButton.cs:19-28): MissionManager.RestartMission, which reloads the
+    /// mission while the gate reads not ready (decision 11); mission_ready reports the new one running. Fly (a game AI state
+    /// flying the player's pilot giving it back), the held buttons, the old mission's missiles and the AI pins are let go
+    /// first, since the new mission's units are other units.
+    /// </summary>
+    Dictionary<string, object?> RestartCommand(Dictionary<string, string> args)
+    {
+        Fly.Release("restart");
+        held.Clear();
+        observation!.Forget();
+        GameAi.Forget();
+        restarting = true;
+        MissionManager.RestartMission().Forget();
+        return Ok((ReplyFields.Accepted, true));
+    }
+
+    // The trace stays a log listener: plugins destroyed after this one still log their quit errors, and its LogEvent is
+    // what flushes those to LogOutput.log.
+    void OnDestroy()
+    {
+        trace?.Dispose();
+    }
+
+    /// <summary>
+    /// Decision 11. Multiplayer quits unless --steam-mp explicitly allows it. Menus, boot, loading and restart are not ready,
+    /// where every command but ready and quit refuses. Active: an allowed game state with the mission running.
+    /// A group peer's gate is the private loopback group's instead (<see cref="GroupRules.Gate"/>).
+    /// </summary>
+    string Gate(out string why)
+    {
+        if (group != null)
+        {
+            (string groupState, why) = group.Gate();
+            return groupState;
+        }
+
+        var state = GameManager.gameState;
+        // Before the menu preloads it, NetworkManagerNuclearOption.i logs an error. Allowed multiplayer needs no socket check.
+        bool listening = !steamMp && !restarting && state == GameState.SinglePlayer && NetworkManagerNuclearOption.i.Server.Listening;
+        (string sessionState, why) = GateStates.SessionGate(state.ToString(), MissionManager.IsRunning, listening, restarting, steamMp);
+        if (sessionState == GateStates.Active && remote is { WaitingForHost: true })
+        {
+            (sessionState, why) = (GateStates.NotReady, "no connection to a host yet");
+        }
+
+        return sessionState;
+    }
+
+    Dictionary<string, object?> Ready(Dictionary<string, string> args)
+    {
+        string gate = Gate(out string why);
+        if (gate == GateStates.Active)
+        {
+            // An aircraft that appeared this frame is bound before ready reports the bound events.
+            observation!.Update();
+        }
+
+        var aircraft = GameManager.GetLocalAircraft(out var ac) ? ac : null;
+        bool bound = aircraft != null && observation!.IsBound(aircraft);
+        var reply = Ok();
+        reply[ReplyFields.Ready] = gate == GateStates.Active && bound;
+        reply[ReplyFields.Gate] = gate;
+        reply[ReplyFields.Reason] = gate != GateStates.Active ? why : aircraft == null ? "no player aircraft yet" : bound ? "" : "binding events to the player aircraft";
+        reply[ReplyFields.GameState] = GameManager.gameState.ToString();
+        reply[ReplyFields.Mission] = MissionManager.CurrentMission?.Name;
+        reply[ReplyFields.MissionGroup] = MissionManager.CurrentMission?.LoadKey?.Group.Name;
+        reply[ReplyFields.MissionTimeS] = Observation.MissionTimeS();
+        reply[ReplyFields.Aircraft] = aircraft != null ? aircraft.definition.jsonKey : null;
+        if (Encyclopedia.Lookup != null && Encyclopedia.Lookup.Count > 0)
+            reply[ReplyFields.AircraftKeys] = Encyclopedia.Lookup.Values.OfType<AircraftDefinition>().Select(d => d.jsonKey).ToArray();
+        reply[ReplyFields.Plugins] = plugins ??= Chainloader.PluginInfos.Values.Select(p => new Dictionary<string, object?>
+        {
+            [ReplyFields.Guid] = p.Metadata.GUID,
+            [ReplyFields.Name] = p.Metadata.Name,
+            [ReplyFields.Version] = p.Metadata.Version.ToString(),
+            [ReplyFields.Path] = p.Location,
+            [ReplyFields.FramePrefixes] = p.Instance != null ? FramePrefixes(p.Instance.GetType().Assembly) : new string[0],
+        }).ToList();
+
+        // The chainloader's own discovery, cached as it started: every plugin type per DLL, loaded or not.
+        reply[ReplyFields.Discovered] = discovered ??= (TypeLoader.LoadAssemblyCache<PluginInfo>("chainloader") ?? new Dictionary<string, CachedAssembly<PluginInfo>>())
+            .SelectMany(kv => kv.Value.CacheItems.Select(p => new Dictionary<string, string> { [ReplyFields.Path] = kv.Key, [ReplyFields.Plugin] = p.ToString() }))
+            .ToList();
+        reply[ReplyFields.DependencyErrors] = Chainloader.DependencyErrors;
+
+        // An entry names a command, then the arguments of the steps it disables, each as a step's argument starts.
+        reply[ReplyFields.Disabled] = new[]
+            {
+                (CommandNames.Fly, Fly.Missing), ("fly mode=ai", Handoff.Missing), ("fly mode=takeoff", Handoff.Missing), ("fly mode=land", Handoff.Missing), ("fly mode=taxi", Handoff.Missing),
+                (CommandNames.Ai, GameAi.Missing), ("fly target=", GameAi.Missing), ("act hold=", InputController.Missing),
+                ("camera mode=cockpit", ScreenshotCamera.CockpitMissing), (CommandNames.Hangar, HangarMenu.Missing),
+            }.Where(d => d.Item2.Length > 0)
+            .Select(d => new Dictionary<string, string> { [ReplyFields.Command] = d.Item1, [ReplyFields.Member] = d.Item2 }).ToList();
+        reply[ReplyFields.Bound] = observation!.Bound.ToList();
+        reply[SampleFields.Mods] = ModState.Mods.Select(m => m.Guid).ToList();
+        reply[ReplyFields.Pid] = group != null ? System.Diagnostics.Process.GetCurrentProcess().Id : null;
+        return reply;
+    }
+
+    /// <summary>
+    /// The latest sample as one object, own aircraft, contacts and threats included: the record's fields after its kind. With
+    /// tier=truth, the truth block beside it, read now and never mixed into the sample's fields (decision 5). Parsed only
+    /// here, on a call, never while sampling.
+    /// </summary>
+    Dictionary<string, object?> StateCommand(Dictionary<string, string> args)
+    {
+        args.TryGetValue(CommandArgs.Tier, out var tier);
+        if (tier is not (null or CommandArgs.TierPlayer or CommandArgs.TierTruth))
+        {
+            return Refuse($"tier={tier} is not a tier: use tier=player (the default) or tier=truth");
+        }
+
+        if (trace!.LastSample is not { } sample)
+        {
+            return Refuse("no sample yet: the first comes once the mission runs");
+        }
+
+        var reply = Ok();
+        foreach (var property in JObject.Parse(sample).Properties().Where(p => p.Name != RecordFields.Kind))
+        {
+            reply[property.Name] = property.Value;
+        }
+
+        if (tier == CommandArgs.TierTruth)
+        {
+            reply[ReplyFields.Truth] = JObject.Parse(Trace.Render(RecordKinds.Truth, w => Truth.Write(w, observation!)))[TruthFields.Truth];
+        }
+
+        return reply;
+    }
+
+    /// <summary>
+    /// With a label, the frames since the previous perf as a frames event, the trace's own work per frame beside them (inside the
+    /// mean); then counts afresh. Frame times stay in memory, never on the wire, and none are kept before the first perf.
+    /// </summary>
+    Dictionary<string, object?> PerfCommand(Dictionary<string, string> args)
+    {
+        if (frameMs is { Count: > 0 } && args.TryGetValue(CommandArgs.Label, out var label))
+        {
+            var (mean, p95) = ObservationRules.FrameStats(frameMs);
+            trace!.Event(EventNames.Frames, (RecordFields.Label, label), (EventFields.Frames, frameMs.Count),
+                (EventFields.MeanMs, mean), (EventFields.P95Ms, p95), (EventFields.TraceMs, Math.Round(traceMs / frameMs.Count, 3)),
+                (EventFields.Vsync, QualitySettings.vSyncCount), (EventFields.FpsCap, Application.targetFrameRate));
+        }
+
+        (frameMs ??= new List<float>()).Clear();
+        traceMs = 0;
+        return Ok();
+    }
+
+    /// <summary>Adds GameObject names to the UI readback; the next sample lists their instances.</summary>
+    Dictionary<string, object?> WatchCommand(Dictionary<string, string> args)
+    {
+        var names = args.TryGetValue(CommandArgs.Ui, out var list) ? list.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList() : new List<string>();
+        if (names.Count == 0 || names.Any(n => n.Contains('.')))
+        {
+            return Refuse("watch needs ui=<name>[,<name>]: GameObject names, without dots");
+        }
+
+        return ui.Watch(names);
+    }
+
+    /// <summary>A mark event to slice the trace by, also logged so LogOutput.log and player.log line up with it.</summary>
+    Dictionary<string, object?> MarkCommand(Dictionary<string, string> args)
+    {
+        if (!args.TryGetValue(CommandArgs.Label, out var label) || label.Length == 0)
+        {
+            return Refuse("mark needs label=<text>");
+        }
+
+        trace!.Event(EventNames.Mark, (RecordFields.Label, label));
+        Logger.LogInfo("mark " + label);
+        return Ok();
+    }
+
+    /// <summary>Set sim speed through the game's own TimeScaleManager, traced as the framework's write so the verdict doesn't count it as outside.</summary>
+    Dictionary<string, object?> TimeCommand(Dictionary<string, string> args)
+    {
+        args.TryGetValue(CommandArgs.Scale, out var text);
+        if (!CommandArgs.TryTimeScale(text, out float to))
+        {
+            return Refuse($"scale={text} is refused: use {CommandArgs.TimeScaleRange}");
+        }
+
+        float from = Time.timeScale;
+        TimeScaleManager.Scale = to;
+        trace!.TimeScale(from, to, EventNames.ByAgentic);
+        return Ok();
+    }
+
+    /// <summary>jsonKeys from the Encyclopedia's lookups, which include anything a content addon registered.</summary>
+    static Dictionary<string, object?> CatalogCommand(Dictionary<string, string> args)
+    {
+        args.TryGetValue(CommandArgs.Kind, out var kind);
+        args.TryGetValue(CommandArgs.Type, out var type);
+        if (CommandArgs.CatalogArgsError(kind, type != null) is { } wrong)
+        {
+            return Refuse(wrong);
+        }
+
+        if (Encyclopedia.Lookup == null || Encyclopedia.WeaponLookup == null)
+        {
+            return Refuse("the Encyclopedia isn't loaded yet");
+        }
+
+        if (kind == CommandArgs.KindHardpoints)
+        {
+            return Hardpoints(type!);
+        }
+
+        var keys = kind == CommandArgs.KindLoadout ? Encyclopedia.WeaponLookup.Keys : Encyclopedia.Lookup.Values.Where(d => Act.OfKind(d, kind)).Select(d => d.jsonKey);
+        return Ok((ReplyFields.Kind, kind), (ReplyFields.Keys, keys.OrderBy(k => k, StringComparer.Ordinal).ToList()));
+    }
+
+    /// <summary>
+    /// The hardpoint sets of an aircraft type's prefab WeaponManager, in the order a mission's savedLoadout lists one mount
+    /// key per set, each with the default loadout's mount (aircraftParameters.loadouts[1], what an empty savedLoadout loads,
+    /// Aircraft.cs:1200) and the weaponOptions the loadout menu offers (WeaponChecker.GetAvailableWeaponsNonAlloc), which a
+    /// content addon that adds a weapon to a hardpoint extends: a mount the game disables, or event content in a mission
+    /// without it, is left out, as is a null option, the menu's empty choice; no faction's restrictions apply.
+    /// </summary>
+    static Dictionary<string, object?> Hardpoints(string type)
+    {
+        if (!Encyclopedia.Lookup.TryGetValue(type, out var definition) || definition is not AircraftDefinition aircraft)
+        {
+            return Refuse($"type={type} is not an aircraft; catalog kind={CommandArgs.KindAircraft} lists them");
+        }
+
+        var prefab = aircraft.unitPrefab.GetComponent<Aircraft>();
+        var manager = prefab != null ? prefab.weaponManager : null;
+        if (manager == null || manager.hardpointSets == null)
+        {
+            return Refuse($"{type} has no weapon manager, so no hardpoints");
+        }
+
+        var defaults = aircraft.aircraftParameters.loadouts.Count > 1 ? aircraft.aircraftParameters.loadouts[1].weapons : new List<WeaponMount>();
+        var sets = manager.hardpointSets.Select((set, i) => new Dictionary<string, object?>
+        {
+            [ReplyFields.Index] = i,
+            [ReplyFields.Name] = set.name,
+            [ReplyFields.Default] = i < defaults.Count && defaults[i] != null ? defaults[i].jsonKey : "",
+            [ReplyFields.Mounts] = set.weaponOptions.Where(m => m != null && WeaponChecker.MountAllowedHQ(m, null)).Select(m =>
+            {
+                var mount = new Dictionary<string, object?>
+                {
+                    [ReplyFields.Key] = m.jsonKey, [ReplyFields.Name] = m.mountName, [ReplyFields.Weapon] = m.info != null ? m.info.weaponName : null, [ReplyFields.Count] = m.ammo,
+                };
+                if (Act.MissileType(m.info) is { } missile)
+                {
+                    mount[ReplyFields.Launches] = missile;
+                }
+
+                return mount;
+            }).ToList(),
+        }).ToList();
+        return Ok((ReplyFields.Kind, CommandArgs.KindHardpoints), (ReplyFields.Type, type), (ReplyFields.Sets, sets));
+    }
+
+    internal static Dictionary<string, object?> FlyCommand(Dictionary<string, string> args)
+    {
+        if (Fly.Missing.Length > 0)
+        {
+            return Refuse($"fly is disabled: {Fly.Missing} is missing in this game build");
+        }
+
+        args.TryGetValue(CommandArgs.Mode, out var mode);
+        if (FlightRules.ArgsError(mode, args.Keys) is { } wrong)
+        {
+            return Refuse(wrong);
+        }
+
+        if (ActRules.PoseError(args) is { } poseError) return Refuse(poseError);
+
+        if (mode == CommandArgs.ModeOff)
+        {
+            Fly.Release("fly mode=off");
+            return Ok();
+        }
+
+        // No default throttle: cruiseThrottle is 0.99 to 1.0, which is afterburner on the Fighter1. FlightRules.ArgsError has
+        // already required every number read here, so Act.Number never meets a missing one.
+        float alt = 0, hdg = 0, throttle = 0, pitch = 0;
+        bool holds = mode is CommandArgs.ModeHold or CommandArgs.ModeTakeoff;
+        if (holds && (!Act.Number(args, CommandArgs.Throttle, ref throttle)
+                || !Act.Number(args, CommandArgs.AltMslM, ref alt) || !Act.Number(args, CommandArgs.HdgDeg, ref hdg)
+                || !Act.Number(args, CommandArgs.PitchDeg, ref pitch)))
+        {
+            return Refuse($"{CommandArgs.AltMslM}, {CommandArgs.HdgDeg} and {CommandArgs.Throttle} are numbers");
+        }
+
+        if (throttle < 0f || throttle > 1f)
+        {
+            return Refuse($"{CommandArgs.Throttle}={throttle} is outside 0 to 1");
+        }
+
+        if (!GameManager.GetLocalAircraft(out var ac) || ac.disabled)
+        {
+            return Refuse("no player aircraft: wait for ready, or restart after an eject or a crash");
+        }
+
+        // A hold flies a fixed-wing's 9-argument AutoAim, an empty virtual on a helicopter's or tiltwing's autopilot
+        // (Autopilot.cs:284-294), and the game's takeoff, landing and combat states hand off fixed-wing jets only.
+        if (ac.autopilot is not AutopilotPlane)
+        {
+            return Refuse($"fly mode={mode} flies a fixed-wing only; this {ac.definition.jsonKey} flies with {(ac.autopilot != null ? ac.autopilot.GetType().Name : "no autopilot")}");
+        }
+
+        if (mode != CommandArgs.ModeHold)
+        {
+            return Handoff.Take(ac, mode!, args.TryGetValue(CommandArgs.Target, out var target) ? target : null, (alt, hdg, throttle));
+        }
+
+        Fly.Release("fly mode=hold");
+        Fly.Engage(ac, alt, hdg, throttle, args.ContainsKey(CommandArgs.PitchDeg) ? pitch : null);
+        return Ok();
+    }
+
+    /// <summary>
+    /// Wraps a handler as a server command: argument parsing, the gate, the hop onto the main thread, and the command record.
+    /// </summary>
+    ServerCommand Command(string name, Func<Dictionary<string, string>, Dictionary<string, object?>> handler) =>
+        new(Protocol.CommandPrefix + name, (server, arguments) =>
+        {
+            arguments ??= new string[0];
+            var (ran, body) = server.RunOnMainThreadBlocking(() =>
+            {
+                lastCommandAt = Time.realtimeSinceStartup;
+                string reply = JsonConvert.SerializeObject(Handle(name, arguments, handler));
+                trace!.Command(name, arguments, reply, Panel.Sending ? EventNames.ByHuman : null);
+                return (true, reply);
+            });
+            return new CommandResponse
+            {
+                StatusCode = ran ? StatusCode.Success : StatusCode.CommandError,
+                Body = Encoding.UTF8.GetBytes(body ?? ""),
+            };
+        });
+
+    Dictionary<string, object?> Handle(string name, string[] arguments, Func<Dictionary<string, string>, Dictionary<string, object?>> handler)
+    {
+        var args = new Dictionary<string, string>();
+        foreach (var a in arguments)
+        {
+            int eq = a.IndexOf('=');
+            if (eq <= 0)
+            {
+                return Refuse($"argument '{a}' is not key=value");
+            }
+
+            args[a.Substring(0, eq)] = a.Substring(eq + 1);
+        }
+
+        if (CommandNames.CallArgs.TryGetValue(name, out var valid) && args.Keys.FirstOrDefault(k => !valid.Contains(k)) is { } unknown)
+        {
+            return Refuse($"unknown argument {unknown} (valid: {string.Join(", ", valid)})");
+        }
+
+        if (group != null && GroupRules.Refusal(group.Role, name) is { } refused)
+        {
+            return Refuse(refused);
+        }
+
+        if (remote is { Joining: true } && JoinRules.Refusal(name) is { } refusedJoined)
+        {
+            return Refuse(refusedJoined);
+        }
+
+        if (name != CommandNames.Ready && name != CommandNames.Ping && name != CommandNames.Quit && Gate(out string why) != GateStates.Active)
+        {
+            return Refuse("not ready: " + why);
+        }
+
+        // The owner's own panel buttons still go; the runner's would fight the owner's hands.
+        if (handedOff && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Time or CommandNames.Hangar)
+            return Refuse($"the person has the staged scene, so {name} is disabled; use the game's controls, or stop and launch --stage again");
+        if (takenOver && !Panel.Sending && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar)
+        {
+            return Refuse($"the owner took over with {EventNames.TakeoverKey}, so {name} would fight their input; it answers again once they press {EventNames.TakeoverKey} to hand back");
+        }
+
+        return handler(args);
+    }
+
+    internal static Dictionary<string, object?> Ok() => new() { [ReplyFields.Ok] = true };
+
+    /// <summary>An ok reply with <paramref name="fields"/> after <c>ok</c>, in order.</summary>
+    internal static Dictionary<string, object?> Ok(params (string Field, object? Value)[] fields) =>
+        fields.Aggregate(Ok(), (reply, f) => { reply[f.Field] = f.Value; return reply; });
+
+    internal static Dictionary<string, object?> Refuse(string reason) => new() { [ReplyFields.Ok] = false, [ReplyFields.Refused] = reason };
+
+    /// <summary>
+    /// Runs a patch site's setup and returns its Missing: empty, or the member the name pre-checks couldn't see. Harmony throws
+    /// when a game update renames a field a patch injects or a parameter it binds by name, as FieldRefAccess and MethodDelegate
+    /// do on a changed type, so this disables only <paramref name="feature"/>, not the whole plugin. Harmony keeps a failed
+    /// patch registered, where it would break any other mod's patch of that method, so the site's patches come off again.
+    /// </summary>
+    internal static string PatchSite(Harmony harmony, string feature, Action setup, params MethodBase?[] originals)
+    {
+        try
+        {
+            setup();
+            return "";
+        }
+        catch (Exception e)
+        {
+            var patched = originals.OfType<MethodBase>().ToList();
+            foreach (var original in harmony.GetPatchedMethods().Intersect(patched).ToList())
+            {
+                harmony.Unpatch(original, HarmonyPatchType.All, harmony.Id);
+            }
+
+            string missing = "a member the patch of " + string.Join(" or ", patched.Select(m => m.DeclaringType.Name + "." + m.Name)) + " uses";
+            Log.LogWarning($"{feature} is disabled: {missing} is missing in this game build: {e.Message}");
+            return missing;
+        }
+    }
+
+    /// <summary>
+    /// Skips the game's saved resolution (MainMenu.Awake, GameManager.PreSetupGame, ScreenResolutionHelper.LoadPrefs), which
+    /// once a player has picked one in the Graphics menu sets the window to it, or to the desktop's size, borderless fullscreen
+    /// unless they chose windowed, over the size and windowed mode the runner launched the game with. Skipping it saves nothing.
+    /// </summary>
+    static bool LoadResolutionPrefix() => false;
+
+    /// <summary>
+    /// What a stack frame in this assembly starts with: each namespace, and each top-level type outside any namespace, with
+    /// "+" as well as "." after it since Mono prints a nested type (a lambda, a coroutine, a patch class) as Outer+Inner. Unity
+    /// stack text names no assembly. Compiler-generated names are left out, since the game's assembly has the same ones, and
+    /// so are System and Microsoft namespaces: there the compiler and polyfills put attribute types (NullableAttribute,
+    /// IsExternalInit) that never run, while any async code's frames, the game's included, pass through
+    /// System.Runtime.CompilerServices.
+    /// </summary>
+    static string[] FramePrefixes(Assembly assembly)
+    {
+        Type?[] types;
+        try
+        {
+            types = assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException e)
+        {
+            types = e.Types;
+        }
+
+        return types.OfType<Type>()
+            .SelectMany(t => t.Namespace != null ? new[] { t.Namespace + "." } : t.DeclaringType == null && !t.Name.Contains('<') ? new[] { t.Name + ".", t.Name + "+" } : new string[0])
+            .Where(p => !p.StartsWith("System.", StringComparison.Ordinal) && !p.StartsWith("Microsoft.", StringComparison.Ordinal))
+            .Distinct().ToArray();
+    }
+
+    const uint EsContinuous = 0x80000000, EsSystemRequired = 0x00000001;
+
+    [DllImport("kernel32.dll")]
+    static extern uint SetThreadExecutionState(uint flags);
+}

@@ -1,0 +1,23 @@
+// Actions: an IR missile closes from the left and the player holds its flares button; the seeker takes a
+// flare, so the game's warning ends while the missile still flies (warning_off naming it, before its missile_end), and the
+// missile misses without touching the player. A missile that hits ends first and takes its warning with it.
+// The vanilla game alone: clean tier, no mod under test.
+// From the repo root: no-agentic run examples/actions/flares_decoy_ir_missile.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 with IR flares and a radar ECM, no chaff (act chaff says so); Boscali has an HQ to fire for
+  "mods": "clean",
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "mark": { "label": "spawn" } },
+    // AAM1 is IR; a side shot, since an IR seeker looking up the exhaust shrugs flares off (IRSeeker.AspectCoef)
+    { "spawn": { "kind": "missile", "type": "AAM1", "faction": "Boscali", "back_m": 1000, "left_m": 3000, "speed_mps": 450, "name": "ir1" } },
+    { "wait": { "event": "warning_on", "missile": "ir1" }, "timeout": 5, "label": "the game warned about ir1" },
+    { "act": { "flares": 8 } },
+    { "check": { "all": [ { "event": "warning_off", "missile": "ir1" }, { "not": { "event": "missile_end", "missile": "ir1" } } ] }, "within": 8,
+      "label": "ir1 turned to a flare: its warning ended while it still flew" },
+    { "check": { "event": "missile_end", "missile": "ir1", "result": "miss", "since": "spawn" }, "within": 15, "label": "ir1 missed" },
+    { "check": { "not": { "event": "damage", "since": "spawn" } }, "label": "the player took no damage" },
+  ],
+}

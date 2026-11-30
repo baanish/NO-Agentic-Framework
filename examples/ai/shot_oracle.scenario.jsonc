@@ -1,0 +1,37 @@
+// The game-AI layer: analyze judges two planned shots before the player fires them, and the outcome agrees
+// both ways. It asks the game's CombatAI (AnalyzeTarget, InterceptViability) about the selected station against a target,
+// from what the player's HQ knows, and adds the framework's own intercept gate, which assumes the target runs from the
+// missile; shot_valid reads that answer. A slow COIN close ahead is a valid shot and the missile hits; a Fighter1 running
+// away 7 km out is within the missile's 10 km but it can't catch it, and the missile misses. Both targets fly a scripted
+// path straight on, so neither fights back nor evades. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/ai/shot_oracle.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 at x 27342, 3,000 m MSL, heading north: stations 0 gun, 1 AAM-29 (AAM2, radar), 2 IRM-S2 (AAM3, IR)
+  "mods": "clean",
+  "timeout": 150,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "back_m": -3500, "speed_mps": 150, "name": "T1" } },
+    { "ai": { "path": "T1", "points": "27342,40000,3000" } },   // straight north
+    { "spawn": { "kind": "aircraft", "type": "Fighter1", "faction": "Boscali", "back_m": -7000, "left_m": 1500, "speed_mps": 330, "name": "T2" } },
+    { "ai": { "path": "T2", "points": "25842,60000,3000" } },   // straight north, at its cruise throttle
+    { "wait": { "all": [ { "path": "contacts.T1.live", "eq": true }, { "path": "contacts.T2.live", "eq": true } ] }, "timeout": 20,
+      "label": "the player's HQ tracks both targets" },
+    { "act": { "station": 2 } },
+
+    { "act": { "target": "T1" } },
+    { "analyze": { "target": "T1" } },
+    { "check": { "shot_valid": "T1" }, "label": "the game's AI calls an IRM-S2 at T1 a valid shot" },
+    { "mark": { "label": "valid" } },
+    { "act": { "fire": 0.2 } },   // one AAM3: its fire interval is longer than the hold
+    { "check": { "event": "missile_end", "type": "AAM3", "result": "hit", "since": "valid" }, "within": 20, "label": "and it hits T1" },
+
+    { "act": { "target": "T2" } },
+    { "analyze": { "target": "T2" } },
+    { "check": { "not": { "shot_valid": "T2" } }, "label": "an IRM-S2 at T2 can't catch a fighter running from it" },
+    { "mark": { "label": "invalid" } },
+    { "act": { "fire": 0.2 } },
+    { "check": { "event": "missile_end", "type": "AAM3", "result": "miss", "since": "invalid" }, "within": 40, "label": "and it misses T2" },
+  ],
+}

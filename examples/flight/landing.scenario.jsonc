@@ -1,0 +1,45 @@
+// Flight by the game's AI: fly mode=land hands the player's pilot to the game's own landing state, which picks a
+// runway of the nearest airbase of the player's side, joins its pattern, turns to final, flies the approach and touches down.
+// Where it would hand over to taxi, whose stop disembarks the pilot, the framework parks the aircraft instead (the game's parked
+// state, brakes on, stick centred), and keeps it parked once stopped until a control command releases it. No damage, no eject and no
+// destroyed (a crash that reaches the ground before the game disables the jet writes touchdown too), the flight HUD up, and
+// the hold works again on the ground. The hold first takes the jet 19 km south of Sandrift Airbase and back onto north at
+// 1,200 m, a straight-in approach to its north-facing runway: from the airborne start itself, 7 km out at 3,000 m, the game's
+// landing state once spiralled down and stalled away from the runway. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/flight/landing.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 for Primeva at 3,000 m MSL, heading north, 7 km south of Sandrift Airbase (Primeva)
+  "mods": "clean",
+  "ui": ["compass"],
+  "timeout": 480,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 1200, "hdg_deg": 180, "throttle": 0.8 } },
+    { "wait": { "path": "own.pos.z", "lt": -38000 }, "timeout": 120, "label": "19 km south of Sandrift Airbase" },
+    { "fly": { "mode": "hold", "alt_msl_m": 1200, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "all": [ { "path": "own.hdg_deg", "near": 0, "tol": 3 }, { "path": "own.alt_msl_m", "near": 1200, "tol": 100 } ] }, "timeout": 60, "hold": 3,
+      "label": "inbound north at 1,200 m" },
+
+    { "mark": { "label": "land" } },
+    { "fly": { "mode": "land" } },
+    { "check": { "path": "fly.mode", "eq": "land" }, "within": 1, "label": "the game's landing AI has the jet" },
+    { "check": { "path": "truth.ai.own.state", "eq": "Joining Pattern" }, "within": 2, "label": "the player's pilot joins the pattern in the game's landing state" },
+    { "wait": { "event": "touchdown", "since": "land" }, "timeout": 240, "label": "touchdown" },
+    { "wait": { "all": [ { "path": "fly.mode", "eq": "off" }, { "path": "own.gs_mps", "lt": 0.5 } ] }, "timeout": 60, "label": "stopped, and the hand-off over" },
+    { "check": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.alt_agl_m", "lt": 1 }, { "path": "own.gs_mps", "lt": 1 }, { "visible": "compass" },
+                          { "not": { "event": "damage", "since": "land" } }, { "not": { "event": "eject", "since": "land" } },
+                          { "not": { "event": "destroyed", "since": "land" } } ] },
+      "for": 5, "label": "stopped on the ground, undamaged, no eject, not destroyed, the flight HUD up" },
+    { "check": { "all": [ { "path": "own.inputs.throttle", "eq": 0 }, { "path": "own.inputs.brake", "eq": 1 },
+                          { "path": "own.gs_mps", "lt": 0.5 } ] },
+      "for": 10, "label": "landing stays parked with zero throttle and full brakes" },
+    { "check": { "path": "truth.ai.own.state", "eq": "parked" }, "label": "the pilot stays in the game's parked state" },
+
+    // Hand-back: the hold works again (at idle, so it stays on the ground)
+    { "fly": { "mode": "hold", "alt_msl_m": 1000, "hdg_deg": 0, "throttle": 0 } },
+    { "check": { "all": [ { "path": "fly.mode", "eq": "hold" }, { "path": "own.inputs.throttle", "eq": 0 },
+                          { "path": "own.inputs.brake", "eq": 0 } ] },
+      "within": 1, "label": "the hold releases parking and works again" },
+    { "check": { "path": "truth.ai.own.state", "eq": "player controlled" }, "label": "the pilot is back in its own state" },
+    { "fly": { "mode": "off" } },
+  ],
+}

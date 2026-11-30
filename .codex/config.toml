@@ -1,0 +1,5 @@
+# Codex loads this only in this repo, and only once the project is trusted. The tool is this repo's own copy,
+# installed by tools/Install-Local.ps1; run Codex from the repo root.
+[mcp_servers.no-agentic]
+command = ".cache/tools/no-agentic"
+args = ["mcp"]

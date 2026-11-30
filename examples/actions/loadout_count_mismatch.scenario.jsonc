@@ -1,0 +1,6 @@
+{
+  // Readiness must refuse: two entries do not match the KR-67's hardpoint sets.
+  "mission": "loadout_count_mismatch.mission.json",
+  "mods": "clean",
+  "steps": [{ "check": { "path": "own.alive", "eq": true } }]
+}

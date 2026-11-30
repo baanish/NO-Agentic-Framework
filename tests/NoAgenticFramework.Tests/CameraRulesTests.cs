@@ -1,0 +1,60 @@
+using NoAgenticFramework.Shared;
+using static NoAgenticFramework.Tests.Program;
+
+namespace NoAgenticFramework.Tests;
+
+/// <summary>The pure rule of camera: each mode's arguments, and the numbers an orbit and a pose take.</summary>
+internal static class CameraRulesTests
+{
+    public static readonly (string Name, Action Test)[] All =
+    {
+        ("camera's arguments: orbit, attached, free and cockpit take all of theirs, game none; numbers finite, distance above 0, pitch inside 90 either way, a cockpit look inside the game's head limits; lint names the target", Args),
+        ("a camera target type@faction picks a unit by its type and faction, which lint takes without a mission name", TypeAtFaction),
+    };
+
+    static string? Error(params (string Key, string Value)[] args) => CameraRules.ArgsError(args.ToDictionary(a => a.Key, a => a.Value));
+
+    static readonly (string, string)[] Orbit = { ("mode", "orbit"), ("target", "Wing1"), ("distance_m", "40"), ("hdg_deg", "-30"), ("pitch_deg", "-10") };
+
+    static void Args()
+    {
+        Expect(Error(Orbit) is null && Error(("mode", "free"), ("x", "1"), ("z", "-2"), ("alt_msl_m", "3500"), ("hdg_deg", "400"), ("pitch_deg", "89.9")) is null
+            && Error(("mode", "game")) is null, "a whole orbit, a whole free pose, game alone");
+        ExpectText(Error(("mode", "pan"))!, "mode=pan is not a camera mode: use mode=orbit|attached|free|game|cockpit|map");
+        (string, string)[] attached = [("mode", "attached"), .. Orbit[1..]];
+        Expect(Error(attached) is null, "a whole attached camera");
+        ExpectText(Error(attached[..4])!, "mode=attached takes target, distance_m, hdg_deg, pitch_deg");
+        ExpectText(Error([.. attached[..2], ("distance_m", "-5"), .. attached[3..]])!, "distance_m=-5: the camera's distance from the unit in metres, above 0");
+        ExpectText(Error([.. attached[..4], ("pitch_deg", "-90")])!, "pitch_deg=-90: the camera's degrees above the unit's wing plane, inside -90 to 90");
+        ExpectText(Error(Orbit[..4])!, "mode=orbit takes target, distance_m, hdg_deg, pitch_deg");
+        ExpectText(Error(("mode", "game"), ("target", "own"))!, "mode=game takes no other argument");
+        ExpectText(Error([.. Orbit[..3], ("hdg_deg", "east"), Orbit[4]])!, "hdg_deg=east is not a number");
+        ExpectText(Error([.. Orbit[..3], ("hdg_deg", "Infinity"), Orbit[4]])!, "hdg_deg=Infinity is not a number");
+        ExpectText(Error([.. Orbit[..2], ("distance_m", "0"), .. Orbit[3..]])!, "distance_m=0: the camera's distance from the unit in metres, above 0");
+        ExpectText(Error([.. Orbit[..4], ("pitch_deg", "90")])!, "pitch_deg=90: the camera's degrees above the unit, inside -90 to 90");
+        ExpectText(Error(("mode", "free"), ("x", "1"), ("z", "2"), ("alt_msl_m", "3"), ("hdg_deg", "0"), ("pitch_deg", "-95"))!, "pitch_deg=-95: degrees up, negative looking down, inside -90 to 90");
+        Expect(Error(("mode", "cockpit"), ("hdg_deg", "-165"), ("pitch_deg", "65")) is null, "a cockpit look at the game's head limits");
+        ExpectText(Error(("mode", "cockpit"), ("hdg_deg", "-65"))!, "mode=cockpit takes hdg_deg, pitch_deg");
+        ExpectText(Error(("mode", "cockpit"), ("hdg_deg", "170"), ("pitch_deg", "0"))!, "hdg_deg=170: degrees right of the nose, negative left, inside -165 to 165 as the game turns the pilot's head");
+        ExpectText(Error(("mode", "cockpit"), ("hdg_deg", "0"), ("pitch_deg", "-70"))!, "pitch_deg=-70: degrees up from the nose, negative looking down, inside -65 to 65 as the game turns the pilot's head");
+
+        const string Step = "{ \"camera\": { \"mode\": \"orbit\", \"target\": \"TARGET\", \"distance_m\": 40, \"hdg_deg\": 150, \"pitch_deg\": -10 } }, ";
+        ScenarioFileTests.Parse(Step.Replace("TARGET", "own") + ScenarioFileTests.Check);
+        ExpectContains(ScenarioFileTests.Errors(Step.Replace("TARGET", "Nobody") + ScenarioFileTests.Check)[0], "steps[0].camera.target: no unit in the mission or an earlier spawn is named \"Nobody\"");
+        ExpectText(ScenarioFileTests.Errors("{ \"camera\": { \"mode\": \"game\", \"distance_m\": 40 } }, " + ScenarioFileTests.Check)[0], "steps[0].camera: mode=game takes no other argument");
+    }
+
+    static void TypeAtFaction()
+    {
+        Expect(CameraRules.TypeAtFaction("FleetCarrier1@Primeva") == ("FleetCarrier1", "Primeva"), "type@faction splits at the @");
+        foreach (var name in new[] { "own", "SAM1", "@Primeva", "FleetCarrier1@" })
+        {
+            Expect(CameraRules.TypeAtFaction(name) is null, $"{name} names no type and faction");
+        }
+
+        const string Step = "{ \"camera\": { \"mode\": \"attached\", \"target\": \"TARGET\", \"distance_m\": 40, \"hdg_deg\": 150, \"pitch_deg\": -10 } }, ";
+        ExpectText(ScenarioFileTests.Parse(Step.Replace("TARGET", "FleetCarrier1@Primeva") + ScenarioFileTests.Check).Steps[0].Label,
+            "mode=attached target=FleetCarrier1@Primeva distance_m=40 hdg_deg=150 pitch_deg=-10");
+        ExpectContains(ScenarioFileTests.Errors(Step.Replace("TARGET", "FleetCarrier1@") + ScenarioFileTests.Check)[0], "steps[0].camera.target: no unit in the mission or an earlier spawn is named \"FleetCarrier1@\"");
+    }
+}

@@ -1,0 +1,21 @@
+// Selftest, must PASS (exit 0): every step kind 1b adds, each with a condition that holds. Fly levels off, the agent
+// pauses and resumes, and Fly still holds afterwards.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 90,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "all": [ { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, { "path": "own.roll_deg", "near": 0, "tol": 10 } ] },
+      "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "require": { "any": [ { "path": "own.type", "eq": "Multirole1" }, { "path": "own.type", "eq": "COIN" } ] }, "label": "a fixed-wing the template flies" },
+    { "mark": { "label": "pause" } },
+    { "log": "^mark pause$", "source": "NO Agentic Framework", "timeout": 5, "label": "the framework logged the mark" },
+    { "time": { "scale": 0 } },
+    { "time": { "scale": 1 } },
+    { "check": { "event": "time_scale", "to": 0, "by": "agentic", "since": "pause" }, "label": "the pause was the agent's own" },
+    { "catalog": { "kind": "aircraft" } },
+    { "check": { "all": [ { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, { "not": { "path": "fly.mode", "eq": "off" } } ] },
+      "for": 3, "label": "Fly still holds 3,000 m after the pause" },
+  ],
+}

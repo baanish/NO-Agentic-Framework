@@ -1,0 +1,24 @@
+// The AgenticState() seam and a scenario-local check on the fixture mod. Its public AgenticState() hands the
+// framework the held-input reader's hold time and the arrow's state line, which every sample carries under
+// mods.com.baanish.nuclearoption.agenticfixture; hold_time.cs, beside this file, is compiled at lint and compares that hold
+// time's growth with the sim clock while act hold presses Throttle. No fly hold, which pins the throttle. Clean tier: the
+// framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/agentic_state.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "checks": ["hold_time.cs"],
+  "timeout": 60,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "check": { "path": "mods.com.baanish.nuclearoption.agenticfixture.state", "eq": "hide=None, arrow points up, no missile" }, "within": 2,
+      "label": "the mod's state line reads through AgenticState(), a string" },
+    { "check": { "path": "mods.com.baanish.nuclearoption.agenticfixture.held_s", "eq": 0 }, "label": "nothing held yet" },
+    { "act": { "hold": "Throttle", "dir": "+", "seconds": 3 } },
+    { "check": { "custom": { "name": "TracksSimTime", "args": { "min_s": 1.5, "tol_s": 0.1 } } }, "within": 3,
+      "label": "the mod's hold time grows with the sim clock over 1.5 s (hold_time.cs)" },
+    { "check": { "path": "mods.com.baanish.nuclearoption.agenticfixture.held_s", "gt": 2.5 }, "within": 2, "label": "and passes 2.5 s, a number" },
+    { "check": { "path": "mods.com.baanish.nuclearoption.agenticfixture.held_s", "eq": 0 }, "within": 2, "label": "back to 0 once the hold ends" },
+  ],
+}

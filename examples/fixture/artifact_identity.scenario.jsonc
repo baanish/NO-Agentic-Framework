@@ -1,0 +1,15 @@
+// After building, run this scenario or launch it and stop the session.
+// Compare run.json artifacts.own against the runner DLL, packaged framework DLL,
+// fixture build DLL and installed stack using Get-FileHash -Algorithm SHA256.
+// The story header and digest must retain full test-artifact hashes after profile cleanup.
+// The mirrored stack appears there only as a count and a pointer to run.json.
+{
+  "mission": "airborne",
+  "mods": "mirror",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "timeout": 60,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "check": { "path": "own.alive", "eq": true }, "for": 3, "label": "the fixture mission runs for three seconds" }
+  ]
+}

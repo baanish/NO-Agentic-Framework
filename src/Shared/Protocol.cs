@@ -1,0 +1,1339 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace NoAgenticFramework.Shared;
+
+// Every name the plugin writes and the runner reads lives here once, so the two sides can't drift.
+// Unity-free and serializer-free: the plugin (netstandard2.1) compiles this file as well as the runner.
+
+public static class Protocol
+{
+    public const string PluginGuid = "com.baanish.nuclearoption.agenticframework";
+    public const string PluginName = "NO Agentic Framework";
+    public const string PluginVersion = "0.1.0";
+
+    /// <summary>The root namespace of the plugin and this file alike, which the log check looks for in stack frames.</summary>
+    public const string PluginNamespace = nameof(NoAgenticFramework);
+
+    /// <summary>The plugin is inert unless the game was launched with this flag followed by the run folder.</summary>
+    public const string LaunchFlag = "-agentic";
+
+    /// <summary>
+    /// Every run and launch session adds this flag: the plugin switches off the player's input maps and the pause key for the
+    /// whole run and records any key or mouse press (decision 7). Only <c>launch --input</c> leaves it out, so a person can
+    /// take over, and <c>launch --computer-use</c>, which adds <see cref="ComputerUseFlag"/> instead.
+    /// </summary>
+    public const string LockInputFlag = "-agenticLockInput";
+
+    /// <summary>
+    /// A computer-use session's flag: input stays on for Codex, and every key or mouse press is still recorded as human_input,
+    /// the agent's own in that session (decision 15).
+    /// </summary>
+    public const string ComputerUseFlag = "-agenticComputerUse";
+
+    /// <summary>Explicitly allows multiplayer outside a private loopback group; absent by default.</summary>
+    public const string SteamMpFlag = "-agenticSteamMp";
+
+    /// <summary><c>run --join</c>'s target (<see cref="JoinRules"/>): the game stays at its menu, then joins; it comes with <see cref="SteamMpFlag"/>.</summary>
+    public const string JoinFlag = "-agenticJoin";
+
+    /// <summary>A group peer that joins at an airbase as a player does from the map: <c>-agenticSpawnAt "faction|airbase|aircraft"</c>.</summary>
+    public const string SpawnAtFlag = "-agenticSpawnAt";
+
+    /// <summary>The fourth part of <see cref="SpawnAtFlag"/>'s value for a peer that flies one sortie as soon as it is in.</summary>
+    public const string SpawnAtSortie = "sortie";
+
+    /// <summary>
+    /// A scripted run whose steps read a truth path adds this flag: the plugin then writes a truth record beside every sample
+    /// (decision 5). Without it the trace holds the player tier alone.
+    /// </summary>
+    public const string TruthFlag = "-agenticTruth";
+
+    /// <summary>Prefix of every command registered on the game's ServerRemoteCommands.</summary>
+    public const string CommandPrefix = "agentic.";
+
+    /// <summary>
+    /// A scenario's <c>"sample_hz"</c> differing from <see cref="TraceHz"/> adds this flag with the rate: the plugin samples that often, at
+    /// most once a frame and never faster than the game's physics step, and the trace header's <c>hz</c> says the rate it took.
+    /// </summary>
+    public const string SampleHzFlag = "-agenticSampleHz";
+
+    public const string TraceFileName = "trace.jsonl";
+    public const int TraceHz = 10;
+
+    /// <summary>The highest <c>"sample_hz"</c> lint takes; the plugin then caps it at the physics rate (1 / Time.fixedDeltaTime).</summary>
+    public const int MaxSampleHz = 100;
+
+    /// <summary>Engines in one sample's <c>own.engines</c>, keyed by their index from 0.</summary>
+    public const int MaxEngines = 16;
+
+    /// <summary>A hold or for window fails closed when two samples are further apart than this many sample periods.</summary>
+    public const int MaxGapPeriods = 3;
+
+    /// <summary>
+    /// The plugin quits the game after this many real seconds with no command: an abandoned session ends itself. The runner
+    /// sends ping keepalives during step windows, so an active run can outlast this watchdog.
+    /// </summary>
+    public const float IdleQuitS = 600f;
+
+    /// <summary>Real seconds between the runner's ping keepalives to each framework peer during a step window.</summary>
+    public const double KeepAliveS = 240;
+
+    /// <summary>The maximum scenario timeout in real seconds: five hours, with a lower cap for groups with a bare peer.</summary>
+    public const double MaxRunS = 5 * 60 * 60;
+
+    /// <summary>
+    /// Contacts in one sample, nearest first. A dozen is the common case; the cap keeps a big mission's sample, and the
+    /// <c>state</c> reply built from it, far inside the command server's 131,027-byte response cap.
+    /// </summary>
+    public const int MaxContacts = 32;
+
+    /// <summary>
+    /// A missile ends as a hit within this many metres of its target: inside it the game detonates relative to the target
+    /// (Missile.cs:1459).
+    /// </summary>
+    public const float HitRangeM = 200f;
+
+    /// <summary>Screenshots go into this folder of the run folder, as <c>&lt;name&gt;.png</c> beside a <c>&lt;name&gt;.json</c> sidecar.</summary>
+    public const string ShotsFolder = "shots";
+
+    /// <summary>Videos go into this folder of the run folder: <c>&lt;name&gt;.mp4</c>, encoded from the raw <c>&lt;name&gt;.rgb</c> the plugin writes, which the runner deletes once the MP4 checks out.</summary>
+    public const string VideosFolder = "videos";
+}
+
+public static class CommandNames
+{
+    public const string Handoff = "handoff";
+    /// <summary>The runner's no-op keepalive: only the command wrapper's idle refresh and trace record.</summary>
+    public const string Ping = "ping";
+
+    public const string Ready = "ready";
+    public const string Quit = "quit";
+
+    /// <summary>
+    /// <c>fly mode=</c>: <c>hold</c> flies the player's fixed-wing at an altitude, heading and throttle through AutoAim inside the
+    /// player's own state; <c>ai</c>, <c>takeoff</c>, <c>land</c> and <c>taxi</c> hand its pilot to the game's own combat, takeoff, landing and taxi AI states behind the hand-off guards (decision 1,
+    /// depth 3), <c>ai</c> with an optional <c>target</c> it holds; <c>off</c> lets go. <see cref="FlightRules.ArgsError"/> says
+    /// which arguments each mode takes.
+    /// </summary>
+    public const string Fly = "fly";
+
+    public const string Mark = "mark";
+
+    /// <summary><c>time scale=</c>: a number from 0 to 4; 0 pauses and 1 is normal speed (decision 10).</summary>
+    public const string Time = "time";
+
+    /// <summary>
+    /// <c>catalog kind=</c>: every spawn kind, so a spawn refusal's "catalog kind=..." always works, plus the weapon loadouts;
+    /// <c>kind=hardpoints type=&lt;aircraft jsonKey&gt;</c> lists that aircraft's hardpoint sets with the mounts each offers.
+    /// </summary>
+    public const string Catalog = "catalog";
+
+    /// <summary>
+    /// <c>state [tier=player|truth]</c>: the latest sample, contacts and threats included, as one JSON object, and with
+    /// <c>tier=truth</c> the truth block beside it, read now. A call, not a step: steps read the trace.
+    /// </summary>
+    public const string State = "state";
+
+    /// <summary>
+    /// <c>spawn</c>, placed <c>back_m</c> and <c>left_m</c> from the player in its level heading frame and facing that heading.
+    /// <c>kind=missile</c>: a missile of <c>type</c> (a jsonKey from <c>catalog kind=missile</c>) for <c>faction</c>,
+    /// <c>down_m</c> below, flying at <c>speed_mps</c> toward <c>target</c> (<c>own</c>, the default, or a UniqueName); its
+    /// <c>name</c> keys <c>threats.missiles</c> and the missile events. <c>kind=aircraft|vehicle|ship</c>: a mission unit of
+    /// <c>type</c> for <c>faction</c> (an aircraft needs one; a vehicle or ship without one is inert, with no HQ), its <c>name</c>
+    /// its UniqueName, so it keys <c>contacts</c> and <c>act target=</c>; an aircraft flies <c>down_m</c> below the player at
+    /// <c>speed_mps</c>, a vehicle sits on the ground and a ship on the sea, both holding position.
+    /// </summary>
+    public const string Spawn = "spawn";
+
+    /// <summary>
+    /// <c>config guid= section= key= [value=] [dry_run=true]</c>: without a value, reads a mod's entry; with one, sets it through
+    /// ConfigEntryBase.BoxedValue, which raises SettingChanged; with dry_run too, converts the value as a set would and answers
+    /// it as BepInEx writes it, setting nothing.
+    /// </summary>
+    public const string Config = "config";
+
+    /// <summary>
+    /// <c>watch ui=&lt;name&gt;[,&lt;name&gt;]</c>: adds GameObject names to the UI readback, so a name can't hold a comma, nor a
+    /// dot (it is a path segment); a name no scene Graphic carries is refused with the closest ones that do.
+    /// </summary>
+    public const string Watch = "watch";
+
+    /// <summary>
+    /// <c>screenshot name=</c>, a file name under <see cref="Protocol.ShotsFolder"/>, so letters, digits, _ and - only: answers
+    /// accepted; the capture runs at the end of the frame and a <c>screenshot</c> event reports it.
+    /// </summary>
+    public const string Screenshot = "screenshot";
+
+    /// <summary>
+    /// <c>ui [filter=]</c>: the UI graphics under active canvases whose name holds the filter, any case, each with its path and
+    /// whether it can be seen: how to find a name to watch. A call, not a step.
+    /// </summary>
+    public const string Ui = "ui";
+
+    /// <summary>
+    /// <c>act</c>, one discrete action through the calls the game's own PlayerControls makes (decision 7), exactly one of:
+    /// <c>station=&lt;i&gt;</c> selects a weapon station, <c>target=&lt;UniqueName&gt;</c> makes a unit with a HUD marker the only
+    /// target, <c>gear=up|down</c>, <c>eject=true</c>, and <c>fire</c>, <c>flares</c>, <c>chaff</c> or <c>jammer</c> (the radar
+    /// ECM countermeasure, against ARH and SARH seekers) holding that button for so many sim seconds (at most
+    /// <see cref="CommandArgs.MaxHoldS"/>). Or <c>hold=&lt;action&gt; dir=+|- seconds=&lt;s&gt;</c>, a held input through Rewired
+    /// for checks whose subject is the input path (<see cref="ActRules"/>).
+    /// </summary>
+    public const string Act = "act";
+
+    /// <summary>Answers accepted and reloads the mission through MissionManager.RestartMission; a <c>mission_ready</c> event reports it running.</summary>
+    public const string Restart = "restart";
+
+    /// <summary>
+    /// <c>ai</c> scripts a game AI aircraft (decision 1), exactly one of: <c>pin=&lt;UniqueName&gt; target=&lt;UniqueName|own&gt;</c>
+    /// holds a game AI fighter's target (its combat AI weighs only that one, through a prefix on
+    /// AIPilotCombatModes.AssessHQTargets); <c>path=&lt;UniqueName&gt; points=x,z,alt_m;...</c> flies it through those global
+    /// points in order, then round the last (<see cref="AiRules.ParsePoints"/>); <c>release=&lt;UniqueName&gt;</c> lets go of
+    /// both, a path's aircraft going back to a fresh combat AI.
+    /// </summary>
+    public const string Ai = "ai";
+
+    /// <summary><c>analyze target=&lt;UniqueName&gt;</c>: the game's CombatAI judgement of a shot from the player's selected station at that unit.</summary>
+    public const string Analyze = "analyze";
+
+    /// <summary>What CombatAI.ChooseHQTarget would pick for the player: a target and a station. A call, not a step.</summary>
+    public const string Suggest = "suggest";
+
+    /// <summary><c>perf [label=]</c>: with a label, a <c>frames</c> event under it summing up the frames since the previous perf; then counts afresh.</summary>
+    public const string Perf = "perf";
+
+    /// <summary><c>camera mode=orbit|attached|free|game|cockpit|map</c>, framing screenshots through the game's own camera states or its full map (<see cref="CameraRules"/>).</summary>
+    public const string Camera = "camera";
+
+    /// <summary>
+    /// <c>video name= seconds= fps= resolution= [crf=]</c> (<see cref="VideoRules"/>): answers accepted and records that many frames of
+    /// the game's main camera at that size, with game time locked to the frame rate, into a raw file under
+    /// <see cref="Protocol.VideosFolder"/>; a <c>video</c> event reports it done, and the runner encodes the MP4. The steps after
+    /// it run meanwhile, so a camera step during the recording is what it records.
+    /// </summary>
+    public const string Video = "video";
+
+    /// <summary>
+    /// <c>hangar</c>, one action in the game's aircraft selection menu through the calls its own buttons make
+    /// (<see cref="HangarRules"/>), for a player with no aircraft: <c>open=&lt;airbase&gt;</c>, <c>select=&lt;aircraft jsonKey&gt;</c>,
+    /// <c>buy=true</c>, <c>livery=&lt;name&gt;</c>, <c>weapon=&lt;mount jsonKey|none&gt; station=&lt;i&gt;</c>, <c>fuel=&lt;0..1&gt;</c>,
+    /// <c>fly=true</c> or <c>close=true</c>. The sample's <c>hangar</c> group reads what the menu shows.
+    /// </summary>
+    public const string Hangar = "hangar";
+
+    /// <summary>The commands a scenario step may send and the arguments each takes; the plugin refuses any other argument.</summary>
+    public static readonly IReadOnlyDictionary<string, string[]> StepArgs = new Dictionary<string, string[]>
+    {
+        [Fly] = new[] { CommandArgs.Mode, CommandArgs.AltMslM, CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle, CommandArgs.Target },
+        [Mark] = new[] { CommandArgs.Label },
+        [Time] = new[] { CommandArgs.Scale },
+        [Catalog] = new[] { CommandArgs.Kind, CommandArgs.Type },
+        [Spawn] = new[]
+        {
+            CommandArgs.Kind, CommandArgs.Type, CommandArgs.Faction, CommandArgs.Target, CommandArgs.BackM, CommandArgs.LeftM, CommandArgs.DownM,
+            CommandArgs.SpeedMps, CommandArgs.Name, CommandArgs.HoldFire, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.Livery,
+        },
+        [Config] = new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key, CommandArgs.Value },
+        [Watch] = new[] { CommandArgs.Ui },
+        [Screenshot] = new[] { CommandArgs.Name },
+        [Act] = new[]
+        {
+            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject,
+            CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Seconds, CommandArgs.Damage, CommandArgs.Amount,
+        },
+        [Restart] = new string[0],
+        [Ai] = new[] { CommandArgs.Pin, CommandArgs.Target, CommandArgs.Path, CommandArgs.Points, CommandArgs.Release,
+            CommandArgs.Unit, CommandArgs.HoldFire, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Fire, CommandArgs.Station,
+            CommandArgs.Damage, CommandArgs.Amount },
+        [Analyze] = new[] { CommandArgs.Target },
+        [Perf] = new[] { CommandArgs.Label },
+        [Camera] = new[] { CommandArgs.Mode, CommandArgs.Target, CommandArgs.DistanceM, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.X, CommandArgs.Z, CommandArgs.AltMslM },
+        [Video] = new[] { CommandArgs.Name, CommandArgs.Seconds, CommandArgs.Fps, CommandArgs.Resolution, CommandArgs.Crf },
+        [Hangar] = HangarRules.Args,
+    };
+
+    /// <summary>
+    /// The arguments the plugin takes from a call or the runner: every step command's, config's <c>dry_run</c>, which the
+    /// ready gate sends and a step never needs, <c>ui</c>, which only finds names to watch, <c>state</c>'s tier, and
+    /// <c>suggest</c>, which takes none.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string[]> CallArgs = new Dictionary<string, string[]>(StepArgs)
+    {
+        [Config] = StepArgs[Config].Append(CommandArgs.DryRun).ToArray(),
+        [Ui] = new[] { CommandArgs.Filter },
+        [State] = new[] { CommandArgs.Tier },
+        [Suggest] = new string[0],
+        [Handoff] = new[] { CommandArgs.Mute },
+    };
+}
+
+/// <summary>
+/// Every command argument name once, and the fixed values some take: a name means the same in every command that takes it
+/// (<c>target</c> is a UniqueName; act also takes an ordered list or all of a kind; only spawn, ai pin and camera also take <see cref="Own"/> for the player). <see cref="CommandNames.StepArgs"/>
+/// says which command takes which, and each command's summary what they do.
+/// </summary>
+public static class CommandArgs
+{
+    public const string Damage = "damage";
+    public const string Amount = "amount";
+    public const string Unit = "unit";
+    public const string Target = "target";
+    public const string Name = "name";
+    public const string Kind = "kind";
+    public const string Type = "type";
+    public const string Faction = "faction";
+    public const string BackM = "back_m";
+    public const string LeftM = "left_m";
+    public const string DownM = "down_m";
+    public const string SpeedMps = "speed_mps";
+    public const string Station = "station";
+    public const string Fire = "fire";
+    public const string Gear = "gear";
+    public const string Flares = "flares";
+    public const string Chaff = "chaff";
+    public const string Jammer = "jammer";
+    public const string Eject = "eject";
+
+    /// <summary>hangar's own (<see cref="HangarRules"/>): an airbase to open the aircraft menu at, an aircraft to select, and the menu's buttons and controls.</summary>
+    public const string Open = "open", Select = "select", Buy = "buy", Weapon = "weapon", Fuel = "fuel", FlyNow = "fly", Close = "close";
+
+    /// <summary>An action of <see cref="ActRules.HeldActions"/>, held with <see cref="Dir"/> and <see cref="Seconds"/>.</summary>
+    public const string Hold = "hold";
+    public const string Dir = "dir";
+    public const string Seconds = "seconds";
+
+    /// <summary>A video's frames per second of game time, its frame size as <c>&lt;width&gt;x&lt;height&gt;</c>, and the encode's optional x264 CRF.</summary>
+    public const string Fps = "fps", Resolution = "resolution", Crf = "crf";
+    public const string Mode = "mode";
+    public const string AltMslM = "alt_msl_m";
+    public const string HdgDeg = "hdg_deg";
+    public const string Throttle = "throttle";
+
+    /// <summary><c>x,z,alt_m;...</c>, global metres, flown in order, each reached within <see cref="AiRules.PointReachedM"/> metres measured level, then round the last.</summary>
+    public const string Points = "points";
+    public const string Pin = "pin";
+    public const string Path = "path";
+    public const string Release = "release";
+    public const string HoldFire = "hold_fire";
+    /// <summary>A spawned aircraft's livery, by the name the aircraft menu shows; a built-in livery of that aircraft.</summary>
+    public const string Livery = "livery";
+    public const string Guid = "guid";
+    public const string Section = "section";
+    public const string Key = "key";
+    public const string Value = "value";
+    /// <summary>On handoff: keep the game's sound off for the person.</summary>
+    public const string Mute = "mute";
+    public const string DryRun = "dry_run";
+    public const string Filter = "filter";
+    public const string Ui = "ui";
+    public const string Label = "label";
+    public const string Scale = "scale";
+    public const string TimeScaleRange = "a number from 0 to 4 (0 pauses, 1 is normal)";
+
+    /// <summary>A run's speed (<c>--speed</c>, a scenario's <c>"speed"</c>): the time scale range without its pause.</summary>
+    public const string SpeedRange = "a number above 0 up to 4 (1 is normal speed)";
+    public const string Tier = "tier";
+
+    /// <summary>The player, as a <see cref="Target"/>.</summary>
+    public const string Own = "own";
+    /// <summary>No target, as a missile spawn's <see cref="Target"/>: the missile flies the player's heading with nothing to guide on.</summary>
+    public const string NoTarget = "none";
+    public const string Up = "up";
+    public const string Down = "down";
+    public const string Plus = "+";
+    public const string Minus = "-";
+    public const float MaxHoldS = 30f;
+    public const string TierPlayer = "player";
+    public const string TierTruth = "truth";
+    public const string KindMissile = "missile";
+    public const string KindAircraft = "aircraft";
+    public const string KindVehicle = "vehicle";
+    public const string KindShip = "ship";
+    public const string KindLoadout = "loadout";
+    public const string KindHardpoints = "hardpoints";
+    public const string ModeHold = "hold";
+    public const string ModeAi = "ai";
+    public const string ModeTakeoff = "takeoff";
+    public const string ModeLand = "land";
+    public const string ModeTaxi = "taxi";
+    public const string ModeOff = "off";
+
+    public static readonly string[] SpawnKinds = { KindMissile, KindAircraft, KindVehicle, KindShip };
+    public static readonly string[] ActTargetKinds = { "missiles", "aircraft", "vehicles", "ships", "all" };
+
+    /// <summary>Parse an act target as exact UniqueNames in order, or all of a HUD-marked kind; null means valid.</summary>
+    public static string? ParseActTargets(string value, out string[] names, out string? kind)
+    {
+        kind = value.StartsWith("all:", StringComparison.Ordinal) ? value.Substring(4) : null;
+        names = kind is null ? value.Split(',') : Array.Empty<string>();
+        return kind is not null ? ActTargetKinds.Contains(kind) ? null : $"target={value}: use all:<kind> (valid: {string.Join(", ", ActTargetKinds)})"
+            : names.Any(string.IsNullOrWhiteSpace) ? $"target={value}: needs a UniqueName or a comma-separated list of UniqueNames"
+            : names.Distinct(StringComparer.Ordinal).Count() != names.Length ? $"target={value}: each UniqueName must appear once"
+            : null;
+    }
+
+    /// <summary>The catalog kinds that answer a list of jsonKeys, which the ready gate searches for a content addon's keys.</summary>
+    public static readonly string[] KeyCatalogKinds = SpawnKinds.Append(KindLoadout).ToArray();
+    public static readonly string[] CatalogKinds = KeyCatalogKinds.Append(KindHardpoints).ToArray();
+    public static readonly string[] FlyModes = { ModeHold, ModeAi, ModeTakeoff, ModeLand, ModeTaxi, ModeOff };
+
+    public static bool TryTimeScale(string? text, out float scale)
+    {
+        scale = 0;
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || !(value >= 0 && value <= 4))
+        {
+            return false;
+        }
+
+        scale = (float)value;
+        return true;
+    }
+
+    /// <summary>Why a catalog's arguments are wrong, or null: a known kind, and a <see cref="Type"/> with hardpoints and nowhere else.</summary>
+    public static string? CatalogArgsError(string? kind, bool hasType) =>
+        !CatalogKinds.Contains(kind) ? $"kind={kind} is not a catalog (valid: {string.Join(", ", CatalogKinds)})"
+        : kind == KindHardpoints && !hasType ? $"kind={KindHardpoints} needs {Type}=<aircraft jsonKey> (catalog kind={KindAircraft} lists them)"
+        : kind != KindHardpoints && hasType ? $"{Type}= goes with kind={KindHardpoints} only"
+        : null;
+
+    // camera's own (CameraRules): an orbit's distance, a pose's pitch, a free pose's global x and z, and the modes.
+    public const string DistanceM = "distance_m", PitchDeg = "pitch_deg", X = "x", Z = "z", ModeOrbit = "orbit", ModeFree = "free", ModeGame = "game", ModeMap = "map";
+
+    /// <summary>A camera held at a fixed pose in its unit's own frame (nose, wing plane and roll), set every frame after the game's camera.</summary>
+    public const string ModeAttached = "attached";
+
+    /// <summary>The cockpit view with the pilot's head turned, held every frame through the game's own cockpit look.</summary>
+    public const string ModeCockpit = "cockpit";
+}
+
+/// <summary>Fields of a command's JSON reply.</summary>
+public static class ReplyFields
+{
+    public const string Ok = "ok";
+    public const string Refused = "refused";
+    public const string Ready = "ready";
+    public const string Gate = "gate";
+    public const string GameState = "game_state";
+    public const string Mission = "mission";
+
+    /// <summary>The ready reply's group of the mission loaded (its MissionKey.Group.Name), <see cref="BuiltInGroup"/> for one of the game's own.</summary>
+    public const string MissionGroup = "mission_group";
+
+    /// <summary>MissionGroup.BuiltIn's name (MissionGroup.cs:28), which <c>-mission</c> falls back to after the player's own missions and the tutorials.</summary>
+    public const string BuiltInGroup = "Missions";
+
+    /// <summary>The ready reply's mission clock, as <see cref="SampleFields.MissionTimeS"/>; null before a mission loads.</summary>
+    public const string MissionTimeS = "mission_time_s";
+    public const string Aircraft = "aircraft";
+    public const string AircraftKeys = "aircraft_keys";
+    public const string Plugins = "plugins";
+    public const string Discovered = "discovered";
+    public const string DependencyErrors = "dependency_errors";
+    public const string Disabled = "disabled";
+    public const string Reason = "reason";
+    public const string Kind = "kind";
+    public const string Keys = "keys";
+
+    // A catalog kind=hardpoints reply: each hardpoint set in the order a mission's savedLoadout lists them, with its index, name,
+    // the game's default mount and each mount it offers: its key, name, the weapon's name, how many it holds and the missile
+    // type own_launch carries for it (absent for a gun, a pod or cargo).
+    public const string Sets = "sets";
+    public const string Index = "index";
+    public const string Default = "default";
+    public const string Mounts = "mounts";
+    public const string Key = "key";
+    public const string Count = "count";
+    public const string Launches = "launches";
+
+    /// <summary>The events whose game subscriptions are bound to the current player aircraft.</summary>
+    public const string Bound = "bound";
+
+    // A spawn's reply: the missile's or unit's id and its range from the player as placed.
+    public const string Id = "id";
+    public const string RangeM = "range_m";
+
+    // A config reply: the entry's value as BepInEx writes it, and its type.
+    public const string Value = "value";
+    public const string Type = "type";
+
+    /// <summary>A watch reply: every name the readback watches now, with how many scene Graphics carry it, inactive ones included.</summary>
+    public const string Ui = "ui";
+
+    /// <summary>A ui reply: the graphics listed, each with its <see cref="Name"/>, <see cref="Path"/> and <see cref="SampleFields.Visible"/>.</summary>
+    public const string Graphics = "graphics";
+
+    /// <summary>A ui reply: how many more graphics matched than it lists.</summary>
+    public const string More = "more";
+
+    // A screenshot reply: it will run at the end of this frame, into this file under the run folder.
+    public const string Accepted = "accepted";
+    public const string File = "file";
+
+    // Per loaded plugin, per discovered plugin, and per disabled command.
+    public const string Guid = "guid";
+    public const string Name = "name";
+    public const string Version = "version";
+    public const string Path = "path";
+    public const string FramePrefixes = "frame_prefixes";
+    public const string Plugin = "plugin";
+    public const string Command = "command";
+    public const string Member = "member";
+
+    // An analyze or suggest reply: the station (its index, as act station takes it) and its weapon, the target, and CombatAI's
+    // numbers. An analyze also gives the range to the target's known position against the weapon's, the angle off the nose
+    // against its arc, the player's speed against its minimum, and the verdict on the shot (AiRules.Shot) with why.
+    public const string Station = "station";
+    public const string Weapon = "weapon";
+    public const string Target = "target";
+    public const string Opportunity = "opportunity";
+    public const string Threat = "threat";
+    public const string Intercept = "intercept";
+    public const string MinRangeM = "min_range_m";
+    public const string MaxRangeM = "max_range_m";
+    public const string AngleDeg = "angle_deg";
+    public const string MaxAngleDeg = "max_angle_deg";
+    public const string SpeedMps = "speed_mps";
+    public const string MinSpeedMps = "min_speed_mps";
+    public const string Valid = "valid";
+    public const string Why = "why";
+    public const string OutOfAmmo = "out_of_ammo";
+
+    /// <summary>An ai release reply: what was let go, pin and path.</summary>
+    public const string Released = "released";
+
+    /// <summary>A state tier=truth reply: the truth block (<see cref="TruthFields"/>).</summary>
+    public const string Truth = "truth";
+
+    /// <summary>A group peer's ready reply: its process, so a command port another peer holds can't pass for its own.</summary>
+    public const string Pid = "pid";
+}
+
+/// <summary>The three gate states of decision 11.</summary>
+public static class GateStates
+{
+    public const string Active = "active";
+    public const string NotReady = "not_ready";
+    public const string Violation = "violation";
+
+    /// <summary>A non-group session stays offline unless steamMp explicitly allows multiplayer; menus and loading still wait.</summary>
+    public static (string State, string Why) SessionGate(string gameState, bool missionRunning, bool listening = false, bool restarting = false, bool steamMp = false)
+    {
+        if (!steamMp && gameState is "Multiplayer" or "ServerWaiting")
+        {
+            return (Violation, "game state " + gameState);
+        }
+
+        if (restarting)
+        {
+            return (NotReady, "restarting the mission");
+        }
+
+        if (gameState != "SinglePlayer" && !(steamMp && gameState is "Multiplayer" or "ServerWaiting"))
+        {
+            return (NotReady, "game state " + gameState);
+        }
+
+        if (!steamMp && listening)
+        {
+            return (Violation, "the host is listening on a network socket");
+        }
+
+        return missionRunning ? (Active, "") : (NotReady, "mission loading");
+    }
+}
+
+/// <summary>Every trace line is one JSON object; these are the keys every record carries, plus each kind's own.</summary>
+public static class RecordFields
+{
+    public const string Kind = "k";
+    public const string SimTime = "t";
+    public const string WallTime = "rt";
+    public const string Frame = "f";
+
+    public const string Hz = "hz";
+    public const string Version = "version";
+
+    public const string Name = "name";
+    public const string Args = "args";
+    public const string Reply = "reply";
+
+    public const string Level = "level";
+    public const string Source = "source";
+    public const string Text = "text";
+
+    public const string From = "from";
+    public const string To = "to";
+    public const string By = "by";
+    public const string Label = "label";
+}
+
+public static class RecordKinds
+{
+    public const string Header = "h";
+    public const string Sample = "s";
+    public const string Event = "e";
+    public const string Command = "c";
+    public const string Log = "l";
+
+    /// <summary>The truth tier's record, written beside each sample only when a scenario reads truth paths (<see cref="TruthFields"/>).</summary>
+    public const string Truth = "truth";
+}
+
+public static class EventNames
+{
+    public const string Handoff = "handoff";
+    /// <summary>Time.timeScale changed; "by" says who wrote it.</summary>
+    public const string TimeScale = "time_scale";
+    public const string ByGame = "game";
+    public const string ByAgentic = "agentic";
+
+    /// <summary>The owner, through the F8 panel or the F7 takeover: <see cref="OwnerView"/>, <see cref="OwnerTakeover"/>, <see cref="OwnerReturn"/> and the commands the panel sends.</summary>
+    public const string ByHuman = "human";
+
+    /// <summary>
+    /// The owner picked a view on the F8 panel (<c>view</c>): the camera alone moved, through the camera command. Told in the
+    /// story, never judged; the scenario's own camera and screenshot steps still set the view they need.
+    /// </summary>
+    public const string OwnerView = "owner_view";
+
+    /// <summary>
+    /// The owner took the run over (<c>button</c>, with the mission's clock in <c>mission_time_s</c>): <see cref="TakeoverKey"/>
+    /// in the game window, which hands them the game's sound and their own input, or a flight, combat or spawn button on the
+    /// F8 panel. The runner sends no step from then on, keeps tracing until the game ends, the owner hands back or the
+    /// scenario's time runs out, and ends the run INCONCLUSIVE <c>owner:</c> (<see cref="Verdict.OwnerTookOver"/>).
+    /// </summary>
+    public const string OwnerTakeover = "owner_takeover";
+
+    /// <summary>The owner pressed <see cref="TakeoverKey"/> again (<c>mission_time_s</c>): input locked and sound muted as before, and the commands it refused answer again.</summary>
+    public const string OwnerReturn = "owner_return";
+
+    /// <summary>The key that toggles the owner's takeover in the game window.</summary>
+    public const string TakeoverKey = "F7";
+
+    /// <summary>A <c>mark</c> command's label, for slicing the trace and for <c>"since"</c>.</summary>
+    public const string Mark = "mark";
+
+    /// <summary>A missile aimed at the player became known (MissileWarning.onMissileWarning, within 5 km with line of sight).</summary>
+    public const string WarningOn = "warning_on";
+
+    /// <summary>A known missile stopped being one: it ended, or turned to another target.</summary>
+    public const string WarningOff = "warning_off";
+
+    /// <summary>The player's aircraft launched a missile (Unit.onRegisterMissile on that aircraft, Missile.cs:798).</summary>
+    public const string OwnLaunch = "own_launch";
+
+    /// <summary>A missile the run spawned, the player launched, or the game warned about ended, with the result and why.</summary>
+    public const string MissileEnd = "missile_end";
+
+    /// <summary>The player's aircraft took damage: the parts hit or come off and the landing gear broken in one frame, summed.</summary>
+    public const string Damage = "damage";
+
+    /// <summary>The player's aircraft was disabled other than by landing and returning it.</summary>
+    public const string Destroyed = "destroyed";
+
+    public const string Eject = "eject";
+
+    /// <summary>
+    /// The game returned the player's aircraft to its side's inventory, its end of a sortie: an eject while stopped at an
+    /// airbase of the player's side (Aircraft.cs:257-262, ReturnToInventory), after the <see cref="Eject"/> it writes.
+    /// </summary>
+    public const string Returned = "returned";
+
+    /// <summary>
+    /// The live (not disabled) player aircraft went from airborne to the ground (Aircraft.OnTouchdown, checked at 10 Hz). A
+    /// crash that reaches the ground before the game disables the aircraft writes touchdown first, then <see cref="Destroyed"/>;
+    /// the wreck's own landing is dropped. So touchdown alone never proves a landing.
+    /// </summary>
+    public const string Touchdown = "touchdown";
+
+    public const string Gear = "gear";
+
+    /// <summary>The <c>config</c> command set an entry through BoxedValue; <c>value</c> is the entry's value as BepInEx writes it.</summary>
+    public const string ConfigSet = "config_set";
+
+    /// <summary>A <c>screenshot</c> command's capture is on disk: <c>file</c> under the run folder, with its sidecar beside it.</summary>
+    public const string Screenshot = "screenshot";
+
+    /// <summary>
+    /// The mission runs with the player's aircraft bound: once per mission load, at the start and after each <c>restart</c>.
+    /// <c>bound</c> lists the subscribed events bound on the new aircraft, space-separated.
+    /// </summary>
+    public const string MissionReady = "mission_ready";
+
+    /// <summary>
+    /// A key or mouse button went down while input was locked: the owner touched the game window, which the lock keeps off the
+    /// aircraft. Told in the story, never judged. In a computer-use session (<see cref="Protocol.ComputerUseFlag"/>) it is the
+    /// agent's own click or key.
+    /// </summary>
+    public const string HumanInput = "human_input";
+    public const string FocusChanged = "focus_changed";
+
+    /// <summary>The input lock switched off more of the player's Rewired maps; <c>maps</c> counts every one it holds off.</summary>
+    public const string InputLocked = "input_locked";
+
+    /// <summary>The run gave back the <c>maps</c> it switched off, as the game quits.</summary>
+    public const string InputReleased = "input_released";
+
+    /// <summary>
+    /// Truth tier: a unit the game's AI fights with (an aircraft, vehicle or ship of a faction, never the player's) launched a
+    /// missile, with the range to its target at launch. Written only while the run records truth, which a condition on this
+    /// event asks for as a truth path does.
+    /// </summary>
+    public const string AiLaunch = "ai_launch";
+
+    /// <summary>
+    /// A labelled <c>perf</c>'s frames since the previous one: how many, their unscaled mean and 95th percentile in ms, the
+    /// trace's own work per frame inside that mean, and the game's vsync count and frame cap (-1, none).
+    /// </summary>
+    public const string Frames = "frames";
+
+    /// <summary>
+    /// A part of the player's aircraft was torn off at its joint (UnitPart.onPartDetached, UnitPart.cs:380-391), named by its
+    /// GameObject; the parts that hang from it go with it unnamed. Written after destroyed too, so a break-up reads in order.
+    /// </summary>
+    public const string PartDetached = "part_detached";
+
+    /// <summary>
+    /// A <c>video</c> step's recording ended: its raw <c>file</c> under the run folder, the <c>frames</c> written, their size,
+    /// <c>fps</c>, the wall seconds it took, and <c>stopped</c>, empty when every frame was written, else why it stopped early.
+    /// </summary>
+    public const string Video = "video";
+
+    /// <summary>Every event the plugin writes, with the fields an event condition may filter on.</summary>
+    public static readonly IReadOnlyDictionary<string, string[]> Fields = new Dictionary<string, string[]>
+    {
+        [TimeScale] = new[] { RecordFields.From, RecordFields.To, RecordFields.By },
+        [Mark] = new[] { RecordFields.Label },
+        [WarningOn] = new[] { EventFields.Missile, EventFields.MissileId, EventFields.Type, EventFields.RangeM, EventFields.BearingDeg },
+        [WarningOff] = new[] { EventFields.Missile, EventFields.MissileId, EventFields.Type },
+        [OwnLaunch] = new[] { EventFields.MissileId, EventFields.Type, EventFields.Target },
+        [MissileEnd] = new[] { EventFields.Missile, EventFields.MissileId, EventFields.Type, EventFields.Result, EventFields.Reason, EventFields.FlightS },
+        [Damage] = new[] { EventFields.Amount, EventFields.Parts, EventFields.HpFrac },
+        [Destroyed] = new[] { EventFields.HpFrac },
+        [Eject] = new string[0],
+        [Returned] = new string[0],
+        [Touchdown] = new[] { EventFields.VsMps, EventFields.GsMps },
+        [Gear] = new[] { EventFields.State },
+        [ConfigSet] = new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key, CommandArgs.Value },
+        [Screenshot] = new[] { EventFields.File, EventFields.WPx, EventFields.HPx },
+        [MissionReady] = new[] { EventFields.Mission, EventFields.Type, EventFields.Bound },
+        [HumanInput] = new[] { EventFields.Device },
+        [FocusChanged] = new[] { SampleFields.Focused },
+        [InputLocked] = new[] { EventFields.Maps },
+        [InputReleased] = new[] { EventFields.Maps },
+        [AiLaunch] = new[] { EventFields.Shooter, EventFields.Type, EventFields.Target, EventFields.RangeM, EventFields.RangeNm },
+        [Frames] = new[] { RecordFields.Label, EventFields.Frames, EventFields.MeanMs, EventFields.P95Ms, EventFields.TraceMs, EventFields.Vsync, EventFields.FpsCap },
+        [PartDetached] = new[] { EventFields.Part },
+        [Video] = new[] { EventFields.File, EventFields.Frames, EventFields.WPx, EventFields.HPx, EventFields.Fps, EventFields.WallS, EventFields.Stopped },
+        [OwnerView] = new[] { EventFields.View, RecordFields.By },
+        [Handoff] = new[] { EventFields.MissionTimeS, RecordFields.By },
+        [OwnerTakeover] = new[] { EventFields.Button, EventFields.MissionTimeS, RecordFields.By },
+        [OwnerReturn] = new[] { EventFields.Button, EventFields.MissionTimeS, RecordFields.By },
+    };
+
+    /// <summary>
+    /// The events a game subscription on the player's aircraft (or the patch on Missile.Detonate) produces, rebound whenever
+    /// the aircraft changes. <c>ready</c> lists the bound ones, and the ready gate refuses a scenario that waits on one unbound.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Subscribed = new[] { WarningOn, WarningOff, OwnLaunch, MissileEnd, Damage, Destroyed, Eject, Returned, Touchdown, Gear, PartDetached };
+
+    /// <summary>Event fields written as numbers; every other is a string. Lint checks each filter against this.</summary>
+    public static readonly IReadOnlyList<string> NumberFields = new[]
+    {
+        RecordFields.From, RecordFields.To, EventFields.MissileId, EventFields.RangeM, EventFields.BearingDeg, EventFields.FlightS,
+        EventFields.Amount, EventFields.Parts, EventFields.HpFrac, EventFields.VsMps, EventFields.GsMps, EventFields.WPx, EventFields.HPx,
+        EventFields.Maps, EventFields.RangeNm, EventFields.Frames, EventFields.MeanMs, EventFields.P95Ms, EventFields.TraceMs, EventFields.Vsync, EventFields.FpsCap,
+        EventFields.MissionTimeS, EventFields.Fps, EventFields.WallS,
+    };
+
+    /// <summary>String fields with a fixed set of values; lint refuses a filter outside the set, since it could never match.</summary>
+    public static readonly IReadOnlyDictionary<string, string[]> Choices = new Dictionary<string, string[]>
+    {
+        [RecordFields.By] = new[] { ByGame, ByAgentic, ByHuman },
+        [EventFields.Result] = new[] { EventFields.Hit, EventFields.Miss },
+        [EventFields.Reason] = new[] { EventFields.ShotDown, EventFields.Terrain, EventFields.Impact, EventFields.Proximity, EventFields.SelfDestruct, EventFields.Removed },
+        [EventFields.State] = SampleFields.GearStates,
+        [EventFields.Device] = new[] { EventFields.Key, EventFields.Mouse },
+    };
+}
+
+/// <summary>Fields of the observation events. <c>missile</c> is a spawn's name, written only for a missile the run named.</summary>
+public static class EventFields
+{
+    public const string Missile = "missile";
+    public const string MissileId = "missile_id";
+    public const string Type = "type";
+    public const string RangeM = "range_m";
+
+    /// <summary>Clockwise from the player's nose, 0 to 360.</summary>
+    public const string BearingDeg = "bearing_deg";
+
+    /// <summary>
+    /// The UniqueName of a launched missile's target; in ai_launch, for a unit the map places (whose UniqueName is the game's
+    /// internal key), its display name and type.
+    /// </summary>
+    public const string Target = "target";
+
+    /// <summary>ai_launch: the UniqueName of the unit that launched.</summary>
+    public const string Shooter = "shooter";
+
+    /// <summary>ai_launch: the range to the target at launch in nautical miles, beside <see cref="RangeM"/>.</summary>
+    public const string RangeNm = "range_nm";
+
+    /// <summary><see cref="Hit"/> when it went off on a unit or by its fuse within <see cref="Protocol.HitRangeM"/> of its target, else <see cref="Miss"/>.</summary>
+    public const string Result = "result";
+
+    public const string Reason = "reason";
+
+    /// <summary>The missile's own clock (Missile.timeSinceSpawn), sim seconds.</summary>
+    public const string FlightS = "flight_s";
+
+    /// <summary>Damage summed over the parts hit, in part hit points (a fresh part has 100).</summary>
+    public const string Amount = "amount";
+
+    public const string Parts = "parts";
+    public const string HpFrac = "hp_frac";
+    public const string VsMps = "vs_mps";
+    public const string GsMps = "gs_mps";
+
+    /// <summary>The gear's new state, one of <see cref="SampleFields.GearStates"/>.</summary>
+    public const string State = "state";
+
+    public const string Hit = "hit";
+    public const string Miss = "miss";
+
+    // Why a missile ended: whether damage set it off, the arguments of Missile.Detonate, then how near its target it was.
+
+    /// <summary>Detonated by damage it took (Missile.TakeDamage): shot down, or struck by something.</summary>
+    public const string ShotDown = "shot_down";
+
+    /// <summary>Hit the ground or the sea.</summary>
+    public const string Terrain = "terrain";
+
+    public const string Impact = "impact";
+    public const string Proximity = "proximity";
+
+    /// <summary>Detonated away from its target for any other reason, typically its seeker giving up (missed, too slow, no target).</summary>
+    public const string SelfDestruct = "self_destruct";
+
+    /// <summary>Disabled without detonating, such as destroyed with its mission.</summary>
+    public const string Removed = "removed";
+
+    /// <summary>A screenshot's PNG, relative to the run folder: <c>shots/&lt;name&gt;.png</c>.</summary>
+    public const string File = "file";
+
+    public const string WPx = "w_px";
+    public const string HPx = "h_px";
+
+    /// <summary>The loaded mission's name, as <c>ready</c> reports it.</summary>
+    public const string Mission = "mission";
+
+    /// <summary>The subscribed events bound on the player's aircraft, space-separated in <see cref="EventNames.Subscribed"/> order.</summary>
+    public const string Bound = "bound";
+
+    /// <summary>What a person pressed: <see cref="Key"/> (a keyboard or joystick button) or <see cref="Mouse"/>.</summary>
+    public const string Device = "device";
+
+    public const string Key = "key";
+    public const string Mouse = "mouse";
+
+    /// <summary>How many of the player's Rewired controller maps the run holds switched off.</summary>
+    public const string Maps = "maps";
+
+    // A frames event's figures (EventNames.Frames).
+    public const string Frames = "frames", MeanMs = "mean_ms", P95Ms = "p95_ms", TraceMs = "trace_ms", Vsync = "vsync", FpsCap = "fps_cap";
+
+    /// <summary>part_detached: the GameObject name of the part torn off.</summary>
+    public const string Part = "part";
+
+    /// <summary>owner_view: the view the owner picked, as the panel's buttons name it ("behind 150 m", "cockpit").</summary>
+    public const string View = "view";
+
+    /// <summary>owner_takeover: the panel button the owner pressed, as it reads, or <see cref="EventNames.TakeoverKey"/>.</summary>
+    public const string Button = "button";
+
+    /// <summary>owner_takeover and owner_return: the mission's clock (<see cref="SampleFields.MissionTimeS"/>) at the press; absent before a mission loads.</summary>
+    public const string MissionTimeS = "mission_time_s";
+
+    /// <summary>video: the frame rate it recorded at, the wall seconds the recording took, and why it stopped early (empty when it did not).</summary>
+    public const string Fps = "fps", WallS = "wall_s", Stopped = "stopped";
+}
+
+/// <summary>
+/// The sample field catalog (decision 5): every path a condition may read. A group becomes a nested object in the trace, so
+/// <c>own.alt_msl_m</c> is <c>{"own": {"alt_msl_m": ...}}</c>, and a vector is an object of x, y and z (global axes: x east,
+/// y up, z north; <c>cam</c> is camera space: x right, y up, z forward). A list reads as its <c>count</c>, a list of strings
+/// also as one space-separated string, and a keyed list's items by their key: <c>threats.missiles.m1.range_m</c>, written in
+/// the catalog as <c>threats.missiles.*.range_m</c>, and <c>contacts.&lt;UniqueName&gt;.live</c>. The <c>ui</c> group holds a list
+/// of instances per watched name, read as <c>ui.&lt;name&gt;.count</c> (visible ones) and <c>enabled_count</c> (every listed one);
+/// named checks read the instances themselves. Units are in the names: MSL versus AGL, true airspeed versus ground speed.
+/// </summary>
+public static class SampleFields
+{
+    // Groups and the names inside them, as the plugin writes them.
+    public const string Own = "own";
+    public const string Contacts = "contacts";
+    public const string Threats = "threats";
+    public const string Missiles = "missiles";
+    public const string Rwr = "rwr";
+    public const string Fly = "fly";
+
+    /// <summary>
+    /// While a camera step's attached camera holds: where the camera sits in its unit's own frame, measured from the two
+    /// transforms as the step's terms put it (hdg_deg clockwise from the nose, pitch_deg above the wing plane), absent otherwise.
+    /// </summary>
+    public const string Camera = "camera";
+
+    /// <summary>The running mission: <see cref="TimeS"/>, its clock as the game keeps it (MissionManager.MissionTime, Time.timeSinceLevelLoad in single player).</summary>
+    public const string Mission = "mission";
+
+    public const string TimeS = "time_s";
+
+    public const string DistanceM = "distance_m";
+    public const string Count = "count";
+    public const string Id = "id";
+    public const string Name = "name";
+    public const string Type = "type";
+    public const string Alive = "alive";
+    public const string Pos = "pos";
+    public const string X = "x";
+    public const string Y = "y";
+    public const string Z = "z";
+    public const string AltMslM = "alt_msl_m";
+
+    /// <summary>Unit.radarAlt: above ground or a ship's deck, refreshed at 10 Hz in game.</summary>
+    public const string AltAglM = "alt_agl_m";
+
+    /// <summary>True airspeed: velocity minus the wind.</summary>
+    public const string TasMps = "tas_mps";
+
+    /// <summary>Ground speed: the horizontal part of the velocity.</summary>
+    public const string GsMps = "gs_mps";
+
+    /// <summary>As the HUD reads it: Unit.speed over the speed of sound at that altitude (MachIndicator.cs).</summary>
+    public const string Mach = "mach";
+
+    /// <summary>Where the nose points, compass degrees.</summary>
+    public const string HdgDeg = "hdg_deg";
+
+    /// <summary>Where the aircraft goes over the ground, compass degrees.</summary>
+    public const string TrackDeg = "track_deg";
+
+    public const string PitchDeg = "pitch_deg";
+
+    /// <summary>Positive with the right wing down.</summary>
+    public const string RollDeg = "roll_deg";
+
+    public const string VsMps = "vs_mps";
+    public const string VelMps = "vel_mps";
+
+    /// <summary>Aircraft.gForce: kinematic |dv|/g with no +1 g, not the HUD's load factor.</summary>
+    public const string GKin = "g_kin";
+
+    /// <summary>
+    /// Load factor along the aircraft's up axis with gravity in: 1 in level flight. The game's own G limiter's measure,
+    /// Vector3.Dot(Aircraft.accel + Vector3.up, transform.up) (ControlsFilter.cs:494).
+    /// </summary>
+    public const string LoadG = "load_g";
+
+    // Body rates in deg/s from the cockpit rigidbody's angular velocity in its own frame (as ControlsFilter.Filter reads it,
+    // ControlsFilter.cs:959), signed as pitch_deg, roll_deg and hdg_deg move: nose up, right wing down, nose right.
+    public const string PitchRateDps = "pitch_rate_dps";
+    public const string RollRateDps = "roll_rate_dps";
+    public const string YawRateDps = "yaw_rate_dps";
+
+    /// <summary>Angle of attack: the air-relative velocity's angle below the nose in the body's vertical plane, positive nose above it (AoALimiter's sign, ControlsFilter.cs:667-668).</summary>
+    public const string AoaDeg = "aoa_deg";
+
+    /// <summary>Sideslip: the air-relative velocity's angle out of that plane, positive when the aircraft moves to the right of its nose.</summary>
+    public const string SideslipDeg = "sideslip_deg";
+
+    /// <summary>
+    /// Equivalent airspeed: tas_mps scaled by the square root of Unit.airDensity over 1.225, the sea-level density the fly-by-wire's
+    /// dynamic pressure is measured against (ControlsFilter.cs:226-227). The game shows no indicated airspeed.
+    /// </summary>
+    public const string EasMps = "eas_mps";
+
+    /// <summary>What flies the player's pilot (Pilot.currentState): one of <see cref="PilotStates"/>.</summary>
+    public const string Pilot = "pilot";
+
+    /// <summary>
+    /// The control chain around Aircraft.FilterInputs (Aircraft.cs:1602-1613, the relaxed stability controller then the
+    /// ControlsFilter, fly-by-wire included) on its latest physics step: <see cref="In"/> what the pilot, the player's own state,
+    /// the hold or the game's AI demanded, <see cref="Out"/> what the control surfaces got. In the game's own sign, as
+    /// <see cref="Inputs"/>: positive pitch pushes the nose down. Absent when no pilot filtered inputs in the last 0.25 s.
+    /// </summary>
+    public const string Ctl = "ctl";
+
+    public const string In = "in";
+    public const string Out = "out";
+
+    /// <summary>
+    /// The fly-by-wire (ControlsFilter.FlyByWire) on its latest step, absent when it did not run in the last 0.25 s: an aircraft
+    /// without one, or below the filter's minimum speed (25 m/s) or 1 m of radar altitude (ControlsFilter.cs:956).
+    /// </summary>
+    public const string Fbw = "fbw";
+
+    /// <summary>The pitch rate the fly-by-wire steers to, targetPitchAngVel (ControlsFilter.cs:241-253), signed as <see cref="PitchRateDps"/>.</summary>
+    public const string TargetPitchRateDps = "target_pitch_rate_dps";
+
+    /// <summary>
+    /// limitFactorSmoothed (ControlsFilter.cs:229, 253), 0 to 1: at 1 the pitch rate target is the g-limited one, at 0 the
+    /// stick times maxPitchAngularVel; it eases to 1 with flight assist on or above 1.2 times the corner dynamic pressure.
+    /// </summary>
+    public const string LimitFactor = "limit_factor";
+
+    /// <summary>
+    /// The fixed-wing autopilot (AutopilotPlane.AutoAim), which the hold and every game AI state fly with, on its latest step;
+    /// absent when it did not steer the player's aircraft in the last 0.25 s.
+    /// </summary>
+    public const string Ap = "ap";
+
+    /// <summary>The aim point AutoAim was given: its altitude and its range from the aircraft.</summary>
+    public const string AimAltMslM = "aim_alt_msl_m";
+
+    public const string AimRangeM = "aim_range_m";
+
+    /// <summary>The climb angle of the direction AutoAim steers the flight path to (its waypointDelta, AutopilotPlane.cs:56-60).</summary>
+    public const string SteerClimbDeg = "steer_climb_deg";
+
+    // The errors AutoAim hands its PID (AutopilotPlane.cs:121), as target minus current in the sample's signs: positive pitch
+    // wants the flight path up, positive yaw the nose right, positive roll the right wing down.
+    public const string PitchErrDeg = "pitch_err_deg";
+    public const string YawErrDeg = "yaw_err_deg";
+    public const string RollErrDeg = "roll_err_deg";
+
+    /// <summary>
+    /// Every engine of the player's aircraft (Aircraft.engineStates then Aircraft.engines, Aircraft.cs:431-433), keyed by its index
+    /// from 0 as a string: <c>own.engines.0.thrust_n</c>.
+    /// </summary>
+    public const string Engines = "engines";
+
+    /// <summary>An engine's GameObject name.</summary>
+    public const string Part = "part";
+
+    /// <summary>IEngine.GetThrust: the force the engine applies, in newtons (JetNozzle.cs:409, DuctedFan.cs:380); 0 for a turboshaft that drives a rotor or a fan.</summary>
+    public const string ThrustN = "thrust_n";
+
+    public const string MaxThrustN = "max_thrust_n";
+
+    /// <summary>IEngine.GetRPMRatio: rpm over its maximum.</summary>
+    public const string RpmFrac = "rpm_frac";
+
+    public const string FuelFrac = "fuel_frac";
+    public const string Gear = "gear";
+    public const string Inputs = "inputs";
+    public const string Pitch = "pitch";
+    public const string Roll = "roll";
+    public const string Yaw = "yaw";
+    public const string Throttle = "throttle";
+    public const string Brake = "brake";
+
+    /// <summary>The selected weapon station: its weapon's name, ammo, whether it can fire now, and whether a safety holds it.</summary>
+    public const string Station = "station";
+
+    public const string Ammo = "ammo";
+    public const string Ready = "ready";
+    public const string Safety = "safety";
+
+    /// <summary>The target list's UniqueNames in order, space-separated once read; the first is the primary.</summary>
+    public const string Target = "target";
+
+    /// <summary>The parts' hit points as a fraction of new, a detached part counting as none. The framework's measure: the game shows none.</summary>
+    public const string HpFrac = "hp_frac";
+
+    public const string Side = "side";
+
+    /// <summary>A contact's position is live (spotted in the last 4 s, or friendly) rather than frozen where last seen.</summary>
+    public const string Live = "live";
+
+    public const string RangeM = "range_m";
+
+    /// <summary>Clockwise from the player's nose, 0 to 360.</summary>
+    public const string BearingDeg = "bearing_deg";
+
+    /// <summary>The HUD marker of a known missile: <see cref="MarkerLive"/>, <see cref="MarkerOutdated"/> or <see cref="MarkerNone"/>.</summary>
+    public const string Marker = "marker";
+
+    /// <summary>Unit vector from the camera to where the HUD marker shows the missile, in camera space; absent without a position.</summary>
+    public const string Cam = "cam";
+
+    public const string Detected = "detected";
+    public const string IsTarget = "is_target";
+    public const string AgeS = "age_s";
+    public const string Mode = "mode";
+    public const string AltErrM = "alt_err_m";
+    public const string HdgErrDeg = "hdg_err_deg";
+
+    /// <summary>The game holds the Windows foreground, so a person's keys and clicks would reach it.</summary>
+    public const string Focused = "focused";
+
+    /// <summary>Wall milliseconds the plugin spent reading the game and serializing this sample, before writing it.</summary>
+    public const string SampleMs = "sample_ms";
+
+    /// <summary><c>mods.&lt;guid&gt;.&lt;key&gt;</c>: what a plugin's public <see cref="AgenticState"/>() returned (decision 6); the ready reply lists those plugins' GUIDs under it.</summary>
+    public const string Mods = "mods";
+
+    /// <summary>The parameterless method a mod's plugin class declares for internal state it neither draws, logs nor configures.</summary>
+    public const string AgenticState = "AgenticState";
+
+    /// <summary>The game's screen in pixels, <see cref="WPx"/> by <see cref="HPx"/>, which UI positions are measured in.</summary>
+    public const string Screen = "screen";
+
+    /// <summary>The UI readback: per watched GameObject name, every instance whose Graphic is enabled and active in the hierarchy.</summary>
+    public const string Ui = "ui";
+
+    /// <summary><c>ui.&lt;name&gt;.enabled_count</c>: every listed instance, visible or not; <c>count</c> is the visible ones.</summary>
+    public const string EnabledCount = "enabled_count";
+
+    // One UI instance.
+
+    /// <summary>
+    /// Seen on screen: its parent canvases enabled, not <see cref="Culled"/>, its <see cref="Alpha"/> above zero and its rect at
+    /// least partly on screen.
+    /// </summary>
+    public const string Visible = "visible";
+
+    /// <summary>The centre of the rect's screen bounds, in pixels from the left edge.</summary>
+    public const string XPx = "x_px";
+
+    /// <summary>The centre of the rect's screen bounds, in pixels from the top edge, like the PNGs.</summary>
+    public const string YPx = "y_px";
+
+    public const string WPx = "w_px";
+    public const string HPx = "h_px";
+
+    /// <summary>The rect's rotation, counter-clockwise from screen up, 0 to 360: an arrow drawn pointing up reads 0, pointing left 90.</summary>
+    public const string RotDeg = "rot_deg";
+
+    /// <summary>
+    /// The graphic's colour alpha times its CanvasRenderer alpha (what CrossFadeAlpha fades) times the alpha of every enabled
+    /// CanvasGroup above it, up to one that ignores its parents.
+    /// </summary>
+    public const string Alpha = "alpha";
+
+    /// <summary>Every Canvas from the instance up to the root is enabled.</summary>
+    public const string Canvas = "canvas";
+
+    /// <summary>A RectMask2D culled it (CanvasRenderer.cull): its rect lies wholly outside the mask, so nothing of it is drawn.</summary>
+    public const string Culled = "culled";
+
+    /// <summary>A text graphic's string (TextMeshPro or UI.Text); absent for any other graphic.</summary>
+    public const string Text = "text";
+
+    public const string MarkerLive = "live";
+    public const string MarkerOutdated = "outdated";
+    public const string MarkerNone = "none";
+    public const string Friendly = "friendly";
+    public const string Hostile = "hostile";
+    public const string Neutral = "neutral";
+    public static readonly string[] GearStates = { "up", "down", "extending", "retracting", "unknown" };
+
+    /// <summary>
+    /// <see cref="Pilot"/>'s values: the player's own state (PilotPlayerState), the framework's hold inside it, the game's combat,
+    /// takeoff, landing (AIPilotLandingState or AIPilotShortLandingState) and taxi AI, parked, or any other state.
+    /// </summary>
+    public static readonly string[] PilotStates = { "player", "hold", "combat", "takeoff", "landing", "taxi", "parked", "other" };
+
+    // Paths the code reads by name.
+    public const string OwnType = Own + "." + Type;
+    public const string OwnName = Own + "." + Name;
+    public const string OwnAlive = Own + "." + Alive;
+    public const string OwnAltMslM = Own + "." + AltMslM;
+    public const string OwnAltAglM = Own + "." + AltAglM;
+    public const string OwnTasMps = Own + "." + TasMps;
+    public const string OwnHdgDeg = Own + "." + HdgDeg;
+    public const string OwnRollDeg = Own + "." + RollDeg;
+    public const string OwnGear = Own + "." + Gear;
+    public const string FlyMode = Fly + "." + Mode;
+    public const string ThreatsMissiles = Threats + "." + Missiles;
+    public const string OwnPilot = Own + "." + Pilot;
+    public const string OwnEngines = Own + "." + Engines;
+    public const string MissionTimeS = Mission + "." + TimeS;
+
+    /// <summary>Stands for an item's key in a catalog path.</summary>
+    public const string AnyKey = "*";
+
+    /// <summary>
+    /// Lists whose items a path names by a key field: <c>threats.missiles.m1</c> is the missile spawned as m1, and
+    /// <c>contacts.SAM1</c> the contact whose UniqueName is SAM1.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> KeyedLists = new Dictionary<string, string>
+    {
+        [ThreatsMissiles] = Name, [Contacts] = Name, [OwnEngines] = Name, [TruthFields.AiList] = Name, [TruthFields.UnitList] = Name, [TruthFields.MissileList] = Name,
+    };
+
+    /// <summary>Paths written as true/false.</summary>
+    public static readonly IReadOnlyList<string> Bools = new[] { OwnAlive, P(Own, Station, Ready), P(Own, Station, Safety), P(Contacts, AnyKey, Live), Focused }.Concat(HangarRules.Bools).ToArray();
+
+    /// <summary>Paths written as strings.</summary>
+    public static readonly IReadOnlyList<string> Strings = new[]
+    {
+        OwnName, OwnType, OwnGear, P(Own, Station, Name), P(Own, Target), P(Contacts, AnyKey, Name), P(Contacts, AnyKey, Type), P(Contacts, AnyKey, Side),
+        P(ThreatsMissiles, AnyKey, Name), P(ThreatsMissiles, AnyKey, Type), P(ThreatsMissiles, AnyKey, Marker), FlyMode,
+        OwnPilot, P(OwnEngines, AnyKey, Name), P(OwnEngines, AnyKey, Type), P(OwnEngines, AnyKey, Part), P(Camera, Mode), P(Camera, Target),
+    }.Concat(HangarRules.Strings).ToArray();
+
+    /// <summary>Paths written as numbers.</summary>
+    public static readonly IReadOnlyList<string> Numbers = new[]
+    {
+        P(Own, Id), P(Own, Pos, X), P(Own, Pos, Y), P(Own, Pos, Z), OwnAltMslM, OwnAltAglM, OwnTasMps, P(Own, GsMps), P(Own, Mach),
+        OwnHdgDeg, P(Own, TrackDeg), P(Own, PitchDeg), OwnRollDeg, P(Own, VsMps), P(Own, VelMps, X), P(Own, VelMps, Y), P(Own, VelMps, Z),
+        P(Own, GKin), P(Own, FuelFrac), P(Own, Inputs, Pitch), P(Own, Inputs, Roll), P(Own, Inputs, Yaw), P(Own, Inputs, Throttle),
+        P(Own, Inputs, Brake), P(Own, Station, Ammo), P(Own, Target, Count), P(Own, HpFrac), P(Contacts, Count), P(ThreatsMissiles, Count), P(Threats, Rwr, Count),
+        P(Contacts, AnyKey, Id), P(Contacts, AnyKey, Pos, X), P(Contacts, AnyKey, Pos, Y), P(Contacts, AnyKey, Pos, Z), P(Contacts, AnyKey, RangeM),
+        P(Contacts, AnyKey, BearingDeg), P(ThreatsMissiles, AnyKey, Id), P(ThreatsMissiles, AnyKey, RangeM), P(ThreatsMissiles, AnyKey, BearingDeg),
+        P(ThreatsMissiles, AnyKey, Cam, X), P(ThreatsMissiles, AnyKey, Cam, Y), P(ThreatsMissiles, AnyKey, Cam, Z),
+        P(Ui, AnyKey, Count), P(Ui, AnyKey, EnabledCount), P(Screen, WPx), P(Screen, HPx), P(Fly, AltErrM), P(Fly, HdgErrDeg), SampleMs,
+        P(Own, LoadG), P(Own, PitchRateDps), P(Own, RollRateDps), P(Own, YawRateDps), P(Own, AoaDeg), P(Own, SideslipDeg), P(Own, EasMps),
+        P(Own, Ctl, In, Pitch), P(Own, Ctl, In, Roll), P(Own, Ctl, In, Yaw), P(Own, Ctl, Out, Pitch), P(Own, Ctl, Out, Roll), P(Own, Ctl, Out, Yaw),
+        P(Own, Fbw, TargetPitchRateDps), P(Own, Fbw, LimitFactor),
+        P(Own, Ap, AimAltMslM), P(Own, Ap, AimRangeM), P(Own, Ap, SteerClimbDeg), P(Own, Ap, PitchErrDeg), P(Own, Ap, YawErrDeg), P(Own, Ap, RollErrDeg),
+        P(OwnEngines, Count), P(OwnEngines, AnyKey, ThrustN), P(OwnEngines, AnyKey, MaxThrustN), P(OwnEngines, AnyKey, RpmFrac), P(OwnEngines, AnyKey, Throttle),
+        P(Camera, DistanceM), P(Camera, HdgDeg), P(Camera, PitchDeg), MissionTimeS,
+    }.Concat(HangarRules.Numbers).ToArray();
+
+    /// <summary>Every path a condition may read; a keyed list's item paths with <see cref="AnyKey"/> for the key.</summary>
+    public static readonly IReadOnlyList<string> All = Numbers.Concat(Bools).Concat(Strings).ToList();
+
+    /// <summary>String paths with a fixed set of values; lint refuses an <c>eq</c> outside the set.</summary>
+    public static readonly IReadOnlyDictionary<string, string[]> Choices = new Dictionary<string, string[]>
+    {
+        [OwnGear] = GearStates,
+        [P(Contacts, AnyKey, Side)] = new[] { Friendly, Hostile, Neutral },
+        [P(ThreatsMissiles, AnyKey, Marker)] = new[] { MarkerLive, MarkerOutdated, MarkerNone },
+        [FlyMode] = CommandArgs.FlyModes,
+        [OwnPilot] = PilotStates,
+        [HangarRules.BlockedPath] = HangarRules.BlockedReasons,
+    };
+
+    static string P(params string[] parts) => string.Join(".", parts);
+}
+
+/// <summary>
+/// The truth tier (decision 5): what no player could see, never in a sample. It is in <c>state tier=truth</c>, read when
+/// called, and in trace records of kind <see cref="RecordKinds.Truth"/>, written beside every sample only when a scenario's
+/// steps read a truth path (<see cref="Protocol.TruthFlag"/>). A condition reads one tier, so lint refuses one that mixes
+/// truth paths with player-tier ones. The block holds:
+/// <list type="bullet">
+/// <item><c>ai</c>: per game AI aircraft, keyed by UniqueName like contacts, its pilot's state (Pilot.GetCurrentState; a
+/// combat state with no display name yet is in its first mode, Flying To Target, and any other state without one reads as
+/// its class), its target and weapon as its combat AI chose them (a target the map places reads as its display name and
+/// type), and how many points of an <c>ai path</c> it has reached. The player's own pilot is in the list too, keyed
+/// <see cref="Own"/>: <c>player controlled</c> while its own state flies it (Fly's hold included), and the game AI state's
+/// name, target and weapon while <c>fly mode=ai|takeoff|land|taxi</c> hands it to one.</item>
+/// <item><c>units</c>: every unit the mission places or a spawn names but the player's own aircraft, keyed by UniqueName:
+/// where it is, its side, whether it is alive, its velocity if it moves, its range from the player, how far the player tier's
+/// position of it is from the truth (<see cref="TrackErrorM"/>), and whether a side hostile to the player tracks it.</item>
+/// <item><c>missiles</c>: every missile in flight, a spawned one keyed by its spawn name and any other only counted (story.md
+/// tells it by its id): its owner, target, seeker and seeker mode, and its range to its target.</item>
+/// <item><see cref="SeenByEnemy"/>: whether a side hostile to the player holds a track on the player's aircraft, and how old
+/// the freshest such track is.</item>
+/// <item><c>factions</c>: per faction, keyed by its name, the aircraft its HQ can still field (<see cref="Supply"/>,
+/// FactionHQ.AircraftSupply, every type the supply has held, so one used up reads 0) and its live units (<see cref="SampleFields.Alive"/>),
+/// both counted by unit type: <c>truth.factions.Primeva.supply.COIN</c>. A type the faction has no live unit of is absent.</item>
+/// </list>
+/// The <see cref="EventNames.AiLaunch"/> event is truth tier too.
+/// </summary>
+public static class TruthFields
+{
+    public const string Truth = "truth";
+    public const string Ai = "ai";
+    public const string Units = "units";
+    public const string Missiles = "missiles";
+    public const string Factions = "factions";
+    public const string Supply = "supply";
+
+    /// <summary>The player's own pilot's key in the AI list: <c>truth.ai.own.state</c>.</summary>
+    public const string Own = "own";
+    public const string State = "state";
+    public const string Target = "target";
+    public const string Weapon = "weapon";
+    public const string PointsReached = "points_reached";
+
+    /// <summary>
+    /// A unit's distance from where the player tier shows it: 0 while its track is live, growing once the track is outdated
+    /// and frozen; absent while the player's side has no track on it. Truth may read what the player knows, never the reverse.
+    /// </summary>
+    public const string TrackErrorM = "track_error_m";
+
+    /// <summary>A side hostile to the player (not the unit's own) holds a track on it, live or outdated (FactionHQ.trackingDatabase).</summary>
+    public const string SeenByEnemy = "seen_by_enemy";
+
+    /// <summary>Seconds since the freshest such track was last spotted; the game counts a track live under 4 s (TrackingInfo.cs:82-89). Absent with none.</summary>
+    public const string SeenByEnemyAgeS = "seen_by_enemy_age_s";
+
+    /// <summary>A missile's owner: the unit that launched it, named as <see cref="Target"/> is; empty for a spawned missile.</summary>
+    public const string Owner = "owner";
+
+    /// <summary>The seeker's kind as the game names it: ARH, SARH, IR, ARAD, Laser, Optical, INS (MissileSeeker.GetSeekerType).</summary>
+    public const string Seeker = "seeker";
+
+    /// <summary>Missile.seekerMode: <see cref="ActiveLock"/>, <see cref="ActiveSearch"/> or <see cref="Passive"/> (Missile.cs:79-84).</summary>
+    public const string SeekerMode = "seeker_mode";
+
+    public const string ActiveLock = "active_lock";
+    public const string ActiveSearch = "active_search";
+    public const string Passive = "passive";
+    public static readonly string[] SeekerModes = { ActiveLock, ActiveSearch, Passive };
+
+    /// <summary>The AI aircraft list's path: <c>truth.ai.Bandit1.state</c> is Bandit1's.</summary>
+    public const string AiList = Truth + "." + Ai;
+
+    /// <summary>The unit list's path: <c>truth.units.SAM1.pos.x</c> is SAM1's.</summary>
+    public const string UnitList = Truth + "." + Units;
+
+    /// <summary>The missile list's path: <c>truth.missiles.m1.seeker_mode</c> is the missile spawned as m1.</summary>
+    public const string MissileList = Truth + "." + Missiles;
+
+    /// <summary>The faction block's path: <c>truth.factions.Primeva.alive.FleetCarrier1</c> counts Primeva's live fleet carriers.</summary>
+    public const string FactionList = Truth + "." + Factions;
+
+    public const string SeenByEnemyPath = Truth + "." + SeenByEnemy;
+    public const string SeenByEnemyAgePath = Truth + "." + SeenByEnemyAgeS;
+
+    /// <summary>The <c>state</c> an AI aircraft flying an <c>ai path</c> shows.</summary>
+    public const string PathState = "agentic path";
+
+    /// <summary>The game's name for a combat AI's first mode, which it shows only once it comes back to it (AIPilotCombatModes.cs:1090).</summary>
+    public const string FlyingToTarget = "Flying To Target";
+
+    /// <summary>Truth paths written as strings.</summary>
+    public static readonly IReadOnlyList<string> Strings = new[]
+    {
+        P(AiList, SampleFields.Name), P(AiList, SampleFields.Type), P(AiList, State), P(AiList, Target), P(AiList, Weapon),
+        P(UnitList, SampleFields.Name), P(UnitList, SampleFields.Type), P(UnitList, SampleFields.Side),
+        P(MissileList, SampleFields.Name), P(MissileList, SampleFields.Type), P(MissileList, Owner), P(MissileList, Target), P(MissileList, Seeker),
+        P(MissileList, SeekerMode),
+    };
+
+    /// <summary>Truth paths written as true/false.</summary>
+    public static readonly IReadOnlyList<string> Bools = new[] { P(UnitList, SampleFields.Alive), P(UnitList, SeenByEnemy), SeenByEnemyPath };
+
+    /// <summary>Truth paths written as numbers.</summary>
+    public static readonly IReadOnlyList<string> Numbers = new[]
+    {
+        AiList + "." + SampleFields.Count, P(AiList, SampleFields.Id), P(AiList, PointsReached),
+        UnitList + "." + SampleFields.Count, P(UnitList, SampleFields.Id), P(UnitList, SampleFields.Pos, SampleFields.X), P(UnitList, SampleFields.Pos, SampleFields.Y),
+        P(UnitList, SampleFields.Pos, SampleFields.Z), P(UnitList, SampleFields.VelMps, SampleFields.X), P(UnitList, SampleFields.VelMps, SampleFields.Y),
+        P(UnitList, SampleFields.VelMps, SampleFields.Z), P(UnitList, SampleFields.RangeM), P(UnitList, TrackErrorM), P(UnitList, SeenByEnemyAgeS),
+        MissileList + "." + SampleFields.Count, P(MissileList, SampleFields.Id), P(MissileList, SampleFields.RangeM), SeenByEnemyAgePath,
+        P(FactionList, Supply, SampleFields.AnyKey), P(FactionList, SampleFields.Alive, SampleFields.AnyKey),
+    };
+
+    /// <summary>Every truth path a condition may read, each list's items with <see cref="SampleFields.AnyKey"/> for the key.</summary>
+    public static readonly IReadOnlyList<string> All = Numbers.Concat(Bools).Concat(Strings).ToList();
+
+    /// <summary>Truth string paths with a fixed set of values; lint refuses an <c>eq</c> outside the set.</summary>
+    public static readonly IReadOnlyDictionary<string, string[]> Choices = new Dictionary<string, string[]>
+    {
+        [P(UnitList, SampleFields.Side)] = new[] { SampleFields.Friendly, SampleFields.Hostile, SampleFields.Neutral },
+        [P(MissileList, SeekerMode)] = SeekerModes,
+    };
+
+    public static bool IsTruthPath(string path) => path.StartsWith(Truth + ".", System.StringComparison.Ordinal);
+
+    static string P(string list, params string[] field) => list + "." + SampleFields.AnyKey + "." + string.Join(".", field);
+}

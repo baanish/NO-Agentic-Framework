@@ -1,0 +1,18 @@
+// UI readback on the fixture mod: a missile dead astern and below puts the fixture's arrow on the bottom edge
+// of the screen, pointing down. Clean tier: the framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/arrow_on_bottom_edge.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 for Primeva, 3,000 m MSL, heading 0; Boscali present, so it has an HQ to fire for
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "ui": ["AgenticFixtureArrow"],
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "spawn": { "kind": "missile", "type": "AAM2", "faction": "Boscali", "back_m": 4000, "down_m": 1500, "speed_mps": 400, "name": "m2" } },
+    { "wait": { "event": "warning_on", "missile": "m2" }, "timeout": 5, "label": "the game warned about m2" },
+    { "check": { "ui_on_edge": { "ui": "AgenticFixtureArrow", "missile": "m2", "edge": "bottom" } }, "within": 1, "for": 2,
+      "label": "m2 astern and below puts the arrow on the bottom edge for 2 s" },
+  ],
+}

@@ -1,0 +1,6 @@
+{
+  "mission": "airborne",
+  "steps": [
+    { "record": { "path": "own.hp_frac" } }
+  ]
+}

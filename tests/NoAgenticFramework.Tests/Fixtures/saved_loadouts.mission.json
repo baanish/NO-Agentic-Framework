@@ -1,0 +1,7 @@
+{
+  "aircraft": [
+    { "UniqueName": "Three", "type": "mod_jet", "savedLoadout": { "Selected": [{ "Key": "gun" }, { "Key": "" }, { "Key": "missile" }] } },
+    { "UniqueName": "Default", "type": "mod_jet", "savedLoadout": { "Selected": [] } },
+    { "UniqueName": "Absent", "type": "mod_jet" }
+  ]
+}

@@ -1,0 +1,45 @@
+// A furball in a private loopback group (decision 11): a framework host and a framework client on opposing sides, each
+// handed to the game's own combat AI with the other's jet as its target, an AI aircraft spawned on each side, and a bare
+// vanilla client flying clear of the fight. Each peer simulates its own aircraft, so each peer's fly mode=ai flies its own jet,
+// and a client's AI launches through the game's own request to the host, which spawns the missile. Mid-fight the host's
+// fixture sends its network message, which the framework client's fixture logs. A fight adds a launch by each peer at the
+// other and every peer still in the mission through it; who survives varies, so nothing checks a hit.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/group/furball.scenario.jsonc
+{
+  "mission": "group_furball",   // the host's KR-67 (Primeva); the first client's Fighter1 (Boscali) 17 km ahead, flying at it; the second client's KR-67 (Primeva) 10 km west, clear of the fight
+  "peers": {
+    "host": { "role": "host", "mods": "clean", "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"] },
+    "client": { "role": "client", "mods": "clean", "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"] },
+    "vanilla": { "role": "client", "mods": "none" },
+  },
+  "timeout": 300,
+  "steps": [
+    { "require": { "path": "net.players", "eq": 3 }, "label": "every peer joined the host" },
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.name", "eq": "Agentic_Own" } ] }, "label": "the host flies the Primeva slot" },
+    { "on": "client", "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.name", "eq": "Agentic_Peer2" } ] },
+      "label": "the client flies the Boscali slot" },
+    // fly mode=ai holds a target only once the peer's own side tracks it
+    { "wait": { "path": "contacts.Agentic_Peer2.live", "eq": true }, "timeout": 15, "label": "the host's side tracks the client's jet" },
+    { "mark": { "label": "host_fight" } },
+    { "fly": { "mode": "ai", "target": "Agentic_Peer2" } },
+    { "on": "client", "wait": { "path": "contacts.Agentic_Own.live", "eq": true }, "timeout": 15, "label": "the client's side tracks the host's jet" },
+    { "on": "client", "mark": { "label": "client_fight" } },
+    { "on": "client", "fly": { "mode": "ai", "target": "Agentic_Own" } },
+    // Placed from the host's jet, facing its heading: a wingman beside it, a bandit 6 km behind; each AI picks its own targets
+    { "spawn": { "kind": "aircraft", "type": "Multirole1", "faction": "Primeva", "left_m": 1500, "speed_mps": 250, "name": "Wing1" } },
+    { "spawn": { "kind": "aircraft", "type": "Fighter1", "faction": "Boscali", "back_m": 6000, "speed_mps": 250, "name": "Bandit1" } },
+    // The client's own_launch comes as the missile the host spawned starts on the client, so the shot crossed the network both ways
+    { "on": "client", "check": { "event": "own_launch", "target": "Agentic_Own", "since": "client_fight" }, "within": 20,
+      "label": "the client's AI launched at the host's jet" },
+    { "check": { "event": "own_launch", "target": "Agentic_Peer2", "since": "host_fight" }, "within": 20, "label": "the host's AI launched at the client's jet" },
+    { "on": "client", "mark": { "label": "message" } },
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Net", "key": "Send", "value": "hello furball" } },
+    { "on": "client", "check": { "log": "^Fixture net message received: hello furball$", "source": "NO Agentic Fixture", "since": "message" }, "within": 10,
+      "label": "the framework client's fixture got the host's message mid-fight" },
+    { "check": { "path": "net.players", "eq": 3 }, "for": 40, "label": "every peer stays in the mission through the furball" },
+    { "on": "client", "check": { "path": "net.rtt_ms", "gt": 0 }, "label": "the client is still connected to the host" },
+    { "on": "vanilla", "check": { "path": "peer.alive", "eq": true }, "for": 5, "label": "the vanilla client is still connected" },
+    { "on": "vanilla", "check": { "not": { "log": "Exception" } }, "label": "the vanilla client logged no exception through the fight" },
+    { "check": { "path": "net.error_kicks", "eq": 0 }, "label": "the host kicked nobody for messages it can't handle" },
+  ],
+}

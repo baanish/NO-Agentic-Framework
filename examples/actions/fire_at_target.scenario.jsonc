@@ -1,0 +1,27 @@
+// Actions: the player selects its IR missile station, targets a spawned hostile aircraft and fires, through
+// the calls the game's own controls make; the trace tells the launch and the missile's end with its flight time and reason.
+// The target flies a scripted path straight on (ai path), so it neither fights back nor evades, and the shot hits.
+// The vanilla game alone: clean tier, no mod under test.
+// From the repo root: no-agentic run examples/actions/fire_at_target.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 at x 27342, 3,000 m MSL, heading north, 220 m/s: stations 0 gun, 1 AAM-29 (AAM2, radar), 2 IRM-S2 (AAM3, IR)
+  "mods": "clean",
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "back_m": -2500, "speed_mps": 150, "name": "T1" } },   // 2.5 km ahead
+    { "ai": { "path": "T1", "points": "27342,40000,3000" } },   // straight north
+    // A faction's aircraft is a contact once the player's HQ tracks it, which an IR seeker needs to lock (IRSeeker.cs:68)
+    { "wait": { "path": "contacts.T1.live", "eq": true }, "timeout": 10, "label": "the player's HQ tracks T1" },
+    { "act": { "station": 2 } },   // no-agentic call act station=99 lists the stations, each with the missile type own_launch carries
+    { "act": { "target": "T1" } },
+    { "check": { "all": [ { "path": "own.station.name", "eq": "IRM-S2" }, { "path": "own.target", "eq": "T1" } ] },
+      "label": "the IR station is selected and T1 is the only target" },
+    { "mark": { "label": "fire" } },
+    { "act": { "fire": 0.2 } },   // one AAM3: its fire interval is longer than the hold
+    { "check": { "event": "own_launch", "type": "AAM3", "target": "T1" }, "within": 1, "label": "the player launched an AAM3 at T1" },
+    { "check": { "event": "missile_end", "type": "AAM3", "result": "hit", "since": "fire" }, "within": 30, "label": "the AAM3 hit T1" },
+    { "check": { "path": "own.station.ammo", "eq": 1 }, "label": "one of the two IRM-S2 is gone" },
+  ],
+}

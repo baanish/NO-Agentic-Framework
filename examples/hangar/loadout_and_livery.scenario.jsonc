@@ -1,0 +1,32 @@
+// The aircraft menu's loadout panel: pick a livery by its name, empty one hardpoint set, move the fuel slider, then fly and
+// check the aircraft that spawns carries what the menu showed. The menu picks a random livery when it opens on an aircraft
+// for the first time, so the livery step sets one before the check reads it.
+// The vanilla game alone: clean tier. From the repo root: no-agentic run examples/hangar/loadout_and_livery.scenario.jsonc
+{
+  "mission": "menu_start",
+  "observe": true,
+  "mods": "clean",
+  "timeout": 150,
+  "steps": [
+    { "hangar": { "open": "Sandrift Airbase" } },
+    { "wait": { "path": "hangar.open", "eq": true }, "timeout": 10, "label": "the aircraft menu is open" },
+    { "hangar": { "select": "COIN" } },
+    { "wait": { "path": "hangar.name", "eq": "CI-22 Cricket" }, "timeout": 10, "label": "the menu shows the CI-22" },
+    // The game loads the livery the menu opened on in the background and drops a livery set meanwhile, so hangar refuses one until then
+    { "wait": { "path": "hangar.livery_loading", "eq": false }, "timeout": 20, "label": "its first livery has loaded" },
+    { "hangar": { "livery": "PALA Desert Camo" } },
+    { "hangar": { "weapon": "none", "station": 3 } },
+    { "hangar": { "fuel": 0.5 } },
+    { "wait": { "path": "hangar.fuel_frac", "near": 0.5, "tol": 0.01 }, "timeout": 10, "label": "the fuel slider reads 50%" },
+    { "check": { "path": "hangar.livery", "eq": "PALA Desert Camo" }, "label": "the livery dropdown shows the chosen livery" },
+    { "check": { "path": "hangar.weapons", "eq": "12.7mm_internal none AGM1_triple none AAM3_double AGM_scanner1_double_compact" },
+      "label": "hardpoint set 3 is empty and the others keep the default loadout" },
+    { "screenshot": { "name": "menu_ci22" } },
+    { "hangar": { "buy": true } },
+    { "wait": { "path": "hangar.can_fly", "eq": true }, "timeout": 10, "label": "the Fly button is enabled once the airframe is owned" },
+    { "hangar": { "fly": true } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 30, "label": "the player's aircraft spawned" },
+    { "check": { "path": "own.type", "eq": "COIN" }, "label": "it is the CI-22" },
+    { "check": { "path": "own.fuel_frac", "near": 0.5, "tol": 0.02 }, "label": "it carries the fuel the slider set" },
+  ],
+}

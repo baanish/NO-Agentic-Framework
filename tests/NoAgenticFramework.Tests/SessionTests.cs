@@ -1,0 +1,86 @@
+using NoAgenticFramework.Runner;
+using static NoAgenticFramework.Tests.Program;
+
+namespace NoAgenticFramework.Tests;
+
+/// <summary>The session rules every command follows, and what call refuses before sending, without touching session.json.</summary>
+internal static class SessionTests
+{
+    public static readonly (string Name, Action Test)[] All =
+    {
+        ("with no session, run and launch start one while call and stop refuse", NoSession),
+        ("a live launch session is call's and stop's, and refuses run and launch with the way out", LiveLaunch),
+        ("a live scripted run refuses every other command", LiveRun),
+        ("a session whose game is gone refuses no command, since Take recovers it first", GameGone),
+        ("call refuses quit and unknown commands before sending, naming stop and the valid commands", CallRefusals),
+        ("a game this run did not start refuses the launch with its pid, one it started does not", OwnerGame),
+        ("the lock state reads WTSSessionInfoEx at the offsets that hold this process's own session id", LockStateLayout),
+    };
+
+    /// <summary>
+    /// The level-1 data sits 8-byte aligned, so reading the flags at offset 12 took SessionState, 0 for an active session, and
+    /// every active session read as locked. A null here means the session id isn't where the layout says, so the flags aren't either.
+    /// </summary>
+    static void LockStateLayout() => Expect(Game.SessionLocked() is not null, "WTSINFOEX's SessionId at offset 8 is this process's session");
+
+    static readonly string[] Commands = { Session.Run, Session.Launch, Session.Call, Session.Stop };
+    static readonly SessionMarker Launched = new(Session.Launch, @"C:\runs\poke", @"C:\Missions\_agentic airborne", 4242, 51000);
+
+    static string Decisions(SessionMarker? marker, bool alive) =>
+        string.Join(", ", Commands.Select(c => $"{c} {(Session.Refusal(c, marker, alive) is null ? "goes" : "refused")}"));
+
+    static void NoSession()
+    {
+        ExpectText(Decisions(null, false), "run goes, launch goes, call refused, stop refused");
+        ExpectContains(Session.Refusal(Session.Call, null, false) ?? "", "no-agentic launch");
+    }
+
+    static void LiveLaunch()
+    {
+        ExpectText(Decisions(Launched, true), "run refused, launch refused, call goes, stop goes");
+        ExpectText(Session.Refusal(Session.Run, Launched, true) ?? "", @"a launch session is live (game pid 4242, run folder C:\runs\poke); end it with no-agentic stop");
+    }
+
+    static void LiveRun()
+    {
+        var running = Launched with { Kind = Session.Run };
+        ExpectText(Decisions(running, true), "run refused, launch refused, call refused, stop refused");
+        ExpectContains(Session.Refusal(Session.Call, running, true) ?? "", "a scripted run is in progress (game pid 4242");
+    }
+
+    /// <summary>A crashed scripted run's marker refuses nobody either, so a dead run never locks commands out; Take recovers it.</summary>
+    static void GameGone()
+    {
+        ExpectText(Decisions(Launched, false), "run goes, launch goes, call goes, stop goes");
+        ExpectText(Decisions(Launched with { Kind = Session.Run }, false), "run goes, launch goes, call goes, stop goes");
+    }
+
+    /// <summary>The refusal before every launch: a group's host (ours) beside the owner's game (not ours), none running, and ours alone.</summary>
+    static void OwnerGame()
+    {
+        static string? Refused(int[] ours, int[] running)
+        {
+            try
+            {
+                Game.RefuseOwnerGame(ours, () => running);
+                return null;
+            }
+            catch (HarnessException e)
+            {
+                return e.Message;
+            }
+        }
+
+        Expect(Refused([], []) is null, "no game running launches");
+        Expect(Refused([4242], [4242]) is null, "a group's own host, already launched, does not refuse its clients");
+        ExpectContains(Refused([], [7001]) ?? "", "Nuclear Option is already running (pid 7001) and this run did not start it: the owner's game or another run's; wait for it to end or close it");
+        ExpectContains(Refused([4242], [4242, 7001, 7002]) ?? "", "(pid 7001, 7002)");
+    }
+
+    static void CallRefusals()
+    {
+        Expect(Session.CallRefusal("fly") is null && Session.CallRefusal("ready") is null && Session.CallRefusal("state") is null, "ready, state and the step commands go through");
+        ExpectContains(Session.CallRefusal("quit") ?? "", "no-agentic stop");
+        ExpectContains(Session.CallRefusal("status") ?? "", "unknown command \"status\" (valid: ready, ");
+    }
+}

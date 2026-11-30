@@ -1,0 +1,14 @@
+// Selftest, must be INCONCLUSIVE harness: (exit 2) under `no-agentic selftest`, which kills this run's game by PID 3 s
+// after the mark below reaches the trace: a crash inside the check's 30 s window. A game that exits mid-window never
+// reads as the condition being false. Run on its own, with nothing ending the game, it passes.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 90,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "mark": { "label": "the selftest ends the game here" } },
+    { "check": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "for": 30, "label": "holds 3,000 m for 30 s" },
+  ],
+}

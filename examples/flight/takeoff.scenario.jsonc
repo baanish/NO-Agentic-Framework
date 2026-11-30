@@ -1,0 +1,29 @@
+// Flight by the game's AI: from a runway start, fly mode=takeoff hands the player's pilot to the game's own
+// takeoff state, which lines up, runs and lifts off; at 75 m above the ground it would hand over to its combat AI, and the
+// framework turns that into the stated hold instead: gear up, the pilot back in its own state. No eject on the way, the flight
+// HUD up throughout, and the hold works again on a new heading afterwards. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/flight/takeoff.scenario.jsonc
+{
+  "mission": "runway_start",   // Multirole1 parked on Sandrift Airbase's runway (the player's side), facing north
+  "mods": "clean",
+  "ui": ["compass"],           // the flight HUD's compass, which PilotPlayerState.LeaveState would hide
+  "timeout": 240,
+  "steps": [
+    { "require": { "all": [ { "path": "own.alt_agl_m", "lt": 1 }, { "path": "own.gear", "eq": "down" } ] }, "label": "parked on the runway, gear down" },
+    { "mark": { "label": "takeoff" } },
+    { "fly": { "mode": "takeoff", "alt_msl_m": 1200, "hdg_deg": 0, "throttle": 0.8 } },
+    { "check": { "path": "truth.ai.own.state", "eq": "taking off" }, "within": 2, "label": "the player's pilot is in the game's takeoff state" },
+    { "wait": { "path": "fly.mode", "eq": "hold" }, "timeout": 60, "label": "the takeoff hands over to the hold" },
+    { "check": { "path": "truth.ai.own.state", "eq": "player controlled" }, "label": "the pilot is back in its own state" },
+    { "check": { "all": [ { "event": "gear", "state": "up", "since": "takeoff" }, { "path": "own.gear", "eq": "up" } ] }, "within": 10,
+      "label": "the gear comes up after the hand-over" },
+    { "wait": { "path": "own.alt_msl_m", "near": 1200, "tol": 100 }, "timeout": 120, "hold": 3, "label": "airborne at the stated 1,200 m" },
+    { "check": { "all": [ { "path": "own.alt_msl_m", "near": 1200, "tol": 100 }, { "path": "fly.mode", "eq": "hold" }, { "path": "own.gear", "eq": "up" },
+                          { "visible": "compass" }, { "not": { "event": "eject", "since": "takeoff" } }, { "not": { "event": "destroyed", "since": "takeoff" } } ] },
+      "for": 5, "label": "an airborne hold at 1,200 m, gear up, the flight HUD up, no eject" },
+
+    // Hand-back: the hold works again
+    { "fly": { "mode": "hold", "alt_msl_m": 1200, "hdg_deg": 90, "throttle": 0.8 } },
+    { "check": { "path": "own.hdg_deg", "near": 90, "tol": 5 }, "within": 40, "label": "the hold works again: it turns onto 090" },
+  ],
+}

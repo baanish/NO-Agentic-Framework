@@ -1,0 +1,192 @@
+using System;
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using BepInEx.Logging;
+using Newtonsoft.Json;
+using NoAgenticFramework.Shared;
+using UnityEngine;
+
+namespace NoAgenticFramework;
+
+/// <summary>
+/// trace.jsonl, written with the game's own Newtonsoft.Json and flushed per line: a header once the commands are registered,
+/// samples at <see cref="Protocol.TraceHz"/> on wall time while the gate is active (their content is <see cref="Observation"/>'s),
+/// events, a <c>time_scale</c> event whenever Time.timeScale changes, every command with its reply, and log records. Logs
+/// from the mods are kept at every level, the game's own ("Unity Log") from Error up.
+/// </summary>
+internal sealed class Trace : ILogListener
+{
+    readonly StreamWriter writer;
+
+    // Plugins may log from any thread, and Time is main-thread only, so log records wait here for the next frame.
+    readonly ConcurrentQueue<(string Level, string Source, string Text)> logs = new();
+    float nextSampleAt, lastScale;
+    bool broken;
+
+    /// <summary>
+    /// Samples a second: <see cref="Protocol.TraceHz"/>, or a scenario's <c>sample_hz</c> capped at the physics rate, since a
+    /// sample between two physics steps would repeat the last one. Samples run on frames, so a slower frame rate caps it too.
+    /// </summary>
+    readonly int hz;
+
+    public Trace(string path, int hz)
+    {
+        writer = new StreamWriter(path, append: false, new UTF8Encoding(false)) { AutoFlush = true };
+        lastScale = Time.timeScale;
+        this.hz = Math.Max(1, Math.Min(hz, Mathf.RoundToInt(1f / Time.fixedDeltaTime)));
+    }
+
+    public void Header() => Record(RecordKinds.Header, (RecordFields.Version, Protocol.PluginVersion), (RecordFields.Hz, hz));
+
+    /// <summary>A command with its reply; <paramref name="by"/> is <see cref="EventNames.ByHuman"/> for one the owner's F8 panel sent.</summary>
+    public void Command(string name, string[] args, string replyJson, string? by = null) => Write(RecordKinds.Command, w =>
+    {
+        w.WritePropertyName(RecordFields.Name);
+        w.WriteValue(name);
+        w.WritePropertyName(RecordFields.Args);
+        w.WriteStartArray();
+        foreach (var a in args)
+        {
+            w.WriteValue(a);
+        }
+
+        w.WriteEndArray();
+        w.WritePropertyName(RecordFields.Reply);
+        w.WriteRawValue(replyJson);
+        if (by is not null)
+        {
+            w.WritePropertyName(RecordFields.By);
+            w.WriteValue(by);
+        }
+    });
+
+    /// <summary>The latest sample record, for <c>state</c>; null before the first.</summary>
+    public string? LastSample { get; private set; }
+
+    /// <summary>
+    /// Once per frame, on the main thread; <paramref name="sample"/> writes a sample's groups when one is due, and
+    /// <paramref name="truth"/>, when given, a truth record's right after it, from the same frame.
+    /// </summary>
+    public void Tick(bool sampling, Action<JsonTextWriter> sample, Action<JsonTextWriter>? truth)
+    {
+        if (focused != UnityEngine.Application.isFocused)
+        {
+            focused = UnityEngine.Application.isFocused;
+            Event(EventNames.FocusChanged, (SampleFields.Focused, focused));
+        }
+
+        while (logs.TryDequeue(out var log))
+        {
+            Record(RecordKinds.Log, (RecordFields.Level, log.Level), (RecordFields.Source, log.Source), (RecordFields.Text, log.Text));
+        }
+
+        // The time command records its own writes through TimeScale, so any change seen here is the game's (a pause menu, say).
+        if (Time.timeScale != lastScale)
+        {
+            TimeScale(lastScale, Time.timeScale, EventNames.ByGame);
+        }
+
+        float now = Time.realtimeSinceStartup;
+        if (sampling && now >= nextSampleAt)
+        {
+            nextSampleAt = Math.Max(nextSampleAt + 1f / hz, now);
+            LastSample = Write(RecordKinds.Sample, sample) ?? LastSample;
+            if (truth != null)
+            {
+                Write(RecordKinds.Truth, truth);
+            }
+        }
+    }
+
+    /// <summary>A time_scale event tagged with its writer; the per-frame check then sees the new scale as already reported.</summary>
+    public void TimeScale(float from, float to, string by)
+    {
+        lastScale = to;
+        Event(EventNames.TimeScale, (RecordFields.From, from), (RecordFields.To, to), (RecordFields.By, by));
+    }
+
+    public void Event(string name, params (string Field, object Value)[] fields) => Record(RecordKinds.Event, [(RecordFields.Name, name), .. fields]);
+
+    /// <summary>A record of flat name and value pairs.</summary>
+    void Record(string kind, params (string Field, object Value)[] fields) => Write(kind, w =>
+    {
+        foreach (var (field, value) in fields)
+        {
+            w.WritePropertyName(field);
+            w.WriteValue(value);
+        }
+    });
+
+    public void LogEvent(object sender, LogEventArgs e)
+    {
+        if (e.Source is UnityLogSource && (e.Level & (LogLevel.Error | LogLevel.Fatal)) == 0)
+        {
+            return;
+        }
+
+        logs.Enqueue((e.Level.ToString(), e.Source.SourceName, e.Data?.ToString() ?? ""));
+
+        // BepInEx flushes LogOutput.log on a 2 s timer, which a crash or the quit cuts short, and the runner judges the mods
+        // by the error lines in that file, so each one reaches disk as it is logged. The disk listener is registered before
+        // any plugin, so it already holds this line.
+        if ((e.Level & (LogLevel.Error | LogLevel.Fatal)) != 0)
+        {
+            foreach (var disk in BepInEx.Logging.Logger.Listeners.OfType<DiskLogListener>())
+            {
+                disk.LogWriter?.Flush();
+            }
+        }
+    }
+
+    public void Dispose() => writer.Dispose();
+
+    bool focused = UnityEngine.Application.isFocused;
+
+    /// <summary>One record as the trace would hold it, without writing it: a screenshot's sidecar is a sample from its frame.</summary>
+    public static string Render(string kind, Action<JsonTextWriter> body)
+    {
+        var text = new StringWriter(CultureInfo.InvariantCulture);
+        using (var w = new JsonTextWriter(text))
+        {
+            w.WriteStartObject();
+            w.WritePropertyName(RecordFields.Kind);
+            w.WriteValue(kind);
+            w.WritePropertyName(RecordFields.SimTime);
+            w.WriteValue(Math.Round(Time.time, 3));
+            w.WritePropertyName(RecordFields.WallTime);
+            w.WriteValue(Math.Round(Time.realtimeSinceStartup, 3));
+            w.WritePropertyName(RecordFields.Frame);
+            w.WriteValue(Time.frameCount);
+            body(w);
+            w.WriteEndObject();
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>Writes one record and returns its line, or null once the trace has broken.</summary>
+    string? Write(string kind, Action<JsonTextWriter> body)
+    {
+        if (broken)
+        {
+            return null;
+        }
+
+        try
+        {
+            string line = Render(kind, body);
+            writer.WriteLine(line);
+            return line;
+        }
+        catch (Exception e)
+        {
+            // Logged once: the error comes back through LogEvent, and a broken trace must not log every frame.
+            broken = true;
+            Plugin.Log.LogError("The trace stopped after an error: " + e);
+            return null;
+        }
+    }
+}

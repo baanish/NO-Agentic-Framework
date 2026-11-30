@@ -1,0 +1,328 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using NoAgenticFramework.Shared;
+
+namespace NoAgenticFramework.Runner;
+
+/// <summary>
+/// <c>no-agentic mcp</c> (decision 14): the CLI as an MCP server over stdio, newline-delimited JSON-RPC 2.0. Each tool runs
+/// its verb as a child no-agentic process and returns what that prints, so the server is never a second implementation of a
+/// command. A client cuts a slow tool call off (Codex at 60 s by default; Claude Code after about 28 h), so a call waits at
+/// most <see cref="WaitS"/> for its child, and <c>result</c> answers for an <see cref="Outlasting"/> verb still running.
+/// </summary>
+internal static class Mcp
+{
+    const int WaitS = 40;
+
+    static readonly string Cwd = Directory.GetCurrentDirectory();
+    static readonly string RunsDir = Path.Combine(Cwd, ".agentic", "runs");
+    static readonly object Gate = new();
+    static Job? pending;
+
+    /// <summary>
+    /// Set in a child's environment, so the child writes its console text as UTF-8 (<see cref="Program"/>): its own console,
+    /// hidden by CreateNoWindow, would otherwise write in the OEM code page, which has no Cyrillic or CJK.
+    /// </summary>
+    internal const string ChildEnv = "NO_AGENTIC_MCP";
+
+    /// <summary>The verbs that may outlast a tool call, and so answer through <c>result</c>.</summary>
+    static readonly string[] Outlasting = { "run", "smoke", "selftest", "launch", "stop" };
+
+    /// <summary>A tool: its verb, what it tells an agent, its parameters, the required ones, and whether its exit code is a verdict rather than a refusal.</summary>
+    sealed record Tool(string Name, string Description, string[] Args, string[] Required, bool Verdict = false);
+
+    static readonly Dictionary<string, (string Type, string Description)> Params = new()
+    {
+        ["path"] = ("string", $"The scenario file, <check>.scenario.jsonc, absolute or relative to {Cwd}."),
+        ["list"] = ("boolean", "Print every step kind, argument, condition, sample path and event a scenario may use, instead of linting a file."),
+        ["entry"] = ("string", $"A mod's build folder (absolute or relative to {Cwd}), or installed:<id> for a plugin already in the game's BepInEx/plugins."),
+        ["live"] = ("boolean", "Smoke installed:<id> in the live tier: the player's real install with the framework added for the run and restored after. Without it, a copy of the install."),
+        ["folder"] = ("string", $"A run folder, such as {Path.Combine(RunsDir, "<stamp>-<scenario>")}."),
+        ["command"] = ("string", $"The command: {string.Join(", ", Session.CallCommands)}."),
+        ["args"] = ("object", "The command's arguments as key: value pairs (strings, numbers or true/false): the keys of the scenario step of that name, "
+            + "where there is one; config reads a setting without value and checks one with dry_run=true."),
+        ["game_dir"] = ("string", "The Nuclear Option install folder, when the Steam lookup fails."),
+        ["show"] = ("boolean", "Keep the game window restored instead of minimizing it."),
+        ["resolution"] = ("string", "A borderless window of <w>x<h>, such as 2560x1440, instead of the 1280x720 one, for a person watching with show."),
+        ["monitor"] = ("string", "The monitor the game window opens on: <w>x<h>, the one monitor of that size and orientation (such as 2560x1440), or primary. "
+            + "The window is borderless at that monitor's size unless resolution names another, and stays shown there with focus handed back, as show does."),
+        ["input"] = ("boolean", "Leave physical input on, so a person can take over the game window."),
+        ["mute"] = ("boolean", "With stage=true, keep the game's sound off at the hand-off."),
+        ["stage"] = ("boolean", "Run every scenario step with input locked, then freeze at 0x and hand the person the game's free camera and sound. A failed step ends the session."),
+        ["steam_mp"] = ("boolean", "Host the scenario's mission as a Steam game instead of offline single player, and allow Steam or UDP multiplayer; "
+            + "another PC joins with -autoConnect <host SteamID64> from a different Steam account (the same account disconnects the player). "
+            + "It has no password: any account that knows the host's SteamID64 can join while it runs. Refused with peers."),
+        ["join"] = ("string", "Run the scenario as a client of a host on another PC (that PC's run with steam_mp): a SteamID64, or <address>:<port> for UDP, with no password; or @<file>, "
+            + "which the game waits at its menu for, writing <file>.menu once ready to join (a relative path is taken from this MCP server's current directory, so give a full one); "
+            + "a password goes only in that file's body, after the target and a space. Refused with peers and steam_mp."),
+        ["steam"] = ("boolean", "Start the game through Steam (steam.exe -applaunch) instead of directly, so Steam's overlay and its FPS counter come up and the player's "
+            + "Steam launch options apply; the run is otherwise the same offline one. Not steam_mp, which changes how the mission is hosted. Refused with peers. "
+            + "Compare frame times only between runs started the same way."),
+        ["game_arg"] = ("array", "Extra arguments for the game's command line, one per item, after the runner's own, such as [\"-force-d3d12\"]. "
+            + "An argument the runner sets itself (the mission, network, window, frame cap and log flags, -agentic and --doorstop- ones) is refused."),
+        ["computer_use"] = ("boolean", "A session for Codex's computer use to drive a UI no command reaches: input on, a 1920x1080 window kept in front, "
+            + "and the always_allowed_app_ids entries and Codex prompt printed."),
+        ["save_mission"] = ("string", "Also write the scenario's mission as Missions/<title>/ in the game's mission list, for the player to play, with its aircraft, vehicle "
+            + "and ship spawns as mission units timed by the mission's own objectives (fly, act, ai, config and missile spawns stay out). Refused when the folder exists; never removed."),
+        ["speed"] = ("number", $"Sim speed for the run, {CommandArgs.SpeedRange}. Without it a run plays at 4x after its first wait (1x for fly mode=ai, held acts and groups), and a scenario's \"speed\" field applies; this overrides both."),
+        ["realtime"] = ("boolean", "Play the run at 1x, the same as speed=1: for final checks, debugging, and breakup distributions."),
+        ["uncapped"] = ("boolean", "Launch with -limitframerate 1000 for frame-cost measurements."),
+        ["digest"] = ("boolean", "Return the compact verdict digest. MCP verdict tools always return it."),
+        ["allow_apps"] =("string", "With computer_use, more executables or app ids Codex may use besides NuclearOption.exe, comma-separated, for a mod's own window."),
+    };
+
+    static readonly string Still = "It takes longer than a tool call may last, so it answers that it is still running, and result returns its output once it ends.";
+
+    static readonly Tool[] Tools =
+    {
+        new("lint", "Checks a <check>.scenario.jsonc and its mission without starting the game: OK with the step count, or every error with the valid "
+            + "choices (exit 2). With join, checks the scenario as a joined client. With list=true, prints every name a scenario may use instead.",
+            ["path", "list", "game_dir", "save_mission", "steam_mp", "join"], []),
+        new("run", "Runs a scenario on the real game for a verdict: PASS (exit 0), FAIL (1) or INCONCLUSIVE (2), or MEASURED (0) for a measurement. It "
+            + "lints, launches Nuclear Option minimized with physical input locked, runs the steps on sim time at 4x by default (realtime=true for 1x, in a final check), restores the PC and returns the digest: the "
+            + $"verdict line, every step that did not pass with the values that decided it, and the run folder under {RunsDir}, whose story.md tells the "
+            + $"whole run. INCONCLUSIVE setup: means fix the scenario; harness: means the framework or the PC. A run takes one to five minutes. {Still}",
+            ["path", "game_dir", "show", "resolution", "monitor", "save_mission", "steam_mp", "speed", "realtime", "uncapped", "steam", "game_arg", "join", "digest"], ["path"], Verdict: true),
+        new("smoke", "Smoke-tests a mod with no scenario: loads it with the installed mod stack, holds 3,000 m for 60 s and checks its log for errors; "
+            + $"returns the digest, the run folder under {RunsDir}. Takes about 90 s. {Still}", ["entry", "live", "game_dir", "show", "resolution", "monitor", "uncapped", "digest"], ["entry"], Verdict: true),
+        new("selftest", "Runs the framework's six self-test scenarios on the real game (six launches, about six minutes) and prints each one's expected and "
+            + $"actual exit code, exit 0 when all match: use it when verdicts look wrong or after a game update. {Still}", ["game_dir", "show", "resolution", "monitor", "uncapped", "digest"], [], Verdict: true),
+        new("digest", "Prints a finished run's digest from its folder: the verdict line, every step that did not pass with the values that decided it, the "
+            + "steps never run. A launch session's folder has none; read its story.md.", ["folder"], ["folder"], Verdict: true),
+        new("launch", "Boots a scenario's mission on the real game and leaves it running for call, ignoring the scenario's steps (a draft with none "
+            + "launches). Prints {\"pid\", \"port\", \"run\"} once the mission is ready, usually within 30 s; when it takes longer, result returns that line. "
+            + "While the session is live, run, smoke and launch refuse. End it with stop; a session with no call for 600 s quits by itself, computer_use=true included, and the next "
+            + "run, smoke, selftest, launch, call or stop restores the PC. input=true or stage=true never idle-quits. stage=true runs the steps first and hands over only if every step passes.", ["path", "game_dir", "show", "resolution", "monitor", "input", "stage", "mute", "computer_use", "allow_apps", "save_mission", "steam_mp", "uncapped", "steam", "game_arg"], ["path"]),
+        new("doctor", "Tests the session lock, PlayerPrefs export, game and BepInEx files, Missions write access, Steam and game build id without launching. Each probe reports ok or blocked with its path and error; exit 0 all ok, 2 otherwise.", ["game_dir"], []),
+        new("status", "Reads session state without recovery: live, PID, run folder, tier, launch kind, input, launch arguments, how the game was started (direct or steam) with any extra game arguments, and restore completion. Includes the MCP server's runner version, SHA-256 and newer-installed-copy notice. Optional folder selects a finished run.", ["folder"], []),
+        new("call", "Sends one command to the live launch session and returns the game's JSON reply: exit 0 ok, 1 refused by the game (refused says "
+            + "why), 2 not delivered. state returns the latest sample (own, contacts, threats, fly), the quickest way to learn the paths a check reads, "
+            + "and state args={tier: truth} adds the truth block beside it; "
+            + "spawn args={kind: missile, type: AAM2, faction: Boscali, back_m: 3000, left_m: 1500, speed_mps: 450, name: m1} puts a missile behind the "
+            + "player; ui args={filter: <part of a name>} finds a mod's UI element names.", ["command", "args"], ["command"]),
+        new("stop", "Ends the live launch session: quits the game, restores PlayerPrefs, the mission folder and in the live tier the install, and "
+            + "writes the session's story.md (every call in time order, no verdict) in its run folder.", [], []),
+        new("result", $"Returns the output of the latest run, smoke, selftest, launch or stop once it ends, waiting up to {WaitS} s, even when its own "
+            + "call already returned it; or says it is still running, so call it again.", [], []),
+    };
+
+    static readonly string Instructions = "no-agentic playtests Nuclear Option mods: it launches the game into a mission, runs a <check>.scenario.jsonc "
+        + "against it on sim time and returns PASS, FAIL or INCONCLUSIVE with the evidence. Write a scenario with lint list=true at hand and lint it; "
+        + "launch it and poke the live game with call (state, spawn, fly, act) to learn names and geometry, then stop; run it for the verdict. "
+        + $"Every run and session writes a folder under {RunsDir}: read its story.md first, and never read trace.jsonl whole. One game at a time. "
+        + "AGENTS.md and docs/WRITING-SCENARIOS.md in the NO-Agentic-Framework repo are the full guide.";
+
+    public static int Serve()
+    {
+        _ = RunnerDiagnostics.Identity();
+        // The protocol owns stdout; nothing else in this process may write there.
+        var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
+        Console.SetOut(Console.Error);
+        var calls = new List<Task>();
+        using var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
+        while (stdin.ReadLine() is { } line)
+        {
+            calls.Add(Task.Run(() =>
+            {
+                if (line.Trim().Length > 0 && Reply(line) is { } reply)
+                {
+                    lock (stdout)
+                    {
+                        stdout.WriteLine(reply.ToJsonString(Runs.OneLine));
+                    }
+                }
+            }));
+        }
+
+        Task.WaitAll(calls.ToArray());
+        return 0;
+    }
+
+    /// <summary>The answer to one message; null for a notification (initialized, cancelled), which takes none.</summary>
+    static JsonObject? Reply(string line)
+    {
+        JsonObject request;
+        try
+        {
+            request = JsonNode.Parse(line) as JsonObject ?? throw new JsonException("not an object");
+        }
+        catch (JsonException e)
+        {
+            return Message(null, Error(-32700, "not a JSON-RPC message: " + e.Message), "error");
+        }
+
+        if (!request.TryGetPropertyValue("id", out var id))
+        {
+            return null;
+        }
+
+        var p = request["params"] as JsonObject;
+        try
+        {
+            return request["method"]?.GetValue<string>() switch
+            {
+                "initialize" => Message(id, new JsonObject
+                {
+                    // A version this server doesn't speak gets one it does; 2025-03-26 is left out, since it requires JSON-RPC batches.
+                    ["protocolVersion"] = p?["protocolVersion"]?.GetValue<string>() is ("2024-11-05" or "2025-06-18" or "2025-11-25") and var asked ? asked : "2025-06-18",
+                    ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
+                    ["serverInfo"] = new JsonObject { ["name"] = "no-agentic", ["version"] = RunnerDiagnostics.Version, ["description"] = RunnerDiagnostics.Identity().ToJsonString() }, ["instructions"] = Instructions,
+                }),
+                "ping" => Message(id, new JsonObject()),
+                "tools/list" => Message(id, new JsonObject { ["tools"] = new JsonArray(Tools.Select(Schema).ToArray<JsonNode?>()) }),
+                "tools/call" => Message(id, Call(p)),
+                var method => Message(id, Error(-32601, $"no method \"{method}\" (this server answers initialize, ping, tools/list and tools/call)"), "error"),
+            };
+        }
+        catch (Exception e)
+        {
+            // Every request gets an answer, or the client waits out its timeout: a bad argument is the caller's error, anything
+            // else (a child that would not start) the server's.
+            return Message(id, Error(e is ArgumentException or InvalidOperationException or FormatException ? -32602 : -32603, e.Message), "error");
+        }
+    }
+
+    static JsonObject Message(JsonNode? id, JsonNode body, string kind = "result") => new() { ["jsonrpc"] = "2.0", ["id"] = id?.DeepClone(), [kind] = body };
+
+    static JsonObject Error(int code, string message) => new() { ["code"] = code, ["message"] = message };
+
+    static JsonObject Schema(Tool tool) => new()
+    {
+        ["name"] = tool.Name, ["description"] = tool.Description,
+        ["inputSchema"] = new JsonObject
+        {
+            ["type"] = "object", ["additionalProperties"] = false, ["required"] = new JsonArray(tool.Required.Select(r => (JsonNode?)r).ToArray()),
+            ["properties"] = new JsonObject(tool.Args.Select(a => KeyValuePair.Create(a, (JsonNode?)Property(Params[a])))),
+        },
+    };
+
+    /// <summary>A parameter's schema; the one array, game_arg, holds strings.</summary>
+    static JsonObject Property((string Type, string Description) p) => p.Type == "array"
+        ? new() { ["type"] = p.Type, ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = p.Description }
+        : new() { ["type"] = p.Type, ["description"] = p.Description };
+
+    /// <summary>A tools/call: an unknown tool or argument is a protocol error naming the valid ones; a command the CLI refuses is a result with isError.</summary>
+    static JsonObject Call(JsonObject? p)
+    {
+        string name = p?["name"]?.GetValue<string>() ?? throw new ArgumentException("tools/call needs a name");
+        var tool = Tools.FirstOrDefault(t => t.Name == name) ?? throw new ArgumentException($"unknown tool \"{name}\" (valid: {string.Join(", ", Tools.Select(t => t.Name))})");
+        var given = p["arguments"] as JsonObject ?? new JsonObject();
+        if (given.Select(a => a.Key).Where(a => !tool.Args.Contains(a)).Concat(tool.Required.Where(r => given[r] is null).Select(r => r + " (required)")).ToList() is { Count: > 0 } wrong)
+        {
+            throw new ArgumentException($"{tool.Name} takes {(tool.Args.Length > 0 ? string.Join(", ", tool.Args) : "no arguments")}; got {string.Join(", ", wrong)}");
+        }
+
+        // A dropped argument would send the command bare, and an optional one (state's tier, ui's filter) would answer as if right.
+        if (given["args"] is { } args && args is not JsonObject)
+        {
+            throw new ArgumentException("call's args is an object of key: value pairs, such as {\"tier\": \"truth\"}");
+        }
+
+        if ((given["args"] as JsonObject)?.FirstOrDefault(a => a.Value is not JsonValue).Key is { } notScalar)
+        {
+            throw new ArgumentException($"args.{notScalar} must be a string, number or true/false");
+        }
+
+        var cli = Arguments(name, given);
+
+        // Pending from its start, so result answers for a job whose own call the client cut short (Esc, a shorter timeout), even
+        // one that ends inside that call; a job still running stays pending, since a second one started meanwhile is refused by
+        // the session lock, and an ended one gives way, so it never answers for a newer one.
+        Job? job;
+        lock (Gate)
+        {
+            job = tool.Name == "result" ? pending : Job.Start(tool, cli);
+            if (Outlasting.Contains(tool.Name) && pending is not { Process.HasExited: false })
+            {
+                pending = job;
+            }
+        }
+
+        var (text, exit) = job is null ? ($"nothing is pending: {string.Join(", ", Outlasting)} answer here when they outlast a tool call", (int?)null) : Answer(job);
+        var content = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text });
+        var identity = RunnerDiagnostics.Identity();
+        if (name == "status" || identity["installed_newer"]?.GetValue<bool>() == true)
+            content.Add(new JsonObject { ["type"] = "text", ["text"] = "MCP server runner: " + identity.ToJsonString() });
+        if (exit is not null)
+        {
+            content.Add(new JsonObject { ["type"] = "text", ["text"] = $"exit {exit}" });
+        }
+
+        // A verdict (FAIL 1, INCONCLUSIVE 2) is the answer; any other exit from a verdict tool, such as a crash, is an error.
+        return new JsonObject { ["content"] = content, ["isError"] = exit is not (null or 0) && !(job!.Tool.Verdict && exit is 1 or 2) };
+    }
+
+    internal static List<string> Arguments(string name, JsonObject given)
+    {
+        var tool = Tools.Single(t => t.Name == name);
+        string? Text(string key) => given[key] is JsonValue v ? Scalar(v) : null;
+        var cli = new List<string> { name };
+        cli.AddRange(Text("list") == "true" ? new[] { "--list" } : new[] { "path", "entry", "folder", "command" }.Select(Text).OfType<string>());
+        cli.AddRange((given["args"] as JsonObject ?? new JsonObject()).Select(a => $"{a.Key}={Scalar((JsonValue)a.Value!)}"));
+        foreach (string flag in CliArguments.Flags.GetValueOrDefault(name) ?? [])
+        {
+            if (flag == "list") continue;
+            string key = flag.Replace('-', '_');
+            if (flag == "digest" && tool.Verdict) continue;
+            if (given[key] is JsonArray items)
+            {
+                foreach (var item in items)
+                {
+                    cli.Add("--" + flag);
+                    cli.Add(item is JsonValue v ? Scalar(v) : throw new ArgumentException($"{key} holds strings, one game argument each"));
+                }
+            }
+            else if (Params.TryGetValue(key, out var parameter) && Text(key) is { } value)
+            {
+                if (parameter.Type == "boolean") { if (value == "true") cli.Add("--" + flag); }
+                else { cli.Add("--" + flag); cli.Add(value); }
+            }
+        }
+        if (tool.Verdict && name != "digest") cli.Add("--digest");
+        return cli;
+    }
+
+    /// <summary>An argument as the CLI takes it: a string as it is, a number or true/false as JSON writes it.</summary>
+    static string Scalar(JsonValue v) => v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : v.ToJsonString();
+
+    /// <summary>
+    /// What the CLI printed and its exit code once the job ends within <see cref="WaitS"/>; else the job stays (or becomes) the
+    /// pending one and the answer says it is still running. An ended job stays pending, so result can still return it.
+    /// </summary>
+    static (string Text, int? Exit) Answer(Job job)
+    {
+        bool ended = job.Process.WaitForExit(WaitS * 1000);
+        lock (Gate)
+        {
+            if (!ended)
+            {
+                pending = job;
+            }
+        }
+
+        return ended ? (string.Join("\n", job.Output.Result.Select(o => o.Replace("\r\n", "\n").TrimEnd()).Where(o => o.Length > 0)), job.Process.ExitCode)
+            : ($"{job.Tool.Name} is still running (no-agentic pid {job.Process.Id}, started {job.Process.StartTime:HH:mm:ss}). {Still}", null);
+    }
+
+    /// <summary>
+    /// One verb run as a child no-agentic process: its stderr, then its stdout, which is the order the CLI prints them in. The
+    /// child writes both as UTF-8 (<see cref="ChildEnv"/>), the hand-off line launch writes itself included.
+    /// </summary>
+    sealed record Job(Tool Tool, Process Process, Task<string[]> Output)
+    {
+        public static Job Start(Tool tool, IEnumerable<string> args)
+        {
+            var psi = new ProcessStartInfo(Environment.ProcessPath!)
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = new UTF8Encoding(false), StandardErrorEncoding = new UTF8Encoding(false), Environment = { [ChildEnv] = "1" },
+            };
+            args.ToList().ForEach(psi.ArgumentList.Add);
+            var process = Process.Start(psi)!;
+            process.StandardInput.Close();
+            return new Job(tool, process, Task.WhenAll(process.StandardError.ReadToEndAsync(), process.StandardOutput.ReadToEndAsync()));
+        }
+    }
+}

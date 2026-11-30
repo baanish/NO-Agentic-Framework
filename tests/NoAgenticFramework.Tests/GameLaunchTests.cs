@@ -1,0 +1,81 @@
+using System.Text.Json.Nodes;
+using NoAgenticFramework.Runner;
+using NoAgenticFramework.Shared;
+using static NoAgenticFramework.Tests.Program;
+
+namespace NoAgenticFramework.Tests;
+
+/// <summary>How the game is started: through Steam with <c>--steam</c>, and with <c>--game-arg</c> arguments after the runner's own.</summary>
+internal static class GameLaunchTests
+{
+    public static readonly (string Name, Action Test)[] All =
+    {
+        ("a Steam launch hands steam.exe the game's arguments unchanged after -applaunch and the app id", SteamArguments),
+        ("a Steam launch's game is the first NuclearOption process not running before it, or a harness error after the bounded wait", NewGamePid),
+        ("--game-arg refuses an argument the runner sets, in any case, and quotes one with a space", GameArgRefusals),
+        ("--game-arg repeats and may carry a --doorstop- value to its refusal; --steam is run's and launch's", CliFlags),
+        ("MCP passes steam and each game_arg item to the CLI", McpFlags),
+        ("status reports how the game was started and its extra arguments", Status),
+    };
+
+    static void SteamArguments() =>
+        ExpectText(Game.SteamArguments("--doorstop-enabled true --doorstop-target-assembly \"C:\\r un\\Preloader.dll\" -agentic \"C:\\r un\" -force-d3d12"),
+            "-applaunch 2168680 --doorstop-enabled true --doorstop-target-assembly \"C:\\r un\\Preloader.dll\" -agentic \"C:\\r un\" -force-d3d12");
+
+    static void NewGamePid()
+    {
+        var lists = new Queue<int[]>([[7001], [7001], [7001, 8123]]);
+        int slept = 0;
+        ExpectText(Game.NewGamePid([7001], () => lists.Dequeue(), _ => slept++).ToString(), "8123");
+        ExpectText(slept.ToString(), "2");
+
+        slept = 0;
+        string? refused = null;
+        try
+        {
+            Game.NewGamePid([7001], () => [7001], _ => slept++);
+        }
+        catch (HarnessException e)
+        {
+            refused = e.Message;
+        }
+
+        ExpectContains(refused ?? "", "--steam: no new NuclearOption process appeared within 60 s of steam.exe -applaunch 2168680");
+        ExpectText(slept.ToString(), "240");
+    }
+
+    static void GameArgRefusals()
+    {
+        Expect(Game.GameArgError("-force-d3d12") is null, "-force-d3d12 goes through");
+        Expect(Game.GameArgError("Very High") is null, "a value goes through");
+        foreach (string owned in new[] { "-logfile", "-LimitFrameRate", "-socket", "-agenticTruth", "--doorstop-enabled", "--Doorstop-target-assembly", "-screen-width", "-joinlobby", "-SteamServerInit" })
+        {
+            ExpectContains(Game.GameArgError(owned) ?? "", $"--game-arg {owned}: the runner owns this argument");
+        }
+
+        ExpectContains(Game.GameArgError("-a\"b") ?? "", "may not hold a double quote");
+        ExpectText(Game.QuoteGameArg("Very High") + " " + Game.QuoteGameArg("-force-d3d12"), "\"Very High\" -force-d3d12");
+    }
+
+    static void CliFlags()
+    {
+        Expect(CliArguments.Validate(["run", "x", "--steam", "--game-arg", "-force-d3d12", "--game-arg", "--doorstop-enabled"]) is null, "repeated --game-arg");
+        Expect(CliArguments.Validate(["launch", "x", "--steam"]) is null, "launch --steam");
+        ExpectContains(CliArguments.Validate(["smoke", "x", "--steam"]) ?? "", "unknown or repeated argument '--steam'");
+        ExpectContains(CliArguments.Validate(["run", "x", "--steam", "--steam"]) ?? "", "unknown or repeated argument '--steam'");
+        ExpectContains(CliArguments.Validate(["run", "x", "--game-arg"]) ?? "", "--game-arg needs a value");
+        ExpectText(string.Join(' ', CliArguments.GameArgs(["run", "x", "--game-arg", "-force-d3d12", "--steam", "--game-arg", "-a"])), "-force-d3d12 -a");
+        ExpectText(string.Join(' ', CliArguments.PositionalFirst(["launch", "--game-arg", "-force-d3d12", "scene.jsonc"])), "launch scene.jsonc --game-arg -force-d3d12");
+    }
+
+    static void McpFlags() =>
+        ExpectText(string.Join(' ', Mcp.Arguments("run", new JsonObject { ["path"] = "scene", ["steam"] = true, ["game_arg"] = new JsonArray("-force-d3d12", "-a") })),
+            "run scene --steam --game-arg -force-d3d12 --game-arg -a --digest");
+
+    static void Status()
+    {
+        var record = JsonNode.Parse("""{"launched_by":"steam","game_args":["-force-d3d12"]}""")!.AsObject();
+        var status = RunnerDiagnostics.Describe(null, false, "folder", record);
+        ExpectText($"{status["launched_by"]!.GetValue<string>()} {status["game_args"]!.ToJsonString()}", $"{LaunchedBy.Steam} [\"-force-d3d12\"]");
+    }
+}

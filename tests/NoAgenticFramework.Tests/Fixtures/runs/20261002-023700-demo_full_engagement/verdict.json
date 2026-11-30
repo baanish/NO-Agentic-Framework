@@ -1,0 +1,379 @@
+{
+  "verdict": "FAIL",
+  "reason": "check the game warns of S1's radar missile: no event warning_on type=SAM_Radar1 since t=25.91 at t=88.35",
+  "exit_code": 1,
+  "steps": [
+    {
+      "kind": "gate",
+      "label": "ready",
+      "outcome": "pass",
+      "t": 1.245,
+      "detail": "_agentic hostile_fighter, Fighter1; loaded NO Missile Indicators",
+      "state": ""
+    },
+    {
+      "kind": "fly",
+      "label": "mode=hold alt_msl_m=3000 hdg_deg=0 throttle=0.8",
+      "outcome": "pass",
+      "t": 1.306,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "wait",
+      "label": "level at 3,000 m",
+      "outcome": "pass",
+      "t": 3.476,
+      "detail": "worst own.alt_msl_m 2,996.83 (3,000 +/- 100), held 2.1 s over 22 samples",
+      "state": "own.alt_msl_m 2,998.05, own.alt_agl_m 2,590.23, own.hdg_deg 0.01, own.tas_mps 218.24, own.roll_deg 0.01, fly.mode hold"
+    },
+    {
+      "kind": "screenshot",
+      "label": "name=1_start",
+      "outcome": "pass",
+      "t": 3.487,
+      "detail": "shots/1_start.png",
+      "state": ""
+    },
+    {
+      "kind": "spawn",
+      "label": "kind=aircraft type=COIN faction=Boscali back_m=-3500 speed_mps=150 name=T1",
+      "outcome": "pass",
+      "t": 3.565,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "ai",
+      "label": "path=T1 points=27342,40000,3000",
+      "outcome": "pass",
+      "t": 3.579,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "wait",
+      "label": "the player's HQ tracks T1",
+      "outcome": "pass",
+      "t": 7.176,
+      "detail": "contacts.T1.live true (= true)",
+      "state": "contacts.T1.live true, own.alt_msl_m 2,999.81, own.alt_agl_m 2,775.82, own.hdg_deg 0, own.tas_mps 229.95, own.roll_deg 0.01, fly.mode hold"
+    },
+    {
+      "kind": "act",
+      "label": "station=2",
+      "outcome": "pass",
+      "t": 7.241,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "act",
+      "label": "target=T1",
+      "outcome": "pass",
+      "t": 7.253,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "analyze",
+      "label": "target=T1",
+      "outcome": "pass",
+      "t": 7.274,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "check",
+      "label": "the game's AI calls an MMR-S3 at T1 a valid shot",
+      "outcome": "pass",
+      "t": 7.376,
+      "detail": "analyze T1 at t=7.27 with MMR-S3: valid (opportunity 0.76, intercept 1, 3,130.2 m of 1,000 to 15,000, 2.15 deg of 30)",
+      "state": "own.alt_msl_m 2,999.74, own.alt_agl_m 2,787.31, own.hdg_deg 0, own.tas_mps 230.6, own.roll_deg 0.02, fly.mode hold"
+    },
+    {
+      "kind": "mark",
+      "label": "label=shot1",
+      "outcome": "pass",
+      "t": 7.412,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "act",
+      "label": "fire=0.2",
+      "outcome": "pass",
+      "t": 7.421,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "screenshot",
+      "label": "name=2_launch",
+      "outcome": "pass",
+      "t": 7.431,
+      "detail": "shots/2_launch.png",
+      "state": ""
+    },
+    {
+      "kind": "check",
+      "label": "the MMR-S3 hits T1",
+      "outcome": "pass",
+      "t": 12.378,
+      "detail": "event missile_end type=AAM1 result=hit at t=12.35",
+      "state": "own.alt_msl_m 3,000.03, own.alt_agl_m 2,860.31, own.hdg_deg 359.87, own.tas_mps 246.33, own.roll_deg 0, fly.mode hold"
+    },
+    {
+      "kind": "mark",
+      "label": "label=pinned",
+      "outcome": "pass",
+      "t": 12.435,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "ai",
+      "label": "pin=Bandit1 target=own",
+      "outcome": "pass",
+      "t": 12.447,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "check",
+      "label": "Bandit1's combat AI holds the player as its target",
+      "outcome": "pass",
+      "t": 12.477,
+      "detail": "truth.ai.Bandit1.target Agentic_Own (= Agentic_Own)",
+      "state": "truth.ai.Bandit1.target Agentic_Own"
+    },
+    {
+      "kind": "wait",
+      "label": "Bandit1 reaches its missile attack",
+      "outcome": "pass",
+      "t": 12.576,
+      "detail": "truth.ai.Bandit1.state Using Missiles (= Using Missiles)",
+      "state": "truth.ai.Bandit1.state Using Missiles"
+    },
+    {
+      "kind": "wait",
+      "label": "the game warns of Bandit1's missile",
+      "outcome": "pass",
+      "t": 18.175,
+      "detail": "event warning_on at t=18.09",
+      "state": "own.alt_msl_m 3,000.04, own.alt_agl_m 2,932.71, own.hdg_deg 359.75, own.tas_mps 262.13, own.roll_deg 0.01, fly.mode hold"
+    },
+    {
+      "kind": "fly",
+      "label": "mode=hold alt_msl_m=3000 hdg_deg=90 throttle=1",
+      "outcome": "pass",
+      "t": 18.195,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "wait",
+      "label": "beam turn: the missile is now off the left edge",
+      "outcome": "pass",
+      "t": 20.075,
+      "detail": "own.hdg_deg 65.39 (90 +/- 25)",
+      "state": "own.hdg_deg 65.39, own.alt_msl_m 3,013.05, own.alt_agl_m 2,924.7, own.tas_mps 258.85, own.roll_deg 93.48, fly.mode hold"
+    },
+    {
+      "kind": "watch",
+      "label": "ui=NoMissileIndicator",
+      "outcome": "pass",
+      "t": 20.11,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "check",
+      "label": "Missile Indicators draws a visible arrow",
+      "outcome": "pass",
+      "t": 20.175,
+      "detail": "ui.NoMissileIndicator.count 1 (> 0)",
+      "state": "ui.NoMissileIndicator.count 1, own.alt_msl_m 3,013.98, own.alt_agl_m 2,924.7, own.hdg_deg 83.53, own.tas_mps 253.94, own.roll_deg 88.23, fly.mode hold"
+    },
+    {
+      "kind": "check",
+      "label": "every arrow points at its missile's HUD marker for 2 s",
+      "outcome": "pass",
+      "t": 22.375,
+      "detail": "worst NoMissileIndicator rot_deg 46.22 vs missile 127 44.01 (off by 2.21, tol 15), held 2.1 s over 22 samples",
+      "state": "ui.NoMissileIndicator.count 1, ui.NoMissileIndicator.enabled_count 1, own.alt_msl_m 3,022.9, own.alt_agl_m 2,918.35, own.hdg_deg 125.38, own.tas_mps 139.33, own.roll_deg 10.27, fly.mode hold"
+    },
+    {
+      "kind": "screenshot",
+      "label": "name=3_incoming_arrow",
+      "outcome": "pass",
+      "t": 22.415,
+      "detail": "shots/3_incoming_arrow.png",
+      "state": ""
+    },
+    {
+      "kind": "act",
+      "label": "flares=2",
+      "outcome": "pass",
+      "t": 22.493,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "wait",
+      "label": "Bandit1's missile hit or missed",
+      "outcome": "pass",
+      "t": 22.578,
+      "detail": "event missile_end at t=19.67",
+      "state": "own.alt_msl_m 3,025.18, own.alt_agl_m 2,918.84, own.hdg_deg 104.01, own.tas_mps 134.25, own.roll_deg 34.84, fly.mode hold"
+    },
+    {
+      "kind": "restart",
+      "label": "",
+      "outcome": "pass",
+      "t": 23.614,
+      "detail": "mission_ready: _agentic hostile_fighter, Fighter1",
+      "state": ""
+    },
+    {
+      "kind": "check",
+      "label": "a fresh aircraft after the restart",
+      "outcome": "pass",
+      "t": 23.752,
+      "detail": "own.alive true (= true)",
+      "state": "own.alive true, own.alt_msl_m 2,999.9, own.alt_agl_m 2,559.9, own.hdg_deg 0, own.tas_mps 219.5, own.roll_deg 0, fly.mode off"
+    },
+    {
+      "kind": "fly",
+      "label": "mode=hold alt_msl_m=3000 hdg_deg=0 throttle=0.8",
+      "outcome": "pass",
+      "t": 23.807,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "wait",
+      "label": "level again",
+      "outcome": "pass",
+      "t": 25.854,
+      "detail": "worst own.alt_msl_m 2,996.6 (3,000 +/- 100), held 2 s over 21 samples",
+      "state": "own.alt_msl_m 2,997.59, own.alt_agl_m 2,590.89, own.hdg_deg 0, own.tas_mps 218.04, own.roll_deg 0.02, fly.mode hold"
+    },
+    {
+      "kind": "mark",
+      "label": "label=sam",
+      "outcome": "pass",
+      "t": 25.91,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "spawn",
+      "label": "kind=vehicle type=RadarSAM1 faction=Boscali back_m=-9000 left_m=2000 name=S1",
+      "outcome": "pass",
+      "t": 25.919,
+      "detail": "sent",
+      "state": ""
+    },
+    {
+      "kind": "wait",
+      "label": "S1 becomes a live contact",
+      "outcome": "pass",
+      "t": 28.152,
+      "detail": "contacts.S1.live true (= true)",
+      "state": "contacts.S1.live true, own.alt_msl_m 3,000.87, own.alt_agl_m 2,692.39, own.hdg_deg 0, own.tas_mps 224.99, own.roll_deg 0, fly.mode hold"
+    },
+    {
+      "kind": "check",
+      "label": "S1's radar shows on the RWR",
+      "outcome": "pass",
+      "t": 28.252,
+      "detail": "threats.rwr.count 1 (> 0)",
+      "state": "threats.rwr.count 1, own.alt_msl_m 3,000.81, own.alt_agl_m 2,691.91, own.hdg_deg 0, own.tas_mps 225.33, own.roll_deg -0.01, fly.mode hold"
+    },
+    {
+      "kind": "check",
+      "label": "the game warns of S1's radar missile",
+      "outcome": "fail",
+      "t": 88.352,
+      "detail": "no event warning_on type=SAM_Radar1 since t=25.91 at t=88.35",
+      "state": "fly.mode off"
+    },
+    {
+      "kind": "screenshot",
+      "label": "name=4_sam",
+      "outcome": "pass",
+      "t": 88.374,
+      "detail": "shots/4_sam.png",
+      "state": ""
+    },
+    {
+      "kind": "act",
+      "label": "eject=true",
+      "outcome": "inconclusive",
+      "t": 88.452,
+      "detail": "setup: act refused: no player aircraft: wait for ready, or restart after an eject or a crash",
+      "state": ""
+    },
+    {
+      "kind": "gate",
+      "label": "outputs",
+      "outcome": "pass",
+      "t": null,
+      "detail": "nothing new from NOBlackBox in D:\\Recordings\\NO-Blackbox while the game ran",
+      "state": ""
+    },
+    {
+      "kind": "builtin",
+      "label": "no errors from NO Missile Indicators",
+      "outcome": "pass",
+      "t": null,
+      "detail": "0 lines",
+      "state": ""
+    }
+  ],
+  "noise": [
+    {
+      "level": "Error",
+      "source": "NOTT",
+      "text": "ArgumentException: Undefined target method for patch method static void NO_Tactitools.Core.ControllerInputInterceptionPatch::Prefix(Rewired.Controller __instance)",
+      "count": 1
+    },
+    {
+      "level": "Error",
+      "source": "Unity Log",
+      "text": "Encyclopedia was not preloaded by menu",
+      "count": 1
+    },
+    {
+      "level": "Error",
+      "source": "Unity Log",
+      "text": "InvalidOperationException: Server RPC can only be called when client is active",
+      "count": 1
+    },
+    {
+      "level": "Error",
+      "source": "NOBlackBox",
+      "text": "FileNotFoundException: Could not find file \"C:\\src\\NO-Agentic-Framework\\.agentic\\runs\\20261002-023700-demo_full_engagement\\outputs\\NOBlackBox\\2026-10-02T02-37-15__agentic hostile_fighter_Terrain1.acmi\"",
+      "count": 1
+    },
+    {
+      "level": "Error",
+      "source": "Unity Log",
+      "text": "Leak warning: NuclearOption.Jobs.JobsAllocator`1[NuclearOption.Jobs.IndexLink] still allocated when sorting: 33 / 256",
+      "count": 1
+    },
+    {
+      "level": "Error",
+      "source": "Unity Log",
+      "text": "Leak warning: NuclearOption.Jobs.JobsAllocator`1[System.Int32] still allocated when sorting: 33 / 256",
+      "count": 1
+    },
+    {
+      "level": "Error",
+      "source": "NoWingmen",
+      "text": "NullReferenceException",
+      "count": 1
+    }
+  ]
+}

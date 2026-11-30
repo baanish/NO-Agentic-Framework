@@ -1,0 +1,31 @@
+// Frame time: the fixture mod's deliberate per-frame cost, a busy wait of BusyMs milliseconds every frame,
+// measured in interleaved slices with the cost on and off. The slices step sets BusyMs to 2 and to 0 in turn, eight 3 s slices
+// in the order on, off, off, on, on, off, off, on, discarding 1 s after each flip, and the plugin's frame-time sampler sums up
+// each slice's frames as a frames event; on_minus_off takes each side's mean over its slices and their difference. A steady
+// drift, and the harness's own constant cost (the trace's writing, trace_ms a frame), land on both sides alike, so the
+// difference is the mod's cost: 1.97 to 2.38 ms a frame over five runs. A measurement: it records the difference of the mean
+// and of the 95th percentile, and checks that the mean's is near the busy wait's size; set "on" to 0, so that both sides are
+// off, and that check FAILs. The mod logs each change with its size, and log_value reads the last one back; with both sides
+// off nothing changes, so that check FAILs too, finding no line. Frame times mean something only uncapped: the run launches
+// with -limitframerate 1000, and vsync on in the game's graphics settings ends the slices step INCONCLUSIVE.
+// Clean tier: the framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/frame_cost.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "measure": true,
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 1, "label": "level at 3,000 m" },
+    { "mark": { "label": "ab" } },
+    { "slices": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "BusyMs", "on": 2, "off": 0,
+                  "count": 8, "slice_s": 3, "settle_s": 1 }, "label": "the 2 ms busy wait, on against off" },
+    { "record": { "on_minus_off": { "field": "mean_ms", "since": "ab" } }, "label": "mean frame time, on minus off (ms)" },
+    { "record": { "on_minus_off": { "field": "p95_ms", "since": "ab" } }, "label": "95th percentile frame time, on minus off (ms)" },
+    { "check": { "on_minus_off": { "field": "mean_ms", "since": "ab", "near": 2, "tol": 0.5 } }, "label": "the busy wait shows as about 2 ms a frame" },
+    { "check": { "log_value": { "match": "^Fixture busy wait ([0-9.]+) ms per frame$", "source": "NO Agentic Fixture", "since": "ab", "eq": 0 } },
+      "label": "the mod logged its busy wait back at 0 ms, where the slices left it" },
+  ],
+}

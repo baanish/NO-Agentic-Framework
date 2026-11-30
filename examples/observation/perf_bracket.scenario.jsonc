@@ -1,0 +1,17 @@
+// Run with VSync off: the perf step must pass and record a mean frame time.
+// Run with VSync on: the labelled perf step must end INCONCLUSIVE setup: frames were paced.
+// The launch must include -limitframerate 1000 in both cases.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "measure": true,
+  "timeout": 30,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "mark": { "label": "start" } },
+    { "perf": {} },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 5, "hold": 3 },
+    { "perf": { "label": "baseline" } },
+    { "record": { "event": "frames", "field": "mean_ms", "since": "start" }, "label": "mean frame time (ms)" }
+  ]
+}

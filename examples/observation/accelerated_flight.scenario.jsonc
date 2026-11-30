@@ -1,0 +1,11 @@
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 600,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.6 } },
+    { "time": { "scale": 4 } },
+    { "check": { "path": "fly.mode", "eq": "hold" }, "for": 900, "label": "the hold stays engaged for 15 sim minutes at 4x" },
+    { "time": { "scale": 1 } }
+  ]
+}

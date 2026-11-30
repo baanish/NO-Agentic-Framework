@@ -1,0 +1,12 @@
+// Smoke: the plugin under test loads into a mirror of the installed mod stack (the default tier), Fly holds the airborne
+// template's 3,000 m for 60 s, and the built-in log check finds no error from the plugin. `no-agentic smoke <build folder>`
+// adds the build folder as "plugins"; `no-agentic smoke installed:<id>` adds that installed plugin, and `--live` runs it in the live tier instead.
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
+  "timeout": 150,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 3, "label": "level at 3,000 m" },
+    { "check": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "for": 60, "label": "Fly holds 3,000 m within 100 m for 60 s" },
+  ],
+}

@@ -1,0 +1,204 @@
+using System.Diagnostics;
+using NoAgenticFramework.Shared;
+
+namespace NoAgenticFramework.Runner;
+
+/// <summary>
+/// How a run ends, for a scripted run (<see cref="Program"/>) and a launch session's stop or recovery (<see cref="Interactive"/>)
+/// alike: the game stopped, the PC restored, the logs collected and judged, and what story.md and the verdict block list.
+/// </summary>
+internal static class RunEnding
+{
+    /// <summary>Asks the plugin to quit, then kills the game by PID if it hasn't exited 30 s later.</summary>
+    internal static string Stop(Process? game, Channel? channel)
+    {
+        if (game is null)
+        {
+            return "not launched";
+        }
+
+        if (game.HasExited)
+        {
+            // HasExited turns true once the exit code is set; a killed or crashed game still holds its files and its place in
+            // the process list until the wait returns, and the restore refuses while it is listed.
+            game.WaitForExit(10_000);
+            return $"exited by itself, code {game.ExitCode}";
+        }
+
+        try
+        {
+            // A group's bare peer has no command port: its window's close quits it.
+            if (channel is null)
+            {
+                game.CloseMainWindow();
+            }
+            else
+            {
+                channel.Send(CommandNames.Quit, Array.Empty<string>(), timeoutMs: 5000);
+            }
+        }
+        catch (IOException)
+        {
+            // Still running but not answering: the kill below handles it.
+        }
+
+        if (game.WaitForExit(30_000))
+        {
+            return "quit";
+        }
+
+        game.Kill();
+        game.WaitForExit(10_000);
+        return "killed after 30 s";
+    }
+
+    /// <summary>
+    /// Kills a group's peer once its audio is handed back (<see cref="AudioSession.HandBack"/>) and waits until it is gone,
+    /// since a kill returns before the process ends and Windows saves the mute of the last session to end.
+    /// </summary>
+    internal static void Kill(RunPeer peer, IReadOnlyList<RunPeer> peers)
+    {
+        AudioSession.HandBack(peer, peers);
+        peer.Game!.Kill();
+        peer.Game.WaitForExit(10_000);
+    }
+
+    /// <summary>
+    /// Puts the PC back: the whole PlayerPrefs key when <paramref name="prefsBefore"/> holds its snapshot, the Missions folder,
+    /// and in live the install at <paramref name="liveGameDir"/> (its log taken only with <paramref name="takeLog"/>), then
+    /// checks each against its state before the run. A restore that doesn't match is reported as INCONCLUSIVE harness, so it
+    /// can't pass unnoticed. <paramref name="released"/> runs once the restore went through and checked out; a skipped, failed or
+    /// incomplete restore leaves the session marker for the next call.
+    /// </summary>
+    internal static Dictionary<string, object> Restore(Action released, IReadOnlyDictionary<string, string>? prefsBefore, string? missionFolder,
+        IReadOnlyList<string> missionsBefore, string runDir, string? liveGameDir, Action<StepResult> report, bool takeLog = true)
+    {
+        if (Game.AnyGameRunning())
+        {
+            report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null,
+                "harness: another Nuclear Option is running, so PlayerPrefs, the mission and a live install were left for the next no-agentic call to restore"));
+            return new() { ["skipped"] = "another Nuclear Option is running" };
+        }
+
+        var restored = new List<string>();
+        var install = new List<string>();
+        bool wentThrough = false;
+        try
+        {
+            restored = Game.RestoreRun(runDir, missionFolder, prefs: prefsBefore is not null);
+            install = liveGameDir is null ? install : LiveInstall.Restore(runDir, liveGameDir, takeLog);
+            wentThrough = true;
+        }
+        catch (Exception e) when (e is HarnessException or IOException or UnauthorizedAccessException)
+        {
+            report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null, "harness: restore failed, the next no-agentic call retries it: " + e.Message));
+        }
+
+        var after = Game.ReadPrefs();
+        var prefsDiff = prefsBefore is null ? new List<string>()
+            : prefsBefore.Keys.Union(after.Keys).Where(k => !prefsBefore.TryGetValue(k, out var v) || !after.TryGetValue(k, out var w) || v != w).ToList();
+        bool missionsMatch = Game.MissionNames().SequenceEqual(missionsBefore);
+        if (prefsDiff.Count > 0 || !missionsMatch)
+        {
+            report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null,
+                $"harness: restore incomplete, the next no-agentic call retries it: {prefsDiff.Count} PlayerPrefs values differ ({string.Join(", ", prefsDiff.Take(5))}), Missions {(missionsMatch ? "match" : "differ")}"));
+        }
+        else if (wentThrough)
+        {
+            released();
+        }
+
+        return new() { ["restored"] = restored, ["install"] = install, ["prefs_values"] = after.Count, ["prefs_differ"] = prefsDiff, ["missions_match"] = missionsMatch };
+    }
+
+    /// <summary>The story's line about the install in live: every file the run wrote into it, then what <see cref="Restore"/> put back.</summary>
+    internal static string InstallLine(IReadOnlyList<string> written, Dictionary<string, object> restore) => written.Count == 0 ? ""
+        : $"wrote {string.Join(", ", written)}; restore: {(restore.GetValueOrDefault("install") is List<string> { Count: > 0 } lines ? string.Join(", ", lines) : "nothing put back")}";
+
+    /// <summary>
+    /// Keeps LogOutput.log beside each run's or peer's evidence, then removes its throwaway profile. After the restore,
+    /// so a locked file costs the run's evidence, never the PC's state. A live game still needs its profile.
+    /// </summary>
+    internal static void Collect(string runDir, Action<StepResult> report)
+    {
+        if (Game.AnyGameRunning())
+        {
+            return;
+        }
+
+        try
+        {
+            string profileLog = Profile.LogOutput(runDir);
+            if (File.Exists(profileLog))
+            {
+                File.Copy(profileLog, Path.Combine(runDir, Runs.LogOutput), overwrite: true);
+            }
+
+            string profile = Path.Combine(runDir, "profile");
+            if (Directory.Exists(profile))
+            {
+                Directory.Delete(profile, recursive: true);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            report(new StepResult(StepKinds.Gate, "collect", Outcome.Inconclusive, null, "harness: collecting the run's files failed: " + e.Message));
+        }
+
+        string peers = Path.Combine(runDir, "peers");
+        if (Directory.Exists(peers))
+        {
+            foreach (string peer in Directory.GetDirectories(peers))
+            {
+                Collect(peer, report);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The built-in log checks over the run's LogOutput.log: one result per plugin under test and one for any error the
+    /// framework logged about itself. Returns everyone else's errors as noise, never judged.
+    /// </summary>
+    internal static List<NoiseLine> JudgeLogs(string runDir, IReadOnlyList<(string Source, string[] FramePrefixes)> underTest,
+        IReadOnlyList<(string Source, string[] FramePrefixes)> loaded, Action<StepResult> report)
+    {
+        string logPath = Path.Combine(runDir, Runs.LogOutput);
+        if (!File.Exists(logPath))
+        {
+            return new();
+        }
+
+        var log = Verdict.ParseBepInExLog(File.ReadAllText(logPath));
+        foreach (var (source, framePrefixes) in underTest)
+        {
+            report(Verdict.LogCheck(log, source, framePrefixes));
+        }
+
+        if (Verdict.FrameworkErrors(log) is { } frameworkError)
+        {
+            report(frameworkError);
+        }
+
+        return Verdict.Noise(log, underTest, loaded);
+    }
+
+    /// <summary>The run folder's files story.md lists: the ones written at the end, the logs and trace that exist, and the screenshots.</summary>
+    internal static List<string> Files(string runDir, bool verdict)
+    {
+        string shots = Path.Combine(runDir, Protocol.ShotsFolder);
+        return new[] { Runs.Story, Runs.Verdict, Runs.Record, Protocol.TraceFileName, Runs.PlayerLog, Runs.LogOutput }
+            .Where(f => f is Runs.Story or Runs.Record || (f == Runs.Verdict ? verdict : File.Exists(Path.Combine(runDir, f))))
+            .Concat(Directory.Exists(shots) ? Directory.GetFiles(shots).Order(StringComparer.Ordinal).Select(f => Protocol.ShotsFolder + "/" + Path.GetFileName(f)) : Array.Empty<string>())
+            .ToList();
+    }
+
+    internal static string StepLine(StepResult r) => $"  {Verdict.Word(r.Outcome),-12} {r.Kind,-7} {r.Label}  {r.Detail}";
+
+    /// <summary>Seconds of sim time the game window had focus, from consecutive samples.</summary>
+    internal static double FocusedSeconds(IReadOnlyList<TraceRecord> trace)
+    {
+        var samples = trace.Where(r => r.Kind == RecordKinds.Sample).ToList();
+        return Math.Round(samples.Zip(samples.Skip(1)).Where(p => p.First.Fields.TryGetValue(SampleFields.Focused, out var f) && f is true)
+            .Sum(p => p.Second.T - p.First.T), 1);
+    }
+}

@@ -1,0 +1,7 @@
+{
+  "mission": "airborne",
+  "measure": true,
+  "steps": [
+    { "check": { "path": "own.alive", "eq": true } }
+  ]
+}

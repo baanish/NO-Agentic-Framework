@@ -1,0 +1,30 @@
+// Observation of a threat: a Boscali AAM2 spawned 3,000 m behind and 1,500 m left of the player, flying north
+// at 3,000 m, raises the game's missile warning, shows a live HUD marker behind and to the left, closes, and ends at the
+// player, which takes the hit. The vanilla game alone: clean tier, no mod under test.
+// From the repo root: no-agentic run examples/observation/spawned_missile.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 for Primeva, 3,000 m MSL, heading 0; Boscali present, so it has an HQ to fire for
+  "mods": "clean",
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "mark": { "label": "spawn" } },
+    { "spawn": { "kind": "missile", "type": "AAM2", "faction": "Boscali", "back_m": 3000, "left_m": 1500, "speed_mps": 450, "name": "m1" } },
+    { "wait": { "event": "warning_on", "missile": "m1" }, "timeout": 5, "label": "the game warned about m1" },
+    { "check": { "all": [
+        { "path": "threats.missiles.m1.marker", "eq": "live" },
+        { "path": "threats.missiles.m1.cam.z", "lt": 0 },              // behind the camera
+        { "path": "threats.missiles.m1.cam.x", "lt": 0 },              // and to its left
+        { "path": "threats.missiles.m1.bearing_deg", "near": 207, "tol": 15 },
+      ] },
+      "within": 2, "label": "m1 has a live HUD marker behind and to the left" },
+    { "check": { "path": "threats.missiles.m1.range_m", "lt": 2000 }, "within": 10, "label": "m1 closes from about 3,350 m" },
+    { "wait": { "event": "missile_end", "missile": "m1" }, "timeout": 30, "label": "m1 ended" },
+    { "check": { "any": [ { "event": "missile_end", "missile": "m1", "reason": "proximity", "since": "spawn" },
+                          { "event": "missile_end", "missile": "m1", "reason": "impact", "since": "spawn" } ] },
+      "label": "m1 ended at the player, not by giving up" },
+    { "check": { "any": [ { "event": "damage", "since": "spawn" }, { "event": "destroyed", "since": "spawn" } ] }, "within": 3,
+      "label": "the hit damaged or destroyed the player" },
+  ],
+}

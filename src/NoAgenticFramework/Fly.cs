@@ -1,0 +1,131 @@
+using System;
+using HarmonyLib;
+using UnityEngine;
+
+namespace NoAgenticFramework;
+
+/// <summary>
+/// Fly (decision 1): holds the player aircraft at an altitude and heading through the game's own AutoAim, the controller
+/// every AI pilot flies with. A prefix on <c>PilotPlayerState.FixedUpdateState</c> keeps the game's GLOC step, aims 5 km
+/// ahead on the target heading at the target altitude, and skips the original; AutoAim runs <c>FilterInputs</c> itself. The
+/// hold never leaves <c>PilotPlayerState</c>; <see cref="Handoff"/> hands the pilot to the game's own AI states for
+/// <c>fly mode=ai|takeoff|land|taxi</c>, and <see cref="Release"/> gives it back.
+/// </summary>
+internal static class Fly
+{
+    const float AimAheadM = 5000f;
+
+    internal static AccessTools.FieldRef<PilotPlayerState, GLOC>? gloc;
+    static AccessTools.FieldRef<PilotPlayerState, float>? pilotStrength;
+    internal static AccessTools.FieldRef<PilotPlayerState, float>? simulatedThrottle;
+    static AccessTools.FieldRef<PilotBaseState, ControlInputs>? controlInputs;
+
+    static Aircraft? target;
+    static float altMslM, hdgDeg, throttle;
+    static float? pitchDeg;
+
+    /// <summary>The first game member Fly needs that this build lacks, or empty. A missing member disables only <c>fly</c>.</summary>
+    public static string Missing { get; private set; } = "";
+
+    /// <summary>Flying a live aircraft: a crashed or abandoned one is the game's again, though the hold stays set until released.</summary>
+    public static bool Engaged => target != null && !target.disabled;
+    public static float AltMslM => altMslM;
+    public static float HdgDeg => hdgDeg;
+    public static bool HoldsAltitude => pitchDeg is null;
+
+    public static void Patch(Harmony harmony)
+    {
+        var fixedUpdate = AccessTools.DeclaredMethod(typeof(PilotPlayerState), "FixedUpdateState");
+        var throttleControls = AccessTools.DeclaredMethod(typeof(PilotPlayerState), "PlayerThrottleAxis1Controls");
+        Missing = fixedUpdate == null ? "PilotPlayerState.FixedUpdateState"
+            : throttleControls == null ? "PilotPlayerState.PlayerThrottleAxis1Controls"
+            : MissingField(typeof(PilotPlayerState), "gloc") ?? MissingField(typeof(PilotPlayerState), "pilotStrength")
+            ?? MissingField(typeof(PilotPlayerState), "simulatedThrottle") ?? MissingField(typeof(PilotBaseState), "controlInputs") ?? "";
+        if (Missing.Length > 0)
+        {
+            Plugin.Log.LogWarning($"fly is disabled: {Missing} is missing in this game build.");
+            return;
+        }
+
+        Missing = Plugin.PatchSite(harmony, "fly", () =>
+        {
+            gloc = AccessTools.FieldRefAccess<PilotPlayerState, GLOC>("gloc");
+            pilotStrength = AccessTools.FieldRefAccess<PilotPlayerState, float>("pilotStrength");
+            simulatedThrottle = AccessTools.FieldRefAccess<PilotPlayerState, float>("simulatedThrottle");
+            controlInputs = AccessTools.FieldRefAccess<PilotBaseState, ControlInputs>("controlInputs");
+            harmony.Patch(fixedUpdate, prefix: new HarmonyMethod(typeof(Fly), nameof(FixedUpdatePrefix)));
+
+            // Last, so it pins the throttle after every other mod's postfix; a physical axis resting past 0.5 would otherwise drag
+            // simulatedThrottle at deltaTime per frame (PilotPlayerState.cs:249-253).
+            harmony.Patch(throttleControls, postfix: new HarmonyMethod(typeof(Fly), nameof(ThrottlePostfix)) { priority = Priority.Last });
+        }, fixedUpdate, throttleControls);
+    }
+
+    public static void Engage(Aircraft aircraft, float alt, float hdg, float thr, float? pitch = null)
+    {
+        target = aircraft;
+        altMslM = alt;
+        hdgDeg = hdg;
+        throttle = thr;
+        pitchDeg = pitch;
+    }
+
+    /// <summary>Lets go of the hold alone.</summary>
+    public static void LetGo() => target = null;
+
+    /// <summary>Lets go of the hold, and gives the pilot back from a game AI state flying it; <paramref name="why"/> goes in the log.</summary>
+    public static void Release(string why)
+    {
+        LetGo();
+        Handoff.GiveBack(why);
+    }
+
+    internal static string? MissingField(Type type, string name) => AccessTools.DeclaredField(type, name) == null ? type.Name + "." + name : null;
+
+    static bool FixedUpdatePrefix(PilotPlayerState __instance, Pilot pilot)
+    {
+        if (!Engaged || pilot.aircraft != target)
+        {
+            return true;
+        }
+
+        try
+        {
+            pilotStrength!(__instance) = gloc!(__instance).SimulateGLOC(pilot.gForce);
+            var ac = pilot.aircraft;
+            var ahead = Quaternion.Euler(0f, hdgDeg, 0f) * Vector3.forward;
+            var aim = ac.GlobalPosition() + ahead * AimAheadM;
+            aim.y = pitchDeg is { } angle ? ac.GlobalPosition().y + Mathf.Tan(angle * Mathf.Deg2Rad) * AimAheadM : altMslM;
+            ac.autopilot.AutoAim(aim, aimVelocity: true, ignoreCollisions: false, runwayAlign: false, 0.95f, 135f, followTerrain: false, 0f, Vector3.zero);
+            return false;
+        }
+        catch (Exception e)
+        {
+            target = null;
+            Plugin.Log.LogError("Fly released after an error: " + e);
+            return true;
+        }
+    }
+
+    static void ThrottlePostfix(PilotPlayerState __instance)
+    {
+        if (!Engaged)
+        {
+            return;
+        }
+
+        controlInputs!(__instance).throttle = throttle;
+        simulatedThrottle!(__instance) = StickFor(target!, throttle);
+    }
+
+    /// <summary>
+    /// The simulated stick that the player's own mapping turns back into <paramref name="throttle"/>, so letting go doesn't snap it:
+    /// PilotPlayerState.cs:271-279 maps it through throttleUseNegative, then inverts it on a collective (takeoffDistance 0, :41)
+    /// when invertCollective is set.
+    /// </summary>
+    internal static float StickFor(Aircraft ac, float throttle)
+    {
+        float axis = ac.GetAircraftParameters().takeoffDistance == 0f && PlayerSettings.invertCollective ? 1f - throttle : throttle;
+        return PlayerSettings.throttleUseNegative ? 2f * axis - 1f : axis;
+    }
+}

@@ -1,0 +1,15 @@
+// The game-AI layer: a SAM site placed by the mission, with no code, fights on its own. Flying at it, the
+// player's RWR shows its radar, and the game warns of the radar missile it launches. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/ai/sam_site.scenario.jsonc
+{
+  "mission": "ground_threats",   // the airborne start, SAM1 (RadarSAM1) 10.3 km ahead, just outside its radar's reach of a KR-67, and AAA1 (SPAAG1), all Boscali, holding position
+  "mods": "clean",
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "mark": { "label": "inbound" } },
+    { "check": { "path": "threats.rwr.count", "gt": 0 }, "within": 60, "label": "SAM1's radar shows on the player's RWR" },
+    // SAM_Radar1 is the missile a RadarSAM1 launches; SAM1 fires 10 to 14 s in, before AAA1's gun first hits the KR-67, 20 s in
+    { "check": { "event": "warning_on", "type": "SAM_Radar1", "since": "inbound" }, "within": 60, "label": "the game warns of SAM1's radar missile" },
+  ],
+}

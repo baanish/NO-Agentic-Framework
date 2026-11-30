@@ -1,0 +1,67 @@
+// A measurement: the same shot, Bandit1 pinned on the player once
+// its radar has found it and firing its AAM-29 (AAM2, active radar) from its own firing solution about 8 nm out, taken twice in one run. First at a jet
+// held straight and level by fly mode=hold; then, after a restart, at a jet the game's combat AI flies from the launch on
+// (fly mode=ai, holding Bandit1 as its target), while the fixture mod's arrow, which reads CombatHUD.aircraft, keeps pointing
+// at the missile's HUD marker and the flight HUD stays up. Each shot records the jet's hp_frac (none: untouched) and whether
+// it is alive 3 s after the missile ended; a hit jet can keep burning and losing parts after that, so the pair is a snapshot,
+// not the shot's final outcome. The run ends MEASURED with both pairs, never PASS or FAIL on the outcome. A last restart
+// hands a fresh jet to the AI and back, so the hand-back is proven whatever the shot did.
+// What the comparison showed with the player in a Fighter1 on game build 24724372 (docs/DESIGN.md, decision 1, depth 3 as
+// built): held level, 84% and 87% damage (hp_frac 0.16 and 0.13); flown by the AI from the launch, destroyed once, 38% and
+// 65% damage, and dodged untouched once, so the AI took less damage than held level in 4 of 5 runs (one flown from the
+// mission start: 21%) and beat the shot outright in 1. Its beam starts on the game's warning plus a random 1 to 4 s reaction,
+// often too late against this head-on shot.
+// Clean tier: the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/flight/survival.scenario.jsonc
+{
+  "mission": "hostile_fighter",   // the airborne start (Multirole1, 3,000 m, heading north) and Bandit1, a Boscali Fighter1 9.2 nm ahead
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "ui": ["AgenticFixtureArrow", "compass"],
+  "measure": true,
+  "timeout": 420,
+  "steps": [
+    // The shot at a jet held level
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "mark": { "label": "held" } },
+    // Pinned once its own radar has the jet: a pin is refused until the AI's side tracks its target
+    { "wait": { "path": "truth.seen_by_enemy", "eq": true }, "timeout": 30, "label": "Bandit1's radar finds the held jet" },
+    { "ai": { "pin": "Bandit1", "target": "own" } },
+    { "wait": { "event": "ai_launch", "shooter": "Bandit1", "since": "held" }, "timeout": 40, "label": "Bandit1 launches at the held jet" },
+    { "wait": { "event": "warning_on", "since": "held" }, "timeout": 90, "label": "the game warns of the missile" },
+    { "wait": { "any": [ { "event": "warning_off", "since": "held" }, { "event": "destroyed", "since": "held" } ] }, "timeout": 60, "label": "the missile is gone" },
+    { "wait": { "any": [ { "event": "destroyed", "since": "held" }, { "path": "own.alive", "eq": true } ] }, "timeout": 10, "hold": 3,
+      "label": "destroyed, or alive for 3 s after the missile ended" },
+    { "record": { "event": "damage", "field": "hp_frac", "since": "held" }, "label": "held level: hp_frac 3 s after the missile ended" },
+    { "record": { "path": "own.alive" }, "label": "held level: alive 3 s after the missile ended" },
+
+    // The same shot at a jet the game's combat AI flies from the launch on
+    { "restart": {} },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "mark": { "label": "ai" } },
+    { "wait": { "path": "truth.seen_by_enemy", "eq": true }, "timeout": 30, "label": "Bandit1's radar finds the jet again" },
+    { "ai": { "pin": "Bandit1", "target": "own" } },
+    { "wait": { "event": "ai_launch", "shooter": "Bandit1", "since": "ai" }, "timeout": 60, "label": "Bandit1 launches again" },
+    { "wait": { "path": "contacts.Bandit1.live", "eq": true }, "timeout": 10, "label": "the player's side tracks Bandit1" },
+    { "fly": { "mode": "ai", "target": "Bandit1" } },
+    { "check": { "path": "truth.ai.own.target", "eq": "Bandit1" }, "within": 2, "label": "the player's combat AI holds Bandit1 as its target" },
+    { "wait": { "event": "warning_on", "since": "ai" }, "timeout": 90, "label": "the game warns of the missile" },
+    { "check": { "all": [ { "ui_points_at": { "ui": "AgenticFixtureArrow", "tol_deg": 20 } }, { "visible": "compass" } ] }, "within": 1, "for": 2,
+      "label": "while the AI flies, the fixture's arrow points at the missile's HUD marker and the flight HUD is up" },
+    { "wait": { "any": [ { "event": "warning_off", "since": "ai" }, { "event": "destroyed", "since": "ai" } ] }, "timeout": 60, "label": "the missile is gone" },
+    { "wait": { "any": [ { "event": "destroyed", "since": "ai" }, { "path": "own.alive", "eq": true } ] }, "timeout": 10, "hold": 3,
+      "label": "destroyed, or alive for 3 s after the missile ended" },
+    { "record": { "event": "damage", "field": "hp_frac", "since": "ai" }, "label": "flown by the AI: hp_frac 3 s after the missile ended" },
+    { "record": { "path": "own.alive" }, "label": "flown by the AI: alive 3 s after the missile ended" },
+
+    // Hand-off and hand-back on a fresh jet, whatever the shot did
+    { "restart": {} },
+    { "check": { "event": "mission_ready", "bound": "warning_on warning_off own_launch missile_end damage destroyed eject returned touchdown gear part_detached" },
+      "label": "after the restart, every subscription is bound on the new aircraft" },
+    { "fly": { "mode": "ai" } },
+    { "check": { "path": "fly.mode", "eq": "ai" }, "within": 1, "label": "the game's combat AI flies the fresh jet" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "check": { "path": "truth.ai.own.state", "eq": "player controlled" }, "label": "the pilot is back in its own state" },
+    { "check": { "path": "fly.mode", "eq": "hold" }, "within": 1, "label": "the hold works again" },
+  ],
+}

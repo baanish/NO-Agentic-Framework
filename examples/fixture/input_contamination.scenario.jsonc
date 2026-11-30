@@ -1,0 +1,24 @@
+// Game check: run shown at 1x. During the first perf window, click the game and alt-tab away.
+// The affected perf window and slices must list the input/focus times. Repeat touching every slice for setup: INCONCLUSIVE.
+// Checks still use every slice. F7 and F8 action buttons remain owner takeover, so use neither for this check.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "measure": true,
+  "speed": 1,
+  "timeout": 120,
+  "steps": [
+    { "wait": { "path": "own.alive", "eq": true }, "hold": 1, "timeout": 10 },
+    { "mark": { "label": "perf" } },
+    { "perf": {} },
+    { "wait": { "path": "own.alive", "eq": true }, "hold": 10, "timeout": 20 },
+    { "perf": { "label": "owner input window" } },
+    { "record": { "event": "frames", "field": "mean_ms", "since": "perf" }, "label": "standalone perf" },
+    { "mark": { "label": "ab" } },
+    { "slices": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "BusyMs",
+                  "on": 2, "off": 0, "count": 4, "slice_s": 8, "settle_s": 1 } },
+    { "record": { "on_minus_off": { "field": "mean_ms", "since": "ab" } }, "label": "usable slices" },
+    { "check": { "path": "own.alive", "eq": true }, "label": "input does not void checks" }
+  ]
+}

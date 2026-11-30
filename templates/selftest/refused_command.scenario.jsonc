@@ -1,0 +1,12 @@
+// Selftest, must be INCONCLUSIVE setup: (exit 2): lint passes a spawn step with an unknown aircraft type, the game refuses
+// the type, and a refused command step stops the run. The check after it can't hold, so a run that kept
+// going would FAIL instead.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 60,
+  "steps": [
+    { "spawn": { "kind": "aircraft", "type": "__agentic_missing_aircraft", "faction": "Boscali", "back_m": 3000, "name": "refused" } },
+    { "check": { "path": "own.alt_msl_m", "lt": 0 }, "label": "never evaluated" },
+  ],
+}

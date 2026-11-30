@@ -1,0 +1,152 @@
+using NoAgenticFramework.Runner;
+using NoAgenticFramework.Shared;
+using static NoAgenticFramework.Tests.Program;
+using Rules = NoAgenticFramework.Shared.ObservationRules;
+
+namespace NoAgenticFramework.Tests;
+
+/// <summary>The observation rules the plugin applies to game values, and how the runner reads the sample they make.</summary>
+internal static class ObservationTests
+{
+    public static readonly (string Name, Action Test)[] All =
+    {
+        ("compass degrees run clockwise from north, in [0, 360), with 359.999 reading 0", Compass),
+        ("a relative bearing is clockwise from the nose, so behind-left reads about 210", Relative),
+        ("pitch is nose up positive and roll is right wing down positive", Attitude),
+        ("the gear's game states read as up, down, extending, retracting or unknown", Gear),
+        ("a missile ends as a hit only within 200 m of its target, and its reason follows Detonate's arguments", MissileEnd),
+        ("a part counts by its hit points as a fraction of new, and none once detached", PartHealth),
+        ("a list of strings reads as one string and its count, a keyed list keys only the items with a name, and a watched name counts its visible instances", Flattening),
+        ("every field a recorded sample holds is in the catalog", RecordedSampleMatchesCatalog),
+        ("body rates, attack and sideslip read in the attitude's signs, and every pilot state is a word lint knows", FlightSigns),
+    };
+
+    /// <summary>
+    /// Three samples: one recorded in a real fixture run while m1 closed (observe.sample.jsonl), one recorded from a stock jet in a hold
+    /// with its flight fields (flight.sample.jsonl, run 20261012-113600-flight_telemetry), and one from a stock jet in a 4 g pull with an
+    /// attached camera's block (camera.sample.jsonl, run 20261019-115715-attached_pull_push), and one from an observer in the open aircraft menu with the
+    /// KR-67 bought (hangar.sample.jsonl, run 20261129-155123-take_an_aircraft, its installed workshop liveries left out). Every path they hold is in the catalog, a keyed item's paths (the missile
+    /// m1, the contact m1, the watched UI names, the twin-engine jet's engines 0 and 1) as their catalog template, and every catalog path is in one of them,
+    /// so the plugin and the catalog lint reads can't drift apart.
+    /// </summary>
+    static void RecordedSampleMatchesCatalog()
+    {
+        var samples = new[] { "observe.sample.jsonl", "flight.sample.jsonl", "camera.sample.jsonl", "observer.sample.jsonl", "hangar.sample.jsonl" }.Select(f => LoadTrace(f).Single(r => r.Kind == RecordKinds.Sample));
+        var keyed = new[]
+            {
+                (SampleFields.ThreatsMissiles, "m1"), (SampleFields.Contacts, "m1"), (SampleFields.Ui, "AgenticFixtureArrow"), (SampleFields.Ui, "AgenticFixtureLabel"),
+                (SampleFields.OwnEngines, "0"), (SampleFields.OwnEngines, "1"),
+            }
+            .Select(k => (List: k.Item1, Prefix: $"{k.Item1}.{k.Item2}.")).ToList();
+        string Template(string path) => keyed.FirstOrDefault(k => path.StartsWith(k.Prefix, StringComparison.Ordinal)) is { List: not null } k
+            ? $"{k.List}.{SampleFields.AnyKey}.{path[k.Prefix.Length..]}" : path;
+        // An empty list of objects (no contacts, no missiles) reads as "" beside its count, as an empty list of strings must; only
+        // own.target is a list of strings in the catalog.
+        var written = samples.SelectMany(s => s.Fields.Where(f => !(f.Value is "" && s.Fields.ContainsKey(f.Key + "." + SampleFields.Count) && !SampleFields.All.Contains(f.Key))))
+            .Select(f => f.Key).Where(k => k is not (RecordFields.Kind or RecordFields.SimTime or RecordFields.WallTime or RecordFields.Frame))
+            .Select(Template).Distinct().Order().ToList();
+        ExpectText(string.Join(", ", written), string.Join(", ", SampleFields.All.Order()));
+    }
+
+    static void Compass()
+    {
+        ExpectText(string.Join(" ", new[] { (0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0), (1.0, 1.0) }.Select(v => Format.Number(Rules.CompassDeg(v.Item1, v.Item2)))), "0 90 180 270 45");
+        ExpectText(Format.Number(Rules.CompassDeg(-0.00001, 1)), "0");
+        ExpectText(Format.Number(Rules.CompassDeg(-0.0001, 1)), "359.99");
+
+        // As run 20261001-184811-own_aircraft's state reply read before: 0.01 + 360 taken modulo 360 is 0.00999999999999091.
+        Expect(Rules.CompassDeg(Math.Tan(0.01 * Math.PI / 180), 1) == 0.01 && Rules.CompassDeg(-Math.Tan(0.01 * Math.PI / 180), 1) == 359.99, "two decimals exactly");
+    }
+
+    /// <summary>The spawn the missile scenario makes: 3,000 m back and 1,500 m left of a north-flying player.</summary>
+    static void Relative()
+    {
+        double bearing = Rules.CompassDeg(-1500, -3000);
+        ExpectText(Format.Number(Rules.RelativeDeg(bearing, 0)), "206.57");
+        ExpectText(Format.Number(Rules.RelativeDeg(30, 350)), "40");
+        ExpectText(Format.Number(Rules.RelativeDeg(350, 30)), "320");
+        ExpectText(Format.Number(Rules.RelativeDeg(90, 90)), "0");
+        ExpectText(Format.Number(Rules.RelativeDeg(89.999, 90)), "0");
+    }
+
+    static void Attitude()
+    {
+        ExpectText(Format.Number(Rules.PitchDeg(Math.Sin(10 * Math.PI / 180))), "10");
+        ExpectText(Format.Number(Rules.PitchDeg(1.0000001)), "90");
+
+        // Banked 30 deg right: the right wing points down (right.y negative), the lift vector still mostly up.
+        double bank = 30 * Math.PI / 180;
+        ExpectText(Format.Number(Rules.RollDeg(-Math.Sin(bank), Math.Cos(bank))), "30");
+        ExpectText(Format.Number(Rules.RollDeg(Math.Sin(bank), Math.Cos(bank))), "-30");
+        ExpectText(Format.Number(Math.Abs(Rules.RollDeg(0, -1))), "180");
+    }
+
+    /// <summary>
+    /// Unity turns positive about each axis clockwise looking along it: about x (right) the nose goes down, about y (up) it goes
+    /// right, about z (forward) the right wing goes up.
+    /// </summary>
+    static void FlightSigns()
+    {
+        double rad = Math.PI / 180;
+        var (pitch, roll, yaw) = Rules.BodyRatesDps(-10 * rad, 5 * rad, -20 * rad);
+        ExpectText($"{Format.Number(Math.Round(pitch, 2))} {Format.Number(Math.Round(roll, 2))} {Format.Number(Math.Round(yaw, 2))}", "10 20 5");
+
+        // Flying level with the nose 5 deg up, the air comes from below the nose; drifting right, it comes from the right.
+        var (aoa, sideslip) = Rules.AirAnglesDeg(0, -Math.Sin(5 * rad) * 200, Math.Cos(5 * rad) * 200);
+        ExpectText($"{Format.Number(Math.Round(aoa, 2))} {Format.Number(Math.Round(sideslip, 2))}", "5 0");
+        ExpectText(Format.Number(Math.Round(Rules.AirAnglesDeg(Math.Sin(3 * rad) * 200, 0, Math.Cos(3 * rad) * 200).SideslipDeg, 2)), "3");
+        ExpectText($"{Format.Number(Rules.EasMps(200, Rules.SeaLevelDensity))} {Format.Number(Rules.EasMps(200, Rules.SeaLevelDensity / 4))}", "200 100");
+
+        var words = new[] { "PilotPlayerState", "AIPilotCombatModes", "AIPilotTakeoffState", "AIPilotLandingState", "AIPilotShortLandingState", "AIPilotTaxiState", "PilotParkedState", null }
+            .Select(c => Rules.PilotWord(c, holding: false)).Append(Rules.PilotWord("PilotPlayerState", holding: true)).ToList();
+        ExpectText(string.Join(" ", words), "player combat takeoff landing landing taxi parked other hold");
+        Expect(words.All(SampleFields.PilotStates.Contains), "every word is one lint knows");
+    }
+
+    static void Gear()
+    {
+        var words = new[] { "LockedRetracted", "LockedExtended", "Extending", "Retracting", "Uninitialized" }.Select(Rules.GearWord).ToList();
+        ExpectText(string.Join(" ", words), "up down extending retracting unknown");
+        Expect(words.All(SampleFields.GearStates.Contains), "every word is one lint knows");
+    }
+
+    static void MissileEnd()
+    {
+        const string fuse = "proximity", armor = "impact";
+        ExpectText($"{Rules.MissileResult(150, fuse)} {Rules.MissileResult(200, armor)} {Rules.MissileResult(200.5, armor)} {Rules.MissileResult(null, fuse)}", "hit hit miss miss");
+        ExpectText($"{Rules.MissileResult(150, "shot_down")} {Rules.MissileResult(150, "terrain")} {Rules.MissileResult(150, "removed")} {Rules.MissileResult(150, "self_destruct")}",
+            "miss miss miss miss");
+
+        // Shot down outranks the rest: a missile killed by flak inside 200 m of its target is no proximity hit.
+        var reasons = new[]
+        {
+            Rules.MissileReason((false, false, false), 40), Rules.MissileReason((true, false, false), 3), Rules.MissileReason((false, true, false), 2),
+            Rules.MissileReason((true, true, false), 900), Rules.MissileReason((false, false, false), 1500), Rules.MissileReason((false, false, false), null),
+            Rules.MissileReason(null, 40), Rules.MissileReason((false, false, true), 40), Rules.MissileReason((false, true, true), 1500),
+        };
+        ExpectText(string.Join(" ", reasons), "proximity impact terrain terrain self_destruct self_destruct removed shot_down shot_down");
+        Expect(reasons.All(EventNames.Choices[EventFields.Reason].Contains), "every reason is one lint knows");
+    }
+
+    static void PartHealth()
+    {
+        ExpectText(string.Join(" ", new[] { Rules.PartHealth(100, false), Rules.PartHealth(25, false), Rules.PartHealth(-20, false), Rules.PartHealth(140, false), Rules.PartHealth(100, true) }
+            .Select(Format.Number)), "1 0.25 0 1 0");
+    }
+
+    /// <summary>A sample as the plugin writes it, cut down: a contact named "" and a missile with no name beside named ones (Observation.cs writes UniqueName ?? ""), and no target.</summary>
+    static void Flattening()
+    {
+        var r = TraceFile.Parse("""
+            {"k":"s","own":{"target":[]},"contacts":[{"id":7,"name":"Agentic_Bandit","range_m":9000},{"id":8,"name":"","range_m":12000}],
+             "threats":{"missiles":[{"id":41,"name":"m1","range_m":2400.5},{"id":42,"range_m":5000}]},"ui":{"Arrow":[{"visible":true},{"visible":false}],"Gone":[]}}
+            """);
+        ExpectText($"{r.Text("ui.Arrow.count")} {r.Text("ui.Arrow.enabled_count")} {r.Text("ui.Gone.count")} {r.Text("ui.Gone.enabled_count")}", "1 2 0 0");
+        ExpectText(string.Join(" ", r.Fields.Keys.Where(k => k.StartsWith("contacts.", StringComparison.Ordinal) || k.StartsWith("threats.", StringComparison.Ordinal)).Order(StringComparer.Ordinal)),
+            "contacts.Agentic_Bandit.id contacts.Agentic_Bandit.name contacts.Agentic_Bandit.range_m contacts.count threats.missiles.count threats.missiles.m1.id threats.missiles.m1.name threats.missiles.m1.range_m");
+        ExpectText($"{r.Text("contacts.count")} {r.Text("threats.missiles.count")}", "2 2");
+        Expect(r.Fields["own.target"] is "" && r.Fields["own.target.count"] is 0.0, "an empty list of names is \"\" and a count of 0");
+        var named = TraceFile.Parse("""{"k":"s","own":{"target":["Bandit1","Bandit2"]}}""");
+        Expect(named.Fields["own.target"] is "Bandit1 Bandit2" && named.Fields["own.target.count"] is 2.0, "two targets: both names, and a count of 2");
+    }
+}

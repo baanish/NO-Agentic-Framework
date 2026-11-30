@@ -1,0 +1,34 @@
+// A private loopback group (docs/DESIGN.md, decision 11): a framework host and a framework client, each with the fixture mod, and a bare
+// vanilla client with no framework and no mod. The host's fixture sends its own network message to every client through the
+// game's Mirage messaging; the framework client's fixture logs it, while the bare client, which has no handler for the
+// message, stays connected and logs no exception; it also checks that each framework peer sends the multiplayer chat notice
+// once the bare client has joined. Each peer takes the next airborne slot of group_airborne as it joins.
+// A bare peer runs no command, so its log conditions read its whole player.log.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/group/fixture_message.scenario.jsonc
+{
+  "mission": "group_airborne",   // four airborne Multirole1 slots for Primeva, 1 km apart: the host takes the first
+  "peers": {
+    "host": { "role": "host", "mods": "clean", "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"] },
+    "client": { "role": "client", "mods": "clean", "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"] },
+    "vanilla": { "role": "client", "mods": "none" },
+  },
+  "timeout": 240,
+  "steps": [
+    { "require": { "path": "net.players", "eq": 3 }, "label": "every peer joined the host" },
+    { "check": { "path": "net.transport", "eq": "UDP" }, "label": "the host runs plain UDP" },
+    { "mark": { "label": "joined" } },
+    { "on": "client", "mark": { "label": "joined" } },
+    { "check": { "log": "^Agent notice: sent to the chat, for 3 players in the session\\.$", "source": "NO Agentic Framework", "since": "joined" }, "within": 30,
+      "label": "the host sent its chat notice for the bare client" },
+    { "on": "client", "check": { "log": "^Agent notice: sent to the chat, for 3 players in the session\\.$", "source": "NO Agentic Framework", "since": "joined" }, "within": 30,
+      "label": "the framework client sent its chat notice for the bare client" },
+    { "on": "client", "require": { "path": "own.alive", "eq": true }, "label": "the client flies its own slot" },
+    { "on": "client", "mark": { "label": "before" } },
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Net", "key": "Send", "value": "hello group" } },
+    { "on": "client", "check": { "log": "^Fixture net message received: hello group$", "source": "NO Agentic Fixture", "since": "before" }, "within": 10,
+      "label": "the framework client's fixture got the host's message" },
+    { "on": "vanilla", "check": { "path": "peer.alive", "eq": true }, "for": 5, "label": "the vanilla client is still connected" },
+    { "on": "vanilla", "check": { "not": { "log": "Exception" } }, "label": "the vanilla client logged no exception" },
+    { "check": { "path": "net.error_kicks", "eq": 0 }, "label": "the host kicked nobody for messages it can't handle" },
+  ],
+}

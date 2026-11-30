@@ -1,0 +1,15 @@
+[Message:   BepInEx] BepInEx 5.4.23.4 - NuclearOption (4/26/2026 11:53:18 PM)
+[Message:   BepInEx] Chainloader started
+[Info   :   BepInEx] 2 plugins to load
+[Info   :   BepInEx] Loading [NO Agentic Framework 0.1.0]
+[Info   :NO Agentic Framework] Active, run folder C:\runs\smoke
+[Info   :   BepInEx] Loading [NO Missile Indicators 0.1.0]
+[Info   :NO Missile Indicators] NO Missile Indicators 0.1.0 loaded.
+[Message:   BepInEx] Chainloader startup complete
+[Warning: Unity Log] 0.000: [ServerRemoteCommands] [Warn] Running agentic.ready on main thread
+[Warning: Unity Log] UnitRegistry.Reinitialize Called
+[Error  : Unity Log] NullReferenceException in SlowUpdate: System.NullReferenceException: Object reference not set to an instance of an object
+  at ARHSeeker.SlowChecks () [0x00101] in <6fda19c08ef5445d835f84e9933959ab>:0
+  at SlowUpdateExtensions+Runner.Invoke (System.Single& nextInvoke, SlowUpdateExtensions+Call& call) [0x00000] in <6fda19c08ef5445d835f84e9933959ab>:0
+[Error  : Unity Log] Leak warning: NuclearOption.Jobs.JobsAllocator`1[System.Int32] still allocated when sorting: 33 / 256
+[Warning: Unity Log] UnitRegistry.Reinitialize Called

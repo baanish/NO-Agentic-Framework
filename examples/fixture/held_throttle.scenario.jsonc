@@ -1,0 +1,28 @@
+// The input path: act hold presses a button on the framework's Rewired controller, so the Throttle action is
+// held through Rewired as a physical button bound to it would hold it, and the fixture mod's held-input reader reads it with
+// GetAxisRaw and GetCurrentInputSources, as Throttle Detents does. Its HeldReader setting picks the reader: Held, seeded here,
+// reads the hold as held and the run PASSes; Taps reads it as a single tap, the bug class Detents had, and the same steps
+// FAIL (seed "HeldReader": "Taps" to see it). The game's own throttle reads the same input, so no fly hold, which pins the
+// throttle. Clean tier: the framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/held_throttle.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "config": { "com.baanish.nuclearoption.agenticfixture": { "Fixture": { "HeldReader": "Held" } } },
+  "timeout": 60,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "mark": { "label": "hold" } },
+    { "act": { "hold": "Throttle", "dir": "+", "seconds": 3 } },
+    { "check": { "log": "^Fixture throttle pressed \\+, from Custom Button$", "source": "NO Agentic Fixture", "since": "hold" }, "within": 1,
+      "label": "the mod sees the press come from a button, which Detents reads as a key" },
+    { "check": { "log": "^Fixture throttle held 1 s$", "source": "NO Agentic Fixture", "since": "hold" }, "within": 2,
+      "label": "the mod reads the held axis as held for 1 s, not as a tap" },
+    { "check": { "path": "own.inputs.throttle", "gt": 0.95 }, "within": 3, "label": "the game's own throttle reads it too, ramping to full" },
+    { "check": { "log": "^Fixture throttle released after (2\\.9\\d|3\\.0\\d) s$", "source": "NO Agentic Fixture", "since": "hold" }, "within": 3,
+      "label": "released as the 3 s hold ends" },
+    { "act": { "hold": "Throttle", "dir": "-", "seconds": 3 } },
+    { "check": { "path": "own.inputs.throttle", "lt": 0.05 }, "within": 4, "label": "dir=- pulls the game's throttle back to idle" },
+  ],
+}

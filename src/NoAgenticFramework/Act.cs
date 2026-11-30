@@ -1,0 +1,706 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using BepInEx.Bootstrap;
+using BepInEx.Configuration;
+using Newtonsoft.Json;
+using NoAgenticFramework.Shared;
+using NuclearOption.SavedMission;
+using UnityEngine;
+using Rules = NoAgenticFramework.Shared.ObservationRules;
+
+namespace NoAgenticFramework;
+
+/// <summary>
+/// Actions on the world and the run (decision 7): <c>act</c> through the calls PilotPlayerState.PlayerControls makes,
+/// <c>spawn</c>, a mod's runtime <c>config</c>, and the in-game <c>screenshot</c>. A missile spawn follows spike D: the
+/// missile's HQ first gets a track on the target (the call MissileWarning itself makes, MissileWarning.cs:86), since an
+/// owner-less missile's seeker aims only at what its HQ knows; then SpawnSavedMissile; then the transform's pose is copied
+/// onto the Rigidbody, which SpawnSavedMissile leaves at the prefab's pose so the missile would snap to the floating origin
+/// on the next physics step. A unit spawn goes through SpawnSavedUnit, the route a mission's own units take.
+/// </summary>
+internal static class Act
+{
+    /// <summary>
+    /// <c>act</c>: one action through the calls PlayerControls makes (PilotPlayerState.cs:140-228), each refused, with what to
+    /// do instead, where the game's own button would do nothing; or a held input on the framework's Rewired controller.
+    /// </summary>
+    public static Dictionary<string, object?> Controls(Dictionary<string, string> args, HeldButtons held)
+    {
+        if (ActRules.ArgsError(args) is { } wrong)
+        {
+            return Plugin.Refuse("act " + wrong);
+        }
+
+        if (!GameManager.GetLocalAircraft(out var ac) || ac.disabled)
+        {
+            return Plugin.Refuse("no player aircraft: wait for ready, or restart after an eject or a crash");
+        }
+
+        if (args.TryGetValue(CommandArgs.Hold, out var holdAction))
+        {
+            return InputController.Missing.Length > 0 ? Plugin.Refuse($"act hold is disabled: {InputController.Missing} is missing in this game build")
+                : held.Input(Array.IndexOf(ActRules.HeldActions, holdAction) * 2 + (args[CommandArgs.Dir] == CommandArgs.Plus ? 0 : 1),
+                    float.Parse(args[CommandArgs.Seconds], CultureInfo.InvariantCulture));
+        }
+
+        if (args.TryGetValue(CommandArgs.Damage, out var part))
+        {
+            return Damage(ac, part, args[CommandArgs.Amount]);
+        }
+
+        var (action, value) = args.First();
+        return action switch
+        {
+            CommandArgs.Station => Station(ac, value),
+            CommandArgs.Target => Target(value),
+            CommandArgs.Gear => Gear(ac, value),
+            CommandArgs.Eject => Eject(ac, value),
+            CommandArgs.Fire => Fire(ac, value, held),
+            _ => Countermeasures(ac, action, value, held),
+        };
+    }
+
+    internal static Dictionary<string, object?> Damage(Aircraft ac, string name, string amount)
+    {
+        var parts = ac.GetAllParts().Where(p => p != null && !p.IsDetached()).ToList();
+        var selected = parts.Where(p => name == "all" || p.name == name).ToList();
+        if (!ac.IsServer || selected.Count == 0)
+        {
+            return Plugin.Refuse($"damage={name} needs a server-owned attached part: use {string.Join(", ", parts.Select(p => p.name).Distinct())}, or all");
+        }
+
+        float hp = float.Parse(amount, CultureInfo.InvariantCulture) * 100f;
+        foreach (var part in selected)
+        {
+            var armor = part.GetArmorProperties();
+            // Thermal damage follows the hit path, including fuel ignition and network damage effects.
+            if (hp > 0) part.TakeDamage(0f, 0f, 1f, armor.fireArmor + hp * Mathf.Max(armor.fireTolerance, 0.01f), 0f, PersistentID.None);
+        }
+
+        return Plugin.Ok(("parts", selected.Select(p => p.name).ToArray()));
+    }
+
+    /// <summary>The Next and Previous Weapon path (WeaponManager.cs:516-530): Aircraft.SetActiveStation, then the HUD.</summary>
+    static Dictionary<string, object?> Station(Aircraft ac, string value)
+    {
+        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int i) || i >= ac.weaponStations.Count)
+        {
+            return Plugin.Refuse($"station={value} is not a station of this {ac.definition.jsonKey} (stations: {Stations(ac)})");
+        }
+
+        ac.SetActiveStation((byte)i);
+        SceneSingleton<CombatHUD>.i.ShowWeaponStation(ac.weaponStations[i]);
+        return Plugin.Ok();
+    }
+
+    internal static string Stations(Aircraft ac) => ac.weaponStations.Count == 0 ? "none"
+        : string.Join(", ", ac.weaponStations.Select(s => $"{s.Number} {s.WeaponInfo.weaponName}{(MissileType(s.WeaponInfo) is { } key ? $" ({key})" : "")} x{s.Ammo}"));
+
+    /// <summary>The jsonKey of the missile a weapon launches, the type own_launch and missile_end carry; null for a gun or cargo.</summary>
+    internal static string? MissileType(WeaponInfo? info)
+    {
+        var missile = info != null && info.weaponPrefab != null ? info.weaponPrefab.GetComponent<Missile>() : null;
+        return missile != null ? missile.definition.jsonKey : null;
+    }
+
+    /// <summary>
+    /// The HUD's own selection, CombatHUD.SelectUnit after DeselectAll, so the units are the whole target list. SelectUnit takes
+    /// only a unit with a HUD marker (CombatHUD.cs:454-462): one the player's HQ knows, or any unit with no HQ, which has a
+    /// marker from its spawn (UnitRegistry.cs:136-139).
+    /// </summary>
+    static Dictionary<string, object?> Target(string value)
+    {
+        if (CommandArgs.ParseActTargets(value, out var names, out var kind) is { } wrong)
+        {
+            return Plugin.Refuse(wrong);
+        }
+
+        var hud = SceneSingleton<CombatHUD>.i;
+        var targets = new List<Unit>();
+        if (kind is not null)
+        {
+            targets.AddRange(UnitRegistry.allUnits.Where(unit => unit != null && !unit.disabled && hud.MarkerExists(unit)
+                && (kind switch { "missiles" => unit is Missile, "aircraft" => unit is Aircraft, "vehicles" => unit is GroundVehicle,
+                    "ships" => unit is Ship, _ => true })));
+            if (targets.Count == 0)
+            {
+                return Plugin.Refuse($"target={value} has no live units with HUD markers: wait for the player's HQ to spot them");
+            }
+        }
+        else
+        {
+            foreach (var name in names)
+            {
+                var unit = GameAi.LiveUnit(name);
+                if (unit == null)
+                {
+                    return Plugin.Refuse($"target={name} is not a live unit's UniqueName; contacts lists the units the player's HQ knows");
+                }
+
+                if (!hud.MarkerExists(unit))
+                {
+                    return Plugin.Refuse($"target={name} has no HUD marker: the player's HQ hasn't spotted it yet; wait for contacts.{name}");
+                }
+
+                targets.Add(unit);
+            }
+        }
+
+        hud.DeselectAll();
+        // SelectUnit inserts at the front of the weapon target list.
+        for (int i = targets.Count - 1; i >= 0; i--)
+        {
+            hud.SelectUnit(targets[i]);
+        }
+
+        return Plugin.Ok();
+    }
+
+    /// <summary>The Gear button (PilotPlayerState.cs:163-173): only in the air, and only from locked up or locked down.</summary>
+    static Dictionary<string, object?> Gear(Aircraft ac, string value)
+    {
+        if (value is not (CommandArgs.Up or CommandArgs.Down))
+        {
+            return Plugin.Refuse($"gear={value}: use gear=up or gear=down");
+        }
+
+        var want = value == CommandArgs.Down ? LandingGear.GearState.LockedExtended : LandingGear.GearState.LockedRetracted;
+        string now = Rules.GearWord(ac.gearState.ToString());
+        return ac.radarAlt <= 0.2f ? Plugin.Refuse("the gear moves only in the air, as the game's own gear button")
+            : ac.gearState == want ? Plugin.Refuse($"the gear is already {value}")
+            : ac.gearState is not (LandingGear.GearState.LockedExtended or LandingGear.GearState.LockedRetracted)
+                ? Plugin.Refuse($"the gear is {now}: wait for own.gear to read up or down")
+            : SetGear(ac, value == CommandArgs.Down);
+    }
+
+    static Dictionary<string, object?> SetGear(Aircraft ac, bool down)
+    {
+        ac.SetGear(deployed: down);
+        return Plugin.Ok();
+    }
+
+    /// <summary>
+    /// The Eject button (PilotPlayerState.cs:174-181): StartEjectionSequence, and the pilot parked when landed. A game AI state
+    /// flying the player's jet gives the pilot back first, so the eject is the player's own and goes through.
+    /// </summary>
+    static Dictionary<string, object?> Eject(Aircraft ac, string value)
+    {
+        if (value != "true")
+        {
+            return Plugin.Refuse($"eject={value}: use eject=true");
+        }
+
+        Handoff.GiveBack("act eject");
+        var pilot = ac.pilots[0];
+        ac.StartEjectionSequence();
+        if (ac.IsLanded())
+        {
+            pilot.SwitchState(pilot.parkedState);
+        }
+
+        return Plugin.Ok();
+    }
+
+    /// <summary>
+    /// The Fire button held (PilotPlayerState.cs:182-185): Pilot.Fire every frame for that many sim seconds, through
+    /// WeaponManager.Fire, which fires a missile station once per fire interval. Refused where Fire would do nothing (no
+    /// station, a gear or ground safety, no ammo), and for a guided missile with an empty target list, which the game would
+    /// launch unguided at a point 50 km ahead (WeaponManager.cs:603). A target with no HQ gets a fresh track from the player's
+    /// HQ first, the call spike D's missile spawn makes: no radar ever sees such a unit, and an IR seeker drops a target its
+    /// HQ has no position for (IRSeeker.cs:68).
+    /// </summary>
+    static Dictionary<string, object?> Fire(Aircraft ac, string value, HeldButtons held)
+    {
+        var station = ac.weaponManager.currentWeaponStation;
+        if (station == null || station.WeaponInfo == null)
+        {
+            return Plugin.Refuse($"no weapon station is selected: act station=<i> first (stations: {Stations(ac)})");
+        }
+
+        if (CannotFire(ac, station) is { } cannot)
+        {
+            return Plugin.Refuse(cannot);
+        }
+
+        var info = station.WeaponInfo;
+        if (LaunchesUnguided(info, ac.weaponManager))
+        {
+            return Plugin.Refuse($"{info.weaponName} is guided and the target list is empty, so the game would launch it unguided: act target=<UniqueName> first");
+        }
+
+        foreach (var target in ac.weaponManager.GetTargetList())
+        {
+            if (target != null && target.NetworkHQ == null)
+            {
+                ac.NetworkHQ.CmdUpdateTrackingInfo(target.persistentID);
+            }
+        }
+
+        held.Fire(station, float.Parse(value, CultureInfo.InvariantCulture));
+        return Plugin.Ok();
+    }
+
+    /// <summary>
+    /// Why the game would not fire the station now (WeaponManager.cs:562, WeaponStation.cs:116): a gear or ground safety, or
+    /// no ammo; null when it would. act fire and analyze refuse with these words.
+    /// </summary>
+    internal static string? CannotFire(Aircraft ac, WeaponStation station, string? unitName = null)
+    {
+        string weapon = station.WeaponInfo.weaponName;
+        return station.SafetyIsOn(ac) ? (ac.radarAlt < 0.5f ? $"{weapon} has a ground safety and the aircraft is on the ground"
+                : $"{weapon} has a gear safety and the gear isn't up: " + (unitName == null ? "act gear=up first" : $"ai path={unitName} points=x,z,alt_m retracts airborne gear first"))
+            : station.Ammo <= 0 ? $"{weapon} is out of ammo: {(unitName == null ? "act station=<i>" : $"ai unit={unitName} fire=<s> target=<name> station=<i>")} (stations: {Stations(ac)})"
+            : null;
+    }
+
+    /// <summary>A guided missile with an empty target list, which WeaponManager.Fire launches unguided 50 km ahead; the act refuses it and a hold ends on it.</summary>
+    internal static bool LaunchesUnguided(WeaponInfo info, WeaponManager weapons) =>
+        info.missile && !info.boresight && !info.laserGuided && weapons.GetTargetList().Count == 0;
+
+    /// <summary>
+    /// The Countermeasures button held (PilotPlayerState.cs:186-196), after Next Countermeasure presses select the flare, chaff
+    /// or radar jammer station (CountermeasureManager.NextCountermeasure); only in the air, as the game's own button. The
+    /// jammer jams while the trigger is held, each Fire lasting 0.1 s, on the aircraft's power (RadarJammer.cs). The trigger
+    /// is held with none left too, as a player can, so a check can show that release stops when they run out.
+    /// </summary>
+    internal static Dictionary<string, object?> Countermeasures(Aircraft ac, string action, string value, HeldButtons held)
+    {
+        if (ac.radarAlt <= 0.2f)
+        {
+            return Plugin.Refuse($"{action} release only in the air, as the game's own countermeasures button");
+        }
+
+        var manager = ac.countermeasureManager;
+        if (manager.activeIndex == byte.MaxValue)
+        {
+            manager.NextCountermeasure();
+        }
+
+        var carried = new List<string>();
+        while (manager.GetActiveCountermeasure() is { } active && !carried.Contains(active.displayName))
+        {
+            if (action switch { CommandArgs.Flares => active is FlareEjector, CommandArgs.Chaff => active is ChaffEjector, _ => active is RadarJammer })
+            {
+                held.Countermeasure(manager.activeIndex, float.Parse(value, CultureInfo.InvariantCulture));
+                return Plugin.Ok();
+            }
+
+            carried.Add(active.displayName);
+            manager.NextCountermeasure();
+        }
+
+        return Plugin.Refuse($"this {ac.definition.jsonKey} carries no {action} (it carries: {(carried.Count > 0 ? string.Join(", ", carried) : "no countermeasures")})");
+    }
+
+    /// <summary><see cref="CommandNames.Spawn"/>, in the level heading frame so a pitched or banked aircraft still has it where it was asked for (a missile: spike D).</summary>
+    public static Dictionary<string, object?> Spawn(Dictionary<string, string> args, Observation observation)
+    {
+        if (ActRules.PoseError(args) is { } poseError) return Plugin.Refuse(poseError);
+        args.TryGetValue(CommandArgs.Kind, out var kind);
+        if (kind is null || !CommandArgs.SpawnKinds.Contains(kind))
+        {
+            return Plugin.Refuse($"kind={kind} can't be spawned: use kind={string.Join("|", CommandArgs.SpawnKinds)}");
+        }
+
+        if (args.TryGetValue(CommandArgs.HoldFire, out var holdFire)
+            && (AiRules.HoldFireError(holdFire) is { } || kind != CommandArgs.KindAircraft || GameAi.Missing.Length > 0))
+        {
+            return Plugin.Refuse("hold_fire takes true or false on an AI aircraft with ai available; leave it out for other spawn kinds");
+        }
+
+        if (args.ContainsKey(CommandArgs.Livery) && kind != CommandArgs.KindAircraft)
+        {
+            return Plugin.Refuse($"{CommandArgs.Livery} paints an aircraft; leave it out for kind={kind}");
+        }
+
+        if (!GameManager.GetLocalAircraft(out var own) || own.disabled)
+        {
+            return Plugin.Refuse("no player aircraft to place it from: wait for ready, or restart after an eject or a crash");
+        }
+
+        args.TryGetValue(CommandArgs.Type, out var type);
+        var definition = type is not null && Encyclopedia.Lookup != null && Encyclopedia.Lookup.TryGetValue(type, out var found) && OfKind(found, kind) ? found : null;
+        if (definition == null)
+        {
+            return Plugin.Refuse($"type={type} is not a {kind}; catalog kind={kind} lists them");
+        }
+
+        // A missile guides only for a faction's HQ, and the game's missile code reads an aircraft target's HQ (MissileWarning.cs:86,
+        // ARHSeeker.cs:133), so both need a faction; a vehicle or ship without one is inert, with no HQ to fight for.
+        args.TryGetValue(CommandArgs.Faction, out var faction);
+        var hq = string.IsNullOrEmpty(faction) ? null : FactionRegistry.HqFromName(faction);
+        bool inertAllowed = kind is CommandArgs.KindVehicle or CommandArgs.KindShip;
+        if (hq == null && (!inertAllowed || !string.IsNullOrEmpty(faction)))
+        {
+            return Plugin.Refuse($"faction={faction} has no HQ in this mission (factions: {string.Join(", ", FactionRegistry.GetAllHQs().Select(h => h.faction.factionName))})"
+                + (inertAllowed ? "; leave faction out for an inert unit" : ""));
+        }
+
+        bool flies = kind is CommandArgs.KindMissile or CommandArgs.KindAircraft;
+        float back = 0, left = 0, down = 0, speed = 0;
+        if (!Number(args, CommandArgs.BackM, ref back) || !Number(args, CommandArgs.LeftM, ref left) || !Number(args, CommandArgs.DownM, ref down)
+            || (flies && !args.ContainsKey(CommandArgs.SpeedMps)) || !Number(args, CommandArgs.SpeedMps, ref speed))
+        {
+            return Plugin.Refuse(flies ? $"{CommandArgs.SpeedMps} is a required number, and {CommandArgs.BackM}, {CommandArgs.LeftM} and {CommandArgs.DownM} are numbers (0 when left out)"
+                : $"{CommandArgs.BackM} and {CommandArgs.LeftM} are numbers (0 when left out)");
+        }
+
+        if (!flies && (args.ContainsKey(CommandArgs.DownM) || args.ContainsKey(CommandArgs.SpeedMps)))
+        {
+            return Plugin.Refuse($"a {kind} sits on the {(kind == CommandArgs.KindShip ? "sea" : "ground")} at rest: leave out {CommandArgs.DownM} and {CommandArgs.SpeedMps}");
+        }
+
+        if (kind != CommandArgs.KindMissile && args.ContainsKey(CommandArgs.Target))
+        {
+            return Plugin.Refuse($"{CommandArgs.Target} aims a missile; a {kind} takes none");
+        }
+
+        Vector3 forward = own.transform.forward;
+        forward.y = 0f;
+        forward = forward.sqrMagnitude > 1e-6f ? forward.normalized : Vector3.forward;
+        Vector3 right = Vector3.Cross(Vector3.up, forward);
+        var at = own.GlobalPosition() - forward * back - right * left - Vector3.up * down;
+        float heading = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg, pitch = 0;
+        Number(args, CommandArgs.HdgDeg, ref heading);
+        Number(args, CommandArgs.PitchDeg, ref pitch);
+        forward = Quaternion.Euler(-pitch, heading, 0f) * Vector3.forward;
+        string name = args.TryGetValue(CommandArgs.Name, out var given) ? given : "";
+        return kind == CommandArgs.KindMissile ? SpawnMissile(args, (MissileDefinition)definition!, hq!, own, at, forward, speed, name, observation)
+            : SpawnUnit(kind, definition!, hq, own, at, forward, speed, name, args.TryGetValue(CommandArgs.HoldFire, out var hold) && hold == "true",
+                args.TryGetValue(CommandArgs.Livery, out var livery) ? livery : null);
+    }
+
+    /// <summary>
+    /// A missile aimed at its target, or with <see cref="CommandArgs.NoTarget"/> flying <paramref name="forward"/> with none:
+    /// SpawnSavedMissile leaves a missile given an empty target name untargeted (Spawner.cs:524-531).
+    /// </summary>
+    static Dictionary<string, object?> SpawnMissile(Dictionary<string, string> args, MissileDefinition missile, FactionHQ hq, Aircraft own, GlobalPosition at, Vector3 forward,
+        float speed, string name, Observation observation)
+    {
+        string targetName = args.TryGetValue(CommandArgs.Target, out var named) ? named : CommandArgs.Own;
+        Vector3 aim = forward;
+        string targetUniqueName = "";
+        if (targetName != CommandArgs.NoTarget)
+        {
+            var target = targetName == CommandArgs.Own ? own : UnitRegistry.allUnits.Find(u => u.UniqueName == targetName);
+            if (target == null || target.disabled || string.IsNullOrEmpty(target.UniqueName))
+            {
+                return Plugin.Refuse($"target={targetName} is not a live unit with a UniqueName (own is the player, {CommandArgs.NoTarget} flies the player's heading untargeted)");
+            }
+
+            aim = (target.GlobalPosition() - at).normalized;
+            targetUniqueName = target.UniqueName;
+            hq.CmdUpdateTrackingInfo(target.persistentID);
+        }
+
+        var spawned = NetworkSceneSingleton<Spawner>.i.SpawnSavedMissile(missile.unitPrefab, at, Quaternion.LookRotation(aim), hq, targetUniqueName, "", aim * speed, name);
+        spawned.rb.position = spawned.transform.position;
+        spawned.rb.rotation = spawned.transform.rotation;
+        observation.Watch(spawned, name);
+
+        return Plugin.Ok(
+            (ReplyFields.Id, spawned.persistentID.Id),
+            (ReplyFields.Name, name),
+            (ReplyFields.RangeM, Math.Round(FastMath.Distance(at, own.GlobalPosition()), 1)));
+    }
+
+    /// <summary>
+    /// An aircraft, vehicle or ship through SpawnSavedUnit (Spawner.cs:79-93), which registers its name as a mission UniqueName:
+    /// an aircraft in the air at <paramref name="speed"/>, its AI pilot starting in combat (Pilot.cs:269-280), a vehicle on the
+    /// ground and a ship on the sea, both holding position. Ground and sea are told apart by a cast straight down onto the
+    /// statics, as the radar altimeter does (Aircraft.cs:1802).
+    /// </summary>
+    static Dictionary<string, object?> SpawnUnit(string kind, UnitDefinition definition, FactionHQ? hq, Aircraft own, GlobalPosition at, Vector3 forward, float speed, string name, bool holdFire, string? livery)
+    {
+        // The game's name registry keeps a dead unit's name, and keeps the first unit under a name (UnitRegistry.cs:105-121), so
+        // a reused name would have truth.units read the dead one; own already means the player.
+        if (name.Length > 0 && (name == CommandArgs.Own || UnitRegistry.customIDLookup.ContainsKey(name)))
+        {
+            return Plugin.Refuse(name == CommandArgs.Own ? $"name={name} means the player; pick another" : $"name={name} is already a unit's UniqueName in this mission");
+        }
+
+        SavedUnit saved;
+        if (kind == CommandArgs.KindAircraft)
+        {
+            var aircraftSaved = new SavedAircraft(name) { startingSpeed = speed };
+            if (livery is not null)
+            {
+                // A built-in livery is its index in the aircraft's list, the key the mission editor saves (AircraftOptions.cs:234).
+                var liveries = ((AircraftDefinition)definition).aircraftParameters.liveries;
+                int index = liveries.FindIndex(l => l.name == livery);
+                if (index < 0)
+                {
+                    return Plugin.Refuse($"{definition.jsonKey} has no livery {livery} (it has: {string.Join(", ", liveries.Select(l => l.name))})");
+                }
+                aircraftSaved.liveryKey = new LiveryKey(index);
+            }
+            saved = aircraftSaved;
+        }
+        else
+        {
+            var local = at.ToLocalPosition();
+            bool land = Physics.Raycast(new Vector3(local.x, local.y + 10000f, local.z), Vector3.down, out var hit, 30000f, PhysicsLayers.StaticsMask) && hit.point.y > Datum.LocalSeaY;
+            if (land != (kind == CommandArgs.KindVehicle))
+            {
+                return Plugin.Refuse($"{(land ? "land" : "the sea")} is there, and a {kind} needs {(land ? "the sea" : "land")}: move it with {CommandArgs.BackM} and {CommandArgs.LeftM}");
+            }
+
+            at = (land ? hit.point : new Vector3(local.x, Datum.LocalSeaY, local.z)).ToGlobalPosition();
+            saved = land ? new SavedVehicle(name) { holdPosition = true } : new SavedShip(name) { holdPosition = true };
+        }
+
+        saved.type = definition.jsonKey;
+        saved.faction = hq != null ? hq.faction.factionName : "";
+        saved.globalPosition = at;
+        saved.rotation = Quaternion.LookRotation(forward);
+        NetworkSceneSingleton<Spawner>.i.SpawnSavedUnit(saved);
+        if (saved.Unit == null)
+        {
+            return Plugin.Refuse($"the game didn't spawn the {kind} (see LogOutput.log)");
+        }
+        if (saved.Unit is Aircraft aircraft) GameAi.HoldFire(aircraft, holdFire);
+
+        return Plugin.Ok(
+            (ReplyFields.Id, saved.Unit.persistentID.Id),
+            (ReplyFields.Name, saved.Unit.UniqueName),
+            (ReplyFields.RangeM, Math.Round(FastMath.Distance(at, own.GlobalPosition()), 1)));
+    }
+
+    /// <summary>
+    /// <c>config</c>: reads a loaded plugin's setting, or sets it through ConfigEntryBase.BoxedValue, which raises the entry's
+    /// SettingChanged as an edit in the Configuration Manager does. A set is traced as config_set. A dry run converts the value
+    /// as a set would and answers it, setting nothing: the ready gate's check of the scenario's seeds and config steps. BepInEx
+    /// saves a set value into the plugin's config: the run's own copy in clean and mirror, the install's in live, which the
+    /// runner restores (or deletes, when the run created it) afterwards.
+    /// </summary>
+    public static Dictionary<string, object?> Config(Dictionary<string, string> args, Trace trace)
+    {
+        args.TryGetValue(CommandArgs.DryRun, out var dryRun);
+        if (dryRun is not (null or "true" or "false"))
+        {
+            return Plugin.Refuse($"dry_run={dryRun} needs true or false");
+        }
+
+        args.TryGetValue(CommandArgs.Guid, out var guid);
+        if (guid is null || !Chainloader.PluginInfos.TryGetValue(guid, out var info) || info.Instance == null)
+        {
+            return Plugin.Refuse($"guid={guid} is not a loaded plugin (loaded: {string.Join(", ", Chainloader.PluginInfos.Keys.OrderBy(k => k, StringComparer.Ordinal))})");
+        }
+
+        var file = info.Instance.Config;
+        args.TryGetValue(CommandArgs.Section, out var section);
+        args.TryGetValue(CommandArgs.Key, out var key);
+        var definition = file.Keys.FirstOrDefault(d => d.Section == section && d.Key == key);
+        if (definition == null)
+        {
+            return Plugin.Refuse($"{guid} has no setting section={section} key={key} (settings: {string.Join(", ", file.Keys.Select(d => d.Section + "/" + d.Key))})");
+        }
+
+        var entry = file[definition];
+        var reply = Plugin.Ok();
+        reply[ReplyFields.Type] = entry.SettingType.Name;
+        if (args.TryGetValue(CommandArgs.Value, out var value))
+        {
+            object converted;
+            try
+            {
+                converted = TomlTypeConverter.ConvertToValue(value, entry.SettingType);
+            }
+            catch (Exception e)
+            {
+                return Plugin.Refuse($"value={value} is not a {entry.SettingType.Name}: {e.Message}");
+            }
+
+            if (dryRun == "true")
+            {
+                reply[ReplyFields.Value] = TomlTypeConverter.ConvertToString(converted, entry.SettingType);
+                return reply;
+            }
+
+            entry.BoxedValue = converted;
+            trace.Event(EventNames.ConfigSet, (CommandArgs.Guid, guid), (CommandArgs.Section, definition.Section), (CommandArgs.Key, definition.Key),
+                (CommandArgs.Value, entry.GetSerializedValue()));
+        }
+
+        reply[ReplyFields.Value] = entry.GetSerializedValue();
+        return reply;
+    }
+
+    /// <summary>
+    /// <c>screenshot name=</c>: answers accepted, and at the end of this frame captures the game's own frame with
+    /// ScreenCapture.CaptureScreenshotAsTexture (spike C: the HUD overlay included, focused, unfocused and minimized) into
+    /// shots/&lt;name&gt;.png, writes a sample from that frame beside it as shots/&lt;name&gt;.json with the camera's pose
+    /// (<see cref="ScreenshotCamera.Write"/>), then a screenshot event.
+    /// Never the desktop.
+    /// </summary>
+    public static Dictionary<string, object?> Screenshot(Dictionary<string, string> args, MonoBehaviour host, string runDir, Trace trace, Action<JsonTextWriter> sample)
+    {
+        if (!args.TryGetValue(CommandArgs.Name, out var name) || !Regex.IsMatch(name, "^[A-Za-z0-9_-]+$"))
+        {
+            return Plugin.Refuse($"name={name} names a file: letters, digits, _ and - only");
+        }
+
+        string file = Protocol.ShotsFolder + "/" + name + ".png";
+        host.StartCoroutine(Capture(Path.Combine(runDir, Protocol.ShotsFolder), name, file, trace, sample));
+        return Plugin.Ok((ReplyFields.Accepted, true), (ReplyFields.File, file));
+    }
+
+    static IEnumerator Capture(string folder, string name, string file, Trace trace, Action<JsonTextWriter> sample)
+    {
+        yield return new WaitForEndOfFrame();
+        var texture = ScreenCapture.CaptureScreenshotAsTexture();
+        try
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(Path.Combine(folder, name + ".png"), texture.EncodeToPNG());
+            File.WriteAllText(Path.Combine(folder, name + ".json"), Trace.Render(RecordKinds.Sample, ScreenshotCamera.Attached ? sample : sample + ScreenshotCamera.Write));
+            trace.Event(EventNames.Screenshot, (EventFields.File, file), (EventFields.WPx, texture.width), (EventFields.HPx, texture.height));
+        }
+        finally
+        {
+            UnityEngine.Object.Destroy(texture);
+        }
+    }
+
+    /// <summary>False when the argument is there but isn't a number; a missing one leaves <paramref name="value"/> as it was.</summary>
+    internal static bool Number(Dictionary<string, string> args, string key, ref float value) =>
+        !args.TryGetValue(key, out var text) || float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+
+    /// <summary>Whether an Encyclopedia definition is of a spawn kind; spawn and catalog both list a kind by it.</summary>
+    internal static bool OfKind(UnitDefinition definition, string kind) => kind switch
+    {
+        CommandArgs.KindMissile => definition is MissileDefinition,
+        CommandArgs.KindAircraft => definition is AircraftDefinition,
+        CommandArgs.KindVehicle => definition is VehicleDefinition,
+        CommandArgs.KindShip => definition is ShipDefinition,
+        _ => false,
+    };
+}
+
+/// <summary>
+/// The buttons <c>act</c> holds down: Fire and Countermeasures, each until a sim time. Applied in LateUpdate, after
+/// PlayerControls has read the player's own buttons that frame and, with none held, released the countermeasure trigger;
+/// the game's FixedUpdate then deploys while the trigger is on (Aircraft.cs:1828-1832). A fire hold belongs to the station
+/// the act fired: it ends once another station is selected or that station's guided missile loses its last target, which
+/// the act would have refused. An input hold is a button on <see cref="InputController"/>, which Rewired reads from the next
+/// frame until the frame after its release.
+/// </summary>
+internal sealed class HeldButtons
+{
+    readonly Aircraft? orderedAircraft;
+    List<Unit>? orderedTargets;
+
+    public HeldButtons(Aircraft? aircraft = null) => orderedAircraft = aircraft;
+    public bool Active => fireUntil > Time.time || countermeasureUntil > 0;
+
+    float fireUntil, countermeasureUntil, inputUntil;
+    WeaponStation? fireStation;
+    byte countermeasure;
+    int inputButton;
+
+    /// <summary>
+    /// Presses one of the controller's buttons for <paramref name="seconds"/>; refused while a hold is still down, since a
+    /// press written in the frame of the last one's release would reach Rewired as one press with no release between.
+    /// </summary>
+    public Dictionary<string, object?> Input(int button, float seconds)
+    {
+        if (inputUntil > 0)
+        {
+            return Plugin.Refuse($"a hold is still held until t={inputUntil:0.##}: wait for it to end (a check on the mod's release) before the next one");
+        }
+
+        if (InputController.Press(button, true) is { } why)
+        {
+            return Plugin.Refuse(why);
+        }
+
+        Handoff.ReleaseParked();
+        inputButton = button;
+        inputUntil = Time.time + seconds;
+        return Plugin.Ok();
+    }
+
+    void LetGoInput()
+    {
+        if (inputUntil > 0)
+        {
+            InputController.Press(inputButton, false);
+            inputUntil = 0;
+        }
+    }
+
+    public void Fire(WeaponStation station, float seconds)
+    {
+        fireStation = station;
+        if (orderedAircraft != null) orderedTargets = orderedAircraft.weaponManager.GetTargetList().ToList();
+        fireUntil = Time.time + seconds;
+    }
+
+    public void Countermeasure(byte index, float seconds)
+    {
+        countermeasure = index;
+        countermeasureUntil = Time.time + seconds;
+    }
+
+    /// <summary>Lets go of everything, for a restart or a lost aircraft; the game's own controls release the trigger.</summary>
+    public void Clear()
+    {
+        if (orderedAircraft != null && countermeasureUntil > 0 && orderedAircraft.countermeasureTrigger)
+            orderedAircraft.Countermeasures(false, countermeasure);
+        fireUntil = countermeasureUntil = 0;
+        LetGoInput();
+    }
+
+    public void Tick()
+    {
+        var ac = orderedAircraft;
+        if (ReferenceEquals(ac, null) && !GameManager.GetLocalAircraft(out ac) || ac == null || ac.disabled)
+        {
+            Clear();
+            return;
+        }
+
+        float now = Time.time;
+        if (orderedAircraft != null && now < fireUntil)
+        {
+            if (ac.weaponManager.currentWeaponStation != fireStation) ac.SetActiveStation((byte)ac.weaponStations.IndexOf(fireStation!));
+            ac.weaponManager.ClearTargetList();
+            foreach (var target in orderedTargets!.AsEnumerable().Reverse())
+                if (target != null && !target.disabled) ac.weaponManager.AddTargetList(target);
+        }
+        if (now >= inputUntil)
+        {
+            LetGoInput();
+        }
+
+        if (now < fireUntil && (ac.weaponManager.currentWeaponStation != fireStation || Act.LaunchesUnguided(fireStation!.WeaponInfo, ac.weaponManager)))
+        {
+            fireUntil = 0;
+        }
+
+        if (now < fireUntil)
+        {
+            if (orderedAircraft != null && !ac.cockpit.IsDetached()) ac.weaponManager.Fire();
+            else ac.pilots[0].Fire();
+        }
+
+        if (countermeasureUntil > 0)
+        {
+            bool pressed = now < countermeasureUntil && ac.radarAlt > 0.2f;
+            if (pressed != ac.countermeasureTrigger)
+            {
+                ac.Countermeasures(pressed, countermeasure);
+            }
+
+            if (!pressed)
+            {
+                countermeasureUntil = 0;
+            }
+        }
+    }
+}

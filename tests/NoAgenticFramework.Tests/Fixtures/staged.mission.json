@@ -1,0 +1,6 @@
+{
+  "aircraft": [
+    { "UniqueName": "Player", "playerControlled": true, "type": "Multirole1", "livery": 1, "liveryType": "Workshop", "liveryName": "old paint", "savedLoadout": { "Selected": [{ "Key": "missile" }] }, "fuel": 0.8 },
+    { "UniqueName": "Wingman", "type": "COIN", "playerControlled": false }
+  ]
+}

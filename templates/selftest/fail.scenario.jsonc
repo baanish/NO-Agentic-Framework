@@ -1,0 +1,13 @@
+// Selftest, must FAIL (exit 1): the flight is fine, but a check asks for an altitude Fly never flies. A failed check
+// doesn't stop the run, so the last check still runs and passes.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 90,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "check": { "path": "own.alt_msl_m", "near": 20000, "tol": 10 }, "within": 3, "label": "altitude near an impossible 20,000 m" },
+    { "check": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "for": 2, "label": "still at 3,000 m" },
+  ],
+}

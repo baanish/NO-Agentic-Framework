@@ -1,0 +1,17 @@
+// A 10 s video at 60 fps in 4K of the player's KR-67 flying past a fixed camera. The jet holds north at 3,000 m from the
+// mission's start (x 27,342, z -25,992) at about 230 m/s, and a free camera waits 60 m east of its track and 1,800 m ahead,
+// looking west across it, so the jet crosses the frame about 8 s in. Game time is locked to the frame rate while it records,
+// so the clip plays at real speed however long each 4K frame takes to save; the runner encodes videos/flyby.mp4 after it
+// and deletes the raw frames once the MP4 holds all 600. The check runs while it records.
+// The vanilla game alone: clean tier. From the repo root: no-agentic run examples/camera/flyby_video.scenario.jsonc
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 600,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "camera": { "mode": "free", "x": 27402, "z": -24192, "alt_msl_m": 3000, "hdg_deg": 270, "pitch_deg": 0 } },
+    { "video": { "name": "flyby", "seconds": 10, "fps": 60, "resolution": "3840x2160" } },
+    { "check": { "path": "own.alive", "eq": true }, "label": "the jet flies as the recording starts" },
+  ],
+}

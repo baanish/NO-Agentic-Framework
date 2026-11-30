@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using BepInEx;
+using BepInEx.Configuration;
+using HarmonyLib;
+using Mirage;
+using Mirage.Serialization;
+using NuclearOption.Networking;
+using Rewired;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace NoAgenticFixture;
+
+/// <summary>
+/// The framework's fixture mod (build step 4): a HUD element cloned the way the owner's mods clone one, held in known states
+/// by its config, so UI readback reads something whose truth is known. An arrow (a copy of CombatHUD's target arrow) is
+/// pinned on the screen edge toward the nearest known missile's HUD marker, or points straight up above the screen centre
+/// with none; a label (a copy of the target text) reads the Label setting. Both sit under a nested Canvas of their own.
+/// Hide picks how both disappear: Enabled (Graphic.enabled false), Alpha (colour alpha 0), Canvas (their Canvas disabled),
+/// OffScreen, or CrossFade (CrossFadeAlpha to 0, which fades the CanvasRenderer as Unity's Toggle hides its checkmark and
+/// leaves the colour alpha at 1). Each change of state is logged as "Fixture state: ...". A held-input reader (build step 10)
+/// reads the Throttle action through Rewired the way Throttle Detents does, in the mode its HeldReader setting picks. A
+/// deliberate per-frame cost (build step 11) busy-waits BusyMs milliseconds every frame, each change logged with its size. Its
+/// AgenticState() (build step 12) hands the framework the reader's hold time and the arrow's state line. In
+/// a multiplayer game (M1) a host sends each new Send setting to every client as a network message of its own, through the
+/// game's Mirage messaging, and a client with the mod logs the text it receives; a client without it has no handler for the
+/// message. It ships only in the framework repo and loads only when a scenario lists it.
+/// </summary>
+[BepInPlugin(Guid, "NO Agentic Fixture", "0.1.0")]
+public sealed class FixturePlugin : BaseUnityPlugin
+{
+    public const string Guid = "com.baanish.nuclearoption.agenticfixture";
+
+    /// <summary>The fixture's own network message: text a host sends every client.</summary>
+    public struct FixtureNetMessage
+    {
+        public string Text;
+    }
+
+    MessageHandler? clientHandler;
+
+    public enum HideMode { None, Enabled, Alpha, Canvas, OffScreen, CrossFade }
+
+    /// <summary>Held, the known-good reader: down on every frame the axis rests past half way. Taps, the known-bad one: down only on a frame where its value changed.</summary>
+    public enum HeldMode { Held, Taps }
+
+    static readonly AccessTools.FieldRef<CombatHUD, Image> TargetArrow = AccessTools.FieldRefAccess<CombatHUD, Image>("targetArrow");
+    static readonly AccessTools.FieldRef<CombatHUD, TextMeshProUGUI> TargetText = AccessTools.FieldRefAccess<CombatHUD, TextMeshProUGUI>("targetText");
+    static readonly Vector3 Away = new(-10000f, -10000f, 0f);
+    const string NoMissile = "up, no missile";
+
+    ConfigEntry<HideMode> hide = null!;
+    ConfigEntry<string> label = null!;
+    ConfigEntry<HeldMode> heldReader = null!;
+    ConfigEntry<float> busyMs = null!;
+    CombatHUD? hud;
+    Canvas? canvas;
+    Image? arrow;
+    TextMeshProUGUI? text;
+    string state = "";
+    float heldS;
+
+    void Awake()
+    {
+        hide = Config.Bind("Fixture", "Hide", HideMode.None, "How the arrow and label are hidden: None, Enabled, Alpha, Canvas, OffScreen or CrossFade");
+        label = Config.Bind("Fixture", "Label", "AGENTIC FIXTURE", "The label's text");
+        heldReader = Config.Bind("Fixture", "HeldReader", HeldMode.Held, "How the held-input reader reads the Throttle action: Held (known good) or Taps (known bad)");
+        busyMs = Config.Bind("Fixture", "BusyMs", 0f, "Milliseconds the mod busy-waits every frame: a known per-frame cost for frame-time checks");
+        busyMs.SettingChanged += (_, _) => Logger.LogInfo($"Fixture busy wait {busyMs.Value.ToString(CultureInfo.InvariantCulture)} ms per frame");
+        var send = Config.Bind("Net", "Send", "", "Text a multiplayer host sends every client as the fixture's own network message, each time it changes");
+        Writer<FixtureNetMessage>.Write = (w, m) => w.WriteString(m.Text);
+        Reader<FixtureNetMessage>.Read = r => new FixtureNetMessage { Text = r.ReadString() };
+        send.SettingChanged += (_, _) =>
+        {
+            var server = NetworkManagerNuclearOption.i.Server;
+            server.SendToAll(new FixtureNetMessage { Text = send.Value }, authenticatedOnly: true, excludeLocalPlayer: true);
+            Logger.LogInfo($"Fixture net message sent to {server.AuthenticatedPlayers.Count - 1} clients: {send.Value}");
+        };
+    }
+
+    /// <summary>
+    /// The framework's AgenticState() seam (build step 12), read as mods.com.baanish.nuclearoption.agenticfixture.held_s and
+    /// .state: the held-input reader's hold time so far, which nothing draws or configures, and the arrow's state line.
+    /// </summary>
+    public Dictionary<string, object> AgenticState() => new() { ["held_s"] = Math.Round(heldS, 3), ["state"] = state };
+
+    /// <summary>
+    /// The held-input reader, every frame after Rewired's update: in Taps a held axis reads as one tap and its hold time starts
+    /// over on the next frame, the bug class Throttle Detents had (a held key seen as -1, 0, -1, 0 never reached its 200 ms
+    /// hold). Logs the press with its sources (GetCurrentInputSources, which Detents reads to tell a key from an axis), "held
+    /// 1 s" once a hold has lasted that long, and the release.
+    /// </summary>
+    void Update()
+    {
+        for (var busy = Stopwatch.StartNew(); busy.Elapsed.TotalMilliseconds < busyMs.Value;)
+        {
+        }
+
+        // A client's message handler is new with each connection, so the fixture's handler goes on each new one.
+        if (GameManager.gameState == GameState.Multiplayer && NetworkManagerNuclearOption.i.Client is { Active: true } client && client.MessageHandler != clientHandler)
+        {
+            clientHandler = client.MessageHandler;
+            ((IMessageReceiver)clientHandler).RegisterHandler<FixtureNetMessage>((_, m) => Logger.LogInfo("Fixture net message received: " + m.Text), false);
+        }
+
+        if (!ReInput.isReady)
+        {
+            return;
+        }
+
+        var player = ReInput.players.GetPlayer(0);
+        float raw = player.GetAxisRaw("Throttle");
+        bool down = Mathf.Abs(raw) > 0.5f && (heldReader.Value == HeldMode.Held || raw != player.GetAxisRawPrev("Throttle"));
+        if (down && heldS == 0f)
+        {
+            var sources = player.GetCurrentInputSources("Throttle").Select(s => $"{s.controllerType} {s.actionElementMap?.elementType}");
+            Logger.LogInfo($"Fixture throttle pressed {(raw > 0f ? "+" : "-")}, from {string.Join(", ", sources)}");
+        }
+        else if (!down && heldS > 0f)
+        {
+            Logger.LogInfo($"Fixture throttle released after {heldS:0.00} s");
+        }
+
+        float before = heldS;
+        heldS = down ? heldS + Time.deltaTime : 0f;
+        if (before < 1f && heldS >= 1f)
+        {
+            Logger.LogInfo("Fixture throttle held 1 s");
+        }
+    }
+
+    void LateUpdate()
+    {
+        var current = SceneSingleton<CombatHUD>.i;
+        if (current == null)
+        {
+            return;
+        }
+
+        if (current != hud || arrow == null || text == null || canvas == null)
+        {
+            Build(current);
+        }
+
+        var (across, pointing) = Direction(current);
+        float halfW = Screen.width * 0.5f, halfH = Screen.height * 0.5f;
+        float toEdge = Mathf.Min(across.x == 0f ? float.MaxValue : halfW / Mathf.Abs(across.x), across.y == 0f ? float.MaxValue : halfH / Mathf.Abs(across.y));
+        var at = pointing == NoMissile ? new Vector3(halfW, Screen.height * 0.8f, 0f) : new Vector3(halfW + across.x * toEdge, halfH + across.y * toEdge, 0f);
+        var mode = hide.Value;
+        arrow!.transform.position = mode == HideMode.OffScreen ? Away : at;
+        arrow.transform.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(across.y, across.x) * Mathf.Rad2Deg - 90f);
+        text!.transform.position = mode == HideMode.OffScreen ? Away : new Vector3(halfW, Screen.height * 0.7f, 0f);
+        text.text = label.Value;
+        arrow.enabled = text.enabled = mode != HideMode.Enabled;
+        arrow.color = WithAlpha(arrow.color, mode == HideMode.Alpha ? 0f : 1f);
+        text.color = WithAlpha(text.color, mode == HideMode.Alpha ? 0f : 1f);
+        canvas!.enabled = mode != HideMode.Canvas;
+
+        string now = $"hide={mode}, arrow points {pointing}";
+        if (now != state)
+        {
+            // With no duration the fade lands within the call; repeated on every change of state, it holds across a rebuild.
+            float faded = mode == HideMode.CrossFade ? 0f : 1f;
+            arrow.CrossFadeAlpha(faded, 0f, true);
+            text.CrossFadeAlpha(faded, 0f, true);
+            state = now;
+            Logger.LogInfo("Fixture state: " + now);
+        }
+    }
+
+    /// <summary>The copies go under a GameObject with its own Canvas beside the target arrow, so hiding by canvas hides only them.</summary>
+    void Build(CombatHUD current)
+    {
+        hud = current;
+        var source = TargetArrow(current);
+        var holder = new GameObject("AgenticFixtureCanvas", typeof(RectTransform));
+        holder.layer = source.gameObject.layer;
+        holder.transform.SetParent(source.transform.parent, false);
+        canvas = holder.AddComponent<Canvas>();
+
+        arrow = Instantiate(source, holder.transform);
+        arrow.name = "AgenticFixtureArrow";
+        arrow.raycastTarget = false;
+
+        // The target arrow's children include the target's name label, which would show in the copy.
+        foreach (Transform child in arrow.transform)
+        {
+            Destroy(child.gameObject);
+        }
+
+        text = Instantiate(TargetText(current), holder.transform);
+        text.name = "AgenticFixtureLabel";
+        text.raycastTarget = false;
+        state = "";
+        Logger.LogInfo("Fixture built its arrow and label on the HUD");
+    }
+
+    /// <summary>
+    /// Toward the nearest known missile's HUD marker in camera space (x right, y up): the missile while the marker is live,
+    /// the HQ's known position once it is outdated; straight down for one dead astern. With no such missile, straight up,
+    /// and then the arrow sits above the screen centre instead of on the edge.
+    /// </summary>
+    static (Vector2 Across, string Pointing) Direction(CombatHUD current)
+    {
+        var aircraft = current.aircraft;
+        var cameras = SceneSingleton<CameraStateManager>.i;
+        if (aircraft == null || cameras == null || cameras.mainCamera == null || aircraft.GetMissileWarningSystem() is not { } warning)
+        {
+            return (Vector2.up, NoMissile);
+        }
+
+        float best = float.MaxValue;
+        var result = (Vector2.up, NoMissile);
+        foreach (var missile in warning.knownMissiles)
+        {
+            if (missile == null || missile.disabled || !current.TryGetMarker(missile, out var marker))
+            {
+                continue;
+            }
+
+            GlobalPosition shown = missile.GlobalPosition();
+            if (marker.outdated && (aircraft.NetworkHQ == null || !aircraft.NetworkHQ.TryGetKnownPosition(missile, out shown)))
+            {
+                continue;
+            }
+
+            float range = FastMath.Distance(aircraft.GlobalPosition(), shown);
+            if (range < best)
+            {
+                best = range;
+                var local = cameras.mainCamera.transform.InverseTransformPoint(shown.ToLocalPosition());
+                var across = new Vector2(local.x, local.y);
+                result = (across.sqrMagnitude > 1e-6f ? across : Vector2.down, "at missile " + missile.persistentID.Id);
+            }
+        }
+
+        return result;
+    }
+
+    static Color WithAlpha(Color color, float alpha)
+    {
+        color.a = alpha;
+        return color;
+    }
+}

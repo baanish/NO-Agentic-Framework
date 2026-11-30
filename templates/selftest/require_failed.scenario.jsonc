@@ -1,0 +1,11 @@
+// Selftest, must be INCONCLUSIVE setup: (exit 2): a require that doesn't hold means the setup didn't happen, so the run
+// stops there and the check after it never runs. That check can't hold, so a run that kept going would FAIL instead.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 60,
+  "steps": [
+    { "require": { "path": "own.alt_msl_m", "gt": 20000 }, "label": "above 20,000 m (the template starts at 3,000 m)" },
+    { "check": { "path": "own.alt_msl_m", "lt": 0 }, "label": "never evaluated" },
+  ],
+}

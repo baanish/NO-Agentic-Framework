@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "no-agentic": {
+      "type": "stdio",
+      "command": ".cache/tools/no-agentic",
+      "args": ["mcp"]
+    }
+  }
+}

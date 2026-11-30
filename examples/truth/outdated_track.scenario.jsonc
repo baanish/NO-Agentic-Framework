@@ -1,0 +1,26 @@
+// The truth tier, fair play side by side: an outdated track. Bandit1 flies a scripted path due east, so it
+// fights nothing, and once the player's side tracks it the player turns away. Its radar loses Bandit1, the player tier's
+// contact goes outdated and stays where it was last seen, as the HUD shows it, while the truth tier's Bandit1 flies on:
+// truth.units.Bandit1.track_error_m, how far the truth is from where the player tier shows it, grows. A condition reads one
+// tier, so the player tier's side and the truth's side are separate checks, and the records put both positions in the story.
+// The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/truth/outdated_track.scenario.jsonc
+{
+  "mission": "hostile_fighter",   // the airborne start (x 27342, heading north) and Bandit1, a Boscali Fighter1 9.2 nm ahead at z -8992
+  "mods": "clean",
+  "timeout": 180,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "ai": { "path": "Bandit1", "points": "80000,-8992,3000" } },   // due east, at its cruise throttle
+    { "wait": { "path": "contacts.Bandit1.live", "eq": true }, "timeout": 20, "label": "the player's side tracks Bandit1" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 180, "throttle": 0.8 } },   // turn away: Bandit1 leaves the radar's cone
+    { "wait": { "path": "contacts.Bandit1.live", "eq": false }, "timeout": 60, "label": "the player's side loses Bandit1: its track goes outdated" },
+    { "record": { "path": "contacts.Bandit1.pos.x" }, "label": "the player tier's Bandit1 x as the track went outdated" },
+    { "check": { "path": "contacts.Bandit1.live", "eq": false }, "for": 10, "label": "the player tier keeps the track outdated for 10 s" },
+    { "record": { "path": "contacts.Bandit1.pos.x" }, "label": "the player tier's Bandit1 x 10 s later, frozen" },
+    { "record": { "path": "truth.units.Bandit1.pos.x" }, "label": "the truth's Bandit1 x 10 s later" },
+    { "check": { "all": [ { "path": "truth.units.Bandit1.track_error_m", "gt": 1500 }, { "path": "truth.units.Bandit1.alive", "eq": true },
+                          { "path": "truth.units.Bandit1.vel_mps.x", "gt": 100 } ] },
+      "label": "the truth flies on east: Bandit1 is over 1,500 m from where the player tier shows it" },
+  ],
+}
