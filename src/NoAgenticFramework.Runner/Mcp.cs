@@ -235,14 +235,15 @@ internal static class Mcp
         // Pending from its start, so result answers for a job whose own call the client cut short (Esc, a shorter timeout), even
         // one that ends inside that call; a job still running stays pending, since a second one started meanwhile is refused by
         // the session lock, and an ended one gives way, so it never answers for a newer one. A sweep releases the lock between its
-        // runs, so while one runs another outlasting job is refused here instead.
+        // runs, so while one runs another outlasting job is refused here instead, and a sweep waits for a running job.
         Job? job = null;
         string? refused = null;
         lock (Gate)
         {
-            if (tool.Name != "result" && Outlasting.Contains(tool.Name) && pending is { Process.HasExited: false, Tool.Name: "sweep" })
+            if (tool.Name != "result" && Outlasting.Contains(tool.Name) && pending is { Process.HasExited: false } running
+                && (running.Tool.Name == "sweep" || tool.Name == "sweep"))
             {
-                refused = $"a sweep is running (no-agentic pid {pending.Process.Id}): {tool.Name} waits until it ends, and result answers for the sweep";
+                refused = $"{running.Tool.Name} is running (no-agentic pid {running.Process.Id}): {tool.Name} waits until it ends, and result answers for {running.Tool.Name}";
             }
             else
             {

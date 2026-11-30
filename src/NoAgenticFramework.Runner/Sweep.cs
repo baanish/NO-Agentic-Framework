@@ -225,9 +225,9 @@ public static class Sweep
         string scenarioName = Path.GetFileName(plan.Scenario);
         scenarioName = scenarioName.EndsWith(ScenarioFile.Extension, StringComparison.OrdinalIgnoreCase) ? scenarioName[..^ScenarioFile.Extension.Length] : Path.GetFileNameWithoutExtension(scenarioName);
         var scenario = ScenarioFile.Parse(header.ToJsonString(), Path.GetDirectoryName(plan.Scenario)!, $"{scenarioName}_{condition.Name}", templatesDir, gameDir: gameDir);
-        if (!scenario.Steps.Any(s => s.Kind is CommandNames.Perf or StepKinds.Slices))
+        if (!scenario.Steps.Any(s => s.Kind == StepKinds.Slices || s.Kind == CommandNames.Perf && s.Args.Any(a => a.StartsWith(CommandArgs.Label + "=", StringComparison.Ordinal))))
         {
-            throw new ScenarioException(new[] { $"{plan.Scenario}: no perf or slices step, so no run would measure a frame" });
+            throw new ScenarioException(new[] { $"{plan.Scenario}: no labelled perf step or slices step, so no run would measure a frame" });
         }
 
         // Mirror loads every enabled plugin in each run, the baseline's included, and swaps a build in for an enabled copy of the
@@ -357,7 +357,8 @@ public static class PresentMon
 
         var t = frames.Select(f => f.T).ToArray();
         (int, int) Segment(SweepWindow w, double c) => (LowerBound(t, w.StartRt + c), LowerBound(t, w.EndRt + c));
-        double bestErr = double.MaxValue, bestC = 0, lastBestC = 0;
+        double bestErr = double.MaxValue;
+        int bestK = 0, lastBestK = 0;
         for (int k = 0; k < 3000; k++)
         {
             double c = t[0] - 2.0 + k * 0.01, err = 0;
@@ -367,13 +368,14 @@ public static class PresentMon
                 err += Math.Pow(b - a - w.Frames, 2);
             }
 
-            if (err < bestErr) (bestErr, bestC, lastBestC) = (err, c, c);
-            else if (err == bestErr) lastBestC = c;
+            if (err < bestErr) (bestErr, bestK, lastBestK) = (err, k, k);
+            else if (err == bestErr) lastBestK = k;
         }
 
         // Offsets over half a second apart that fit equally well mean the frame counts don't fix the clock offset (one window at a
         // steady frame rate), so the capture gives no figures rather than frames from the wrong time.
-        if (lastBestC - bestC > 0.5)
+        double bestC = t[0] - 2.0 + bestK * 0.01;
+        if (lastBestK - bestK > 50)
         {
             return ([], Math.Sqrt(bestErr / windows.Count));
         }

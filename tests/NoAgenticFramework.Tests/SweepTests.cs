@@ -17,7 +17,7 @@ internal static class SweepTests
         ("a sweep mod loads its dependencies' plugins with its own and is costed over the mod loading exactly them, or over a condition added for the set", Dependencies),
         ("a sweep file refuses an unknown or circular dependency, a repeated or reserved name, an empty plugins list and the live tier", Refusals),
         ("a sweep runs a baseline first, after every baseline_every condition runs and last", Order),
-        ("a sweep refuses a scenario with no perf or slices step before launching, in a file of any name", NoMeasurement),
+        ("a sweep refuses a scenario with no labelled perf or slices step before launching, and names a scenario file of any name without its extension", NoMeasurement),
         ("a run's baseline is interpolated between the baselines around it, and is the nearest one outside them", Interpolation),
         ("the war sweep's noise is the population SD of each baseline against the others' interpolation", Noise),
         ("the war sweep's mods change over their dependency sets, with bands scaled by both run counts", Deltas),
@@ -67,12 +67,15 @@ internal static class SweepTests
         try
         {
             Sweep.Scenario(plan, plan.Conditions[0], Templates, null);
-            Expect(false, "a scenario with no perf or slices step is refused");
+            Expect(false, "a scenario with no labelled perf or slices step is refused");
         }
         catch (ScenarioException e)
         {
-            ExpectContains(string.Join("\n", e.Errors), "no-perf.jsonc: no perf or slices step, so no run would measure a frame");
+            ExpectContains(string.Join("\n", e.Errors), "no-perf.jsonc: no labelled perf step or slices step, so no run would measure a frame");
         }
+
+        var measured = Plan("""{ "name": "a", "plugins": ["installed:a"] }""", $"\"scenario\": {JsonSerializer.Serialize(Fixture(Path.Combine("sweep", "perf.jsonc")))},");
+        ExpectText(Sweep.Scenario(measured, measured.Conditions[0], Templates, null).Name, "perf_baseline");
     }
 
     static void Refusals()
@@ -194,7 +197,9 @@ internal static class SweepTests
         var added = ModCost.Report(plan, [Ran("baseline", 0, 10), Ran("cm", 1, 10.5), Ran("jet@flown", 2, 12), Ran("baseline", 3, 10),
             Ran("voice", 4, 13), Ran("+cm+jet@flown", 5, 30), Ran("baseline", 6, 10)]).Split(Environment.NewLine);
         Expect(added.Any(l => l.StartsWith("| 1 | jet@flown |")), "the biggest drop among the listed mods ranks first, over a dependency set the sweep added");
-        Expect(added.Any(l => l.StartsWith("| - | +cm+jet@flown |")), "a dependency set the sweep added is listed unranked");
+        int setRow = Array.FindIndex(added, l => l.StartsWith("| - | +cm+jet@flown |"));
+        int lastRanked = Array.FindIndex(added, l => l.StartsWith("| 3 | "));
+        Expect(lastRanked > 0 && setRow > lastRanked, "a dependency set the sweep added is listed unranked, after the ranked mods");
     }
 
     static void PresentMonWindows()
