@@ -53,7 +53,7 @@ COUNTS = [(f"truth.factions.{faction}.alive.{type_}", f"{faction} {type_}", GROU
 
 
 def records(window):
-    return [{"record": {"path": path}, "label": f"{name} alive at {window}"} for path, name, _ in COUNTS]
+    return [{"record": {"path": path}, "label": f"{name} alive before {window}"} for path, name, _ in COUNTS]
 
 
 ground = [spawn("vehicle", type_, faction, side * (SIDE_M + ABREAST_M * row), FIRST_M + RANK_M * rank, f"{prefix}{3 * rank + row + 1}")
@@ -65,10 +65,11 @@ steps = [
     {"wait": {"all": [{"path": "own.hdg_deg", "near": 5, "tol": 3}, {"path": "own.alt_msl_m", "near": 3000, "tol": 100}]}, "timeout": 60, "hold": 5,
      "label": "settled on 005 at 3,000 m"},
     *ground,
+    {"mark": {"label": "fight"}},
     *fighters(FIRST_WAVE),
     {"wait": {"path": "truth.ai.count", "gt": AI_AT_START - 1}, "timeout": 15, "label": f"{2 * FIRST_WAVE} AI fighters fly beside the player's own pilot"},
-    {"record": {"path": "truth.ai.count"}, "label": "AI aircraft at start"},
-    {"wait": {"event": "ai_launch"}, "timeout": 90, "label": "the fight has started launching missiles"},
+    {"record": {"path": "truth.ai.count"}, "label": "aircraft at start, the player's included"},
+    {"wait": {"event": "ai_launch", "since": "fight"}, "timeout": 90, "label": "the fight has started launching missiles"},
 ]
 for n, window in enumerate(WINDOWS, 1):
     if n > 1:
@@ -77,8 +78,8 @@ for n, window in enumerate(WINDOWS, 1):
     steps += [
         {"require": {"all": [{"path": path, "gt": floor - 1} for path, _, floor in COUNTS]},
          "label": f"at {window} at least {GROUND_FLOOR} of each ground type and {AIR_FLOOR} fighters a side are alive"},
-        {"mark": {"label": window}},
         {"perf": {}},
+        {"mark": {"label": window}},
         {"wait": {"path": "own.alive", "eq": True}, "timeout": WINDOW_S + 5, "hold": WINDOW_S},
         {"require": {"event": "ai_launch", "since": window}, "label": f"missiles were launched during {window}"},
         {"perf": {"label": window}},
@@ -92,7 +93,7 @@ lines = [
     "// tools/make_war.py, which says where each unit starts and why: change it there and rerun it, never this file by hand.",
     "// 32 AI fighters (16 Primeva KR-67s and 16 Boscali Fighter1s, 12 more a side before w2 and before w3) and 150 ground units",
     "// in two lines either side of the player's track. Each 20 s frame-time window (w1, w2, w3) opens only once the crowd is",
-    "// there and counts only if missiles were launched during it; the alive counts at each window's start are records.",
+    "// there and counts only if missiles were launched during it; the alive counts just before each window are records.",
     "{",
     *(f"  {json.dumps(k)}: {json.dumps(v)}," for k, v in header.items()),
     '  "steps": [',

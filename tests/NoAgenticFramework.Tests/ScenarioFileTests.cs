@@ -508,15 +508,18 @@ internal static class ScenarioFileTests
         var steps = war.Steps.ToList();
         int Mark(string window) => steps.FindIndex(s => s.Kind == CommandNames.Mark && s.Args.Contains($"{CommandArgs.Label}={window}"));
         string Arg(Step step, string name) => step.Args.Single(a => a.StartsWith(name + "=", StringComparison.Ordinal));
-        ExpectText(string.Join(", ", steps.Take(Mark("w1")).Where(s => s.Kind == CommandNames.Spawn).GroupBy(s => $"{Arg(s, "kind")} {Arg(s, "faction")}")
+        ExpectText(string.Join(", ", steps.Take(Mark("w1")).Where(s => s.Kind == CommandNames.Spawn).GroupBy(s => $"{Arg(s, "kind")} {Arg(s, "faction")} {Arg(s, "type")}")
                 .OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} x{g.Count()}")),
-            "kind=aircraft faction=Boscali x16, kind=aircraft faction=Primeva x16, kind=vehicle faction=Boscali x75, kind=vehicle faction=Primeva x75");
+            "kind=aircraft faction=Boscali type=Fighter1 x16, kind=aircraft faction=Primeva type=Multirole1 x16, kind=vehicle faction=Boscali type=6x6_1_AT x25, "
+            + "kind=vehicle faction=Boscali type=Linebreaker_IFV x25, kind=vehicle faction=Boscali type=MBT1 x25, kind=vehicle faction=Primeva type=Linebreaker_IFV x25, "
+            + "kind=vehicle faction=Primeva type=MBT1 x25, kind=vehicle faction=Primeva type=SPAAG1 x25");
         foreach (var window in new[] { "w1", "w2", "w3" })
         {
             int mark = Mark(window);
-            Expect(mark > 0 && steps[mark - 1].Kind == StepKinds.Require && steps[mark - 1].Condition!.Paths.Count() == 8
-                && steps[mark - 1].Condition!.Paths.All(p => p.StartsWith(TruthFields.FactionList + ".", StringComparison.Ordinal)),
-                $"{window} opens on a require on every type's alive count");
+            Expect(mark > 1 && steps[mark - 1].Kind == CommandNames.Perf && steps[mark - 1].Args.Count == 0, $"{window} marks its start right after the perf step that opens it");
+            Expect(steps[mark - 2].Kind == StepKinds.Require && steps[mark - 2].Condition is AllCondition crowd && crowd.Paths.Count() == 8
+                && crowd.Paths.All(p => p.StartsWith(TruthFields.FactionList + ".", StringComparison.Ordinal)),
+                $"{window} opens on a require that every type's alive count holds at once");
             int perf = steps.FindIndex(mark, s => s.Kind == CommandNames.Perf && s.Args.Contains($"{CommandArgs.Label}={window}"));
             Expect(perf > mark && steps.Skip(mark).Take(perf - mark).Any(s => s.Kind == StepKinds.Require && s.Condition is EventCondition { Name: EventNames.AiLaunch } launch
                     && launch.Since == window),
