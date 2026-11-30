@@ -494,7 +494,7 @@ internal static class Program
                 bool exited = recorder?.WaitForExit(30_000) ?? true;
                 if (recorder is not null)
                 {
-                    recorderNote = exited ? $"PresentMon exit code {recorder.ExitCode}" : "PresentMon still ran 30 s after the run";
+                    recorderNote = exited ? PresentMon.ExitNote(recorder.ExitCode) : "PresentMon still ran 30 s after the run";
                 }
 
                 if (recorder is not null && (!exited || recorder.ExitCode != 0))

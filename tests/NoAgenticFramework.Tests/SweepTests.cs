@@ -252,6 +252,10 @@ internal static class SweepTests
         Expect(fit.Select(w => w.Frames).SequenceEqual([99, 99]), "an offset 5 s away that ties the best fit but misses one window's count by over 1% does not compete with it");
         Expect(PresentMon.Read(Fixture(Path.Combine("sweep", "presentmon-empty.csv"))).Count == 0, "an empty capture gives no frames");
         Expect(run.PresentMonFailure is null, $"a capture that lines up is no failure, got {run.PresentMonFailure}");
+        var csvPath = Path.Combine(folder, "presentmon.csv");
+        Expect(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), csvPath, "PresentMon exit code 0").PresentMonFailure is null, "a clean exit after a capture that lines up is no failure");
+        ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), csvPath, "PresentMon exit code 1; its session stop exited with code 2").PresentMonFailure!,
+            "the capture lined up, but PresentMon exit code 1; its session stop exited with code 2");
         ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), Path.Combine(folder, "absent.csv"), "PresentMon exit code 1").PresentMonFailure!,
             "PresentMon wrote no capture (PresentMon exit code 1)");
         ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), Fixture(Path.Combine("sweep", "presentmon-empty.csv"))).PresentMonFailure!,

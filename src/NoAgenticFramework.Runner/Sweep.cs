@@ -313,7 +313,8 @@ public static class Sweep
             : pm.Count > 0 ? null
             : rms is null ? "the run has no perf window to line the capture up with"
             : FormattableString.Invariant($"its frame counts gave no single offset onto the perf windows (closest count RMS {rms:0.0})");
-        return run with { PresentMon = pm, PresentMonCountRms = rms, PresentMonFailure = failure is null || recorder is null ? failure : $"{failure} ({recorder})" };
+        return run with { PresentMon = pm, PresentMonCountRms = rms, PresentMonFailure = recorder is null ? failure
+            : failure is not null ? $"{failure} ({recorder})" : recorder == PresentMon.ExitNote(0) ? null : $"the capture lined up, but {recorder}" };
     }
 
     static void Retype(JsonNode? node, string? from, string to)
@@ -375,6 +376,9 @@ public static class Sweep
 public static class PresentMon
 {
     public const string Process = "NuclearOption.exe";
+
+    /// <summary>What a run's PresentMon note says of the recorder's exit; a clean exit after a capture that lines up is no failure.</summary>
+    public static string ExitNote(int code) => $"PresentMon exit code {code}";
 
     public static List<(double T, double FrameMs, double? GpuBusyMs)> Read(string csv)
     {
