@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -11,7 +12,7 @@ namespace NoAgenticFramework;
 
 /// <summary>
 /// Holds the game's command-line start (<c>-autoHost</c>, <c>-autoConnect</c>) until every jsonKey the runner names with
-/// <see cref="Protocol.AwaitKeysFlag"/> is in the Encyclopedia's units or weapon mounts. The start waits only for the main menu
+/// <see cref="Protocol.AwaitKeysFileName"/> is in the Encyclopedia's units or weapon mounts. The start waits only for the main menu
 /// (CommandLineArgParser.parseAutoHost awaits MainMenu.WaitForLoaded), while a content addon such as Blueprinter registers
 /// its units from a coroutine it starts in Encyclopedia.AfterLoad, after its bundle cache is built. In a fresh profile that
 /// can end after the mission has seated its player, which then spawns no aircraft ("Unit Type ... not found in
@@ -20,21 +21,25 @@ namespace NoAgenticFramework;
 static class ContentWait
 {
     static string[] keys = Array.Empty<string>();
+    static bool holding;
 
-    public static void Patch(Harmony harmony, string[] args)
+    public static void Patch(Harmony harmony, string runDir)
     {
-        int at = Array.IndexOf(args, Protocol.AwaitKeysFlag);
-        if (at < 0 || at + 1 >= args.Length)
+        string file = Path.Combine(runDir, Protocol.AwaitKeysFileName);
+        keys = File.Exists(file) ? File.ReadAllLines(file).Where(k => k.Length > 0).ToArray() : Array.Empty<string>();
+        if (keys.Length == 0)
         {
             return;
         }
 
-        keys = args[at + 1].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
         var wait = AccessTools.DeclaredMethod(typeof(MainMenu), nameof(MainMenu.WaitForLoaded));
         Plugin.PatchSite(harmony, "holding the mission start for content addons", () => harmony.Patch(wait, postfix: new HarmonyMethod(typeof(ContentWait), nameof(WaitForLoadedPostfix))), wait);
     }
 
     static void WaitForLoadedPostfix(ref UniTask __result, CancellationToken cancellation) => __result = ThenKeys(__result, cancellation);
+
+    /// <summary>The keys the start is held for right now, which ready reports, so a run that times out names them.</summary>
+    public static List<string> Awaiting() => holding ? Missing() : new List<string>();
 
     static List<string> Missing() => keys.Where(k => Encyclopedia.Lookup?.ContainsKey(k) != true && Encyclopedia.WeaponLookup?.ContainsKey(k) != true).ToList();
 
@@ -48,7 +53,9 @@ static class ContentWait
 
         float started = Time.realtimeSinceStartup;
         Plugin.Log.LogInfo($"Holding the mission start until the Encyclopedia lists {string.Join(", ", Missing())}");
+        holding = true;
         await UniTask.WaitUntil(() => Missing().Count == 0 || Time.realtimeSinceStartup - started > Protocol.AwaitKeysTimeoutS, PlayerLoopTiming.Update, cancellation);
+        holding = false;
         if (Missing() is { Count: > 0 } missing)
         {
             Plugin.Log.LogWarning($"Starting the mission without {string.Join(", ", missing)}: not in the Encyclopedia after {Protocol.AwaitKeysTimeoutS} s");
