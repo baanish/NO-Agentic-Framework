@@ -580,11 +580,15 @@ internal static class Program
             bool inputOn = options.Launch && !options.Stage && (options.Input || computerUse);
             Rect? hostArea = options.Monitor?.Work;
             var windowed = peers.Where(p => !p.Spec.Headless).ToList();
+            // A content addon registers its units after the main menu loads, so the mission's start waits for the player's
+            // aircraft and every key the ready gate will look for.
+            string AwaitedKeys(RunPeer peer) => string.Join(",", peer.Entries.Where(e => e.IsContent).SelectMany(e => e.Keys!).Prepend(scenario.Aircraft).OfType<string>().Distinct());
             string Args(RunPeer peer, bool recorded = false) => string.Join(" ", new[]
             {
                 peer.Bare ? "--doorstop-enabled false" : live ? null : $"--doorstop-enabled true --doorstop-target-assembly \"{Profile.Preloader(peer.Dir)}\"",
                 peer.Bare ? null : $"{Protocol.LaunchFlag} \"{peer.Dir}\"", peer.Bare || inputOn ? null : Protocol.LockInputFlag, !peer.Bare && scenario.ReadsTruth ? Protocol.TruthFlag : null,
                 !peer.Bare && sampleHz != Protocol.TraceHz ? $"{Protocol.SampleHzFlag} {sampleHz}" : null,
+                !peer.Bare && AwaitedKeys(peer) is { Length: > 0 } awaited ? $"{Protocol.AwaitKeysFlag} \"{awaited}\"" : null,
                 computerUse ? Protocol.ComputerUseFlag : null,
                 peer.Spec.SpawnAt is { } spawnAt ? $"{Protocol.SpawnAtFlag} \"{spawnAt}\"" : null,
                 peer.Channel is null ? null : $"-ServerRemoteCommands {peer.Channel.Port}",

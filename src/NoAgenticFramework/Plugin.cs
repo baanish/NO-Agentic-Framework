@@ -125,6 +125,7 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         HeadlessClient.Patch(harmony);
+        ContentWait.Patch(harmony, args);
         Fly.Patch(harmony);
         Handoff.Patch(harmony);
         Observation.Patch(harmony);
