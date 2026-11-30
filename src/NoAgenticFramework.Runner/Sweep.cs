@@ -202,8 +202,8 @@ public static class Sweep
     /// <summary>
     /// The plan's scenario for one condition: the sweep's tier and the condition's plugins and aircraft set in the scenario's
     /// header, then read and linted as a run reads it, the scenario's own relative paths against its own folder. A condition's
-    /// aircraft also replaces the header's aircraft in each own.type require that named it, so the require checks the aircraft
-    /// the run flies.
+    /// aircraft also replaces the header's aircraft in each own.type require before the first hangar step that named it, so the
+    /// require checks the aircraft the run starts in; a hangar launch flies its own aircraft, and a custom check's args are its own.
     /// </summary>
     public static Scenario Scenario(SweepPlan plan, SweepCondition condition, string templatesDir, string? gameDir)
     {
@@ -224,7 +224,7 @@ public static class Sweep
         {
             string? original = (header["aircraft"] as JsonValue)?.TryGetValue<string>(out var a) == true ? a : null;
             header["aircraft"] = condition.Aircraft;
-            foreach (var require in (header["steps"] as JsonArray ?? []).OfType<JsonObject>().Select(s => s["require"]))
+            foreach (var require in (header["steps"] as JsonArray ?? []).OfType<JsonObject>().TakeWhile(s => !s.ContainsKey(CommandNames.Hangar)).Select(s => s["require"]))
             {
                 Retype(require, original, condition.Aircraft);
             }
@@ -292,18 +292,12 @@ public static class Sweep
                 var header when new[] { "Application", "CPUStartTime", "FrameTime" }.All(header.Contains) => $"the capture holds no {PresentMon.Process} frames",
                 _ => "the capture lacks Application, CPUStartTime or FrameTime",
             }
-            : pm.Count == 0 ? "its frame counts did not line up with the perf windows" : null;
+            : pm.Count == 0 ? FormattableString.Invariant($"its frame counts gave no single offset onto the perf windows (closest count RMS {rms:0.0})") : null;
         return run with { PresentMon = pm, PresentMonCountRms = rms, PresentMonFailure = failure is null || recorder is null ? failure : $"{failure} ({recorder})" };
     }
 
     static void Retype(JsonNode? node, string? from, string to)
     {
-        if (node is JsonArray array)
-        {
-            foreach (var item in array) Retype(item, from, to);
-            return;
-        }
-
         if (node is not JsonObject o) return;
         if ((o["path"] as JsonValue)?.TryGetValue<string>(out var path) == true && path == "own.type"
             && (o["eq"] as JsonValue)?.TryGetValue<string>(out var eq) == true && eq == from)
@@ -311,7 +305,8 @@ public static class Sweep
             o["eq"] = to;
         }
 
-        foreach (var child in o.Select(p => p.Value).ToList()) Retype(child, from, to);
+        foreach (var part in new[] { o["all"], o["any"] }.OfType<JsonArray>().SelectMany(a => a)) Retype(part, from, to);
+        Retype(o["not"], from, to);
     }
 
     static double Number(TraceRecord record, string field) => record.Fields.TryGetValue(field, out var v) && v is double d ? d : double.NaN;
