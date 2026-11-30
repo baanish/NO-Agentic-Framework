@@ -26,6 +26,8 @@ Agent playtesting for Nuclear Option mods. An in-game BepInEx plugin (`src/NoAge
 
 `no-agentic smoke <mod build folder>` loads a mod with the installed stack and checks its log, with no scenario.
 
+`no-agentic sweep <name>.sweep.jsonc` runs a scenario (the war template unless it names another) once per mod with baselines between, and ranks the mods by the FPS each costs over its dependencies, with the noise band (`docs/REFERENCE.md`, "Mod cost sweep").
+
 `--steam` on `run` or `launch` starts the game through Steam (`steam.exe -applaunch`), so Steam's overlay and its FPS counter come up for a person watching and the player's Steam launch options apply; the run is otherwise the same offline one. `--game-arg <arg>`, repeatable, adds a game argument after the runner's own (`--game-arg -force-d3d12` for DirectX 12). Compare frame times only between runs started the same way with the same arguments: `run.json`'s `launched_by` and `game_args`, the story's `Launch:` line and `status` say which.
 
 `no-agentic doctor` tries every launch prerequisite without launching (exit 0 all ok, 2 when one is blocked, each with its path and error): run it first on a new machine and inside any sandbox before a game queue. `no-agentic status [<run folder>]` says whether a session is live and whether the last run's restore finished. The CLI refuses an unknown or repeated argument and lists the valid ones.

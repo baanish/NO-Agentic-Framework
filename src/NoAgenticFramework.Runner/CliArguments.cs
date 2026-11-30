@@ -11,9 +11,10 @@ internal static class CliArguments
         ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped"],
         ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
+        ["sweep"] = ["game-dir", "monitor", "presentmon"],
         ["doctor"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["call"] = [], ["stop"] = [], ["mcp"] = [],
     };
-    static readonly string[] Values = ["game-dir", "resolution", "monitor", "save-mission", "speed", "allow-apps", "game-arg", "join"];
+    static readonly string[] Values = ["game-dir", "resolution", "monitor", "save-mission", "speed", "allow-apps", "game-arg", "join", "presentmon"];
 
     /// <summary>The one flag given once per value; its value may start with "--", so a Doorstop flag reaches <see cref="Game.GameArgError"/> to be refused by name.</summary>
     internal const string GameArg = "game-arg";
@@ -109,9 +110,9 @@ internal static class CliArguments
         }
 
         string valid = $"valid arguments for {args[0]}: " + (args[0] is "run" or "launch" or "lint" ? "<scenario> "
-            : args[0] == "smoke" ? "<entry> " : args[0] == "digest" ? "<run folder> " : args[0] == "call" ? "<command> key=value ... " : "")
+            : args[0] == "smoke" ? "<entry> " : args[0] == "sweep" ? "<sweep file> " : args[0] == "digest" ? "<run folder> " : args[0] == "call" ? "<command> key=value ... " : "")
             + string.Join(", ", flags.Select(f => "--" + f));
-        int positional = args[0] is "run" or "launch" or "smoke" or "digest" or "call" || args[0] == "lint" && !args.Contains("--list") ? 1 : 0;
+        int positional = args[0] is "run" or "launch" or "smoke" or "sweep" or "digest" or "call" || args[0] == "lint" && !args.Contains("--list") ? 1 : 0;
         if (positional == 1 && (args.Length < 2 || args[1].StartsWith("--"))) return "missing argument; " + valid;
         var seen = new HashSet<string>();
         if (args[0] == "status" && args.Length == 2 && !args[1].StartsWith("--")) return null;

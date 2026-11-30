@@ -43,6 +43,7 @@ internal static class Program
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
                no-agentic lint --list
                no-agentic selftest [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped]
+               no-agentic sweep <name>.sweep.jsonc [--game-dir <dir>] [--monitor <w>x<h>|primary] [--presentmon <PresentMon exe>]
                no-agentic digest <run folder>
                no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage [--mute]]
                                  [--computer-use [--allow-apps <exe or app id>,...]] [--steam-mp] [--save-mission <title>] [--uncapped]
@@ -101,6 +102,11 @@ internal static class Program
         --save-mission <title> on lint, run or launch writes the scenario's mission as Missions/<title>/ for the player, its
         aircraft, vehicle and ship spawns carried over as mission units (timed by the mission's own objectives), never over a
         folder already there and never removed; fly, act, ai, config and missile spawns are a run's commands and stay out.
+        sweep measures what each mod in a sweep file costs in frame time: it runs the sweep's scenario (the war template unless it
+        names another) once a condition, a baseline with no mod between every few, each mod's profile built from its own plugins
+        and its dependencies' in clean or mirror, and writes report.md under .agentic/sweeps/: each mod's change in average and
+        5% low FPS over its dependency set against the interpolated baseline, with the baselines' noise band. --presentmon adds
+        PresentMon's frame times, GPU busy time and 1% low FPS. Exit 0 with a report, 2 when fewer than two baselines counted.
         mcp serves these commands as MCP tools over stdio, for an agent's MCP client.
         """;
 
@@ -296,6 +302,8 @@ internal static class Program
                 return Interactive.Call(command, arguments);
             case ["stop", ..]:
                 return Interactive.Stop();
+            case ["sweep", var path, ..]:
+                return RunSweep(path, options, install, CliArguments.Value(args, "presentmon"));
             case ["digest", var folder, ..]:
                 return PrintDigest(folder);
             case ["mcp", ..]:
@@ -306,8 +314,8 @@ internal static class Program
         }
     }
 
-    /// <summary>Loads and lints a scenario, printing every error; null when it has any.</summary>
-    static Scenario? Load(Func<Scenario> load, bool launching)
+    /// <summary>Loads and lints a scenario or a sweep file, printing every error; null when it has any.</summary>
+    static T? Load<T>(Func<T> load, bool launching) where T : class
     {
         try
         {
@@ -389,6 +397,91 @@ internal static class Program
 
         Digest.Lines(run, Path.GetFullPath(folder)).ForEach(Console.WriteLine);
         return run.ExitCode;
+    }
+
+    /// <summary>
+    /// <c>no-agentic sweep</c>: lints every condition's scenario first, then runs the plan's order one game at a time, each
+    /// condition's profile built in the run's own folder (<see cref="Profile.Build"/>), PresentMon recording the game beside it
+    /// when given, and writes <c>sweep.json</c> after every run, so a sweep cut short keeps what it measured, and
+    /// <c>report.md</c> at the end (<see cref="ModCost.Report"/>).
+    /// </summary>
+    static int RunSweep(string path, RunOptions options, string? install, string? presentMon)
+    {
+        if (presentMon is not null && !File.Exists(presentMon))
+        {
+            Console.WriteLine($"INCONCLUSIVE setup: --presentmon {presentMon} is not a file");
+            return 2;
+        }
+
+        if (Load(() => Sweep.Load(path, Templates), launching: true) is not { } plan)
+        {
+            return 2;
+        }
+
+        var scenarios = new Dictionary<string, Scenario>();
+        foreach (var condition in plan.Conditions)
+        {
+            Console.WriteLine($"lint {condition.Name}");
+            if (Load(() => Sweep.Scenario(plan, condition, Templates, install), launching: true) is not { } scenario)
+            {
+                return 2;
+            }
+
+            scenarios[condition.Name] = scenario;
+        }
+
+        string cwd = Directory.GetCurrentDirectory();
+        if (install is null)
+        {
+            Console.WriteLine("INCONCLUSIVE harness: no Nuclear Option install found; pass --game-dir <dir> or set NUCLEAR_OPTION_DIR");
+            return 2;
+        }
+
+        if ((cwd + Path.DirectorySeparatorChar).StartsWith(Path.GetFullPath(install).TrimEnd('\\') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"INCONCLUSIVE harness: the current directory {cwd} is inside the game install; run the sweep from the mod repo");
+            return 2;
+        }
+
+        string folder = Path.Combine(cwd, ".agentic", "sweeps", $"{DateTime.Now:yyyyMMdd-HHmmss}-{plan.Name}");
+        string runsDir = Path.Combine(cwd, ".agentic", "runs");
+        Directory.CreateDirectory(folder);
+        var order = Sweep.Order(plan);
+        var runs = new List<SweepRun>();
+        for (int i = 0; i < order.Count && !cancelled; i++)
+        {
+            string condition = order[i];
+            Console.WriteLine($"[{i + 1}/{order.Count}] {condition}");
+            var before = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).ToHashSet() : [];
+            string? csv = presentMon is null ? null : Path.Combine(folder, "presentmon", $"{i + 1:000}-{condition}.csv");
+            Process? recorder = null;
+            if (csv is not null)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(csv)!);
+                recorder = Process.Start(new ProcessStartInfo(presentMon!, ["--process_name", PresentMon.Process, "--output_file", csv, "--terminate_on_proc_exit",
+                    "--no_console_stats", "--v2_metrics", "--stop_existing_session", "--session_name", "no-agentic"]) { UseShellExecute = false, CreateNoWindow = true });
+                Thread.Sleep(2000);
+            }
+
+            var started = DateTime.UtcNow;
+            var verdict = Execute(scenarios[condition], options with { Digest = true });
+            if (recorder is not null && !recorder.WaitForExit(30_000))
+            {
+                recorder.Kill();
+            }
+
+            string? runDir = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).Where(d => !before.Contains(d)).OrderBy(d => d).LastOrDefault() : null;
+            var run = runDir is null ? new SweepRun(condition, started, "", Verdict.Word(verdict.Outcome), verdict.Reason, false, [], csv is null ? null : [])
+                : Sweep.Read(condition, started, runDir, verdict, csv);
+            runs.Add(run);
+            File.WriteAllText(Path.Combine(folder, "sweep.json"), JsonSerializer.Serialize(runs, Runs.Json));
+        }
+
+        string report = ModCost.Report(plan, runs);
+        File.WriteAllText(Path.Combine(folder, "report.md"), report);
+        Console.WriteLine(report);
+        Console.WriteLine(Path.Combine(folder, "report.md"));
+        return ModCost.Summarize(plan, runs).Baselines >= 2 ? 0 : 2;
     }
 
     static Verdict Execute(Scenario scenario, RunOptions options)

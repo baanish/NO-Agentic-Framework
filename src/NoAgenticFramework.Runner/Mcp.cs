@@ -28,14 +28,15 @@ internal static class Mcp
     internal const string ChildEnv = "NO_AGENTIC_MCP";
 
     /// <summary>The verbs that may outlast a tool call, and so answer through <c>result</c>.</summary>
-    static readonly string[] Outlasting = { "run", "smoke", "selftest", "launch", "stop" };
+    static readonly string[] Outlasting = { "run", "smoke", "selftest", "sweep", "launch", "stop" };
 
     /// <summary>A tool: its verb, what it tells an agent, its parameters, the required ones, and whether its exit code is a verdict rather than a refusal.</summary>
     sealed record Tool(string Name, string Description, string[] Args, string[] Required, bool Verdict = false);
 
     static readonly Dictionary<string, (string Type, string Description)> Params = new()
     {
-        ["path"] = ("string", $"The scenario file, <check>.scenario.jsonc, absolute or relative to {Cwd}."),
+        ["path"] = ("string", $"The scenario file, <check>.scenario.jsonc, or for sweep the sweep file, <name>.sweep.jsonc, absolute or relative to {Cwd}."),
+        ["presentmon"] = ("string", "PresentMon's executable, which records each run's frames from outside the game for the report's PresentMon columns (mean, p95, 1% low FPS, GPU busy)."),
         ["list"] = ("boolean", "Print every step kind, argument, condition, sample path and event a scenario may use, instead of linting a file."),
         ["entry"] = ("string", $"A mod's build folder (absolute or relative to {Cwd}), or installed:<id> for a plugin already in the game's BepInEx/plugins."),
         ["live"] = ("boolean", "Smoke installed:<id> in the live tier: the player's real install with the framework added for the run and restored after. Without it, a copy of the install."),
@@ -89,6 +90,10 @@ internal static class Mcp
             + $"returns the digest, the run folder under {RunsDir}. Takes about 90 s. {Still}", ["entry", "live", "game_dir", "show", "resolution", "monitor", "uncapped", "digest"], ["entry"], Verdict: true),
         new("selftest", "Runs the framework's six self-test scenarios on the real game (six launches, about six minutes) and prints each one's expected and "
             + $"actual exit code, exit 0 when all match: use it when verdicts look wrong or after a game update. {Still}", ["game_dir", "show", "resolution", "monitor", "uncapped", "digest"], [], Verdict: true),
+        new("sweep", "Measures what each mod in a <name>.sweep.jsonc costs in frame time: runs its scenario (the war template unless it names another) once a condition, "
+            + "with a baseline between every few, each mod with its dependencies in clean or mirror, and writes report.md under .agentic/sweeps/: each mod's average and 5% low FPS "
+            + $"change over its dependency set against the interpolated baseline, with the noise band. A sweep is one run per condition, two to five minutes each. {Still}",
+            ["path", "game_dir", "monitor", "presentmon"], ["path"]),
         new("digest", "Prints a finished run's digest from its folder: the verdict line, every step that did not pass with the values that decided it, the "
             + "steps never run. A launch session's folder has none; read its story.md.", ["folder"], ["folder"], Verdict: true),
         new("launch", "Boots a scenario's mission on the real game and leaves it running for call, ignoring the scenario's steps (a draft with none "
@@ -104,7 +109,7 @@ internal static class Mcp
             + "player; ui args={filter: <part of a name>} finds a mod's UI element names.", ["command", "args"], ["command"]),
         new("stop", "Ends the live launch session: quits the game, restores PlayerPrefs, the mission folder and in the live tier the install, and "
             + "writes the session's story.md (every call in time order, no verdict) in its run folder.", [], []),
-        new("result", $"Returns the output of the latest run, smoke, selftest, launch or stop once it ends, waiting up to {WaitS} s, even when its own "
+        new("result", $"Returns the output of the latest run, smoke, selftest, sweep, launch or stop once it ends, waiting up to {WaitS} s, even when its own "
             + "call already returned it; or says it is still running, so call it again.", [], []),
     };
 

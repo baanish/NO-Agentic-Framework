@@ -274,6 +274,10 @@ How the game was started is part of a measurement. `--steam` starts it through S
 
 `perf` on its own measures a period no setting toggles: a `perf` step starts counting, and a later `{ "perf": { "label": "busy" } }` writes the frames since as a `frames` event, which a `record` of an event field reads.
 
+## Measure what a list of mods costs with a sweep
+
+A sweep runs one scenario once per mod, with baselines between the mod runs, and ranks the mods by the frames a second each one costs (`docs/REFERENCE.md`, "Mod cost sweep"). Its scenario needs labelled `perf` windows, and the war template has three of 20 s each in a fight big enough that a per-unit cost shows. Give each mod its dependencies in `deps`, so a mod that needs Blueprinter is charged only for itself. A mod that adds an aircraft costs most while the player flies it, so list it twice: loaded, and flown with `aircraft`. A single war run's noise band is several FPS, so a cost of a frame or two needs `repeats` above 1. Leave the PC alone while a sweep runs: a key press or a focus change inside a perf window keeps that run out of the report.
+
 ## Read a number from a log line
 
 `log_value` reads the first capture group of the latest log line matching its regex as a number and compares it like a field: `{ "check": { "log_value": { "match": "^MyMod rebuilt (\\d+) markers$", "source": "My Mod", "since": "start", "between": [1, 32] } } }`. Without `source` it reads any mod's lines but the framework's own. `source` (here and on `log` checks and steps) is a plugin's name as its `BepInPlugin` attribute spells it, or `Unity Log`; one that names no loaded plugin and no source the game had logged from by the ready gate ends the run INCONCLUSIVE `setup:` listing the known sources, since a check on it could never see a line and `not` over it would always pass. A line whose group isn't a number, or no line at all, reads as unreadable, so `not` over it stays false. As a `record`, leave the comparator out and give the mark it counts from.

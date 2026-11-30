@@ -40,6 +40,7 @@ internal static class Program
         tests.AddRange(StagedStateTests.All);
         tests.AddRange(HangarTests.All);
         tests.AddRange(AgentNoticeTests.All);
+        tests.AddRange(SweepTests.All);
 
         var failed = 0;
         foreach (var (name, test) in tests)

@@ -89,7 +89,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 
 ## MCP
 
-- `no-agentic mcp` serves these commands as MCP tools over stdio: `lint`, `run`, `smoke`, `selftest`, `digest`, `launch`, `call`, `stop`, `doctor`, `status`, and `result`, which returns a run's digest once it ends, since a run outlasts a client's tool timeout. Every CLI flag of `run`, `launch`, `smoke` and `selftest` has an MCP parameter.
+- `no-agentic mcp` serves these commands as MCP tools over stdio: `lint`, `run`, `smoke`, `selftest`, `sweep`, `digest`, `launch`, `call`, `stop`, `doctor`, `status`, and `result`, which returns a run's digest once it ends, since a run outlasts a client's tool timeout. Every CLI flag of `run`, `launch`, `smoke` and `selftest` has an MCP parameter.
 - The server reports its runner version and SHA-256, and says when the installed `.cache/tools` copy is newer than the one it runs: reconnect the server to use the new build.
 - The repo's `.mcp.json` registers the `.cache/tools` copy for Claude Code, so a connected server never holds the build output `Build.ps1` writes. A running server holds that copy instead; the install moves it aside rather than overwrites it, so the server needs no stopping.
 - The repo's `.codex/config.toml` registers the same copy for Codex in this repo only, loaded once the project is trusted. Elsewhere, with the tool installed globally, Codex takes `codex mcp add no-agentic -- no-agentic mcp`.
@@ -216,6 +216,35 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 - `--uncapped` on `run`, `launch`, `smoke` or `selftest` (MCP `uncapped`) launches with `-limitframerate 1000` for a scenario with no `slices` or `perf` step, for frame times measured from outside the game, such as by PresentMon.
 - Minimized (the default) and restored measured alike (`examples/fixture/frame_cost`: a 2 ms busy wait read 1.97 to 2.38 ms minimized over five runs, 2.4 ms restored).
 - `perf` alone starts counting, and `perf label=<x>` writes the frames since as a `frames` event, for a period no setting toggles.
+
+### Mod cost sweep
+
+`no-agentic sweep <name>.sweep.jsonc` (MCP `sweep`) measures what each mod in a list costs in frame time, one game at a time, and writes a ranked report.
+
+```jsonc
+{
+  "scenario": "war",          // a template by name (templates/<name>.scenario.jsonc), or a scenario path from this file; war unless named
+  "tier": "clean",            // clean (the default) or mirror: each run's profile is built in its own run folder, never in the install;
+                              // mirror loads the enabled stack in every run, the baseline's included, so it refuses an entry the install enables or one it would swap in for an enabled copy
+  "repeats": 1,               // runs of each mod
+  "baseline_every": 3,        // condition runs between two baselines
+  "mods": [
+    { "name": "blueprinter", "plugins": ["installed:com.nikkorap.blueprinter"] },
+    { "name": "mymod", "plugins": ["../MyMod/bin/Release"], "deps": ["blueprinter"] },
+    { "name": "myjet@flown", "plugins": ["../MyJet/bin/Release"], "deps": ["blueprinter"], "aircraft": "MyJet1" }
+  ]
+}
+```
+
+- Each mod runs the scenario with its own plugins and every plugin its `deps` reach, in plugins entries' forms, paths from the sweep file's folder. `aircraft` sets the scenario's `"aircraft"` to the jsonKey the player flies.
+- A baseline runs the scenario with no plugins entry: first, after every `baseline_every` condition runs, and last. Every condition's scenario is linted before the first launch.
+- A run counts when every step ran, it ended PASS, FAIL or MEASURED, and it has a `frames` event and no person's input in a perf window. A FAIL counts because another mod's log line fails a run that still measured its frames. Each run's figure is the mean over its `frames` events of `mean_ms` and `p95_ms`.
+- Frame time drifts over a session, so each run is taken against the baseline interpolated at its start time between the baselines before and after it. A mod's change is its own change less its dependency set's: the change of the listed mod with no `aircraft` that loads exactly that set, or of a condition the sweep adds for the set, named for its mods, each after a `+`. A mod with no `deps` has its change over the baseline.
+- The noise band is twice the population SD of each baseline against the interpolation of the other baselines, times the root of 1/n plus 1/n of the dependency set (over the root of n with no deps). A change inside the band reads `no measurable cost`. The report needs two baselines that count, else it exits 2.
+- `report.md` leads each mod with average FPS (1000 over the mean frame time) and 5% low FPS (1000 over the p95), each as baseline FPS, mod FPS and change. Its FPS band is the FPS change a frame time change of exactly the band would make, so the FPS change leaves its band exactly when the frame time change does. Then come the frame time changes in ms, then PresentMon's, ranked by the biggest drop in average FPS, then every run with its folder.
+- `--presentmon <PresentMon exe>` records each run with PresentMon 2 (`--v2_metrics`) into the sweep folder and adds its mean and p95 frame time, 1% low FPS and GPU busy time per perf window. PresentMon's clock has no shared zero with the trace, so the sweep lines the two up at the offset where each window holds the frame count the game's sampler gave it. A run whose capture misses some window's count by more than 1% there gets no PresentMon figures, and the report says how many runs lined up. PresentMon needs the rights to start an ETW session: an administrator shell, or membership in Performance Log Users.
+- `--monitor` puts every run's window on one monitor. Frame times compare only within one window size.
+- The sweep writes `.agentic/sweeps/<stamp>-<name>/`: `sweep.json` after every run, so a sweep cut short keeps its runs, then `report.md`. Each run keeps its own folder under `.agentic/runs/`.
 
 ### A number from a log line
 
