@@ -580,9 +580,13 @@ internal static class Program
             bool inputOn = options.Launch && !options.Stage && (options.Input || computerUse);
             Rect? hostArea = options.Monitor?.Work;
             var windowed = peers.Where(p => !p.Spec.Headless).ToList();
-            // A content addon registers its units after the main menu loads, so the mission's start waits for the player's
-            // aircraft and every key the ready gate will look for.
-            string AwaitedKeys(RunPeer peer) => string.Join(",", peer.Entries.Where(e => e.IsContent).SelectMany(e => e.Keys!).Prepend(scenario.Aircraft).OfType<string>().Distinct());
+            // A mod registers its units after the main menu loads, so the host's start waits for every unit type the mission
+            // places (only the host loads it), the player's aircraft, and every key the ready gate will look for. A joined run
+            // installs no mission, so its mission keeps its own player slots. A key holding a quote or a comma could not pass
+            // as one argument, and no game key does.
+            string? missionJson = File.Exists(scenario.MissionFile) ? File.ReadAllText(scenario.MissionFile) : null;
+            var missionTypes = missionJson is null ? new List<string>() : MissionLint.UnitTypes(options.Join is null ? SavedMission.WithAircraft(missionJson, scenario.Aircraft, scenario.Livery) : missionJson);
+            string AwaitedKeys(RunPeer peer) => string.Join(",", peer.Entries.Where(e => e.IsContent).SelectMany(e => e.Keys!).Concat(peer == host ? missionTypes : new List<string>()).Prepend(scenario.Aircraft).OfType<string>().Where(k => !k.Contains('"') && !k.Contains(',')).Distinct());
             string Args(RunPeer peer, bool recorded = false) => string.Join(" ", new[]
             {
                 peer.Bare ? "--doorstop-enabled false" : live ? null : $"--doorstop-enabled true --doorstop-target-assembly \"{Profile.Preloader(peer.Dir)}\"",

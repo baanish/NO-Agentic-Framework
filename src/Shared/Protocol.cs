@@ -61,9 +61,9 @@ public static class Protocol
     public const string SampleHzFlag = "-agenticSampleHz";
 
     /// <summary>
-    /// A run whose player aircraft or content addons name jsonKeys adds this flag with them, comma-separated: the plugin holds
-    /// the game's command-line start until the Encyclopedia lists every one, since a content addon registers its units after
-    /// the main menu loads. It waits at most <see cref="AwaitKeysTimeoutS"/>.
+    /// Every run adds this flag with the unit types its mission places, its player aircraft and its content keys, comma-separated:
+    /// the plugin holds the game's command-line start until the Encyclopedia lists every one, since a mod registers its units
+    /// after the main menu loads. It waits at most <see cref="AwaitKeysTimeoutS"/>.
     /// </summary>
     public const string AwaitKeysFlag = "-agenticAwaitKeys";
 
