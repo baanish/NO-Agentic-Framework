@@ -54,8 +54,15 @@ static class ContentWait
         float started = Time.realtimeSinceStartup;
         Plugin.Log.LogInfo($"Holding the mission start until the Encyclopedia lists {string.Join(", ", Missing())}");
         holding = true;
-        await UniTask.WaitUntil(() => Missing().Count == 0 || Time.realtimeSinceStartup - started > Protocol.AwaitKeysTimeoutS, PlayerLoopTiming.Update, cancellation);
-        holding = false;
+        try
+        {
+            await UniTask.WaitUntil(() => Missing().Count == 0 || Time.realtimeSinceStartup - started > Protocol.AwaitKeysTimeoutS, PlayerLoopTiming.Update, cancellation);
+        }
+        finally
+        {
+            holding = false;
+        }
+
         if (Missing() is { Count: > 0 } missing)
         {
             Plugin.Log.LogWarning($"Starting the mission without {string.Join(", ", missing)}: not in the Encyclopedia after {Protocol.AwaitKeysTimeoutS} s");
