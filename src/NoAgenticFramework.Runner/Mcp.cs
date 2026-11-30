@@ -234,18 +234,28 @@ internal static class Mcp
 
         // Pending from its start, so result answers for a job whose own call the client cut short (Esc, a shorter timeout), even
         // one that ends inside that call; a job still running stays pending, since a second one started meanwhile is refused by
-        // the session lock, and an ended one gives way, so it never answers for a newer one.
-        Job? job;
+        // the session lock, and an ended one gives way, so it never answers for a newer one. A sweep releases the lock between its
+        // runs, so while one runs another outlasting job is refused here instead.
+        Job? job = null;
+        string? refused = null;
         lock (Gate)
         {
-            job = tool.Name == "result" ? pending : Job.Start(tool, cli);
-            if (Outlasting.Contains(tool.Name) && pending is not { Process.HasExited: false })
+            if (tool.Name != "result" && Outlasting.Contains(tool.Name) && pending is { Process.HasExited: false, Tool.Name: "sweep" })
             {
-                pending = job;
+                refused = $"a sweep is running (no-agentic pid {pending.Process.Id}): {tool.Name} waits until it ends, and result answers for the sweep";
+            }
+            else
+            {
+                job = tool.Name == "result" ? pending : Job.Start(tool, cli);
+                if (Outlasting.Contains(tool.Name) && pending is not { Process.HasExited: false })
+                {
+                    pending = job;
+                }
             }
         }
 
-        var (text, exit) = job is null ? ($"nothing is pending: {string.Join(", ", Outlasting)} answer here when they outlast a tool call", (int?)null) : Answer(job);
+        var (text, exit) = refused is not null ? (refused, (int?)null)
+            : job is null ? ($"nothing is pending: {string.Join(", ", Outlasting)} answer here when they outlast a tool call", (int?)null) : Answer(job);
         var content = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text });
         var identity = RunnerDiagnostics.Identity();
         if (name == "status" || identity["installed_newer"]?.GetValue<bool>() == true)
