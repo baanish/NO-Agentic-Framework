@@ -459,7 +459,7 @@ internal static class Program
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(csv)!);
                 recorder = Process.Start(new ProcessStartInfo(presentMon!, ["--process_name", PresentMon.Process, "--output_file", csv, "--terminate_on_proc_exit",
-                    "--no_console_stats", "--v2_metrics", "--session_name", $"no-agentic-{Environment.ProcessId}"]) { UseShellExecute = false, CreateNoWindow = true });
+                    "--no_console_stats", "--v2_metrics", "--stop_existing_session", "--session_name", $"no-agentic-{Environment.ProcessId}"]) { UseShellExecute = false, CreateNoWindow = true });
                 Thread.Sleep(2000);
             }
 

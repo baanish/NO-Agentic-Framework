@@ -20,6 +20,7 @@ internal static class Mcp
     static readonly string RunsDir = Path.Combine(Cwd, ".agentic", "runs");
     static readonly object Gate = new();
     static Job? pending;
+    static readonly List<Job> liveJobs = new();
 
     /// <summary>
     /// Set in a child's environment, so the child writes its console text as UTF-8 (<see cref="Program"/>): its own console,
@@ -240,17 +241,21 @@ internal static class Mcp
         string? refused = null;
         lock (Gate)
         {
-            if (tool.Name != "result" && Outlasting.Contains(tool.Name) && pending is { Process.HasExited: false } running
-                && (running.Tool.Name == "sweep" || tool.Name == "sweep"))
+            liveJobs.RemoveAll(j => j.Process.HasExited);
+            if (tool.Name != "result" && Outlasting.Contains(tool.Name) && liveJobs.FirstOrDefault(j => j.Tool.Name == "sweep" || tool.Name == "sweep") is { } running)
             {
-                refused = $"{running.Tool.Name} is running (no-agentic pid {running.Process.Id}): {tool.Name} waits until it ends, and result answers for {running.Tool.Name}";
+                refused = $"{running.Tool.Name} is running (no-agentic pid {running.Process.Id}): {tool.Name} waits until it ends";
             }
             else
             {
                 job = tool.Name == "result" ? pending : Job.Start(tool, cli);
-                if (Outlasting.Contains(tool.Name) && pending is not { Process.HasExited: false })
+                if (Outlasting.Contains(tool.Name))
                 {
-                    pending = job;
+                    liveJobs.Add(job!);
+                    if (pending is not { Process.HasExited: false })
+                    {
+                        pending = job;
+                    }
                 }
             }
         }
@@ -312,7 +317,7 @@ internal static class Mcp
         bool ended = job.Process.WaitForExit(WaitS * 1000);
         lock (Gate)
         {
-            if (!ended)
+            if (!ended && (pending == job || pending is not { Process.HasExited: false, Tool.Name: "sweep" }))
             {
                 pending = job;
             }

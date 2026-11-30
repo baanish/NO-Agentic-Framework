@@ -17,7 +17,7 @@ internal static class SweepTests
         ("a sweep mod loads its dependencies' plugins with its own and is costed over the mod loading exactly them, or over a condition added for the set", Dependencies),
         ("a sweep file refuses an unknown or circular dependency, a repeated or reserved name, an empty plugins list and the live tier", Refusals),
         ("a sweep runs a baseline first, after every baseline_every condition runs and last", Order),
-        ("a sweep refuses a scenario with no labelled perf or slices step before launching, and names a scenario file of any name without its extension", NoMeasurement),
+        ("a sweep refuses a scenario with no labelled perf after another perf, and no slices step, before launching, and names a scenario file of any name without its extension", NoMeasurement),
         ("a run's baseline is interpolated between the baselines around it, and is the nearest one outside them", Interpolation),
         ("the war sweep's noise is the population SD of each baseline against the others' interpolation", Noise),
         ("the war sweep's mods change over their dependency sets, with bands scaled by both run counts", Deltas),
@@ -71,7 +71,7 @@ internal static class SweepTests
         }
         catch (ScenarioException e)
         {
-            ExpectContains(string.Join("\n", e.Errors), "no-perf.jsonc: no labelled perf step or slices step, so no run would measure a frame");
+            ExpectContains(string.Join("\n", e.Errors), "no-perf.jsonc: no labelled perf step after another perf step, and no slices step, so no run would measure a frame");
         }
 
         var measured = Plan("""{ "name": "a", "plugins": ["installed:a"] }""", $"\"scenario\": {JsonSerializer.Serialize(Fixture(Path.Combine("sweep", "perf.jsonc")))},");
@@ -220,6 +220,8 @@ internal static class SweepTests
         Expect(PresentMon.Align(PresentMon.Read(Path.Combine(folder, "presentmon.csv")), cut).Windows.Count == 0, "a capture that misses one window's count by over 1% gives no figures");
         var steady = Enumerable.Range(0, 30 * 128).Select(i => (i / 128.0, 1000 / 128.0, (double?)null)).ToList();
         Expect(PresentMon.Align(steady, [new SweepWindow("w1", 384, 7.8125, 7.8125, 12, 15)]).Windows.Count == 0, "one window at a steady frame rate fits many clock offsets, so it gives no figures");
+        int Fits(int frames) => PresentMon.Align(Enumerable.Range(0, frames).Select(i => (2 + i / 128.0, 7.8125, (double?)null)).ToList(), [new SweepWindow("w1", 128, 7.8125, 7.8125, 0, 1)]).Windows.Count;
+        Expect(Fits(192) == 1 && Fits(194) == 0, "offsets that fit equally well 0.50 s apart still give figures, and 0.51 s apart none");
         Expect(PresentMon.Read(Fixture(Path.Combine("sweep", "presentmon-empty.csv"))).Count == 0, "an empty capture gives no frames");
         Expect(PresentMon.Read(Fixture(Path.Combine("sweep", "presentmon-no-frametime.csv"))).Count == 0, "a capture missing a column it needs gives no frames");
     }

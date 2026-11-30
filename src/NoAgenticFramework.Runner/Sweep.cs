@@ -225,9 +225,10 @@ public static class Sweep
         string scenarioName = Path.GetFileName(plan.Scenario);
         scenarioName = scenarioName.EndsWith(ScenarioFile.Extension, StringComparison.OrdinalIgnoreCase) ? scenarioName[..^ScenarioFile.Extension.Length] : Path.GetFileNameWithoutExtension(scenarioName);
         var scenario = ScenarioFile.Parse(header.ToJsonString(), Path.GetDirectoryName(plan.Scenario)!, $"{scenarioName}_{condition.Name}", templatesDir, gameDir: gameDir);
-        if (!scenario.Steps.Any(s => s.Kind == StepKinds.Slices || s.Kind == CommandNames.Perf && s.Args.Any(a => a.StartsWith(CommandArgs.Label + "=", StringComparison.Ordinal))))
+        if (!scenario.Steps.Any(s => s.Kind == StepKinds.Slices)
+            && !scenario.Steps.SkipWhile(s => s.Kind != CommandNames.Perf).Skip(1).Any(s => s.Kind == CommandNames.Perf && s.Args.Any(a => a.StartsWith(CommandArgs.Label + "=", StringComparison.Ordinal))))
         {
-            throw new ScenarioException(new[] { $"{plan.Scenario}: no labelled perf step or slices step, so no run would measure a frame" });
+            throw new ScenarioException(new[] { $"{plan.Scenario}: no labelled perf step after another perf step, and no slices step, so no run would measure a frame" });
         }
 
         // Mirror loads every enabled plugin in each run, the baseline's included, and swaps a build in for an enabled copy of the
