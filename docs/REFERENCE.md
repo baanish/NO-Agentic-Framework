@@ -216,6 +216,7 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 - `--uncapped` on `run`, `launch`, `smoke` or `selftest` (MCP `uncapped`) launches with `-limitframerate 1000` for a scenario with no `slices` or `perf` step, for frame times measured from outside the game, such as by PresentMon.
 - Minimized (the default) and restored measured alike (`examples/fixture/frame_cost`: a 2 ms busy wait read 1.97 to 2.38 ms minimized over five runs, 2.4 ms restored).
 - `perf` alone starts counting, and `perf label=<x>` writes the frames since as a `frames` event, for a period no setting toggles.
+- The `war` template, `templates/war.scenario.jsonc`, measures frame time in an all-out fight of stock units around the player's KR-67, which holds 3,000 m: 32 AI fighters, 16 a side with 12 more a side before the second and third windows, and 150 ground units in two lines either side of its track. It runs `clean` with no plugins, so every unit is stock. Its three 20 s `perf` windows, `w1`, `w2` and `w3`, each record `mean_ms` and `p95_ms`. Each opens only on a `require` that every ground type and each side's fighters are above a floor, and closes only after a `require` on an `ai_launch` since its mark. The `truth.factions.<faction>.alive.<type>` counts at each window's start are records. `python tools/make_war.py` writes it: change it there.
 
 ### A number from a log line
 

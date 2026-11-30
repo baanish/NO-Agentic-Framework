@@ -11,6 +11,7 @@ internal static class ScenarioFileTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("every bundled scenario and example lints clean under its file's name, and every selftest case has its scenario", BundledScenariosLint),
+        ("the war template is stock, places 32 AI fighters and 150 ground units half a side, and opens each window on that crowd and closes it on a launch", WarTemplateIsAStockCrowd),
         ("an unknown condition field is refused with the valid fields", UnknownConditionField),
         ("an unknown path is refused with the valid paths", UnknownPath),
         ("near takes a tol, and tol without near is refused", TolWithoutNear),
@@ -493,6 +494,34 @@ internal static class ScenarioFileTests
 
         var exit = ScenarioFile.Load(Path.Combine(Templates, "selftest", "game_exit" + ScenarioFile.Extension), Templates);
         Expect(exit.Steps.Any(s => s.Kind == CommandNames.Mark && s.Args.Contains($"{CommandArgs.Label}={SelfTest.EndGameMark}")), "game_exit marks where the selftest ends the game");
+    }
+
+    /// <summary>
+    /// The war template, the default crowd for measuring a mod's cost: a clean tier with no plugins loads only the game, so every
+    /// unit is stock; and each frame-time window must open on a require that the crowd is alive and be followed by one that a
+    /// missile was launched inside it before the window closes, so a thinned-out or quiet fight never passes for a busy one.
+    /// </summary>
+    static void WarTemplateIsAStockCrowd()
+    {
+        var war = ScenarioFile.Load(Path.Combine(Templates, "war" + ScenarioFile.Extension), Templates);
+        Expect(war.Tier == Profile.Clean && war.Plugins.Count == 0 && war.Measure, "the war is a clean measurement with no plugins");
+        var steps = war.Steps.ToList();
+        int Mark(string window) => steps.FindIndex(s => s.Kind == CommandNames.Mark && s.Args.Contains($"{CommandArgs.Label}={window}"));
+        string Arg(Step step, string name) => step.Args.Single(a => a.StartsWith(name + "=", StringComparison.Ordinal));
+        ExpectText(string.Join(", ", steps.Take(Mark("w1")).Where(s => s.Kind == CommandNames.Spawn).GroupBy(s => $"{Arg(s, "kind")} {Arg(s, "faction")}")
+                .OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} x{g.Count()}")),
+            "kind=aircraft faction=Boscali x16, kind=aircraft faction=Primeva x16, kind=vehicle faction=Boscali x75, kind=vehicle faction=Primeva x75");
+        foreach (var window in new[] { "w1", "w2", "w3" })
+        {
+            int mark = Mark(window);
+            Expect(mark > 0 && steps[mark - 1].Kind == StepKinds.Require && steps[mark - 1].Condition!.Paths.Count() == 8
+                && steps[mark - 1].Condition!.Paths.All(p => p.StartsWith(TruthFields.FactionList + ".", StringComparison.Ordinal)),
+                $"{window} opens on a require on every type's alive count");
+            int perf = steps.FindIndex(mark, s => s.Kind == CommandNames.Perf && s.Args.Contains($"{CommandArgs.Label}={window}"));
+            Expect(perf > mark && steps.Skip(mark).Take(perf - mark).Any(s => s.Kind == StepKinds.Require && s.Condition is EventCondition { Name: EventNames.AiLaunch } launch
+                    && launch.Since == window),
+                $"{window} closes its frames only after a require on a launch since its mark");
+        }
     }
 
     static void UnknownConditionField()
