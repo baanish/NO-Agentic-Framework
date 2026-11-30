@@ -3,7 +3,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>NoAgenticFramework</AssemblyName>
     <RootNamespace>NoAgenticFramework</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Description>In-game half of the NO Agentic Framework: commands, Fly and the trace for agent playtests.</Description>
     <Authors>baanish</Authors>
     <LangVersion>latest</LangVersion>
