@@ -407,9 +407,9 @@ internal static class Program
     /// </summary>
     static int RunSweep(string path, RunOptions options, string? install, string? presentMon)
     {
-        if (presentMon is not null && !File.Exists(presentMon))
+        if (presentMon is not null && (!File.Exists(presentMon) || !presentMon.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)))
         {
-            Console.WriteLine($"INCONCLUSIVE setup: --presentmon {presentMon} is not a file");
+            Console.WriteLine($"INCONCLUSIVE setup: --presentmon {presentMon} is not an .exe file; pass PresentMon's console executable");
             return 2;
         }
 
@@ -499,10 +499,21 @@ internal static class Program
 
                 if (recorder is not null && (!exited || recorder.ExitCode != 0))
                 {
-                    if (!exited) recorder.Kill();
                     try
                     {
-                        Process.Start(new ProcessStartInfo(presentMon!, ["--terminate_existing_session", "--session_name", session]) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden })?.WaitForExit(10_000);
+                        if (!exited) recorder.Kill();
+                    }
+                    catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+                    {
+                        recorderNote += $"; stopping PresentMon failed: {e.Message}";
+                    }
+
+                    try
+                    {
+                        using var stop = Process.Start(new ProcessStartInfo(presentMon!, ["--terminate_existing_session", "--session_name", session]) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden });
+                        recorderNote += stop is null ? "; its session stop did not start"
+                            : !stop.WaitForExit(10_000) ? "; its session stop still ran after 10 s"
+                            : stop.ExitCode != 0 ? $"; its session stop exited with code {stop.ExitCode}" : "";
                     }
                     catch (Win32Exception e)
                     {

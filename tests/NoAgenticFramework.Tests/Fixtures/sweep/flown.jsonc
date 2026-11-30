@@ -15,5 +15,7 @@
     { "record": { "event": "frames", "field": "mean_ms", "since": "w1" }, "label": "w1 mean frame time (ms)" },
     { "hangar": { "open": "Sandrift Airbase" } },
     { "require": { "path": "own.type", "eq": "Multirole1" }, "label": "the aircraft after a hangar launch" },
+    { "restart": {} },
+    { "require": { "path": "own.type", "eq": "Multirole1" }, "label": "the starting aircraft again after a restart" },
   ],
 }

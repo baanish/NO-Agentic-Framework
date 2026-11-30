@@ -202,8 +202,9 @@ public static class Sweep
     /// <summary>
     /// The plan's scenario for one condition: the sweep's tier and the condition's plugins and aircraft set in the scenario's
     /// header, then read and linted as a run reads it, the scenario's own relative paths against its own folder. A condition's
-    /// aircraft also replaces the header's aircraft in each own.type require before the first hangar step that named it, so the
-    /// require checks the aircraft the run starts in; a hangar launch flies its own aircraft, and a custom check's args are its own.
+    /// aircraft also replaces the header's aircraft in each own.type require that named it while the player flies the mission's
+    /// starting aircraft: from the start and after a restart, never after a hangar launch, which flies its own; a custom check's
+    /// args are its own.
     /// </summary>
     public static Scenario Scenario(SweepPlan plan, SweepCondition condition, string templatesDir, string? gameDir)
     {
@@ -224,9 +225,11 @@ public static class Sweep
         {
             string? original = (header["aircraft"] as JsonValue)?.TryGetValue<string>(out var a) == true ? a : null;
             header["aircraft"] = condition.Aircraft;
-            foreach (var require in (header["steps"] as JsonArray ?? []).OfType<JsonObject>().TakeWhile(s => !s.ContainsKey(CommandNames.Hangar)).Select(s => s["require"]))
+            bool starting = true;
+            foreach (var step in (header["steps"] as JsonArray ?? []).OfType<JsonObject>())
             {
-                Retype(require, original, condition.Aircraft);
+                starting = step.ContainsKey(CommandNames.Restart) || starting && !step.ContainsKey(CommandNames.Hangar);
+                if (starting) Retype(step["require"], original, condition.Aircraft);
             }
         }
 
@@ -283,16 +286,32 @@ public static class Sweep
             return run;
         }
 
-        var frames = File.Exists(presentMonCsv) ? PresentMon.Read(presentMonCsv) : [];
+        List<(double T, double FrameMs, double? GpuBusyMs)> frames = [];
+        string? header = null, failure = null;
+        try
+        {
+            if (File.Exists(presentMonCsv))
+            {
+                header = File.ReadLines(presentMonCsv).FirstOrDefault();
+                frames = PresentMon.Read(presentMonCsv);
+            }
+        }
+        catch (IOException e)
+        {
+            failure = "the capture could not be read: " + e.Message;
+        }
+
         var (pm, rms) = PresentMon.Align(frames, windows);
-        string? failure = !File.Exists(presentMonCsv) ? "PresentMon wrote no capture"
-            : frames.Count == 0 ? File.ReadLines(presentMonCsv).FirstOrDefault()?.Split(',') switch
+        failure ??= !File.Exists(presentMonCsv) ? "PresentMon wrote no capture"
+            : frames.Count == 0 ? header?.Split(',') switch
             {
                 null => "the capture is empty",
-                var header when new[] { "Application", "CPUStartTime", "FrameTime" }.All(header.Contains) => $"the capture holds no {PresentMon.Process} frames",
+                var columns when new[] { "Application", "CPUStartTime", "FrameTime" }.All(columns.Contains) => $"the capture holds no usable {PresentMon.Process} frames",
                 _ => "the capture lacks Application, CPUStartTime or FrameTime",
             }
-            : pm.Count == 0 ? FormattableString.Invariant($"its frame counts gave no single offset onto the perf windows (closest count RMS {rms:0.0})") : null;
+            : pm.Count > 0 ? null
+            : rms is null ? "the run has no perf window to line the capture up with"
+            : FormattableString.Invariant($"its frame counts gave no single offset onto the perf windows (closest count RMS {rms:0.0})");
         return run with { PresentMon = pm, PresentMonCountRms = rms, PresentMonFailure = failure is null || recorder is null ? failure : $"{failure} ({recorder})" };
     }
 
