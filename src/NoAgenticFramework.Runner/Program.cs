@@ -556,10 +556,7 @@ internal static class Program
             Game.ExportPrefs(Path.Combine(runDir, Runs.PrefsReg));
             prefsSaved = true;
             missionOwned = missionFolder.Length > 0 && !Directory.Exists(missionFolder);
-            if (missionFolder.Length > 0)
-            {
-                Game.InstallMission(scenario.MissionFile, scenario.MissionName, scenario.Aircraft, scenario.Livery);
-            }
+            string? installedMission = missionFolder.Length > 0 ? Game.InstallMission(scenario.MissionFile, scenario.MissionName, scenario.Aircraft, scenario.Livery) : null;
 
             Game.ClearJoinFiles(options.Join, target: true);
 
@@ -580,6 +577,17 @@ internal static class Program
             bool inputOn = options.Launch && !options.Stage && (options.Input || computerUse);
             Rect? hostArea = options.Monitor?.Work;
             var windowed = peers.Where(p => !p.Spec.Headless).ToList();
+            // A mod registers its units after the main menu loads, so the host's start waits for every unit type the mission it
+            // installed places (only the host loads it), the player's aircraft, and every key the ready gate will look for. A
+            // joined run installs no mission, so it reads the mission file as it stands.
+            string? missionJson = installedMission ?? (File.Exists(scenario.MissionFile) ? File.ReadAllText(scenario.MissionFile) : null);
+            var missionTypes = missionJson is null ? new List<string>() : MissionLint.UnitTypes(missionJson);
+            foreach (var peer in peers.Where(p => !p.Bare))
+            {
+                File.WriteAllLines(Path.Combine(peer.Dir, Protocol.AwaitKeysFileName),
+                    peer.Entries.Where(e => e.IsContent).SelectMany(e => e.Keys!).Concat(peer == host ? missionTypes : new List<string>()).Prepend(scenario.Aircraft).OfType<string>().Distinct());
+            }
+
             string Args(RunPeer peer, bool recorded = false) => string.Join(" ", new[]
             {
                 peer.Bare ? "--doorstop-enabled false" : live ? null : $"--doorstop-enabled true --doorstop-target-assembly \"{Profile.Preloader(peer.Dir)}\"",

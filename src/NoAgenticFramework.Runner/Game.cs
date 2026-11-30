@@ -154,7 +154,7 @@ public static partial class Game
     public static string MissionFolder(string missionName) => Path.Combine(MissionsDir, "_agentic " + missionName);
 
     /// <summary>Copies the mission in as <c>Missions/_agentic &lt;name&gt;/</c>, the user-mission route <c>-mission</c> loads.</summary>
-    public static void InstallMission(string missionFile, string missionName, string? aircraft = null, int? livery = null)
+    public static string InstallMission(string missionFile, string missionName, string? aircraft = null, int? livery = null)
     {
         string folder = MissionFolder(missionName);
         if (Directory.Exists(folder))
@@ -164,8 +164,10 @@ public static partial class Game
 
         string name = Path.GetFileName(folder);
         Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, name + ".json"), SavedMission.WithAircraft(File.ReadAllText(missionFile), aircraft, livery));
+        string json = SavedMission.WithAircraft(File.ReadAllText(missionFile), aircraft, livery);
+        File.WriteAllText(Path.Combine(folder, name + ".json"), json);
         File.WriteAllText(Path.Combine(folder, "meta.json"), JsonSerializer.Serialize(new { FileName = name }));
+        return json;
     }
 
     /// <summary>

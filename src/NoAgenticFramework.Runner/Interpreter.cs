@@ -245,12 +245,14 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         string last = "no reply";
         bool noAircraft = false;
         double? clockBefore = null;
+        var awaiting = new List<string>();
         while (true)
         {
             try
             {
                 // The command server starts listening after the plugin's Awake, so early refusals are expected.
                 reply = channel.Send(CommandNames.Ready, Array.Empty<string>());
+                awaiting = reply.TryGetProperty(ReplyFields.Awaiting, out var held) ? held.EnumerateArray().Select(k => k.GetString()!).ToList() : new List<string>();
                 double? clock = MissionClock(reply);
                 if (scenario.Observe ? ObserverReady(reply.GetProperty(ReplyFields.Gate).GetString() ?? "", clockBefore, clock) : reply.GetProperty(ReplyFields.Ready).GetBoolean())
                 {
@@ -275,12 +277,21 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             {
                 last = e.Message;
                 noAircraft = false;
+                awaiting.Clear();
             }
 
             // An active gate that isn't ready is a running mission with no player aircraft, so the scenario's mission is at fault.
-            string? why = Interrupted() ?? (Now <= until ? null
+            string? interrupted = Interrupted();
+            string? why = interrupted ?? (Now <= until ? null
                 : noAircraft ? $"setup: the mission ran without a player aircraft for {ReadyTimeoutS} s; give exactly one aircraft \"playerControlled\": true"
                 : $"harness: not ready {ReadyTimeoutS} s after launch ({last})");
+            // A start the plugin still held when time ran out names the keys it waited for, which the gate's own content check
+            // would have reported had the hold not used up the time.
+            if (why is not null && awaiting.Count > 0 && (interrupted is null || interrupted == TimedOut))
+            {
+                why += $"; the mission start was still held for {string.Join(", ", awaiting)}, which the game never listed (see LogOutput.log)";
+            }
+
             if (why is not null)
             {
                 return Gate(Outcome.Inconclusive, why);
@@ -1073,8 +1084,10 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             return $"harness: the game{(exited.Name.Length > 0 ? " of " + exited.Name : "")} exited (code {exited.Game!.ExitCode}) at t={Format.Number(trace.LatestT)}";
         }
 
-        return Now > deadline ? $"harness: the run hit its {Format.Number(scenario.TimeoutS)} s timeout" : null;
+        return Now > deadline ? TimedOut : null;
     }
+
+    string TimedOut => $"harness: the run hit its {Format.Number(scenario.TimeoutS)} s timeout";
 
     /// <summary>The owner's takeover (<see cref="EventNames.OwnerTakeover"/>) in the host's trace, scanned once per record; null until one comes.</summary>
     TraceRecord? Takeover()

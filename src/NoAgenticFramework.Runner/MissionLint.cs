@@ -137,6 +137,20 @@ public static class MissionLint
     /// <summary>The UniqueNames truth.ai can carry: the aircraft the mission places, but the player's own, since the truth block lists aircraft only.</summary>
     public static List<string> AircraftNames(string json) => Names(json, false, "aircraft");
 
+    /// <summary>The types of the aircraft, vehicles and ships the mission places, which the game looks up in its Encyclopedia as it spawns them.</summary>
+    public static List<string> UnitTypes(string json)
+    {
+        try
+        {
+            var root = JsonDocument.Parse(json).RootElement;
+            return new[] { "aircraft", "vehicles", "ships" }.SelectMany(key => List(root, key)).Select(u => Text(u, "type")).Where(t => t.Length > 0).Distinct().ToList();
+        }
+        catch (JsonException)
+        {
+            return new List<string>();
+        }
+    }
+
     static List<string> Names(string json, bool slots, params string[] keys)
     {
         try

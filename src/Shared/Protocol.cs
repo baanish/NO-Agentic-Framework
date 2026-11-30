@@ -60,6 +60,15 @@ public static class Protocol
     /// </summary>
     public const string SampleHzFlag = "-agenticSampleHz";
 
+    /// <summary>
+    /// The file in the run folder where the runner lists, one per line, the unit types its mission places, its player aircraft and
+    /// its content keys: the plugin holds the game's command-line start until the Encyclopedia lists every one, since a mod
+    /// registers its units after the main menu loads. It waits at most <see cref="AwaitKeysTimeoutS"/>.
+    /// </summary>
+    public const string AwaitKeysFileName = "await-keys.txt";
+
+    public const int AwaitKeysTimeoutS = 60;
+
     public const string TraceFileName = "trace.jsonl";
     public const int TraceHz = 10;
 
@@ -428,6 +437,9 @@ public static class ReplyFields
     public const string MissionTimeS = "mission_time_s";
     public const string Aircraft = "aircraft";
     public const string AircraftKeys = "aircraft_keys";
+
+    /// <summary>The ready reply's keys the mission start is still held for (<see cref="Protocol.AwaitKeysFileName"/>); absent when none.</summary>
+    public const string Awaiting = "awaiting";
     public const string Plugins = "plugins";
     public const string Discovered = "discovered";
     public const string DependencyErrors = "dependency_errors";

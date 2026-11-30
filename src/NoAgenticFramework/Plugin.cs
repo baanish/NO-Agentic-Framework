@@ -125,6 +125,7 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         HeadlessClient.Patch(harmony);
+        ContentWait.Patch(harmony, runDir);
         Fly.Patch(harmony);
         Handoff.Patch(harmony);
         Observation.Patch(harmony);
@@ -450,6 +451,8 @@ public sealed class Plugin : BaseUnityPlugin
         reply[ReplyFields.MissionGroup] = MissionManager.CurrentMission?.LoadKey?.Group.Name;
         reply[ReplyFields.MissionTimeS] = Observation.MissionTimeS();
         reply[ReplyFields.Aircraft] = aircraft != null ? aircraft.definition.jsonKey : null;
+        if (ContentWait.Awaiting() is { Count: > 0 } awaiting)
+            reply[ReplyFields.Awaiting] = awaiting.ToArray();
         if (Encyclopedia.Lookup != null && Encyclopedia.Lookup.Count > 0)
             reply[ReplyFields.AircraftKeys] = Encyclopedia.Lookup.Values.OfType<AircraftDefinition>().Select(d => d.jsonKey).ToArray();
         reply[ReplyFields.Plugins] = plugins ??= Chainloader.PluginInfos.Values.Select(p => new Dictionary<string, object?>
