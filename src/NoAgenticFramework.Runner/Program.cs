@@ -448,7 +448,6 @@ internal static class Program
         Directory.CreateDirectory(folder);
         var order = Sweep.Order(plan);
         var runs = new List<SweepRun>();
-        string session = $"no-agentic-{Environment.ProcessId}";
         for (int i = 0; i < order.Count && !cancelled; i++)
         {
             string condition = order[i];
@@ -456,6 +455,7 @@ internal static class Program
             var before = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).ToHashSet() : [];
             string? csv = presentMon is null ? null : Path.Combine(folder, "presentmon", $"{i + 1:000}-{condition}.csv");
             Process? recorder = null;
+            string session = $"no-agentic-{Environment.ProcessId}-{i + 1}";
             if (csv is not null && !Game.AnyGameRunning())
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(csv)!);
