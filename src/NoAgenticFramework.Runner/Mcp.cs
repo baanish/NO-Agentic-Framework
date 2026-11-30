@@ -324,7 +324,7 @@ internal static class Mcp
         }
 
         return ended ? (string.Join("\n", job.Output.Result.Select(o => o.Replace("\r\n", "\n").TrimEnd()).Where(o => o.Length > 0)), job.Process.ExitCode)
-            : ($"{job.Tool.Name} is still running (no-agentic pid {job.Process.Id}, started {job.Process.StartTime:HH:mm:ss}). {Still}", null);
+            : ($"{job.Tool.Name} is still running (no-agentic pid {job.Process.Id}, started {job.Process.StartTime:HH:mm:ss}).{(Outlasting.Contains(job.Tool.Name) ? " " + Still : "")}", null);
     }
 
     /// <summary>
