@@ -11,7 +11,7 @@ internal static class ScenarioFileTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("every bundled scenario and example lints clean under its file's name, and every selftest case has its scenario", BundledScenariosLint),
-        ("the war template is stock, places 32 AI fighters and 150 ground units half a side, and opens each window on that crowd and closes it on a launch", WarTemplateIsAStockCrowd),
+        ("the war template is stock, flies its header's aircraft, places 32 AI fighters and 150 ground units half a side, adds 12 aircraft a side before each later window, and gates each window on every unit spawned before it, the player near it and a launch", WarTemplateIsAStockCrowd),
         ("an unknown condition field is refused with the valid fields", UnknownConditionField),
         ("an unknown path is refused with the valid paths", UnknownPath),
         ("near takes a tol, and tol without near is refused", TolWithoutNear),
@@ -506,6 +506,9 @@ internal static class ScenarioFileTests
         var war = ScenarioFile.Load(Path.Combine(Templates, "war" + ScenarioFile.Extension), Templates);
         Expect(war.Tier == Profile.Clean && war.Plugins.Count == 0 && war.Measure, "the war is a clean measurement with no plugins");
         var steps = war.Steps.ToList();
+        Expect(war.Aircraft is not null && steps[0].Condition is AllCondition first
+                && first.Parts.OfType<FieldCondition>().Single(p => p.Path == "own.type").Value as string == war.Aircraft,
+            "the first require's own.type names the header's aircraft, so a run that flies another changes both");
         int Mark(string window) => steps.FindIndex(s => s.Kind == CommandNames.Mark && s.Args.Contains($"{CommandArgs.Label}={window}"));
         string Arg(Step step, string name) => step.Args.Single(a => a.StartsWith(name + "=", StringComparison.Ordinal));
         ExpectText(string.Join(", ", steps.Take(Mark("w1")).Where(s => s.Kind == CommandNames.Spawn).GroupBy(s => $"{Arg(s, "kind")} {Arg(s, "faction")} {Arg(s, "type")}")
@@ -521,6 +524,32 @@ internal static class ScenarioFileTests
                 && crowd.Paths.All(p => p.StartsWith(TruthFields.FactionList + ".", StringComparison.Ordinal)),
                 $"{window} opens on a require that every type's alive count holds at once");
             int perf = steps.FindIndex(mark, s => s.Kind == CommandNames.Perf && s.Args.Contains($"{CommandArgs.Label}={window}"));
+            int hold = steps.FindIndex(mark, s => s.Kind == StepKinds.Wait && s.HoldS > 0);
+            var spawned = steps.Take(mark).Where(s => s.Kind == CommandNames.Spawn).ToList();
+            int side = new Dictionary<string, int> { ["w1"] = 16, ["w2"] = 28, ["w3"] = 40 }[window];
+            ExpectText(string.Join(", ", spawned.Where(s => Arg(s, "kind") == "kind=aircraft").GroupBy(s => Arg(s, "faction")).OrderBy(g => g.Key, StringComparer.Ordinal)
+                    .Select(g => $"{g.Key} x{g.Count()}")),
+                $"faction=Boscali x{side}, faction=Primeva x{side}");
+            Expect(hold > mark && hold < perf && steps[hold].HoldS == 20 && steps[hold].Condition is FieldCondition { Path: "own.alive", Op: Comparator.Eq, Value: true },
+                $"{window} holds 20 s with the player alive between its mark and its close");
+            foreach (var span in new[] { steps.Skip(mark).Take(hold - mark), steps.Skip(hold).Take(perf - hold) })
+            {
+                // Each gate as the kind of the units spawned before the window that it names, how many names it holds, and its bound: "kind=vehicle x150 < 4000".
+                var gates = span.Where(s => s.Kind == StepKinds.Require && s.Condition is AnyCondition).Select(s => ((AnyCondition)s.Condition!).Parts
+                    .Select(p => p is AllCondition { Parts: [FieldCondition { Path: var alive, Op: Comparator.Eq, Value: true }, FieldCondition { Op: Comparator.Lt } range] }
+                        && alive == range.Path.Replace(".range_m", ".alive", StringComparison.Ordinal)
+                        ? (Unit: range.Path.Split('.')[2], Bound: range.Value)
+                        : (Unit: "?", Bound: null)).ToList()).ToList();
+                string Kind(string unit) => spawned.SingleOrDefault(x => Arg(x, "name") == $"name={unit}") is { } spawn ? Arg(spawn, "kind") : "?";
+                ExpectText(string.Join(", ", gates.Select(parts => $"{string.Join(" | ", parts.Select(p => Kind(p.Unit)).Distinct())} x{parts.Count} < {string.Join(" | ", parts.Select(p => p.Bound).Distinct())}")),
+                    $"kind=vehicle x150 < 4000, kind=aircraft x{2 * side} < 5000");
+                foreach (var parts in gates)
+                {
+                    var kind = Kind(parts[0].Unit);
+                    Expect(parts.Select(p => p.Unit).Order(StringComparer.Ordinal).SequenceEqual(spawned.Where(s => Arg(s, "kind") == kind).Select(s => Arg(s, "name")["name=".Length..]).Order(StringComparer.Ordinal)),
+                        $"{window}'s {kind} gate names every {kind} unit spawned before it exactly once");
+                }
+            }
             Expect(perf > mark && steps.Skip(mark).Take(perf - mark).Any(s => s.Kind == StepKinds.Require && s.Condition is EventCondition { Name: EventNames.AiLaunch } launch
                     && launch.Since == window),
                 $"{window} closes its frames only after a require on a launch since its mark");
