@@ -17,7 +17,7 @@
     { "require": { "custom": { "name": "IsMultirole1", "args": { "path": "own.type", "eq": "Multirole1" } } }, "label": "a custom check's own args" },
     { "hangar": { "open": "Sandrift Airbase" } },
     { "require": { "path": "own.type", "eq": "Multirole1" }, "label": "the starting aircraft with the menu open" },
-    { "hangar": { "fly": true } },
+    { "hangar": { "fly": "true" } },
     { "require": { "path": "own.type", "eq": "Multirole1" }, "label": "the aircraft after a hangar launch" },
     { "restart": {} },
     { "require": { "path": "own.type", "eq": "Multirole1" }, "label": "the starting aircraft again after a restart" },

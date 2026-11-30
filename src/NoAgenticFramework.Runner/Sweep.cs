@@ -229,7 +229,7 @@ public static class Sweep
             foreach (var step in (header["steps"] as JsonArray ?? []).OfType<JsonObject>())
             {
                 starting = step.ContainsKey(CommandNames.Restart)
-                    || starting && !((step[CommandNames.Hangar]?[CommandArgs.FlyNow] as JsonValue)?.TryGetValue<bool>(out var fly) == true && fly);
+                    || starting && (step[CommandNames.Hangar] as JsonObject)?.ContainsKey(CommandArgs.FlyNow) != true;
                 if (starting) Retype(step["require"], original, condition.Aircraft);
             }
         }
