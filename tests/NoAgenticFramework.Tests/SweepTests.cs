@@ -17,6 +17,7 @@ internal static class SweepTests
         ("a sweep mod loads its dependencies' plugins with its own and is costed over the mod loading exactly them, or over a condition added for the set", Dependencies),
         ("a sweep file refuses an unknown or circular dependency, a repeated or reserved name, an empty plugins list and the live tier", Refusals),
         ("a sweep runs a baseline first, after every baseline_every condition runs and last", Order),
+        ("a sweep refuses a scenario with no perf or slices step before launching, in a file of any name", NoMeasurement),
         ("a run's baseline is interpolated between the baselines around it, and is the nearest one outside them", Interpolation),
         ("the war sweep's noise is the population SD of each baseline against the others' interpolation", Noise),
         ("the war sweep's mods change over their dependency sets, with bands scaled by both run counts", Deltas),
@@ -58,6 +59,20 @@ internal static class SweepTests
             "+bird@flown: installed:bird over -"));
         ExpectText(Path.GetFileName(War.Scenario), "war" + ScenarioFile.Extension);
         ExpectText(War.Conditions.Single(c => c.Name == "NO_Tactitools").Over!, "no-autopilot-mod");
+    }
+
+    static void NoMeasurement()
+    {
+        var plan = Plan("""{ "name": "a", "plugins": ["installed:a"] }""", $"\"scenario\": {JsonSerializer.Serialize(Fixture(Path.Combine("sweep", "no-perf.jsonc")))},");
+        try
+        {
+            Sweep.Scenario(plan, plan.Conditions[0], Templates, null);
+            Expect(false, "a scenario with no perf or slices step is refused");
+        }
+        catch (ScenarioException e)
+        {
+            ExpectContains(string.Join("\n", e.Errors), "no-perf.jsonc: no perf or slices step, so no run would measure a frame");
+        }
     }
 
     static void Refusals()
@@ -152,11 +167,12 @@ internal static class SweepTests
         ExpectText(ModCost.Verdict(mean), "measurable cost");
         ExpectText(ModCost.Verdict(mean with { Change = 2.4 }), "no measurable cost");
         ExpectText(ModCost.Verdict(mean with { Change = -2.5 }), "measurably faster");
+        Expect(double.IsPositiveInfinity(ModCost.Fps(new CostFigure(8, -17, 60)).Band), "a band reaching zero frame time on the faster side is infinite in FPS");
     }
 
     static void Report()
     {
-        var lines = ModCost.Report(War, WarRuns).Split('\n');
+        var lines = ModCost.Report(War, WarRuns).Split(Environment.NewLine);
         ExpectText(lines[0], "# Mod cost sweep: war");
         ExpectText(lines[2], "Scenario war.scenario.jsonc, clean tier, 1 run of each mod, 19 of 20 baselines counted.");
         ExpectText(lines[4], "PresentMon lined up with 60 of the 60 runs that counted.");
@@ -167,13 +183,25 @@ internal static class SweepTests
         ExpectContains(string.Join("\n", lines), "| NOBlackBox | BepInEx.ConfigurationManager | 1 | 63.9 | 53.9 | -9.9 (band 8.6) |");
         ExpectContains(string.Join("\n", lines), "| NoWingmen | baseline | 1 |");
         Expect(lines.Single(l => l.Contains("| NoWingmen | baseline |")).EndsWith("| no measurable cost |"), "NoWingmen's +1.04 ms sits inside its 1.98 ms band");
+
+        var plan = Plan("""
+            { "name": "cm", "plugins": ["installed:cm"] },
+            { "name": "jet@flown", "plugins": ["installed:jet"], "deps": ["cm"], "aircraft": "Jet1" },
+            { "name": "voice", "plugins": ["installed:voice"], "deps": ["cm", "jet@flown"] }
+            """);
+        SweepRun Ran(string condition, int minute, double meanMs) => new(condition, DateTime.UnixEpoch.AddMinutes(minute), "", "MEASURED", "", false,
+            [new SweepWindow("w1", 1000, meanMs, meanMs, 0, 20)]);
+        var added = ModCost.Report(plan, [Ran("baseline", 0, 10), Ran("cm", 1, 10.5), Ran("jet@flown", 2, 12), Ran("baseline", 3, 10),
+            Ran("voice", 4, 13), Ran("+cm+jet@flown", 5, 30), Ran("baseline", 6, 10)]).Split(Environment.NewLine);
+        Expect(added.Any(l => l.StartsWith("| 1 | jet@flown |")), "the biggest drop among the listed mods ranks first, over a dependency set the sweep added");
+        Expect(added.Any(l => l.StartsWith("| - | +cm+jet@flown |")), "a dependency set the sweep added is listed unranked");
     }
 
     static void PresentMonWindows()
     {
         string folder = Fixture(Path.Combine("sweep", "20261130-111701-baseline"));
         var run = Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), Path.Combine(folder, "presentmon.csv"));
-        ExpectText(string.Join(" ", run.Windows.Select(w => $"{w.Label}:{w.Frames}@{w.StartRt}-{w.EndRt}")), "w1:1429@16.297-36.431 w2:1187@39.982-60.097 w3:1172@63.465-83.614");
+        ExpectText(string.Join(" ", run.Windows.Select(w => FormattableString.Invariant($"{w.Label}:{w.Frames}@{w.StartRt}-{w.EndRt}"))), "w1:1429@16.297-36.431 w2:1187@39.982-60.097 w3:1172@63.465-83.614");
         Expect(run.PresentMonCountRms == 0, $"each window holds the sampler's frame count, got an RMS mismatch of {run.PresentMonCountRms}");
         var pm = run.PresentMon!;
         Expect(pm.Select(w => w.Frames).SequenceEqual([1429, 1187, 1172]), "PresentMon's frames per window");
@@ -185,5 +213,9 @@ internal static class SweepTests
         Near(pm[2].GpuBusyMs!.Value, 5.433227303754267, "w3 GPU busy");
         var cut = run.Windows.Select((w, i) => i == 2 ? w with { Frames = w.Frames + 20 } : w).ToList();
         Expect(PresentMon.Align(PresentMon.Read(Path.Combine(folder, "presentmon.csv")), cut).Windows.Count == 0, "a capture that misses one window's count by over 1% gives no figures");
+        var steady = Enumerable.Range(0, 30 * 128).Select(i => (i / 128.0, 1000 / 128.0, (double?)null)).ToList();
+        Expect(PresentMon.Align(steady, [new SweepWindow("w1", 384, 7.8125, 7.8125, 12, 15)]).Windows.Count == 0, "one window at a steady frame rate fits many clock offsets, so it gives no figures");
+        Expect(PresentMon.Read(Fixture(Path.Combine("sweep", "presentmon-empty.csv"))).Count == 0, "an empty capture gives no frames");
+        Expect(PresentMon.Read(Fixture(Path.Combine("sweep", "presentmon-no-frametime.csv"))).Count == 0, "a capture missing a column it needs gives no frames");
     }
 }

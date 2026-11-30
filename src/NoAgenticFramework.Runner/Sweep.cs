@@ -222,8 +222,13 @@ public static class Sweep
             header["aircraft"] = condition.Aircraft;
         }
 
-        string scenarioName = Path.GetFileName(plan.Scenario)[..^ScenarioFile.Extension.Length];
+        string scenarioName = Path.GetFileName(plan.Scenario);
+        scenarioName = scenarioName.EndsWith(ScenarioFile.Extension, StringComparison.OrdinalIgnoreCase) ? scenarioName[..^ScenarioFile.Extension.Length] : Path.GetFileNameWithoutExtension(scenarioName);
         var scenario = ScenarioFile.Parse(header.ToJsonString(), Path.GetDirectoryName(plan.Scenario)!, $"{scenarioName}_{condition.Name}", templatesDir, gameDir: gameDir);
+        if (!scenario.Steps.Any(s => s.Kind is CommandNames.Perf or StepKinds.Slices))
+        {
+            throw new ScenarioException(new[] { $"{plan.Scenario}: no perf or slices step, so no run would measure a frame" });
+        }
 
         // Mirror loads every enabled plugin in each run, the baseline's included, and swaps a build in for an enabled copy of the
         // same plugin GUID or content addon (Profile.Build), so an entry the install already enables, or a new version of one,
@@ -323,9 +328,14 @@ public static class PresentMon
     public static List<(double T, double FrameMs, double? GpuBusyMs)> Read(string csv)
     {
         var lines = File.ReadLines(csv).ToList();
-        var header = lines[0].Split(',');
+        var header = lines.FirstOrDefault()?.Split(',') ?? [];
         int app = Array.IndexOf(header, "Application"), start = Array.IndexOf(header, "CPUStartTime"), frame = Array.IndexOf(header, "FrameTime"), gpu = Array.IndexOf(header, "GPUBusy");
         var frames = new List<(double, double, double?)>();
+        if (app < 0 || start < 0 || frame < 0)
+        {
+            return frames;
+        }
+
         foreach (var cells in lines.Skip(1).Select(l => l.Split(',')))
         {
             if (cells.Length < header.Length || cells[app] != Process
@@ -347,7 +357,7 @@ public static class PresentMon
 
         var t = frames.Select(f => f.T).ToArray();
         (int, int) Segment(SweepWindow w, double c) => (LowerBound(t, w.StartRt + c), LowerBound(t, w.EndRt + c));
-        double bestErr = double.MaxValue, bestC = 0;
+        double bestErr = double.MaxValue, bestC = 0, lastBestC = 0;
         for (int k = 0; k < 3000; k++)
         {
             double c = t[0] - 2.0 + k * 0.01, err = 0;
@@ -357,7 +367,15 @@ public static class PresentMon
                 err += Math.Pow(b - a - w.Frames, 2);
             }
 
-            if (err < bestErr) (bestErr, bestC) = (err, c);
+            if (err < bestErr) (bestErr, bestC, lastBestC) = (err, c, c);
+            else if (err == bestErr) lastBestC = c;
+        }
+
+        // Offsets over half a second apart that fit equally well mean the frame counts don't fix the clock offset (one window at a
+        // steady frame rate), so the capture gives no figures rather than frames from the wrong time.
+        if (lastBestC - bestC > 0.5)
+        {
+            return ([], Math.Sqrt(bestErr / windows.Count));
         }
 
         var result = new List<PresentMonWindow>();

@@ -1,0 +1,10 @@
+// A scenario that measures no frame, in a file without the .scenario.jsonc suffix.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "measure": true,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "record": { "path": "own.alt_msl_m" }, "label": "altitude" },
+  ],
+}

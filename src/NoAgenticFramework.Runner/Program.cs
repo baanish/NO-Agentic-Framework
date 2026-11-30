@@ -455,7 +455,7 @@ internal static class Program
             var before = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).ToHashSet() : [];
             string? csv = presentMon is null ? null : Path.Combine(folder, "presentmon", $"{i + 1:000}-{condition}.csv");
             Process? recorder = null;
-            if (csv is not null)
+            if (csv is not null && !Game.AnyGameRunning())
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(csv)!);
                 recorder = Process.Start(new ProcessStartInfo(presentMon!, ["--process_name", PresentMon.Process, "--output_file", csv, "--terminate_on_proc_exit",

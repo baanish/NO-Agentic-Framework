@@ -113,12 +113,14 @@ public static class ModCost
     /// <summary>
     /// A frame-time figure as frames a second: the baseline's (the mod's mean less its change), the mod's, the change, and the
     /// band as the FPS change a frame time change of exactly the band would make on the change's side of the baseline, so the
-    /// FPS change leaves its band exactly when the frame time change leaves its own (<see cref="Verdict"/>).
+    /// FPS change leaves its band exactly when the frame time change leaves its own (<see cref="Verdict"/>). A band reaching zero
+    /// frame time on the faster side has no FPS edge, so it is infinite.
     /// </summary>
     public static (double Baseline, double Mod, double Change, double Band) Fps(CostFigure ms)
     {
         double baseline = ms.Mod - ms.Change;
-        return (1000 / baseline, 1000 / ms.Mod, 1000 / ms.Mod - 1000 / baseline, Math.Abs(1000 / baseline - 1000 / (baseline + (ms.Change >= 0 ? ms.Band : -ms.Band))));
+        double edge = baseline + (ms.Change >= 0 ? ms.Band : -ms.Band);
+        return (1000 / baseline, 1000 / ms.Mod, 1000 / ms.Mod - 1000 / baseline, edge <= 0 ? double.PositiveInfinity : Math.Abs(1000 / baseline - 1000 / edge));
     }
 
     /// <summary>What a mean frame time change says: a cost or a gain only outside the noise band.</summary>
@@ -160,11 +162,15 @@ public static class ModCost
         text.AppendLine("| " + string.Join(" | ", header) + " |");
         text.AppendLine("|" + string.Concat(header.Select(_ => " --- |")));
 
-        var ranked = summary.Rows.Where(r => r.NotMeasured is null).OrderBy(r => Fps(r.Figures[MeanMs]!).Change).Concat(summary.Rows.Where(r => r.NotMeasured is not null)).ToList();
+        // A dependency set the sweep added is a reference for its dependents, not a mod: it follows the ranked mods, unranked.
+        bool Added(CostRow r) => r.Condition.Name.StartsWith('+');
+        var ranked = summary.Rows.Where(r => r.NotMeasured is null && !Added(r)).OrderBy(r => Fps(r.Figures[MeanMs]!).Change)
+            .Concat(summary.Rows.Where(r => r.NotMeasured is null && Added(r))).Concat(summary.Rows.Where(r => r.NotMeasured is not null)).ToList();
+        int mods = summary.Rows.Count(r => r.NotMeasured is null && !Added(r));
         for (int i = 0; i < ranked.Count; i++)
         {
             var row = ranked[i];
-            var cells = new List<string> { row.NotMeasured is null ? (i + 1).ToString(CultureInfo.InvariantCulture) : "-", row.Condition.Name, row.Condition.Over ?? Sweep.Baseline,
+            var cells = new List<string> { i < mods ? (i + 1).ToString(CultureInfo.InvariantCulture) : "-", row.Condition.Name, row.Condition.Over ?? Sweep.Baseline,
                 row.Runs.ToString(CultureInfo.InvariantCulture) };
             foreach (var key in new[] { MeanMs, P95Ms })
             {
