@@ -220,8 +220,12 @@ internal static class SweepTests
         Expect(PresentMon.Align(PresentMon.Read(Path.Combine(folder, "presentmon.csv")), cut).Windows.Count == 0, "a capture that misses one window's count by over 1% gives no figures");
         var steady = Enumerable.Range(0, 30 * 128).Select(i => (i / 128.0, 1000 / 128.0, (double?)null)).ToList();
         Expect(PresentMon.Align(steady, [new SweepWindow("w1", 384, 7.8125, 7.8125, 12, 15)]).Windows.Count == 0, "one window at a steady frame rate fits many clock offsets, so it gives no figures");
-        int Fits(int frames) => PresentMon.Align(Enumerable.Range(0, frames).Select(i => (2 + i / 128.0, 7.8125, (double?)null)).ToList(), [new SweepWindow("w1", 128, 7.8125, 7.8125, 0, 1)]).Windows.Count;
+        int Fits(int frames) => PresentMon.Align(Enumerable.Range(0, frames).Select(i => (2 + i / 128.0, 7.8125, (double?)null)).ToList(), [new SweepWindow("w1", 128, 7.8125, 7.8125, 0.839, 1.839)]).Windows.Count;
         Expect(Fits(192) == 1 && Fits(194) == 0, "offsets that fit equally well 0.50 s apart still give figures, and 0.51 s apart none");
+        IEnumerable<(double, double, double?)> Block(double start, int count) => Enumerable.Range(0, count).Select(i => (start + 0.001 + i * 0.0099, 9.9, (double?)null));
+        var outside = Block(2, 99).Concat(Block(4, 99)).Concat(Block(7, 100)).Concat(Block(9, 98)).ToList();
+        var fit = PresentMon.Align(outside, [new SweepWindow("w1", 100, 9.9, 9.9, 2, 3), new SweepWindow("w2", 99, 9.9, 9.9, 4, 5)]).Windows;
+        Expect(fit.Select(w => w.Frames).SequenceEqual([99, 99]), "an offset 5 s away that ties the best fit but misses one window's count by over 1% does not compete with it");
         Expect(PresentMon.Read(Fixture(Path.Combine("sweep", "presentmon-empty.csv"))).Count == 0, "an empty capture gives no frames");
         Expect(PresentMon.Read(Fixture(Path.Combine("sweep", "presentmon-no-frametime.csv"))).Count == 0, "a capture missing a column it needs gives no frames");
     }

@@ -244,7 +244,7 @@ internal static class Mcp
             liveJobs.RemoveAll(j => j.Process.HasExited);
             if (tool.Name != "result" && Outlasting.Contains(tool.Name) && liveJobs.FirstOrDefault(j => j.Tool.Name == "sweep" || tool.Name == "sweep") is { } running)
             {
-                refused = $"{running.Tool.Name} is running (no-agentic pid {running.Process.Id}): {tool.Name} waits until it ends";
+                refused = $"{running.Tool.Name} is running (no-agentic pid {running.Process.Id}), so {tool.Name} did not start: call it again once {running.Tool.Name} ends";
             }
             else
             {
@@ -272,7 +272,7 @@ internal static class Mcp
         }
 
         // A verdict (FAIL 1, INCONCLUSIVE 2) is the answer; any other exit from a verdict tool, such as a crash, is an error.
-        return new JsonObject { ["content"] = content, ["isError"] = exit is not (null or 0) && !(job!.Tool.Verdict && exit is 1 or 2) };
+        return new JsonObject { ["content"] = content, ["isError"] = refused is not null || exit is not (null or 0) && !(job!.Tool.Verdict && exit is 1 or 2) };
     }
 
     internal static List<string> Arguments(string name, JsonObject given)

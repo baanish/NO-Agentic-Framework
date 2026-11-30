@@ -448,6 +448,7 @@ internal static class Program
         Directory.CreateDirectory(folder);
         var order = Sweep.Order(plan);
         var runs = new List<SweepRun>();
+        string session = $"no-agentic-{Environment.ProcessId}";
         for (int i = 0; i < order.Count && !cancelled; i++)
         {
             string condition = order[i];
@@ -459,15 +460,23 @@ internal static class Program
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(csv)!);
                 recorder = Process.Start(new ProcessStartInfo(presentMon!, ["--process_name", PresentMon.Process, "--output_file", csv, "--terminate_on_proc_exit",
-                    "--no_console_stats", "--v2_metrics", "--stop_existing_session", "--session_name", $"no-agentic-{Environment.ProcessId}"]) { UseShellExecute = false, CreateNoWindow = true });
+                    "--no_console_stats", "--v2_metrics", "--stop_existing_session", "--session_name", session]) { UseShellExecute = false, CreateNoWindow = true });
                 Thread.Sleep(2000);
             }
 
             var started = DateTime.UtcNow;
-            var verdict = Execute(scenarios[condition], options with { Digest = true });
-            if (recorder is not null && !recorder.WaitForExit(30_000))
+            Verdict verdict;
+            try
             {
-                recorder.Kill();
+                verdict = Execute(scenarios[condition], options with { Digest = true });
+            }
+            finally
+            {
+                if (recorder is not null && !recorder.WaitForExit(30_000))
+                {
+                    recorder.Kill();
+                    Process.Start(new ProcessStartInfo(presentMon!, ["--terminate_existing_session", "--session_name", session]) { UseShellExecute = false, CreateNoWindow = true })?.WaitForExit(10_000);
+                }
             }
 
             string? runDir = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).Where(d => !before.Contains(d)).OrderBy(d => d).LastOrDefault() : null;

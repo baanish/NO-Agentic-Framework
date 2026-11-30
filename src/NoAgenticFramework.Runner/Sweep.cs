@@ -363,11 +363,15 @@ public static class PresentMon
         for (int k = 0; k < 3000; k++)
         {
             double c = t[0] - 2.0 + k * 0.01, err = 0;
+            bool within = true;
             foreach (var w in windows)
             {
                 var (a, b) = Segment(w, c);
                 err += Math.Pow(b - a - w.Frames, 2);
+                within &= b > a && Math.Abs(b - a - w.Frames) <= 0.01 * w.Frames;
             }
+
+            if (!within) continue;
 
             if (err < bestErr) (bestErr, bestK, lastBestK) = (err, k, k);
             else if (err == bestErr) lastBestK = k;
@@ -376,6 +380,11 @@ public static class PresentMon
         // Offsets over half a second apart that fit equally well mean the frame counts don't fix the clock offset (one window at a
         // steady frame rate), so the capture gives no figures rather than frames from the wrong time.
         double bestC = t[0] - 2.0 + bestK * 0.01;
+        if (bestErr == double.MaxValue)
+        {
+            return ([], null);
+        }
+
         if (lastBestK - bestK > 50)
         {
             return ([], Math.Sqrt(bestErr / windows.Count));
@@ -386,7 +395,6 @@ public static class PresentMon
         {
             var (a, b) = Segment(w, bestC);
             var segment = frames.Skip(a).Take(b - a).ToList();
-            if (segment.Count == 0 || Math.Abs(segment.Count - w.Frames) > 0.01 * w.Frames) return ([], Math.Sqrt(bestErr / windows.Count));
             var sorted = segment.Select(f => f.FrameMs).Order().ToList();
             var busy = segment.Select(f => f.GpuBusyMs).OfType<double>().ToList();
             result.Add(new PresentMonWindow(segment.Count, segment.Average(f => f.FrameMs), sorted[(int)(0.95 * (sorted.Count - 1))],
