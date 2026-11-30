@@ -1,6 +1,7 @@
 // A scenario that requires its header aircraft, as the war template does, in a file without the .scenario.jsonc suffix.
 {
   "mission": "airborne",
+  "checks": ["calibration.cs"],
   "aircraft": "Multirole1",
   "mods": "clean",
   "measure": true,
@@ -13,7 +14,10 @@
     { "wait": { "path": "own.alive", "eq": true }, "hold": 20, "timeout": 30 },
     { "perf": { "label": "w1" } },
     { "record": { "event": "frames", "field": "mean_ms", "since": "w1" }, "label": "w1 mean frame time (ms)" },
+    { "require": { "custom": { "name": "IsMultirole1", "args": { "path": "own.type", "eq": "Multirole1" } } }, "label": "a custom check's own args" },
     { "hangar": { "open": "Sandrift Airbase" } },
+    { "require": { "path": "own.type", "eq": "Multirole1" }, "label": "the starting aircraft with the menu open" },
+    { "hangar": { "fly": true } },
     { "require": { "path": "own.type", "eq": "Multirole1" }, "label": "the aircraft after a hangar launch" },
     { "restart": {} },
     { "require": { "path": "own.type", "eq": "Multirole1" }, "label": "the starting aircraft again after a restart" },

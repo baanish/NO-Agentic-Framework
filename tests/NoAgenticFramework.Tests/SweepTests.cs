@@ -17,7 +17,7 @@ internal static class SweepTests
         ("a sweep mod loads its dependencies' plugins with its own and is costed over the mod loading exactly them, or over a condition added for the set", Dependencies),
         ("a sweep file refuses an unknown or circular dependency, a repeated or reserved name, an empty plugins list and the live tier", Refusals),
         ("a sweep runs a baseline first, after every baseline_every condition runs and last", Order),
-        ("a flown entry's aircraft replaces the header aircraft in each own.type require that named it, except between a hangar launch and a restart", FlownRequire),
+        ("a flown entry's aircraft replaces the header aircraft in each own.type require that named it, except between a hangar step that presses Fly and a restart", FlownRequire),
         ("a sweep refuses a scenario with no labelled perf after another perf, and no slices step, before launching, and names a scenario file of any name without its extension", NoMeasurement),
         ("a run's baseline is interpolated between the baselines around it, and is the nearest one outside them", Interpolation),
         ("the war sweep's noise is the population SD of each baseline against the others' interpolation", Noise),
@@ -74,8 +74,10 @@ internal static class SweepTests
             _ => [],
         };
         string Types(Scenario s) => string.Join(" ", s.Steps.Where(st => st.Kind == StepKinds.Require).SelectMany(st => Fields(st.Condition)).Where(f => f.Path == "own.type").Select(f => f.Value));
-        ExpectText(Types(flown), "PB22Trident PB22Trident PB22Trident Fighter1 Multirole1 PB22Trident");
-        ExpectText(Types(Sweep.Scenario(plan, plan.Conditions[0], Templates, null)), "Multirole1 Multirole1 Multirole1 Fighter1 Multirole1 Multirole1");
+        ExpectText(Types(flown), "PB22Trident PB22Trident PB22Trident Fighter1 PB22Trident Multirole1 PB22Trident");
+        ExpectText(Types(Sweep.Scenario(plan, plan.Conditions[0], Templates, null)), "Multirole1 Multirole1 Multirole1 Fighter1 Multirole1 Multirole1 Multirole1");
+        var custom = flown.Steps.Single(s => s.Kind == StepKinds.Require && s.Condition is CustomCondition).Condition!.Read(null!, null!);
+        Expect(custom.Ok, $"a custom check's args are its own and keep Multirole1, got {custom.Detail}");
     }
 
     static void NoMeasurement()

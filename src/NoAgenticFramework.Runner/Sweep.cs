@@ -203,7 +203,7 @@ public static class Sweep
     /// The plan's scenario for one condition: the sweep's tier and the condition's plugins and aircraft set in the scenario's
     /// header, then read and linted as a run reads it, the scenario's own relative paths against its own folder. A condition's
     /// aircraft also replaces the header's aircraft in each own.type require that named it while the player flies the mission's
-    /// starting aircraft: from the start and after a restart, never after a hangar launch, which flies its own; a custom check's
+    /// starting aircraft: from the start and after a restart, never after a hangar step that presses Fly, which flies its own; a custom check's
     /// args are its own.
     /// </summary>
     public static Scenario Scenario(SweepPlan plan, SweepCondition condition, string templatesDir, string? gameDir)
@@ -228,7 +228,8 @@ public static class Sweep
             bool starting = true;
             foreach (var step in (header["steps"] as JsonArray ?? []).OfType<JsonObject>())
             {
-                starting = step.ContainsKey(CommandNames.Restart) || starting && !step.ContainsKey(CommandNames.Hangar);
+                starting = step.ContainsKey(CommandNames.Restart)
+                    || starting && !((step[CommandNames.Hangar]?[CommandArgs.FlyNow] as JsonValue)?.TryGetValue<bool>(out var fly) == true && fly);
                 if (starting) Retype(step["require"], original, condition.Aircraft);
             }
         }
@@ -296,7 +297,7 @@ public static class Sweep
                 frames = PresentMon.Read(presentMonCsv);
             }
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             failure = "the capture could not be read: " + e.Message;
         }

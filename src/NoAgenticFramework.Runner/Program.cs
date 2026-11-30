@@ -494,14 +494,18 @@ internal static class Program
                 bool exited = recorder?.WaitForExit(30_000) ?? true;
                 if (recorder is not null)
                 {
-                    recorderNote = exited ? $"PresentMon exit code {recorder.ExitCode}" : "PresentMon still ran 30 s after the run and was stopped";
+                    recorderNote = exited ? $"PresentMon exit code {recorder.ExitCode}" : "PresentMon still ran 30 s after the run";
                 }
 
                 if (recorder is not null && (!exited || recorder.ExitCode != 0))
                 {
                     try
                     {
-                        if (!exited) recorder.Kill();
+                        if (!exited)
+                        {
+                            recorder.Kill();
+                            recorderNote += " and was stopped";
+                        }
                     }
                     catch (Exception e) when (e is Win32Exception or InvalidOperationException)
                     {
