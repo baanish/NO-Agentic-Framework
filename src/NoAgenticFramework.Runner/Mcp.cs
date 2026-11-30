@@ -252,7 +252,7 @@ internal static class Mcp
                 if (Outlasting.Contains(tool.Name))
                 {
                     liveJobs.Add(job!);
-                    if (pending is not { Process.HasExited: false })
+                    if (tool.Name == "sweep" || pending is not { Process.HasExited: false })
                     {
                         pending = job;
                     }
@@ -317,7 +317,7 @@ internal static class Mcp
         bool ended = job.Process.WaitForExit(WaitS * 1000);
         lock (Gate)
         {
-            if (!ended && (pending == job || pending is not { Process.HasExited: false, Tool.Name: "sweep" }))
+            if (!ended && Outlasting.Contains(job.Tool.Name) && (pending == job || pending is not { Process.HasExited: false, Tool.Name: "sweep" }))
             {
                 pending = job;
             }
