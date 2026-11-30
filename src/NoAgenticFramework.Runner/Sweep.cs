@@ -31,7 +31,8 @@ public sealed record PresentMonWindow(int Frames, double MeanMs, double P95Ms, d
 /// with the root mean square of the per-window frame count mismatch its alignment left.
 /// </summary>
 public sealed record SweepRun(string Condition, DateTime StartedUtc, string Folder, string Verdict, string Reason, bool Contaminated,
-    IReadOnlyList<SweepWindow> Windows, IReadOnlyList<PresentMonWindow>? PresentMon = null, double? PresentMonCountRms = null, int NotRun = 0)
+    IReadOnlyList<SweepWindow> Windows, IReadOnlyList<PresentMonWindow>? PresentMon = null, double? PresentMonCountRms = null, int NotRun = 0,
+    string? PresentMonFailure = null)
 {
     /// <summary>
     /// A run counts when every step ran and it ended PASS, FAIL or MEASURED (a FAIL from another mod's log line still measured its
@@ -200,7 +201,9 @@ public static class Sweep
 
     /// <summary>
     /// The plan's scenario for one condition: the sweep's tier and the condition's plugins and aircraft set in the scenario's
-    /// header, then read and linted as a run reads it, the scenario's own relative paths against its own folder.
+    /// header, then read and linted as a run reads it, the scenario's own relative paths against its own folder. A condition's
+    /// aircraft also replaces the header's aircraft in each own.type require that named it, so the require checks the aircraft
+    /// the run flies.
     /// </summary>
     public static Scenario Scenario(SweepPlan plan, SweepCondition condition, string templatesDir, string? gameDir)
     {
@@ -219,7 +222,12 @@ public static class Sweep
         header["plugins"] = new JsonArray(condition.Plugins.Select(p => (JsonNode?)p).ToArray());
         if (condition.Aircraft is not null)
         {
+            string? original = (header["aircraft"] as JsonValue)?.TryGetValue<string>(out var a) == true ? a : null;
             header["aircraft"] = condition.Aircraft;
+            foreach (var require in (header["steps"] as JsonArray ?? []).OfType<JsonObject>().Select(s => s["require"]))
+            {
+                Retype(require, original, condition.Aircraft);
+            }
         }
 
         string scenarioName = Path.GetFileName(plan.Scenario);
@@ -252,7 +260,7 @@ public static class Sweep
     /// A finished run as the sweep records it: every <c>frames</c> event in its trace is a perf window that starts at the perf
     /// command before it (<see cref="MeasurementWindows.Frames"/>), and PresentMon's CSV, when it ran, is lined up with them.
     /// </summary>
-    public static SweepRun Read(string condition, DateTime startedUtc, string folder, Verdict verdict, string? presentMonCsv)
+    public static SweepRun Read(string condition, DateTime startedUtc, string folder, Verdict verdict, string? presentMonCsv, string? recorder = null)
     {
         var trace = new TraceFile(Path.Combine(folder, Protocol.TraceFileName));
         trace.ReadNew();
@@ -275,8 +283,35 @@ public static class Sweep
             return run;
         }
 
-        var (pm, rms) = File.Exists(presentMonCsv) ? PresentMon.Align(PresentMon.Read(presentMonCsv), windows) : ([], null);
-        return run with { PresentMon = pm, PresentMonCountRms = rms };
+        var frames = File.Exists(presentMonCsv) ? PresentMon.Read(presentMonCsv) : [];
+        var (pm, rms) = PresentMon.Align(frames, windows);
+        string? failure = !File.Exists(presentMonCsv) ? "PresentMon wrote no capture"
+            : frames.Count == 0 ? File.ReadLines(presentMonCsv).FirstOrDefault()?.Split(',') switch
+            {
+                null => "the capture is empty",
+                var header when new[] { "Application", "CPUStartTime", "FrameTime" }.All(header.Contains) => $"the capture holds no {PresentMon.Process} frames",
+                _ => "the capture lacks Application, CPUStartTime or FrameTime",
+            }
+            : pm.Count == 0 ? "its frame counts did not line up with the perf windows" : null;
+        return run with { PresentMon = pm, PresentMonCountRms = rms, PresentMonFailure = failure is null || recorder is null ? failure : $"{failure} ({recorder})" };
+    }
+
+    static void Retype(JsonNode? node, string? from, string to)
+    {
+        if (node is JsonArray array)
+        {
+            foreach (var item in array) Retype(item, from, to);
+            return;
+        }
+
+        if (node is not JsonObject o) return;
+        if ((o["path"] as JsonValue)?.TryGetValue<string>(out var path) == true && path == "own.type"
+            && (o["eq"] as JsonValue)?.TryGetValue<string>(out var eq) == true && eq == from)
+        {
+            o["eq"] = to;
+        }
+
+        foreach (var child in o.Select(p => p.Value).ToList()) Retype(child, from, to);
     }
 
     static double Number(TraceRecord record, string field) => record.Fields.TryGetValue(field, out var v) && v is double d ? d : double.NaN;

@@ -151,6 +151,10 @@ public static class ModCost
         if (pm)
         {
             text.AppendLine($"PresentMon lined up with {runs.Count(r => r.Measured && r.PresentMon is { Count: > 0 })} of the {runs.Count(r => r.Measured)} runs that counted.");
+            foreach (var (r, i) in runs.Select((r, i) => (r, i)).Where(x => x.r.Measured && x.r.PresentMonFailure is not null))
+            {
+                text.AppendLine($"- PresentMon failed on run {i + 1}, {r.Condition}: {r.PresentMonFailure}.");
+            }
         }
 
         text.AppendLine();

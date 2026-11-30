@@ -413,6 +413,8 @@ internal static class Program
             return 2;
         }
 
+        presentMon = presentMon is null ? null : Path.GetFullPath(presentMon);
+
         if (Load(() => Sweep.Load(path, Templates), launching: true) is not { } plan)
         {
             return 2;
@@ -455,12 +457,29 @@ internal static class Program
             var before = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).ToHashSet() : [];
             string? csv = presentMon is null ? null : Path.Combine(folder, "presentmon", $"{i + 1:000}-{condition}.csv");
             Process? recorder = null;
+            string? recorderNote = null;
             string session = $"no-agentic-{Environment.ProcessId}-{i + 1}";
-            if (csv is not null && !Game.AnyGameRunning())
+            if (csv is not null && Game.AnyGameRunning())
             {
+                recorderNote = "not started, since a Nuclear Option was already running";
+            }
+            else if (csv is not null)
+            {
+                // Started with no console (CreateNoWindow), PresentMon wrote no capture in a sweep on the game PC; the scripts that
+                // recorded started it through the shell with its own hidden console, as here.
                 Directory.CreateDirectory(Path.GetDirectoryName(csv)!);
-                recorder = Process.Start(new ProcessStartInfo(presentMon!, ["--process_name", PresentMon.Process, "--output_file", csv, "--terminate_on_proc_exit",
-                    "--no_console_stats", "--v2_metrics", "--stop_existing_session", "--session_name", session]) { UseShellExecute = false, CreateNoWindow = true });
+                try
+                {
+                    recorder = Process.Start(new ProcessStartInfo(presentMon!, ["--process_name", PresentMon.Process, "--output_file", csv, "--terminate_on_proc_exit",
+                        "--no_console_stats", "--v2_metrics", "--stop_existing_session", "--session_name", session])
+                        { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden, WorkingDirectory = Path.GetDirectoryName(csv)! });
+                    recorderNote = recorder is null ? "PresentMon did not start" : null;
+                }
+                catch (Win32Exception e)
+                {
+                    recorderNote = "PresentMon did not start: " + e.Message;
+                }
+
                 Thread.Sleep(2000);
             }
 
@@ -472,16 +491,29 @@ internal static class Program
             }
             finally
             {
-                if (recorder is not null && (!recorder.WaitForExit(30_000) || recorder.ExitCode != 0))
+                bool exited = recorder?.WaitForExit(30_000) ?? true;
+                if (recorder is not null)
                 {
-                    if (!recorder.HasExited) recorder.Kill();
-                    Process.Start(new ProcessStartInfo(presentMon!, ["--terminate_existing_session", "--session_name", session]) { UseShellExecute = false, CreateNoWindow = true })?.WaitForExit(10_000);
+                    recorderNote = exited ? $"PresentMon exit code {recorder.ExitCode}" : "PresentMon still ran 30 s after the run and was stopped";
+                }
+
+                if (recorder is not null && (!exited || recorder.ExitCode != 0))
+                {
+                    if (!exited) recorder.Kill();
+                    try
+                    {
+                        Process.Start(new ProcessStartInfo(presentMon!, ["--terminate_existing_session", "--session_name", session]) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden })?.WaitForExit(10_000);
+                    }
+                    catch (Win32Exception e)
+                    {
+                        recorderNote += $"; stopping its session failed: {e.Message}";
+                    }
                 }
             }
 
             string? runDir = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).Where(d => !before.Contains(d)).OrderBy(d => d).LastOrDefault() : null;
             var run = runDir is null ? new SweepRun(condition, started, "", Verdict.Word(verdict.Outcome), verdict.Reason, false, [], csv is null ? null : [])
-                : Sweep.Read(condition, started, runDir, verdict, csv);
+                : Sweep.Read(condition, started, runDir, verdict, csv, recorderNote);
             runs.Add(run);
             File.WriteAllText(Path.Combine(folder, "sweep.json"), JsonSerializer.Serialize(runs, Runs.Json));
         }

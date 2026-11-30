@@ -17,6 +17,7 @@ internal static class SweepTests
         ("a sweep mod loads its dependencies' plugins with its own and is costed over the mod loading exactly them, or over a condition added for the set", Dependencies),
         ("a sweep file refuses an unknown or circular dependency, a repeated or reserved name, an empty plugins list and the live tier", Refusals),
         ("a sweep runs a baseline first, after every baseline_every condition runs and last", Order),
+        ("a flown entry's aircraft replaces the header aircraft in each own.type require that named it", FlownRequire),
         ("a sweep refuses a scenario with no labelled perf after another perf, and no slices step, before launching, and names a scenario file of any name without its extension", NoMeasurement),
         ("a run's baseline is interpolated between the baselines around it, and is the nearest one outside them", Interpolation),
         ("the war sweep's noise is the population SD of each baseline against the others' interpolation", Noise),
@@ -59,6 +60,22 @@ internal static class SweepTests
             "+bird@flown: installed:bird over -"));
         ExpectText(Path.GetFileName(War.Scenario), "war" + ScenarioFile.Extension);
         ExpectText(War.Conditions.Single(c => c.Name == "NO_Tactitools").Over!, "no-autopilot-mod");
+    }
+
+    static void FlownRequire()
+    {
+        var plan = Plan("""{ "name": "a", "plugins": ["installed:a"] }""", $"\"scenario\": {JsonSerializer.Serialize(Fixture(Path.Combine("sweep", "flown.jsonc")))},");
+        var flown = Sweep.Scenario(plan, new SweepCondition("jet@flown", [], "PB22Trident", null), Templates, null);
+        IEnumerable<FieldCondition> Fields(Condition? c) => c switch
+        {
+            FieldCondition f => [f],
+            AllCondition all => all.Parts.SelectMany(Fields),
+            AnyCondition any => any.Parts.SelectMany(Fields),
+            _ => [],
+        };
+        string Types(Scenario s) => string.Join(" ", s.Steps.Where(st => st.Kind == StepKinds.Require).SelectMany(st => Fields(st.Condition)).Where(f => f.Path == "own.type").Select(f => f.Value));
+        ExpectText(Types(flown), "PB22Trident PB22Trident PB22Trident Fighter1");
+        ExpectText(Types(Sweep.Scenario(plan, plan.Conditions[0], Templates, null)), "Multirole1 Multirole1 Multirole1 Fighter1");
     }
 
     static void NoMeasurement()
@@ -185,6 +202,10 @@ internal static class SweepTests
             + "| +3.29 (band 2.21) | +6.22 (band 4.07) | +3.23 (band 2.18) | +6.07 (band 4.08) | -9.1 (band 8.5) | +1.58 (band 0.42) | measurable cost |");
         ExpectContains(string.Join("\n", lines), "| NOBlackBox | BepInEx.ConfigurationManager | 1 | 63.9 | 53.9 | -9.9 (band 8.6) |");
         ExpectContains(string.Join("\n", lines), "| NoWingmen | baseline | 1 |");
+        var failed = WarRuns.Select((r, i) => i == 1 ? r with { PresentMon = [], PresentMonFailure = "PresentMon wrote no capture (PresentMon exit code 1)" } : r).ToList();
+        var failedLines = ModCost.Report(War, failed).Split(Environment.NewLine);
+        ExpectText(failedLines[4], "PresentMon lined up with 59 of the 60 runs that counted.");
+        ExpectText(failedLines[5], $"- PresentMon failed on run 2, {failed[1].Condition}: PresentMon wrote no capture (PresentMon exit code 1).");
         Expect(lines.Single(l => l.Contains("| NoWingmen | baseline |")).EndsWith("| no measurable cost |"), "NoWingmen's +1.04 ms sits inside its 1.98 ms band");
 
         var plan = Plan("""
@@ -228,6 +249,17 @@ internal static class SweepTests
         var fit = PresentMon.Align(outside, [new SweepWindow("w1", 100, 9.9, 9.9, 2, 3), new SweepWindow("w2", 99, 9.9, 9.9, 4, 5)]).Windows;
         Expect(fit.Select(w => w.Frames).SequenceEqual([99, 99]), "an offset 5 s away that ties the best fit but misses one window's count by over 1% does not compete with it");
         Expect(PresentMon.Read(Fixture(Path.Combine("sweep", "presentmon-empty.csv"))).Count == 0, "an empty capture gives no frames");
+        Expect(run.PresentMonFailure is null, $"a capture that lines up is no failure, got {run.PresentMonFailure}");
+        ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), Path.Combine(folder, "absent.csv"), "PresentMon exit code 1").PresentMonFailure!,
+            "PresentMon wrote no capture (PresentMon exit code 1)");
+        ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), Fixture(Path.Combine("sweep", "presentmon-empty.csv"))).PresentMonFailure!,
+            "the capture is empty");
+        ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), Fixture(Path.Combine("sweep", "presentmon-no-frametime.csv"))).PresentMonFailure!,
+            "the capture lacks Application, CPUStartTime or FrameTime");
+        ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), Fixture(Path.Combine("sweep", "presentmon-other-game.csv"))).PresentMonFailure!,
+            "the capture holds no NuclearOption.exe frames");
+        ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), Fixture(Path.Combine("sweep", "presentmon-elsewhen.csv"))).PresentMonFailure!,
+            "its frame counts did not line up with the perf windows");
         Expect(PresentMon.Read(Fixture(Path.Combine("sweep", "presentmon-no-frametime.csv"))).Count == 0, "a capture missing a column it needs gives no frames");
     }
 }
