@@ -358,7 +358,7 @@ public static class PresentMon
 
         var t = frames.Select(f => f.T).ToArray();
         (int, int) Segment(SweepWindow w, double c) => (LowerBound(t, w.StartRt + c), LowerBound(t, w.EndRt + c));
-        double bestErr = double.MaxValue;
+        double bestErr = double.MaxValue, anyErr = double.MaxValue;
         int bestK = 0, lastBestK = 0;
         for (int k = 0; k < 3000; k++)
         {
@@ -371,6 +371,7 @@ public static class PresentMon
                 within &= b > a && Math.Abs(b - a - w.Frames) <= 0.01 * w.Frames;
             }
 
+            anyErr = Math.Min(anyErr, err);
             if (!within) continue;
 
             if (err < bestErr) (bestErr, bestK, lastBestK) = (err, k, k);
@@ -382,7 +383,7 @@ public static class PresentMon
         double bestC = t[0] - 2.0 + bestK * 0.01;
         if (bestErr == double.MaxValue)
         {
-            return ([], null);
+            return ([], Math.Sqrt(anyErr / windows.Count));
         }
 
         if (lastBestK - bestK > 50)

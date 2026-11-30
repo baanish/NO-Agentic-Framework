@@ -217,7 +217,8 @@ internal static class SweepTests
         Near(pm[2].MeanMs, 17.192409982935153, "w3 mean");
         Near(pm[2].GpuBusyMs!.Value, 5.433227303754267, "w3 GPU busy");
         var cut = run.Windows.Select((w, i) => i == 2 ? w with { Frames = w.Frames + 20 } : w).ToList();
-        Expect(PresentMon.Align(PresentMon.Read(Path.Combine(folder, "presentmon.csv")), cut).Windows.Count == 0, "a capture that misses one window's count by over 1% gives no figures");
+        var missed = PresentMon.Align(PresentMon.Read(Path.Combine(folder, "presentmon.csv")), cut);
+        Expect(missed.Windows.Count == 0 && missed.CountRms > 0, $"a capture that misses one window's count by over 1% gives no figures, and keeps its closest count mismatch, got {missed.CountRms}");
         var steady = Enumerable.Range(0, 30 * 128).Select(i => (i / 128.0, 1000 / 128.0, (double?)null)).ToList();
         Expect(PresentMon.Align(steady, [new SweepWindow("w1", 384, 7.8125, 7.8125, 12, 15)]).Windows.Count == 0, "one window at a steady frame rate fits many clock offsets, so it gives no figures");
         int Fits(int frames) => PresentMon.Align(Enumerable.Range(0, frames).Select(i => (2 + i / 128.0, 7.8125, (double?)null)).ToList(), [new SweepWindow("w1", 128, 7.8125, 7.8125, 0.839, 1.839)]).Windows.Count;

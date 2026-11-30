@@ -472,9 +472,9 @@ internal static class Program
             }
             finally
             {
-                if (recorder is not null && !recorder.WaitForExit(30_000))
+                if (recorder is not null && (!recorder.WaitForExit(30_000) || recorder.ExitCode != 0))
                 {
-                    recorder.Kill();
+                    if (!recorder.HasExited) recorder.Kill();
                     Process.Start(new ProcessStartInfo(presentMon!, ["--terminate_existing_session", "--session_name", session]) { UseShellExecute = false, CreateNoWindow = true })?.WaitForExit(10_000);
                 }
             }
