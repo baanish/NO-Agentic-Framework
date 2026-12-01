@@ -498,18 +498,20 @@ internal static class GameAi
 
     /// <summary>
     /// The truth block's AI list (<see cref="TruthFields"/>): the player's own pilot, keyed <see cref="TruthFields.Own"/>, then
-    /// every aircraft the game's AI flies, nearest the player first, at most <see cref="Protocol.MaxContacts"/>. A target is a
+    /// every aircraft the game's AI flies, nearest the player first, at most <see cref="Protocol.MaxContacts"/>, each with its
+    /// position and, while the player's aircraft is alive, its range from it, as truth.units writes them. A target is a
     /// combat AI's own (AIPilotCombatModes.currentTarget): the game never sets Pilot.GetPrimaryTarget, which reads null in this
     /// build. A weapon is the station selected, which a combat AI sets with every assessment (AIPilotCombatModes.cs:404).
     /// </summary>
     public static void WriteAi(JsonTextWriter w)
     {
         bool hasOwn = GameManager.GetLocalAircraft(out var own);
+        GlobalPosition? at = hasOwn && !own.disabled ? own.GlobalPosition() : null;
         w.WritePropertyName(T.Ai);
         w.WriteStartArray();
         if (hasOwn && !own.disabled && own.pilots.Length > 0 && own.pilots[0].currentState != null)
         {
-            WriteIntent(w, own, T.Own);
+            WriteIntent(w, own, T.Own, at);
         }
 
         foreach (var ac in UnitRegistry.allAircraft
@@ -517,14 +519,14 @@ internal static class GameAi
                      .OrderBy(a => hasOwn ? FastMath.Distance(own.GlobalPosition(), a.GlobalPosition()) : 0f)
                      .Take(Protocol.MaxContacts))
         {
-            WriteIntent(w, ac, ac.UniqueName ?? "");
+            WriteIntent(w, ac, ac.UniqueName ?? "", at);
         }
 
         w.WriteEndArray();
     }
 
-    /// <summary>One aircraft's pilot in the truth block: its state, its combat AI's target and its selected weapon.</summary>
-    static void WriteIntent(JsonTextWriter w, Aircraft ac, string name)
+    /// <summary>One aircraft's pilot in the truth block: its state, its combat AI's target and its selected weapon, where it is and its range from <paramref name="at"/>.</summary>
+    static void WriteIntent(JsonTextWriter w, Aircraft ac, string name, GlobalPosition? at)
     {
         var pilot = ac.pilots[0];
         var station = ac.weaponManager != null ? ac.weaponManager.currentWeaponStation : null;
@@ -541,6 +543,13 @@ internal static class GameAi
             : pilot.currentState is AIPilotCombatModes or AIHeloCombatState ? T.FlyingToTarget : pilot.currentState.GetType().Name);
         Observation.Field(w, T.Target, aimed != null ? ShownName(aimed) : "");
         Observation.Field(w, T.Weapon, station != null && station.WeaponInfo != null ? station.WeaponInfo.weaponName : "");
+        var pos = ac.GlobalPosition();
+        Observation.Vector(w, SampleFields.Pos, pos.x, pos.y, pos.z, 1);
+        if (at is { } from)
+        {
+            Observation.Field(w, SampleFields.RangeM, Math.Round(FastMath.Distance(from, pos), 1));
+        }
+
         if (pilot.currentState is AgenticPathState path)
         {
             Observation.Field(w, T.PointsReached, path.Reached);

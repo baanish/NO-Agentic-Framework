@@ -1233,7 +1233,9 @@ public static class SampleFields
 /// <item><c>ai</c>: per game AI aircraft, keyed by UniqueName like contacts, its pilot's state (Pilot.GetCurrentState; a
 /// combat state with no display name yet is in its first mode, Flying To Target, and any other state without one reads as
 /// its class), its target and weapon as its combat AI chose them (a target the map places reads as its display name and
-/// type), and how many points of an <c>ai path</c> it has reached. The player's own pilot is in the list too, keyed
+/// type), how many points of an <c>ai path</c> it has reached, where it is and its range from the player, as <c>units</c>
+/// gives them. It holds up to <see cref="Protocol.MaxContacts"/> AI aircraft, nearest first, so it reaches aircraft that
+/// <c>units</c> and <c>contacts</c> miss when nearer ground units fill them. The player's own pilot is in the list too, keyed
 /// <see cref="Own"/>: <c>player controlled</c> while its own state flies it (Fly's hold included), and the game AI state's
 /// name, target and weapon while <c>fly mode=ai|takeoff|land|taxi</c> hands it to one.</item>
 /// <item><c>units</c>: every unit the mission places or a spawn names but the player's own aircraft, keyed by UniqueName:
@@ -1327,7 +1329,8 @@ public static class TruthFields
     /// <summary>Truth paths written as numbers.</summary>
     public static readonly IReadOnlyList<string> Numbers = new[]
     {
-        AiList + "." + SampleFields.Count, P(AiList, SampleFields.Id), P(AiList, PointsReached),
+        AiList + "." + SampleFields.Count, P(AiList, SampleFields.Id), P(AiList, SampleFields.Pos, SampleFields.X), P(AiList, SampleFields.Pos, SampleFields.Y),
+        P(AiList, SampleFields.Pos, SampleFields.Z), P(AiList, SampleFields.RangeM), P(AiList, PointsReached),
         UnitList + "." + SampleFields.Count, P(UnitList, SampleFields.Id), P(UnitList, SampleFields.Pos, SampleFields.X), P(UnitList, SampleFields.Pos, SampleFields.Y),
         P(UnitList, SampleFields.Pos, SampleFields.Z), P(UnitList, SampleFields.VelMps, SampleFields.X), P(UnitList, SampleFields.VelMps, SampleFields.Y),
         P(UnitList, SampleFields.VelMps, SampleFields.Z), P(UnitList, SampleFields.RangeM), P(UnitList, TrackErrorM), P(UnitList, SeenByEnemyAgeS),

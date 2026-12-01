@@ -266,6 +266,7 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 Truth paths read what no player sees.
 
 - `truth.ai.<UniqueName>.state`, `.target`, `.weapon`, `.points_reached`: what a game AI aircraft is doing, keyed by aircraft only. `truth.ai.own` is the player's own pilot.
+- `truth.ai.<UniqueName>.pos.x`, `.pos.y`, `.pos.z` and `.range_m`: where the aircraft is and its range from the player, as `truth.units` gives them; `range_m` is absent while the player has no live aircraft. `truth.ai` holds up to 32 AI aircraft, nearest first, so it reaches aircraft that `truth.units` and `contacts` miss when 32 nearer ground units fill them.
 - `truth.units.<UniqueName>` for every mission or spawned unit: `pos`, `alive`, `side`, `type`, `vel_mps` for movers, `range_m` from the player, `track_error_m` from where the player tier shows it, `seen_by_enemy`.
 - `truth.missiles.<spawn name>`: `owner`, `target`, `seeker`, `seeker_mode`, `range_m` to its target.
 - `truth.seen_by_enemy` and `truth.seen_by_enemy_age_s`: whether and how freshly a side hostile to the player tracks the player's aircraft (`examples/truth/`).

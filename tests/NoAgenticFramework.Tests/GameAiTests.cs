@@ -15,6 +15,7 @@ internal static class GameAiTests
         ("the shot verdict names the first limit a planned shot breaks, and only an intercept the weapon has counts", ShotVerdict),
         ("shot_valid judges the latest analyze reply for its target, and with none it is unreadable, so not stays false", ShotValidCheck),
         ("a truth record keys AI aircraft, units and spawned missiles by name, counts any other missile, and holds whether the enemy tracks the player", TruthRecordPaths),
+        ("a truth record gives each AI aircraft its position and its range from the player, and the player's own pilot range 0", TruthAiRangeAndPos),
         ("story.md tells, labelled truth, an AI aircraft's intent, a missile in flight and whether the enemy tracks the player, each when it changes", StoryTruthLines),
     };
 
@@ -122,6 +123,17 @@ internal static class GameAiTests
         ExpectText($"{r.Text("truth.missiles.count")} {r.Text("truth.missiles.m1.seeker_mode")} {r.Lists["truth.missiles"][0]["owner"]} {r.Text("truth.missiles.m1.range_m")}",
             "2 active_lock Bandit1 3,200");
         ExpectText($"{r.Text("truth.seen_by_enemy")} {r.Text("truth.seen_by_enemy_age_s")} {r.Text("truth.units.SAM1.seen_by_enemy")}", "true 0.4 false");
+    }
+
+    static void TruthAiRangeAndPos()
+    {
+        var r = Truth(File.ReadAllText(Fixture("ai_range.truth.jsonl")).Trim());
+        ExpectText($"{r.Text("truth.ai.Bandit1.range_m")} {r.Text("truth.ai.Bandit1.pos.x")} {r.Text("truth.ai.Bandit1.pos.y")} {r.Text("truth.ai.Bandit1.pos.z")}", "2,002.5 1,200 3,100 1,600");
+        ExpectText($"{r.Text("truth.ai.Bandit 1.A.range_m")} {r.Text("truth.ai.Bandit 1.A.pos.x")} {r.Text("truth.ai.own.range_m")}", "10,002 -6,000 0");
+
+        bool Within(string name) => ScenarioFileTests.Parse($"{{ \"check\": {{ \"path\": \"truth.ai.{name}.range_m\", \"lt\": 4000 }} }}",
+            "\"mission\": \"units.mission.json\", \"mods\": \"clean\",", Fixture("")).Steps[0].Condition!.Read(r, new ConditionScope(new List<TraceRecord> { r }, 1)).Ok;
+        Expect(Within("Bandit1") && !Within("Bandit 1.A"), "a check on truth.ai range_m holds for the aircraft within the bound alone");
     }
 
     static void StoryTruthLines()
