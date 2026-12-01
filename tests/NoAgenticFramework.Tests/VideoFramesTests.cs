@@ -25,14 +25,12 @@ internal static class VideoFramesTests
     {
         const int Width = 4, Height = 2, Frames = 20;
         string path = Path.Combine(Path.GetTempPath(), $"video-frames-{Guid.NewGuid():N}.rgb");
+        VideoFrames<Readback>? queue = null;
         try
         {
             var asked = new List<Readback>();
-            var queue = new VideoFrames<Readback>(path, Width, Height, r => r.Done, (r, rgba) =>
-            {
-                Array.Fill(rgba, r.Index);
-                return true;
-            }, () => asked.ForEach(r => r.Done = true));
+            queue = new VideoFrames<Readback>(path, Width, Height, r => r.Done, r => false, (r, rgba) => Array.Fill(rgba, r.Index),
+                () => asked.ForEach(r => r.Done = true));
             var render = Task.Run(() =>
             {
                 for (int i = 0; i < Frames; i++)
@@ -55,7 +53,10 @@ internal static class VideoFramesTests
         }
         finally
         {
-            File.Delete(path);
+            if (queue?.Writing != true)
+            {
+                File.Delete(path);
+            }
         }
     }
 }

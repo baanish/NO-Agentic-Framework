@@ -21,8 +21,8 @@ public sealed class VideoFrames<TReadback>
     /// <summary>Frames in flight between the GPU and the disk: the most memory a recording holds (a 4K frame is 33 MB).</summary>
     public const int Buffers = 6;
 
-    readonly Func<TReadback, bool> done;
-    readonly Func<TReadback, byte[], bool> copy;
+    readonly Func<TReadback, bool> done, failed;
+    readonly Action<TReadback, byte[]> copy;
     readonly Action waitAll;
     readonly int frameBytes;
     readonly SemaphoreSlim slots = new(Buffers, Buffers);
@@ -32,14 +32,16 @@ public sealed class VideoFrames<TReadback>
     readonly Thread writer;
     int requested, written;
     bool readbackFailed;
-    Exception? failed;
+    Exception? writeFailed;
 
     /// <param name="done">Whether a readback has finished, with or without an error.</param>
-    /// <param name="copy">Copies a finished readback's RGBA into the buffer; false when the readback failed.</param>
+    /// <param name="failed">Whether a finished readback failed.</param>
+    /// <param name="copy">Copies a finished readback's RGBA into the buffer.</param>
     /// <param name="waitAll">Blocks until every readback asked for has finished.</param>
-    public VideoFrames(string path, int width, int height, Func<TReadback, bool> done, Func<TReadback, byte[], bool> copy, Action waitAll)
+    public VideoFrames(string path, int width, int height, Func<TReadback, bool> done, Func<TReadback, bool> failed, Action<TReadback, byte[]> copy, Action waitAll)
     {
         this.done = done;
+        this.failed = failed;
         this.copy = copy;
         this.waitAll = waitAll;
         frameBytes = width * height * 4;
@@ -50,7 +52,7 @@ public sealed class VideoFrames<TReadback>
     public int Written => Volatile.Read(ref written);
 
     /// <summary>Why the frames can't all reach the file, or null while they can.</summary>
-    public string? Problem => failed != null ? "writing the frames failed: " + failed.Message : readbackFailed ? "a GPU readback failed" : null;
+    public string? Problem => writeFailed != null ? "writing the frames failed: " + writeFailed.Message : readbackFailed ? "a GPU readback failed" : null;
 
     /// <summary>The writer is still at work: after <see cref="Finish"/>, until every frame handed over is on disk.</summary>
     public bool Writing => writer.IsAlive;
@@ -84,11 +86,15 @@ public sealed class VideoFrames<TReadback>
             }
 
             inFlight.RemoveAt(i);
-            byte[]? rgba = pool.TryTake(out var buffer) ? buffer : new byte[frameBytes];
-            if (!copy(readback, rgba))
+            byte[]? rgba = null;
+            if (failed(readback))
             {
                 readbackFailed = true;
-                rgba = null;
+            }
+            else
+            {
+                rgba = pool.TryTake(out var buffer) ? buffer : new byte[frameBytes];
+                copy(readback, rgba);
             }
 
             full.Add((index, rgba));
@@ -137,7 +143,7 @@ public sealed class VideoFrames<TReadback>
         }
         catch (Exception e)
         {
-            failed = e;
+            writeFailed = e;
         }
 
         // A writer that failed gives every slot back, now and as each late frame arrives, so the render never waits forever.

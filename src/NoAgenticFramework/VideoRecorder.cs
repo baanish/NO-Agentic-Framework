@@ -90,16 +90,8 @@ internal sealed class VideoRecorder : MonoBehaviour
         cam.ResetAspect();
         Time.captureFramerate = fps;
 
-        var frameQueue = new VideoFrames<AsyncGPUReadbackRequest>(path, width, height, request => request.done, (request, rgba) =>
-        {
-            if (request.hasError)
-            {
-                return false;
-            }
-
-            request.GetData<byte>().CopyTo(rgba);
-            return true;
-        }, AsyncGPUReadback.WaitAllRequests);
+        var frameQueue = new VideoFrames<AsyncGPUReadbackRequest>(path, width, height, request => request.done, request => request.hasError,
+            (request, rgba) => request.GetData<byte>().CopyTo(rgba), AsyncGPUReadback.WaitAllRequests);
 
         float started = Time.realtimeSinceStartup;
         int requested = 0;
