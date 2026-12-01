@@ -533,20 +533,22 @@ internal static class ScenarioFileTests
             ExpectText(string.Join(", ", spawned.Where(s => Arg(s, "kind") == "kind=aircraft").GroupBy(s => Arg(s, "faction")).OrderBy(g => g.Key, StringComparer.Ordinal)
                     .Select(g => $"{g.Key} x{g.Count()}")),
                 $"faction=Boscali x{side}, faction=Primeva x{side}");
+            Expect(!steps.Skip(mark - 1).Take(perf - mark + 2).Any(s => s.Kind == CommandNames.Spawn), $"{window} spawns nothing between the perf that opens it and the one that closes it");
             Expect(hold > mark && hold < perf && steps[hold].HoldS == 20 && steps[hold].Condition is FieldCondition { Path: "own.alive", Op: Comparator.Eq, Value: true },
                 $"{window} holds 20 s with the player alive between its mark and its close");
             foreach (var span in new[] { steps.Skip(mark).Take(hold - mark), steps.Skip(hold).Take(perf - hold) })
             {
                 // Each gate as the kind of the units spawned before the window that it names, how many names it holds, and its bound: "kind=vehicle x150 < 4000".
-                var gates = span.Where(s => s.Kind == StepKinds.Require && s.Condition is AnyCondition).Select(s => ((AnyCondition)s.Condition!).Parts
+                var gates = span.Where(s => s.Kind == StepKinds.Require && s.Condition is AnyCondition).Select(s => (s.DeadlineS, Parts: ((AnyCondition)s.Condition!).Parts
                     .Select(p => p is AllCondition { Parts: [FieldCondition { Path: var alive, Op: Comparator.Eq, Value: true }, FieldCondition { Op: Comparator.Lt } range] }
-                        && alive == range.Path.Replace(".range_m", ".alive", StringComparison.Ordinal)
-                        ? (Unit: range.Path.Split('.')[2], Bound: range.Value)
-                        : (Unit: "?", Bound: null)).ToList()).ToList();
+                        && range.Path.Split('.') is [_, _, var unit, _] && range.Path == $"truth.units.{unit}.range_m" && alive == $"truth.units.{unit}.alive"
+                        ? (Unit: unit, Bound: range.Value)
+                        : (Unit: "?", Bound: null)).ToList())).ToList();
                 string Kind(string unit) => spawned.SingleOrDefault(x => Arg(x, "name") == $"name={unit}") is { } spawn ? Arg(spawn, "kind") : "?";
-                ExpectText(string.Join(", ", gates.Select(parts => $"{string.Join(" | ", parts.Select(p => Kind(p.Unit)).Distinct())} x{parts.Count} < {string.Join(" | ", parts.Select(p => p.Bound).Distinct())}")),
+                ExpectText(string.Join(", ", gates.Select(g => $"{string.Join(" | ", g.Parts.Select(p => Kind(p.Unit)).Distinct())} x{g.Parts.Count} < {string.Join(" | ", g.Parts.Select(p => p.Bound).Distinct())}"
+                        + (g.DeadlineS == 0 ? "" : $" within {g.DeadlineS} s"))),
                     "kind=vehicle x150 < 4000");
-                foreach (var parts in gates)
+                foreach (var (_, parts) in gates)
                 {
                     var kind = Kind(parts[0].Unit);
                     Expect(parts.Select(p => p.Unit).Order(StringComparer.Ordinal).SequenceEqual(spawned.Where(s => Arg(s, "kind") == kind).Select(s => Arg(s, "name")["name=".Length..]).Order(StringComparer.Ordinal)),
