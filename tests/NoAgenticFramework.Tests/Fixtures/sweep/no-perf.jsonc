@@ -1,0 +1,13 @@
+// A scenario that measures no frame: the first perf only starts the count, so its label measures nothing, and the second only
+// resets it. Its file has no .scenario.jsonc suffix.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "measure": true,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "perf": { "label": "w1" } },
+    { "perf": {} },
+    { "record": { "path": "own.alt_msl_m" }, "label": "altitude" },
+  ],
+}

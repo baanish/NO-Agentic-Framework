@@ -1,0 +1,14 @@
+// A scenario with one perf window, in a file without the .scenario.jsonc suffix.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "measure": true,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "mark": { "label": "w1" } },
+    { "perf": {} },
+    { "wait": { "path": "own.alive", "eq": true }, "hold": 20, "timeout": 30 },
+    { "perf": { "label": "w1" } },
+    { "record": { "event": "frames", "field": "mean_ms", "since": "w1" }, "label": "w1 mean frame time (ms)" },
+  ],
+}

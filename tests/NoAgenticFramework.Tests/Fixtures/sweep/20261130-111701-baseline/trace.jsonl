@@ -1,0 +1,9 @@
+{"k":"c","t":24.873,"rt":16.297,"f":2139,"name":"perf","args":[],"reply":{"ok":true}}
+{"k":"e","t":45.029,"rt":36.431,"f":3568,"name":"frames","label":"w1","frames":1429,"mean_ms":14.133,"p95_ms":20.748,"trace_ms":0.151,"vsync":0,"fps_cap":1000}
+{"k":"c","t":45.029,"rt":36.431,"f":3568,"name":"perf","args":["label=w1"],"reply":{"ok":true}}
+{"k":"c","t":55.981,"rt":39.982,"f":3602,"name":"perf","args":[],"reply":{"ok":true}}
+{"k":"e","t":76.132,"rt":60.097,"f":4789,"name":"frames","label":"w2","frames":1187,"mean_ms":17.084,"p95_ms":22.101,"trace_ms":0.182,"vsync":0,"fps_cap":1000}
+{"k":"c","t":76.132,"rt":60.097,"f":4789,"name":"perf","args":["label=w2"],"reply":{"ok":true}}
+{"k":"c","t":87.024,"rt":63.465,"f":4823,"name":"perf","args":[],"reply":{"ok":true}}
+{"k":"e","t":107.197,"rt":83.614,"f":5995,"name":"frames","label":"w3","frames":1172,"mean_ms":17.313,"p95_ms":21.981,"trace_ms":0.189,"vsync":0,"fps_cap":1000}
+{"k":"c","t":107.197,"rt":83.614,"f":5995,"name":"perf","args":["label=w3"],"reply":{"ok":true}}

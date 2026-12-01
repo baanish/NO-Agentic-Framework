@@ -1,0 +1,3727 @@
+[
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T16:00:14Z",
+    "folder": "20261130-110016-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1290,
+        "mean_ms": 15.681,
+        "p95_ms": 24.379,
+        "start_rt": 16.599,
+        "end_rt": 36.714
+      },
+      {
+        "label": "w2",
+        "frames": 1010,
+        "mean_ms": 20.11,
+        "p95_ms": 29.215,
+        "start_rt": 40.758,
+        "end_rt": 60.906
+      },
+      {
+        "label": "w3",
+        "frames": 1166,
+        "mean_ms": 17.492,
+        "p95_ms": 22.979,
+        "start_rt": 65.266,
+        "end_rt": 85.483
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1290,
+        "mean_ms": 15.596525193798449,
+        "p95_ms": 23.8805,
+        "low1_fps": 34.88428881400395,
+        "gpu_busy_ms": 6.476249147286822
+      },
+      {
+        "frames": 1010,
+        "mean_ms": 19.946917524752475,
+        "p95_ms": 29.2997,
+        "low1_fps": 27.36165264381969,
+        "gpu_busy_ms": 5.974180297029703
+      },
+      {
+        "frames": 1166,
+        "mean_ms": 17.33411629502573,
+        "p95_ms": 22.8871,
+        "low1_fps": 38.63778620940135,
+        "gpu_busy_ms": 5.603003087478559
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "PB22Trident@flown",
+    "started_utc": "2026-11-30T16:04:39Z",
+    "folder": "20261130-110441-PB22Trident@flown",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1156,
+        "mean_ms": 17.519,
+        "p95_ms": 25.715,
+        "start_rt": 17.941,
+        "end_rt": 38.043
+      },
+      {
+        "label": "w2",
+        "frames": 968,
+        "mean_ms": 20.92,
+        "p95_ms": 28.286,
+        "start_rt": 42.208,
+        "end_rt": 62.281
+      },
+      {
+        "label": "w3",
+        "frames": 1096,
+        "mean_ms": 18.464,
+        "p95_ms": 24.121,
+        "start_rt": 66.468,
+        "end_rt": 86.563
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1156,
+        "mean_ms": 17.392834515570936,
+        "p95_ms": 25.5843,
+        "low1_fps": 35.272373266362855,
+        "gpu_busy_ms": 6.433604671280277
+      },
+      {
+        "frames": 968,
+        "mean_ms": 20.73550382231405,
+        "p95_ms": 28.008,
+        "low1_fps": 32.1731688640941,
+        "gpu_busy_ms": 6.234685123966942
+      },
+      {
+        "frames": 1096,
+        "mean_ms": 18.33359817518248,
+        "p95_ms": 23.7926,
+        "low1_fps": 36.56280392830765,
+        "gpu_busy_ms": 5.368735766423358
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baanish.centurion@flown",
+    "started_utc": "2026-11-30T16:06:44Z",
+    "folder": "20261130-110646-baanish.centurion@flown",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1250,
+        "mean_ms": 16.237,
+        "p95_ms": 24.065,
+        "start_rt": 21.931,
+        "end_rt": 42.114
+      },
+      {
+        "label": "w2",
+        "frames": 900,
+        "mean_ms": 22.636,
+        "p95_ms": 30.553,
+        "start_rt": 46.296,
+        "end_rt": 66.497
+      },
+      {
+        "label": "w3",
+        "frames": 924,
+        "mean_ms": 21.995,
+        "p95_ms": 29.736,
+        "start_rt": 71.051,
+        "end_rt": 91.183
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1250,
+        "mean_ms": 16.14974168,
+        "p95_ms": 23.799,
+        "low1_fps": 36.78228565123037,
+        "gpu_busy_ms": 6.42808552
+      },
+      {
+        "frames": 900,
+        "mean_ms": 22.442018444444443,
+        "p95_ms": 30.4699,
+        "low1_fps": 29.599460105847673,
+        "gpu_busy_ms": 6.565964888888889
+      },
+      {
+        "frames": 924,
+        "mean_ms": 21.77717922077922,
+        "p95_ms": 29.4707,
+        "low1_fps": 30.982869571413964,
+        "gpu_busy_ms": 5.864064177489177
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T16:08:55Z",
+    "folder": "20261130-110858-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1402,
+        "mean_ms": 14.367,
+        "p95_ms": 22.686,
+        "start_rt": 17.174,
+        "end_rt": 37.244
+      },
+      {
+        "label": "w2",
+        "frames": 1154,
+        "mean_ms": 17.574,
+        "p95_ms": 22.937,
+        "start_rt": 40.865,
+        "end_rt": 60.997
+      },
+      {
+        "label": "w3",
+        "frames": 1135,
+        "mean_ms": 17.852,
+        "p95_ms": 23.781,
+        "start_rt": 64.405,
+        "end_rt": 84.487
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1402,
+        "mean_ms": 14.31808751783167,
+        "p95_ms": 22.6429,
+        "low1_fps": 36.61434476799321,
+        "gpu_busy_ms": 6.257906205420827
+      },
+      {
+        "frames": 1154,
+        "mean_ms": 17.445637175043327,
+        "p95_ms": 22.9572,
+        "low1_fps": 38.28879708086211,
+        "gpu_busy_ms": 5.991573136915078
+      },
+      {
+        "frames": 1135,
+        "mean_ms": 17.692300528634362,
+        "p95_ms": 23.8,
+        "low1_fps": 37.86215147889564,
+        "gpu_busy_ms": 5.464833832599119
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "1509_PalaFighter1@flown",
+    "started_utc": "2026-11-30T16:11:07Z",
+    "folder": "20261130-111109-1509_PalaFighter1@flown",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1331,
+        "mean_ms": 15.246,
+        "p95_ms": 23.481,
+        "start_rt": 17.588,
+        "end_rt": 37.795
+      },
+      {
+        "label": "w2",
+        "frames": 1123,
+        "mean_ms": 18.168,
+        "p95_ms": 24.003,
+        "start_rt": 41.891,
+        "end_rt": 62.112
+      },
+      {
+        "label": "w3",
+        "frames": 1246,
+        "mean_ms": 16.354,
+        "p95_ms": 19.862,
+        "start_rt": 65.504,
+        "end_rt": 85.744
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1331,
+        "mean_ms": 15.184542749812172,
+        "p95_ms": 23.5385,
+        "low1_fps": 36.65057706333586,
+        "gpu_busy_ms": 6.655585875281743
+      },
+      {
+        "frames": 1123,
+        "mean_ms": 18.003956634016028,
+        "p95_ms": 23.9679,
+        "low1_fps": 36.84204709150459,
+        "gpu_busy_ms": 6.3994047195013355
+      },
+      {
+        "frames": 1246,
+        "mean_ms": 16.24220794542536,
+        "p95_ms": 19.9092,
+        "low1_fps": 41.28563466341887,
+        "gpu_busy_ms": 5.535489165329053
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "aryx.fs41@flown",
+    "started_utc": "2026-11-30T16:12:46Z",
+    "folder": "20261130-111249-aryx.fs41@flown",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1389,
+        "mean_ms": 14.559,
+        "p95_ms": 20.248,
+        "start_rt": 18.729,
+        "end_rt": 38.816
+      },
+      {
+        "label": "w2",
+        "frames": 1083,
+        "mean_ms": 18.732,
+        "p95_ms": 24.942,
+        "start_rt": 42.531,
+        "end_rt": 62.642
+      },
+      {
+        "label": "w3",
+        "frames": 990,
+        "mean_ms": 20.621,
+        "p95_ms": 27.317,
+        "start_rt": 66.916,
+        "end_rt": 87.135
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1389,
+        "mean_ms": 14.46209064074874,
+        "p95_ms": 20.3109,
+        "low1_fps": 40.73635026743413,
+        "gpu_busy_ms": 6.550782217422606
+      },
+      {
+        "frames": 1083,
+        "mean_ms": 18.56886168051708,
+        "p95_ms": 24.9939,
+        "low1_fps": 36.00800818101946,
+        "gpu_busy_ms": 5.925469806094183
+      },
+      {
+        "frames": 990,
+        "mean_ms": 20.420823434343433,
+        "p95_ms": 27.3841,
+        "low1_fps": 33.21056494492028,
+        "gpu_busy_ms": 5.759912121212121
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "aryx.mc260@flown",
+    "started_utc": "2026-11-30T16:14:53Z",
+    "folder": "20261130-111455-aryx.mc260@flown",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1241,
+        "mean_ms": 16.416,
+        "p95_ms": 22.179,
+        "start_rt": 19.41,
+        "end_rt": 39.657
+      },
+      {
+        "label": "w2",
+        "frames": 907,
+        "mean_ms": 22.398,
+        "p95_ms": 31.184,
+        "start_rt": 43.522,
+        "end_rt": 63.666
+      },
+      {
+        "label": "w3",
+        "frames": 1103,
+        "mean_ms": 18.399,
+        "p95_ms": 24.716,
+        "start_rt": 67.792,
+        "end_rt": 87.931
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1241,
+        "mean_ms": 16.314159951651895,
+        "p95_ms": 22.1005,
+        "low1_fps": 39.41197335750601,
+        "gpu_busy_ms": 7.989799274778404
+      },
+      {
+        "frames": 907,
+        "mean_ms": 22.207602866593163,
+        "p95_ms": 31.3494,
+        "low1_fps": 28.246114040860828,
+        "gpu_busy_ms": 7.763681146637266
+      },
+      {
+        "frames": 1103,
+        "mean_ms": 18.25423254759746,
+        "p95_ms": 24.9012,
+        "low1_fps": 36.18062816806626,
+        "gpu_busy_ms": 6.95938939256573
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T16:16:59Z",
+    "folder": "20261130-111701-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1429,
+        "mean_ms": 14.133,
+        "p95_ms": 20.748,
+        "start_rt": 16.297,
+        "end_rt": 36.431
+      },
+      {
+        "label": "w2",
+        "frames": 1187,
+        "mean_ms": 17.084,
+        "p95_ms": 22.101,
+        "start_rt": 39.982,
+        "end_rt": 60.097
+      },
+      {
+        "label": "w3",
+        "frames": 1172,
+        "mean_ms": 17.313,
+        "p95_ms": 21.981,
+        "start_rt": 63.465,
+        "end_rt": 83.614
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1429,
+        "mean_ms": 14.088370958712387,
+        "p95_ms": 20.627,
+        "low1_fps": 41.212470893692426,
+        "gpu_busy_ms": 6.715482295311406
+      },
+      {
+        "frames": 1187,
+        "mean_ms": 16.94349292333614,
+        "p95_ms": 21.6292,
+        "low1_fps": 40.09172987796078,
+        "gpu_busy_ms": 5.794836394271272
+      },
+      {
+        "frames": 1172,
+        "mean_ms": 17.192409982935153,
+        "p95_ms": 21.9511,
+        "low1_fps": 41.04787002602435,
+        "gpu_busy_ms": 5.433227303754267
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "blueprinter.ternion@flown",
+    "started_utc": "2026-11-30T16:18:32Z",
+    "folder": "20261130-111835-blueprinter.ternion@flown",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1336,
+        "mean_ms": 15.184,
+        "p95_ms": 20.941,
+        "start_rt": 21.713,
+        "end_rt": 41.891
+      },
+      {
+        "label": "w2",
+        "frames": 1106,
+        "mean_ms": 18.313,
+        "p95_ms": 24.031,
+        "start_rt": 45.826,
+        "end_rt": 65.91
+      },
+      {
+        "label": "w3",
+        "frames": 1089,
+        "mean_ms": 18.606,
+        "p95_ms": 24.217,
+        "start_rt": 70.303,
+        "end_rt": 90.411
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1336,
+        "mean_ms": 15.10684745508982,
+        "p95_ms": 21.0196,
+        "low1_fps": 41.37822594994062,
+        "gpu_busy_ms": 7.084991841317366
+      },
+      {
+        "frames": 1106,
+        "mean_ms": 18.1573808318264,
+        "p95_ms": 24.0238,
+        "low1_fps": 37.4933449312747,
+        "gpu_busy_ms": 6.488593761301989
+      },
+      {
+        "frames": 1089,
+        "mean_ms": 18.46503590449954,
+        "p95_ms": 24.3514,
+        "low1_fps": 36.645339079322504,
+        "gpu_busy_ms": 5.6869257116620755
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "com.nikkorap.blueprinter",
+    "started_utc": "2026-11-30T16:20:42Z",
+    "folder": "20261130-112044-com.nikkorap.blueprinter",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1504,
+        "mean_ms": 13.462,
+        "p95_ms": 19.215,
+        "start_rt": 16.426,
+        "end_rt": 36.609
+      },
+      {
+        "label": "w2",
+        "frames": 1263,
+        "mean_ms": 16.038,
+        "p95_ms": 21.226,
+        "start_rt": 40.48,
+        "end_rt": 60.572
+      },
+      {
+        "label": "w3",
+        "frames": 1276,
+        "mean_ms": 15.919,
+        "p95_ms": 18.825,
+        "start_rt": 64.223,
+        "end_rt": 84.38
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1504,
+        "mean_ms": 13.421336436170213,
+        "p95_ms": 19.2576,
+        "low1_fps": 45.678369464923584,
+        "gpu_busy_ms": 6.4803464095744685
+      },
+      {
+        "frames": 1263,
+        "mean_ms": 15.90518028503563,
+        "p95_ms": 20.8193,
+        "low1_fps": 40.88792211668595,
+        "gpu_busy_ms": 5.471045368171021
+      },
+      {
+        "frames": 1276,
+        "mean_ms": 15.796398902821316,
+        "p95_ms": 18.7828,
+        "low1_fps": 43.27749094418502,
+        "gpu_busy_ms": 5.084883855799373
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "NOBlackBox",
+    "started_utc": "2026-11-30T16:22:44Z",
+    "folder": "20261130-112247-NOBlackBox",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1315,
+        "mean_ms": 15.36,
+        "p95_ms": 22.307,
+        "start_rt": 16.475,
+        "end_rt": 36.572
+      },
+      {
+        "label": "w2",
+        "frames": 1042,
+        "mean_ms": 19.508,
+        "p95_ms": 25.74,
+        "start_rt": 40.491,
+        "end_rt": 60.667
+      },
+      {
+        "label": "w3",
+        "frames": 979,
+        "mean_ms": 20.764,
+        "p95_ms": 28.305,
+        "start_rt": 65.362,
+        "end_rt": 85.474
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1315,
+        "mean_ms": 15.284193764258555,
+        "p95_ms": 22.2218,
+        "low1_fps": 38.889018518950614,
+        "gpu_busy_ms": 6.455982053231939
+      },
+      {
+        "frames": 1042,
+        "mean_ms": 19.360416314779272,
+        "p95_ms": 25.7868,
+        "low1_fps": 34.8436912012711,
+        "gpu_busy_ms": 5.912389827255279
+      },
+      {
+        "frames": 979,
+        "mean_ms": 20.53926251276813,
+        "p95_ms": 28.2218,
+        "low1_fps": 30.914767984666273,
+        "gpu_busy_ms": 5.410378243105209
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T16:24:24Z",
+    "folder": "20261130-112426-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1444,
+        "mean_ms": 14.003,
+        "p95_ms": 22.559,
+        "start_rt": 16.036,
+        "end_rt": 36.203
+      },
+      {
+        "label": "w2",
+        "frames": 1023,
+        "mean_ms": 19.822,
+        "p95_ms": 27.7,
+        "start_rt": 40.447,
+        "end_rt": 60.548
+      },
+      {
+        "label": "w3",
+        "frames": 1123,
+        "mean_ms": 18.071,
+        "p95_ms": 23.894,
+        "start_rt": 64.139,
+        "end_rt": 84.257
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1444,
+        "mean_ms": 13.970294182825485,
+        "p95_ms": 22.3061,
+        "low1_fps": 39.032615653640185,
+        "gpu_busy_ms": 6.299375415512466
+      },
+      {
+        "frames": 1023,
+        "mean_ms": 19.646956891495602,
+        "p95_ms": 27.355,
+        "low1_fps": 32.47101150447938,
+        "gpu_busy_ms": 5.796485532746823
+      },
+      {
+        "frames": 1123,
+        "mean_ms": 17.91326518254675,
+        "p95_ms": 24.0392,
+        "low1_fps": 37.647484018643034,
+        "gpu_busy_ms": 5.343255387355298
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "1509_PalaFighter1",
+    "started_utc": "2026-11-30T16:26:03Z",
+    "folder": "20261130-112605-1509_PalaFighter1",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1410,
+        "mean_ms": 14.314,
+        "p95_ms": 23.715,
+        "start_rt": 17.603,
+        "end_rt": 37.744
+      },
+      {
+        "label": "w2",
+        "frames": 1039,
+        "mean_ms": 19.519,
+        "p95_ms": 25.874,
+        "start_rt": 41.829,
+        "end_rt": 61.942
+      },
+      {
+        "label": "w3",
+        "frames": 1151,
+        "mean_ms": 17.702,
+        "p95_ms": 23.689,
+        "start_rt": 65.843,
+        "end_rt": 86.044
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1410,
+        "mean_ms": 14.290229503546099,
+        "p95_ms": 23.7051,
+        "low1_fps": 36.99606731804409,
+        "gpu_busy_ms": 6.4104209929078015
+      },
+      {
+        "frames": 1039,
+        "mean_ms": 19.35600981713186,
+        "p95_ms": 26.0509,
+        "low1_fps": 34.17272947842163,
+        "gpu_busy_ms": 5.866501828681424
+      },
+      {
+        "frames": 1151,
+        "mean_ms": 17.549332841007818,
+        "p95_ms": 23.6847,
+        "low1_fps": 36.784856410313004,
+        "gpu_busy_ms": 5.232330408340573
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "BepInEx.ConfigurationManager",
+    "started_utc": "2026-11-30T16:28:08Z",
+    "folder": "20261130-112810-BepInEx.ConfigurationManager",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1404,
+        "mean_ms": 14.346,
+        "p95_ms": 20.732,
+        "start_rt": 16.442,
+        "end_rt": 36.519
+      },
+      {
+        "label": "w2",
+        "frames": 1320,
+        "mean_ms": 15.355,
+        "p95_ms": 19.44,
+        "start_rt": 40.08,
+        "end_rt": 60.195
+      },
+      {
+        "label": "w3",
+        "frames": 1254,
+        "mean_ms": 16.234,
+        "p95_ms": 19.299,
+        "start_rt": 63.645,
+        "end_rt": 83.854
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1404,
+        "mean_ms": 14.303525427350428,
+        "p95_ms": 20.581,
+        "low1_fps": 40.970005858710834,
+        "gpu_busy_ms": 6.448142663817664
+      },
+      {
+        "frames": 1320,
+        "mean_ms": 15.236595530303031,
+        "p95_ms": 19.6689,
+        "low1_fps": 40.35984840840938,
+        "gpu_busy_ms": 5.377471590909091
+      },
+      {
+        "frames": 1254,
+        "mean_ms": 16.114809011164276,
+        "p95_ms": 19.0987,
+        "low1_fps": 42.389226354229805,
+        "gpu_busy_ms": 4.978600478468899
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "ClientSideRenamer",
+    "started_utc": "2026-11-30T16:30:10Z",
+    "folder": "20261130-113012-ClientSideRenamer",
+    "verdict": "INCONCLUSIVE",
+    "reason": "setup: not met within 25 s: own.alive false (= true)",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1415,
+        "mean_ms": 14.286,
+        "p95_ms": 23.381,
+        "start_rt": 16.16,
+        "end_rt": 36.326
+      },
+      {
+        "label": "w2",
+        "frames": 1012,
+        "mean_ms": 20.109,
+        "p95_ms": 27.763,
+        "start_rt": 40.642,
+        "end_rt": 60.815
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1415,
+        "mean_ms": 14.256775053003533,
+        "p95_ms": 23.0888,
+        "low1_fps": 38.50493055635774,
+        "gpu_busy_ms": 6.106652155477032
+      },
+      {
+        "frames": 1012,
+        "mean_ms": 19.93308023715415,
+        "p95_ms": 27.3754,
+        "low1_fps": 33.67683707146225,
+        "gpu_busy_ms": 6.09661719367589
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T16:32:17Z",
+    "folder": "20261130-113219-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1365,
+        "mean_ms": 14.79,
+        "p95_ms": 22.899,
+        "start_rt": 16.481,
+        "end_rt": 36.603
+      },
+      {
+        "label": "w2",
+        "frames": 1171,
+        "mean_ms": 17.386,
+        "p95_ms": 24.031,
+        "start_rt": 40.363,
+        "end_rt": 60.567
+      },
+      {
+        "label": "w3",
+        "frames": 1186,
+        "mean_ms": 17.173,
+        "p95_ms": 21.838,
+        "start_rt": 63.956,
+        "end_rt": 84.158
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1365,
+        "mean_ms": 14.743140952380953,
+        "p95_ms": 22.5115,
+        "low1_fps": 38.0316347137549,
+        "gpu_busy_ms": 6.283445274725275
+      },
+      {
+        "frames": 1171,
+        "mean_ms": 17.24877514944492,
+        "p95_ms": 23.8478,
+        "low1_fps": 39.01205862732171,
+        "gpu_busy_ms": 5.735660375747225
+      },
+      {
+        "frames": 1186,
+        "mean_ms": 17.031539123102867,
+        "p95_ms": 21.7557,
+        "low1_fps": 39.324561334518314,
+        "gpu_busy_ms": 5.181393507588533
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "Com.Hellcat92.FuelBurnEnduranceTimer",
+    "started_utc": "2026-11-30T16:33:54Z",
+    "folder": "20261130-113357-Com.Hellcat92.FuelBurnEnduranceTimer",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1373,
+        "mean_ms": 14.724,
+        "p95_ms": 24.3,
+        "start_rt": 16.49,
+        "end_rt": 36.594
+      },
+      {
+        "label": "w2",
+        "frames": 1054,
+        "mean_ms": 19.278,
+        "p95_ms": 25.808,
+        "start_rt": 40.688,
+        "end_rt": 60.849
+      },
+      {
+        "label": "w3",
+        "frames": 1098,
+        "mean_ms": 18.432,
+        "p95_ms": 25.524,
+        "start_rt": 64.406,
+        "end_rt": 84.5
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1373,
+        "mean_ms": 14.645518863801893,
+        "p95_ms": 24.3604,
+        "low1_fps": 35.187355072081296,
+        "gpu_busy_ms": 6.234445375091042
+      },
+      {
+        "frames": 1054,
+        "mean_ms": 19.127564800759014,
+        "p95_ms": 25.9301,
+        "low1_fps": 34.85935991243329,
+        "gpu_busy_ms": 6.04583624288425
+      },
+      {
+        "frames": 1098,
+        "mean_ms": 18.30086766848816,
+        "p95_ms": 25.7386,
+        "low1_fps": 33.72249087806622,
+        "gpu_busy_ms": 5.399102094717668
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "InputFramework",
+    "started_utc": "2026-11-30T16:35:57Z",
+    "folder": "20261130-113559-InputFramework",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1554,
+        "mean_ms": 13.004,
+        "p95_ms": 18.832,
+        "start_rt": 16.015,
+        "end_rt": 36.185
+      },
+      {
+        "label": "w2",
+        "frames": 1095,
+        "mean_ms": 18.479,
+        "p95_ms": 23.89,
+        "start_rt": 39.935,
+        "end_rt": 60.027
+      },
+      {
+        "label": "w3",
+        "frames": 1134,
+        "mean_ms": 18.0,
+        "p95_ms": 24.004,
+        "start_rt": 64.093,
+        "end_rt": 84.335
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1554,
+        "mean_ms": 12.982157078507079,
+        "p95_ms": 18.9324,
+        "low1_fps": 46.16272360069244,
+        "gpu_busy_ms": 6.126086422136422
+      },
+      {
+        "frames": 1095,
+        "mean_ms": 18.347630319634703,
+        "p95_ms": 23.9287,
+        "low1_fps": 37.009485531141635,
+        "gpu_busy_ms": 6.034711780821918
+      },
+      {
+        "frames": 1134,
+        "mean_ms": 17.849249647266316,
+        "p95_ms": 23.9595,
+        "low1_fps": 37.64096541548098,
+        "gpu_busy_ms": 5.358793827160494
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "NOSMR",
+    "started_utc": "2026-11-30T16:37:59Z",
+    "folder": "20261130-113802-NOSMR",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1520,
+        "mean_ms": 13.328,
+        "p95_ms": 18.155,
+        "start_rt": 16.377,
+        "end_rt": 36.544
+      },
+      {
+        "label": "w2",
+        "frames": 1157,
+        "mean_ms": 17.647,
+        "p95_ms": 22.5,
+        "start_rt": 40.167,
+        "end_rt": 60.424
+      },
+      {
+        "label": "w3",
+        "frames": 1151,
+        "mean_ms": 17.729,
+        "p95_ms": 22.442,
+        "start_rt": 64.382,
+        "end_rt": 84.636
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1520,
+        "mean_ms": 13.270881907894736,
+        "p95_ms": 18.5345,
+        "low1_fps": 48.28748436692694,
+        "gpu_busy_ms": 6.229243815789474
+      },
+      {
+        "frames": 1157,
+        "mean_ms": 17.50687216940363,
+        "p95_ms": 22.3299,
+        "low1_fps": 39.198469691743234,
+        "gpu_busy_ms": 5.762910717372515
+      },
+      {
+        "frames": 1151,
+        "mean_ms": 17.597627801911383,
+        "p95_ms": 22.4699,
+        "low1_fps": 39.35024869357174,
+        "gpu_busy_ms": 5.292202606429192
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T16:40:02Z",
+    "folder": "20261130-114004-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1489,
+        "mean_ms": 13.59,
+        "p95_ms": 20.102,
+        "start_rt": 16.393,
+        "end_rt": 36.524
+      },
+      {
+        "label": "w2",
+        "frames": 1093,
+        "mean_ms": 18.527,
+        "p95_ms": 24.276,
+        "start_rt": 40.571,
+        "end_rt": 60.672
+      },
+      {
+        "label": "w3",
+        "frames": 1085,
+        "mean_ms": 18.827,
+        "p95_ms": 24.835,
+        "start_rt": 65.341,
+        "end_rt": 85.599
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1489,
+        "mean_ms": 13.522478576225655,
+        "p95_ms": 20.0726,
+        "low1_fps": 41.90043618354067,
+        "gpu_busy_ms": 6.316548287441235
+      },
+      {
+        "frames": 1093,
+        "mean_ms": 18.391428545288196,
+        "p95_ms": 24.417,
+        "low1_fps": 36.62373144550205,
+        "gpu_busy_ms": 5.725559194876487
+      },
+      {
+        "frames": 1085,
+        "mean_ms": 18.67012792626728,
+        "p95_ms": 24.6292,
+        "low1_fps": 34.47348644157778,
+        "gpu_busy_ms": 5.524293824884793
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "NO_SRS",
+    "started_utc": "2026-11-30T16:42:06Z",
+    "folder": "20261130-114208-NO_SRS",
+    "verdict": "FAIL",
+    "reason": "builtin no errors from Nuclear Option SRS Intergration: 1 error line, first: [Error Nuclear Option SRS Intergration] SRSRadioReader failed to find SRS",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1442,
+        "mean_ms": 14.109,
+        "p95_ms": 21.754,
+        "start_rt": 16.695,
+        "end_rt": 36.984
+      },
+      {
+        "label": "w2",
+        "frames": 1195,
+        "mean_ms": 17.056,
+        "p95_ms": 22.166,
+        "start_rt": 40.296,
+        "end_rt": 60.535
+      },
+      {
+        "label": "w3",
+        "frames": 1270,
+        "mean_ms": 16.05,
+        "p95_ms": 19.264,
+        "start_rt": 64.264,
+        "end_rt": 84.488
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1442,
+        "mean_ms": 14.072509570041609,
+        "p95_ms": 21.4666,
+        "low1_fps": 38.80722124772978,
+        "gpu_busy_ms": 6.4294714285714285
+      },
+      {
+        "frames": 1195,
+        "mean_ms": 16.936186527196654,
+        "p95_ms": 22.0489,
+        "low1_fps": 39.04617991698782,
+        "gpu_busy_ms": 5.511745020920502
+      },
+      {
+        "frames": 1270,
+        "mean_ms": 15.923433622047243,
+        "p95_ms": 19.2821,
+        "low1_fps": 43.55040305898031,
+        "gpu_busy_ms": 5.087867086614173
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "NO_Tactitools",
+    "started_utc": "2026-11-30T16:44:08Z",
+    "folder": "20261130-114411-NO_Tactitools",
+    "verdict": "FAIL",
+    "reason": "builtin no errors from NOTT: 1 error line, first: [Error Unity Log] ArgumentException: Undefined target method for patch method static void NO_Tactitools.Core.ControllerInputInterceptionPatch::Prefix(",
+    "contaminated": true,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1387,
+        "mean_ms": 14.726,
+        "p95_ms": 22.455,
+        "start_rt": 17.059,
+        "end_rt": 37.428
+      },
+      {
+        "label": "w2",
+        "frames": 1591,
+        "mean_ms": 12.967,
+        "p95_ms": 16.304,
+        "start_rt": 44.347,
+        "end_rt": 64.798
+      },
+      {
+        "label": "w3",
+        "frames": 1571,
+        "mean_ms": 13.098,
+        "p95_ms": 16.06,
+        "start_rt": 71.793,
+        "end_rt": 92.336
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1387,
+        "mean_ms": 14.687214491708724,
+        "p95_ms": 22.3269,
+        "low1_fps": 38.35959047301211,
+        "gpu_busy_ms": 6.412740230713771
+      },
+      {
+        "frames": 1591,
+        "mean_ms": 12.851726964173476,
+        "p95_ms": 16.3056,
+        "low1_fps": 55.14442324447729,
+        "gpu_busy_ms": 5.248836203645506
+      },
+      {
+        "frames": 1571,
+        "mean_ms": 13.077680712921707,
+        "p95_ms": 16.2248,
+        "low1_fps": 53.907483976000385,
+        "gpu_busy_ms": 4.868689560789306
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "NVGConfig",
+    "started_utc": "2026-11-30T16:46:26Z",
+    "folder": "20261130-114629-NVGConfig",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1449,
+        "mean_ms": 13.99,
+        "p95_ms": 19.363,
+        "start_rt": 16.312,
+        "end_rt": 36.495
+      },
+      {
+        "label": "w2",
+        "frames": 1300,
+        "mean_ms": 15.707,
+        "p95_ms": 18.421,
+        "start_rt": 40.123,
+        "end_rt": 60.383
+      },
+      {
+        "label": "w3",
+        "frames": 1209,
+        "mean_ms": 16.805,
+        "p95_ms": 20.396,
+        "start_rt": 64.144,
+        "end_rt": 84.328
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1449,
+        "mean_ms": 13.929384886128364,
+        "p95_ms": 19.3649,
+        "low1_fps": 44.58692443853915,
+        "gpu_busy_ms": 6.338977984817115
+      },
+      {
+        "frames": 1300,
+        "mean_ms": 15.584737923076924,
+        "p95_ms": 18.7121,
+        "low1_fps": 46.596802527410574,
+        "gpu_busy_ms": 5.375701230769231
+      },
+      {
+        "frames": 1209,
+        "mean_ms": 16.69311348221671,
+        "p95_ms": 20.4687,
+        "low1_fps": 41.64376259723819,
+        "gpu_busy_ms": 5.122816542597188
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T16:48:29Z",
+    "folder": "20261130-114832-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1371,
+        "mean_ms": 14.837,
+        "p95_ms": 20.8,
+        "start_rt": 16.755,
+        "end_rt": 36.975
+      },
+      {
+        "label": "w2",
+        "frames": 1061,
+        "mean_ms": 19.189,
+        "p95_ms": 26.372,
+        "start_rt": 40.919,
+        "end_rt": 61.083
+      },
+      {
+        "label": "w3",
+        "frames": 1198,
+        "mean_ms": 16.901,
+        "p95_ms": 21.605,
+        "start_rt": 65.091,
+        "end_rt": 85.18
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1371,
+        "mean_ms": 14.749812837345004,
+        "p95_ms": 20.925,
+        "low1_fps": 36.723257206021145,
+        "gpu_busy_ms": 6.510854704595186
+      },
+      {
+        "frames": 1061,
+        "mean_ms": 19.002479547596607,
+        "p95_ms": 26.6174,
+        "low1_fps": 31.810055794837865,
+        "gpu_busy_ms": 5.742243638077285
+      },
+      {
+        "frames": 1198,
+        "mean_ms": 16.767347412353924,
+        "p95_ms": 21.4343,
+        "low1_fps": 40.47485095136137,
+        "gpu_busy_ms": 5.2621373121869786
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "NoMapOverhaul",
+    "started_utc": "2026-11-30T16:50:33Z",
+    "folder": "20261130-115035-NoMapOverhaul",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1375,
+        "mean_ms": 14.677,
+        "p95_ms": 23.005,
+        "start_rt": 16.533,
+        "end_rt": 36.671
+      },
+      {
+        "label": "w2",
+        "frames": 1149,
+        "mean_ms": 17.709,
+        "p95_ms": 24.324,
+        "start_rt": 40.581,
+        "end_rt": 60.765
+      },
+      {
+        "label": "w3",
+        "frames": 1167,
+        "mean_ms": 17.46,
+        "p95_ms": 23.251,
+        "start_rt": 64.59,
+        "end_rt": 84.812
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1375,
+        "mean_ms": 14.649880872727273,
+        "p95_ms": 22.9672,
+        "low1_fps": 38.20745886011868,
+        "gpu_busy_ms": 6.282685672727273
+      },
+      {
+        "frames": 1149,
+        "mean_ms": 17.564635248041775,
+        "p95_ms": 24.5053,
+        "low1_fps": 37.316078378691024,
+        "gpu_busy_ms": 5.775521583986075
+      },
+      {
+        "frames": 1167,
+        "mean_ms": 17.32919383033419,
+        "p95_ms": 23.4645,
+        "low1_fps": 37.90520665918671,
+        "gpu_busy_ms": 5.205211568123393
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "NoMissileIndicators",
+    "started_utc": "2026-11-30T16:52:36Z",
+    "folder": "20261130-115238-NoMissileIndicators",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1529,
+        "mean_ms": 13.258,
+        "p95_ms": 18.852,
+        "start_rt": 16.084,
+        "end_rt": 36.303
+      },
+      {
+        "label": "w2",
+        "frames": 1113,
+        "mean_ms": 18.299,
+        "p95_ms": 23.87,
+        "start_rt": 40.21,
+        "end_rt": 60.423
+      },
+      {
+        "label": "w3",
+        "frames": 1266,
+        "mean_ms": 15.98,
+        "p95_ms": 18.605,
+        "start_rt": 63.843,
+        "end_rt": 83.931
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1529,
+        "mean_ms": 13.227830673642904,
+        "p95_ms": 18.7207,
+        "low1_fps": 47.98234249796075,
+        "gpu_busy_ms": 6.223105755395683
+      },
+      {
+        "frames": 1113,
+        "mean_ms": 18.15876028751123,
+        "p95_ms": 23.6549,
+        "low1_fps": 37.08070987310981,
+        "gpu_busy_ms": 5.870633872416891
+      },
+      {
+        "frames": 1266,
+        "mean_ms": 15.8659551342812,
+        "p95_ms": 18.6941,
+        "low1_fps": 46.966658369223694,
+        "gpu_busy_ms": 5.213576856240127
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "NoWingmen",
+    "started_utc": "2026-11-30T16:54:38Z",
+    "folder": "20261130-115440-NoWingmen",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1437,
+        "mean_ms": 14.071,
+        "p95_ms": 20.128,
+        "start_rt": 16.383,
+        "end_rt": 36.524
+      },
+      {
+        "label": "w2",
+        "frames": 1135,
+        "mean_ms": 17.94,
+        "p95_ms": 22.836,
+        "start_rt": 40.604,
+        "end_rt": 60.798
+      },
+      {
+        "label": "w3",
+        "frames": 1187,
+        "mean_ms": 17.194,
+        "p95_ms": 21.657,
+        "start_rt": 64.23,
+        "end_rt": 84.505
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1437,
+        "mean_ms": 14.019018649965206,
+        "p95_ms": 19.9867,
+        "low1_fps": 43.06261303935923,
+        "gpu_busy_ms": 6.633710368823939
+      },
+      {
+        "frames": 1135,
+        "mean_ms": 17.791655154185023,
+        "p95_ms": 22.7265,
+        "low1_fps": 38.998365968465926,
+        "gpu_busy_ms": 5.70554281938326
+      },
+      {
+        "frames": 1187,
+        "mean_ms": 17.084086436394273,
+        "p95_ms": 21.4133,
+        "low1_fps": 40.939479167946025,
+        "gpu_busy_ms": 5.164449705139006
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T16:56:41Z",
+    "folder": "20261130-115643-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1501,
+        "mean_ms": 13.505,
+        "p95_ms": 19.495,
+        "start_rt": 16.409,
+        "end_rt": 36.61
+      },
+      {
+        "label": "w2",
+        "frames": 1177,
+        "mean_ms": 17.197,
+        "p95_ms": 21.612,
+        "start_rt": 40.275,
+        "end_rt": 60.373
+      },
+      {
+        "label": "w3",
+        "frames": 1475,
+        "mean_ms": 13.766,
+        "p95_ms": 16.85,
+        "start_rt": 63.673,
+        "end_rt": 83.822
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1501,
+        "mean_ms": 13.460644503664223,
+        "p95_ms": 19.5325,
+        "low1_fps": 44.277763264510924,
+        "gpu_busy_ms": 6.495842704863424
+      },
+      {
+        "frames": 1177,
+        "mean_ms": 17.073701189464742,
+        "p95_ms": 21.3632,
+        "low1_fps": 40.27856656637304,
+        "gpu_busy_ms": 5.986603908241292
+      },
+      {
+        "frames": 1475,
+        "mean_ms": 13.65937220338983,
+        "p95_ms": 16.864,
+        "low1_fps": 53.154168349882,
+        "gpu_busy_ms": 4.833162169491525
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "NuclearOptionDetents",
+    "started_utc": "2026-11-30T16:58:42Z",
+    "folder": "20261130-115845-NuclearOptionDetents",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1486,
+        "mean_ms": 13.609,
+        "p95_ms": 18.889,
+        "start_rt": 16.186,
+        "end_rt": 36.33
+      },
+      {
+        "label": "w2",
+        "frames": 1196,
+        "mean_ms": 16.97,
+        "p95_ms": 21.707,
+        "start_rt": 40.543,
+        "end_rt": 60.673
+      },
+      {
+        "label": "w3",
+        "frames": 1104,
+        "mean_ms": 18.376,
+        "p95_ms": 25.103,
+        "start_rt": 64.149,
+        "end_rt": 84.286
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1486,
+        "mean_ms": 13.558736877523554,
+        "p95_ms": 18.9294,
+        "low1_fps": 45.77748480187505,
+        "gpu_busy_ms": 6.457571668909825
+      },
+      {
+        "frames": 1196,
+        "mean_ms": 16.8293622909699,
+        "p95_ms": 21.4967,
+        "low1_fps": 39.89977177330546,
+        "gpu_busy_ms": 5.712545234113712
+      },
+      {
+        "frames": 1104,
+        "mean_ms": 18.24091277173913,
+        "p95_ms": 24.9865,
+        "low1_fps": 35.96048661730491,
+        "gpu_busy_ms": 5.457150996376812
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "PB22Trident",
+    "started_utc": "2026-11-30T17:00:45Z",
+    "folder": "20261130-120048-PB22Trident",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1493,
+        "mean_ms": 13.607,
+        "p95_ms": 18.69,
+        "start_rt": 17.025,
+        "end_rt": 37.243
+      },
+      {
+        "label": "w2",
+        "frames": 1277,
+        "mean_ms": 15.844,
+        "p95_ms": 19.179,
+        "start_rt": 40.503,
+        "end_rt": 60.591
+      },
+      {
+        "label": "w3",
+        "frames": 1166,
+        "mean_ms": 17.399,
+        "p95_ms": 21.877,
+        "start_rt": 64.206,
+        "end_rt": 84.351
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1493,
+        "mean_ms": 13.542524916275955,
+        "p95_ms": 18.7756,
+        "low1_fps": 46.903215215403016,
+        "gpu_busy_ms": 6.491438111185532
+      },
+      {
+        "frames": 1277,
+        "mean_ms": 15.727372905246671,
+        "p95_ms": 19.1537,
+        "low1_fps": 44.03385322636042,
+        "gpu_busy_ms": 5.548728582615505
+      },
+      {
+        "frames": 1166,
+        "mean_ms": 17.277335248713552,
+        "p95_ms": 22.0926,
+        "low1_fps": 39.88497174149752,
+        "gpu_busy_ms": 5.384212349914237
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "WSOYappinator",
+    "started_utc": "2026-11-30T17:02:48Z",
+    "folder": "20261130-120251-WSOYappinator",
+    "verdict": "FAIL",
+    "reason": "builtin no errors from WSOYappinator: 1 error line, first: [Error Unity Log] MissingMethodException: Method not found: void .Aircraft.add_OnRearm(System.Action`1<RearmEventArgs>)",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1398,
+        "mean_ms": 14.43,
+        "p95_ms": 18.964,
+        "start_rt": 16.811,
+        "end_rt": 36.916
+      },
+      {
+        "label": "w2",
+        "frames": 1324,
+        "mean_ms": 15.299,
+        "p95_ms": 18.62,
+        "start_rt": 39.975,
+        "end_rt": 60.086
+      },
+      {
+        "label": "w3",
+        "frames": 1193,
+        "mean_ms": 16.993,
+        "p95_ms": 20.622,
+        "start_rt": 63.612,
+        "end_rt": 83.732
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1398,
+        "mean_ms": 14.381837267525036,
+        "p95_ms": 18.9374,
+        "low1_fps": 44.81210285273847,
+        "gpu_busy_ms": 6.827941988555079
+      },
+      {
+        "frames": 1324,
+        "mean_ms": 15.189535498489425,
+        "p95_ms": 18.6234,
+        "low1_fps": 47.36597796534705,
+        "gpu_busy_ms": 5.575766993957704
+      },
+      {
+        "frames": 1193,
+        "mean_ms": 16.86289354568315,
+        "p95_ms": 20.5582,
+        "low1_fps": 41.65399690927343,
+        "gpu_busy_ms": 5.3417098072087175
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T17:04:50Z",
+    "folder": "20261130-120453-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1456,
+        "mean_ms": 13.896,
+        "p95_ms": 21.09,
+        "start_rt": 16.432,
+        "end_rt": 36.592
+      },
+      {
+        "label": "w2",
+        "frames": 1056,
+        "mean_ms": 19.235,
+        "p95_ms": 26.277,
+        "start_rt": 40.523,
+        "end_rt": 60.661
+      },
+      {
+        "label": "w3",
+        "frames": 1271,
+        "mean_ms": 15.961,
+        "p95_ms": 19.476,
+        "start_rt": 64.668,
+        "end_rt": 84.801
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1456,
+        "mean_ms": 13.848604052197802,
+        "p95_ms": 20.9196,
+        "low1_fps": 39.92159398940481,
+        "gpu_busy_ms": 6.115202815934066
+      },
+      {
+        "frames": 1056,
+        "mean_ms": 19.06664412878788,
+        "p95_ms": 26.0318,
+        "low1_fps": 32.512395350727466,
+        "gpu_busy_ms": 5.763136079545455
+      },
+      {
+        "frames": 1271,
+        "mean_ms": 15.838092132179387,
+        "p95_ms": 19.3942,
+        "low1_fps": 40.47321280410561,
+        "gpu_busy_ms": 5.1200442171518485
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "aryx.f16m",
+    "started_utc": "2026-11-30T17:06:53Z",
+    "folder": "20261130-120655-aryx.f16m",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1373,
+        "mean_ms": 14.806,
+        "p95_ms": 20.519,
+        "start_rt": 16.905,
+        "end_rt": 37.129
+      },
+      {
+        "label": "w2",
+        "frames": 1132,
+        "mean_ms": 17.889,
+        "p95_ms": 23.67,
+        "start_rt": 40.562,
+        "end_rt": 60.678
+      },
+      {
+        "label": "w3",
+        "frames": 1213,
+        "mean_ms": 16.806,
+        "p95_ms": 21.001,
+        "start_rt": 63.796,
+        "end_rt": 84.052
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1373,
+        "mean_ms": 14.732804661325565,
+        "p95_ms": 20.5705,
+        "low1_fps": 43.36268987437829,
+        "gpu_busy_ms": 6.575345884923525
+      },
+      {
+        "frames": 1132,
+        "mean_ms": 17.770597879858656,
+        "p95_ms": 23.7732,
+        "low1_fps": 36.67302332404283,
+        "gpu_busy_ms": 5.966088780918728
+      },
+      {
+        "frames": 1213,
+        "mean_ms": 16.698888458367684,
+        "p95_ms": 20.8354,
+        "low1_fps": 41.056970652477375,
+        "gpu_busy_ms": 5.393329348722176
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "aryx.f16m@flown",
+    "started_utc": "2026-11-30T17:08:55Z",
+    "folder": "20261130-120858-aryx.f16m@flown",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1355,
+        "mean_ms": 14.895,
+        "p95_ms": 24.555,
+        "start_rt": 17.231,
+        "end_rt": 37.361
+      },
+      {
+        "label": "w2",
+        "frames": 893,
+        "mean_ms": 22.754,
+        "p95_ms": 30.794,
+        "start_rt": 41.551,
+        "end_rt": 61.7
+      },
+      {
+        "label": "w3",
+        "frames": 1101,
+        "mean_ms": 18.446,
+        "p95_ms": 24.983,
+        "start_rt": 65.955,
+        "end_rt": 86.099
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1355,
+        "mean_ms": 14.861871586715868,
+        "p95_ms": 24.5911,
+        "low1_fps": 35.00248517644753,
+        "gpu_busy_ms": 6.581420885608856
+      },
+      {
+        "frames": 893,
+        "mean_ms": 22.56186954087346,
+        "p95_ms": 30.6997,
+        "low1_fps": 29.840680606243268,
+        "gpu_busy_ms": 6.865562374020157
+      },
+      {
+        "frames": 1101,
+        "mean_ms": 18.2942553133515,
+        "p95_ms": 24.9817,
+        "low1_fps": 34.90547597107034,
+        "gpu_busy_ms": 5.864697184377838
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "aryx.f99",
+    "started_utc": "2026-11-30T17:11:00Z",
+    "folder": "20261130-121102-aryx.f99",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1330,
+        "mean_ms": 15.23,
+        "p95_ms": 22.004,
+        "start_rt": 17.533,
+        "end_rt": 37.683
+      },
+      {
+        "label": "w2",
+        "frames": 1278,
+        "mean_ms": 15.909,
+        "p95_ms": 18.896,
+        "start_rt": 41.087,
+        "end_rt": 61.274
+      },
+      {
+        "label": "w3",
+        "frames": 1061,
+        "mean_ms": 19.058,
+        "p95_ms": 26.836,
+        "start_rt": 64.823,
+        "end_rt": 84.912
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1330,
+        "mean_ms": 15.15488082706767,
+        "p95_ms": 22.1793,
+        "low1_fps": 39.21983896334122,
+        "gpu_busy_ms": 6.473768947368421
+      },
+      {
+        "frames": 1278,
+        "mean_ms": 15.79612621283255,
+        "p95_ms": 18.973,
+        "low1_fps": 46.561437817199796,
+        "gpu_busy_ms": 5.5090848982785605
+      },
+      {
+        "frames": 1061,
+        "mean_ms": 18.933376531573987,
+        "p95_ms": 26.6144,
+        "low1_fps": 33.65892735730298,
+        "gpu_busy_ms": 5.693557587181904
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T17:13:04Z",
+    "folder": "20261130-121306-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1413,
+        "mean_ms": 14.291,
+        "p95_ms": 19.858,
+        "start_rt": 16.358,
+        "end_rt": 36.443
+      },
+      {
+        "label": "w2",
+        "frames": 1240,
+        "mean_ms": 16.405,
+        "p95_ms": 20.031,
+        "start_rt": 40.204,
+        "end_rt": 60.399
+      },
+      {
+        "label": "w3",
+        "frames": 1267,
+        "mean_ms": 16.046,
+        "p95_ms": 18.376,
+        "start_rt": 63.734,
+        "end_rt": 83.924
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1413,
+        "mean_ms": 14.215985704175512,
+        "p95_ms": 19.8915,
+        "low1_fps": 42.65301770100235,
+        "gpu_busy_ms": 6.47946093418259
+      },
+      {
+        "frames": 1240,
+        "mean_ms": 16.284120806451615,
+        "p95_ms": 20.1529,
+        "low1_fps": 41.78715295769469,
+        "gpu_busy_ms": 5.761198870967742
+      },
+      {
+        "frames": 1267,
+        "mean_ms": 15.934891475927387,
+        "p95_ms": 18.4545,
+        "low1_fps": 48.341873731025814,
+        "gpu_busy_ms": 5.046105367008682
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "aryx.f99@flown",
+    "started_utc": "2026-11-30T17:15:05Z",
+    "folder": "20261130-121507-aryx.f99@flown",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1308,
+        "mean_ms": 15.578,
+        "p95_ms": 23.033,
+        "start_rt": 17.655,
+        "end_rt": 37.929
+      },
+      {
+        "label": "w2",
+        "frames": 1140,
+        "mean_ms": 17.802,
+        "p95_ms": 23.54,
+        "start_rt": 42.103,
+        "end_rt": 62.232
+      },
+      {
+        "label": "w3",
+        "frames": 1192,
+        "mean_ms": 17.004,
+        "p95_ms": 23.1,
+        "start_rt": 65.706,
+        "end_rt": 85.83
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1308,
+        "mean_ms": 15.504325764525994,
+        "p95_ms": 22.9042,
+        "low1_fps": 39.51569563430595,
+        "gpu_busy_ms": 7.026277064220183
+      },
+      {
+        "frames": 1140,
+        "mean_ms": 17.65689157894737,
+        "p95_ms": 23.5938,
+        "low1_fps": 38.28308040978209,
+        "gpu_busy_ms": 6.72186
+      },
+      {
+        "frames": 1192,
+        "mean_ms": 16.886431543624163,
+        "p95_ms": 22.6307,
+        "low1_fps": 37.645641575846554,
+        "gpu_busy_ms": 5.862388506711409
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "aryx.fs41",
+    "started_utc": "2026-11-30T17:17:09Z",
+    "folder": "20261130-121711-aryx.fs41",
+    "verdict": "INCONCLUSIVE",
+    "reason": "setup: spawn refused: no player aircraft to place it from: wait for ready, or restart after an eject or a crash",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1513,
+        "mean_ms": 13.405,
+        "p95_ms": 19.176,
+        "start_rt": 16.529,
+        "end_rt": 36.756
+      },
+      {
+        "label": "w2",
+        "frames": 1129,
+        "mean_ms": 18.052,
+        "p95_ms": 23.261,
+        "start_rt": 40.424,
+        "end_rt": 60.651
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1513,
+        "mean_ms": 13.372965895571712,
+        "p95_ms": 19.141,
+        "low1_fps": 43.80719576997718,
+        "gpu_busy_ms": 6.019975346992729
+      },
+      {
+        "frames": 1129,
+        "mean_ms": 17.914042338352523,
+        "p95_ms": 23.19,
+        "low1_fps": 38.276193356018354,
+        "gpu_busy_ms": 6.048055447298494
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "aryx.mc260",
+    "started_utc": "2026-11-30T17:18:49Z",
+    "folder": "20261130-121851-aryx.mc260",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1542,
+        "mean_ms": 13.15,
+        "p95_ms": 17.893,
+        "start_rt": 16.48,
+        "end_rt": 36.697
+      },
+      {
+        "label": "w2",
+        "frames": 1070,
+        "mean_ms": 18.953,
+        "p95_ms": 26.095,
+        "start_rt": 40.696,
+        "end_rt": 60.822
+      },
+      {
+        "label": "w3",
+        "frames": 1126,
+        "mean_ms": 17.98,
+        "p95_ms": 22.843,
+        "start_rt": 64.758,
+        "end_rt": 84.853
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1542,
+        "mean_ms": 13.116186057068742,
+        "p95_ms": 17.8184,
+        "low1_fps": 48.89903815591948,
+        "gpu_busy_ms": 6.186353501945526
+      },
+      {
+        "frames": 1070,
+        "mean_ms": 18.808277289719626,
+        "p95_ms": 26.0412,
+        "low1_fps": 34.559862866464144,
+        "gpu_busy_ms": 5.916791869158878
+      },
+      {
+        "frames": 1126,
+        "mean_ms": 17.84707939609236,
+        "p95_ms": 23.0736,
+        "low1_fps": 38.68636576411375,
+        "gpu_busy_ms": 5.505761190053286
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T17:21:12Z",
+    "folder": "20261130-122114-baseline",
+    "verdict": "INCONCLUSIVE",
+    "reason": "setup: require not met: own.alive false (= true) at t=111.98",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1436,
+        "mean_ms": 14.081,
+        "p95_ms": 19.899,
+        "start_rt": 16.125,
+        "end_rt": 36.243
+      },
+      {
+        "label": "w2",
+        "frames": 1139,
+        "mean_ms": 17.875,
+        "p95_ms": 23.465,
+        "start_rt": 40.131,
+        "end_rt": 60.339
+      },
+      {
+        "label": "w3",
+        "frames": 1201,
+        "mean_ms": 16.919,
+        "p95_ms": 19.606,
+        "start_rt": 64.255,
+        "end_rt": 84.399
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1436,
+        "mean_ms": 14.010811629526462,
+        "p95_ms": 19.8458,
+        "low1_fps": 43.4690000825911,
+        "gpu_busy_ms": 6.16201713091922
+      },
+      {
+        "frames": 1139,
+        "mean_ms": 17.740124670763826,
+        "p95_ms": 23.358,
+        "low1_fps": 38.4801865519444,
+        "gpu_busy_ms": 5.558255926251097
+      },
+      {
+        "frames": 1201,
+        "mean_ms": 16.77015720233139,
+        "p95_ms": 19.5217,
+        "low1_fps": 41.86991018904264,
+        "gpu_busy_ms": 5.040398834304746
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "aryx.oa27",
+    "started_utc": "2026-11-30T17:23:14Z",
+    "folder": "20261130-122317-aryx.oa27",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1487,
+        "mean_ms": 13.53,
+        "p95_ms": 19.805,
+        "start_rt": 16.946,
+        "end_rt": 37.028
+      },
+      {
+        "label": "w2",
+        "frames": 1030,
+        "mean_ms": 19.715,
+        "p95_ms": 25.58,
+        "start_rt": 41.002,
+        "end_rt": 61.143
+      },
+      {
+        "label": "w3",
+        "frames": 1189,
+        "mean_ms": 17.14,
+        "p95_ms": 20.788,
+        "start_rt": 64.329,
+        "end_rt": 84.579
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1487,
+        "mean_ms": 13.509503362474781,
+        "p95_ms": 19.6013,
+        "low1_fps": 41.17446030576154,
+        "gpu_busy_ms": 6.162307868190989
+      },
+      {
+        "frames": 1030,
+        "mean_ms": 19.553531747572816,
+        "p95_ms": 25.7452,
+        "low1_fps": 35.62979220705185,
+        "gpu_busy_ms": 6.416407961165048
+      },
+      {
+        "frames": 1189,
+        "mean_ms": 17.030964760302776,
+        "p95_ms": 20.4691,
+        "low1_fps": 42.956249060332055,
+        "gpu_busy_ms": 5.547373843566022
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "aryx.oa27@flown",
+    "started_utc": "2026-11-30T18:21:36Z",
+    "folder": "20261130-132138-aryx.oa27@flown",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1289,
+        "mean_ms": 15.743,
+        "p95_ms": 22.955,
+        "start_rt": 17.983,
+        "end_rt": 38.145
+      },
+      {
+        "label": "w2",
+        "frames": 1004,
+        "mean_ms": 20.203,
+        "p95_ms": 28.193,
+        "start_rt": 41.868,
+        "end_rt": 62.002
+      },
+      {
+        "label": "w3",
+        "frames": 1077,
+        "mean_ms": 18.939,
+        "p95_ms": 25.25,
+        "start_rt": 66.005,
+        "end_rt": 86.221
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1289,
+        "mean_ms": 15.644790302560125,
+        "p95_ms": 23.0005,
+        "low1_fps": 37.629209297425035,
+        "gpu_busy_ms": 7.48532575640031
+      },
+      {
+        "frames": 1004,
+        "mean_ms": 20.054270418326695,
+        "p95_ms": 27.8916,
+        "low1_fps": 32.70881306259158,
+        "gpu_busy_ms": 7.634429183266932
+      },
+      {
+        "frames": 1077,
+        "mean_ms": 18.762548467966575,
+        "p95_ms": 24.9998,
+        "low1_fps": 36.417932189810266,
+        "gpu_busy_ms": 6.732340204271123
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T18:25:44Z",
+    "folder": "20261130-132546-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1548,
+        "mean_ms": 13.009,
+        "p95_ms": 19.997,
+        "start_rt": 16.162,
+        "end_rt": 36.269
+      },
+      {
+        "label": "w2",
+        "frames": 1141,
+        "mean_ms": 17.758,
+        "p95_ms": 23.294,
+        "start_rt": 40.101,
+        "end_rt": 60.2
+      },
+      {
+        "label": "w3",
+        "frames": 1304,
+        "mean_ms": 15.597,
+        "p95_ms": 17.973,
+        "start_rt": 63.921,
+        "end_rt": 84.108
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1548,
+        "mean_ms": 12.992939018087855,
+        "p95_ms": 19.9669,
+        "low1_fps": 42.238826774347515,
+        "gpu_busy_ms": 6.36066996124031
+      },
+      {
+        "frames": 1141,
+        "mean_ms": 17.612381682734444,
+        "p95_ms": 23.2989,
+        "low1_fps": 37.89558251194658,
+        "gpu_busy_ms": 5.8853260297984225
+      },
+      {
+        "frames": 1304,
+        "mean_ms": 15.48096832822086,
+        "p95_ms": 18.1571,
+        "low1_fps": 49.34080682087314,
+        "gpu_busy_ms": 5.349117791411043
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baanish.centurion",
+    "started_utc": "2026-11-30T18:29:51Z",
+    "folder": "20261130-132954-baanish.centurion",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1472,
+        "mean_ms": 13.753,
+        "p95_ms": 18.087,
+        "start_rt": 22.008,
+        "end_rt": 42.181
+      },
+      {
+        "label": "w2",
+        "frames": 1231,
+        "mean_ms": 16.48,
+        "p95_ms": 20.21,
+        "start_rt": 45.579,
+        "end_rt": 65.727
+      },
+      {
+        "label": "w3",
+        "frames": 1278,
+        "mean_ms": 15.842,
+        "p95_ms": 19.254,
+        "start_rt": 69.493,
+        "end_rt": 89.593
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1472,
+        "mean_ms": 13.70521222826087,
+        "p95_ms": 18.0355,
+        "low1_fps": 47.64604704570685,
+        "gpu_busy_ms": 6.505600339673913
+      },
+      {
+        "frames": 1231,
+        "mean_ms": 16.368825345247767,
+        "p95_ms": 20.0831,
+        "low1_fps": 41.39552597155299,
+        "gpu_busy_ms": 6.047559220146223
+      },
+      {
+        "frames": 1278,
+        "mean_ms": 15.724970109546167,
+        "p95_ms": 19.2032,
+        "low1_fps": 41.652435417898886,
+        "gpu_busy_ms": 5.377194209702661
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baanish.icarus",
+    "started_utc": "2026-11-30T18:32:00Z",
+    "folder": "20261130-133202-baanish.icarus",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1414,
+        "mean_ms": 14.319,
+        "p95_ms": 19.571,
+        "start_rt": 18.904,
+        "end_rt": 39.111
+      },
+      {
+        "label": "w2",
+        "frames": 1216,
+        "mean_ms": 16.762,
+        "p95_ms": 20.38,
+        "start_rt": 42.673,
+        "end_rt": 62.908
+      },
+      {
+        "label": "w3",
+        "frames": 1133,
+        "mean_ms": 18.003,
+        "p95_ms": 23.747,
+        "start_rt": 66.217,
+        "end_rt": 86.47
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1414,
+        "mean_ms": 14.294488189533238,
+        "p95_ms": 19.4895,
+        "low1_fps": 43.55628342944753,
+        "gpu_busy_ms": 6.675753818953324
+      },
+      {
+        "frames": 1216,
+        "mean_ms": 16.640000904605262,
+        "p95_ms": 19.8254,
+        "low1_fps": 41.15565067083711,
+        "gpu_busy_ms": 5.894961513157895
+      },
+      {
+        "frames": 1133,
+        "mean_ms": 17.87458314210062,
+        "p95_ms": 23.5795,
+        "low1_fps": 36.89955203943824,
+        "gpu_busy_ms": 5.8173842894969106
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T18:33:39Z",
+    "folder": "20261130-133341-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1573,
+        "mean_ms": 12.886,
+        "p95_ms": 19.797,
+        "start_rt": 16.114,
+        "end_rt": 36.34
+      },
+      {
+        "label": "w2",
+        "frames": 1202,
+        "mean_ms": 16.942,
+        "p95_ms": 22.188,
+        "start_rt": 40.054,
+        "end_rt": 60.266
+      },
+      {
+        "label": "w3",
+        "frames": 1084,
+        "mean_ms": 18.795,
+        "p95_ms": 24.499,
+        "start_rt": 63.981,
+        "end_rt": 84.199
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1573,
+        "mean_ms": 12.86125785123967,
+        "p95_ms": 19.7592,
+        "low1_fps": 43.97227987476695,
+        "gpu_busy_ms": 6.308924666242848
+      },
+      {
+        "frames": 1202,
+        "mean_ms": 16.813362396006656,
+        "p95_ms": 22.1897,
+        "low1_fps": 39.73630984784967,
+        "gpu_busy_ms": 5.908675873544093
+      },
+      {
+        "frames": 1084,
+        "mean_ms": 18.649947324723247,
+        "p95_ms": 24.5632,
+        "low1_fps": 36.66307368544549,
+        "gpu_busy_ms": 5.720330350553506
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baanish.icarus@flown",
+    "started_utc": "2026-11-30T18:35:41Z",
+    "folder": "20261130-133544-baanish.icarus@flown",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1344,
+        "mean_ms": 14.941,
+        "p95_ms": 27.374,
+        "start_rt": 19.116,
+        "end_rt": 39.158
+      },
+      {
+        "label": "w2",
+        "frames": 1033,
+        "mean_ms": 19.676,
+        "p95_ms": 26.468,
+        "start_rt": 43.374,
+        "end_rt": 63.529
+      },
+      {
+        "label": "w3",
+        "frames": 1146,
+        "mean_ms": 17.716,
+        "p95_ms": 24.229,
+        "start_rt": 67.717,
+        "end_rt": 87.83
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1344,
+        "mean_ms": 14.918610714285714,
+        "p95_ms": 27.0158,
+        "low1_fps": 29.780783651541007,
+        "gpu_busy_ms": 7.1935316220238095
+      },
+      {
+        "frames": 1033,
+        "mean_ms": 19.500221297192642,
+        "p95_ms": 26.5414,
+        "low1_fps": 33.31267947206066,
+        "gpu_busy_ms": 7.0973223620522745
+      },
+      {
+        "frames": 1146,
+        "mean_ms": 17.548161256544503,
+        "p95_ms": 24.2199,
+        "low1_fps": 35.23310220418287,
+        "gpu_busy_ms": 6.573097556719023
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "blueprinter.ternion",
+    "started_utc": "2026-11-30T18:37:48Z",
+    "folder": "20261130-133750-blueprinter.ternion",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1489,
+        "mean_ms": 13.578,
+        "p95_ms": 19.691,
+        "start_rt": 21.762,
+        "end_rt": 41.912
+      },
+      {
+        "label": "w2",
+        "frames": 1121,
+        "mean_ms": 18.218,
+        "p95_ms": 24.622,
+        "start_rt": 46.275,
+        "end_rt": 66.498
+      },
+      {
+        "label": "w3",
+        "frames": 1022,
+        "mean_ms": 19.898,
+        "p95_ms": 26.138,
+        "start_rt": 70.969,
+        "end_rt": 91.141
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1489,
+        "mean_ms": 13.533763331094695,
+        "p95_ms": 19.5762,
+        "low1_fps": 42.957171699815284,
+        "gpu_busy_ms": 6.392624781732707
+      },
+      {
+        "frames": 1121,
+        "mean_ms": 18.03877421944692,
+        "p95_ms": 24.6844,
+        "low1_fps": 36.20958105514719,
+        "gpu_busy_ms": 6.303289830508475
+      },
+      {
+        "frames": 1022,
+        "mean_ms": 19.739767416829746,
+        "p95_ms": 26.2344,
+        "low1_fps": 32.52064247781279,
+        "gpu_busy_ms": 5.483826712328767
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "no-autopilot-mod",
+    "started_utc": "2026-11-30T18:39:58Z",
+    "folder": "20261130-134000-no-autopilot-mod",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1461,
+        "mean_ms": 13.812,
+        "p95_ms": 20.868,
+        "start_rt": 16.312,
+        "end_rt": 36.432
+      },
+      {
+        "label": "w2",
+        "frames": 1060,
+        "mean_ms": 19.143,
+        "p95_ms": 24.957,
+        "start_rt": 40.351,
+        "end_rt": 60.494
+      },
+      {
+        "label": "w3",
+        "frames": 1101,
+        "mean_ms": 18.38,
+        "p95_ms": 24.177,
+        "start_rt": 64.156,
+        "end_rt": 84.238
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1461,
+        "mean_ms": 13.77464250513347,
+        "p95_ms": 20.609,
+        "low1_fps": 42.17434028788205,
+        "gpu_busy_ms": 6.440183778234086
+      },
+      {
+        "frames": 1060,
+        "mean_ms": 19.004977735849057,
+        "p95_ms": 24.9628,
+        "low1_fps": 36.493020709789256,
+        "gpu_busy_ms": 6.22171
+      },
+      {
+        "frames": 1101,
+        "mean_ms": 18.23818110808356,
+        "p95_ms": 24.1433,
+        "low1_fps": 36.4759823893957,
+        "gpu_busy_ms": 5.8934312443233425
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T18:42:03Z",
+    "folder": "20261130-134205-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1301,
+        "mean_ms": 15.552,
+        "p95_ms": 23.344,
+        "start_rt": 16.59,
+        "end_rt": 36.704
+      },
+      {
+        "label": "w2",
+        "frames": 1161,
+        "mean_ms": 17.436,
+        "p95_ms": 23.752,
+        "start_rt": 40.302,
+        "end_rt": 60.407
+      },
+      {
+        "label": "w3",
+        "frames": 1160,
+        "mean_ms": 17.575,
+        "p95_ms": 23.12,
+        "start_rt": 63.976,
+        "end_rt": 84.206
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1301,
+        "mean_ms": 15.462817909300538,
+        "p95_ms": 23.3658,
+        "low1_fps": 37.72246825654296,
+        "gpu_busy_ms": 7.247342505764796
+      },
+      {
+        "frames": 1161,
+        "mean_ms": 17.31453591731266,
+        "p95_ms": 23.646,
+        "low1_fps": 37.4762026113418,
+        "gpu_busy_ms": 6.109689664082687
+      },
+      {
+        "frames": 1160,
+        "mean_ms": 17.437939310344827,
+        "p95_ms": 22.9813,
+        "low1_fps": 38.564624669790405,
+        "gpu_busy_ms": 5.65489775862069
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "prez_voice",
+    "started_utc": "2026-11-30T18:44:05Z",
+    "folder": "20261130-134407-prez_voice",
+    "verdict": "FAIL",
+    "reason": "builtin no errors from WSOYappinator: 1 error line, first: [Error Unity Log] MissingMethodException: Method not found: void .Aircraft.add_OnRearm(System.Action`1<RearmEventArgs>)",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1513,
+        "mean_ms": 13.384,
+        "p95_ms": 18.777,
+        "start_rt": 16.383,
+        "end_rt": 36.592
+      },
+      {
+        "label": "w2",
+        "frames": 1054,
+        "mean_ms": 19.323,
+        "p95_ms": 24.944,
+        "start_rt": 40.944,
+        "end_rt": 61.14
+      },
+      {
+        "label": "w3",
+        "frames": 1047,
+        "mean_ms": 19.397,
+        "p95_ms": 26.244,
+        "start_rt": 64.96,
+        "end_rt": 85.097
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1513,
+        "mean_ms": 13.359815201586253,
+        "p95_ms": 18.8172,
+        "low1_fps": 46.73639737154501,
+        "gpu_busy_ms": 6.442961731658956
+      },
+      {
+        "frames": 1054,
+        "mean_ms": 19.159818595825428,
+        "p95_ms": 24.757,
+        "low1_fps": 36.654069884649644,
+        "gpu_busy_ms": 6.343034250474384
+      },
+      {
+        "frames": 1047,
+        "mean_ms": 19.233342215854822,
+        "p95_ms": 26.192,
+        "low1_fps": 33.173327317903315,
+        "gpu_busy_ms": 5.775774307545368
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T18:46:08Z",
+    "folder": "20261130-134610-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1472,
+        "mean_ms": 13.76,
+        "p95_ms": 20.201,
+        "start_rt": 16.394,
+        "end_rt": 36.544
+      },
+      {
+        "label": "w2",
+        "frames": 1169,
+        "mean_ms": 17.432,
+        "p95_ms": 23.607,
+        "start_rt": 40.288,
+        "end_rt": 60.516
+      },
+      {
+        "label": "w3",
+        "frames": 1138,
+        "mean_ms": 17.893,
+        "p95_ms": 23.064,
+        "start_rt": 64.405,
+        "end_rt": 84.61
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1472,
+        "mean_ms": 13.691375,
+        "p95_ms": 20.1032,
+        "low1_fps": 43.42803540253446,
+        "gpu_busy_ms": 6.609749932065218
+      },
+      {
+        "frames": 1169,
+        "mean_ms": 17.302389221556886,
+        "p95_ms": 23.4373,
+        "low1_fps": 38.733417255737386,
+        "gpu_busy_ms": 6.108002737382378
+      },
+      {
+        "frames": 1138,
+        "mean_ms": 17.75289912126538,
+        "p95_ms": 23.0035,
+        "low1_fps": 38.271359245594965,
+        "gpu_busy_ms": 5.696360544815466
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "ClientSideRenamer",
+    "started_utc": "2026-11-30T19:20:03Z",
+    "folder": "20261130-142005-ClientSideRenamer",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1473,
+        "mean_ms": 13.673,
+        "p95_ms": 20.204,
+        "start_rt": 16.24,
+        "end_rt": 36.338
+      },
+      {
+        "label": "w2",
+        "frames": 1049,
+        "mean_ms": 19.348,
+        "p95_ms": 25.19,
+        "start_rt": 40.143,
+        "end_rt": 60.28
+      },
+      {
+        "label": "w3",
+        "frames": 1277,
+        "mean_ms": 15.884,
+        "p95_ms": 21.769,
+        "start_rt": 64.23,
+        "end_rt": 84.335
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1473,
+        "mean_ms": 13.647070739986422,
+        "p95_ms": 20.2029,
+        "low1_fps": 40.908328526604734,
+        "gpu_busy_ms": 6.955810930074677
+      },
+      {
+        "frames": 1049,
+        "mean_ms": 19.195490943755956,
+        "p95_ms": 25.1806,
+        "low1_fps": 36.9134453533355,
+        "gpu_busy_ms": 6.812922688274547
+      },
+      {
+        "frames": 1277,
+        "mean_ms": 15.73990916209867,
+        "p95_ms": 21.3522,
+        "low1_fps": 34.86555840678344,
+        "gpu_busy_ms": 5.639446202036022
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "aryx.fs41",
+    "started_utc": "2026-11-30T19:22:05Z",
+    "folder": "20261130-142207-aryx.fs41",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1362,
+        "mean_ms": 14.84,
+        "p95_ms": 20.003,
+        "start_rt": 17.044,
+        "end_rt": 37.155
+      },
+      {
+        "label": "w2",
+        "frames": 1315,
+        "mean_ms": 15.436,
+        "p95_ms": 18.31,
+        "start_rt": 41.313,
+        "end_rt": 61.44
+      },
+      {
+        "label": "w3",
+        "frames": 1279,
+        "mean_ms": 15.933,
+        "p95_ms": 19.137,
+        "start_rt": 64.755,
+        "end_rt": 84.997
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1362,
+        "mean_ms": 14.768682158590309,
+        "p95_ms": 19.7876,
+        "low1_fps": 42.45617461375495,
+        "gpu_busy_ms": 6.373721512481644
+      },
+      {
+        "frames": 1315,
+        "mean_ms": 15.304181520912547,
+        "p95_ms": 18.308,
+        "low1_fps": 46.65201793303569,
+        "gpu_busy_ms": 5.426867072243346
+      },
+      {
+        "frames": 1279,
+        "mean_ms": 15.825495543393275,
+        "p95_ms": 19.1561,
+        "low1_fps": 43.75773965020063,
+        "gpu_busy_ms": 5.086973573103988
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T19:24:08Z",
+    "folder": "20261130-142411-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1465,
+        "mean_ms": 13.838,
+        "p95_ms": 23.607,
+        "start_rt": 16.049,
+        "end_rt": 36.274
+      },
+      {
+        "label": "w2",
+        "frames": 1248,
+        "mean_ms": 16.249,
+        "p95_ms": 22.64,
+        "start_rt": 40.025,
+        "end_rt": 60.143
+      },
+      {
+        "label": "w3",
+        "frames": 1310,
+        "mean_ms": 15.566,
+        "p95_ms": 18.817,
+        "start_rt": 62.905,
+        "end_rt": 83.172
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1465,
+        "mean_ms": 13.811332969283276,
+        "p95_ms": 23.1185,
+        "low1_fps": 35.87971683727472,
+        "gpu_busy_ms": 6.083655972696246
+      },
+      {
+        "frames": 1248,
+        "mean_ms": 16.116943349358973,
+        "p95_ms": 22.4981,
+        "low1_fps": 38.579502710210065,
+        "gpu_busy_ms": 5.639523958333333
+      },
+      {
+        "frames": 1310,
+        "mean_ms": 15.472605572519084,
+        "p95_ms": 18.7421,
+        "low1_fps": 46.41598938002163,
+        "gpu_busy_ms": 5.059694274809161
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "NO_Tactitools",
+    "started_utc": "2026-11-30T19:26:10Z",
+    "folder": "20261130-142612-NO_Tactitools",
+    "verdict": "FAIL",
+    "reason": "builtin no errors from NOTT: 1 error line, first: [Error Unity Log] ArgumentException: Undefined target method for patch method static void NO_Tactitools.Core.ControllerInputInterceptionPatch::Prefix(",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1443,
+        "mean_ms": 14.189,
+        "p95_ms": 21.405,
+        "start_rt": 16.938,
+        "end_rt": 37.327
+      },
+      {
+        "label": "w2",
+        "frames": 1596,
+        "mean_ms": 12.843,
+        "p95_ms": 15.503,
+        "start_rt": 44.737,
+        "end_rt": 65.112
+      },
+      {
+        "label": "w3",
+        "frames": 1459,
+        "mean_ms": 14.226,
+        "p95_ms": 16.856,
+        "start_rt": 71.631,
+        "end_rt": 92.354
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1443,
+        "mean_ms": 14.13391386001386,
+        "p95_ms": 21.0603,
+        "low1_fps": 41.13618132828729,
+        "gpu_busy_ms": 6.145857380457381
+      },
+      {
+        "frames": 1596,
+        "mean_ms": 12.765750751879699,
+        "p95_ms": 15.7024,
+        "low1_fps": 58.99879052479424,
+        "gpu_busy_ms": 5.163867105263158
+      },
+      {
+        "frames": 1459,
+        "mean_ms": 14.204786908841672,
+        "p95_ms": 16.9713,
+        "low1_fps": 53.68579849572393,
+        "gpu_busy_ms": 4.84909033584647
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T19:28:26Z",
+    "folder": "20261130-142828-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1548,
+        "mean_ms": 13.011,
+        "p95_ms": 18.292,
+        "start_rt": 16.254,
+        "end_rt": 36.351
+      },
+      {
+        "label": "w2",
+        "frames": 1196,
+        "mean_ms": 16.953,
+        "p95_ms": 19.992,
+        "start_rt": 39.95,
+        "end_rt": 60.085
+      },
+      {
+        "label": "w3",
+        "frames": 1093,
+        "mean_ms": 18.565,
+        "p95_ms": 24.487,
+        "start_rt": 64.016,
+        "end_rt": 84.152
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1548,
+        "mean_ms": 12.985588695090438,
+        "p95_ms": 18.3866,
+        "low1_fps": 44.61656523834169,
+        "gpu_busy_ms": 6.130874418604651
+      },
+      {
+        "frames": 1196,
+        "mean_ms": 16.83494272575251,
+        "p95_ms": 20.1551,
+        "low1_fps": 42.746916878620134,
+        "gpu_busy_ms": 5.618490886287625
+      },
+      {
+        "frames": 1093,
+        "mean_ms": 18.421957548032935,
+        "p95_ms": 24.2849,
+        "low1_fps": 36.540358826323676,
+        "gpu_busy_ms": 5.565935041171088
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "com.nikkorap.blueprinter",
+    "started_utc": "2026-11-30T19:31:30Z",
+    "folder": "20261130-143133-com.nikkorap.blueprinter",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1408,
+        "mean_ms": 14.431,
+        "p95_ms": 20.954,
+        "start_rt": 16.652,
+        "end_rt": 36.878
+      },
+      {
+        "label": "w2",
+        "frames": 1106,
+        "mean_ms": 18.329,
+        "p95_ms": 24.934,
+        "start_rt": 40.76,
+        "end_rt": 60.86
+      },
+      {
+        "label": "w3",
+        "frames": 1110,
+        "mean_ms": 18.251,
+        "p95_ms": 24.581,
+        "start_rt": 64.527,
+        "end_rt": 84.631
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1408,
+        "mean_ms": 14.36912862215909,
+        "p95_ms": 20.9434,
+        "low1_fps": 40.6599930064812,
+        "gpu_busy_ms": 6.155415482954545
+      },
+      {
+        "frames": 1106,
+        "mean_ms": 18.172757775768535,
+        "p95_ms": 24.8758,
+        "low1_fps": 36.08414823368094,
+        "gpu_busy_ms": 5.893395298372513
+      },
+      {
+        "frames": 1110,
+        "mean_ms": 18.111997477477477,
+        "p95_ms": 24.5658,
+        "low1_fps": 36.25079751754539,
+        "gpu_busy_ms": 5.34527027027027
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T19:33:33Z",
+    "folder": "20261130-143336-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1506,
+        "mean_ms": 13.459,
+        "p95_ms": 19.386,
+        "start_rt": 16.307,
+        "end_rt": 36.525
+      },
+      {
+        "label": "w2",
+        "frames": 1190,
+        "mean_ms": 17.043,
+        "p95_ms": 22.097,
+        "start_rt": 39.848,
+        "end_rt": 59.966
+      },
+      {
+        "label": "w3",
+        "frames": 1299,
+        "mean_ms": 15.627,
+        "p95_ms": 21.237,
+        "start_rt": 62.944,
+        "end_rt": 83.109
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1506,
+        "mean_ms": 13.429262217795484,
+        "p95_ms": 19.4459,
+        "low1_fps": 42.69672516118014,
+        "gpu_busy_ms": 6.329681274900398
+      },
+      {
+        "frames": 1190,
+        "mean_ms": 16.903601344537815,
+        "p95_ms": 21.9992,
+        "low1_fps": 39.28269793569422,
+        "gpu_busy_ms": 5.76950243697479
+      },
+      {
+        "frames": 1299,
+        "mean_ms": 15.525774210931486,
+        "p95_ms": 21.2748,
+        "low1_fps": 40.54525255637817,
+        "gpu_busy_ms": 5.246209083910701
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "com.nikkorap.blueprinter",
+    "started_utc": "2026-11-30T19:35:34Z",
+    "folder": "20261130-143537-com.nikkorap.blueprinter",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1289,
+        "mean_ms": 15.722,
+        "p95_ms": 23.022,
+        "start_rt": 16.33,
+        "end_rt": 36.511
+      },
+      {
+        "label": "w2",
+        "frames": 1168,
+        "mean_ms": 17.467,
+        "p95_ms": 22.568,
+        "start_rt": 40.394,
+        "end_rt": 60.634
+      },
+      {
+        "label": "w3",
+        "frames": 1228,
+        "mean_ms": 16.543,
+        "p95_ms": 20.272,
+        "start_rt": 64.027,
+        "end_rt": 84.204
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1289,
+        "mean_ms": 15.660737781225757,
+        "p95_ms": 23.0139,
+        "low1_fps": 38.73386734425112,
+        "gpu_busy_ms": 6.59881249030256
+      },
+      {
+        "frames": 1168,
+        "mean_ms": 17.32816772260274,
+        "p95_ms": 22.6841,
+        "low1_fps": 39.6691592121705,
+        "gpu_busy_ms": 5.832598544520548
+      },
+      {
+        "frames": 1228,
+        "mean_ms": 16.42886661237785,
+        "p95_ms": 19.8552,
+        "low1_fps": 41.05258836569645,
+        "gpu_busy_ms": 5.190112296416938
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "BepInEx.ConfigurationManager",
+    "started_utc": "2026-11-30T19:37:35Z",
+    "folder": "20261130-143737-BepInEx.ConfigurationManager",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1344,
+        "mean_ms": 14.99,
+        "p95_ms": 21.526,
+        "start_rt": 16.179,
+        "end_rt": 36.282
+      },
+      {
+        "label": "w2",
+        "frames": 1189,
+        "mean_ms": 17.128,
+        "p95_ms": 22.788,
+        "start_rt": 39.561,
+        "end_rt": 59.792
+      },
+      {
+        "label": "w3",
+        "frames": 1205,
+        "mean_ms": 16.853,
+        "p95_ms": 20.573,
+        "start_rt": 63.295,
+        "end_rt": 83.447
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1344,
+        "mean_ms": 14.96355074404762,
+        "p95_ms": 21.5201,
+        "low1_fps": 41.13855052431083,
+        "gpu_busy_ms": 6.603047395833333
+      },
+      {
+        "frames": 1189,
+        "mean_ms": 17.01398780487805,
+        "p95_ms": 22.7896,
+        "low1_fps": 38.58426610796649,
+        "gpu_busy_ms": 5.777979814970563
+      },
+      {
+        "frames": 1205,
+        "mean_ms": 16.72301867219917,
+        "p95_ms": 20.321,
+        "low1_fps": 42.89967482046487,
+        "gpu_busy_ms": 5.155020082987551
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T19:39:36Z",
+    "folder": "20261130-143939-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1356,
+        "mean_ms": 14.903,
+        "p95_ms": 24.036,
+        "start_rt": 16.321,
+        "end_rt": 36.47
+      },
+      {
+        "label": "w2",
+        "frames": 1003,
+        "mean_ms": 20.253,
+        "p95_ms": 26.069,
+        "start_rt": 40.736,
+        "end_rt": 60.864
+      },
+      {
+        "label": "w3",
+        "frames": 990,
+        "mean_ms": 20.605,
+        "p95_ms": 27.446,
+        "start_rt": 65.394,
+        "end_rt": 85.592
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1356,
+        "mean_ms": 14.862791592920354,
+        "p95_ms": 24.1577,
+        "low1_fps": 37.320395596193315,
+        "gpu_busy_ms": 6.435064823008849
+      },
+      {
+        "frames": 1003,
+        "mean_ms": 20.065660119641077,
+        "p95_ms": 26.4714,
+        "low1_fps": 35.41665928819598,
+        "gpu_busy_ms": 6.201110967098704
+      },
+      {
+        "frames": 990,
+        "mean_ms": 20.401498080808082,
+        "p95_ms": 27.5734,
+        "low1_fps": 32.86111905254821,
+        "gpu_busy_ms": 5.67639898989899
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "com.nikkorap.blueprinter",
+    "started_utc": "2026-11-30T19:41:40Z",
+    "folder": "20261130-144142-com.nikkorap.blueprinter",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1467,
+        "mean_ms": 13.798,
+        "p95_ms": 19.384,
+        "start_rt": 16.197,
+        "end_rt": 36.382
+      },
+      {
+        "label": "w2",
+        "frames": 1106,
+        "mean_ms": 18.355,
+        "p95_ms": 23.974,
+        "start_rt": 40.258,
+        "end_rt": 60.405
+      },
+      {
+        "label": "w3",
+        "frames": 1079,
+        "mean_ms": 18.766,
+        "p95_ms": 25.6,
+        "start_rt": 64.453,
+        "end_rt": 84.545
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1467,
+        "mean_ms": 13.763211792774369,
+        "p95_ms": 19.4302,
+        "low1_fps": 42.892866487374484,
+        "gpu_busy_ms": 6.4342923653715065
+      },
+      {
+        "frames": 1106,
+        "mean_ms": 18.2167308318264,
+        "p95_ms": 23.9574,
+        "low1_fps": 37.74539223124337,
+        "gpu_busy_ms": 5.805547377938518
+      },
+      {
+        "frames": 1079,
+        "mean_ms": 18.615255977757183,
+        "p95_ms": 25.3768,
+        "low1_fps": 35.11408566432338,
+        "gpu_busy_ms": 5.523660611677479
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "BepInEx.ConfigurationManager",
+    "started_utc": "2026-11-30T19:43:43Z",
+    "folder": "20261130-144345-BepInEx.ConfigurationManager",
+    "verdict": "INCONCLUSIVE",
+    "reason": "setup: spawn refused: no player aircraft to place it from: wait for ready, or restart after an eject or a crash",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1502,
+        "mean_ms": 13.54,
+        "p95_ms": 18.155,
+        "start_rt": 16.494,
+        "end_rt": 36.744
+      },
+      {
+        "label": "w2",
+        "frames": 1072,
+        "mean_ms": 18.935,
+        "p95_ms": 24.702,
+        "start_rt": 40.716,
+        "end_rt": 60.853
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1502,
+        "mean_ms": 13.485724500665778,
+        "p95_ms": 18.413,
+        "low1_fps": 48.2453177919083,
+        "gpu_busy_ms": 6.23803861517976
+      },
+      {
+        "frames": 1072,
+        "mean_ms": 18.784830970149255,
+        "p95_ms": 24.6715,
+        "low1_fps": 35.35705320175795,
+        "gpu_busy_ms": 5.8691641791044775
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-11-30T19:45:24Z",
+    "folder": "20261130-144526-baseline",
+    "verdict": "MEASURED",
+    "reason": "29 records: AI aircraft at start: truth.ai.count 33; Primeva MBT1 alive at w1: truth.factions.Primeva.alive.MBT1 25; Primeva Linebreaker_IFV alive at w1: truth.factions.Primeva.alive.Linebreaker_IFV 2",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1129,
+        "mean_ms": 17.889,
+        "p95_ms": 25.775,
+        "start_rt": 16.669,
+        "end_rt": 36.77
+      },
+      {
+        "label": "w2",
+        "frames": 1066,
+        "mean_ms": 19.123,
+        "p95_ms": 26.593,
+        "start_rt": 41.27,
+        "end_rt": 61.463
+      },
+      {
+        "label": "w3",
+        "frames": 1068,
+        "mean_ms": 19.123,
+        "p95_ms": 26.549,
+        "start_rt": 65.903,
+        "end_rt": 86.147
+      }
+    ],
+    "present_mon": [
+      {
+        "frames": 1129,
+        "mean_ms": 17.8097119574845,
+        "p95_ms": 25.4809,
+        "low1_fps": 34.759757933045755,
+        "gpu_busy_ms": 7.686797165633304
+      },
+      {
+        "frames": 1066,
+        "mean_ms": 18.93717842401501,
+        "p95_ms": 26.3041,
+        "low1_fps": 34.296610808919866,
+        "gpu_busy_ms": 6.426955628517824
+      },
+      {
+        "frames": 1068,
+        "mean_ms": 18.948772846441948,
+        "p95_ms": 26.6922,
+        "low1_fps": 33.7836696497647,
+        "gpu_busy_ms": 6.124837827715356
+      }
+    ],
+    "present_mon_count_rms": 0.0
+  }
+]

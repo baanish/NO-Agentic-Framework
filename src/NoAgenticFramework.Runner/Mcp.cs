@@ -20,6 +20,7 @@ internal static class Mcp
     static readonly string RunsDir = Path.Combine(Cwd, ".agentic", "runs");
     static readonly object Gate = new();
     static Job? pending;
+    static readonly List<Job> liveJobs = new();
 
     /// <summary>
     /// Set in a child's environment, so the child writes its console text as UTF-8 (<see cref="Program"/>): its own console,
@@ -28,14 +29,15 @@ internal static class Mcp
     internal const string ChildEnv = "NO_AGENTIC_MCP";
 
     /// <summary>The verbs that may outlast a tool call, and so answer through <c>result</c>.</summary>
-    static readonly string[] Outlasting = { "run", "smoke", "selftest", "launch", "stop" };
+    static readonly string[] Outlasting = { "run", "smoke", "selftest", "sweep", "launch", "stop" };
 
     /// <summary>A tool: its verb, what it tells an agent, its parameters, the required ones, and whether its exit code is a verdict rather than a refusal.</summary>
     sealed record Tool(string Name, string Description, string[] Args, string[] Required, bool Verdict = false);
 
     static readonly Dictionary<string, (string Type, string Description)> Params = new()
     {
-        ["path"] = ("string", $"The scenario file, <check>.scenario.jsonc, absolute or relative to {Cwd}."),
+        ["path"] = ("string", $"The scenario file, <check>.scenario.jsonc, or for sweep the sweep file, <name>.sweep.jsonc, absolute or relative to {Cwd}."),
+        ["presentmon"] = ("string", "PresentMon's executable, which records each run's frames from outside the game for the report's PresentMon columns (mean, p95, 1% low FPS, GPU busy)."),
         ["list"] = ("boolean", "Print every step kind, argument, condition, sample path and event a scenario may use, instead of linting a file."),
         ["entry"] = ("string", $"A mod's build folder (absolute or relative to {Cwd}), or installed:<id> for a plugin already in the game's BepInEx/plugins."),
         ["live"] = ("boolean", "Smoke installed:<id> in the live tier: the player's real install with the framework added for the run and restored after. Without it, a copy of the install."),
@@ -89,6 +91,10 @@ internal static class Mcp
             + $"returns the digest, the run folder under {RunsDir}. Takes about 90 s. {Still}", ["entry", "live", "game_dir", "show", "resolution", "monitor", "uncapped", "digest"], ["entry"], Verdict: true),
         new("selftest", "Runs the framework's six self-test scenarios on the real game (six launches, about six minutes) and prints each one's expected and "
             + $"actual exit code, exit 0 when all match: use it when verdicts look wrong or after a game update. {Still}", ["game_dir", "show", "resolution", "monitor", "uncapped", "digest"], [], Verdict: true),
+        new("sweep", "Measures what each mod in a <name>.sweep.jsonc costs in frame time: runs its scenario (the war template unless it names another) once a condition, "
+            + "with a baseline between every few, each mod with its dependencies in clean or mirror, and writes report.md under .agentic/sweeps/: each mod's average and 5% low FPS "
+            + $"change over its dependency set against the interpolated baseline, with the noise band. A sweep is one run per condition, two to five minutes each. {Still}",
+            ["path", "game_dir", "monitor", "presentmon"], ["path"]),
         new("digest", "Prints a finished run's digest from its folder: the verdict line, every step that did not pass with the values that decided it, the "
             + "steps never run. A launch session's folder has none; read its story.md.", ["folder"], ["folder"], Verdict: true),
         new("launch", "Boots a scenario's mission on the real game and leaves it running for call, ignoring the scenario's steps (a draft with none "
@@ -104,7 +110,7 @@ internal static class Mcp
             + "player; ui args={filter: <part of a name>} finds a mod's UI element names.", ["command", "args"], ["command"]),
         new("stop", "Ends the live launch session: quits the game, restores PlayerPrefs, the mission folder and in the live tier the install, and "
             + "writes the session's story.md (every call in time order, no verdict) in its run folder.", [], []),
-        new("result", $"Returns the output of the latest run, smoke, selftest, launch or stop once it ends, waiting up to {WaitS} s, even when its own "
+        new("result", $"Returns the output of the latest run, smoke, selftest, sweep, launch or stop once it ends, waiting up to {WaitS} s, even when its own "
             + "call already returned it; or says it is still running, so call it again.", [], []),
     };
 
@@ -229,18 +235,33 @@ internal static class Mcp
 
         // Pending from its start, so result answers for a job whose own call the client cut short (Esc, a shorter timeout), even
         // one that ends inside that call; a job still running stays pending, since a second one started meanwhile is refused by
-        // the session lock, and an ended one gives way, so it never answers for a newer one.
-        Job? job;
+        // the session lock, and an ended one gives way, so it never answers for a newer one. A sweep releases the lock between its
+        // runs, so while one runs another outlasting job is refused here instead, and a sweep waits for a running job.
+        Job? job = null;
+        string? refused = null;
         lock (Gate)
         {
-            job = tool.Name == "result" ? pending : Job.Start(tool, cli);
-            if (Outlasting.Contains(tool.Name) && pending is not { Process.HasExited: false })
+            liveJobs.RemoveAll(j => j.Process.HasExited);
+            if (tool.Name != "result" && Outlasting.Contains(tool.Name) && liveJobs.FirstOrDefault(j => j.Tool.Name == "sweep" || tool.Name == "sweep") is { } running)
             {
-                pending = job;
+                refused = $"{running.Tool.Name} is running (no-agentic pid {running.Process.Id}), so {tool.Name} did not start: call it again once {running.Tool.Name} ends";
+            }
+            else
+            {
+                job = tool.Name == "result" ? pending : Job.Start(tool, cli);
+                if (Outlasting.Contains(tool.Name))
+                {
+                    liveJobs.Add(job!);
+                    if (tool.Name == "sweep" || pending is not { Process.HasExited: false })
+                    {
+                        pending = job;
+                    }
+                }
             }
         }
 
-        var (text, exit) = job is null ? ($"nothing is pending: {string.Join(", ", Outlasting)} answer here when they outlast a tool call", (int?)null) : Answer(job);
+        var (text, exit) = refused is not null ? (refused, (int?)null)
+            : job is null ? ($"nothing is pending: {string.Join(", ", Outlasting)} answer here when they outlast a tool call", (int?)null) : Answer(job);
         var content = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text });
         var identity = RunnerDiagnostics.Identity();
         if (name == "status" || identity["installed_newer"]?.GetValue<bool>() == true)
@@ -251,7 +272,7 @@ internal static class Mcp
         }
 
         // A verdict (FAIL 1, INCONCLUSIVE 2) is the answer; any other exit from a verdict tool, such as a crash, is an error.
-        return new JsonObject { ["content"] = content, ["isError"] = exit is not (null or 0) && !(job!.Tool.Verdict && exit is 1 or 2) };
+        return new JsonObject { ["content"] = content, ["isError"] = refused is not null || exit is not (null or 0) && !(job!.Tool.Verdict && exit is 1 or 2) };
     }
 
     internal static List<string> Arguments(string name, JsonObject given)
@@ -296,14 +317,14 @@ internal static class Mcp
         bool ended = job.Process.WaitForExit(WaitS * 1000);
         lock (Gate)
         {
-            if (!ended)
+            if (!ended && Outlasting.Contains(job.Tool.Name) && (pending == job || pending is not { Process.HasExited: false, Tool.Name: "sweep" }))
             {
                 pending = job;
             }
         }
 
         return ended ? (string.Join("\n", job.Output.Result.Select(o => o.Replace("\r\n", "\n").TrimEnd()).Where(o => o.Length > 0)), job.Process.ExitCode)
-            : ($"{job.Tool.Name} is still running (no-agentic pid {job.Process.Id}, started {job.Process.StartTime:HH:mm:ss}). {Still}", null);
+            : ($"{job.Tool.Name} is still running (no-agentic pid {job.Process.Id}, started {job.Process.StartTime:HH:mm:ss}).{(Outlasting.Contains(job.Tool.Name) ? " " + Still : "")}", null);
     }
 
     /// <summary>
