@@ -11,7 +11,7 @@ internal static class ScenarioFileTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("every bundled scenario and example lints clean under its file's name, and every selftest case has its scenario", BundledScenariosLint),
-        ("the war template is stock, flies its header's aircraft, places 32 AI fighters and 150 ground units half a side, adds 12 aircraft a side before each later window, and gates each window on every unit spawned before it, the player near it and a launch", WarTemplateIsAStockCrowd),
+        ("the war template is stock, flies its header's aircraft, places 32 AI fighters and 150 ground units half a side, adds 12 aircraft a side before each later window, and gates each window on that crowd, the player near the ground lines and a launch", WarTemplateIsAStockCrowd),
         ("an unknown condition field is refused with the valid fields", UnknownConditionField),
         ("an unknown path is refused with the valid paths", UnknownPath),
         ("near takes a tol, and tol without near is refused", TolWithoutNear),
@@ -520,9 +520,12 @@ internal static class ScenarioFileTests
         {
             int mark = Mark(window);
             Expect(mark > 1 && steps[mark - 1].Kind == CommandNames.Perf && steps[mark - 1].Args.Count == 0, $"{window} marks its start right after the perf step that opens it");
-            Expect(steps[mark - 2].Kind == StepKinds.Require && steps[mark - 2].Condition is AllCondition crowd && crowd.Paths.Count() == 8
-                && crowd.Paths.All(p => p.StartsWith(TruthFields.FactionList + ".", StringComparison.Ordinal)),
-                $"{window} opens on a require that every type's alive count holds at once");
+            ExpectText(steps[mark - 2] is { Kind: StepKinds.Require, Condition: AllCondition crowd }
+                    ? string.Join(", ", crowd.Parts.Select(p => p is FieldCondition { Op: Comparator.Gt } f ? $"{f.Path} > {f.Value}" : "?").Order(StringComparer.Ordinal))
+                    : "no crowd require",
+                "truth.factions.Boscali.alive.6x6_1_AT > 14, truth.factions.Boscali.alive.Fighter1 > 9, truth.factions.Boscali.alive.Linebreaker_IFV > 14, "
+                + "truth.factions.Boscali.alive.MBT1 > 14, truth.factions.Primeva.alive.Linebreaker_IFV > 14, truth.factions.Primeva.alive.MBT1 > 14, "
+                + "truth.factions.Primeva.alive.Multirole1 > 9, truth.factions.Primeva.alive.SPAAG1 > 14");
             int perf = steps.FindIndex(mark, s => s.Kind == CommandNames.Perf && s.Args.Contains($"{CommandArgs.Label}={window}"));
             int hold = steps.FindIndex(mark, s => s.Kind == StepKinds.Wait && s.HoldS > 0);
             var spawned = steps.Take(mark).Where(s => s.Kind == CommandNames.Spawn).ToList();
@@ -542,7 +545,7 @@ internal static class ScenarioFileTests
                         : (Unit: "?", Bound: null)).ToList()).ToList();
                 string Kind(string unit) => spawned.SingleOrDefault(x => Arg(x, "name") == $"name={unit}") is { } spawn ? Arg(spawn, "kind") : "?";
                 ExpectText(string.Join(", ", gates.Select(parts => $"{string.Join(" | ", parts.Select(p => Kind(p.Unit)).Distinct())} x{parts.Count} < {string.Join(" | ", parts.Select(p => p.Bound).Distinct())}")),
-                    $"kind=vehicle x150 < 4000, kind=aircraft x{2 * side} < 5000");
+                    "kind=vehicle x150 < 4000");
                 foreach (var parts in gates)
                 {
                     var kind = Kind(parts[0].Unit);

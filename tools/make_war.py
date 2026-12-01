@@ -39,10 +39,13 @@ RANKS, RANK_M, FIRST_M, SIDE_M, ABREAST_M = 25, 1300, 1000, 1750, 100
 AIR = (("Blue", "Primeva", "Multirole1", 9000, 9000), ("Red", "Boscali", "Fighter1", 16000, 20000))
 FIRST_WAVE, WAVE, AIR_SPEED = 16, 12, 250
 
-# Every window proves the player is in the fight at its start and its end: a live ground unit within 4 km and a live AI
-# aircraft within 5 km, among the 32 nearest units truth.units lists. Over the lines the nearest ground unit read 3.2 to 3.4 km away (the player is about 2.5 km above it and 1.75 km
-# to its side) and the nearest aircraft 0.26 to 2.8 km.
-GROUND_NEAR_M, AIR_NEAR_M = 4000, 5000
+# Every window proves the player is over the fight at its start and its end: a live ground unit within 4 km, among the 32
+# nearest units truth.units lists. Over the lines the nearest ground unit read 3.1 to 3.4 km away (the player is about 2.5 km
+# above it and 1.75 km to its side). No aircraft distance is gated: truth.units and contacts each list only the 32 nearest
+# units, and over the lines ground vehicles can fill all 32 out to 4.1 to 4.8 km; in two traced runs no aircraft was among them
+# at w1's start. A window shows instead that each side's fighters are alive at its start and that an AI missile was launched
+# during it, which doesn't say who fired.
+GROUND_NEAR_M = 4000
 AI_AT_START = 2 * FIRST_WAVE + 1
 
 # A window opens only on a crowd: each ground type and each side's fighters (Primeva's counting the player's own) at or above
@@ -62,10 +65,10 @@ def fighters(count, suffix=""):
             for prefix, faction, type_, ahead, wave_ahead in AIR for i in range(count)]
 
 
-def near(names, within_m, what, when):
+def near(names, within_m, when):
     return {"require": {"any": [{"all": [{"path": f"truth.units.{name}.alive", "eq": True}, {"path": f"truth.units.{name}.range_m", "lt": within_m}]}
                                 for name in names]},
-            "label": f"{what} within {within_m / 1000:g} km of the player {when}"}
+            "label": f"a ground unit is within {within_m / 1000:g} km of the player at the {when}"}
 
 
 # Every count a window reads: truth.factions.<faction>.alive.<type>, with its floor.
@@ -93,21 +96,18 @@ steps = [
     {"wait": {"event": "ai_launch", "since": "fight"}, "timeout": 90, "label": "the fight has started launching missiles"},
 ]
 ground_names = [s["spawn"]["name"] for s in ground]
-air_names = [s["spawn"]["name"] for s in fighters(FIRST_WAVE)]
 for n, window in enumerate(WINDOWS, 1):
     if n > 1:
         steps += fighters(WAVE, f"{n}_")
-        air_names += [s["spawn"]["name"] for s in fighters(WAVE, f"{n}_")]
-    in_fight = [near(ground_names, GROUND_NEAR_M, "a ground unit is", f"at the {{}} of {window}"), near(air_names, AIR_NEAR_M, "an AI aircraft is", f"at the {{}} of {window}")]
     steps += records(window)
     steps += [
         {"require": {"all": [{"path": path, "gt": floor - 1} for path, _, floor in COUNTS]},
          "label": f"at {window} at least {GROUND_FLOOR} of each ground type and {AIR_FLOOR} fighters a side are alive"},
         {"perf": {}},
         {"mark": {"label": window}},
-        *({**step, "label": step["label"].format("start")} for step in in_fight),
+        near(ground_names, GROUND_NEAR_M, f"start of {window}"),
         {"wait": {"path": "own.alive", "eq": True}, "timeout": WINDOW_S + 5, "hold": WINDOW_S},
-        *({**step, "label": step["label"].format("end")} for step in in_fight),
+        near(ground_names, GROUND_NEAR_M, f"end of {window}"),
         {"require": {"event": "ai_launch", "since": window}, "label": f"missiles were launched during {window}"},
         {"perf": {"label": window}},
         {"record": {"event": "frames", "field": "mean_ms", "since": window}, "label": f"{window} mean frame time (ms)"},
@@ -120,8 +120,8 @@ lines = [
     "// tools/make_war.py, which says where each unit starts and why: change it there and rerun it, never this file by hand.",
     "// 32 AI fighters (16 Primeva KR-67s and 16 Boscali Fighter1s, 12 more a side before w2 and before w3) and 150 ground units",
     "// in two lines either side of the player's track. Each 20 s frame-time window (w1, w2, w3) opens only once the crowd is",
-    "// there, requires a ground unit and an AI aircraft near the player at its start and end, and counts only if missiles were",
-    "// launched during it; the alive counts just before each window are records.",
+    "// there, requires a ground unit near the player at its start and end, and counts only if missiles were launched during",
+    "// it; the alive counts just before each window are records.",
     "{",
     *(f"  {json.dumps(k)}: {json.dumps(v)}," for k, v in header.items()),
     '  "steps": [',
