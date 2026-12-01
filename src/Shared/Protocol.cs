@@ -438,7 +438,7 @@ public static class ReplyFields
     public const string Aircraft = "aircraft";
     public const string AircraftKeys = "aircraft_keys";
 
-    /// <summary>The ready reply's keys the mission start is still held for (<see cref="Protocol.AwaitKeysFileName"/>); absent when none.</summary>
+    /// <summary>The ready reply's keys the mission start or a join is still held for (<see cref="Protocol.AwaitKeysFileName"/>); absent when none.</summary>
     public const string Awaiting = "awaiting";
     public const string Plugins = "plugins";
     public const string Discovered = "discovered";

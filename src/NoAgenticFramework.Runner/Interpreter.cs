@@ -285,11 +285,11 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             string? why = interrupted ?? (Now <= until ? null
                 : noAircraft ? $"setup: the mission ran without a player aircraft for {ReadyTimeoutS} s; give exactly one aircraft \"playerControlled\": true"
                 : $"harness: not ready {ReadyTimeoutS} s after launch ({last})");
-            // A start the plugin still held when time ran out names the keys it waited for, which the gate's own content check
+            // A start or join the plugin still held when time ran out names the keys it waited for, which the gate's own content check
             // would have reported had the hold not used up the time.
             if (why is not null && awaiting.Count > 0 && (interrupted is null || interrupted == TimedOut))
             {
-                why += $"; the mission start was still held for {string.Join(", ", awaiting)}, which the game never listed (see LogOutput.log)";
+                why += $"; the game was still waiting for {string.Join(", ", awaiting)}, which it never listed (see LogOutput.log)";
             }
 
             if (why is not null)
