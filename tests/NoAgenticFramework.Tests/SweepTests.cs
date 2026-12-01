@@ -263,12 +263,30 @@ internal static class SweepTests
         ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), Fixture(Path.Combine("sweep", "presentmon-no-frametime.csv"))).PresentMonFailure!,
             "the capture lacks Application, CPUStartTime or FrameTime");
         ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), Fixture(Path.Combine("sweep", "presentmon-other-game.csv"))).PresentMonFailure!,
-            "the capture holds no usable NuclearOption.exe frames");
+            "the capture holds no usable NuclearOption.exe frames (by application: OtherGame.exe=2)");
         ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), Fixture(Path.Combine("sweep", "presentmon-elsewhen.csv"))).PresentMonFailure!,
             "its frame counts gave no single offset onto the perf windows (closest count RMS 1268.1)");
         var short98 = Enumerable.Range(0, 98).Select(i => (2.2 + i * 0.005, 5.0, (double?)null)).ToList();
         var rms = PresentMon.Align(short98, [new SweepWindow("w1", 100, 5, 5, 0, 1)]).CountRms;
         Expect(rms == 2, $"a capture 2 frames short of its one window keeps the closest count mismatch, 2, got {rms}");
         Expect(PresentMon.Read(Fixture(Path.Combine("sweep", "presentmon-no-frametime.csv"))).Count == 0, "a capture missing a column it needs gives no frames");
+        string unknown = Fixture(Path.Combine("sweep", "presentmon-unknown.csv"));
+        Expect(PresentMon.Read(unknown).Count == 0 && PresentMon.Read(unknown, 4242).Count == 3, "a game PresentMon names <unknown> is read by its PID, and only then");
+        ExpectText(PresentMon.Applications(unknown), "<unknown>=3, wallpaper64.exe=2");
+        string foreign = Fixture(Path.Combine("sweep", "presentmon-foreign.csv"));
+        Expect(PresentMon.Read(foreign, 4242).Select(f => f.T).SequenceEqual([1.0, 1.0166]), "with the game PID, only that PID's game or <unknown> rows count, never another game's PID or another program at the game's PID");
+        Expect(PresentMon.Read(foreign).Select(f => f.T).SequenceEqual([1.005, 1.0166]), "without the game PID, the rows named for the game count");
+        foreach (var record in new[] { "bad-record", "short-record" })
+        {
+            ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, Fixture(Path.Combine("sweep", record)), new Verdict(Outcome.Measured, ""), unknown).PresentMonFailure!,
+                "the capture holds no usable NuclearOption.exe frames (by application: <unknown>=3, wallpaper64.exe=2)");
+        }
+
+        string shortRow = Fixture(Path.Combine("sweep", "presentmon-short-row.csv"));
+        Expect(PresentMon.Read(shortRow, 4242).Count == 1 && PresentMon.Read(shortRow).Count == 0, "a short row is skipped, with the game PID or without");
+        ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), unknown).PresentMonFailure!,
+            "the capture holds no usable NuclearOption.exe frames (by application: <unknown>=3, wallpaper64.exe=2)");
+        ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, Fixture(Path.Combine("sweep", "unknown-game")), new Verdict(Outcome.Measured, ""), unknown).PresentMonFailure!,
+            "the run has no perf window to line the capture up with");
     }
 }

@@ -1,0 +1,5 @@
+Application,ProcessID,CPUStartTime,FrameTime,GPUBusy
+<unknown>,4242,1000.0,16.6,5.0
+NuclearOption.exe,7777,1005.0,16.6,5.0
+OtherGame.exe,4242,1010.0,33.3,1.0
+NuclearOption.exe,4242,1016.6,16.6,5.0

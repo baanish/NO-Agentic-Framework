@@ -288,13 +288,24 @@ public static class Sweep
         }
 
         List<(double T, double FrameMs, double? GpuBusyMs)> frames = [];
-        string? header = null, failure = null;
+        string? header = null, failure = null, applications = null;
         try
         {
             if (File.Exists(presentMonCsv))
             {
+                int? pid = null;
+                try
+                {
+                    string record = Path.Combine(folder, Runs.Record);
+                    pid = File.Exists(record) && (JsonNode.Parse(File.ReadAllText(record)) as JsonObject)?["pid"] is JsonValue v && v.TryGetValue<int>(out var p) ? p : null;
+                }
+                catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+                {
+                }
+
                 header = File.ReadLines(presentMonCsv).FirstOrDefault();
-                frames = PresentMon.Read(presentMonCsv);
+                frames = PresentMon.Read(presentMonCsv, pid);
+                applications = frames.Count == 0 ? PresentMon.Applications(presentMonCsv) : null;
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -307,7 +318,7 @@ public static class Sweep
             : frames.Count == 0 ? header?.Split(',') switch
             {
                 null => "the capture is empty",
-                var columns when new[] { "Application", "CPUStartTime", "FrameTime" }.All(columns.Contains) => $"the capture holds no usable {PresentMon.Process} frames",
+                var columns when new[] { "Application", "CPUStartTime", "FrameTime" }.All(columns.Contains) => $"the capture holds no usable {PresentMon.Process} frames (by application: {applications})",
                 _ => "the capture lacks Application, CPUStartTime or FrameTime",
             }
             : pm.Count > 0 ? null
@@ -380,11 +391,18 @@ public static class PresentMon
     /// <summary>What a run's PresentMon note says of the recorder's exit; a clean exit after a capture that lines up is no failure.</summary>
     public static string ExitNote(int code) => $"PresentMon exit code {code}";
 
-    public static List<(double T, double FrameMs, double? GpuBusyMs)> Read(string csv)
+    /// <summary>
+    /// The game's frames in a capture of every process. With the run's game PID and a ProcessID column, the rows of that PID named
+    /// <see cref="Process"/> or <c>&lt;unknown&gt;</c>, since an unelevated PresentMon can name the game so; without them, the
+    /// rows named <see cref="Process"/>.
+    /// </summary>
+    public static List<(double T, double FrameMs, double? GpuBusyMs)> Read(string csv, int? pid = null)
     {
         var lines = File.ReadLines(csv).ToList();
         var header = lines.FirstOrDefault()?.Split(',') ?? [];
         int app = Array.IndexOf(header, "Application"), start = Array.IndexOf(header, "CPUStartTime"), frame = Array.IndexOf(header, "FrameTime"), gpu = Array.IndexOf(header, "GPUBusy");
+        int id = Array.IndexOf(header, "ProcessID");
+        string? game = pid?.ToString(CultureInfo.InvariantCulture);
         var frames = new List<(double, double, double?)>();
         if (app < 0 || start < 0 || frame < 0)
         {
@@ -393,13 +411,24 @@ public static class PresentMon
 
         foreach (var cells in lines.Skip(1).Select(l => l.Split(',')))
         {
-            if (cells.Length < header.Length || cells[app] != Process
+            if (cells.Length < header.Length) continue;
+            bool ours = game is not null && id >= 0 ? cells[id] == game && cells[app] is Process or "<unknown>" : cells[app] == Process;
+            if (!ours
                 || !double.TryParse(cells[start], NumberStyles.Float, CultureInfo.InvariantCulture, out double t)
                 || !double.TryParse(cells[frame], NumberStyles.Float, CultureInfo.InvariantCulture, out double ms)) continue;
             frames.Add((t / 1000, ms, gpu >= 0 && double.TryParse(cells[gpu], NumberStyles.Float, CultureInfo.InvariantCulture, out double busy) ? busy : null));
         }
 
         return frames;
+    }
+
+    /// <summary>The capture's rows by application, the five most first, for a capture that held none of the game's frames.</summary>
+    public static string Applications(string csv)
+    {
+        var lines = File.ReadLines(csv).Select(l => l.Split(',')).ToList();
+        int app = lines.Count > 0 ? Array.IndexOf(lines[0], "Application") : -1;
+        var counts = lines.Skip(1).Where(c => app >= 0 && c.Length > app).GroupBy(c => c[app]).OrderByDescending(g => g.Count()).Take(5).Select(g => $"{g.Key}={g.Count()}").ToList();
+        return counts.Count > 0 ? string.Join(", ", counts) : "no rows";
     }
 
     public static (List<PresentMonWindow> Windows, double? CountRms) Align(IReadOnlyList<(double T, double FrameMs, double? GpuBusyMs)> frames, IReadOnlyList<SweepWindow> windows)

@@ -465,13 +465,13 @@ internal static class Program
             }
             else if (csv is not null)
             {
-                // Started with no console (CreateNoWindow), PresentMon wrote no capture in a sweep on the game PC; the scripts that
-                // recorded started it through the shell with its own hidden console, as here.
+                // Every process is recorded and the game's frames are picked out afterwards by name or by the run's game PID: an
+                // unelevated PresentMon can list the game as <unknown>, and then --process_name never matches it, nor does
+                // --terminate_on_proc_exit see it exit, so the sweep stops the session itself after the run.
                 Directory.CreateDirectory(Path.GetDirectoryName(csv)!);
                 try
                 {
-                    recorder = Process.Start(new ProcessStartInfo(presentMon!, ["--process_name", PresentMon.Process, "--output_file", csv, "--terminate_on_proc_exit",
-                        "--no_console_stats", "--v2_metrics", "--stop_existing_session", "--session_name", session])
+                    recorder = Process.Start(new ProcessStartInfo(presentMon!, ["--output_file", csv, "--no_console_stats", "--v2_metrics", "--stop_existing_session", "--session_name", session])
                         { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden, WorkingDirectory = Path.GetDirectoryName(csv)! });
                     recorderNote = recorder is null ? "PresentMon did not start" : null;
                 }
@@ -491,38 +491,37 @@ internal static class Program
             }
             finally
             {
-                bool exited = recorder?.WaitForExit(30_000) ?? true;
                 if (recorder is not null)
                 {
-                    recorderNote = exited ? PresentMon.ExitNote(recorder.ExitCode) : "PresentMon still ran 30 s after the run";
-                }
-
-                if (recorder is not null && (!exited || recorder.ExitCode != 0))
-                {
-                    try
-                    {
-                        if (!exited)
-                        {
-                            recorder.Kill();
-                            recorderNote += " and was stopped";
-                        }
-                    }
-                    catch (Exception e) when (e is Win32Exception or InvalidOperationException)
-                    {
-                        recorderNote += $"; stopping PresentMon failed: {e.Message}";
-                    }
-
+                    string stopped = "";
                     try
                     {
                         using var stop = Process.Start(new ProcessStartInfo(presentMon!, ["--terminate_existing_session", "--session_name", session]) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden });
-                        recorderNote += stop is null ? "; its session stop did not start"
+                        stopped = stop is null ? "; its session stop did not start"
                             : !stop.WaitForExit(10_000) ? "; its session stop still ran after 10 s"
                             : stop.ExitCode != 0 ? $"; its session stop exited with code {stop.ExitCode}" : "";
                     }
                     catch (Win32Exception e)
                     {
-                        recorderNote += $"; stopping its session failed: {e.Message}";
+                        stopped = $"; stopping its session failed: {e.Message}";
                     }
+
+                    bool exited = recorder.WaitForExit(10_000);
+                    recorderNote = exited ? PresentMon.ExitNote(recorder.ExitCode) : "PresentMon still ran 10 s after its session stop";
+                    try
+                    {
+                        if (!exited)
+                        {
+                            recorder.Kill();
+                            recorderNote += " and was killed";
+                        }
+                    }
+                    catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+                    {
+                        recorderNote += $"; killing it failed: {e.Message}";
+                    }
+
+                    recorderNote += stopped;
                 }
             }
 
