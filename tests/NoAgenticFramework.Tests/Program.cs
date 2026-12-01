@@ -31,6 +31,7 @@ internal static class Program
         tests.AddRange(ActRulesTests.All);
         tests.AddRange(CameraRulesTests.All);
         tests.AddRange(VideoRulesTests.All);
+        tests.AddRange(VideoFramesTests.All);
         tests.AddRange(DigestTests.All);
         tests.AddRange(GroupTests.All);
         tests.AddRange(JoinTests.All);
