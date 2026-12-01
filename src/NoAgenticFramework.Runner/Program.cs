@@ -76,10 +76,10 @@ internal static class Program
         --steam-mp on run or launch hosts the scenario's mission as a Steam game (another PC joins with -autoConnect <host
         SteamID64> from a different Steam account) and allows Steam or UDP multiplayer; it refuses peers. The game has no
         password: any account that knows the host's SteamID64 can join while it runs.
-        --join on run is the other half: the game boots to its menu, waits there until the aircraft catalog settles, joins
-        the target as the game's -autoConnect would (a SteamID64 over Steam, <address>:<port> over UDP), and runs the steps
-        as that client at 1x, net.* in its sample; it quits if the host drops or refuses it, and refuses time, restart and spawn
-        steps. @<file> (a relative path is taken from the current directory) deletes the file and <file>.menu, writes a fresh
+        --join on run is the other half: the game boots to its menu, waits there until the game lists the units it needs (up to
+        60 s) and the aircraft catalog settles, joins the target as the game's -autoConnect would (a SteamID64 over Steam,
+        <address>:<port> over UDP), and runs the steps as that client at 1x, net.* in its sample; it quits if the host drops
+        or refuses it, and refuses time, restart and spawn steps. @<file> (a relative path is taken from the current directory) deletes the file and <file>.menu, writes a fresh
         <file>.menu when the menu is ready, then joins once the file holds the same target on two reads a second apart:
         write it whole after the marker appears, with a password after a space only there, never on the command line. The ready
         gate waits the scenario's whole timeout. It refuses peers and --steam-mp. Use lint --join to check the client scenario.
@@ -725,9 +725,9 @@ internal static class Program
             bool inputOn = options.Launch && !options.Stage && (options.Input || computerUse);
             Rect? hostArea = options.Monitor?.Work;
             var windowed = peers.Where(p => !p.Spec.Headless).ToList();
-            // A mod registers its units after the main menu loads, so the host's start waits for every unit type the mission it
-            // installed places (only the host loads it), the player's aircraft, and every key the ready gate will look for. A
-            // joined run installs no mission, so it reads the mission file as it stands.
+            // A mod registers its units after the main menu loads, so the host's start, or a joined client's join, waits for every
+            // unit type the mission places (only the host loads it), the player's aircraft, and every key the ready gate will look
+            // for. A joined run installs no mission, so it reads the mission file its scenario names as it stands.
             string? missionJson = installedMission ?? (File.Exists(scenario.MissionFile) ? File.ReadAllText(scenario.MissionFile) : null);
             var missionTypes = missionJson is null ? new List<string>() : MissionLint.UnitTypes(missionJson);
             foreach (var peer in peers.Where(p => !p.Bare))

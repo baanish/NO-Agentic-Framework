@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using HarmonyLib;
 using Mirage;
 using Newtonsoft.Json;
@@ -12,8 +14,9 @@ namespace NoAgenticFramework;
 
 /// <summary>
 /// A two-PC half under --steam-mp (a Steam host) or run --join (a client of a host on another PC): the sample's net group, and
-/// for a client the join itself. The client holds at the menu until the aircraft catalog has settled (a content addon such as
-/// Blueprinter registers its aircraft after the menu loads), then, for an <c>@file</c> target, writes <c>&lt;file&gt;.menu</c>
+/// for a client the join itself. The client holds at the menu until the Encyclopedia lists every awaited key
+/// (<see cref="ContentWait"/>) and the aircraft catalog has settled (a content addon such as Blueprinter registers its
+/// aircraft after the menu loads), then, for an <c>@file</c> target, writes <c>&lt;file&gt;.menu</c>
 /// and waits for the file to hold a settled target (<see cref="JoinRules.Settled"/>); then it starts the game's own client as
 /// <c>-autoConnect</c> does (CommandLineArgParser.cs:244-285) on the main thread. Any disconnect the framework did not ask
 /// for ends the run through the plugin's own quit, instead of leaving a game at the menu.
@@ -29,7 +32,7 @@ sealed class RemoteJoin
     readonly Func<bool> quitting;
     int catalogCount = -1;
     float settledAt, nextPollAt;
-    bool menuTold, started;
+    bool menuTold, started, keysHeld, keysListed;
     byte[]? lastRead;
     string? lastDiagnostic;
 
@@ -86,7 +89,13 @@ sealed class RemoteJoin
             settledAt = Time.realtimeSinceStartup + CatalogSettleS;
         }
 
-        if (Time.realtimeSinceStartup < settledAt || Time.realtimeSinceStartup < nextPollAt)
+        if (!keysHeld)
+        {
+            keysHeld = true;
+            HoldForKeys().Forget();
+        }
+
+        if (!keysListed || Time.realtimeSinceStartup < settledAt || Time.realtimeSinceStartup < nextPollAt)
         {
             return;
         }
@@ -141,6 +150,12 @@ sealed class RemoteJoin
             // Steam, for one, can refuse a well-formed id at once. The type and message only: never the address file's body.
             requestQuit($"the client could not start ({e.GetType().Name}: {e.Message})");
         }
+    }
+
+    async UniTaskVoid HoldForKeys()
+    {
+        await ContentWait.Hold("join", CancellationToken.None);
+        keysListed = true;
     }
 
     /// <summary>
