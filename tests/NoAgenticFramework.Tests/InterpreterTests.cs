@@ -29,7 +29,20 @@ internal static class InterpreterTests
         ("staging completes only after every step passes and stops at a failed check or require", StagingCompletion),
         ("staging refuses an unknown catalog key and a different player aircraft before steps", StagedAircraftGate),
         ("a video failure during a wait counts the video once and leaves later steps unrun", VideoFailureStopsSteps),
+        ("a recording that holds the game's frame past the stall limit is no stall: the wait after it passes once sim time moves again", RecordingHoldsFrame),
     };
+
+    static void RecordingHoldsFrame()
+    {
+        const string steps = """
+            { "video": { "name": "clip", "seconds": 1, "fps": 30, "resolution": "1280x720" } },
+            { "wait": { "path": "own.alive", "eq": true }, "timeout": 30 },
+            { "check": { "path": "own.alive", "eq": true } }
+            """;
+        var (_, results, _) = RunSteps(steps, 1, recordingHoldS: 8);
+        var wait = results.Single(r => r.Kind == StepKinds.Wait);
+        Expect(wait.Outcome == Outcome.Pass, $"the wait through an 8 s hold: {wait.Outcome}, {wait.Detail}");
+    }
 
     static void VideoFailureStopsSteps()
     {
@@ -300,7 +313,8 @@ internal static class InterpreterTests
             stage: true, finished: i => Expect(i.Completed, "successful staging completes after all steps"));
     }
 
-    static (List<string> Sent, List<StepResult> Results, IReadOnlyList<TraceRecord> Trace) RunSteps(string steps, double speed, int vsync = 0, int cap = 1000, bool stage = false, Action<Interpreter>? finished = null)
+    static (List<string> Sent, List<StepResult> Results, IReadOnlyList<TraceRecord> Trace) RunSteps(string steps, double speed, int vsync = 0, int cap = 1000, bool stage = false, Action<Interpreter>? finished = null,
+        double recordingHoldS = 0)
     {
         var clock = new TestClock();
         using var process = Process.GetCurrentProcess();
@@ -312,6 +326,7 @@ internal static class InterpreterTests
         var results = new List<StepResult>();
         double sampleT = 0;
         bool videoRecording = false;
+        double videoAtS = 0;
         const string videoFile = "videos/clip.rgb";
 
         JsonElement? Handle(string command, IReadOnlyList<string> args)
@@ -348,6 +363,7 @@ internal static class InterpreterTests
                 reply[ReplyFields.File] = videoFile;
                 reply[EventFields.Frames] = 30;
                 videoRecording = true;
+                videoAtS = clock.Seconds;
             }
             else
             {
@@ -361,6 +377,11 @@ internal static class InterpreterTests
 
         var interpreter = new Interpreter(scenario, new[] { peer }, clock.GetUtcNow().UtcDateTime.AddSeconds(scenario.TimeoutS), () =>
         {
+            if (videoRecording && clock.Seconds < videoAtS + recordingHoldS)
+            {
+                return;
+            }
+
             if (videoRecording)
             {
                 records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.Video), (EventFields.File, videoFile), (EventFields.Stopped, "test capture failed")));

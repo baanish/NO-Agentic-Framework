@@ -28,7 +28,6 @@
     <Compile Include="..\Shared\HangarRules.cs" Link="Shared\HangarRules.cs" />
     <Compile Include="..\Shared\AgentNoticeRules.cs" Link="Shared\AgentNoticeRules.cs" />
     <Compile Include="..\Shared\VideoRules.cs" Link="Shared\VideoRules.cs" />
-    <Compile Include="..\Shared\VideoFrames.cs" Link="Shared\VideoFrames.cs" />
   </ItemGroup>
 
   <ItemGroup>

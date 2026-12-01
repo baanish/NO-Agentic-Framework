@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using NoAgenticFramework.Shared;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -16,13 +18,16 @@ namespace NoAgenticFramework;
 /// the game's post-processing among them, so the video is graded as the screen is.
 /// Game time is locked to the frame rate with Time.captureFramerate, so each frame advances 1/fps of game time (times the time
 /// scale, which the runner holds at 1x around a video) however long saving takes; physics keeps its own fixed step, and the
-/// game interpolates aircraft between steps. Each frame is read back from the GPU asynchronously and <see cref="VideoFrames{TReadback}"/>
-/// takes it to one raw file; the render waits only when <see cref="VideoFrames{TReadback}.Buffers"/> frames are between the GPU
-/// and the disk. The
+/// game interpolates aircraft between steps. Each frame is read back from the GPU asynchronously, its callback copying it
+/// into a pooled buffer, and a writer thread puts the frames back in order, turns them into RGB and appends them to one raw
+/// file; the render waits only when <see cref="Buffers"/> frames are between the GPU and the disk. The
 /// steps after the command run meanwhile, so a camera step during the recording is what it records. One recording at a time.
 /// </summary>
 internal sealed class VideoRecorder : MonoBehaviour
 {
+    /// <summary>Frames in flight between the GPU and the disk: the most memory a recording holds (a 4K frame is 33 MB).</summary>
+    const int Buffers = 6;
+
     bool recording;
     string? stop;
 
@@ -90,8 +95,63 @@ internal sealed class VideoRecorder : MonoBehaviour
         cam.ResetAspect();
         Time.captureFramerate = fps;
 
-        var frameQueue = new VideoFrames<AsyncGPUReadbackRequest>(path, width, height, request => request.done, request => request.hasError,
-            (request, rgba) => request.GetData<byte>().CopyTo(rgba), AsyncGPUReadback.WaitAllRequests);
+        // At most Buffers frames between asking the GPU and finishing on disk: a slot is taken before each request and given
+        // back once its frame is written. Each readback's data lives only in the frame it completes, so its callback copies it
+        // then, into a pooled buffer tagged with its index, and the writer puts frames back in order.
+        var slots = new SemaphoreSlim(Buffers, Buffers);
+        var pool = new ConcurrentBag<byte[]>();
+        var full = new BlockingCollection<(int Index, byte[]? Rgba)>();
+        int written = 0;
+        bool readbackFailed = false;
+        Exception? failed = null;
+        var writer = new Thread(() =>
+        {
+            var waiting = new Dictionary<int, byte[]?>();
+            int next = 0;
+            try
+            {
+                var rgb = new byte[width * height * VideoRules.BytesPerPixel];
+                using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 1 << 20);
+                foreach (var (index, frame) in full.GetConsumingEnumerable())
+                {
+                    waiting[index] = frame;
+                    while (waiting.TryGetValue(next, out var rgba))
+                    {
+                        waiting.Remove(next++);
+                        if (rgba != null)
+                        {
+                            for (int p = 0, q = 0; p < rgba.Length; p += 4, q += 3)
+                            {
+                                rgb[q] = rgba[p];
+                                rgb[q + 1] = rgba[p + 1];
+                                rgb[q + 2] = rgba[p + 2];
+                            }
+
+                            pool.Add(rgba);
+                            stream.Write(rgb, 0, rgb.Length);
+                            Interlocked.Increment(ref written);
+                        }
+
+                        slots.Release();
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                failed = e;
+            }
+
+            // A writer that failed gives every slot back, now and as each late frame arrives, so the render never waits forever.
+            do
+            {
+                while (slots.CurrentCount < Buffers)
+                {
+                    slots.Release();
+                }
+            }
+            while (full.TryTake(out _, Timeout.Infinite));
+        }) { IsBackground = true, Name = "agentic video writer" };
+        writer.Start();
 
         float started = Time.realtimeSinceStartup;
         int requested = 0;
@@ -105,17 +165,37 @@ internal sealed class VideoRecorder : MonoBehaviour
                 break;
             }
 
-            frameQueue.Collect();
-            stop ??= frameQueue.Problem;
+            stop ??= failed != null ? "writing the frames failed: " + failed.Message : readbackFailed ? "a GPU readback failed" : null;
             if (stop != null)
             {
                 break;
             }
 
-            frameQueue.Reserve();
-            requested++;
+            // The render waits here only when every slot is taken: first for the readbacks in flight, whose callbacks hand
+            // their frames over, then for the writer.
+            if (!slots.Wait(0))
+            {
+                AsyncGPUReadback.WaitAllRequests();
+                slots.Wait();
+            }
+
+            int index = requested++;
             Graphics.Blit(target, output);
-            frameQueue.Add(AsyncGPUReadback.Request(output, 0, TextureFormat.RGBA32));
+            AsyncGPUReadback.Request(output, 0, TextureFormat.RGBA32, request =>
+            {
+                byte[]? rgba = null;
+                if (request.hasError)
+                {
+                    readbackFailed = true;
+                }
+                else
+                {
+                    rgba = pool.TryTake(out var buffer) ? buffer : new byte[width * height * 4];
+                    request.GetData<byte>().CopyTo(rgba);
+                }
+
+                full.Add((index, rgba));
+            });
         }
 
         if (cam != null)
@@ -125,8 +205,9 @@ internal sealed class VideoRecorder : MonoBehaviour
         }
 
         Time.captureFramerate = previousCapture;
-        frameQueue.Finish();
-        while (frameQueue.Writing)
+        AsyncGPUReadback.WaitAllRequests();
+        full.CompleteAdding();
+        while (writer.IsAlive)
         {
             yield return null;
         }
@@ -136,10 +217,10 @@ internal sealed class VideoRecorder : MonoBehaviour
         output.Release();
         Destroy(output);
         recording = false;
-        stop ??= frameQueue.Problem;
+        stop ??= failed != null ? "writing the frames failed: " + failed.Message : readbackFailed ? "a GPU readback failed" : null;
         double wall = Math.Round(Time.realtimeSinceStartup - started, 2);
-        Plugin.Log.LogInfo($"Recorded {file}: {frameQueue.Written} of {frames} frames in {wall} s{(stop != null ? "; stopped: " + stop : "")}.");
-        trace.Event(EventNames.Video, (EventFields.File, file), (EventFields.Frames, frameQueue.Written), (EventFields.WPx, width), (EventFields.HPx, height),
+        Plugin.Log.LogInfo($"Recorded {file}: {written} of {frames} frames in {wall} s{(stop != null ? "; stopped: " + stop : "")}.");
+        trace.Event(EventNames.Video, (EventFields.File, file), (EventFields.Frames, written), (EventFields.WPx, width), (EventFields.HPx, height),
             (EventFields.Fps, fps), (EventFields.WallS, wall), (EventFields.Stopped, stop ?? ""));
     }
 }
