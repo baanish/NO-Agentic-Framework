@@ -25,7 +25,7 @@ internal static class SweepTests
         ("a frame time change reads as baseline, mod and change in FPS, its FPS band leaving exactly when the frame time band does", Fps),
         ("the war sweep's report leads each mod with FPS, ranks the biggest drop first and reads a change inside the band as no measurable cost", Report),
         ("a war run's perf windows come from its trace, and PresentMon's frames line up with their frame counts or give no figures", PresentMonWindows),
-        ("a sweep run keeps each record from its verdict.json by label, the first reading of a repeated label, null when it read nothing and left out when it read no number", RunRecords),
+        ("a sweep run keeps each record from its verdict.json by label, the first reading of a repeated label, null when it read nothing, and skips a reading of no number such as a perf window's figures", RunRecords),
         ("the report lists each record per condition after the cost table: the mean over counted runs, the lowest and highest when several read it, and what is missing", ReportRecords),
     };
 
@@ -295,8 +295,8 @@ internal static class SweepTests
     static void RunRecords()
     {
         var run = Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, Fixture(Path.Combine("sweep", "recorded")), new Verdict(Outcome.Measured, ""), null);
-        ExpectText(string.Join("; ", run.Records!.Select(r => FormattableString.Invariant($"{r.Key}={r.Value?.ToString() ?? "null"}"))),
-            "aircraft at start, the player's included=33; nearest AI aircraft at w1 (m)=null; Primeva MBT1 alive before w1=25");
+        ExpectText(string.Join("; ", run.Records!.Select(r => FormattableString.Invariant($"{r.Key}={(object?)r.Value ?? "null"}"))),
+            "aircraft at start, the player's included=33; nearest AI aircraft at w1 (m)=null; w1=15.681; Primeva MBT1 alive before w1=25");
         Expect(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, Fixture(Path.Combine("sweep", "unknown-game")), new Verdict(Outcome.Measured, ""), null).Records is null,
             "a run folder with no verdict.json has no records");
     }
@@ -316,5 +316,7 @@ internal static class SweepTests
             "| b | 2 | 32.5 (32 to 33) | missing | missing |",
             "| c | 0 | - | - | - |"));
         Expect(!ModCost.Report(War, WarRuns).Contains("## Records"), "a sweep whose runs kept no records has no records section");
+        var twoLines = runs.Select(r => r with { Records = new Dictionary<string, double?> { ["alive\nbefore w1"] = 25 } }).ToList();
+        ExpectContains(ModCost.Report(plan, twoLines), "| Condition | Runs | alive before w1 |");
     }
 }

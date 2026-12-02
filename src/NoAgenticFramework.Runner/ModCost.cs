@@ -203,7 +203,7 @@ public static class ModCost
             text.AppendLine("Each record the scenario read, per condition: the mean over the runs that counted, with the lowest and highest in brackets when "
                 + "several read it. \"missing\" marks a record no counted run read, and \"missing in n\" the counted runs that did not read it; a condition with no counted run shows -.");
             text.AppendLine();
-            text.AppendLine("| Condition | Runs | " + string.Join(" | ", labels.Select(l => l.Replace("|", "/"))) + " |");
+            text.AppendLine("| Condition | Runs | " + string.Join(" | ", labels.Select(l => l.ReplaceLineEndings(" ").Replace("|", "/"))) + " |");
             text.AppendLine("| --- | --- |" + string.Concat(labels.Select(_ => " --- |")));
             foreach (var condition in plan.Conditions)
             {

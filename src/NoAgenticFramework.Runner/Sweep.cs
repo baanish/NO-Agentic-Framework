@@ -28,9 +28,9 @@ public sealed record PresentMonWindow(int Frames, double MeanMs, double P95Ms, d
 /// <summary>
 /// One run of a sweep as <c>sweep.json</c> lists it: the condition, when the run started, its run folder, its verdict and
 /// reason, whether a person's input touched a perf window, the perf windows, PresentMon's figures for them when it ran,
-/// with the root mean square of the per-window frame count mismatch its alignment left, and the scenario's records by label: the
-/// first reading of a repeated label, null when it read nothing, and left out when it read something other than a number, such as
-/// a perf window's figures.
+/// with the root mean square of the per-window frame count mismatch its alignment left, and the scenario's records by label: a
+/// reading of something other than a number, such as a perf window's figures, is left out, then the first of a repeated label is
+/// kept, null when it read nothing.
 /// </summary>
 public sealed record SweepRun(string Condition, DateTime StartedUtc, string Folder, string Verdict, string Reason, bool Contaminated,
     IReadOnlyList<SweepWindow> Windows, IReadOnlyList<PresentMonWindow>? PresentMon = null, double? PresentMonCountRms = null, int NotRun = 0,
@@ -284,9 +284,8 @@ public static class Sweep
 
         var summary = Digest.Read(folder);
         var run = new SweepRun(condition, startedUtc, folder, Verdict.Word(verdict.Outcome), verdict.Reason, contaminated, windows,
-            NotRun: summary?.NotRun.Count ?? 0, Records: summary?.Records.GroupBy(r => r.Label).Select(g => g.First())
-                .Where(r => r.Value is null or JsonElement { ValueKind: JsonValueKind.Number or JsonValueKind.Null })
-                .ToDictionary(r => r.Label, r => r.Value is JsonElement { ValueKind: JsonValueKind.Number } n ? n.GetDouble() : (double?)null));
+            NotRun: summary?.NotRun.Count ?? 0, Records: summary?.Records.Where(r => r.Value is null or JsonElement { ValueKind: JsonValueKind.Number or JsonValueKind.Null })
+                .GroupBy(r => r.Label).Select(g => g.First()).ToDictionary(r => r.Label, r => r.Value is JsonElement { ValueKind: JsonValueKind.Number } n ? n.GetDouble() : (double?)null));
         if (presentMonCsv is null)
         {
             return run;
