@@ -32,6 +32,8 @@ Before designing a mechanism, mount, cockpit warning, HUD marker, weapon record,
 ## Answer findings with the smallest change
 
 - Answer each review finding with the smallest data change, a focused test, or a reason it doesn't apply.
+- Fix a gameplay or robustness finding only when a real player at realistic settings would hit it. Decline the rest on the comment with a one-line reason and resolve the thread. Never add a timing gate, floor or guard just to satisfy a reviewer.
+- The exception is NO-Agentic-Framework itself: agents drive it, so robustness findings on the framework stay in scope.
 - Add runtime state, networking or patches only for a failure you reproduced in game.
 - Offer the correct fix before a quick workaround, and say which is which.
 - A diagnostic patch follows the rule in [patching.md](patching.md#working-beside-other-mods).
