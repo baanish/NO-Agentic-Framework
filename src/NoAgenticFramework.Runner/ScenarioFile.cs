@@ -152,6 +152,7 @@ public static class ScenarioFile
     {
         [NamedChecks.LogValue] = new[] { NamedChecks.Match, "source", "since" },
         [NamedChecks.OnMinusOff] = new[] { NamedChecks.Field, "since" },
+        [NamedChecks.Change] = new[] { "path", "since" },
     };
 
     /// <summary>The frames figures on_minus_off compares.</summary>
@@ -419,6 +420,8 @@ public static class ScenarioFile
             // An observer who presses Fly in the aircraft menu has an aircraft from that step on. The plugin acts only on a menu a
             // hangar open opened, so every other menu action needs one since the last close or Fly, which leaves no menu.
             bool flewFromMenu = false, menuOpen = false;
+            // A freeze holds sim time at 0 until its unfreeze, so the steps between can't change the scale or wait on sim time.
+            string? frozenAt = null;
             foreach (var s in Items(stepsJson, "steps", errors))
             {
                 string at = $"steps[{i++}]", on = peers.Count > 0 && s.ValueKind == JsonValueKind.Object && s.TryGetProperty("on", out _) ? Str(s, "on", at + ".on", errors) ?? host : host;
@@ -439,12 +442,22 @@ public static class ScenarioFile
                         errors.Add($"{at}: hangar {action} acts on the aircraft menu, which no earlier hangar open has opened since the last close or fly; open it first with \"{CommandArgs.Open}\": \"<airbase>\"");
                     }
 
+                    if (FreezeError(step, at, ref frozenAt) is { } frozen)
+                    {
+                        errors.Add(frozen);
+                    }
+
                     menuOpen = action == CommandArgs.Open || menuOpen && action != CommandArgs.Close;
                     flewFromMenu |= menuOpen && action == CommandArgs.FlyNow;
                     menuOpen &= action != CommandArgs.FlyNow;
 
                     steps.Add(on == host ? step with { On = on } : step with { On = on, Label = $"{on}: {step.Label}" });
                 }
+            }
+
+            if (frozenAt is not null)
+            {
+                errors.Add($"{frozenAt}: a freeze with no unfreeze after it; end the capture with {{ \"{CommandNames.Unfreeze}\": {{}} }}");
             }
 
             if (!stage && errors.Count == 0 && !measure && !steps.Any(s => s.Kind == StepKinds.Check))
@@ -464,8 +477,10 @@ public static class ScenarioFile
 
             // This is a lower bound at requested speed, not a boot or throughput estimate. Pause and slow motion retain the 1x bound.
             double mandatory = 0, requestedScale = 1;
+            bool frozenBudget = false;
             foreach (var step in steps)
             {
+                frozenBudget = step.Kind == CommandNames.Freeze || frozenBudget && step.Kind != CommandNames.Unfreeze;
                 if (step.Kind == CommandNames.Time && CommandArgs.TryTimeScale(step.Args.FirstOrDefault(a => a.StartsWith(CommandArgs.Scale + "=", StringComparison.Ordinal))?[(CommandArgs.Scale.Length + 1)..], out float scale))
                 {
                     requestedScale = Math.Max(1, scale);
@@ -475,7 +490,7 @@ public static class ScenarioFile
                     requestedScale = 1;
                 }
 
-                mandatory += step.HoldS / requestedScale;
+                mandatory += step.HoldS / (frozenBudget ? 1 : requestedScale);
             }
             if (errors.Count == 0 && mandatory >= timeout)
             {
@@ -659,6 +674,8 @@ public static class ScenarioFile
         Line($"  {CommandNames.Time} {CommandArgs.Scale}", new[] { CommandArgs.TimeScaleRange });
         Line($"  {CommandNames.Hangar} actions, exactly one a step ({CommandArgs.Weapon} with {CommandArgs.Station}), for a player with no aircraft", HangarRules.Actions);
         Line($"  {CommandNames.ConfigMenu} {CommandArgs.Show} (Configuration Manager's window)", new[] { $"true, with an optional {CommandArgs.Search}", "false" });
+        Line($"  {CommandNames.Freeze} and {CommandNames.Unfreeze} (single player)", new[] { "a pair around a capture: time stands still between them and the scale before the freeze comes back at the unfreeze",
+            "hold, for, within and timeout between them count wall seconds", $"{CommandNames.Time}, {CommandNames.Restart} and {StepKinds.Slices} between them are refused" });
         Line($"  {CommandNames.Camera} modes, each with all of its arguments", CameraRules.Shapes.Select(m => m.Value.Length > 0 ? $"{m.Key} ({string.Join(" ", m.Value)})" : m.Key));
 
         foreach (var (watch, modifiers) in WatchModifiers)
@@ -1126,6 +1143,25 @@ public static class ScenarioFile
     }
 
     /// <summary>
+    /// Why <paramref name="step"/> can't run where it stands against a freeze, or null; <paramref name="frozenAt"/> is the open
+    /// freeze's step, kept up to date. A freeze nests in none, an unfreeze ends one, and between them time would change the
+    /// scale unfreeze puts back, a restart reloads the mission onto sim time, and slices count sim seconds.
+    /// </summary>
+    internal static string? FreezeError(Step step, string at, ref string? frozenAt)
+    {
+        string? open = frozenAt;
+        frozenAt = step.Kind == CommandNames.Freeze ? open ?? at : step.Kind == CommandNames.Unfreeze ? null : open;
+        return step.Kind switch
+        {
+            CommandNames.Freeze when open is not null => $"{at}: a freeze inside the freeze at {open}; unfreeze first",
+            CommandNames.Unfreeze when open is null => $"{at}: an unfreeze with no freeze before it",
+            CommandNames.Time or CommandNames.Restart or StepKinds.Slices when open is not null =>
+                $"{at}: {step.Kind} is refused while the freeze at {open} holds sim time; unfreeze before it",
+            _ => null,
+        };
+    }
+
+    /// <summary>
     /// An observer who took an aircraft through the aircraft menu can't restart: the mission would reload to the faction screen,
     /// and a restart waits for mission_ready, which needs the player's aircraft.
     /// </summary>
@@ -1396,8 +1432,9 @@ public static class ScenarioFile
 
     /// <summary>
     /// A named value: log_value's match (a regex with a group around the number), source and since, or on_minus_off's field (a
-    /// frames figure) and since; a condition adds exactly one comparator, which a record step takes none of. A record of either,
-    /// and on_minus_off anywhere, needs since: from the step's own start no line or slice would have come yet.
+    /// frames figure) and since, or change's number path and since; a condition adds exactly one comparator, which a record
+    /// step takes none of. A record of any, and on_minus_off and change anywhere, needs since: from the step's own start no line
+    /// or slice would have come yet, and nothing would have moved.
     /// </summary>
     static NamedValue? ParseNamedValue(string kind, JsonElement body, string at, List<string> errors, Earlier earlier, bool record)
     {
@@ -1413,7 +1450,7 @@ public static class ScenarioFile
         Unknown(body, record ? fields : fields.Concat(FieldKeys.Skip(1)).ToArray(), at, errors);
         var bound = record ? null : Bound(body, kind, "", at, errors, errors.Count);
         string? since = Since(body, at, errors, earlier), source = Str(body, "source", $"{at}.source", errors);
-        if ((record || kind == NamedChecks.OnMinusOff) && !body.TryGetProperty("since", out _))
+        if ((record || kind is NamedChecks.OnMinusOff or NamedChecks.Change) && !body.TryGetProperty("since", out _))
         {
             errors.Add($"{at}: needs \"since\", the mark it counts from");
         }
@@ -1427,6 +1464,23 @@ public static class ScenarioFile
             }
 
             return errors.Count > before ? null : new OnMinusOffCondition { Field = field!, Since = since, Bound = bound };
+        }
+
+        if (kind == NamedChecks.Change)
+        {
+            string? path = Str(body, "path", $"{at}.path", errors);
+            string catalogPath = path is null ? "" : CatalogPath(path, at, errors, earlier);
+            if (path is null)
+            {
+                errors.Add($"{at}: needs \"path\", a number path");
+            }
+            else if (SampleFields.Bools.Contains(catalogPath) || TruthFields.Bools.Contains(catalogPath) || SampleFields.Strings.Contains(catalogPath) || TruthFields.Strings.Contains(catalogPath)
+                || GroupRules.NetStrings.Contains(catalogPath) || catalogPath == GroupRules.PeerAlive)
+            {
+                errors.Add($"{at}.path: {path} is not a number, so it has no change");
+            }
+
+            return errors.Count > before ? null : new ChangeCondition { Path = path!, Since = since, Bound = bound };
         }
 
         var pattern = body.TryGetProperty(NamedChecks.Match, out var match) ? LogPattern(match, $"{at}.{NamedChecks.Match}", errors) : null;

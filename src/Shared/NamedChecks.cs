@@ -23,7 +23,7 @@ public static class NamedChecks
     public const string ShotValid = "shot_valid";
 
     /// <summary>The named values (<see cref="NamedValue"/>).</summary>
-    public const string LogValue = "log_value", OnMinusOff = "on_minus_off";
+    public const string LogValue = "log_value", OnMinusOff = "on_minus_off", Change = "change";
 
     // Their arguments.
     public const string WithText = "with_text";
@@ -386,5 +386,31 @@ public sealed class OnMinusOffCondition : NamedValue
         string figures = $"on {Figures(on)}, off {Figures(off)}";
         if (dropped > 0) figures += $"; dropped {dropped} contaminated slices";
         return on.Count == 0 || off.Count == 0 ? (null, $"{figures} since t={Format.Number(scope.OpenedAt(from))}") : (on.Average() - off.Average(), figures);
+    }
+}
+
+/// <summary>
+/// <c>{ "change": { "path": "own.pos.x", "since": "frozen", "near": 0, "tol": 0.5 } }</c>: how far a number path moved, its
+/// value on the sample minus its value on the first record after the mark that carries the path, an angle wrapped into
+/// [-180, 180). The sample itself is that first record when none came before it, so it reads 0.
+/// </summary>
+public sealed class ChangeCondition : NamedValue
+{
+    public string Path { get; init; } = "";
+
+    public override string Of => $"{NamedChecks.Change} {Path}";
+
+    public override IEnumerable<string> Paths => new[] { Path };
+
+    protected override (double? Value, string From) ValueFrom(TraceRecord sample, ConditionScope scope, int from)
+    {
+        var first = scope.Records.Skip(from).TakeWhile(r => !ReferenceEquals(r, sample)).FirstOrDefault(r => r.Fields.ContainsKey(Path)) ?? sample;
+        if (first.Fields.GetValueOrDefault(Path) is not double was || sample.Fields.GetValueOrDefault(Path) is not double now)
+        {
+            return (null, $"{Path} is no number on the sample or the first after t={Format.Number(scope.OpenedAt(from))}");
+        }
+
+        double change = Path.EndsWith("_deg", StringComparison.Ordinal) ? FieldCondition.AngleDelta(now, was) : now - was;
+        return (change, $"{Path} {Format.Number(was)} at t={Format.Number(first.T)}, {Format.Number(now)} at t={Format.Number(sample.T)}");
     }
 }

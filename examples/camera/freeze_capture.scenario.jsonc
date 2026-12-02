@@ -1,0 +1,35 @@
+// Freezing time for a capture. Once the player's KR-67 holds 3,000 m, a freeze stops sim time and the capture is set up
+// while nothing moves: a shot from the cockpit, then the camera moved to an orbit 40 m out, 3 wall seconds frozen while it
+// settles, and a second shot from there. Both sidecars, shots/frozen_cockpit.json and shots/frozen_orbit.json, read the
+// same own.pos, and the check after them finds the aircraft within half a metre of where it froze: at 220 m/s one frame of
+// sim time at 60 fps would move it about 4 m. The unfreeze puts back the scale the freeze found, and the last check finds
+// the aircraft flying on. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/camera/freeze_capture.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 for Primeva, 3,000 m MSL, heading 0, 220 m/s
+  "mods": "clean",
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "freeze": {} },
+    { "mark": { "label": "frozen" } },
+    { "screenshot": { "name": "frozen_cockpit" } },
+    { "camera": { "mode": "orbit", "target": "own", "distance_m": 40, "hdg_deg": 330, "pitch_deg": 10 } },
+    // Between a freeze and its unfreeze a hold counts wall seconds, since sim time stands still
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 5, "hold": 3, "label": "3 wall seconds frozen while the camera settles" },
+    { "screenshot": { "name": "frozen_orbit" } },
+    { "check": { "all": [
+        { "change": { "path": "own.pos.x", "since": "frozen", "near": 0, "tol": 0.5 } },
+        { "change": { "path": "own.pos.y", "since": "frozen", "near": 0, "tol": 0.5 } },
+        { "change": { "path": "own.pos.z", "since": "frozen", "near": 0, "tol": 0.5 } },
+      ] },
+      "label": "the aircraft has not moved since the freeze" },
+    { "camera": { "mode": "game" } },
+    { "unfreeze": {} },
+    { "mark": { "label": "unfrozen" } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 5, "hold": 2, "label": "2 sim seconds after the unfreeze" },
+    { "check": { "change": { "path": "own.pos.z", "since": "unfrozen", "gt": 100 } }, "label": "the aircraft flies on north after the unfreeze" },
+  ],
+}

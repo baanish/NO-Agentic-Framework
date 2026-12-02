@@ -13,6 +13,7 @@ internal static class SpeedPlanTests
         ("the speed comes in after the first wait completes, or at mission ready when there is no wait", SwitchAfterFirstWait),
         ("perf brackets, screenshots, slices and restarts play at 1x and the speed returns after", OneXStretches),
         ("a scenario with its own time steps, or a run at 1x, is given no switches", NoSwitches),
+        ("no switch is sent after a freeze through its unfreeze, which puts back the scale the freeze found", NoSwitchWhileFrozen),
         ("fly mode=ai, an ai command, a held act and a group default to 1x, a scenario's speed opts in, anything else defaults to 4x", DefaultSpeeds),
         ("sample_hz is multiplied by the speed, within 1 to 100, except where a scenario measures frame time", SampleRate),
         ("own time steps beat the command line, which beats the scenario's speed, which beats the default", Precedence),
@@ -57,6 +58,12 @@ internal static class SpeedPlanTests
     {
         ExpectText(Scales($"{{ \"time\": {{ \"scale\": 2 }} }}, {Wait}, {Check}"), "- - -");
         ExpectText(Scales($"{Wait}, {Check}", speed: 1), "- -");
+    }
+
+    static void NoSwitchWhileFrozen()
+    {
+        const string Shot = "{ \"screenshot\": { \"name\": \"a\" } }", Again = "{ \"screenshot\": { \"name\": \"b\" } }";
+        ExpectText(Scales($"{Wait}, {Hold}, {{ \"freeze\": {{}} }}, {Shot}, {Wait}, {{ \"unfreeze\": {{}} }}, {Again}, {Check}"), "1 4 4 - - - 1 4");
     }
 
     static void DefaultSpeeds()

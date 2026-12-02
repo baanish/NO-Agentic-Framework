@@ -52,6 +52,7 @@ public static class GroupRules
     public static string? Refusal(string role, string command) => command switch
     {
         CommandNames.Time => "time is refused in a group: the game pauses only in single player, so a paused peer would drift from the rest",
+        CommandNames.Freeze or CommandNames.Unfreeze => $"{command} is refused in a group: the game pauses only in single player, so a frozen peer would drift from the rest",
         CommandNames.Restart => "restart is refused in a group: the game's Restart Mission re-hosts as offline single player and drops every client",
         CommandNames.Spawn when role != Host => "spawn runs on the host only, which owns the world",
         _ => null,

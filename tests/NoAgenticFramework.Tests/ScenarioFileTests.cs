@@ -46,13 +46,14 @@ internal static class ScenarioFileTests
         ("config seeds and steps take their arguments; a seed is a string, a number or true/false", ConfigArguments),
         ("a config step needs a value, and in clean a config GUID must be a plugin the run loads", ConfigLint),
         ("config_menu takes show=true with an optional search, or show=false alone, and lint refuses the rest at its step", ConfigMenuArgs),
+        ("a freeze pairs with an unfreeze after it, nests in none, and holds no time, restart or slices step; its holds count wall seconds in the budget", FreezePairs),
         ("a missing or wrong-shaped ui gets one error naming it; with_text \"\" is refused; a screenshot names one file, unique in any case", UiArgumentsAndShots),
         ("a unit spawn's name keys contacts and act targets until a restart; an act step does one thing", ActsAndUnitSpawns),
         ("ai and analyze steps name units, shot_valid an earlier analysis, and a condition reads the player tier or the truth tier, never both", AiStepsAndTruthTier),
         ("a record step reads a path, or an event's field since a mark; a measurement needs a record and no check, any other scenario a check", RecordsAndMeasure),
         ("truth.units, truth.missiles and seen_by_enemy are truth paths, keyed by mission unit and missile spawn, typed, with fixed values", TruthPaths),
         ("a slices step names a setting, its on and off values and its timing, count a multiple of 4, and holds for the time it takes", Slices),
-        ("a named value takes its fields and in a condition one comparator; a record of one, or on_minus_off anywhere, needs since; log_value needs a group", NamedValues),
+        ("a named value takes its fields and in a condition one comparator; a record of one, or on_minus_off or change anywhere, needs since; log_value needs a group; change reads a number path", NamedValues),
         ("sample_hz is a whole number from 1 to 100, and an engine path keys an engine by its index", SampleRateAndEngines),
         ("time accepts numeric scales from 0 to 4 and refuses missing, nonnumeric or out-of-range scales", TimeScaleRange),
         ("the minimum wall-time budget follows requested acceleration, resume and restart", AcceleratedTimeoutBudget),
@@ -182,6 +183,12 @@ internal static class ScenarioFileTests
         ExpectContains(Errors("{ \"check\": { \"on_minus_off\": { \"field\": \"mean_ms\", \"gt\": 1 } } }")[0], "steps[0].check.on_minus_off: needs \"since\", the mark it counts from");
         ExpectContains(Errors(Mark + "{ \"check\": { \"on_minus_off\": { \"field\": \"label\", \"since\": \"ab\", \"gt\": 1 } } }")[0],
             "steps[1].check.on_minus_off.field: \"label\" is not a frames figure (valid: mean_ms, p95_ms, trace_ms, frames)");
+        Expect(Parse(Mark + "{ \"check\": { \"change\": { \"path\": \"own.pos.z\", \"since\": \"ab\", \"near\": 0, \"tol\": 0.5 } } }").Steps[1].Condition is ChangeCondition { Path: "own.pos.z", Since: "ab", Bound.Op: Comparator.Near },
+            "change with its path, mark and comparator");
+        Expect(Parse(Mark + "{ \"record\": { \"change\": { \"path\": \"truth.ai.own.pos.z\", \"since\": \"ab\" } } }", Measure).ReadsTruth, "a change of a truth path reads the truth records");
+        ExpectContains(Errors("{ \"check\": { \"change\": { \"path\": \"own.pos.z\", \"gt\": 1 } } }")[0], "steps[0].check.change: needs \"since\", the mark it counts from");
+        ExpectContains(Errors(Mark + "{ \"check\": { \"change\": { \"path\": \"own.gear\", \"since\": \"ab\", \"gt\": 1 } } }")[0], "steps[1].check.change.path: own.gear is not a number, so it has no change");
+        ExpectContains(Errors(Mark + "{ \"check\": { \"change\": { \"since\": \"ab\", \"gt\": 1 } } }")[0], "steps[1].check.change: needs \"path\", a number path");
     }
 
     static void RecordsAndMeasure()
@@ -344,6 +351,20 @@ internal static class ScenarioFileTests
             "steps[0].config: needs \"value\" (a config step sets a setting; read one with no-agentic call config)");
         ExpectContains(Errors("{ \"config\": { \"guid\": \"g\", \"section\": \"S\", \"key\": \"K\", \"value\": 1, \"dry_run\": true } }, " + Check, Mirror)[0],
             "unknown field \"dry_run\" (valid: guid, section, key, value)");
+    }
+
+    static void FreezePairs()
+    {
+        const string Freeze = "{ \"freeze\": {} }, ", Unfreeze = "{ \"unfreeze\": {} }, ";
+        Expect(Parse(Freeze + "{ \"screenshot\": { \"name\": \"a\" } }, " + Unfreeze + Check).Steps.Count == 4, "a freeze and its unfreeze around a screenshot");
+        ExpectText(string.Join(" | ", Errors(Freeze + Check)), "steps[0]: a freeze with no unfreeze after it; end the capture with { \"unfreeze\": {} }");
+        ExpectText(string.Join(" | ", Errors(Unfreeze + Check)), "steps[0]: an unfreeze with no freeze before it");
+        ExpectText(string.Join(" | ", Errors(Freeze + Freeze + Unfreeze + Check)), "steps[1]: a freeze inside the freeze at steps[0]; unfreeze first");
+        ExpectText(string.Join(" | ", Errors(Freeze + "{ \"time\": { \"scale\": 1 } }, { \"restart\": {} }, " + Unfreeze + Check)),
+            "steps[1]: time is refused while the freeze at steps[0] holds sim time; unfreeze before it | steps[2]: restart is refused while the freeze at steps[0] holds sim time; unfreeze before it");
+        const string Frozen = "{ \"time\": { \"scale\": 4 } }, " + Freeze + "{ \"check\": { \"path\": \"own.alive\", \"eq\": true }, \"for\": 100 }, " + Unfreeze + "{ \"check\": { \"path\": \"own.alive\", \"eq\": true }, \"for\": 400 }";
+        ExpectText(Errors(Frozen, Top + " \"timeout\": 200,")[0], "timeout: 200 s can't fit the steps' 200 s of hold and for windows, plus boot; raise it");
+        Parse(Frozen, Top + " \"timeout\": 201,");
     }
 
     static void ConfigMenuArgs()

@@ -30,6 +30,8 @@ internal static class InterpreterTests
         ("staging refuses an unknown catalog key and a different player aircraft before steps", StagedAircraftGate),
         ("a video failure during a wait counts the video once and leaves later steps unrun", VideoFailureStopsSteps),
         ("a recording that holds the game's frame past the stall limit is no stall: the wait after it passes once sim time moves again", RecordingHoldsFrame),
+        ("while frozen a hold counts wall seconds on samples at one sim time, the speed plan sends nothing, and unfreeze puts back the scale the freeze found", FrozenWallClock),
+        ("a freeze a failed step leaves standing is ended after the steps", ThawAfterFailure),
     };
 
     static void RecordingHoldsFrame()
@@ -300,6 +302,39 @@ internal static class InterpreterTests
         ExpectText(string.Join("; ", RunSteps(steps, speed: 1).Sent), "screenshot name=a");
     }
 
+    /// <summary>A frozen game writes samples on frames, each at the same sim time and a later wall time.</summary>
+    static void FrozenWallClock()
+    {
+        const string steps = """
+            { "wait": { "path": "own.alive", "eq": true }, "timeout": 5 },
+            { "freeze": {} },
+            { "wait": { "path": "own.alive", "eq": true }, "timeout": 5, "hold": 3 },
+            { "screenshot": { "name": "a" } },
+            { "unfreeze": {} },
+            { "check": { "path": "own.alive", "eq": true }, "for": 1 }
+            """;
+        var (sent, all, trace) = RunSteps(steps, speed: 4);
+        var results = all.Where(r => StepKinds.IsScenarioStep(r.Kind)).ToList();
+        Expect(all.All(r => r.Outcome == Outcome.Pass), string.Join("; ", all.Select(r => r.Detail)));
+        ExpectText(string.Join("; ", sent), "time scale=4; freeze; screenshot name=a; unfreeze");
+        ExpectContains(results[2].Detail, "held 3 s");
+        Expect(results[2].T == results[1].T, $"the frozen wait is told at the sim time it froze at, t={results[1].T}, not t={results[2].T}");
+        ExpectText(string.Join(" ", SpeedPlan.Switches(trace).Select(s => $"{s.From}>{s.To}")), "1>4 4>0 0>4");
+    }
+
+    static void ThawAfterFailure()
+    {
+        const string steps = """
+            { "freeze": {} },
+            { "require": { "path": "own.alive", "eq": false } },
+            { "unfreeze": {} },
+            { "check": { "path": "own.alive", "eq": true } }
+            """;
+        var (sent, results, _) = RunSteps(steps, speed: 1);
+        ExpectText(string.Join("; ", sent), "freeze; unfreeze");
+        ExpectText(string.Join(", ", results.Where(r => StepKinds.IsScenarioStep(r.Kind)).Select(r => $"{r.Kind} {r.Outcome}")), "freeze Pass, require Inconclusive");
+    }
+
     /// <summary>The single-player scenario <paramref name="steps"/> run at <paramref name="speed"/> against a channel that answers time and screenshot as the plugin does.</summary>
     static void StagingCompletion()
     {
@@ -324,25 +359,30 @@ internal static class InterpreterTests
         var scenario = new Scenario { MissionName = "long_run", TimeoutS = 60, Steps = ScenarioFileTests.Parse(steps).Steps };
         var sent = new List<string>();
         var results = new List<StepResult>();
-        double sampleT = 0;
+        double sampleT = 0, unfreezeTo = 1;
+        double? frozenFrom = null;
         bool videoRecording = false;
         double videoAtS = 0;
         const string videoFile = "videos/clip.rgb";
 
         JsonElement? Handle(string command, IReadOnlyList<string> args)
         {
-            if (command is not (CommandNames.Time or CommandNames.Screenshot or CommandNames.Perf or CommandNames.Video))
+            if (command is not (CommandNames.Time or CommandNames.Screenshot or CommandNames.Perf or CommandNames.Video or CommandNames.Freeze or CommandNames.Unfreeze))
             {
                 return null;
             }
 
-            sent.Add($"{command} {string.Join(" ", args)}");
+            sent.Add(string.Join(" ", args.Prepend(command)));
             var reply = new Dictionary<string, object> { [ReplyFields.Ok] = true };
-            if (command == CommandNames.Time)
+            if (command is CommandNames.Time or CommandNames.Freeze or CommandNames.Unfreeze)
             {
                 var latest = records.LastOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == EventNames.TimeScale);
+                double from = latest?.Fields[RecordFields.To] is double to ? to : 1.0;
+                frozenFrom = command == CommandNames.Freeze ? from : null;
+                double scale = command == CommandNames.Time ? double.Parse(args[0][(CommandArgs.Scale.Length + 1)..]) : command == CommandNames.Freeze ? 0 : unfreezeTo;
+                unfreezeTo = frozenFrom ?? 1;
                 records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.TimeScale),
-                    (RecordFields.From, latest?.Fields[RecordFields.To] ?? 1.0), (RecordFields.To, double.Parse(args[0][(CommandArgs.Scale.Length + 1)..])), (RecordFields.By, EventNames.ByAgentic)));
+                    (RecordFields.From, from), (RecordFields.To, scale), (RecordFields.By, EventNames.ByAgentic)));
             }
             else if (command == CommandNames.Perf)
             {
@@ -387,7 +427,7 @@ internal static class InterpreterTests
                 records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.Video), (EventFields.File, videoFile), (EventFields.Stopped, "test capture failed")));
                 videoRecording = false;
             }
-            records.Add(Record(RecordKinds.Sample, sampleT += 0.1, ("own.alive", true)));
+            records.Add(Record(RecordKinds.Sample, sampleT += frozenFrom is null ? 0.1 : 0, ("own.alive", true), (RecordFields.WallTime, clock.Seconds)));
         }, results.Add, () => false, clock, clock.Advance, speed, stage);
         interpreter.Run(p =>
         {

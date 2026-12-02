@@ -117,6 +117,11 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
                 var result = step.IsCommand ? Command(step) : step.Kind == StepKinds.Slices ? Slices(step, from) : Watch(step, start, from, commandFrom ?? from);
                 Report(result);
+                if (result.Outcome == Outcome.Pass && step.Kind is CommandNames.Freeze or CommandNames.Unfreeze)
+                {
+                    frozen = step.Kind == CommandNames.Freeze;
+                }
+
                 LastStepT = peers[0].Trace.LatestT;
                 if (result.Outcome == Outcome.Inconclusive || stage && result.Outcome != Outcome.Pass)
                 {
@@ -145,7 +150,38 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         {
             Report(new StepResult(StepKinds.Gate, "interpreter", Outcome.Inconclusive, trace.LatestT, e is ScenarioCheckException ? "setup: " + e.Message : "harness: the interpreter threw " + e));
         }
+        finally
+        {
+            Thaw();
+        }
     }
+
+    /// <summary>A freeze step passed and no unfreeze has yet: sim time stands still, so waits and checks count wall time (<see cref="Clock"/>).</summary>
+    bool frozen;
+
+    /// <summary>
+    /// Ends a freeze the steps left standing, after a step that failed inside it, so the game a launch session keeps runs on
+    /// at the scale the freeze found. A takeover already put the scale to 1x, and a cancelled run's game is going.
+    /// </summary>
+    void Thaw()
+    {
+        if (!frozen || cancelled() || Takeover() is not null || game.HasExited)
+        {
+            return;
+        }
+
+        frozen = false;
+        var sent = Command(new Step { Kind = CommandNames.Unfreeze, Label = "end the freeze" });
+        if (sent.Outcome != Outcome.Pass)
+        {
+            Report(sent with { Kind = StepKinds.Gate, Detail = $"harness: the freeze the steps left could not be ended ({sent.Detail})" });
+        }
+    }
+
+    /// <summary>A record's time on the clock waits and checks run on: sim time, or while frozen the wall time it was written at.</summary>
+    double Clock(TraceRecord record) => frozen && record.Fields.GetValueOrDefault(RecordFields.WallTime) is double wall ? wall : record.T;
+
+    double LatestClock => trace.Records.Count > 0 ? Clock(trace.Records[^1]) : 0;
 
     /// <summary>
     /// Before step <paramref name="index"/>, sends <c>time scale=</c> when the plan wants another scale than the trace's latest
@@ -916,10 +952,11 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         var condition = step.Condition!;
         string kind = condition.Paths.Any(TruthFields.IsTruthPath) ? RecordKinds.Truth : RecordKinds.Sample;
         var scope = new ConditionScope(trace.Records, eventsFrom) { ExcludeContaminated = step.Kind == StepKinds.Record };
+        start = frozen ? LatestClock : start;
         var window = new Window(start, step.DeadlineS, step.HoldS, Protocol.MaxGapPeriods / (double)Math.Min(SpeedPlan.SampleHz(scenario, speed), Protocol.TraceHz));
         var records = trace.Records;
         var scale = records.Take(cursor).LastOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == EventNames.TimeScale);
-        window.TimeScale(start, scale?.Fields.GetValueOrDefault(RecordFields.To) is double to ? to : 1);
+        window.TimeScale(start, frozen ? 1 : scale?.Fields.GetValueOrDefault(RecordFields.To) is double to ? to : 1);
         double lastT = start;
         var lastAdvance = Now;
         while (true)
@@ -929,12 +966,12 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             for (; cursor < end; cursor++)
             {
                 var sample = records[cursor];
-                if (sample.Kind == RecordKinds.Event && sample.Text(RecordFields.Name) == EventNames.TimeScale && sample.Fields.GetValueOrDefault(RecordFields.To) is double changed)
+                if (!frozen && sample.Kind == RecordKinds.Event && sample.Text(RecordFields.Name) == EventNames.TimeScale && sample.Fields.GetValueOrDefault(RecordFields.To) is double changed)
                 {
                     window.TimeScale(sample.T, changed);
                 }
 
-                if (sample.Kind == kind && window.Feed(sample.T, condition.Read(sample, scope)) is var state and not WindowState.Pending)
+                if (sample.Kind == kind && window.Feed(Clock(sample), condition.Read(sample, scope)) is var state and not WindowState.Pending)
                 {
                     if (state == WindowState.Met && condition is RecordCondition record)
                     {
@@ -952,12 +989,14 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                         var result = Decided(step, window, state, sample);
                         return result with
                         {
+                            T = frozen ? sample.T : result.T,
                             Detail = result.Detail + (comparison ? "" : MeasurementWindows.Detail(touches)),
                             Contaminated = measured.Contaminated || (comparison && measured.Value is null && touches.Count > 0),
                         };
                     }
 
-                    return Decided(step, window, state, sample);
+                    var decided = Decided(step, window, state, sample);
+                    return frozen ? decided with { T = sample.T } : decided;
                 }
             }
 
@@ -978,13 +1017,14 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// </summary>
     string? Halted(ref double lastT, ref DateTime lastAdvance)
     {
-        if (trace.LatestT > lastT || videos.Any(v => v.Peer == current && Now < v.Until && VideoEvent(v) is null))
+        if (LatestClock > lastT || videos.Any(v => v.Peer == current && Now < v.Until && VideoEvent(v) is null))
         {
-            lastT = trace.LatestT;
+            lastT = LatestClock;
             lastAdvance = Now;
         }
 
-        return Interrupted() ?? ((Now - lastAdvance).TotalSeconds > StallS ? $"harness: sim time stopped at t={Format.Number(lastT)} for {StallS} s (paused or hung)" : null);
+        return Interrupted() ?? ((Now - lastAdvance).TotalSeconds <= StallS ? null
+            : frozen ? $"harness: no trace record for {StallS} s while frozen (hung)" : $"harness: sim time stopped at t={Format.Number(lastT)} for {StallS} s (paused or hung)");
     }
 
     /// <summary>

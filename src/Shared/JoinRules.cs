@@ -102,6 +102,7 @@ public static class JoinRules
     public static string? Refusal(string command) => command switch
     {
         CommandNames.Time => "time is refused on a --join client: its game runs on the host's clock, so a paused or sped-up client would drift from the host",
+        CommandNames.Freeze or CommandNames.Unfreeze => $"{command} is refused on a --join client: its game runs on the host's clock, so a frozen client would drift from the host",
         CommandNames.Restart => "restart is refused on a --join client: the game's Restart Mission re-hosts as offline single player and leaves the host's game",
         CommandNames.Spawn => "spawn runs on the host only, which owns the world",
         _ => null,
