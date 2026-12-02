@@ -16,7 +16,14 @@ internal static class GameLaunchTests
         ("--game-arg repeats and may carry a --doorstop- value to its refusal; --steam is run's and launch's", CliFlags),
         ("MCP passes steam and each game_arg item to the CLI", McpFlags),
         ("status reports how the game was started and its extra arguments", Status),
+        ("the session rule refuses session 0, where ssh shells run, naming the desktop session to run from, and passes any other session id", DesktopSession),
     };
+
+    static void DesktopSession()
+    {
+        ExpectText(Game.DesktopSessionProblem(0)!, "the runner is in Windows session 0, where services and ssh shells run. It has no desktop for the game's window, so the game would stall at startup with \"DX11 could not switch resolution\" in player.log. Run it from the signed-in user's desktop session: a terminal on the desktop, or a scheduled task that runs as that user with an interactive logon");
+        Expect(Game.DesktopSessionProblem(1) is null && Game.DesktopSessionProblem(2) is null, "a session other than 0 passes the rule");
+    }
 
     static void SteamArguments() =>
         ExpectText(Game.SteamArguments("--doorstop-enabled true --doorstop-target-assembly \"C:\\r un\\Preloader.dll\" -agentic \"C:\\r un\" -force-d3d12"),

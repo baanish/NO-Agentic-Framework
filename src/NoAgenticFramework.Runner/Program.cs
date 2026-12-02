@@ -601,7 +601,7 @@ internal static class Program
         int sampleHz = SpeedPlan.SampleHz(scenario, speed.Speed);
 
         using var session = Session.Take(kind, marker => Interactive.Recover(marker, Console.WriteLine));
-        Game.Preflight(gameDir, live);
+        Game.Preflight(gameDir, live, options.Steam);
         // Built-in missions load from the game's data. Joined clients load the host's mission.
         string runDir = RunFolder(scenario.Name), missionFolder = scenario.BuiltIn || options.Join is not null ? "" : Game.MissionFolder(scenario.MissionName);
         string missionArg = scenario.BuiltIn ? scenario.MissionName : Path.GetFileName(missionFolder);
