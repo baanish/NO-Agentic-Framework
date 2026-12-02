@@ -124,7 +124,7 @@ public static class CommandNames
     /// <summary>
     /// <c>fly mode=</c>: <c>hold</c> flies the player's fixed-wing at an altitude, heading and throttle through AutoAim inside the
     /// player's own state; <c>ai</c>, <c>takeoff</c>, <c>land</c> and <c>taxi</c> hand its pilot to the game's own combat, takeoff, landing and taxi AI states behind the hand-off guards (decision 1,
-    /// depth 3), <c>ai</c> with an optional <c>target</c> it holds; <c>off</c> lets go. <see cref="FlightRules.ArgsError"/> says
+    /// depth 3), <c>ai</c> with an optional <c>target</c> it holds, <c>land</c> with an optional <c>target</c> airbase or carrier to land at; <c>off</c> lets go. <see cref="FlightRules.ArgsError"/> says
     /// which arguments each mode takes.
     /// </summary>
     public const string Fly = "fly";
@@ -280,7 +280,7 @@ public static class CommandNames
 
 /// <summary>
 /// Every command argument name once, and the fixed values some take: a name means the same in every command that takes it
-/// (<c>target</c> is a UniqueName; act also takes an ordered list or all of a kind; only spawn, ai pin and camera also take <see cref="Own"/> for the player). <see cref="CommandNames.StepArgs"/>
+/// (<c>target</c> is a UniqueName, and fly mode=land's an airbase's or a carrier's; act also takes an ordered list or all of a kind; only spawn, ai pin and camera also take <see cref="Own"/> for the player). <see cref="CommandNames.StepArgs"/>
 /// says which command takes which, and each command's summary what they do.
 /// </summary>
 public static class CommandArgs

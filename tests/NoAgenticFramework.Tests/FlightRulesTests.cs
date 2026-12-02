@@ -8,7 +8,7 @@ internal static class FlightRulesTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
-        ("fly's arguments: hold and takeoff take the hold's three numbers, ai an optional target, land, taxi and off nothing", Args),
+        ("fly's arguments: hold and takeoff take the hold's three numbers, ai and land an optional target, taxi and off nothing", Args),
     };
 
     static void Args()
@@ -16,14 +16,15 @@ internal static class FlightRulesTests
         string[] hold = { CommandArgs.Mode, CommandArgs.AltMslM, CommandArgs.HdgDeg, CommandArgs.Throttle };
         Expect(FlightRules.ArgsError(CommandArgs.ModeHold, hold) is null && FlightRules.ArgsError(CommandArgs.ModeTakeoff, hold) is null, "hold and takeoff with the hold's numbers");
         Expect(FlightRules.ArgsError(CommandArgs.ModeAi, new[] { CommandArgs.Mode }) is null && FlightRules.ArgsError(CommandArgs.ModeAi, new[] { CommandArgs.Mode, CommandArgs.Target }) is null, "ai with or without a target");
-        Expect(FlightRules.ArgsError(CommandArgs.ModeLand, new[] { CommandArgs.Mode }) is null && FlightRules.ArgsError(CommandArgs.ModeTaxi, new[] { CommandArgs.Mode }) is null
-            && FlightRules.ArgsError(CommandArgs.ModeOff, new string[0]) is null, "land, taxi and off alone");
+        Expect(FlightRules.ArgsError(CommandArgs.ModeLand, new[] { CommandArgs.Mode }) is null && FlightRules.ArgsError(CommandArgs.ModeLand, new[] { CommandArgs.Mode, CommandArgs.Target }) is null, "land with or without a target");
+        Expect(FlightRules.ArgsError(CommandArgs.ModeTaxi, new[] { CommandArgs.Mode }) is null && FlightRules.ArgsError(CommandArgs.ModeOff, new string[0]) is null, "taxi and off alone");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeTakeoff, new[] { CommandArgs.Mode, CommandArgs.AltMslM })!, "mode=takeoff takes alt_msl_m, hdg_deg, throttle");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeTakeoff, new[] { CommandArgs.Points, CommandArgs.Throttle })!, "mode=takeoff takes alt_msl_m, hdg_deg, throttle, not points");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeHold, hold.Append(CommandArgs.Target))!, "mode=hold takes alt_msl_m, hdg_deg, throttle, pitch_deg (alt_msl_m or pitch_deg, never both), not target");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeHold, new[] { CommandArgs.Mode, CommandArgs.Points, CommandArgs.Throttle })!, "mode=hold takes alt_msl_m, hdg_deg, throttle, pitch_deg (alt_msl_m or pitch_deg, never both), not points");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeAi, new[] { CommandArgs.Mode, CommandArgs.Throttle })!, "mode=ai takes an optional target, not throttle");
-        ExpectText(FlightRules.ArgsError(CommandArgs.ModeLand, new[] { CommandArgs.Target })!, "mode=land takes no other argument, not target");
+        ExpectText(FlightRules.ArgsError(CommandArgs.ModeLand, new[] { CommandArgs.Mode, CommandArgs.Throttle })!, "mode=land takes an optional target, not throttle");
+        ExpectText(FlightRules.ArgsError(CommandArgs.ModeTaxi, new[] { CommandArgs.Target })!, "mode=taxi takes no other argument, not target");
         ExpectText(FlightRules.ArgsError("loiter", new string[0])!, "mode=loiter is not a mode: use mode=hold|ai|takeoff|land|taxi|off");
         ExpectText(FlightRules.ArgsError(null, new string[0])!, "mode= is not a mode: use mode=hold|ai|takeoff|land|taxi|off");
     }
