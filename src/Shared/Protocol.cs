@@ -1276,6 +1276,13 @@ public static class TruthFields
     public const string PointsReached = "points_reached";
 
     /// <summary>
+    /// The smallest <c>range_m</c> in the AI list over every entry but <see cref="Own"/>, whose range is 0: the nearest AI
+    /// aircraft's range from the player, read as <c>truth.ai.nearest_range_m</c>. The runner works it out from the list as it reads
+    /// the trace, since a path names an entry by its UniqueName and none names the nearest. Absent while no entry has a range.
+    /// </summary>
+    public const string NearestRangeM = "nearest_range_m";
+
+    /// <summary>
     /// A unit's distance from where the player tier shows it: 0 while its track is live, growing once the track is outdated
     /// and frozen; absent while the player's side has no track on it. Truth may read what the player knows, never the reverse.
     /// </summary>
@@ -1338,7 +1345,7 @@ public static class TruthFields
     public static readonly IReadOnlyList<string> Numbers = new[]
     {
         AiList + "." + SampleFields.Count, P(AiList, SampleFields.Id), P(AiList, SampleFields.Pos, SampleFields.X), P(AiList, SampleFields.Pos, SampleFields.Y),
-        P(AiList, SampleFields.Pos, SampleFields.Z), P(AiList, SampleFields.RangeM), P(AiList, PointsReached),
+        P(AiList, SampleFields.Pos, SampleFields.Z), P(AiList, SampleFields.RangeM), P(AiList, PointsReached), AiList + "." + NearestRangeM,
         UnitList + "." + SampleFields.Count, P(UnitList, SampleFields.Id), P(UnitList, SampleFields.Pos, SampleFields.X), P(UnitList, SampleFields.Pos, SampleFields.Y),
         P(UnitList, SampleFields.Pos, SampleFields.Z), P(UnitList, SampleFields.VelMps, SampleFields.X), P(UnitList, SampleFields.VelMps, SampleFields.Y),
         P(UnitList, SampleFields.VelMps, SampleFields.Z), P(UnitList, SampleFields.RangeM), P(UnitList, TrackErrorM), P(UnitList, SeenByEnemyAgeS),
