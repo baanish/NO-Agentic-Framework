@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
@@ -529,6 +530,51 @@ internal static class Act
 
         reply[ReplyFields.Value] = entry.GetSerializedValue();
         return reply;
+    }
+
+    /// <summary>Configuration Manager's plugin GUID, the same in every release.</summary>
+    const string ConfigManagerGuid = "com.bepis.bepinex.configurationmanager";
+
+    /// <summary>
+    /// <c>config_menu</c>: opens or closes Configuration Manager's window through its own public properties, found by
+    /// reflection so the framework takes no dependency on it. <c>search</c> sets SearchString as typing in the window's search
+    /// box does: it filters to the settings whose text holds every word (a plugin's GUID or name brings its section up), and
+    /// while it holds any text every plugin shows expanded. Set after DisplayingWindow, whose opening builds the list it filters.
+    /// No key is pressed.
+    /// </summary>
+    public static Dictionary<string, object?> ConfigMenu(Dictionary<string, string> args)
+    {
+        if (CommandArgs.ConfigMenuArgsError(args) is { } wrong)
+        {
+            return Plugin.Refuse($"{CommandNames.ConfigMenu} {wrong}");
+        }
+
+        if (!Chainloader.PluginInfos.TryGetValue(ConfigManagerGuid, out var info) || info.Instance == null)
+        {
+            return Plugin.Refuse($"Configuration Manager ({ConfigManagerGuid}) is not loaded: add its build folder to the scenario's plugins, or enable it in the install for mirror");
+        }
+
+        var type = info.Instance.GetType();
+        const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        if (type.GetProperty("DisplayingWindow", Members) is not { CanWrite: true } window)
+        {
+            return Plugin.Refuse($"Configuration Manager {info.Metadata.Version} has no settable DisplayingWindow");
+        }
+
+        var search = type.GetProperty("SearchString", Members);
+        bool searching = args.TryGetValue(CommandArgs.Search, out var text);
+        if (searching && search is not { CanWrite: true })
+        {
+            return Plugin.Refuse($"Configuration Manager {info.Metadata.Version} has no settable SearchString");
+        }
+
+        window.SetValue(info.Instance, args[CommandArgs.Show] == "true", null);
+        if (searching)
+        {
+            search!.SetValue(info.Instance, text, null);
+        }
+
+        return Plugin.Ok();
     }
 
     /// <summary>
