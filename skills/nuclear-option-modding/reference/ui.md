@@ -2,6 +2,11 @@
 
 Covers cloning the game's UI, map and HUD layout, drawing text and shapes, UI frame cost, fair play, Configuration Manager settings, migrations, runways and UI input. Read it before you build or change anything the player sees on screen or in the settings menu.
 
+## Show every visible change
+
+- A change the player can see (a setting in the F1 Configuration Manager menu, a HUD label, the map or other in-game UI, a cockpit display) ships with in-game screenshots of each changed state, taken with NO-Agentic-Framework ([testing.md](testing.md#check-what-the-player-sees)).
+- Show them to the user before you call the PR merge-ready. A visual change isn't done until the user has seen it.
+
 ## Cloning the game's UI
 
 All additive.
