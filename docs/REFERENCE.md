@@ -9,7 +9,7 @@ Every command, option, step and sample path `no-agentic` offers, and what the fr
 - Requirements: Windows, Steam running, and BepInEx 5.4.22 or later in the game. The tool finds the game in any Steam library, else at `--game-dir <dir>` or `NUCLEAR_OPTION_DIR`.
 - Scenarios point at the mod's build folder by path, wherever the mod's repo lives.
 - Run folders land in `.agentic/runs/` under the current directory. The runner refuses a run folder inside the game install or inside a plugins entry.
-- Global install, the alternative: after `pwsh ./build/Build.ps1`, `dotnet tool install -g NoAgenticFramework.Runner --version 0.1.1 --add-source artifacts` puts `no-agentic` on the PATH for use from a mod's own repo root, with run folders under it. Uninstall first to replace the same version.
+- Global install, the alternative: after `pwsh ./build/Build.ps1`, `dotnet tool install -g NoAgenticFramework.Runner --version 0.1.2 --add-source artifacts` puts `no-agentic` on the PATH for use from a mod's own repo root, with run folders under it. Uninstall first to replace the same version.
 - In place, with nothing installed, once `pwsh ./build/Build.ps1` has built the plugin: `dotnet run --project src/NoAgenticFramework.Runner -c Release -- smoke <mod build folder>`.
 - The CLI refuses an unknown command, an unknown or repeated flag, and a flag missing its value, and lists the valid arguments for that command (`realtime=true` once ran silently at 4x).
 - `no-agentic doctor [--game-dir <dir>]` (MCP `doctor`) tries each thing a launch needs without launching: the session lock under `%LOCALAPPDATA%\no-agentic`, an export of the PlayerPrefs key, the game folder and its BepInEx version and Doorstop config, a test folder under the Missions folder, no Nuclear Option already running, whether BepInEx has run once (its `config` folder, which only `live` needs; missing reads ok with that note), Steam running, and the game build id. Each prints `ok` or `blocked` with its path and error; exit 0 when all are ok, 2 otherwise. Run it before handing a game queue to a sandboxed agent.
@@ -29,7 +29,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 
 - A build folder.
 - `installed:<id>`: a plugin folder in the install's `BepInEx/plugins`, then `disabledPlugins`, by its NOMM `meta.json` id where it has one, else its name. Lint lists the ids it can see when one is wrong, and refuses a folder holding no plugin (a content addon).
-- `content:<file> host=<guid> keys=<jsonKey>[,...]`: a content addon with no plugin of its own, such as a Blueprinter `.nobp`, copied under the profile's plugins. In `mirror` it replaces the installed copy of the same addon, matched by file name without its version. Its ready gate needs the host loaded and `catalog` listing every key. A host registers its units after the main menu loads, so the game's start into the mission waits, up to 60 s, until the game lists every content key, the header's `"aircraft"` and the type of every aircraft, vehicle and ship the mission places. The host's log check judges its errors. In `mirror` the host scans every installed addon too, so use `clean` to judge one alone.
+- `content:<file> host=<guid> keys=<jsonKey>[,...]`: a content addon with no plugin of its own, such as a Blueprinter `.nobp`, copied under the profile's plugins. In `mirror` it replaces the installed copy of the same addon, matched by file name without its version. Its ready gate needs the host loaded and `catalog` listing every key. A host registers its units after the main menu loads, so the game's start into the mission, and a `--join` client's join, waits up to 60 s, until the game lists every content key, the header's `"aircraft"` and the type of every aircraft, vehicle and ship the mission file places (a `builtin:` mission adds none). The host's log check judges its errors. In `mirror` the host scans every installed addon too, so use `clean` to judge one alone.
 - `live` takes only `installed:` entries enabled in `BepInEx/plugins` and `content:` files already under it, gated in place with nothing copied.
 - `no-agentic smoke installed:<id>` runs `mirror`. `--live` runs it in `live`, the only way smoke writes the install.
 - To test a weapon a mod adds, give the player's jet a loadout that carries it, its keys from `call catalog kind=hardpoints type=<aircraft jsonKey>`: `docs/WRITING-SCENARIOS.md` "Test a new weapon", `examples/actions/custom_loadout.scenario.jsonc`.
@@ -259,6 +259,7 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 - A mission unit's UniqueName keys its contact, and so does an aircraft, vehicle or ship spawn's name: `contacts.SAM1.live`. Lint lists the names the mission and earlier spawns have.
 - A sample's `contacts` follow the HUD's fair-play rules: `live` is false once a track is over 4 s old; a unit with no faction is marked, live, from the start.
 - `own.type` names the player's aircraft type.
+- `own.airbrake` reads how far the player's air brake is open, 0 to 1: the most open of its Airbrake components and split control surfaces, absent for an aircraft with neither. The game opens either only at a throttle of exactly 0, so it tells a closed throttle from an idle just above 0, which `own.inputs.throttle` (three decimals) reads as 0 too; a split surface also opens with yaw (`examples/observation/airbrake.scenario.jsonc`).
 - Every sample carries `sample_ms`, the plugin's own cost.
 
 ### Truth paths
@@ -266,6 +267,7 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 Truth paths read what no player sees.
 
 - `truth.ai.<UniqueName>.state`, `.target`, `.weapon`, `.points_reached`: what a game AI aircraft is doing, keyed by aircraft only. `truth.ai.own` is the player's own pilot.
+- `truth.ai.<UniqueName>.pos.x`, `.pos.y`, `.pos.z` and `.range_m`: where the aircraft is and its range from the player, as `truth.units` gives them; `range_m` is absent while the player has no live aircraft. `truth.ai` holds up to 32 AI aircraft, nearest first, so it reaches aircraft that `truth.units` and `contacts` miss when 32 nearer ground units fill them.
 - `truth.units.<UniqueName>` for every mission or spawned unit: `pos`, `alive`, `side`, `type`, `vel_mps` for movers, `range_m` from the player, `track_error_m` from where the player tier shows it, `seen_by_enemy`.
 - `truth.missiles.<spawn name>`: `owner`, `target`, `seeker`, `seeker_mode`, `range_m` to its target.
 - `truth.seen_by_enemy` and `truth.seen_by_enemy_age_s`: whether and how freshly a side hostile to the player tracks the player's aircraft (`examples/truth/`).

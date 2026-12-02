@@ -300,6 +300,10 @@ internal static class ScenarioFileTests
             "waiting on ai_launch, a truth-tier event, records truth");
         ExpectContains(Errors("{ \"check\": { \"path\": \"truth.ai.Bandit1.alt_m\", \"gt\": 1 } }", Units, FixturesDir)[0], "unknown path \"truth.ai.Bandit1.alt_m\" (valid: truth.ai.count, truth.ai.*.id");
         ExpectContains(Errors("{ \"check\": { \"path\": \"truth.ai.Bandit1.state\", \"gt\": 1 } }", Units, FixturesDir)[0], "truth.ai.Bandit1.state is a string");
+        Expect(Parse("{ \"check\": { \"all\": [ { \"path\": \"truth.ai.Bandit1.range_m\", \"lt\": 8000 }, { \"path\": \"truth.ai.Bandit1.pos.x\", \"gt\": 0 },"
+            + " { \"path\": \"truth.ai.Bandit1.pos.y\", \"gt\": 500 }, { \"path\": \"truth.ai.Bandit1.pos.z\", \"lt\": 0 } ] } }", Units, FixturesDir).ReadsTruth,
+            "an AI aircraft's range_m and pos are truth paths");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"truth.ai.Bandit1.range_m\", \"eq\": \"near\" } }", Units, FixturesDir)[0], "truth.ai.Bandit1.range_m is a number");
 
         ExpectContains(Errors("{ \"ai\": { \"pin\": \"Bandit1\" } }, " + Check, Units, FixturesDir)[0], "steps[0].ai: takes pin with target, path with points, or release alone");
         ExpectContains(Errors("{ \"ai\": { \"release\": \"Bandit1\", \"target\": \"own\" } }, " + Check, Units, FixturesDir)[0], "takes pin with target, path with points, or release alone");

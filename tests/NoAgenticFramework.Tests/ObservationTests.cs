@@ -25,13 +25,14 @@ internal static class ObservationTests
     /// Three samples: one recorded in a real fixture run while m1 closed (observe.sample.jsonl), one recorded from a stock jet in a hold
     /// with its flight fields (flight.sample.jsonl, run 20261012-113600-flight_telemetry), and one from a stock jet in a 4 g pull with an
     /// attached camera's block (camera.sample.jsonl, run 20261019-115715-attached_pull_push), and one from an observer in the open aircraft menu with the
-    /// KR-67 bought (hangar.sample.jsonl, run 20261129-155123-take_an_aircraft, its installed workshop liveries left out). Every path they hold is in the catalog, a keyed item's paths (the missile
+    /// KR-67 bought (hangar.sample.jsonl, run 20261129-155123-take_an_aircraft, its installed workshop liveries left out), and one from a
+    /// Fighter1 with its air brake open (airbrake.sample.jsonl, run 20261201-231115-airbrake_fighter1). Every path they hold is in the catalog, a keyed item's paths (the missile
     /// m1, the contact m1, the watched UI names, the twin-engine jet's engines 0 and 1) as their catalog template, and every catalog path is in one of them,
     /// so the plugin and the catalog lint reads can't drift apart.
     /// </summary>
     static void RecordedSampleMatchesCatalog()
     {
-        var samples = new[] { "observe.sample.jsonl", "flight.sample.jsonl", "camera.sample.jsonl", "observer.sample.jsonl", "hangar.sample.jsonl" }.Select(f => LoadTrace(f).Single(r => r.Kind == RecordKinds.Sample));
+        var samples = new[] { "observe.sample.jsonl", "flight.sample.jsonl", "camera.sample.jsonl", "observer.sample.jsonl", "hangar.sample.jsonl", "airbrake.sample.jsonl" }.Select(f => LoadTrace(f).Single(r => r.Kind == RecordKinds.Sample));
         var keyed = new[]
             {
                 (SampleFields.ThreatsMissiles, "m1"), (SampleFields.Contacts, "m1"), (SampleFields.Ui, "AgenticFixtureArrow"), (SampleFields.Ui, "AgenticFixtureLabel"),
