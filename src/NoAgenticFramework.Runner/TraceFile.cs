@@ -82,7 +82,8 @@ public sealed class TraceFile(string path)
 
     /// <summary>
     /// A record's fields as the paths <see cref="SampleFields"/> describes: dotted, a list as its count, and a keyed list's items
-    /// with a non-empty key under that key. Every list's objects also go into <paramref name="lists"/> for named checks.
+    /// with a non-empty key under that key, and the AI list's <see cref="TruthFields.NearestRangeM"/>. Every list's objects also go
+    /// into <paramref name="lists"/> for named checks.
     /// </summary>
     static void Flatten(JsonElement e, string prefix, Dictionary<string, object> into, Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> lists)
     {
@@ -122,6 +123,12 @@ public sealed class TraceFile(string path)
                         {
                             Flatten(item, $"{path}.{named}.", into, lists);
                         }
+                    }
+
+                    if (path == TruthFields.AiList && lists[path].Where(i => !Equals(i.GetValueOrDefault(SampleFields.Name), TruthFields.Own))
+                            .Select(i => i.GetValueOrDefault(SampleFields.RangeM)).OfType<double>().ToList() is { Count: > 0 } ranges)
+                    {
+                        into[path + "." + TruthFields.NearestRangeM] = ranges.Min();
                     }
 
                     break;
