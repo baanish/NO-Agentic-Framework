@@ -20,7 +20,7 @@ The framework tests mods. It never plays for the user, and never flies in a publ
 
 One game at a time: the framework refuses while any Nuclear Option process runs. When a run is refused over an earlier session, read `no-agentic status`: a live game is someone playing, so wait or ask; a session whose game has exited is recovered by the next `no-agentic` command, so run it and report what it restored. When a scenario needs something `lint --list` does not offer, follow `AGENTS.md`.
 
-A sandboxed agent shell can be refused the game (`UnauthorizedAccessException` on `session.lock`, or the PlayerPrefs registry key, the Missions folder or the game folder denied). `no-agentic doctor` names what is blocked. Drive the runs through the framework's MCP tools, which run outside the sandbox ([AGENTS.md](https://github.com/baanish/NO-Agentic-Framework/blob/main/AGENTS.md)).
+A sandboxed agent shell can be refused the game (`UnauthorizedAccessException` on `session.lock`, or the PlayerPrefs registry key, the Missions folder or the game folder denied). `no-agentic doctor` names what is blocked. An ssh shell can't launch the game either: it runs in Windows session 0, with no desktop for the game's window. From ssh, start the runner through a scheduled task that runs as the signed-in user with an interactive logon. Drive the runs through the framework's MCP tools, which run outside the sandbox ([AGENTS.md](https://github.com/baanish/NO-Agentic-Framework/blob/main/AGENTS.md)).
 
 ## Keep tests honest
 

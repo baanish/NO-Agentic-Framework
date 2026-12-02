@@ -99,9 +99,25 @@ public static partial class Game
         }
     }
 
+    /// <summary>
+    /// Why the game can't open its window from Windows session <paramref name="sessionId"/>, or null. Session 0 holds services
+    /// and the shells an ssh server starts, and has no interactive desktop.
+    /// </summary>
+    internal static string? DesktopSessionProblem(int sessionId) => sessionId == 0
+        ? "the runner is in Windows session 0, where services and ssh shells run. It has no desktop for the game's window, so the game would stall at startup with \"DX11 could not switch resolution\" in player.log. Run it from the signed-in user's desktop session: a terminal on the desktop, or a scheduled task that runs as that user with an interactive logon"
+        : null;
+
     /// <summary>Every precondition a person would otherwise find out about mid-run, checked before anything is written.</summary>
-    public static void Preflight(string gameDir, bool live)
+    public static void Preflight(string gameDir, bool live, bool steam)
     {
+        using (var self = Process.GetCurrentProcess())
+        {
+            if (!steam && DesktopSessionProblem(self.SessionId) is { } problem)
+            {
+                throw new HarnessException(problem + ". Nothing was launched.");
+            }
+        }
+
         RefuseOwnerGame(Array.Empty<int>());
 
         // A mod's Build.ps1 -Install waits for the game to exit, then copies into BepInEx/plugins (NO-Missile-Indicators/build/

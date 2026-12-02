@@ -107,6 +107,11 @@ internal static class RunnerDiagnostics
         });
         string probe = Path.Combine(Game.MissionsDir, $"_agentic_doctor_{Guid.NewGuid():N}");
         Check(probe, () => { Directory.CreateDirectory(probe); Directory.Delete(probe); return "test folder created and removed"; });
+        Check("Windows session", () =>
+        {
+            using var self = Process.GetCurrentProcess();
+            return Game.DesktopSessionProblem(self.SessionId) is { } problem ? throw new IOException(problem) : $"session {self.SessionId}";
+        });
         Check("process: NuclearOption.exe", () =>
         {
             var games = Process.GetProcessesByName("NuclearOption");
