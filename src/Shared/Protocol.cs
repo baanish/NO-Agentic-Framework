@@ -1036,6 +1036,14 @@ public static class SampleFields
 
     public const string FuelFrac = "fuel_frac";
     public const string Gear = "gear";
+
+    /// <summary>
+    /// How far the player's air brake is open, 0 to 1: the most open of its Airbrake components (openAmount, Airbrake.cs:66-67)
+    /// and split control surfaces (splitAmount over maxSplit, ControlSurfaceJob_Math.cs:76-80). Both open only at a throttle of
+    /// exactly 0, so an idle throttle above it reads 0; a split surface also opens with yaw. Absent for an aircraft with neither.
+    /// </summary>
+    public const string Airbrake = "airbrake";
+
     public const string Inputs = "inputs";
     public const string Pitch = "pitch";
     public const string Roll = "roll";
@@ -1194,7 +1202,7 @@ public static class SampleFields
         P(Own, Id), P(Own, Pos, X), P(Own, Pos, Y), P(Own, Pos, Z), OwnAltMslM, OwnAltAglM, OwnTasMps, P(Own, GsMps), P(Own, Mach),
         OwnHdgDeg, P(Own, TrackDeg), P(Own, PitchDeg), OwnRollDeg, P(Own, VsMps), P(Own, VelMps, X), P(Own, VelMps, Y), P(Own, VelMps, Z),
         P(Own, GKin), P(Own, FuelFrac), P(Own, Inputs, Pitch), P(Own, Inputs, Roll), P(Own, Inputs, Yaw), P(Own, Inputs, Throttle),
-        P(Own, Inputs, Brake), P(Own, Station, Ammo), P(Own, Target, Count), P(Own, HpFrac), P(Contacts, Count), P(ThreatsMissiles, Count), P(Threats, Rwr, Count),
+        P(Own, Inputs, Brake), P(Own, Airbrake), P(Own, Station, Ammo), P(Own, Target, Count), P(Own, HpFrac), P(Contacts, Count), P(ThreatsMissiles, Count), P(Threats, Rwr, Count),
         P(Contacts, AnyKey, Id), P(Contacts, AnyKey, Pos, X), P(Contacts, AnyKey, Pos, Y), P(Contacts, AnyKey, Pos, Z), P(Contacts, AnyKey, RangeM),
         P(Contacts, AnyKey, BearingDeg), P(ThreatsMissiles, AnyKey, Id), P(ThreatsMissiles, AnyKey, RangeM), P(ThreatsMissiles, AnyKey, BearingDeg),
         P(ThreatsMissiles, AnyKey, Cam, X), P(ThreatsMissiles, AnyKey, Cam, Y), P(ThreatsMissiles, AnyKey, Cam, Z),

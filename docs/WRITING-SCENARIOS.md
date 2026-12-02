@@ -192,7 +192,7 @@ Flares do nothing against a radar seeker. The templates' Multirole1 carries IR f
 { "check": { "log": "^Fixture throttle held 1 s$", "source": "NO Agentic Fixture", "since": "hold" }, "within": 2, "label": "the mod reads the hold as held" },
 ```
 
-Check what the mod did with it (a log line, a UI element, a config it saves) and, where it matters, what the game did (`own.inputs.throttle`). Leave `fly mode=hold` off meanwhile: Fly pins the throttle every frame. The source reads as a `Custom` controller's `Button`, which Detents counts as a key; a check that needs a keyboard or an analog axis specifically can't be made this way. `examples/fixture/held_throttle.scenario.jsonc` PASSes against the fixture mod's known-good reader and FAILs against its known-bad one, which reads a held axis as one tap.
+Check what the mod did with it (a log line, a UI element, a config it saves) and, where it matters, what the game did (`own.inputs.throttle`; it reads an idle just above 0 and a closed throttle both as 0, but only the closed one opens the air brake, which `own.airbrake` reads). Leave `fly mode=hold` off meanwhile: Fly pins the throttle every frame. The source reads as a `Custom` controller's `Button`, which Detents counts as a key; a check that needs a keyboard or an analog axis specifically can't be made this way. `examples/fixture/held_throttle.scenario.jsonc` PASSes against the fixture mod's known-good reader and FAILs against its known-bad one, which reads a held axis as one tap.
 
 ## Drive a UI no command reaches with computer use
 
