@@ -1,4 +1,4 @@
 { "JsonVersion": 6,
   "aircraft": [ { "UniqueName": "Agentic_Own", "playerControlled": true }, { "UniqueName": "Bandit1" }, { "UniqueName": "Bandit 1.A" } ],
-  "vehicles": [ { "UniqueName": "SAM1" } ], "scenery": [ { "UniqueName": "Tree" } ],
+  "vehicles": [ { "UniqueName": "SAM1" } ], "airbases": [ { "UniqueName": "Base1", "DisplayName": "First Base" } ], "scenery": [ { "UniqueName": "Tree" } ],
   "objectives": [ { "Type": "None", "UniqueName": "Mission Start", "Outcomes": [] } ] }

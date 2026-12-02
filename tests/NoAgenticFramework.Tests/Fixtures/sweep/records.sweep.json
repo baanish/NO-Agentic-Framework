@@ -1,0 +1,240 @@
+[
+  {
+    "condition": "baseline",
+    "started_utc": "2026-12-01T10:00:00Z",
+    "folder": "20261201-100000-baseline",
+    "verdict": "MEASURED",
+    "reason": "3 records",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1200,
+        "mean_ms": 16.0,
+        "p95_ms": 22.0,
+        "start_rt": 16.0,
+        "end_rt": 36.0
+      }
+    ],
+    "present_mon": null,
+    "present_mon_count_rms": null,
+    "not_run": 0,
+    "present_mon_failure": null,
+    "records": {
+      "aircraft at start, the player's included": 33,
+      "Primeva MBT1 alive before w1": 25,
+      "nearest AI aircraft at w1 (m)": null
+    }
+  },
+  {
+    "condition": "a",
+    "started_utc": "2026-12-01T10:03:00Z",
+    "folder": "20261201-100300-a",
+    "verdict": "MEASURED",
+    "reason": "2 records",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1200,
+        "mean_ms": 16.1,
+        "p95_ms": 22.1,
+        "start_rt": 16.0,
+        "end_rt": 36.0
+      }
+    ],
+    "present_mon": null,
+    "present_mon_count_rms": null,
+    "not_run": 0,
+    "present_mon_failure": null,
+    "records": {
+      "aircraft at start, the player's included": 33,
+      "Primeva MBT1 alive before w1": 24
+    }
+  },
+  {
+    "condition": "b",
+    "started_utc": "2026-12-01T10:06:00Z",
+    "folder": "20261201-100600-b",
+    "verdict": "MEASURED",
+    "reason": "1 records",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1200,
+        "mean_ms": 16.2,
+        "p95_ms": 22.2,
+        "start_rt": 16.0,
+        "end_rt": 36.0
+      }
+    ],
+    "present_mon": null,
+    "present_mon_count_rms": null,
+    "not_run": 0,
+    "present_mon_failure": null,
+    "records": {
+      "aircraft at start, the player's included": 33
+    }
+  },
+  {
+    "condition": "c",
+    "started_utc": "2026-12-01T10:09:00Z",
+    "folder": "20261201-100900-c",
+    "verdict": "INCONCLUSIVE",
+    "reason": "setup: not met within 25 s: own.alive false (= true)",
+    "contaminated": false,
+    "windows": [],
+    "present_mon": null,
+    "present_mon_count_rms": null,
+    "not_run": 0,
+    "present_mon_failure": null,
+    "records": {}
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-12-01T10:12:00Z",
+    "folder": "20261201-101200-baseline",
+    "verdict": "MEASURED",
+    "reason": "2 records",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1200,
+        "mean_ms": 16.4,
+        "p95_ms": 22.4,
+        "start_rt": 16.0,
+        "end_rt": 36.0
+      }
+    ],
+    "present_mon": null,
+    "present_mon_count_rms": null,
+    "not_run": 0,
+    "present_mon_failure": null,
+    "records": {
+      "aircraft at start, the player's included": 33,
+      "Primeva MBT1 alive before w1": 22
+    }
+  },
+  {
+    "condition": "a",
+    "started_utc": "2026-12-01T10:15:00Z",
+    "folder": "20261201-101500-a",
+    "verdict": "MEASURED",
+    "reason": "2 records",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1200,
+        "mean_ms": 16.5,
+        "p95_ms": 22.5,
+        "start_rt": 16.0,
+        "end_rt": 36.0
+      }
+    ],
+    "present_mon": null,
+    "present_mon_count_rms": null,
+    "not_run": 0,
+    "present_mon_failure": null,
+    "records": {
+      "aircraft at start, the player's included": 33,
+      "Primeva MBT1 alive before w1": 20
+    }
+  },
+  {
+    "condition": "b",
+    "started_utc": "2026-12-01T10:18:00Z",
+    "folder": "20261201-101800-b",
+    "verdict": "INCONCLUSIVE",
+    "reason": "setup: not met within 25 s: own.alive false (= true)",
+    "contaminated": false,
+    "windows": [],
+    "present_mon": null,
+    "present_mon_count_rms": null,
+    "not_run": 0,
+    "present_mon_failure": null,
+    "records": {
+      "aircraft at start, the player's included": 40,
+      "Primeva MBT1 alive before w1": 99,
+      "nearest AI aircraft at w1 (m)": 5000
+    }
+  },
+  {
+    "condition": "a",
+    "started_utc": "2026-12-01T10:21:00Z",
+    "folder": "20261201-102100-a",
+    "verdict": "MEASURED",
+    "reason": "1 records",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1200,
+        "mean_ms": 16.7,
+        "p95_ms": 22.7,
+        "start_rt": 16.0,
+        "end_rt": 36.0
+      }
+    ],
+    "present_mon": null,
+    "present_mon_count_rms": null,
+    "not_run": 0,
+    "present_mon_failure": null,
+    "records": {
+      "aircraft at start, the player's included": 33
+    }
+  },
+  {
+    "condition": "baseline",
+    "started_utc": "2026-12-01T10:24:00Z",
+    "folder": "20261201-102400-baseline",
+    "verdict": "MEASURED",
+    "reason": "2 records",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1200,
+        "mean_ms": 16.8,
+        "p95_ms": 22.8,
+        "start_rt": 16.0,
+        "end_rt": 36.0
+      }
+    ],
+    "present_mon": null,
+    "present_mon_count_rms": null,
+    "not_run": 0,
+    "present_mon_failure": null,
+    "records": {
+      "aircraft at start, the player's included": 33,
+      "Primeva MBT1 alive before w1": 27
+    }
+  },
+  {
+    "condition": "b",
+    "started_utc": "2026-12-01T10:27:00Z",
+    "folder": "20261201-102700-b",
+    "verdict": "MEASURED",
+    "reason": "1 records",
+    "contaminated": false,
+    "windows": [
+      {
+        "label": "w1",
+        "frames": 1200,
+        "mean_ms": 16.9,
+        "p95_ms": 22.9,
+        "start_rt": 16.0,
+        "end_rt": 36.0
+      }
+    ],
+    "present_mon": null,
+    "present_mon_count_rms": null,
+    "not_run": 0,
+    "present_mon_failure": null,
+    "records": {
+      "aircraft at start, the player's included": 32
+    }
+  }
+]

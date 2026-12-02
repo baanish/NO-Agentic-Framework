@@ -105,7 +105,8 @@ internal static class Program
         sweep measures what each mod in a sweep file costs in frame time: it runs the sweep's scenario (the war template unless it
         names another) once a condition, a baseline with no mod between every few, each mod's profile built from its own plugins
         and its dependencies' in clean or mirror, and writes report.md under .agentic/sweeps/: each mod's change in average and
-        5% low FPS over its dependency set against the interpolated baseline, with the baselines' noise band. --presentmon adds
+        5% low FPS over its dependency set against the interpolated baseline, with the baselines' noise band, then each
+        condition's scenario records. --presentmon adds
         PresentMon's frame times, GPU busy time and 1% low FPS. Exit 0 with a report, 2 when fewer than two baselines counted.
         mcp serves these commands as MCP tools over stdio, for an agent's MCP client.
         """;

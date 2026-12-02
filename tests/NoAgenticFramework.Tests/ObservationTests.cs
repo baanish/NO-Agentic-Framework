@@ -19,23 +19,25 @@ internal static class ObservationTests
         ("a list of strings reads as one string and its count, a keyed list keys only the items with a name, and a watched name counts its visible instances", Flattening),
         ("every field a recorded sample holds is in the catalog", RecordedSampleMatchesCatalog),
         ("body rates, attack and sideslip read in the attitude's signs, and every pilot state is a word lint knows", FlightSigns),
+        ("a runway offset reads right of the centreline and short of the touchdown point as positive, whatever way the runway runs", RunwayOffsets),
     };
 
     /// <summary>
-    /// Three samples: one recorded in a real fixture run while m1 closed (observe.sample.jsonl), one recorded from a stock jet in a hold
+    /// Seven samples: one recorded in a real fixture run while m1 closed (observe.sample.jsonl), one recorded from a stock jet in a hold
     /// with its flight fields (flight.sample.jsonl, run 20261012-113600-flight_telemetry), and one from a stock jet in a 4 g pull with an
     /// attached camera's block (camera.sample.jsonl, run 20261019-115715-attached_pull_push), and one from an observer in the open aircraft menu with the
-    /// KR-67 bought (hangar.sample.jsonl, run 20261129-155123-take_an_aircraft, its installed workshop liveries left out), and one from a
-    /// Fighter1 with its air brake open (airbrake.sample.jsonl, run 20261201-231115-airbrake_fighter1). Every path they hold is in the catalog, a keyed item's paths (the missile
-    /// m1, the contact m1, the watched UI names, the twin-engine jet's engines 0 and 1) as their catalog template, and every catalog path is in one of them,
+    /// KR-67 bought (hangar.sample.jsonl, run 20261129-155123-take_an_aircraft, its installed workshop liveries left out), one from a
+    /// Fighter1 with its air brake open (airbrake.sample.jsonl, run 20261201-231115-airbrake_fighter1), and one from a stock jet the game's
+    /// landing AI flies 6 km short of Sandrift's runway (landing.sample.jsonl, run 20261201-222106-landing). Every path they hold is in the catalog, a keyed item's paths (the missile
+    /// m1, the contact m1, the watched UI names, the compass among them, the twin-engine jet's engines 0 and 1) as their catalog template, and every catalog path is in one of them,
     /// so the plugin and the catalog lint reads can't drift apart.
     /// </summary>
     static void RecordedSampleMatchesCatalog()
     {
-        var samples = new[] { "observe.sample.jsonl", "flight.sample.jsonl", "camera.sample.jsonl", "observer.sample.jsonl", "hangar.sample.jsonl", "airbrake.sample.jsonl" }.Select(f => LoadTrace(f).Single(r => r.Kind == RecordKinds.Sample));
+        var samples = new[] { "observe.sample.jsonl", "flight.sample.jsonl", "camera.sample.jsonl", "observer.sample.jsonl", "hangar.sample.jsonl", "airbrake.sample.jsonl", "landing.sample.jsonl" }.Select(f => LoadTrace(f).Single(r => r.Kind == RecordKinds.Sample));
         var keyed = new[]
             {
-                (SampleFields.ThreatsMissiles, "m1"), (SampleFields.Contacts, "m1"), (SampleFields.Ui, "AgenticFixtureArrow"), (SampleFields.Ui, "AgenticFixtureLabel"),
+                (SampleFields.ThreatsMissiles, "m1"), (SampleFields.Contacts, "m1"), (SampleFields.Ui, "AgenticFixtureArrow"), (SampleFields.Ui, "AgenticFixtureLabel"), (SampleFields.Ui, "compass"),
                 (SampleFields.OwnEngines, "0"), (SampleFields.OwnEngines, "1"),
             }
             .Select(k => (List: k.Item1, Prefix: $"{k.Item1}.{k.Item2}.")).ToList();
@@ -102,6 +104,21 @@ internal static class ObservationTests
             .Select(c => Rules.PilotWord(c, holding: false)).Append(Rules.PilotWord("PilotPlayerState", holding: true)).ToList();
         ExpectText(string.Join(" ", words), "player combat takeoff landing landing taxi parked other hold");
         Expect(words.All(SampleFields.PilotStates.Contains), "every word is one lint knows");
+    }
+
+    /// <summary>
+    /// Landing east on a 300 m runway, 2,000 m short and 40 m south: right of the centreline. Landing north, 10 m west and 50 m
+    /// past: left of it and past. On a carrier's angled deck running 084, 2,000 m short and 48 m left of its line.
+    /// </summary>
+    static void RunwayOffsets()
+    {
+        string Offsets(double dx, double dz, double fx, double fz) =>
+            Rules.RunwayOffsetsM(dx, dz, fx, fz) is var (lateral, toTouchdown) ? $"{Format.Number(Math.Round(lateral, 2))} {Format.Number(Math.Round(toTouchdown, 2))}" : "";
+        ExpectText(Offsets(-2000, -40, 300, 0), "40 2,000");
+        ExpectText(Offsets(-10, 50, 0, 1), "-10 -50");
+
+        double deck = 84 * Math.PI / 180, fx = Math.Sin(deck), fz = Math.Cos(deck);
+        ExpectText(Offsets(-2000 * fx - 48 * fz, -2000 * fz + 48 * fx, 250 * fx, 250 * fz), "-48 2,000");
     }
 
     static void Gear()
