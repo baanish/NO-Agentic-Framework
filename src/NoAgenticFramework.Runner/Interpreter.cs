@@ -734,8 +734,8 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         }
     }
 
-    /// <summary>A video step's recording, from its accepted reply until the runner has encoded it.</summary>
-    sealed record PendingVideo(Step Step, RunPeer Peer, string File, int Frames, int From);
+    /// <summary>A video step's recording, from its accepted reply until the runner has encoded it; <paramref name="Until"/> is its <see cref="VideoWallS"/> from that reply.</summary>
+    sealed record PendingVideo(Step Step, RunPeer Peer, string File, int Frames, int From, DateTime Until);
 
     readonly List<PendingVideo> videos = new();
 
@@ -744,7 +744,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     {
         string file = reply.GetProperty(ReplyFields.File).GetString()!;
         int frames = reply.GetProperty(EventFields.Frames).GetInt32();
-        videos.Add(new PendingVideo(step, current, file, frames, from));
+        videos.Add(new PendingVideo(step, current, file, frames, from, Now.AddSeconds(VideoWallS(frames))));
         return new StepResult(step.Kind, step.Label, Outcome.Pass, trace.LatestT, $"recording {file}: {frames} frames");
     }
 
@@ -761,8 +761,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             var until = Now.AddSeconds(VideoWallS(video.Frames));
             string label = $"encode video {video.Step.Label}".TrimEnd();
             TraceRecord? done;
-            while ((done = video.Peer.Trace.Records.Skip(video.From).FirstOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == EventNames.Video
-                       && r.Text(EventFields.File) == video.File)) is null && wait)
+            while ((done = VideoEvent(video)) is null && wait)
             {
                 if ((Interrupted() ?? (Now > until ? $"harness: no video event for {video.File} within {Format.Number(VideoWallS(video.Frames))} s (see LogOutput.log)" : null)) is { } why)
                 {
@@ -787,6 +786,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
         return ok;
     }
+
+    static TraceRecord? VideoEvent(PendingVideo video) => video.Peer.Trace.Records.Skip(video.From)
+        .FirstOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == EventNames.Video && r.Text(EventFields.File) == video.File);
 
     /// <summary>Wall seconds a recording may take: a minute, plus half a second a frame, which a 4K frame rendered and saved stays well under.</summary>
     internal static double VideoWallS(int frames) => 60 + frames * 0.5;
@@ -968,10 +970,15 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         }
     }
 
-    /// <summary>Why the steps can't go on (<see cref="Interrupted"/>), or that sim time has stood still for <see cref="StallS"/> since it last advanced past <paramref name="lastT"/>.</summary>
+    /// <summary>
+    /// Why the steps can't go on (<see cref="Interrupted"/>), or that sim time has stood still for <see cref="StallS"/> since it
+    /// last advanced past <paramref name="lastT"/>. A recording in progress on this peer holds its game's frame whenever the
+    /// disk falls behind its raw frames, for seconds at a time on a slow or nearly full disk, so until its video event or
+    /// <see cref="VideoWallS"/> sim time standing still is not a stall, and the <see cref="StallS"/> count starts after it.
+    /// </summary>
     string? Halted(ref double lastT, ref DateTime lastAdvance)
     {
-        if (trace.LatestT > lastT)
+        if (trace.LatestT > lastT || videos.Any(v => v.Peer == current && Now < v.Until && VideoEvent(v) is null))
         {
             lastT = trace.LatestT;
             lastAdvance = Now;

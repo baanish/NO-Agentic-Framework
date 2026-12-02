@@ -326,6 +326,7 @@ A `camera` step frames a shot through the game's own camera.
 - Game time is locked to the frame rate (`Time.captureFramerate`), so every frame is 1/fps of game time however long saving takes.
 - The steps after it run while it records, so a `camera` step before or during it is what it records. A scenario with one plays at 1x unless it names a speed.
 - Frames go raw to `videos/<name>.rgb` through an asynchronous GPU readback and a writer thread, 25 MB a 4K frame. The runner then encodes `videos/<name>.mp4` with ffmpeg (H.264 at preset slow, CRF 21 or the step's optional `crf`, yuv420p, faststart) and deletes the raw file once the MP4 holds `seconds` times `fps` frames.
+- When the disk falls behind the raw frames, the game holds its frame until the writer catches up, for seconds at a time on a slow or nearly full disk. Until the video event, or the runner's limit of a minute plus half a second a frame, sim time standing still is not a stall.
 - No screen-space UI is in it: no HUD and no player name.
 - Refused during a takeover. `docs/WRITING-SCENARIOS.md` "Record a video" and `examples/camera/flyby_video.scenario.jsonc` have the detail.
 
