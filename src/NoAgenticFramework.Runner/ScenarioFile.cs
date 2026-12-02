@@ -127,6 +127,8 @@ public static class ScenarioFile
     public const string Extension = ".scenario.jsonc";
     public const string DefaultTier = Profile.Mirror;
     const string MissionExtension = ".mission.json";
+    /// <summary>The extension the game saves a user mission under, <c>Missions/&lt;name&gt;/&lt;name&gt;.json</c>, which a dedicated server serves too, so a mission file copied from there is named for its folder.</summary>
+    const string SavedMissionExtension = ".json";
     public const string BuiltIn = "builtin:";
     const string Installed = "installed:", Content = "content:";
     const double DefaultTimeoutS = 150;
@@ -313,6 +315,7 @@ public static class ScenarioFile
             string relative = Path.GetFullPath(Path.Combine(baseDir, mission));
             missionFile = File.Exists(template) ? template : File.Exists(relative) ? relative : "";
             missionName = Path.GetFileName(mission).Replace(MissionExtension, "", StringComparison.OrdinalIgnoreCase);
+            missionName = missionName.EndsWith(SavedMissionExtension, StringComparison.OrdinalIgnoreCase) ? missionName[..^SavedMissionExtension.Length] : missionName;
             if (missionFile.Length == 0)
             {
                 errors.Add($"mission: \"{mission}\" is neither a template ({Names(templatesDir, MissionExtension)}) nor a file next to the scenario (one of the game's own is {BuiltIn}<name>)");
