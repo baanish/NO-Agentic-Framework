@@ -63,14 +63,16 @@ internal static class FlightTelemetry
             }, apply, autoAim);
         }
 
-        if ((Fly.MissingField(typeof(AIPilotLandingState), "runwayUsage") ?? Fly.MissingField(typeof(AIPilotShortLandingState), "runwayUsage")) is { } missingRunway)
-        {
-            Plugin.Log.LogWarning($"own.land is left out of the sample: {missingRunway} is missing in this game build.");
-        }
-        else
+        try
         {
             landingRunway = AccessTools.FieldRefAccess<AIPilotLandingState, Airbase.Runway.RunwayUsage>("runwayUsage");
             shortLandingRunway = AccessTools.FieldRefAccess<AIPilotShortLandingState, Airbase.Runway.RunwayUsage>("runwayUsage");
+        }
+        catch (Exception e)
+        {
+            landingRunway = null;
+            shortLandingRunway = null;
+            Plugin.Log.LogWarning($"own.land is left out of the sample: a runwayUsage field it reads is missing or changed in this game build: {e.Message}");
         }
 
         foreach (var (missing, group) in new[] { (filter, "own.ctl"), (fbw, "own.fbw"), (apply, "own.ap"), (autoAim, "own.ap") })
