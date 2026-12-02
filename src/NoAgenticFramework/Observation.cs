@@ -120,11 +120,18 @@ internal sealed class Observation
         }
         else
         {
-            airbrakeOpen = AccessTools.FieldRefAccess<Airbrake, float>("openAmount");
-            airbrakePart = AccessTools.FieldRefAccess<Airbrake, UnitPart>("part");
-            maxSplit = AccessTools.FieldRefAccess<ControlSurface, float>("maxSplit");
-            splitAmount = AccessTools.FieldRefAccess<ControlSurface, float>("splitAmount");
-            surfaceAircraft = AccessTools.FieldRefAccess<ControlSurface, Aircraft>("aircraft");
+            try
+            {
+                airbrakePart = AccessTools.FieldRefAccess<Airbrake, UnitPart>("part");
+                maxSplit = AccessTools.FieldRefAccess<ControlSurface, float>("maxSplit");
+                splitAmount = AccessTools.FieldRefAccess<ControlSurface, float>("splitAmount");
+                surfaceAircraft = AccessTools.FieldRefAccess<ControlSurface, Aircraft>("aircraft");
+                airbrakeOpen = AccessTools.FieldRefAccess<Airbrake, float>("openAmount");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning($"own.airbrake is left out of the sample: {e.Message}");
+            }
         }
 
         var takeDamage = AccessTools.DeclaredMethod(typeof(Missile), nameof(Missile.TakeDamage),
@@ -352,7 +359,7 @@ internal sealed class Observation
         Field(w, F.GKin, Round(ac.gForce));
         Field(w, F.FuelFrac, Math.Round(ac.GetFuelLevel(), 4));
         Field(w, F.Gear, GearWords[ac.gearState]);
-        if (airbrakes.Count + splits.Count > 0)
+        if (ac == bound && airbrakes.Count + splits.Count > 0)
         {
             float open = 0f;
             foreach (var airbrake in airbrakes)
