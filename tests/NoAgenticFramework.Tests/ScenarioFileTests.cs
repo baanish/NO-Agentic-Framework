@@ -45,6 +45,7 @@ internal static class ScenarioFileTests
         ("ui paths and named checks name a watched UI name, and each named check's fields are checked", UiNamesAndNamedChecks),
         ("config seeds and steps take their arguments; a seed is a string, a number or true/false", ConfigArguments),
         ("a config step needs a value, and in clean a config GUID must be a plugin the run loads", ConfigLint),
+        ("config_menu takes show=true with an optional search, or show=false alone, and lint refuses the rest at its step", ConfigMenuArgs),
         ("a missing or wrong-shaped ui gets one error naming it; with_text \"\" is refused; a screenshot names one file, unique in any case", UiArgumentsAndShots),
         ("a unit spawn's name keys contacts and act targets until a restart; an act step does one thing", ActsAndUnitSpawns),
         ("ai and analyze steps name units, shot_valid an earlier analysis, and a condition reads the player tier or the truth tier, never both", AiStepsAndTruthTier),
@@ -343,6 +344,22 @@ internal static class ScenarioFileTests
             "steps[0].config: needs \"value\" (a config step sets a setting; read one with no-agentic call config)");
         ExpectContains(Errors("{ \"config\": { \"guid\": \"g\", \"section\": \"S\", \"key\": \"K\", \"value\": 1, \"dry_run\": true } }, " + Check, Mirror)[0],
             "unknown field \"dry_run\" (valid: guid, section, key, value)");
+    }
+
+    static void ConfigMenuArgs()
+    {
+        string? Error(params (string Key, string Value)[] args) => CommandArgs.ConfigMenuArgsError(args.ToDictionary(a => a.Key, a => a.Value));
+        Expect(Error(("show", "true")) is null && Error(("show", "true"), ("search", "com.example.mymod")) is null && Error(("show", "true"), ("search", "")) is null
+            && Error(("show", "false")) is null, "show=true with or without a search, and show=false, are whole");
+        ExpectText(Error()!, "needs show=true or show=false");
+        ExpectText(Error(("search", "x"))!, "needs show=true or show=false");
+        ExpectText(Error(("show", "yes"))!, "show=yes: use show=true to open Configuration Manager's window or show=false to close it");
+        ExpectText(Error(("show", "false"), ("search", "x"))!, "search= goes with show=true only");
+
+        Expect(Parse("{ \"config_menu\": { \"show\": true, \"search\": \"com.example.mymod\" } }, { \"config_menu\": { \"show\": false } }, " + Check).Steps.Count == 3,
+            "lint takes an open with a search and a close");
+        ExpectText(string.Join(" | ", Errors("{ \"config_menu\": { \"show\": \"open\" } }, " + Check)),
+            "steps[0].config_menu: show=open: use show=true to open Configuration Manager's window or show=false to close it");
     }
 
     static void UiArgumentsAndShots()

@@ -46,7 +46,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 ## Launch sessions
 
 - `no-agentic launch <check>.scenario.jsonc` boots the scenario's mission with its tier and plugins and prints `{"pid", "port", "run"}` once the mission is ready. It ignores the steps, so a draft needs none. The game keeps running.
-- `no-agentic call <command> key=value ...` sends one command and prints the plugin's JSON reply. Commands: `ready`, `state`, `fly`, `mark`, `time`, `catalog`, `spawn`, `config`, `watch`, `screenshot`, `act`, `restart`, `ai`, `analyze`, `suggest`, `ui`, `perf`, `camera`, `video`, `hangar`, `handoff`. Exit 0 ok, 1 refused by the game (the reply's `refused` says why), 2 not delivered (no live session, an unknown command, or no answer).
+- `no-agentic call <command> key=value ...` sends one command and prints the plugin's JSON reply. Commands: `ready`, `state`, `fly`, `mark`, `time`, `catalog`, `spawn`, `config`, `watch`, `screenshot`, `act`, `restart`, `ai`, `analyze`, `suggest`, `ui`, `perf`, `camera`, `video`, `hangar`, `config_menu`, `handoff`. Exit 0 ok, 1 refused by the game (the reply's `refused` says why), 2 not delivered (no live session, an unknown command, or no answer).
 - `call state` prints the latest sample as one object (`own`, `contacts`, `threats`, `fly`): the quickest way to learn the paths a check can read. `call state tier=truth` adds the `truth` block beside it.
 - `call spawn kind=missile type=AAM2 faction=Boscali back_m=3000 left_m=1500 speed_mps=450 name=m1` puts a missile behind-left of the player, aimed at it. `target=<UniqueName>` aims it at another unit; `target=none` flies it on the player's heading with nothing to guide on. The sample then names it under `threats.missiles`.
 - `no-agentic stop` quits the game, restores, and writes the session's `story.md` with every call in time order and no verdict.
@@ -294,6 +294,9 @@ Truth paths read what no player sees.
 - Mods that draw with IMGUI leave nothing to read back.
 - Seed a mod's settings with `"config"` and change them mid-run with a `config` step (with a `value`). Before the first step the runner asks the game whether each names a setting a loaded plugin binds and converts to its type, and whether each seed is what the setting holds. Any that doesn't ends INCONCLUSIVE `setup:` with the plugin's list of settings. In `clean`, lint already refuses a GUID no plugins entry declares.
 - A `screenshot` step writes `shots/<name>.png` and a sidecar sample from the same frame, for a human. Screenshots never decide a verdict.
+- A `config_menu` step opens the F1 settings menu, BepInEx Configuration Manager's window, through its own `DisplayingWindow` property, with no key pressed: `{ "config_menu": { "show": true, "search": "<plugin GUID or name>" } }`, then a `screenshot` step, then `{ "config_menu": { "show": false } }` to close it.
+  - `search` goes into the window's search box, as if typed. The window then lists only the settings whose text holds every word, with every plugin expanded, so a plugin's GUID brings up its whole section. While the box holds text, the window greys out its filter toggles and the shot shows the text in the box. Leave `search` out to keep what the box holds, or pass `"search": ""` to clear it.
+  - Configuration Manager has to be loaded: list it in `"plugins"` in `clean`, or have it enabled in the install for `mirror`. Without it the step is refused and the run ends INCONCLUSIVE `setup:`.
 - The game's "<name> joined the game" notice shows the player's Steam name for about the first 30 s of a run, so a screenshot taken then carries it. Take screenshots later than that; a `video` records no screen-space UI.
 
 ### Camera

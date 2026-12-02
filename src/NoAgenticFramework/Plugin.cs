@@ -172,6 +172,7 @@ public sealed class Plugin : BaseUnityPlugin
             Command(CommandNames.Suggest, GameAi.Suggest),
             Command(CommandNames.Perf, PerfCommand),
             Command(CommandNames.Hangar, HangarMenu.Command),
+            Command(CommandNames.ConfigMenu, Act.ConfigMenu),
             Command(CommandNames.Quit, _ =>
             {
                 Fly.Release("the run ended");

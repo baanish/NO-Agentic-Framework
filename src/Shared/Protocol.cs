@@ -232,6 +232,12 @@ public static class CommandNames
     /// </summary>
     public const string Hangar = "hangar";
 
+    /// <summary>
+    /// <c>config_menu show=true [search=]</c> opens BepInEx Configuration Manager's window, the F1 settings menu, with
+    /// <c>search</c> typed into its search box first; <c>show=false</c> closes it. Refused when Configuration Manager isn't loaded.
+    /// </summary>
+    public const string ConfigMenu = "config_menu";
+
     /// <summary>The commands a scenario step may send and the arguments each takes; the plugin refuses any other argument.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> StepArgs = new Dictionary<string, string[]>
     {
@@ -261,6 +267,7 @@ public static class CommandNames
         [Camera] = new[] { CommandArgs.Mode, CommandArgs.Target, CommandArgs.DistanceM, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.X, CommandArgs.Z, CommandArgs.AltMslM },
         [Video] = new[] { CommandArgs.Name, CommandArgs.Seconds, CommandArgs.Fps, CommandArgs.Resolution, CommandArgs.Crf },
         [Hangar] = HangarRules.Args,
+        [ConfigMenu] = new[] { CommandArgs.Show, CommandArgs.Search },
     };
 
     /// <summary>
@@ -335,6 +342,9 @@ public static class CommandArgs
     /// <summary>On handoff: keep the game's sound off for the person.</summary>
     public const string Mute = "mute";
     public const string DryRun = "dry_run";
+
+    /// <summary>config_menu's own: open or close Configuration Manager's window, and the text to type into its search box.</summary>
+    public const string Show = "show", Search = "search";
     public const string Filter = "filter";
     public const string Ui = "ui";
     public const string Label = "label";
@@ -399,6 +409,13 @@ public static class CommandArgs
         scale = (float)value;
         return true;
     }
+
+    /// <summary>Why a config_menu's arguments are wrong, or null: show=true with an optional search, or show=false alone.</summary>
+    public static string? ConfigMenuArgsError(IReadOnlyDictionary<string, string> args) =>
+        !args.TryGetValue(Show, out var show) ? $"needs {Show}=true or {Show}=false"
+        : show is not ("true" or "false") ? $"{Show}={show}: use {Show}=true to open Configuration Manager's window or {Show}=false to close it"
+        : show == "false" && args.ContainsKey(Search) ? $"{Search}= goes with {Show}=true only"
+        : null;
 
     /// <summary>Why a catalog's arguments are wrong, or null: a known kind, and a <see cref="Type"/> with hardpoints and nowhere else.</summary>
     public static string? CatalogArgsError(string? kind, bool hasType) =>

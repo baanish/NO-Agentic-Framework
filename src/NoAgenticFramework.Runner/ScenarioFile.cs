@@ -658,6 +658,7 @@ public static class ScenarioFile
 
         Line($"  {CommandNames.Time} {CommandArgs.Scale}", new[] { CommandArgs.TimeScaleRange });
         Line($"  {CommandNames.Hangar} actions, exactly one a step ({CommandArgs.Weapon} with {CommandArgs.Station}), for a player with no aircraft", HangarRules.Actions);
+        Line($"  {CommandNames.ConfigMenu} {CommandArgs.Show} (Configuration Manager's window)", new[] { $"true, with an optional {CommandArgs.Search}", "false" });
         Line($"  {CommandNames.Camera} modes, each with all of its arguments", CameraRules.Shapes.Select(m => m.Value.Length > 0 ? $"{m.Key} ({string.Join(" ", m.Value)})" : m.Key));
 
         foreach (var (watch, modifiers) in WatchModifiers)
@@ -1068,6 +1069,12 @@ public static class ScenarioFile
             {
                 errors.Add($"{at}.hangar: {wrongHangar}");
             }
+        }
+
+        if (kind == CommandNames.ConfigMenu
+            && CommandArgs.ConfigMenuArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrongMenu)
+        {
+            errors.Add($"{at}.{CommandNames.ConfigMenu}: {wrongMenu}");
         }
 
         if (kind == CommandNames.Camera)
