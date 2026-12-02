@@ -1090,7 +1090,7 @@ public static class ScenarioFile
             || step.Kind == CommandNames.Camera && (Arg(CommandArgs.Target) == CommandArgs.Own || Arg(CommandArgs.Mode) is CommandArgs.ModeGame or CommandArgs.ModeCockpit)
             || step.Kind == CommandNames.Ai && Arg(CommandArgs.Target) == CommandArgs.Own
             ? $"{string.Join(" ", step.Args.Prepend(step.Kind))} needs the player's aircraft, and an observer has none"
-            : step.Condition?.Paths.FirstOrDefault(p => ownPaths.Any(o => p.StartsWith(o, StringComparison.Ordinal))) is { } path
+            : step.Condition?.Paths.FirstOrDefault(p => ownPaths.Any(o => p.StartsWith(o, StringComparison.Ordinal)) || p == $"{TruthFields.AiList}.{TruthFields.NearestRangeM}") is { } path
             ? $"{path} reads the player's aircraft, and an observer has none"
             : step.Condition?.Events.FirstOrDefault(e => EventNames.Subscribed.Contains(e) || e == EventNames.MissionReady) is { } bound
             ? $"{bound} is an event on the player's aircraft, and an observer has none"

@@ -11,7 +11,7 @@ internal static class ScenarioFileTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("every bundled scenario and example lints clean under its file's name, and every selftest case has its scenario", BundledScenariosLint),
-        ("the war template is stock, flies its header's aircraft, places 32 AI fighters and 150 ground units half a side, adds 12 aircraft a side before each later window, and gates each window on that crowd, the player near the ground lines and a launch, and records the nearest AI aircraft at each window's start and end", WarTemplateIsAStockCrowd),
+        ("the war template is stock, flies its header's aircraft, places 32 AI fighters and 150 ground units half a side, adds 12 aircraft a side before each later window, and gates each window on that crowd, the player near the ground lines and a launch, and records the nearest AI aircraft just before each window and just after it", WarTemplateIsAStockCrowd),
         ("an unknown condition field is refused with the valid fields", UnknownConditionField),
         ("an unknown path is refused with the valid paths", UnknownPath),
         ("near takes a tol, and tol without near is refused", TolWithoutNear),
@@ -467,6 +467,7 @@ internal static class ScenarioFileTests
             ("{ \"wait\": { \"path\": \"own.alive\", \"eq\": true }, \"timeout\": 5 }", "own.alive reads the player's aircraft"),
             ("{ \"check\": { \"path\": \"contacts.Bandit1.live\", \"eq\": true } }", "contacts.Bandit1.live reads the player's aircraft"),
             ("{ \"check\": { \"path\": \"truth.ai.own.state\", \"eq\": \"player controlled\" } }", "truth.ai.own.state reads the player's aircraft"),
+            ("{ \"check\": { \"path\": \"truth.ai.nearest_range_m\", \"lt\": 5000 } }", "truth.ai.nearest_range_m reads the player's aircraft"),
             ("{ \"check\": { \"path\": \"truth.seen_by_enemy_age_s\", \"lt\": 4 } }", "truth.seen_by_enemy_age_s reads the player's aircraft"),
             ("{ \"wait\": { \"event\": \"damage\" }, \"timeout\": 5 }", "damage is an event on the player's aircraft"),
             ("{ \"wait\": { \"event\": \"mission_ready\" }, \"timeout\": 5 }", "mission_ready is an event on the player's aircraft"),
@@ -562,9 +563,10 @@ internal static class ScenarioFileTests
             Expect(perf > mark && steps.Skip(mark).Take(perf - mark).Any(s => s.Kind == StepKinds.Require && s.Condition is EventCondition { Name: EventNames.AiLaunch } launch
                     && launch.Since == window),
                 $"{window} closes its frames only after a require on a launch since its mark");
-            ExpectText(string.Join(", ", steps.Skip(mark).Take(perf - mark).Select((s, i) => s.Condition is RecordCondition { Path: { } path } ? $"{path} {(mark + i < hold ? "start" : "end")}" : null)
-                    .OfType<string>()),
-                "truth.ai.nearest_range_m start, truth.ai.nearest_range_m end");
+            string Recorded(Step s) => s.Condition is RecordCondition { Path: { } path } ? $"{path} \"{s.Label}\"" : "no path record";
+            ExpectText($"{Recorded(steps[mark - 3])}, {Recorded(steps[perf + 3])}",
+                $"truth.ai.nearest_range_m \"nearest AI aircraft at the start of {window} (m)\", truth.ai.nearest_range_m \"nearest AI aircraft at the end of {window} (m)\"");
+            Expect(!steps.Skip(mark).Take(perf - mark).Any(s => s.Condition is RecordCondition { Path: "truth.ai.nearest_range_m" }), $"{window} reads no nearest range inside its perf bracket");
         }
     }
 

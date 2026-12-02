@@ -131,6 +131,7 @@ internal static class GameAiTests
         ExpectText($"{r.Text("truth.ai.Bandit1.range_m")} {r.Text("truth.ai.Bandit1.pos.x")} {r.Text("truth.ai.Bandit1.pos.y")} {r.Text("truth.ai.Bandit1.pos.z")}", "2,002.5 1,200 3,100 1,600");
         ExpectText($"{r.Text("truth.ai.Bandit 1.A.range_m")} {r.Text("truth.ai.Bandit 1.A.pos.x")} {r.Text("truth.ai.own.range_m")}", "10,002 -6,000 0");
         ExpectText(r.Text("truth.ai.nearest_range_m"), "2,002.5");
+        ExpectText(Truth("""{"k":"truth","t":1,"truth":{"ai":[{"name":"Far","range_m":9000},{"name":"Near","range_m":3000.5}]}}""").Text("truth.ai.nearest_range_m"), "3,000.5");
 
         bool Within(string name) => ScenarioFileTests.Parse($"{{ \"check\": {{ \"path\": \"truth.ai.{name}.range_m\", \"lt\": 4000 }} }}",
             "\"mission\": \"units.mission.json\", \"mods\": \"clean\",", Fixture("")).Steps[0].Condition!.Read(r, new ConditionScope(new List<TraceRecord> { r }, 1)).Ok;

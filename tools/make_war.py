@@ -49,9 +49,10 @@ GROUND_NEAR_M = 4000
 
 # How close the air fight comes is recorded instead, at each window's start and end: truth.ai.nearest_range_m, the nearest
 # AI aircraft's range among the 32 nearest truth.ai lists, the player's own pilot left out. Over five runs it read 6 to 9 km
-# through w1, 0.4 to 7.8 km through w2 and 0.6 to 5.9 km through w3, too spread for a gate. It is there while the player is
-# alive with any AI aircraft up. Each window opens on its floor of fighters a side, but no floor holds at its end, so the end's
-# record reads absent only if every AI aircraft falls during the window.
+# through w1, 0.4 to 7.8 km through w2 and 0.6 to 5.9 km through w3, too spread for a gate. A record waits for the next truth
+# record, so both sit outside the perf bracket: the start's with the alive counts just before the window, the end's right after
+# its frames are written. Either reads absent when its truth record holds no live player aircraft or no AI aircraft with a
+# range.
 NEAREST_AI = "truth.ai.nearest_range_m"
 AI_AT_START = 2 * FIRST_WAVE + 1
 
@@ -110,21 +111,20 @@ ground_names = [s["spawn"]["name"] for s in ground]
 for n, window in enumerate(WINDOWS, 1):
     if n > 1:
         steps += fighters(WAVE, f"{n}_")
-    steps += records(window)
+    steps += records(window) + [nearest_ai(f"start of {window}")]
     steps += [
         {"require": {"all": [{"path": path, "gt": floor - 1} for path, _, floor in COUNTS]},
          "label": f"at {window} at least {GROUND_FLOOR} of each ground type and {AIR_FLOOR} fighters a side are alive"},
         {"perf": {}},
         {"mark": {"label": window}},
         near(ground_names, GROUND_NEAR_M, f"start of {window}"),
-        nearest_ai(f"start of {window}"),
         {"wait": {"path": "own.alive", "eq": True}, "timeout": WINDOW_S + 5, "hold": WINDOW_S},
         near(ground_names, GROUND_NEAR_M, f"end of {window}"),
-        nearest_ai(f"end of {window}"),
         {"require": {"event": "ai_launch", "since": window}, "label": f"missiles were launched during {window}"},
         {"perf": {"label": window}},
         {"record": {"event": "frames", "field": "mean_ms", "since": window}, "label": f"{window} mean frame time (ms)"},
         {"record": {"event": "frames", "field": "p95_ms", "since": window}, "label": f"{window} p95 frame time (ms)"},
+        nearest_ai(f"end of {window}"),
     ]
 
 header = {"mission": "airborne", "aircraft": PLAYER, "mods": "clean", "plugins": [], "measure": True, "timeout": 480}
@@ -134,7 +134,7 @@ lines = [
     "// 32 AI fighters (16 Primeva KR-67s and 16 Boscali Fighter1s, 12 more a side before w2 and before w3) and 150 ground units",
     "// in two lines either side of the player's track. Each 20 s frame-time window (w1, w2, w3) opens only once the crowd is",
     "// there, requires a ground unit near the player at its start and end, and counts only if missiles were launched during",
-    "// it; the alive counts just before each window and the nearest AI aircraft's range at its start and end are records.",
+    "// it; the alive counts and the nearest AI aircraft's range just before each window, and that range just after it, are records.",
     "{",
     *(f"  {json.dumps(k)}: {json.dumps(v)}," for k, v in header.items()),
     '  "steps": [',
