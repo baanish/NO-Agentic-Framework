@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -34,6 +35,10 @@ internal sealed class Panel : MonoBehaviour
     bool visible;
     int spawnNumber, distanceM = 150;
     string? orbit;
+
+    /// <summary>The airbase Land lands at by the name fly mode=land target= takes, or null for the nearest.</summary>
+    string? landAt;
+    string landLabel = "nearest";
     string lastReply = "No command yet";
 
     /// <summary>A button's command is running: the plugin traces it by: human.</summary>
@@ -96,7 +101,8 @@ internal sealed class Panel : MonoBehaviour
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("Hold here")) TakeOver("Hold here", () => Flight(A.ModeHold));
         if (GUILayout.Button("Takeoff")) TakeOver("Takeoff", () => Flight(A.ModeTakeoff));
-        if (GUILayout.Button("Land")) TakeOver("Land", () => Send(CommandNames.Fly, "mode=land"));
+        if (GUILayout.Button("Land")) TakeOver("Land", () => Send(CommandNames.Fly, landAt is null ? new[] { "mode=land" } : new[] { "mode=land", "target=" + landAt }));
+        if (GUILayout.Button("at " + landLabel)) NextLandTarget();
         GUILayout.EndHorizontal();
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("Taxi")) TakeOver("Taxi", () => Send(CommandNames.Fly, "mode=taxi"));
@@ -142,6 +148,14 @@ internal sealed class Panel : MonoBehaviour
         Send(CommandNames.Fly, "mode=" + mode,
             "alt_msl_m=" + (altitude + (mode == A.ModeTakeoff ? 500 : 0)).ToString(CultureInfo.InvariantCulture),
             "hdg_deg=" + heading.ToString(CultureInfo.InvariantCulture), "throttle=" + throttle.ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Land's next airbase: the player's side's airbases and carriers, nearest first from where the aircraft is now, then the nearest again.</summary>
+    void NextLandTarget()
+    {
+        var targets = GameManager.GetLocalAircraft(out var ac) && ac != null ? Handoff.LandTargets(ac) : new List<(string Name, string Label)>();
+        int next = targets.FindIndex(t => t.Name == landAt) + 1;
+        (landAt, landLabel) = next < targets.Count ? targets[next] : ((string?)null, "nearest");
     }
 
     void Combat()

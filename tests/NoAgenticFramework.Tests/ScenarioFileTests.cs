@@ -11,7 +11,7 @@ internal static class ScenarioFileTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("every bundled scenario and example lints clean under its file's name, and every selftest case has its scenario", BundledScenariosLint),
-        ("the war template is stock, flies its header's aircraft, places 32 AI fighters and 150 ground units half a side, adds 12 aircraft a side before each later window, and gates each window on that crowd, the player near the ground lines and a launch", WarTemplateIsAStockCrowd),
+        ("the war template is stock, flies its header's aircraft, places 32 AI fighters and 150 ground units half a side, adds 12 aircraft a side before each later window, and gates each window on that crowd, the player near the ground lines and a launch, and records the nearest AI aircraft just before each window and just after it", WarTemplateIsAStockCrowd),
         ("an unknown condition field is refused with the valid fields", UnknownConditionField),
         ("an unknown path is refused with the valid paths", UnknownPath),
         ("near takes a tol, and tol without near is refused", TolWithoutNear),
@@ -292,8 +292,16 @@ internal static class ScenarioFileTests
             + " { \"fly\": { \"mode\": \"ai\" } }, { \"fly\": { \"mode\": \"land\" } }, { \"fly\": { \"mode\": \"off\" } }, " + Check, Units, FixturesDir);
         ExpectText(string.Join(" | ", fly.Steps.Where(x => x.IsCommand).Select(x => x.Label)),
             "mode=takeoff alt_msl_m=1500 hdg_deg=90 throttle=1 | mode=ai target=Bandit1 | mode=ai | mode=land | mode=off");
-        ExpectContains(Errors("{ \"fly\": { \"mode\": \"land\", \"throttle\": 1 } }, " + Check, Units, FixturesDir)[0], "steps[0].fly: mode=land takes no other argument, not throttle");
+        ExpectContains(Errors("{ \"fly\": { \"mode\": \"land\", \"throttle\": 1 } }, " + Check, Units, FixturesDir)[0], "steps[0].fly: mode=land takes an optional target, not throttle");
         ExpectContains(Errors("{ \"fly\": { \"mode\": \"ai\", \"target\": \"Bandit9\" } }, " + Check, Units, FixturesDir)[0], "steps[0].fly.target: no unit in the mission or an earlier spawn is named \"Bandit9\"");
+        var land = Parse("{ \"fly\": { \"mode\": \"land\", \"target\": \"Base1\" } }, { \"fly\": { \"mode\": \"land\", \"target\": \"First Base\" } }, "
+            + "{ \"spawn\": { \"kind\": \"ship\", \"type\": \"Corvette1\", \"back_m\": -1000, \"name\": \"S1\" } }, { \"fly\": { \"mode\": \"land\", \"target\": \"S1\" } }, " + Check, Units, FixturesDir);
+        ExpectText(string.Join(" | ", land.Steps.Where(x => x.IsCommand && x.Label.StartsWith("mode=land", StringComparison.Ordinal)).Select(x => x.Label)),
+            "mode=land target=Base1 | mode=land target=First Base | mode=land target=S1");
+        ExpectContains(Errors("{ \"spawn\": { \"kind\": \"vehicle\", \"type\": \"Truck2-T\", \"name\": \"V1\" } }, { \"fly\": { \"mode\": \"land\", \"target\": \"V1\" } }, " + Check, Units, FixturesDir)[0],
+            "steps[1].fly.target: no airbase or ship in the mission or an earlier spawn is named \"V1\"");
+        ExpectContains(Errors("{ \"fly\": { \"mode\": \"land\", \"target\": \"Bandit1\" } }, " + Check, Units, FixturesDir)[0],
+            "steps[0].fly.target: no airbase or ship in the mission or an earlier spawn is named \"Bandit1\" (by name: Base1, First Base)");
         Expect(Parse("{ \"spawn\": { \"kind\": \"aircraft\", \"type\": \"COIN\", \"faction\": \"Boscali\", \"speed_mps\": 150, \"name\": \"T1\" } }, "
             + Truth.Replace("Bandit1", "T1"), Units, FixturesDir).ReadsTruth, "an aircraft spawn keys truth.ai");
         Expect(Parse("{ \"check\": { \"event\": \"ai_launch\", \"shooter\": \"Bandit1\" }, \"within\": 30 }", Units, FixturesDir).ReadsTruth,
@@ -467,6 +475,7 @@ internal static class ScenarioFileTests
             ("{ \"wait\": { \"path\": \"own.alive\", \"eq\": true }, \"timeout\": 5 }", "own.alive reads the player's aircraft"),
             ("{ \"check\": { \"path\": \"contacts.Bandit1.live\", \"eq\": true } }", "contacts.Bandit1.live reads the player's aircraft"),
             ("{ \"check\": { \"path\": \"truth.ai.own.state\", \"eq\": \"player controlled\" } }", "truth.ai.own.state reads the player's aircraft"),
+            ("{ \"check\": { \"path\": \"truth.ai.nearest_range_m\", \"lt\": 5000 } }", "truth.ai.nearest_range_m reads the player's aircraft"),
             ("{ \"check\": { \"path\": \"truth.seen_by_enemy_age_s\", \"lt\": 4 } }", "truth.seen_by_enemy_age_s reads the player's aircraft"),
             ("{ \"wait\": { \"event\": \"damage\" }, \"timeout\": 5 }", "damage is an event on the player's aircraft"),
             ("{ \"wait\": { \"event\": \"mission_ready\" }, \"timeout\": 5 }", "mission_ready is an event on the player's aircraft"),
@@ -562,6 +571,10 @@ internal static class ScenarioFileTests
             Expect(perf > mark && steps.Skip(mark).Take(perf - mark).Any(s => s.Kind == StepKinds.Require && s.Condition is EventCondition { Name: EventNames.AiLaunch } launch
                     && launch.Since == window),
                 $"{window} closes its frames only after a require on a launch since its mark");
+            string Recorded(Step s) => s.Condition is RecordCondition { Path: { } path } ? $"{path} \"{s.Label}\"" : "no path record";
+            ExpectText($"{Recorded(steps[mark - 3])}, {Recorded(steps[perf + 3])}",
+                $"truth.ai.nearest_range_m \"nearest AI aircraft at the start of {window} (m)\", truth.ai.nearest_range_m \"nearest AI aircraft at the end of {window} (m)\"");
+            Expect(!steps.Skip(mark).Take(perf - mark).Any(s => s.Condition is RecordCondition { Path: "truth.ai.nearest_range_m" }), $"{window} reads no nearest range inside its perf bracket");
         }
     }
 

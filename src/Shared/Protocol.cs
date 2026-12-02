@@ -124,7 +124,7 @@ public static class CommandNames
     /// <summary>
     /// <c>fly mode=</c>: <c>hold</c> flies the player's fixed-wing at an altitude, heading and throttle through AutoAim inside the
     /// player's own state; <c>ai</c>, <c>takeoff</c>, <c>land</c> and <c>taxi</c> hand its pilot to the game's own combat, takeoff, landing and taxi AI states behind the hand-off guards (decision 1,
-    /// depth 3), <c>ai</c> with an optional <c>target</c> it holds; <c>off</c> lets go. <see cref="FlightRules.ArgsError"/> says
+    /// depth 3), <c>ai</c> with an optional <c>target</c> it holds, <c>land</c> with an optional <c>target</c> airbase or carrier to land at; <c>off</c> lets go. <see cref="FlightRules.ArgsError"/> says
     /// which arguments each mode takes.
     /// </summary>
     public const string Fly = "fly";
@@ -280,7 +280,7 @@ public static class CommandNames
 
 /// <summary>
 /// Every command argument name once, and the fixed values some take: a name means the same in every command that takes it
-/// (<c>target</c> is a UniqueName; act also takes an ordered list or all of a kind; only spawn, ai pin and camera also take <see cref="Own"/> for the player). <see cref="CommandNames.StepArgs"/>
+/// (<c>target</c> is a UniqueName, and fly mode=land's an airbase's or a carrier's; act also takes an ordered list or all of a kind; only spawn, ai pin and camera also take <see cref="Own"/> for the player). <see cref="CommandNames.StepArgs"/>
 /// says which command takes which, and each command's summary what they do.
 /// </summary>
 public static class CommandArgs
@@ -1058,6 +1058,14 @@ public static class SampleFields
 
     public const string FuelFrac = "fuel_frac";
     public const string Gear = "gear";
+
+    /// <summary>
+    /// How far the player's air brake is open, 0 to 1: the most open of its Airbrake components (openAmount, Airbrake.cs:66-67)
+    /// and split control surfaces (splitAmount over maxSplit, ControlSurfaceJob_Math.cs:76-80). Both open only at a throttle of
+    /// exactly 0, so an idle throttle above it reads 0; a split surface also opens with yaw. Absent for an aircraft with neither.
+    /// </summary>
+    public const string Airbrake = "airbrake";
+
     public const string Inputs = "inputs";
     public const string Pitch = "pitch";
     public const string Roll = "roll";
@@ -1216,7 +1224,7 @@ public static class SampleFields
         P(Own, Id), P(Own, Pos, X), P(Own, Pos, Y), P(Own, Pos, Z), OwnAltMslM, OwnAltAglM, OwnTasMps, P(Own, GsMps), P(Own, Mach),
         OwnHdgDeg, P(Own, TrackDeg), P(Own, PitchDeg), OwnRollDeg, P(Own, VsMps), P(Own, VelMps, X), P(Own, VelMps, Y), P(Own, VelMps, Z),
         P(Own, GKin), P(Own, FuelFrac), P(Own, Inputs, Pitch), P(Own, Inputs, Roll), P(Own, Inputs, Yaw), P(Own, Inputs, Throttle),
-        P(Own, Inputs, Brake), P(Own, Station, Ammo), P(Own, Target, Count), P(Own, HpFrac), P(Contacts, Count), P(ThreatsMissiles, Count), P(Threats, Rwr, Count),
+        P(Own, Inputs, Brake), P(Own, Airbrake), P(Own, Station, Ammo), P(Own, Target, Count), P(Own, HpFrac), P(Contacts, Count), P(ThreatsMissiles, Count), P(Threats, Rwr, Count),
         P(Contacts, AnyKey, Id), P(Contacts, AnyKey, Pos, X), P(Contacts, AnyKey, Pos, Y), P(Contacts, AnyKey, Pos, Z), P(Contacts, AnyKey, RangeM),
         P(Contacts, AnyKey, BearingDeg), P(ThreatsMissiles, AnyKey, Id), P(ThreatsMissiles, AnyKey, RangeM), P(ThreatsMissiles, AnyKey, BearingDeg),
         P(ThreatsMissiles, AnyKey, Cam, X), P(ThreatsMissiles, AnyKey, Cam, Y), P(ThreatsMissiles, AnyKey, Cam, Z),
@@ -1291,6 +1299,13 @@ public static class TruthFields
     public const string PointsReached = "points_reached";
 
     /// <summary>
+    /// The smallest <c>range_m</c> in the AI list over every entry but <see cref="Own"/>, whose range is 0: the nearest AI
+    /// aircraft's range from the player, read as <c>truth.ai.nearest_range_m</c>. The runner works it out from the list as it reads
+    /// the trace, since a path names an entry by its UniqueName and none names the nearest. Absent while no entry has a range.
+    /// </summary>
+    public const string NearestRangeM = "nearest_range_m";
+
+    /// <summary>
     /// A unit's distance from where the player tier shows it: 0 while its track is live, growing once the track is outdated
     /// and frozen; absent while the player's side has no track on it. Truth may read what the player knows, never the reverse.
     /// </summary>
@@ -1353,7 +1368,7 @@ public static class TruthFields
     public static readonly IReadOnlyList<string> Numbers = new[]
     {
         AiList + "." + SampleFields.Count, P(AiList, SampleFields.Id), P(AiList, SampleFields.Pos, SampleFields.X), P(AiList, SampleFields.Pos, SampleFields.Y),
-        P(AiList, SampleFields.Pos, SampleFields.Z), P(AiList, SampleFields.RangeM), P(AiList, PointsReached),
+        P(AiList, SampleFields.Pos, SampleFields.Z), P(AiList, SampleFields.RangeM), P(AiList, PointsReached), AiList + "." + NearestRangeM,
         UnitList + "." + SampleFields.Count, P(UnitList, SampleFields.Id), P(UnitList, SampleFields.Pos, SampleFields.X), P(UnitList, SampleFields.Pos, SampleFields.Y),
         P(UnitList, SampleFields.Pos, SampleFields.Z), P(UnitList, SampleFields.VelMps, SampleFields.X), P(UnitList, SampleFields.VelMps, SampleFields.Y),
         P(UnitList, SampleFields.VelMps, SampleFields.Z), P(UnitList, SampleFields.RangeM), P(UnitList, TrackErrorM), P(UnitList, SeenByEnemyAgeS),
