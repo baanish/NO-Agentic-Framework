@@ -283,7 +283,7 @@ public static class ScenarioFile
         }
         if (playerAircraft is not null && (string.IsNullOrWhiteSpace(playerAircraft) || observe || peers.Count > 0 || (Str(root, "mission", "mission", errors)?.StartsWith(BuiltIn, StringComparison.Ordinal) ?? false)))
             errors.Add("aircraft: use a nonempty jsonKey with a single-player mission file and a player aircraft, without observe or peers");
-        List<string> units = new(), aircraft = new();
+        List<string> units = new(), aircraft = new(), landings = new();
         if (Str(root, "mission", "mission", errors) is not { } mission)
         {
             errors.Add($"mission: missing (a template, {Names(templatesDir, MissionExtension)}, a {MissionExtension} path, or {BuiltIn}<name> for one of the game's own)");
@@ -323,6 +323,7 @@ public static class ScenarioFile
                     .Select(e => $"mission {mission}: {e}"));
                 units = MissionLint.ContactNames(missionJson, group: peers.Count > 0);
                 aircraft = MissionLint.AircraftNames(missionJson);
+                landings = MissionLint.LandingNames(missionJson);
             }
         }
 
@@ -410,7 +411,7 @@ public static class ScenarioFile
             // Each peer of a group refers to what was made or watched on it; the mission's names are every peer's.
             int i = 0;
             Earlier New(IReadOnlyList<string>? loaded, PeerSpec? peer) =>
-                new(new List<string>(), new List<string>(), new List<string>(ui), units, new List<string>(), new List<string>(), loaded, new List<string>(), aircraft, new List<string>()) { Peer = peer, Checks = checks, Networked = steamHost };
+                new(new List<string>(), new List<string>(), new List<string>(ui), units, new List<string>(), new List<string>(), loaded, new List<string>(), aircraft, new List<string>()) { Peer = peer, Checks = checks, Networked = steamHost, Landings = landings };
             var earliers = peers.Count == 0 ? new Dictionary<string, Earlier> { [""] = New(guids, null) }
                 : peers.ToDictionary(p => p.Name, p => New(Guids(p.Tier, p.Plugins, "", new List<string>()), p));
             string host = peers.Count == 0 ? "" : peers[0].Name;
@@ -721,6 +722,12 @@ public static class ScenarioFile
         /// <summary>A two-PC half (run --steam-mp or --join, lint --steam-mp): its sample carries the net group too.</summary>
         public bool Networked { get; init; }
 
+        /// <summary>The mission's airbases and ships by name, which fly mode=land's target names, as earlier spawns do.</summary>
+        public IReadOnlyList<string> Landings { get; init; } = Array.Empty<string>();
+
+        /// <summary>Earlier ship spawns' names, the spawns fly mode=land's target can name.</summary>
+        public List<string> SpawnedShips { get; } = new();
+
         /// <summary>Earlier video steps' names, each a file under videos/ used once.</summary>
         public List<string> Videos { get; } = new();
 
@@ -738,7 +745,7 @@ public static class ScenarioFile
     }
 
     /// <summary>A kind of name a step refers to, which the mission, the header or an earlier step must have made.</summary>
-    enum Ref { Mark, Spawn, Ui, Unit, Aircraft, Analyzed, Engine }
+    enum Ref { Mark, Spawn, Ui, Unit, Aircraft, Analyzed, Engine, Landing }
 
     /// <summary>The keys own.engines writes: each engine's index, up to <see cref="Protocol.MaxEngines"/>.</summary>
     static readonly IReadOnlyList<string> EngineKeys = Enumerable.Range(0, Protocol.MaxEngines).Select(i => i.ToString(CultureInfo.InvariantCulture)).ToList();
@@ -752,6 +759,7 @@ public static class ScenarioFile
         [Ref.Unit] = (e => e.AllUnits, "no unit in the mission or an earlier spawn is named \"{0}\" (units by name: {1})"),
         [Ref.Aircraft] = (e => e.AllAircraft.Prepend(TruthFields.Own).ToList(), "no AI aircraft in the mission or an earlier aircraft spawn is named \"{0}\" (aircraft by name: {1})"),
         [Ref.Analyzed] = (e => e.Analyzed, "no earlier analyze step names \"{0}\" (analyzed: {1})"),
+        [Ref.Landing] = (e => e.Landings.Concat(e.SpawnedShips).ToList(), "no airbase or ship in the mission or an earlier spawn is named \"{0}\" (by name: {1})"),
         [Ref.Engine] = (_ => EngineKeys, "an engine is keyed by its index, never \"{0}\" (keys: {1})"),
     };
 
@@ -1018,7 +1026,14 @@ public static class ScenarioFile
                 errors.Add($"{at}.fly: {wrong}");
             }
 
-            UnitName(body, CommandArgs.Target, $"{at}.fly", errors, earlier);
+            if (mode == CommandArgs.ModeLand)
+            {
+                Known(Ref.Landing, Str(body, CommandArgs.Target, $"{at}.fly.{CommandArgs.Target}", errors), $"{at}.fly.{CommandArgs.Target}", errors, earlier);
+            }
+            else
+            {
+                UnitName(body, CommandArgs.Target, $"{at}.fly", errors, earlier);
+            }
         }
 
         if (kind is CommandNames.Fly or CommandNames.Spawn)
@@ -1070,6 +1085,7 @@ public static class ScenarioFile
             earlier.Spawns.Clear();
             earlier.SpawnedUnits.Clear();
             earlier.SpawnedAircraft.Clear();
+            earlier.SpawnedShips.Clear();
             earlier.Analyzed.Clear();
         }
 
@@ -1145,6 +1161,11 @@ public static class ScenarioFile
             if (kind == CommandArgs.KindAircraft)
             {
                 earlier.SpawnedAircraft.Add(name);
+            }
+
+            if (kind == CommandArgs.KindShip)
+            {
+                earlier.SpawnedShips.Add(name);
             }
         }
     }

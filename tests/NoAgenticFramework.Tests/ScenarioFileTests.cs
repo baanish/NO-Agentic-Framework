@@ -292,8 +292,16 @@ internal static class ScenarioFileTests
             + " { \"fly\": { \"mode\": \"ai\" } }, { \"fly\": { \"mode\": \"land\" } }, { \"fly\": { \"mode\": \"off\" } }, " + Check, Units, FixturesDir);
         ExpectText(string.Join(" | ", fly.Steps.Where(x => x.IsCommand).Select(x => x.Label)),
             "mode=takeoff alt_msl_m=1500 hdg_deg=90 throttle=1 | mode=ai target=Bandit1 | mode=ai | mode=land | mode=off");
-        ExpectContains(Errors("{ \"fly\": { \"mode\": \"land\", \"throttle\": 1 } }, " + Check, Units, FixturesDir)[0], "steps[0].fly: mode=land takes no other argument, not throttle");
+        ExpectContains(Errors("{ \"fly\": { \"mode\": \"land\", \"throttle\": 1 } }, " + Check, Units, FixturesDir)[0], "steps[0].fly: mode=land takes an optional target, not throttle");
         ExpectContains(Errors("{ \"fly\": { \"mode\": \"ai\", \"target\": \"Bandit9\" } }, " + Check, Units, FixturesDir)[0], "steps[0].fly.target: no unit in the mission or an earlier spawn is named \"Bandit9\"");
+        var land = Parse("{ \"fly\": { \"mode\": \"land\", \"target\": \"Base1\" } }, { \"fly\": { \"mode\": \"land\", \"target\": \"First Base\" } }, "
+            + "{ \"spawn\": { \"kind\": \"ship\", \"type\": \"Corvette1\", \"back_m\": -1000, \"name\": \"S1\" } }, { \"fly\": { \"mode\": \"land\", \"target\": \"S1\" } }, " + Check, Units, FixturesDir);
+        ExpectText(string.Join(" | ", land.Steps.Where(x => x.IsCommand && x.Label.StartsWith("mode=land", StringComparison.Ordinal)).Select(x => x.Label)),
+            "mode=land target=Base1 | mode=land target=First Base | mode=land target=S1");
+        ExpectContains(Errors("{ \"spawn\": { \"kind\": \"vehicle\", \"type\": \"Truck2-T\", \"name\": \"V1\" } }, { \"fly\": { \"mode\": \"land\", \"target\": \"V1\" } }, " + Check, Units, FixturesDir)[0],
+            "steps[1].fly.target: no airbase or ship in the mission or an earlier spawn is named \"V1\"");
+        ExpectContains(Errors("{ \"fly\": { \"mode\": \"land\", \"target\": \"Bandit1\" } }, " + Check, Units, FixturesDir)[0],
+            "steps[0].fly.target: no airbase or ship in the mission or an earlier spawn is named \"Bandit1\" (by name: Base1, First Base)");
         Expect(Parse("{ \"spawn\": { \"kind\": \"aircraft\", \"type\": \"COIN\", \"faction\": \"Boscali\", \"speed_mps\": 150, \"name\": \"T1\" } }, "
             + Truth.Replace("Bandit1", "T1"), Units, FixturesDir).ReadsTruth, "an aircraft spawn keys truth.ai");
         Expect(Parse("{ \"check\": { \"event\": \"ai_launch\", \"shooter\": \"Bandit1\" }, \"within\": 30 }", Units, FixturesDir).ReadsTruth,

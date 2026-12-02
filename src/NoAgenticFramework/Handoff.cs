@@ -83,6 +83,12 @@ internal static class Handoff
     /// <summary>The pilot whose decision ticks the framework started; each pilot gets them once.</summary>
     static Pilot? ticking;
 
+    /// <summary>The airbase <c>fly mode=land target=</c> named, for the landing it flies; null lands at the nearest, as the game picks.</summary>
+    static Airbase? landAt;
+
+    /// <summary>The landing state's own airbase search is running for the player's landing to <see cref="landAt"/>.</summary>
+    static bool searchingLandAt;
+
     /// <summary>Each guard says so once per hand-off: the combat AI asks to go home every second it has no target.</summary>
     static bool ejectTold, stayTold;
 
@@ -110,12 +116,16 @@ internal static class Handoff
         var doors = AccessTools.DeclaredMethod(typeof(Hangar), "DoorSequenceNormal");
         var tilt = AccessTools.DeclaredMethod(typeof(AIPilotTaxiState), "EjectCheck");
         var taxiUpdate = AccessTools.DeclaredMethod(typeof(AIPilotTaxiState), nameof(AIPilotTaxiState.FixedUpdateState));
+        var landSearch = AccessTools.DeclaredMethod(typeof(AIPilotLandingState), "LandingState_SearchAirbase");
+        var nearestAirbase = AccessTools.DeclaredMethod(typeof(FactionHQ), nameof(FactionHQ.GetNearestAirbase), new[] { typeof(Vector3), typeof(RunwayQuery) });
         Missing = Fly.Missing.Length > 0 ? Fly.Missing
             : switchState == null ? "Pilot.SwitchState" : eject == null ? "Aircraft.StartEjectionSequence"
             : evade == null ? "AIPilotCombatModes.ChooseEvadeMode" : warningUpdate == null ? "MissileWarning.Update"
             : AccessTools.DeclaredField(typeof(MissileWarning), "lastDetectionCheck") == null ? "MissileWarning.lastDetectionCheck"
             : doors == null ? "Hangar.DoorSequenceNormal" : tilt == null ? "AIPilotTaxiState.EjectCheck"
             : taxiUpdate == null ? "AIPilotTaxiState.FixedUpdateState"
+            : landSearch == null ? "AIPilotLandingState.LandingState_SearchAirbase"
+            : nearestAirbase == null ? "FactionHQ.GetNearestAirbase(Vector3, RunwayQuery)"
             : Fly.MissingField(typeof(Hangar), "spawnedObject") ?? Fly.MissingField(typeof(Hangar), "clearDistance")
             ?? Fly.MissingField(typeof(AIPilotTaxiState), "pathfinder") ?? Fly.MissingField(typeof(PathfindingAgent), "waypoints")
             ?? Fly.MissingField(typeof(PathfindingAgent), "nodes")
@@ -141,7 +151,9 @@ internal static class Handoff
             harmony.Patch(evade, prefix: new HarmonyMethod(typeof(Handoff), nameof(EvadePrefix)));
             harmony.Patch(tilt, prefix: new HarmonyMethod(typeof(Handoff), nameof(TiltPrefix)));
             harmony.Patch(taxiUpdate, postfix: new HarmonyMethod(typeof(Handoff), nameof(TaxiCapPostfix)));
-        }, switchState, eject, evade, tilt, taxiUpdate);
+            harmony.Patch(landSearch, prefix: new HarmonyMethod(typeof(Handoff), nameof(LandSearchPrefix)), postfix: new HarmonyMethod(typeof(Handoff), nameof(LandSearchPostfix)));
+            harmony.Patch(nearestAirbase, postfix: new HarmonyMethod(typeof(Handoff), nameof(NearestAirbasePostfix)));
+        }, switchState, eject, evade, tilt, taxiUpdate, landSearch, nearestAirbase);
 
         var usage = AccessTools.DeclaredMethod(typeof(Airbase), nameof(Airbase.RpcRegisterUsage));
         var usageLocal = typeof(Airbase).GetMethods(AccessTools.all).FirstOrDefault(m => m.Name.StartsWith("UserCode_RpcRegisterUsage", StringComparison.Ordinal));
@@ -197,7 +209,8 @@ internal static class Handoff
     /// <summary>
     /// <c>fly mode=ai|takeoff|land|taxi</c> for the player's live fixed-wing aircraft: refused, with what to do instead, where
     /// the game's AI state couldn't fly it; otherwise the pilot goes to a fresh state, Fly's hold let go. <paramref name="targetName"/>
-    /// is ai's target, held through the same prefix as <c>ai pin</c>; <paramref name="after"/> the hold a takeoff ends in.
+    /// is ai's target, held through the same prefix as <c>ai pin</c>, or the airbase land lands at (<see cref="LandTargetRefusal"/>);
+    /// <paramref name="after"/> the hold a takeoff ends in.
     /// </summary>
     public static Dictionary<string, object?> Take(Aircraft ac, string newMode, string? targetName, (float Alt, float Hdg, float Throttle) after)
     {
@@ -227,7 +240,9 @@ internal static class Handoff
         }
 
         Unit? target = null;
-        if (targetName != null && (GameAi.Missing.Length > 0 ? $"target= is disabled: {GameAi.Missing} is missing in this game build"
+        Airbase? airbase = null;
+        if (targetName != null && (newMode == CommandArgs.ModeLand ? LandTargetRefusal(ac, hq, targetName, out airbase)
+                : GameAi.Missing.Length > 0 ? $"target= is disabled: {GameAi.Missing} is missing in this game build"
                 : GameAi.TargetRefusal(ac, targetName, "the player's side", out target)) is { } refused)
         {
             return Plugin.Refuse(refused);
@@ -247,6 +262,7 @@ internal static class Handoff
 
         pilot = p;
         mode = newMode;
+        landAt = airbase;
         hold = after;
         ejectTold = stayTold = false;
         Fly.gloc!(p.playerState).ResetGLOC();
@@ -274,6 +290,81 @@ internal static class Handoff
 
         Plugin.Log.LogInfo($"the game's {state.GetType().Name} flies the player's pilot (fly mode={newMode}{(targetName != null ? " target=" + targetName : "")})");
         return Plugin.Ok();
+    }
+
+    /// <summary>The runway query the landing state searches with (AIPilotLandingState.cs:94-101).</summary>
+    static RunwayQuery LandingQuery(Aircraft ac)
+    {
+        var p = ac.GetAircraftParameters();
+        return new RunwayQuery
+        {
+            RunwayType = RunwayQueryType.Landing,
+            MinSize = p.verticalLanding ? ac.definition.length : p.takeoffDistance,
+            LandingSpeed = p.verticalLanding ? 0f : Mathf.Sqrt(ac.GetMass() / ac.definition.aircraftInfo.maxWeight) * p.landingSpeed,
+            TailHook = ac.weaponManager.HasTailHook(),
+        };
+    }
+
+    /// <summary>
+    /// The name <c>fly mode=land target=</c> takes for an airbase: a carrier's ship's UniqueName, or the mission's UniqueName for
+    /// any other. A ship's airbase is registered as "&lt;UNIT_AIRBASE&gt;++" and the ship's name (Airbase.SetupAttachedAirbase).
+    /// </summary>
+    static string LandName(Airbase a) => a.TryGetAttachedUnit(out var ship) ? ship.UniqueName ?? "" : a.SavedAirbase?.UniqueName ?? "";
+
+    /// <summary>
+    /// The airbases <c>fly mode=land target=</c> can name for <paramref name="ac"/>, nearest first: its side's, each with a level
+    /// landing runway, by the name it takes and the name the map shows.
+    /// </summary>
+    internal static List<(string Name, string Label)> LandTargets(Aircraft ac)
+    {
+        var any = LandingQuery(ac);
+        any.MinSize = any.LandingSpeed = 0f;
+        any.TailHook = true;
+        return FactionRegistry.airbaseLookup.Values
+            .Where(a => a != null && a.CurrentHQ == ac.NetworkHQ && LandName(a).Length > 0 && a.RequestLanding(ac, any) != null)
+            .OrderBy(a => Vector3.Distance(a.transform.position, ac.transform.position))
+            .Select(a => (LandName(a), a.SavedAirbase?.DisplayName is { Length: > 0 } shown ? shown : LandName(a))).ToList();
+    }
+
+    /// <summary>
+    /// Why <c>fly mode=land target=</c><paramref name="name"/> can't land, or null with <paramref name="airbase"/> the airbase it
+    /// names: by <see cref="LandName"/> or the map's name, held by the player's side, with a runway the landing state's own query
+    /// takes (Airbase.RequestLanding, Airbase.cs:1104-1125). An arrestor deck takes any aircraft with a tail hook, and one without
+    /// only where the deck is long enough to stop it (Runway.IsSuitable, Airbase.cs:498-519).
+    /// </summary>
+    static string? LandTargetRefusal(Aircraft ac, FactionHQ hq, string name, out Airbase? airbase)
+    {
+        airbase = FactionRegistry.airbaseLookup.Values.FirstOrDefault(a => a != null && (LandName(a) == name || a.SavedAirbase?.DisplayName == name));
+        var query = LandingQuery(ac);
+        var hooked = query;
+        hooked.TailHook = true;
+        var any = hooked;
+        any.MinSize = any.LandingSpeed = 0f;
+        return airbase == null ? $"target={name} is not an airbase or carrier of this mission (the player's side's: {string.Join(", ", LandTargets(ac).Select(t => t.Name))})"
+            : airbase.CurrentHQ != hq ? $"target={name} is {(airbase.CurrentHQ == null ? "held by no faction" : airbase.CurrentHQ.faction.factionName + "'s")}; the game's landing AI lands only at its own side's airbases"
+            : airbase.RequestLanding(ac, query) != null ? null
+            : !query.TailHook && airbase.RequestLanding(ac, hooked) != null ? $"target={name} lands on arrestor wires, and this {ac.definition.jsonKey} has no tail hook; without one its deck is too short to stop it"
+            : airbase.RequestLanding(ac, any) == null ? $"target={name} has no level landing runway"
+            : $"target={name}'s landing runways are shorter than the {Mathf.RoundToInt(query.MinSize)} m this {ac.definition.jsonKey} needs";
+    }
+
+    /// <summary>
+    /// <c>fly mode=land target=</c> lands at <see cref="landAt"/>. The landing state picks its airbase in its own search, in
+    /// EnterState and again every 10 s while it joins the pattern: its side's nearest airbase with a runway the query takes, then
+    /// RequestLanding there (AIPilotLandingState.cs:62, 80, 88-117). An airbase set after EnterState would be replaced by the next
+    /// search, so the search itself is pointed at the named one: inside it the nearest airbase is the named one while the
+    /// player's side holds it, and none once it doesn't, which ends the landing as a search that finds nothing does.
+    /// </summary>
+    static void LandSearchPrefix(AIPilotLandingState __instance) => searchingLandAt = landAt is not null && pilot != null && __instance == pilot.AILandingState;
+
+    static void LandSearchPostfix() => searchingLandAt = false;
+
+    static void NearestAirbasePostfix(FactionHQ __instance, ref Airbase? __result)
+    {
+        if (searchingLandAt)
+        {
+            __result = landAt != null && landAt.CurrentHQ == __instance ? landAt : null;
+        }
     }
 
     /// <summary>Why a takeoff can't start: it runs from the nearest airbase of the aircraft's side, on one of its runways (AIPilotTakeoffState.cs:47-68, 98).</summary>
@@ -333,6 +424,7 @@ internal static class Handoff
     {
         var p = pilot ?? parked;
         pilot = parked = null;
+        landAt = null;
 
         // Destroyed with its mission (a restart's reload) is nothing to give back.
         if (p == null)
@@ -385,7 +477,8 @@ internal static class Handoff
     /// Every frame of an active mission: the HUD follows the station the AI picks, and the hand-off ends with the aircraft
     /// destroyed, a landing once the aircraft is stopped on the ground, whatever its state (the landing state's own way out of
     /// a stop off the runway or short of it is an ejection, AIPilotLandingState.cs:381-389, 542, which is refused), and a taxi
-    /// once it is stopped in the parked state it ends in.
+    /// once it is stopped in the parked state it ends in. Aircraft.speed is measured against the rigidbody below the jet
+    /// (Aircraft.cs:1828-1839), so a jet stopped on a moving carrier's deck reads stopped.
     /// </summary>
     public static void Tick()
     {

@@ -162,10 +162,12 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 ## Flight
 
 - `fly mode=hold` flies a fixed-wing exactly (altitude, heading, throttle). On a helicopter or tiltwing every `fly` mode but `off` is refused, naming what the aircraft flies with.
-- `fly mode=ai [target=<UniqueName>]`, `fly mode=takeoff alt_msl_m= hdg_deg= throttle=`, `fly mode=land` and `fly mode=taxi` hand the player's pilot to the game's own combat, takeoff, landing and taxi AI.
+- `fly mode=ai [target=<UniqueName>]`, `fly mode=takeoff alt_msl_m= hdg_deg= throttle=`, `fly mode=land [target=<airbase or carrier>]` and `fly mode=taxi` hand the player's pilot to the game's own combat, takeoff, landing and taxi AI.
 - `ai` picks targets, fires and evades on its own, in the air only. Its `target` is held as `ai pin` holds one, refused until `contacts.<name>.live`.
 - `takeoff` runs from a runway (the `runway_start` template parks the player on Sandrift Airbase's) and ends in that hold at 75 m above the ground, gear coming up.
 - `land` flies to the nearest airbase of the player's side, touches down, brakes to a stop, and stays in the game's parked state with zero throttle and full brakes once stopped on the ground. It also ends if the aircraft is destroyed, so check `own.alive` and damage, not `touchdown` alone.
+  - `target=` lands at the airbase it names instead: an airbase by its UniqueName or its name on the map, or a carrier by its ship's UniqueName. It must be the player's side's, with a runway the game's landing AI would take for this aircraft. Otherwise it's refused with the reason: not the player's side's, a carrier deck too short to stop an aircraft with no tail hook, or runways too short. If the player's side has lost it by the landing's next search for an airbase, every 10 s until it turns final, the landing ends and the pilot is given back.
+  - On a carrier the aircraft counts as stopped once it's stopped relative to the deck, while `own.gs_mps` still reads the ship's speed.
   - A later `fly` command or `act hold=Throttle` releases parking; unrelated actions leave it braked.
   - Give it room for a straight-in approach (`examples/flight/landing` holds 19 km out first): from 7 km out at 3,000 m the game's landing state once stalled away from the runway.
   - The landing AI turns final only on its 2 s tick, and from the extended centreline it does so only now and then, flying a circuit of about 50 s otherwise. Handed over flying straight at its aim point (3 turning radii before touchdown on the glideslope: 5.1 km out for a Multirole1) from 40 to 50 degrees off the runway's course, it turned final there (`examples/flight/sortie`).
@@ -400,7 +402,7 @@ The sample's `hangar` group is written while the player has no aircraft or the m
 ## The owner's takeover (F7) and panel (F8)
 
 - F7 in the game window hands the owner their keyboard, mouse, controller and the game's sound at 1x, with a `Takeover: F7 to return` box in the corner, until F7 again locks and mutes as before. Each toggle is an `owner_takeover` or `owner_return` event with `mission_time_s`.
-- F8 opens an IMGUI panel that works with input locked. Its views (cockpit, and orbits of `own` behind, side, front quarter and below at 60, 150 or 400 m) move the camera alone, `owner_view` in the trace, and the run goes on. Its other buttons (hold, takeoff, land, taxi, combat, off, spawns) take over as F7 does, input still locked.
+- F8 opens an IMGUI panel that works with input locked. Its views (cockpit, and orbits of `own` behind, side, front quarter and below at 60, 150 or 400 m) move the camera alone, `owner_view` in the trace, and the run goes on. Its other buttons (hold, takeoff, land, taxi, combat, off, spawns) take over as F7 does, input still locked. The button beside Land picks where Land lands: each click steps through the player's side's airbases and carriers, nearest first, then back to the nearest.
 - A takeover taints the run from its first press. The runner sends nothing more, waits for the hand-back, the game's exit or the timeout, and ends INCONCLUSIVE `owner: taken over by the player at mission time <s> s ...`, whatever else passed or failed. Run it again for a verdict.
 
 ## A locked or idle PC

@@ -17,8 +17,8 @@ public static class FlightRules
         {
             CommandArgs.ModeHold => new[] { hold, new[] { CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle } },
             CommandArgs.ModeTakeoff => new[] { hold },
-            CommandArgs.ModeAi => new[] { new string[0], new[] { CommandArgs.Target } },
-            CommandArgs.ModeLand or CommandArgs.ModeTaxi or CommandArgs.ModeOff => new[] { new string[0] },
+            CommandArgs.ModeAi or CommandArgs.ModeLand => new[] { new string[0], new[] { CommandArgs.Target } },
+            CommandArgs.ModeTaxi or CommandArgs.ModeOff => new[] { new string[0] },
             _ => null,
         };
         if (shapes is null)
