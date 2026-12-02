@@ -30,6 +30,12 @@ internal sealed class Observation
     /// <summary>The missile inside Missile.TakeDamage, so a detonation there reads as shot down.</summary>
     static Missile? damaging;
 
+    // Private in the game (Airbrake.cs:19,44, ControlSurface.cs:42,68,70); null when this game build lacks one, which leaves own.airbrake out.
+    static AccessTools.FieldRef<Airbrake, float>? airbrakeOpen;
+    static AccessTools.FieldRef<Airbrake, UnitPart>? airbrakePart;
+    static AccessTools.FieldRef<ControlSurface, float>? maxSplit, splitAmount;
+    static AccessTools.FieldRef<ControlSurface, Aircraft>? surfaceAircraft;
+
     static readonly Dictionary<LandingGear.GearState, string> GearWords = Enum.GetValues(typeof(LandingGear.GearState)).Cast<LandingGear.GearState>()
         .ToDictionary(s => s, s => Rules.GearWord(s.ToString()));
 
@@ -41,6 +47,8 @@ internal sealed class Observation
     readonly Stopwatch clock = new();
     readonly List<UnitPart> parts = new();
     readonly List<LandingGear> gears = new();
+    readonly List<Airbrake> airbrakes = new();
+    readonly List<ControlSurface> splits = new();
     readonly Dictionary<Unit, (float At, float Until, bool Detected, bool IsTarget)> pings = new();
     readonly List<Unit> expired = new();
     readonly List<Contact> contacts = new();
@@ -104,6 +112,21 @@ internal sealed class Observation
     /// </summary>
     public static void Patch(Harmony harmony)
     {
+        var missing = Fly.MissingField(typeof(Airbrake), "openAmount") ?? Fly.MissingField(typeof(Airbrake), "part") ?? Fly.MissingField(typeof(ControlSurface), "maxSplit")
+            ?? Fly.MissingField(typeof(ControlSurface), "splitAmount") ?? Fly.MissingField(typeof(ControlSurface), "aircraft");
+        if (missing != null)
+        {
+            Plugin.Log.LogWarning($"own.airbrake is left out of the sample: {missing} is missing in this game build.");
+        }
+        else
+        {
+            airbrakeOpen = AccessTools.FieldRefAccess<Airbrake, float>("openAmount");
+            airbrakePart = AccessTools.FieldRefAccess<Airbrake, UnitPart>("part");
+            maxSplit = AccessTools.FieldRefAccess<ControlSurface, float>("maxSplit");
+            splitAmount = AccessTools.FieldRefAccess<ControlSurface, float>("splitAmount");
+            surfaceAircraft = AccessTools.FieldRefAccess<ControlSurface, Aircraft>("aircraft");
+        }
+
         var takeDamage = AccessTools.DeclaredMethod(typeof(Missile), nameof(Missile.TakeDamage),
             new[] { typeof(float), typeof(float), typeof(float), typeof(float), typeof(float), typeof(PersistentID) });
         if (takeDamage == null)
@@ -194,6 +217,15 @@ internal sealed class Observation
         pings.Clear();
         gears.AddRange(ac.GetComponentsInChildren<LandingGear>(includeInactive: true));
         gears.ForEach(g => g.onGearBreak += GearBroke);
+        if (airbrakeOpen != null)
+        {
+            // A scene-wide search by owner, not the aircraft's hierarchy: a locally simulated aircraft's jointed parts are
+            // unparented (Aircraft.SetComplexPhysics, AeroPart.cs:319-340), and its split surfaces with them.
+            airbrakes.AddRange(UnityEngine.Object.FindObjectsOfType<Airbrake>(includeInactive: true).Where(a => airbrakePart!(a) != null && airbrakePart!(a).parentUnit == ac));
+            splits.AddRange(UnityEngine.Object.FindObjectsOfType<ControlSurface>(includeInactive: true).Where(s => surfaceAircraft!(s) == ac && maxSplit!(s) > 0f));
+            Plugin.Log.LogInfo($"own.airbrake reads {airbrakes.Count} Airbrake components and {splits.Count} split surfaces on {ac.definition.jsonKey}.");
+        }
+
         BindParts(ac);
     }
 
@@ -235,6 +267,8 @@ internal sealed class Observation
         parts.Clear();
         gears.ForEach(g => g.onGearBreak -= GearBroke);
         gears.Clear();
+        airbrakes.Clear();
+        splits.Clear();
         bound = null;
         FlightTelemetry.Own = null;
         warning = null;
@@ -291,7 +325,7 @@ internal sealed class Observation
         return manager != null && manager.Identity.World != null ? Round(manager.MissionTime) : null;
     }
 
-    static void WriteOwn(JsonTextWriter w, Aircraft ac, double heading)
+    void WriteOwn(JsonTextWriter w, Aircraft ac, double heading)
     {
         var t = ac.transform;
         var rb = ac.CockpitRB();
@@ -318,6 +352,21 @@ internal sealed class Observation
         Field(w, F.GKin, Round(ac.gForce));
         Field(w, F.FuelFrac, Math.Round(ac.GetFuelLevel(), 4));
         Field(w, F.Gear, GearWords[ac.gearState]);
+        if (airbrakes.Count + splits.Count > 0)
+        {
+            float open = 0f;
+            foreach (var airbrake in airbrakes)
+            {
+                open = airbrake != null ? Mathf.Max(open, airbrakeOpen!(airbrake)) : open;
+            }
+
+            foreach (var split in splits)
+            {
+                open = split != null ? Mathf.Max(open, splitAmount!(split) / maxSplit!(split)) : open;
+            }
+
+            Field(w, F.Airbrake, Math.Round(open, 3));
+        }
 
         var inputs = ac.GetInputs();
         w.WritePropertyName(F.Inputs);
