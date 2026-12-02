@@ -1,0 +1,22 @@
+// The air brake against the throttle: the game opens it only at a throttle of exactly 0, so an idle just above 0 leaves it
+// shut, though own.inputs.throttle reads 0 to three decimals either way. own.airbrake reads the brake itself. The airborne
+// template's Multirole1 brakes with split flaps; for a jet with an Airbrake component, set "aircraft": "Fighter1" and the
+// own.type require to match. The vanilla game alone: clean tier, no mod under test.
+// From the repo root: no-agentic run examples/observation/airbrake.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
+  "mods": "clean",
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "require": { "path": "own.type", "eq": "Multirole1" }, "label": "the jet with split flaps" },
+    { "require": { "path": "own.airbrake", "between": [0, 1] }, "label": "this game build's air brake is read" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.0001 } },
+    { "check": { "all": [ { "path": "own.inputs.throttle", "eq": 0 }, { "path": "own.airbrake", "lt": 0.05 } ] }, "within": 3, "for": 5,
+      "label": "an idle of 0.0001 reads 0 as a throttle, and the air brake stays shut" },
+    { "fly": { "mode": "off" } },
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is still alive" },
+    { "act": { "hold": "Throttle", "dir": "-", "seconds": 3 } },
+    { "check": { "path": "own.airbrake", "gt": 0.99 }, "within": 6, "label": "the throttle held down to 0 opens the air brake fully" },
+  ],
+}

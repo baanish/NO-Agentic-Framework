@@ -261,6 +261,7 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 - A mission unit's UniqueName keys its contact, and so does an aircraft, vehicle or ship spawn's name: `contacts.SAM1.live`. Lint lists the names the mission and earlier spawns have.
 - A sample's `contacts` follow the HUD's fair-play rules: `live` is false once a track is over 4 s old; a unit with no faction is marked, live, from the start.
 - `own.type` names the player's aircraft type.
+- `own.airbrake` reads how far the player's air brake is open, 0 to 1: the most open of its Airbrake components and split control surfaces, absent for an aircraft with neither. The game opens either only at a throttle of exactly 0, so it tells a closed throttle from an idle just above 0, which `own.inputs.throttle` (three decimals) reads as 0 too; a split surface also opens with yaw (`examples/observation/airbrake.scenario.jsonc`).
 - Every sample carries `sample_ms`, the plugin's own cost.
 
 ### Truth paths
