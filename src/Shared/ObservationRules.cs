@@ -60,6 +60,16 @@ public static class ObservationRules
         _ => "other",
     };
 
+    /// <summary>
+    /// An aircraft against a runway over the ground, from (dx, dz), the aircraft minus the touchdown point, and (fx, fz), the landing
+    /// direction, on the global axes (x east, z north): how far right of the centreline it is, and how far short of the touchdown point.
+    /// </summary>
+    public static (double LateralM, double ToTouchdownM) RunwayOffsetsM(double dx, double dz, double fx, double fz)
+    {
+        double length = Math.Sqrt(fx * fx + fz * fz);
+        return ((dx * fz - dz * fx) / length, -(dx * fx + dz * fz) / length);
+    }
+
     /// <summary>The landing gear's state (LandingGear.GearState by name) as one of <see cref="SampleFields.GearStates"/>.</summary>
     public static string GearWord(string gearState) => gearState switch
     {
