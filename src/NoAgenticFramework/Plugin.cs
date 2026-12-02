@@ -172,6 +172,7 @@ public sealed class Plugin : BaseUnityPlugin
             Command(CommandNames.Suggest, GameAi.Suggest),
             Command(CommandNames.Perf, PerfCommand),
             Command(CommandNames.Hangar, HangarMenu.Command),
+            Command(CommandNames.ConfigMenu, Act.ConfigMenu),
             Command(CommandNames.Quit, _ =>
             {
                 Fly.Release("the run ended");
@@ -760,7 +761,7 @@ public sealed class Plugin : BaseUnityPlugin
         // The owner's own panel buttons still go; the runner's would fight the owner's hands.
         if (handedOff && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Time or CommandNames.Hangar)
             return Refuse($"the person has the staged scene, so {name} is disabled; use the game's controls, or stop and launch --stage again");
-        if (takenOver && !Panel.Sending && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar)
+        if (takenOver && !Panel.Sending && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar or CommandNames.ConfigMenu)
         {
             return Refuse($"the owner took over with {EventNames.TakeoverKey}, so {name} would fight their input; it answers again once they press {EventNames.TakeoverKey} to hand back");
         }
