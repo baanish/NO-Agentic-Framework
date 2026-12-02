@@ -283,7 +283,8 @@ public static class ScenarioFile
         }
         if (playerAircraft is not null && (string.IsNullOrWhiteSpace(playerAircraft) || observe || peers.Count > 0 || (Str(root, "mission", "mission", errors)?.StartsWith(BuiltIn, StringComparison.Ordinal) ?? false)))
             errors.Add("aircraft: use a nonempty jsonKey with a single-player mission file and a player aircraft, without observe or peers");
-        List<string> units = new(), aircraft = new(), landings = new();
+        List<string> units = new(), aircraft = new();
+        List<string>? landings = null;
         if (Str(root, "mission", "mission", errors) is not { } mission)
         {
             errors.Add($"mission: missing (a template, {Names(templatesDir, MissionExtension)}, a {MissionExtension} path, or {BuiltIn}<name> for one of the game's own)");
@@ -722,8 +723,8 @@ public static class ScenarioFile
         /// <summary>A two-PC half (run --steam-mp or --join, lint --steam-mp): its sample carries the net group too.</summary>
         public bool Networked { get; init; }
 
-        /// <summary>The mission's airbases and ships by name, which fly mode=land's target names, as earlier spawns do.</summary>
-        public IReadOnlyList<string> Landings { get; init; } = Array.Empty<string>();
+        /// <summary>The mission's airbases and ships by name, which fly mode=land's target names, as earlier ship spawns do; null for one of the game's own missions, whose names lint can't read.</summary>
+        public IReadOnlyList<string>? Landings { get; init; }
 
         /// <summary>Earlier ship spawns' names, the spawns fly mode=land's target can name.</summary>
         public List<string> SpawnedShips { get; } = new();
@@ -759,7 +760,7 @@ public static class ScenarioFile
         [Ref.Unit] = (e => e.AllUnits, "no unit in the mission or an earlier spawn is named \"{0}\" (units by name: {1})"),
         [Ref.Aircraft] = (e => e.AllAircraft.Prepend(TruthFields.Own).ToList(), "no AI aircraft in the mission or an earlier aircraft spawn is named \"{0}\" (aircraft by name: {1})"),
         [Ref.Analyzed] = (e => e.Analyzed, "no earlier analyze step names \"{0}\" (analyzed: {1})"),
-        [Ref.Landing] = (e => e.Landings.Concat(e.SpawnedShips).ToList(), "no airbase or ship in the mission or an earlier spawn is named \"{0}\" (by name: {1})"),
+        [Ref.Landing] = (e => (e.Landings ?? Array.Empty<string>()).Concat(e.SpawnedShips).ToList(), "no airbase or ship in the mission or an earlier spawn is named \"{0}\" (by name: {1})"),
         [Ref.Engine] = (_ => EngineKeys, "an engine is keyed by its index, never \"{0}\" (keys: {1})"),
     };
 
@@ -1028,7 +1029,10 @@ public static class ScenarioFile
 
             if (mode == CommandArgs.ModeLand)
             {
-                Known(Ref.Landing, Str(body, CommandArgs.Target, $"{at}.fly.{CommandArgs.Target}", errors), $"{at}.fly.{CommandArgs.Target}", errors, earlier);
+                if (earlier.Landings is not null)
+                {
+                    Known(Ref.Landing, Str(body, CommandArgs.Target, $"{at}.fly.{CommandArgs.Target}", errors), $"{at}.fly.{CommandArgs.Target}", errors, earlier);
+                }
             }
             else
             {

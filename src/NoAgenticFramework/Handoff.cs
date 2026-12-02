@@ -151,7 +151,7 @@ internal static class Handoff
             harmony.Patch(evade, prefix: new HarmonyMethod(typeof(Handoff), nameof(EvadePrefix)));
             harmony.Patch(tilt, prefix: new HarmonyMethod(typeof(Handoff), nameof(TiltPrefix)));
             harmony.Patch(taxiUpdate, postfix: new HarmonyMethod(typeof(Handoff), nameof(TaxiCapPostfix)));
-            harmony.Patch(landSearch, prefix: new HarmonyMethod(typeof(Handoff), nameof(LandSearchPrefix)), postfix: new HarmonyMethod(typeof(Handoff), nameof(LandSearchPostfix)));
+            harmony.Patch(landSearch, prefix: new HarmonyMethod(typeof(Handoff), nameof(LandSearchPrefix)), finalizer: new HarmonyMethod(typeof(Handoff), nameof(LandSearchFinalizer)));
             harmony.Patch(nearestAirbase, postfix: new HarmonyMethod(typeof(Handoff), nameof(NearestAirbasePostfix)));
         }, switchState, eject, evade, tilt, taxiUpdate, landSearch, nearestAirbase);
 
@@ -312,29 +312,28 @@ internal static class Handoff
     static string LandName(Airbase a) => a.TryGetAttachedUnit(out var ship) ? ship.UniqueName ?? "" : a.SavedAirbase?.UniqueName ?? "";
 
     /// <summary>
-    /// The airbases <c>fly mode=land target=</c> can name for <paramref name="ac"/>, nearest first: its side's, each with a level
-    /// landing runway, by the name it takes and the name the map shows.
+    /// The airbases <c>fly mode=land target=</c> can land <paramref name="ac"/> at, nearest first: its side's, each with a runway
+    /// the landing state's query takes, by the name it takes and the name the map shows.
     /// </summary>
     internal static List<(string Name, string Label)> LandTargets(Aircraft ac)
     {
-        var any = LandingQuery(ac);
-        any.MinSize = any.LandingSpeed = 0f;
-        any.TailHook = true;
+        var query = LandingQuery(ac);
         return FactionRegistry.airbaseLookup.Values
-            .Where(a => a != null && a.CurrentHQ == ac.NetworkHQ && LandName(a).Length > 0 && a.RequestLanding(ac, any) != null)
+            .Where(a => a != null && a.CurrentHQ == ac.NetworkHQ && LandName(a).Length > 0 && a.RequestLanding(ac, query) != null)
             .OrderBy(a => Vector3.Distance(a.transform.position, ac.transform.position))
             .Select(a => (LandName(a), a.SavedAirbase?.DisplayName is { Length: > 0 } shown ? shown : LandName(a))).ToList();
     }
 
     /// <summary>
     /// Why <c>fly mode=land target=</c><paramref name="name"/> can't land, or null with <paramref name="airbase"/> the airbase it
-    /// names: by <see cref="LandName"/> or the map's name, held by the player's side, with a runway the landing state's own query
+    /// names: by <see cref="LandName"/>, else by the map's name, held by the player's side, with a runway the landing state's own query
     /// takes (Airbase.RequestLanding, Airbase.cs:1104-1125). An arrestor deck takes any aircraft with a tail hook, and one without
     /// only where the deck is long enough to stop it (Runway.IsSuitable, Airbase.cs:498-519).
     /// </summary>
     static string? LandTargetRefusal(Aircraft ac, FactionHQ hq, string name, out Airbase? airbase)
     {
-        airbase = FactionRegistry.airbaseLookup.Values.FirstOrDefault(a => a != null && (LandName(a) == name || a.SavedAirbase?.DisplayName == name));
+        var airbases = FactionRegistry.airbaseLookup.Values.Where(a => a != null).ToList();
+        airbase = airbases.FirstOrDefault(a => LandName(a) == name) ?? airbases.FirstOrDefault(a => a.SavedAirbase?.DisplayName == name);
         var query = LandingQuery(ac);
         var hooked = query;
         hooked.TailHook = true;
@@ -357,7 +356,7 @@ internal static class Handoff
     /// </summary>
     static void LandSearchPrefix(AIPilotLandingState __instance) => searchingLandAt = landAt is not null && pilot != null && __instance == pilot.AILandingState;
 
-    static void LandSearchPostfix() => searchingLandAt = false;
+    static void LandSearchFinalizer() => searchingLandAt = false;
 
     static void NearestAirbasePostfix(FactionHQ __instance, ref Airbase? __result)
     {

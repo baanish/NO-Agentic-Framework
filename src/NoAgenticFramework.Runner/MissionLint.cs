@@ -143,7 +143,7 @@ public static class MissionLint
         try
         {
             var root = JsonDocument.Parse(json).RootElement;
-            return List(root, "airbases").SelectMany(a => new[] { Text(a, "UniqueName"), Text(a, "DisplayName") }).Concat(Names(json, false, "ships"))
+            return List(root, "airbases").Where(a => a.ValueKind == JsonValueKind.Object).SelectMany(a => new[] { Text(a, "UniqueName"), Text(a, "DisplayName") }).Concat(Names(json, false, "ships"))
                 .Where(n => n.Length > 0).Distinct().ToList();
         }
         catch (JsonException)
