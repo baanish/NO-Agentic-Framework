@@ -25,6 +25,8 @@ internal static class SweepTests
         ("a frame time change reads as baseline, mod and change in FPS, its FPS band leaving exactly when the frame time band does", Fps),
         ("the war sweep's report leads each mod with FPS, ranks the biggest drop first and reads a change inside the band as no measurable cost", Report),
         ("a war run's perf windows come from its trace, and PresentMon's frames line up with their frame counts or give no figures", PresentMonWindows),
+        ("a sweep run keeps each record from its verdict.json by label, the first reading of a repeated label, null when it read nothing and left out when it read no number", RunRecords),
+        ("the report lists each record per condition after the cost table: the mean over counted runs, the lowest and highest when several read it, and what is missing", ReportRecords),
     };
 
     static SweepPlan War => Sweep.Load(Fixture(Path.Combine("sweep", "war.sweep.jsonc")), Templates);
@@ -288,5 +290,31 @@ internal static class SweepTests
             "the capture holds no usable NuclearOption.exe frames (by application: <unknown>=3, wallpaper64.exe=2)");
         ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, Fixture(Path.Combine("sweep", "unknown-game")), new Verdict(Outcome.Measured, ""), unknown).PresentMonFailure!,
             "the run has no perf window to line the capture up with");
+    }
+
+    static void RunRecords()
+    {
+        var run = Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, Fixture(Path.Combine("sweep", "recorded")), new Verdict(Outcome.Measured, ""), null);
+        ExpectText(string.Join("; ", run.Records!.Select(r => FormattableString.Invariant($"{r.Key}={r.Value?.ToString() ?? "null"}"))),
+            "aircraft at start, the player's included=33; nearest AI aircraft at w1 (m)=null; Primeva MBT1 alive before w1=25");
+        Expect(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, Fixture(Path.Combine("sweep", "unknown-game")), new Verdict(Outcome.Measured, ""), null).Records is null,
+            "a run folder with no verdict.json has no records");
+    }
+
+    static void ReportRecords()
+    {
+        var plan = Plan("""{ "name": "a", "plugins": ["installed:a"] }, { "name": "b", "plugins": ["installed:b"] }, { "name": "c", "plugins": ["installed:c"] }""");
+        var runs = JsonSerializer.Deserialize<List<SweepRun>>(File.ReadAllText(Fixture(Path.Combine("sweep", "records.sweep.json"))), Runs.Json)!;
+        var lines = ModCost.Report(plan, runs).Split(Environment.NewLine).ToList();
+        int records = lines.IndexOf("## Records");
+        Expect(records > lines.FindIndex(l => l.StartsWith("| Rank |")) && records < lines.IndexOf("## Runs"), "the records follow the cost table and come before the runs");
+        ExpectText(string.Join("\n", lines.Skip(records + 4).Take(6)), string.Join("\n",
+            "| Condition | Runs | aircraft at start, the player's included | Primeva MBT1 alive before w1 | nearest AI aircraft at w1 (m) |",
+            "| --- | --- | --- | --- | --- |",
+            "| baseline | 3 | 33 (33 to 33) | 24.67 (22 to 27) | missing |",
+            "| a | 3 | 33 (33 to 33) | 22 (20 to 24), missing in 1 | missing |",
+            "| b | 2 | 32.5 (32 to 33) | missing | missing |",
+            "| c | 0 | - | - | - |"));
+        Expect(!ModCost.Report(War, WarRuns).Contains("## Records"), "a sweep whose runs kept no records has no records section");
     }
 }

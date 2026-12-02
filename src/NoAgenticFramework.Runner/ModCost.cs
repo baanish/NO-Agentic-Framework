@@ -130,7 +130,8 @@ public static class ModCost
 
     /// <summary>
     /// The report: average and 5% low FPS first, each as baseline, mod and change with its band, then the frame time changes in
-    /// ms, then PresentMon's when it ran, ranked by the biggest drop in average FPS; then every run.
+    /// ms, then PresentMon's when it ran, ranked by the biggest drop in average FPS; then the scenario's records per condition,
+    /// so a reader can see whether the conditions ran comparable fights; then every run.
     /// </summary>
     public static string Report(SweepPlan plan, IReadOnlyList<SweepRun> runs)
     {
@@ -190,6 +191,33 @@ public static class ModCost
             if (pm) cells.AddRange([Change(row.Figures[PmMeanMs], "0.00"), Change(row.Figures[PmP95Ms], "0.00"), Change(row.Figures[PmLow1Fps], "0.0"), Change(row.Figures[PmGpuBusyMs], "0.00")]);
             cells.Add(row.NotMeasured is null ? Verdict(row.Figures[MeanMs]) : "not measured: " + row.NotMeasured);
             text.AppendLine("| " + string.Join(" | ", cells.Select(c => c.Replace("|", "/"))) + " |");
+        }
+
+        var counted = runs.Where(r => r.Measured).ToList();
+        var labels = counted.SelectMany(r => r.Records?.Keys ?? []).Distinct().ToList();
+        if (labels.Count > 0)
+        {
+            text.AppendLine();
+            text.AppendLine("## Records");
+            text.AppendLine();
+            text.AppendLine("Each record the scenario read, per condition: the mean over the runs that counted, with the lowest and highest in brackets when "
+                + "several read it. \"missing\" marks a record no counted run read, and \"missing in n\" the counted runs that did not read it; a condition with no counted run shows -.");
+            text.AppendLine();
+            text.AppendLine("| Condition | Runs | " + string.Join(" | ", labels.Select(l => l.Replace("|", "/"))) + " |");
+            text.AppendLine("| --- | --- |" + string.Concat(labels.Select(_ => " --- |")));
+            foreach (var condition in plan.Conditions)
+            {
+                var own = counted.Where(r => r.Condition == condition.Name).ToList();
+                var cells = labels.Select(label =>
+                {
+                    if (own.Count == 0) return "-";
+                    var values = own.Select(r => r.Records?.GetValueOrDefault(label)).OfType<double>().ToList();
+                    if (values.Count == 0) return "missing";
+                    string cell = N(values.Average(), "0.##") + (values.Count > 1 ? $" ({N(values.Min(), "0.##")} to {N(values.Max(), "0.##")})" : "");
+                    return values.Count < own.Count ? $"{cell}, missing in {own.Count - values.Count}" : cell;
+                });
+                text.AppendLine($"| {condition.Name} | {own.Count} | {string.Join(" | ", cells)} |");
+            }
         }
 
         text.AppendLine();

@@ -1,0 +1,14 @@
+{
+  "verdict": "MEASURED",
+  "reason": "6 records: aircraft at start, the player's included: truth.ai.count 33; nearest AI aircraft at w1 (m): truth.ai.nearest_m absent; w1: frames {frames 1290, mean_ms 15.681, p95_ms 24.379}",
+  "exit_code": 0,
+  "records": [
+    { "label": "aircraft at start, the player's included", "of": "truth.ai.count", "t": 30.112, "value": 33, "touches": [] },
+    { "label": "nearest AI aircraft at w1 (m)", "of": "truth.ai.nearest_m", "t": 30.112, "value": null, "touches": [] },
+    { "label": "w1", "of": "frames", "t": 52.408, "value": { "frames": 1290, "mean_ms": 15.681, "p95_ms": 24.379 }, "touches": [] },
+    { "label": "Primeva MBT1 alive before w1", "of": "truth.factions.Primeva.alive.MBT1", "t": 31.004, "value": 25, "touches": [] },
+    { "label": "Primeva MBT1 alive before w1", "of": "truth.factions.Primeva.alive.MBT1", "t": 33.517, "value": 19, "touches": [] },
+    { "label": "nearest AI aircraft at w1 (m)", "of": "truth.ai.nearest_m", "t": 33.517, "value": 4210.5, "touches": [] },
+    { "label": "own alive", "of": "own.alive", "t": 31.004, "value": true, "touches": [] }
+  ]
+}
