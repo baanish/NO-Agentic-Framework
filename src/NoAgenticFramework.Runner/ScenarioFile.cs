@@ -1029,9 +1029,10 @@ public static class ScenarioFile
 
             if (mode == CommandArgs.ModeLand)
             {
+                string? landAt = Str(body, CommandArgs.Target, $"{at}.fly.{CommandArgs.Target}", errors);
                 if (earlier.Landings is not null)
                 {
-                    Known(Ref.Landing, Str(body, CommandArgs.Target, $"{at}.fly.{CommandArgs.Target}", errors), $"{at}.fly.{CommandArgs.Target}", errors, earlier);
+                    Known(Ref.Landing, landAt, $"{at}.fly.{CommandArgs.Target}", errors, earlier);
                 }
             }
             else
