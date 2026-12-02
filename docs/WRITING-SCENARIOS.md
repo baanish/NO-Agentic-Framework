@@ -245,6 +245,7 @@ Every sample's `own` carries what a pitch loop or a takeoff needs (`docs/DESIGN.
 - `ctl.in.pitch` and `ctl.out.pitch` (and `roll`, `yaw`): what the pilot, the hold or the AI demanded, and what the fly-by-wire and stability filters sent to the surfaces. Positive pitch pushes the nose down, the game's own sign.
 - `fbw.target_pitch_rate_dps` and `fbw.limit_factor`: the pitch rate the fly-by-wire steers to; compare it with `pitch_rate_dps`. Absent below 25 m/s or 1 m of radar altitude, where the filter does not run, so a takeoff roll has none.
 - `ap.steer_climb_deg`, `ap.pitch_err_deg`, `ap.yaw_err_deg`, `ap.roll_err_deg`, `ap.aim_alt_msl_m`, `ap.aim_range_m`: the autopilot the hold and every AI state fly with, its steering target and the errors its PID gets, as target minus current.
+- `land.lateral_m`, `land.glideslope_m`, `land.to_touchdown_m`: while the game's landing AI flies the jet, how far it is right of the centreline of the runway it picked, above its glideslope and short of its touchdown point, negative left, below and past.
 - `engines.<index>`: `type`, `part`, `thrust_n`, `max_thrust_n`, `rpm_frac` and `throttle` per engine, from index 0 (`own.engines.0.thrust_n`; `own.engines.count` counts them).
 - The `part_detached` event names each part torn off (`{ "event": "part_detached", "part": "wing_L" }`), after `destroyed` too. It names the part that broke away, not the child parts riding on it. A forward section can detach while the aircraft is not destroyed, so check `own.alive` and the parts apart.
 

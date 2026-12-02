@@ -29,6 +29,8 @@ internal static class FlightTelemetry
     static float targetPitchAngVel, limitFactor;
     static Vector3 apError, steer;
     static GlobalPosition aim;
+    static AccessTools.FieldRef<AIPilotLandingState, Airbase.Runway.RunwayUsage>? landingRunway;
+    static AccessTools.FieldRef<AIPilotShortLandingState, Airbase.Runway.RunwayUsage>? shortLandingRunway;
 
     static readonly List<IEngine> engines = new();
 
@@ -59,6 +61,16 @@ internal static class FlightTelemetry
                 harmony.Patch(apply, prefix: new HarmonyMethod(typeof(FlightTelemetry), nameof(ApplyInputsPrefix)));
                 harmony.Patch(autoAim, postfix: new HarmonyMethod(typeof(FlightTelemetry), nameof(AutoAimPostfix)));
             }, apply, autoAim);
+        }
+
+        if ((Fly.MissingField(typeof(AIPilotLandingState), "runwayUsage") ?? Fly.MissingField(typeof(AIPilotShortLandingState), "runwayUsage")) is { } missingRunway)
+        {
+            Plugin.Log.LogWarning($"own.land is left out of the sample: {missingRunway} is missing in this game build.");
+        }
+        else
+        {
+            landingRunway = AccessTools.FieldRefAccess<AIPilotLandingState, Airbase.Runway.RunwayUsage>("runwayUsage");
+            shortLandingRunway = AccessTools.FieldRefAccess<AIPilotShortLandingState, Airbase.Runway.RunwayUsage>("runwayUsage");
         }
 
         foreach (var (missing, group) in new[] { (filter, "own.ctl"), (fbw, "own.fbw"), (apply, "own.ap"), (autoAim, "own.ap") })
@@ -128,6 +140,25 @@ internal static class FlightTelemetry
                 Field(w, F.RollErrDeg, Math.Round(apError.z, 2));
             }
 
+            w.WriteEndObject();
+        }
+
+        Airbase.Runway.RunwayUsage? picked = pilot switch
+        {
+            AIPilotLandingState landing when landingRunway != null => landingRunway(landing),
+            AIPilotShortLandingState shortLanding when shortLandingRunway != null => shortLandingRunway(shortLanding),
+            _ => null,
+        };
+        if (picked is { Runway: not null } usage)
+        {
+            Vector3 fromTouchdown = ac.GlobalPosition() - usage.GetTouchdownPoint();
+            var direction = usage.GetDirection();
+            var (lateral, toTouchdown) = Rules.RunwayOffsetsM(fromTouchdown.x, fromTouchdown.z, direction.x, direction.z);
+            w.WritePropertyName(F.Land);
+            w.WriteStartObject();
+            Field(w, F.LateralM, Math.Round(lateral, 1));
+            Field(w, F.GlideslopeM, Math.Round(usage.GetGlideslopeError(ac, 0f), 1));
+            Field(w, F.ToTouchdownM, Math.Round(toTouchdown, 1));
             w.WriteEndObject();
         }
 

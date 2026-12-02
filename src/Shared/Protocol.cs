@@ -1018,6 +1018,28 @@ public static class SampleFields
     public const string RollErrDeg = "roll_err_deg";
 
     /// <summary>
+    /// Where the player's aircraft is against the runway the game's landing AI picked (the runwayUsage of AIPilotLandingState or
+    /// AIPilotShortLandingState), at sample time; present only while one of them flies the pilot and holds a runway. Measured from
+    /// the runway's touchdown point (RunwayUsage.GetTouchdownPoint, Airbase.cs:207-213: the start of a runway of 500 m or less, a
+    /// carrier's deck among them, and 20 to 300 m into a longer one) along its landing direction, where a moving deck is now rather
+    /// than where the AI leads it to.
+    /// </summary>
+    public const string Land = "land";
+
+    /// <summary>Over the ground off the centreline through the touchdown point: positive right of it, looking along the landing direction.</summary>
+    public const string LateralM = "lateral_m";
+
+    /// <summary>
+    /// Above the runway's glideslope, negative below it: the game's own RunwayUsage.GetGlideslopeError (Airbase.cs:233-247), a slope
+    /// of 0.06 up from the touchdown point by the distance over the ground, raised by the aircraft's spawnOffset.y. The approach steers
+    /// to a point on the slope along the runway instead (GetNearestGlideslopePoint), so off the centreline this reads lower than that.
+    /// </summary>
+    public const string GlideslopeM = "glideslope_m";
+
+    /// <summary>Over the ground along the landing direction to the touchdown point: positive short of it, negative past it.</summary>
+    public const string ToTouchdownM = "to_touchdown_m";
+
+    /// <summary>
     /// Every engine of the player's aircraft (Aircraft.engineStates then Aircraft.engines, Aircraft.cs:431-433), keyed by its index
     /// from 0 as a string: <c>own.engines.0.thrust_n</c>.
     /// </summary>
@@ -1203,6 +1225,7 @@ public static class SampleFields
         P(Own, Ctl, In, Pitch), P(Own, Ctl, In, Roll), P(Own, Ctl, In, Yaw), P(Own, Ctl, Out, Pitch), P(Own, Ctl, Out, Roll), P(Own, Ctl, Out, Yaw),
         P(Own, Fbw, TargetPitchRateDps), P(Own, Fbw, LimitFactor),
         P(Own, Ap, AimAltMslM), P(Own, Ap, AimRangeM), P(Own, Ap, SteerClimbDeg), P(Own, Ap, PitchErrDeg), P(Own, Ap, YawErrDeg), P(Own, Ap, RollErrDeg),
+        P(Own, Land, LateralM), P(Own, Land, GlideslopeM), P(Own, Land, ToTouchdownM),
         P(OwnEngines, Count), P(OwnEngines, AnyKey, ThrustN), P(OwnEngines, AnyKey, MaxThrustN), P(OwnEngines, AnyKey, RpmFrac), P(OwnEngines, AnyKey, Throttle),
         P(Camera, DistanceM), P(Camera, HdgDeg), P(Camera, PitchDeg), MissionTimeS,
     }.Concat(HangarRules.Numbers).ToArray();
