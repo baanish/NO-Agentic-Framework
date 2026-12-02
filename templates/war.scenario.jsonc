@@ -3,7 +3,7 @@
 // 32 AI fighters (16 Primeva KR-67s and 16 Boscali Fighter1s, 12 more a side before w2 and before w3) and 150 ground units
 // in two lines either side of the player's track. Each 20 s frame-time window (w1, w2, w3) opens only once the crowd is
 // there, requires a ground unit near the player at its start and end, and counts only if missiles were launched during
-// it; the alive counts just before each window are records.
+// it; the alive counts and the nearest AI aircraft's range just before each window, and that range just after it, are records.
 {
   "mission": "airborne",
   "aircraft": "Multirole1",
@@ -209,6 +209,7 @@
     {"record": {"path": "truth.factions.Boscali.alive.6x6_1_AT"}, "label": "Boscali 6x6_1_AT alive before w1"},
     {"record": {"path": "truth.factions.Primeva.alive.Multirole1"}, "label": "Primeva Multirole1 alive before w1"},
     {"record": {"path": "truth.factions.Boscali.alive.Fighter1"}, "label": "Boscali Fighter1 alive before w1"},
+    {"record": {"path": "truth.ai.nearest_range_m"}, "label": "nearest AI aircraft at the start of w1 (m)"},
     {"require": {"all": [{"path": "truth.factions.Primeva.alive.MBT1", "gt": 14}, {"path": "truth.factions.Primeva.alive.Linebreaker_IFV", "gt": 14}, {"path": "truth.factions.Primeva.alive.SPAAG1", "gt": 14}, {"path": "truth.factions.Boscali.alive.MBT1", "gt": 14}, {"path": "truth.factions.Boscali.alive.Linebreaker_IFV", "gt": 14}, {"path": "truth.factions.Boscali.alive.6x6_1_AT", "gt": 14}, {"path": "truth.factions.Primeva.alive.Multirole1", "gt": 9}, {"path": "truth.factions.Boscali.alive.Fighter1", "gt": 9}]}, "label": "at w1 at least 15 of each ground type and 10 fighters a side are alive"},
     {"perf": {}},
     {"mark": {"label": "w1"}},
@@ -219,6 +220,7 @@
     {"perf": {"label": "w1"}},
     {"record": {"event": "frames", "field": "mean_ms", "since": "w1"}, "label": "w1 mean frame time (ms)"},
     {"record": {"event": "frames", "field": "p95_ms", "since": "w1"}, "label": "w1 p95 frame time (ms)"},
+    {"record": {"path": "truth.ai.nearest_range_m"}, "label": "nearest AI aircraft at the end of w1 (m)"},
     {"spawn": {"kind": "aircraft", "type": "Multirole1", "faction": "Primeva", "left_m": -1500, "back_m": -9000, "speed_mps": 250, "name": "Blue2_1"}},
     {"spawn": {"kind": "aircraft", "type": "Multirole1", "faction": "Primeva", "left_m": -500, "back_m": -9000, "speed_mps": 250, "name": "Blue2_2"}},
     {"spawn": {"kind": "aircraft", "type": "Multirole1", "faction": "Primeva", "left_m": 500, "back_m": -9000, "speed_mps": 250, "name": "Blue2_3"}},
@@ -251,6 +253,7 @@
     {"record": {"path": "truth.factions.Boscali.alive.6x6_1_AT"}, "label": "Boscali 6x6_1_AT alive before w2"},
     {"record": {"path": "truth.factions.Primeva.alive.Multirole1"}, "label": "Primeva Multirole1 alive before w2"},
     {"record": {"path": "truth.factions.Boscali.alive.Fighter1"}, "label": "Boscali Fighter1 alive before w2"},
+    {"record": {"path": "truth.ai.nearest_range_m"}, "label": "nearest AI aircraft at the start of w2 (m)"},
     {"require": {"all": [{"path": "truth.factions.Primeva.alive.MBT1", "gt": 14}, {"path": "truth.factions.Primeva.alive.Linebreaker_IFV", "gt": 14}, {"path": "truth.factions.Primeva.alive.SPAAG1", "gt": 14}, {"path": "truth.factions.Boscali.alive.MBT1", "gt": 14}, {"path": "truth.factions.Boscali.alive.Linebreaker_IFV", "gt": 14}, {"path": "truth.factions.Boscali.alive.6x6_1_AT", "gt": 14}, {"path": "truth.factions.Primeva.alive.Multirole1", "gt": 9}, {"path": "truth.factions.Boscali.alive.Fighter1", "gt": 9}]}, "label": "at w2 at least 15 of each ground type and 10 fighters a side are alive"},
     {"perf": {}},
     {"mark": {"label": "w2"}},
@@ -261,6 +264,7 @@
     {"perf": {"label": "w2"}},
     {"record": {"event": "frames", "field": "mean_ms", "since": "w2"}, "label": "w2 mean frame time (ms)"},
     {"record": {"event": "frames", "field": "p95_ms", "since": "w2"}, "label": "w2 p95 frame time (ms)"},
+    {"record": {"path": "truth.ai.nearest_range_m"}, "label": "nearest AI aircraft at the end of w2 (m)"},
     {"spawn": {"kind": "aircraft", "type": "Multirole1", "faction": "Primeva", "left_m": -1500, "back_m": -9000, "speed_mps": 250, "name": "Blue3_1"}},
     {"spawn": {"kind": "aircraft", "type": "Multirole1", "faction": "Primeva", "left_m": -500, "back_m": -9000, "speed_mps": 250, "name": "Blue3_2"}},
     {"spawn": {"kind": "aircraft", "type": "Multirole1", "faction": "Primeva", "left_m": 500, "back_m": -9000, "speed_mps": 250, "name": "Blue3_3"}},
@@ -293,6 +297,7 @@
     {"record": {"path": "truth.factions.Boscali.alive.6x6_1_AT"}, "label": "Boscali 6x6_1_AT alive before w3"},
     {"record": {"path": "truth.factions.Primeva.alive.Multirole1"}, "label": "Primeva Multirole1 alive before w3"},
     {"record": {"path": "truth.factions.Boscali.alive.Fighter1"}, "label": "Boscali Fighter1 alive before w3"},
+    {"record": {"path": "truth.ai.nearest_range_m"}, "label": "nearest AI aircraft at the start of w3 (m)"},
     {"require": {"all": [{"path": "truth.factions.Primeva.alive.MBT1", "gt": 14}, {"path": "truth.factions.Primeva.alive.Linebreaker_IFV", "gt": 14}, {"path": "truth.factions.Primeva.alive.SPAAG1", "gt": 14}, {"path": "truth.factions.Boscali.alive.MBT1", "gt": 14}, {"path": "truth.factions.Boscali.alive.Linebreaker_IFV", "gt": 14}, {"path": "truth.factions.Boscali.alive.6x6_1_AT", "gt": 14}, {"path": "truth.factions.Primeva.alive.Multirole1", "gt": 9}, {"path": "truth.factions.Boscali.alive.Fighter1", "gt": 9}]}, "label": "at w3 at least 15 of each ground type and 10 fighters a side are alive"},
     {"perf": {}},
     {"mark": {"label": "w3"}},
@@ -303,5 +308,6 @@
     {"perf": {"label": "w3"}},
     {"record": {"event": "frames", "field": "mean_ms", "since": "w3"}, "label": "w3 mean frame time (ms)"},
     {"record": {"event": "frames", "field": "p95_ms", "since": "w3"}, "label": "w3 p95 frame time (ms)"},
+    {"record": {"path": "truth.ai.nearest_range_m"}, "label": "nearest AI aircraft at the end of w3 (m)"},
   ],
 }
