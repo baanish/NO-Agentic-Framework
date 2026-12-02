@@ -93,7 +93,7 @@ internal static class Mcp
             + $"actual exit code, exit 0 when all match: use it when verdicts look wrong or after a game update. {Still}", ["game_dir", "show", "resolution", "monitor", "uncapped", "digest"], [], Verdict: true),
         new("sweep", "Measures what each mod in a <name>.sweep.jsonc costs in frame time: runs its scenario (the war template unless it names another) once a condition, "
             + "with a baseline between every few, each mod with its dependencies in clean or mirror, and writes report.md under .agentic/sweeps/: each mod's average and 5% low FPS "
-            + $"change over its dependency set against the interpolated baseline, with the noise band. A sweep is one run per condition, two to five minutes each. {Still}",
+            + $"change over its dependency set against the interpolated baseline, with the noise band, then each condition's scenario records. A sweep is one run per condition, two to five minutes each. {Still}",
             ["path", "game_dir", "monitor", "presentmon"], ["path"]),
         new("digest", "Prints a finished run's digest from its folder: the verdict line, every step that did not pass with the values that decided it, the "
             + "steps never run. A launch session's folder has none; read its story.md.", ["folder"], ["folder"], Verdict: true),
