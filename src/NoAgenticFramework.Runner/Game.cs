@@ -607,6 +607,88 @@ public static partial class Game
         return ok;
     }
 
+    /// <summary>
+    /// Calls back with the foreground window's PID on every foreground change Windows reports (EVENT_SYSTEM_FOREGROUND, out of
+    /// context), so a grab shorter than the runner's 50 ms poll still reaches run.json. The hook runs on its own thread, whose
+    /// message loop Windows delivers the events through; Dispose ends that loop.
+    /// </summary>
+    internal sealed class ForegroundWatch : IDisposable
+    {
+        readonly Thread thread;
+        uint threadId;
+        bool disposed;
+
+        public ForegroundWatch(Action<int> moved)
+        {
+            using var ready = new ManualResetEventSlim();
+            thread = new Thread(() =>
+            {
+                WinEventProc proc = (_, _, window, _, _, _, _) =>
+                {
+                    GetWindowThreadProcessId(window, out uint pid);
+                    moved((int)pid);
+                };
+                IntPtr hook = SetWinEventHook(EventSystemForeground, EventSystemForeground, IntPtr.Zero, proc, 0, 0, WinEventOutOfContext);
+                PeekMessage(out _, IntPtr.Zero, 0, 0, PmNoRemove);
+                threadId = GetCurrentThreadId();
+                ready.Set();
+                while (GetMessage(out var message, IntPtr.Zero, 0, 0) > 0)
+                {
+                    DispatchMessage(ref message);
+                }
+
+                UnhookWinEvent(hook);
+                GC.KeepAlive(proc);
+            }) { IsBackground = true, Name = "foreground watch" };
+            thread.Start();
+            ready.Wait();
+        }
+
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            disposed = true;
+            PostThreadMessage(threadId, WmQuit, IntPtr.Zero, IntPtr.Zero);
+            thread.Join();
+        }
+
+        delegate void WinEventProc(IntPtr hook, uint eventType, IntPtr window, int objectId, int childId, uint eventThread, uint eventTime);
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct Message
+        {
+            public IntPtr Window;
+            public uint Id;
+            public IntPtr WParam, LParam;
+            public uint Time;
+            public int X, Y;
+        }
+
+        const uint EventSystemForeground = 0x0003, WinEventOutOfContext = 0x0000, PmNoRemove = 0x0000, WmQuit = 0x0012;
+
+        [DllImport("user32.dll")]
+        static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr module, WinEventProc proc, uint processId, uint threadId, uint flags);
+
+        [DllImport("user32.dll")]
+        static extern bool UnhookWinEvent(IntPtr hook);
+
+        [DllImport("user32.dll")]
+        static extern bool PeekMessage(out Message message, IntPtr window, uint filterMin, uint filterMax, uint remove);
+
+        [DllImport("user32.dll")]
+        static extern int GetMessage(out Message message, IntPtr window, uint filterMin, uint filterMax);
+
+        [DllImport("user32.dll")]
+        static extern IntPtr DispatchMessage(ref Message message);
+
+        [DllImport("user32.dll")]
+        static extern bool PostThreadMessage(uint threadId, uint message, IntPtr wParam, IntPtr lParam);
+    }
+
     internal static IntPtr MainWindow(Process game)
     {
         game.Refresh();

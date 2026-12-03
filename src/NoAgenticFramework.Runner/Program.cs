@@ -641,11 +641,12 @@ internal static class Program
         // later grab is a person's click. Without --show, a game whose monitor shows no other app's window (alone) stays
         // restored instead, its focus handed back as with --show; a group's windows tile the work area of the monitor its host's
         // window lands on (hostArea). A computer-use session instead brings the restored game to the front once its ready
-        // gate passes, for Codex. run.json records which path ran, when it acted, and when the foreground moved between
-        // the game and other apps, never which app: that would log what the person at the PC was doing.
+        // gate passes, for Codex. run.json records which path ran, when it acted, and every move of the foreground between
+        // the game and other apps that Windows reports (Game.ForegroundWatch), never which app: that would log what the person at the PC was doing.
         bool computerUse = options.ComputerUse is not null;
         var focusTimes = new List<double>();
         var foreground = new List<string>();
+        Game.ForegroundWatch? foregroundWatch = null;
         var focus = new Dictionary<string, object?>
         {
             ["window"] = computerUse ? "computer use" : options.Show ? "shown" : "minimized",
@@ -866,9 +867,24 @@ internal static class Program
 
             Game.KeepAwake(true);
             started = DateTime.UtcNow;
+            string holder = "";
+            void ForegroundMoved(int pid)
+            {
+                string now = pid == 0 ? "none" : pid == game?.Id ? "the game" : "other";
+                lock (foreground)
+                {
+                    if (now != holder)
+                    {
+                        holder = now;
+                        foreground.Add($"{Math.Round((DateTime.UtcNow - started).TotalSeconds, 1)} {now}");
+                    }
+                }
+            }
+
+            ForegroundMoved(Game.ForegroundPid());
+            foregroundWatch = new Game.ForegroundWatch(ForegroundMoved);
             DateTime? markSeen = null;
             DateTime lastFocusAction = DateTime.MinValue, lastPlaced = DateTime.MinValue;
-            string holder = "";
             interpreter = new Interpreter(scenario, peers, options.Launch && !options.Stage ? DateTime.MaxValue : started.AddSeconds(scenario.TimeoutS),
                 () =>
                 {
@@ -884,12 +900,6 @@ internal static class Program
 
                     double elapsed = Math.Round((DateTime.UtcNow - started).TotalSeconds, 1);
                     int pid = Game.ForegroundPid();
-                    string now = pid == game.Id ? "the game" : pid == 0 ? "none" : "other";
-                    if (now != holder)
-                    {
-                        holder = now;
-                        foreground.Add($"{elapsed} {now}");
-                    }
 
                     if (Game.SessionLocked() is { } lockedNow && lockedNow != locked)
                     {
@@ -956,6 +966,7 @@ internal static class Program
                 record["under_test"] = host.UnderTest.Select(u => new { u.Source, u.FramePrefixes });
                 record["loaded"] = host.Loaded.Select(u => new { u.Source, u.FramePrefixes });
                 record["plugin_lines"] = host.PluginLines;
+                foregroundWatch?.Dispose();
                 File.WriteAllText(Path.Combine(runDir, Runs.Record), JsonSerializer.Serialize(record, Runs.Json));
                 artifactLines.ForEach(Console.Error.WriteLine);
                 if (options.ComputerUse is { } allowed)
@@ -980,6 +991,7 @@ internal static class Program
         finally
         {
             Game.KeepAwake(false);
+            foregroundWatch?.Dispose();
 
             // A launch that reached ready leaves its game, PlayerPrefs and mission to stop (or to the next command's recovery).
             if (!handedOff)
