@@ -33,6 +33,12 @@ public static class Protocol
     /// </summary>
     public const string ComputerUseFlag = "-agenticComputerUse";
 
+    /// <summary>
+    /// <c>run --no-activate</c>'s flag: the plugin refuses every activation of the game's windows from its Awake until the
+    /// mission is ready (<c>NoActivate</c>), so the game's own request for the foreground during boot leaves the person's window in front.
+    /// </summary>
+    public const string NoActivateFlag = "-agenticNoActivate";
+
     /// <summary><c>launch --mute</c>: the plugin keeps the game's sound off even where the session would leave it on, as <c>launch --input</c> does.</summary>
     public const string MuteFlag = "-agenticMute";
 
