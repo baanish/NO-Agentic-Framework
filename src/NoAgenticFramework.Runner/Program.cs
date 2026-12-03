@@ -31,14 +31,14 @@ namespace NoAgenticFramework.Runner;
 internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAfterMark = null, bool Launch = false, bool Input = false, bool Digest = false,
     (int Width, int Height)? Window = null, IReadOnlyList<string>? ComputerUse = null, bool SteamMp = false, Display? Monitor = null,
     bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Mute = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
-    string? Join = null);
+    string? Join = null, bool NoActivate = false);
 
 internal static class Program
 {
     const string Usage = """
         usage: no-agentic run <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
                                  [--save-mission <title>] [--speed <n>|--realtime] [--uncapped] [--steam] [--game-arg <arg> ...]
-                                 [--join <SteamID64>|<address>:<port>|@<file>]
+                                 [--join <SteamID64>|<address>:<port>|@<file>] [--no-activate]
                no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped]
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
                no-agentic lint --list
@@ -66,6 +66,8 @@ internal static class Program
         with fly mode=ai, a held act or peers plays at 1x unless its "speed" says otherwise; its own time steps are never overridden.
         --digest prints only the verdict line, every step that did not pass with the values that decided it, the steps
         never run, other mods' noise as one count and the run folder; digest prints the same for a finished run's folder.
+        --no-activate on run has the plugin refuse every activation of the game window from the moment it loads until the mission
+        is ready, so the game's own request for the foreground at launch leaves the window in front where it was.
         launch boots the scenario's mission, ignoring its steps, and prints {"pid", "port", "run"} once it is ready.
         --stage runs every step with input locked first, then freezes at 0x and gives the person free camera, input and sound.
         call prints the plugin's JSON reply (exit 0 ok, 1 refused by the game, 2 not delivered); stop quits, restores and writes
@@ -234,7 +236,7 @@ internal static class Program
         var options = new RunOptions(at >= 0 && at + 1 < args.Length ? args[at + 1] : null, CliArguments.Has(args, "show") || monitor is not null, Input: CliArguments.Has(args, "input"),
             Digest: CliArguments.Has(args, "digest"), Window: window ?? monitor?.Bounds.Size, SteamMp: steamMp, Monitor: monitor,
             Uncapped: CliArguments.Has(args, "uncapped"), Speed: speedFlag, Stage: CliArguments.Has(args, "stage"), Mute: CliArguments.Has(args, "mute"),
-            Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join);
+            Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.Has(args, "no-activate"));
         if (options.Stage && (computerUse is not null || steamMp))
         {
             Console.Error.WriteLine("--stage needs offline single player and hands control to a person; drop --computer-use and --steam-mp");
@@ -740,6 +742,7 @@ internal static class Program
                 peer.Bare ? null : $"{Protocol.LaunchFlag} \"{peer.Dir}\"", peer.Bare || inputOn ? null : Protocol.LockInputFlag, !peer.Bare && scenario.ReadsTruth ? Protocol.TruthFlag : null,
                 !peer.Bare && sampleHz != Protocol.TraceHz ? $"{Protocol.SampleHzFlag} {sampleHz}" : null,
                 computerUse ? Protocol.ComputerUseFlag : null, options.Mute ? Protocol.MuteFlag : null,
+                !peer.Bare && options.NoActivate ? Protocol.NoActivateFlag : null,
                 peer.Spec.SpawnAt is { } spawnAt ? $"{Protocol.SpawnAtFlag} \"{spawnAt}\"" : null,
                 peer.Channel is null ? null : $"-ServerRemoteCommands {peer.Channel.Port}",
                 group ? GroupRun.NetArgs(peer, missionArg, udp, token, scenario.Lag is not null) : Game.SessionNetArgs(options.SteamMp, recorded ? Game.RecordedJoin(options.Join) : options.Join, missionArg),

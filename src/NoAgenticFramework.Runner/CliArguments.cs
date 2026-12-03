@@ -6,7 +6,7 @@ internal static class CliArguments
 {
     internal static readonly Dictionary<string, string[]> Flags = new()
     {
-        ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "game-arg", "join"],
+        ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "game-arg", "join", "no-activate"],
         ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "mute", "computer-use", "allow-apps", "steam-mp", "save-mission", "uncapped", "steam", "game-arg"],
         ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped"],
         ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped"],

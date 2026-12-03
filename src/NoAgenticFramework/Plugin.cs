@@ -36,6 +36,7 @@ public sealed class Plugin : BaseUnityPlugin
     readonly HeldButtons held = new();
     VideoRecorder? video;
     InputLock? inputLock;
+    NoActivate? noActivate;
     Action<JsonTextWriter>? writeSample;
     readonly AgentNotice notice = new();
 
@@ -139,6 +140,13 @@ public sealed class Plugin : BaseUnityPlugin
         inputLock = args.Contains(Protocol.LockInputFlag) || args.Contains(Protocol.ComputerUseFlag) ? new InputLock(trace, locks: args.Contains(Protocol.LockInputFlag)) : null;
         personDriving = inputLock == null;
         writeTruth = args.Contains(Protocol.TruthFlag) ? w => Truth.Write(w, observation!) : null;
+        if (args.Contains(Protocol.NoActivateFlag))
+        {
+            noActivate = NoActivate.Hold(out int error);
+            Logger.LogInfo(noActivate is null ? $"--no-activate: Windows refused the hook (error {error}); the window may take the foreground"
+                : "--no-activate: refusing every activation of the game window until the mission is ready");
+        }
+
         HangarMenu.Patch(harmony);
         var sampleBefore = writeSample;
         writeSample = w =>
@@ -239,6 +247,13 @@ public sealed class Plugin : BaseUnityPlugin
             observation!.Update();
             Handoff.Tick();
             airbaseSpawn?.Tick();
+            if (noActivate is not null)
+            {
+                noActivate.Dispose();
+                Logger.LogInfo($"--no-activate: refused {noActivate.Refused} activations, gave the foreground back {noActivate.HandedBack} times, now released");
+                noActivate = null;
+            }
+
             MissionReady();
             if (writeTruth != null)
             {
