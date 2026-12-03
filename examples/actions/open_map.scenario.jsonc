@@ -1,0 +1,16 @@
+// The full map without OS input: act map=open and map=close make the Map key's own calls, so they work with the game
+// minimized and without the foreground, and map_open reads whether the map is open.
+// From the repo root: no-agentic run examples/actions/open_map.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "timeout": 60,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "require": { "path": "map_open", "eq": false }, "label": "the full map starts closed" },
+    { "act": { "map": "open" } },
+    { "check": { "path": "map_open", "eq": true }, "within": 2, "label": "map=open opens the full map" },
+    { "act": { "map": "close" } },
+    { "check": { "path": "map_open", "eq": false }, "within": 2, "label": "map=close closes it" },
+  ],
+}

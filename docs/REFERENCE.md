@@ -128,6 +128,7 @@ After changing the runner, the plugin or the verdict rules, run `no-agentic self
 - A fire hold works like the game's held trigger: a missile station launches again each time its fire interval passes, so the examples' `fire=0.2` is one AAM3 and `fire=1` is a ripple. The hold ends early once another station is selected or its guided missile loses its target.
 - `gear=up|down`, `eject=true`.
 - `click=<name>` left-clicks the centre of the active UI graphic of that GameObject name (`call ui` lists them) through the EventSystem, as a mouse click there would: pointer down, up and click on whatever a raycast at that point hits first. Of several graphics with that name it clicks the first a raycast at its centre reaches, and a handler that cancels the press cancels the click. A Button, a Toggle or an airbase's map icon reacts, with the game minimized and without the foreground, and an observer may click. Game code that reads the real cursor (`Input.mousePosition`) does not see it: a unit's map icon, map panning and waypoints (`examples/fixture/click_button.scenario.jsonc`).
+- `map=open|close` opens or closes the full map with the Map key's own calls (DynamicMap's Maximize and Minimize), with the game minimized and without the foreground, and an observer may use it; `map_open` reads which (`examples/actions/open_map.scenario.jsonc`). It is refused while the scoreboard is open or when the game doesn't let the map open.
 - `hold=Throttle dir=+|- seconds=<s>` holds a button on the framework's Rewired controller, for a check whose subject is the input path itself. The game and any mod read it through `GetAxisRaw` and `GetCurrentInputSources` as a physical button bound to the action (source `Custom`, element `Button`, which Throttle Detents counts as a key), from the next frame (`examples/fixture/held_throttle.scenario.jsonc`; `lint --list` names the held actions).
   - A hold is refused while an earlier one is still down, and an act step doesn't wait out its hold, so separate taps need a wait between them.
   - The game's Rewired dropped the held button while the window lacked focus (its `ignoreInputWhenAppNotInFocus`), so a hold lifts that setting for its length, InputLock still holding the physical maps off.
@@ -267,6 +268,7 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 - `own.type` names the player's aircraft type.
 - `own.airbrake` reads how far the player's air brake is open, 0 to 1: the most open of its Airbrake components and split control surfaces, absent for an aircraft with neither. The game opens either only at a throttle of exactly 0, so it tells a closed throttle from an idle just above 0, which `own.inputs.throttle` (three decimals) reads as 0 too; a split surface also opens with yaw (`examples/observation/airbrake.scenario.jsonc`).
 - Every sample carries `sample_ms`, the plugin's own cost.
+- `map_open` is true while the full map is open.
 
 ### Truth paths
 

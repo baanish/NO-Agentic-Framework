@@ -271,7 +271,7 @@ public static class CommandNames
         [Screenshot] = new[] { CommandArgs.Name },
         [Act] = new[]
         {
-            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click,
+            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click, CommandArgs.Map,
             CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Seconds, CommandArgs.Damage, CommandArgs.Amount,
         },
         [Restart] = new string[0],
@@ -332,6 +332,9 @@ public static class CommandArgs
 
     /// <summary>act's left click on the visible UI graphic of this GameObject name, through the EventSystem.</summary>
     public const string Click = "click";
+
+    /// <summary>act's full map: <see cref="Open"/> or <see cref="Close"/>, as the Map key does.</summary>
+    public const string Map = "map";
 
     /// <summary>hangar's own (<see cref="HangarRules"/>): an airbase to open the aircraft menu at, an aircraft to select, and the menu's buttons and controls.</summary>
     public const string Open = "open", Select = "select", Buy = "buy", Weapon = "weapon", Fuel = "fuel", FlyNow = "fly", Close = "close";
@@ -1150,6 +1153,9 @@ public static class SampleFields
     /// <summary>The game holds the Windows foreground, so a person's keys and clicks would reach it.</summary>
     public const string Focused = "focused";
 
+    /// <summary>The full map is open (DynamicMap.mapMaximized), as the Map key or the map button leaves it.</summary>
+    public const string MapOpen = "map_open";
+
     /// <summary>Wall milliseconds the plugin spent reading the game and serializing this sample, before writing it.</summary>
     public const string SampleMs = "sample_ms";
 
@@ -1246,7 +1252,7 @@ public static class SampleFields
     };
 
     /// <summary>Paths written as true/false.</summary>
-    public static readonly IReadOnlyList<string> Bools = new[] { OwnAlive, P(Own, Station, Ready), P(Own, Station, Safety), P(Contacts, AnyKey, Live), Focused }.Concat(HangarRules.Bools).ToArray();
+    public static readonly IReadOnlyList<string> Bools = new[] { OwnAlive, P(Own, Station, Ready), P(Own, Station, Safety), P(Contacts, AnyKey, Live), Focused, MapOpen }.Concat(HangarRules.Bools).ToArray();
 
     /// <summary>Paths written as strings.</summary>
     public static readonly IReadOnlyList<string> Strings = new[]
