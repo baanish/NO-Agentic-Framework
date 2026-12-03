@@ -332,6 +332,9 @@ internal static class InterpreterTests
             """;
         var (sent, results, _) = RunSteps(steps, speed: 1);
         ExpectText(string.Join("; ", sent), "freeze; unfreeze");
+        var require = results.Single(r => r.Kind == StepKinds.Require);
+        ExpectContains(require.Detail, $"at t={Format.Number(require.T!.Value)}");
+        Expect(require.T < 1, $"the frozen require is told at the sim time it froze at, not t={require.T}");
         ExpectText(string.Join(", ", results.Where(r => StepKinds.IsScenarioStep(r.Kind)).Select(r => $"{r.Kind} {r.Outcome}")), "freeze Pass, require Inconclusive");
     }
 
@@ -382,7 +385,7 @@ internal static class InterpreterTests
                 double scale = command == CommandNames.Time ? double.Parse(args[0][(CommandArgs.Scale.Length + 1)..]) : command == CommandNames.Freeze ? 0 : unfreezeTo;
                 unfreezeTo = frozenFrom ?? 1;
                 records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.TimeScale),
-                    (RecordFields.From, from), (RecordFields.To, scale), (RecordFields.By, EventNames.ByAgentic)));
+                    (RecordFields.From, from), (RecordFields.To, scale), (RecordFields.By, EventNames.ByAgentic), (RecordFields.WallTime, 600 + clock.Seconds)));
             }
             else if (command == CommandNames.Perf)
             {
@@ -409,7 +412,7 @@ internal static class InterpreterTests
             {
                 string file = "shots/a.png";
                 reply[ReplyFields.File] = file;
-                records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.Screenshot), (EventFields.File, file)));
+                records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.Screenshot), (EventFields.File, file), (RecordFields.WallTime, 600 + clock.Seconds)));
             }
 
             return JsonSerializer.SerializeToElement(reply);
@@ -427,7 +430,7 @@ internal static class InterpreterTests
                 records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.Video), (EventFields.File, videoFile), (EventFields.Stopped, "test capture failed")));
                 videoRecording = false;
             }
-            records.Add(Record(RecordKinds.Sample, sampleT += frozenFrom is null ? 0.1 : 0, ("own.alive", true), (RecordFields.WallTime, clock.Seconds)));
+            records.Add(Record(RecordKinds.Sample, sampleT += frozenFrom is null ? 0.1 : 0, ("own.alive", true), (RecordFields.WallTime, 600 + clock.Seconds)));
         }, results.Add, () => false, clock, clock.Advance, speed, stage);
         interpreter.Run(p =>
         {

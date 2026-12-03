@@ -319,7 +319,7 @@ What a frozen game still updates. Items marked (inferred) are not confirmed agai
 - Screenshots work, since the capture runs at the end of a rendered frame. Samples keep coming on wall time, every one at the same `t`.
 - The game's camera eases onto a camera step's pose on unscaled time, so a camera step settles while frozen. Hold about 3 wall seconds before the shot, as at 1x.
 - IMGUI windows draw and take input, since they run in `OnGUI`: Configuration Manager's F1 window through `config_menu`, and the framework's F8 panel (inferred).
-- The HUD redraws every frame but shows the frozen state. A HUD part the game animates on scaled time, such as a blinking warning or a smoothed gauge, holds where it stood (inferred).
+- The cockpit HUD redraws every frame and shows the frozen state: its speed, altitude, pitch ladder and heading tape draw as at 1x. A HUD part the game animates on scaled time, such as a blinking warning or a smoothed gauge, holds where it stood (inferred).
 - The full map (`camera mode=map`) opens and draws. Its pan and zoom easing has not been checked at time scale 0, so look at the shot (inferred).
 - A mod's UI animates while frozen only when it runs on unscaled time (`Time.unscaledDeltaTime`, `WaitForSecondsRealtime`, an Animator in Unscaled Time mode). On scaled time (`Time.deltaTime`, `WaitForSeconds`, a default Animator, a particle system) it holds where it stood, so let it finish before the freeze (inferred).
 - A `video` step records game time, which stands still, so a video while frozen repeats one frame (inferred).

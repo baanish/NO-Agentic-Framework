@@ -986,28 +986,29 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                         var measured = new RecordedValue(step.Label, record.Of, record.Event?.Latest(sample, scope)?.Latest.T ?? sample.T, record.Value(sample, scope))
                             { Touches = comparison && record.Value(sample, scope) is not null ? Array.Empty<MeasurementTouch>() : touches };
                         Records.Add(measured);
-                        var result = Decided(step, window, state, sample);
+                        var result = Decided(step, window, state, sample, DecidedAt(window, sample));
                         return result with
                         {
-                            T = frozen ? sample.T : result.T,
                             Detail = result.Detail + (comparison ? "" : MeasurementWindows.Detail(touches)),
                             Contaminated = measured.Contaminated || (comparison && measured.Value is null && touches.Count > 0),
                         };
                     }
 
-                    var decided = Decided(step, window, state, sample);
-                    return frozen ? decided with { T = sample.T } : decided;
+                    return Decided(step, window, state, sample, DecidedAt(window, sample));
                 }
             }
 
             if (Halted(ref lastT, ref lastAdvance) is { } why)
             {
-                return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, lastT, why);
+                return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, frozen ? trace.LatestT : lastT, why);
             }
 
             Pause();
         }
     }
+
+    /// <summary>The sim time a step is told at: the window's, or while frozen the sample's, since the window ran on wall time.</summary>
+    double DecidedAt(Window window, TraceRecord sample) => frozen ? sample.T : window.DecidedAt;
 
     /// <summary>
     /// Why the steps can't go on (<see cref="Interrupted"/>), or that sim time has stood still for <see cref="StallS"/> since it
@@ -1098,7 +1099,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             + $"{capped.Text(EventFields.FpsCap)}), which hides a cost under the cap; set VSync off and the FPS limit to Unlimited in the game's graphics settings";
     }
 
-    static StepResult Decided(Step step, Window window, WindowState state, TraceRecord sample)
+    static StepResult Decided(Step step, Window window, WindowState state, TraceRecord sample, double at)
     {
         string detail = window.Decisive.Detail;
         string held = step.HoldS > 0 ? $", held {Format.Number(window.HeldFor)} s over {window.Samples} samples" : "";
@@ -1107,11 +1108,11 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             WindowState.Met when step.Kind == StepKinds.Record => (Outcome.Measured, detail),
             WindowState.Met => (Outcome.Pass, (step.HoldS > 0 ? "worst " : "") + detail + held),
             WindowState.Gap => (Outcome.Inconclusive, "harness: " + detail),
-            _ when step.Kind == StepKinds.Check => (Outcome.Fail, $"{detail} at t={Format.Number(window.DecidedAt)}"),
-            _ when step.Kind == StepKinds.Require => (Outcome.Inconclusive, $"setup: require not met: {detail} at t={Format.Number(window.DecidedAt)}"),
+            _ when step.Kind == StepKinds.Check => (Outcome.Fail, $"{detail} at t={Format.Number(at)}"),
+            _ when step.Kind == StepKinds.Require => (Outcome.Inconclusive, $"setup: require not met: {detail} at t={Format.Number(at)}"),
             _ => (Outcome.Inconclusive, $"setup: not met within {Format.Number(step.DeadlineS)} s: {detail}"),
         };
-        return new StepResult(step.Kind, step.Label, outcome, window.DecidedAt, text, Story.StateLine(sample, step.Condition!.Paths));
+        return new StepResult(step.Kind, step.Label, outcome, at, text, Story.StateLine(sample, step.Condition!.Paths));
     }
 
     string? Interrupted()
