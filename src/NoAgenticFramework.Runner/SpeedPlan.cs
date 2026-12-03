@@ -158,7 +158,8 @@ public static class SpeedPlan
     /// <c>time</c> steps). The run starts at 1x and holds it through the first wait, the settle gate, which is where validation
     /// placed the switch; a scenario with no wait settles at mission ready. 1x also covers a perf bracket (an unlabeled
     /// <c>perf</c> through the labeled one that closes it), every screenshot and slices step, which measure or photograph
-    /// real time, and every restart, which reloads the mission and settles again.
+    /// real time, and every restart, which reloads the mission and settles again. Nothing is injected from a freeze through its
+    /// unfreeze, which puts back the scale the freeze found.
     /// </summary>
     public static double? ScaleDuring(IReadOnlyList<Step> steps, int index, double speed)
     {
@@ -167,15 +168,16 @@ public static class SpeedPlan
             return null;
         }
 
-        bool settled = !steps.Any(s => s.Kind == StepKinds.Wait), bracket = false;
+        bool settled = !steps.Any(s => s.Kind == StepKinds.Wait), bracket = false, frozen = false;
         for (int i = 0; ; i++)
         {
             var step = steps[i];
             if (i == index)
             {
-                return settled && !bracket && !(step.Kind is CommandNames.Perf or CommandNames.Screenshot or CommandNames.Restart or StepKinds.Slices) ? speed : 1;
+                return frozen ? null : settled && !bracket && !(step.Kind is CommandNames.Perf or CommandNames.Screenshot or CommandNames.Restart or StepKinds.Slices) ? speed : 1;
             }
 
+            frozen = step.Kind == CommandNames.Freeze || frozen && step.Kind != CommandNames.Unfreeze;
             if (step.Kind == CommandNames.Perf)
             {
                 bracket = !step.Args.Any(a => a.StartsWith(CommandArgs.Label + "=", StringComparison.Ordinal));

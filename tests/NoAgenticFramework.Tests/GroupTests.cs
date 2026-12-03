@@ -14,7 +14,7 @@ internal static class GroupTests
     {
         ("a group peer is active only in its multiplayer game on UDP or LagUdp, the host bound on loopback and within its head count, the client's host proven", GateConditions),
         ("a non-group session allows multiplayer only with steam-mp and still waits for its mission", SessionGate),
-        ("the peer proof is the token's HMAC of the nonce, and a group refuses time and restart on every peer and spawn on a client", ProofAndRefusals),
+        ("the peer proof is the token's HMAC of the nonce, and a group refuses time, freeze, unfreeze and restart on every peer and spawn on a client", ProofAndRefusals),
         ("the outside check passes the game port on 127.0.0.1 alone, a dual-stack socket on ::ffff:127.0.0.1 among them, and names any other bind", OutsideBind),
         ("peers name one host and its clients; on names a step's peer; a bare peer reads only its log and peer.alive", PeersAndOn),
         ("groups with a bare peer keep the 540 s cap; framework-only groups accept five hours", TimeoutCaps),
@@ -117,8 +117,9 @@ internal static class GroupTests
         // RFC 4231 test case 2.
         ExpectText(GroupRules.Proof("Jefe", "what do ya want for nothing?"), "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
         ExpectText(string.Join(" | ", new[] { (GroupRules.Host, CommandNames.Time), (GroupRules.Client, CommandNames.Restart), (GroupRules.Client, CommandNames.Spawn),
-                (GroupRules.Host, CommandNames.Spawn), (GroupRules.Client, CommandNames.Fly) }.Select(r => GroupRules.Refusal(r.Item1, r.Item2)?.Split(':')[0] ?? "none")),
-            "time is refused in a group | restart is refused in a group | spawn runs on the host only, which owns the world | none | none");
+                (GroupRules.Host, CommandNames.Spawn), (GroupRules.Client, CommandNames.Fly), (GroupRules.Host, CommandNames.Freeze), (GroupRules.Client, CommandNames.Unfreeze) }
+                .Select(r => GroupRules.Refusal(r.Item1, r.Item2)?.Split(':')[0] ?? "none")),
+            "time is refused in a group | restart is refused in a group | spawn runs on the host only, which owns the world | none | none | freeze is refused in a group | unfreeze is refused in a group");
     }
 
     /// <summary>

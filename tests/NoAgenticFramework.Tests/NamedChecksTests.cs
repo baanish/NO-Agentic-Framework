@@ -21,7 +21,31 @@ internal static class NamedChecksTests
         ("on_minus_off takes each side's mean over its slices, so on, off, off, on cancels a steady drift, and one side alone is unreadable", OnMinusOff),
         ("log_value reads the latest matching line's first group as a number, compared like a field; no line or no number is unreadable", LogValue),
         ("a frames event's mean and 95th percentile, by nearest rank", FrameStats),
+        ("change is a path's value on the sample less its value on the first record after the mark, an angle wrapped, and 0 on that first record", Change),
     };
+
+    /// <summary>Samples 0.1 s apart of an aircraft flying north at 200 m/s, turning from heading 358 to 2, with a mark after the first.</summary>
+    static void Change()
+    {
+        var trace = new List<TraceRecord>
+        {
+            Record(RecordKinds.Sample, 0, ("own.pos.z", 100.0), ("own.hdg_deg", 358.0)),
+            Record(RecordKinds.Event, 0, (RecordFields.Name, EventNames.Mark), (RecordFields.Label, "m")),
+            Record(RecordKinds.Sample, 0.1, ("own.pos.z", 120.0), ("own.hdg_deg", 358.0)),
+            Record(RecordKinds.Sample, 0.2, ("own.pos.z", 140.0), ("own.hdg_deg", 0.0)),
+            Record(RecordKinds.Sample, 0.3, ("own.pos.z", 160.0), ("own.hdg_deg", 2.0)),
+        };
+        var scope = new ConditionScope(trace, 0);
+        var moved = new ChangeCondition { Path = "own.pos.z", Since = "m", Bound = new FieldCondition { Op = Comparator.Near, Value = 40.0, Tol = 1e-9 } }.Read(trace[4], scope);
+        Expect(moved.Ok, moved.Detail);
+        ExpectText(moved.Detail, "change own.pos.z 40 (40 +/- 0): own.pos.z 120 at t=0.1, 160 at t=0.3");
+        Expect(new ChangeCondition { Path = "own.hdg_deg", Since = "m", Bound = new FieldCondition { Op = Comparator.Near, Value = 4.0, Tol = 1e-9 } }.Read(trace[4], scope).Ok,
+            "358 to 2 deg is a change of 4");
+        Expect(new ChangeCondition { Path = "own.pos.z", Since = "m", Bound = new FieldCondition { Op = Comparator.Eq, Value = 0.0 } }.Read(trace[2], scope).Ok,
+            "the first sample after the mark reads 0");
+        ExpectText(new ChangeCondition { Path = "own.pos.x", Since = "m", Bound = new FieldCondition { Op = Comparator.Eq, Value = 0.0 } }.Read(trace[4], scope).Detail,
+            "change own.pos.x none: own.pos.x is no number on the sample or the first after t=0");
+    }
 
     /// <summary>Eight slices whose frame time drifts up 0.1 ms a slice, with a 2 ms cost on the on side.</summary>
     static void OnMinusOff()

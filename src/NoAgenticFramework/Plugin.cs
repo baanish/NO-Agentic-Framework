@@ -156,6 +156,8 @@ public sealed class Plugin : BaseUnityPlugin
             Command(CommandNames.Fly, FlyCommand),
             Command(CommandNames.Mark, MarkCommand),
             Command(CommandNames.Time, TimeCommand),
+            Command(CommandNames.Freeze, FreezeCommand),
+            Command(CommandNames.Unfreeze, UnfreezeCommand),
             Command(CommandNames.Catalog, CatalogCommand),
             Command(CommandNames.State, StateCommand),
             Command(CommandNames.Spawn, a => Act.Spawn(a, observation!)),
@@ -318,6 +320,7 @@ public sealed class Plugin : BaseUnityPlugin
             video?.Stop("the owner took over");
             inputLock?.Suspend();
             AudioListener.volume = 1f;
+            frozenFrom = null;
             if (Time.timeScale != 1f)
             {
                 float from = Time.timeScale;
@@ -356,6 +359,7 @@ public sealed class Plugin : BaseUnityPlugin
         camera.allowInputs = true;
         float from = Time.timeScale;
         TimeScaleManager.Scale = 0f;
+        frozenFrom = null;
         trace!.TimeScale(from, 0f, EventNames.ByAgentic);
         inputLock?.Release();
         inputLock = null;
@@ -570,7 +574,44 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse($"scale={text} is refused: use {CommandArgs.TimeScaleRange}");
         }
 
+        if (frozenFrom is not null)
+        {
+            return Refuse("time is refused while frozen: unfreeze first, which puts back the scale the freeze found");
+        }
+
         float from = Time.timeScale;
+        TimeScaleManager.Scale = to;
+        trace!.TimeScale(from, to, EventNames.ByAgentic);
+        return Ok();
+    }
+
+    /// <summary>The time scale a freeze found, which unfreeze puts back; null while not frozen. A takeover or a hand-off clears it.</summary>
+    float? frozenFrom;
+
+    /// <summary>Stops sim time for a capture, keeping the scale it found for unfreeze; traced as the framework's write, like time.</summary>
+    Dictionary<string, object?> FreezeCommand(Dictionary<string, string> args)
+    {
+        if (frozenFrom is not null)
+        {
+            return Refuse("already frozen: unfreeze first");
+        }
+
+        float from = Time.timeScale;
+        frozenFrom = from;
+        TimeScaleManager.Scale = 0f;
+        trace!.TimeScale(from, 0f, EventNames.ByAgentic);
+        return Ok();
+    }
+
+    Dictionary<string, object?> UnfreezeCommand(Dictionary<string, string> args)
+    {
+        if (frozenFrom is not { } to)
+        {
+            return Refuse("not frozen: no freeze to end");
+        }
+
+        float from = Time.timeScale;
+        frozenFrom = null;
         TimeScaleManager.Scale = to;
         trace!.TimeScale(from, to, EventNames.ByAgentic);
         return Ok();
@@ -759,7 +800,7 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         // The owner's own panel buttons still go; the runner's would fight the owner's hands.
-        if (handedOff && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Time or CommandNames.Hangar)
+        if (handedOff && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Time or CommandNames.Freeze or CommandNames.Unfreeze or CommandNames.Hangar)
             return Refuse($"the person has the staged scene, so {name} is disabled; use the game's controls, or stop and launch --stage again");
         if (takenOver && !Panel.Sending && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar or CommandNames.ConfigMenu)
         {

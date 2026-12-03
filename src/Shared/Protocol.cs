@@ -238,6 +238,13 @@ public static class CommandNames
     /// </summary>
     public const string ConfigMenu = "config_menu";
 
+    /// <summary>
+    /// <c>freeze</c> stops sim time for a capture: it keeps the time scale it found and sets 0, through the game's
+    /// TimeScaleManager as <c>time</c> does; <c>unfreeze</c> puts back the kept scale. Refused while frozen (freeze) or not
+    /// (unfreeze), and <c>time</c> is refused while frozen, so the kept scale is the one to restore.
+    /// </summary>
+    public const string Freeze = "freeze", Unfreeze = "unfreeze";
+
     /// <summary>The commands a scenario step may send and the arguments each takes; the plugin refuses any other argument.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> StepArgs = new Dictionary<string, string[]>
     {
@@ -268,6 +275,8 @@ public static class CommandNames
         [Video] = new[] { CommandArgs.Name, CommandArgs.Seconds, CommandArgs.Fps, CommandArgs.Resolution, CommandArgs.Crf },
         [Hangar] = HangarRules.Args,
         [ConfigMenu] = new[] { CommandArgs.Show, CommandArgs.Search },
+        [Freeze] = new string[0],
+        [Unfreeze] = new string[0],
     };
 
     /// <summary>

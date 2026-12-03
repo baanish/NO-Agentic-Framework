@@ -5,6 +5,7 @@ Covers cloning the game's UI, map and HUD layout, drawing text and shapes, UI fr
 ## Show every visible change
 
 - A change the player can see (a setting in the F1 Configuration Manager menu, a HUD label, the map or other in-game UI, a cockpit display) ships with in-game screenshots of each changed state, taken with NO-Agentic-Framework ([testing.md](testing.md#check-what-the-player-sees)).
+- Set each shot up frozen: a `freeze` step before the menu, camera or cursor setup, the `screenshot`, then `unfreeze`. Otherwise the aircraft moves between setup and shot.
 - Show them to the user before you call the PR merge-ready. A visual change isn't done until the user has seen it.
 
 ## Cloning the game's UI

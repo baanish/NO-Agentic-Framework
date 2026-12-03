@@ -235,7 +235,7 @@ public sealed class RecordCondition : Condition
     /// <summary>What it reads, as the records name it: the path, the named value, or the event's name and field.</summary>
     public string Of => Path ?? Named?.Of ?? $"{Event!.Name}.{Field}";
 
-    public override IEnumerable<string> Paths => Path is null ? Array.Empty<string>() : new[] { Path };
+    public override IEnumerable<string> Paths => Path is null ? Named?.Paths ?? Array.Empty<string>() : new[] { Path };
 
     public override IEnumerable<string> Events => Event?.Events ?? Array.Empty<string>();
 

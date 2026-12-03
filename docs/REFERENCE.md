@@ -46,7 +46,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 ## Launch sessions
 
 - `no-agentic launch <check>.scenario.jsonc` boots the scenario's mission with its tier and plugins and prints `{"pid", "port", "run"}` once the mission is ready. It ignores the steps, so a draft needs none. The game keeps running.
-- `no-agentic call <command> key=value ...` sends one command and prints the plugin's JSON reply. Commands: `ready`, `state`, `fly`, `mark`, `time`, `catalog`, `spawn`, `config`, `watch`, `screenshot`, `act`, `restart`, `ai`, `analyze`, `suggest`, `ui`, `perf`, `camera`, `video`, `hangar`, `config_menu`, `handoff`. Exit 0 ok, 1 refused by the game (the reply's `refused` says why), 2 not delivered (no live session, an unknown command, or no answer).
+- `no-agentic call <command> key=value ...` sends one command and prints the plugin's JSON reply. Commands: `ready`, `state`, `fly`, `mark`, `time`, `catalog`, `spawn`, `config`, `watch`, `screenshot`, `act`, `restart`, `ai`, `analyze`, `suggest`, `ui`, `perf`, `camera`, `video`, `hangar`, `config_menu`, `freeze`, `unfreeze`, `handoff`. Exit 0 ok, 1 refused by the game (the reply's `refused` says why), 2 not delivered (no live session, an unknown command, or no answer).
 - `call state` prints the latest sample as one object (`own`, `contacts`, `threats`, `fly`): the quickest way to learn the paths a check can read. `call state tier=truth` adds the `truth` block beside it.
 - `call spawn kind=missile type=AAM2 faction=Boscali back_m=3000 left_m=1500 speed_mps=450 name=m1` puts a missile behind-left of the player, aimed at it. `target=<UniqueName>` aims it at another unit; `target=none` flies it on the player's heading with nothing to guide on. The sample then names it under `threats.missiles`.
 - `no-agentic stop` quits the game, restores, and writes the session's `story.md` with every call in time order and no verdict.
@@ -193,8 +193,8 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 - `no-agentic run` plays at 4x by default, switching after the first `wait`, and holds 1x around `perf` brackets, `screenshot`, `slices` and `restart` steps (decision 10 in `docs/DESIGN.md`).
   - Override: `--realtime` or `--speed <n>` on the command line, `"speed"` in a scenario.
   - 1x by default for `fly mode=ai`, held `act`s and groups.
-  - Nothing is injected into a scenario with its own `time` steps.
-- Holds, waits and step deadlines remain sim seconds. The run timeout and the 5 wall-second stalled-sim check stay in wall seconds. A group refuses `time`.
+  - Nothing is injected into a scenario with its own `time` steps, nor from a `freeze` through its `unfreeze`.
+- Holds, waits and step deadlines remain sim seconds, except between a `freeze` and its `unfreeze` (below). The run timeout and the 5 wall-second stalled-sim check stay in wall seconds. A group refuses `time`.
 - `"sample_hz"` accepts whole numbers from 1 to 100 on wall time, default 10, capped by the game's physics rate. A run launches the plugin at `sample_hz` times its speed, so sim-time spacing stays as written.
 - Use 1 Hz for long observations when brief changes between samples do not matter (`examples/observation/long_run.scenario.jsonc`: a 700 s window at 1 Hz).
 - Sample gaps over three periods at the requested rate, or over 0.3 s at rates above 10 Hz, end windows INCONCLUSIVE. Each sim-time gap segment is divided by its traced scale when above 1, so 10 Hz wall samples 0.4 sim seconds apart at 4x are valid. Scales below 1 keep the sim-time gap limit.
@@ -298,7 +298,32 @@ Truth paths read what no player sees.
 - A `config_menu` step opens the F1 settings menu, BepInEx Configuration Manager's window, through its own `DisplayingWindow` property, with no key pressed: `{ "config_menu": { "show": true, "search": "<plugin GUID or name>" } }`, then a `screenshot` step, then `{ "config_menu": { "show": false } }` to close it.
   - `search` goes into the window's search box, as if typed. The window then lists only the settings whose text holds every word, with every plugin expanded, so a plugin's GUID brings up its whole section. While the box holds text, the window greys out its filter toggles and lists every matching setting, advanced settings and keyboard shortcuts included, which its default toggles hide. The shot shows the text in the box. Leave `search` out to keep what the box holds, or pass `"search": ""` to clear it.
   - Configuration Manager has to be loaded: list it in the scenario's `"plugins"` in `clean` or `mirror`, or let `mirror` load an already enabled copy from the install. Without it the step is refused and the run ends INCONCLUSIVE `setup:`.
+- Freeze time before setting up a shot, so the aircraft holds still while the menu opens, the camera moves or the cursor is placed. See "Freeze time for a capture" below.
 - The game's "<name> joined the game" notice shows the player's Steam name for about the first 30 s of a run, so a screenshot taken then carries it. Take screenshots later than that; a `video` records no screen-space UI.
+
+### Freeze time for a capture
+
+`{ "freeze": {} }` stops sim time and `{ "unfreeze": {} }` starts it again. In a launch session, `no-agentic call freeze` and `no-agentic call unfreeze` do the same.
+
+- `freeze` keeps the time scale it finds and sets 0 through the game's `TimeScaleManager.Scale`, as `time` does. `unfreeze` puts the kept scale back, so a 4x run goes on at 4x. Both are `time_scale` events by the framework.
+- Lint pairs them. A `freeze` needs an `unfreeze` after it, an `unfreeze` needs a `freeze` before it, and a freeze can't nest in another. `time`, `restart` and `slices` between them are refused. The plugin refuses `time` while frozen, a second `freeze`, and an `unfreeze` with nothing frozen.
+- A step that ends the run between them leaves the freeze standing, and the runner sends `unfreeze` after the last step, so a launch session's game runs on. An F7 takeover sets 1x and ends the freeze. A `launch --stage` hand-off freezes the scene for the person in its own way and refuses `freeze` and `unfreeze` after it.
+- Between them sim time stands still, so a wait, check or require counts its `hold`, `for`, `within` and `timeout` in wall seconds, on the wall time of each sample. A wait with a hold of 3 holds the freeze 3 wall seconds, which a camera step needs before its shot. A result there is told at the sim time the game froze at. The run's speed plan sends no switch between them, and lint's minimum budget counts their holds at 1x.
+- Single player only. A group, a `--join` client and a staged hand-off refuse both, as they refuse `time`.
+- The named value `change` proves a capture held still: `{ "change": { "path": "own.pos.z", "since": "<a mark after the freeze>", "near": 0, "tol": 0.5 } }` is the path's value on the sample less its value on the first record after the mark that carries it, an angle wrapped into [-180, 180). Any number path works, the truth tier's included, as a check with one comparator or as a `record`. It needs `since`.
+- `examples/camera/freeze_capture.scenario.jsonc` freezes a jet at 3,000 m, shoots it from the cockpit, moves the camera to an orbit, holds 3 wall seconds, shoots again, checks the jet didn't move, unfreezes and checks it flies on.
+
+What a frozen game still updates. Items marked (inferred) are not confirmed against the game's code and come from how Unity behaves:
+
+- Unity runs `Update`, `LateUpdate` and `OnGUI` every frame at time scale 0 and skips `FixedUpdate`, so the game renders while its physics and anything stepped on `Time.deltaTime` stand still.
+- Screenshots work, since the capture runs at the end of a rendered frame. Samples keep coming on wall time, every one at the same `t`.
+- The game's camera eases onto a camera step's pose on unscaled time, so a camera step settles while frozen. Hold about 3 wall seconds before the shot, as at 1x.
+- IMGUI windows draw and take input, since they run in `OnGUI`: Configuration Manager's F1 window through `config_menu`, and the framework's F8 panel (inferred).
+- The cockpit HUD redraws every frame and shows the frozen state: its speed, altitude, pitch ladder and heading tape draw as at 1x. A HUD part the game animates on scaled time, such as a blinking warning or a smoothed gauge, holds where it stood (inferred).
+- The full map (`camera mode=map`) opens and draws. Its pan and zoom easing has not been checked at time scale 0, so look at the shot (inferred).
+- A mod's UI animates while frozen only when it runs on unscaled time (`Time.unscaledDeltaTime`, `WaitForSecondsRealtime`, an Animator in Unscaled Time mode). On scaled time (`Time.deltaTime`, `WaitForSeconds`, a default Animator, a particle system) it holds where it stood, so let it finish before the freeze (inferred).
+- A `video` step records game time, which stands still, so a video while frozen repeats one frame (inferred).
+- The game's pause menu, dialogue, mission end and restart write the time scale themselves and can end a freeze early. The trace shows it as a `time_scale` event by the game, and the run reports it as an outside touch.
 
 ### Camera
 
@@ -318,7 +343,7 @@ A `camera` step frames a shot through the game's own camera.
 
 `docs/CINEMATIC.md` is the guide, with a worked composition. The surfaces:
 
-- `launch <scene> --stage [--mute]` (MCP `stage=true`, `mute=true`) runs every step with input locked, then hands over: the game's free camera at the last camera pose, time scale 0, input released, sound on unless `--mute`. A failed step ends the session with no hand-off. After it, `fly`, `act`, `camera`, `time` and `hangar` are refused and F7 is off.
+- `launch <scene> --stage [--mute]` (MCP `stage=true`, `mute=true`) runs every step with input locked, then hands over: the game's free camera at the last camera pose, time scale 0, input released, sound on unless `--mute`. A failed step ends the session with no hand-off. After it, `fly`, `act`, `camera`, `time`, `freeze`, `unfreeze` and `hangar` are refused and F7 is off.
 - The header's `"aircraft": "<jsonKey>"` swaps the player's aircraft and `"livery": <i>` picks its built-in livery by index.
 - `spawn ... hdg_deg= pitch_deg=` points a spawned unit; `spawn kind=aircraft ... livery=<name>` paints it from its own livery list.
 - `fly mode=hold pitch_deg=<deg>` holds a flight-path angle, refused alongside `alt_msl_m`.
@@ -350,7 +375,7 @@ A `camera` step frames a shot through the game's own camera.
 - A step's `"on": "<peer>"` runs it against that peer (the host by default). A bare peer takes only wait, require and check steps on its log and `peer.alive`.
 - `net.role`, `net.transport`, `net.players`, `net.error_kicks` and `net.rtt_ms` read a framework peer's network. `"lag": true` (or `{ "latency_ms", "drop" }`) runs the host on `LagUdp`.
 - The mission needs one `playerControlled` slot per peer (`group_airborne` has four); lint checks the count.
-- `time` and `restart` are refused in a group, `spawn` runs on the host only, and `launch` refuses a group.
+- `time`, `freeze`, `unfreeze` and `restart` are refused in a group, `spawn` runs on the host only, and `launch` refuses a group.
 - The peers' windows tile the work area of the monitor the host's window lands on, a borderless window per cell (2 side by side, 3 or 4 in 2x2, then 3 columns, whatever `--resolution` says). They are minimized together, or stay up together when no other app's window shows on that monitor.
 - Each peer simulates its own jet, so a framework peer's `fly mode=ai` flies that peer's jet, a client's included. `ai` and `truth.ai` run on the host, which simulates every AI aircraft: a peer refuses `ai` on an aircraft it doesn't simulate and says which peer does, and a client's `truth.ai` lists no AI aircraft. Another peer's slot is a contact like any unit.
 - `examples/group/fixture_message` sends the fixture mod's own network message from the host to a framework client beside a bare client. `examples/group/furball` hands the host and a framework client of `group_furball`'s opposing slots to the combat AI, each with the other as its target, beside an AI aircraft spawned on each side.
