@@ -54,8 +54,8 @@ internal static class Program
                no-agentic status [<run folder>]
                no-agentic mcp
         Exit code 0 PASS (or MEASURED), 1 FAIL, 2 INCONCLUSIVE; lint exits 0 when clean, 2 on errors. Run folders go
-        under .agentic/runs/ in the current directory. smoke runs in mirror; smoke installed:<id> --live runs the real install in live. The game window is minimized once it holds the foreground or the
-        mission is ready; --show keeps it restored and hands focus back to the window that had it, as does a monitor that shows
+        under .agentic/runs/ in the current directory. smoke runs in mirror; smoke installed:<id> --live runs the real install in live. The game window is minimized as soon as it appears,
+        without activating another; --show keeps it restored and hands focus back to the window that had it, as does a monitor that shows
         no other app's window. The window is 1280x720; --resolution <w>x<h> on run, smoke, selftest or launch makes it a
         borderless window of that size instead. --monitor <w>x<h> (the one monitor of that size and orientation, such as
         2560x1440) or --monitor primary moves the window onto that monitor, borderless at its full size unless --resolution
@@ -635,9 +635,9 @@ internal static class Program
         }
 
         // The game asks for the foreground about 3 s after launch whatever the flags; Windows grants it or, for a game launched
-        // from a background shell, often refuses and leaves the window up behind. So the runner minimizes the window once the
-        // game holds the foreground or the ready gate passes, whichever comes first; with --show it hands focus back whenever the
-        // game holds the foreground. Both act until the steps start, and the first time after that if they haven't yet; a
+        // from a background shell, often refuses and leaves the window up behind. So the runner minimizes the window, without
+        // activating another, as soon as it exists, and the moment Windows reports the game taking the foreground it hands
+        // focus back to the window that had it first; with --show it hands focus back alone. Both act until the steps start, and the first time after that if they haven't yet; a
         // later grab is a person's click. Without --show, a game whose monitor shows no other app's window (alone) stays
         // restored instead, its focus handed back as with --show; a group's windows tile the work area of the monitor its host's
         // window lands on (hostArea). A computer-use session instead brings the restored game to the front once its ready
@@ -851,9 +851,12 @@ internal static class Program
                     }
                 }
 
-                foreach (var peer in peers.Where(p => p.Placed && !p.Minimized && p.Game is { HasExited: false } && MonitorEmpty() == false))
+                lock (focus)
                 {
-                    peer.Minimized = Game.Minimize(peer.Game!) == true;
+                    foreach (var peer in peers.Where(p => p.Placed && !p.Minimized && p.Game is { HasExited: false } && MonitorEmpty() == false))
+                    {
+                        peer.Minimized = Game.Minimize(peer.Game!) == true;
+                    }
                 }
 
                 if (GroupRun.OutsideBind(udp) is { } bind)
@@ -867,6 +870,51 @@ internal static class Program
 
             Game.KeepAwake(true);
             started = DateTime.UtcNow;
+            DateTime lastFocusAction = DateTime.MinValue;
+            // Called from the tick and, the moment the game takes the foreground, from the foreground watch's thread (grab), which
+            // acts at once: the tick can wait seconds on a ready request while the game's main thread loads, when the game makes
+            // its grab. A group's client that takes the foreground has it handed back too.
+            void FocusAct(Process game, int pid, double elapsed, bool grab)
+            {
+                var front = peers.FirstOrDefault(p => p.Game?.Id == pid)?.Game;
+                bool show = options.Show || MonitorEmpty() == true;
+                bool due = computerUse ? interpreter?.Ready == true && pid != game.Id : front is not null || !show;
+                bool? done = null;
+                // Once the owner has taken over, the window and its focus are theirs.
+                if (due && interpreter?.TakenOver != true && (interpreter?.FirstStepT is null || focusTimes.Count == 0) && (grab || (DateTime.UtcNow - lastFocusAction).TotalSeconds > 1))
+                {
+                    if (computerUse)
+                    {
+                        done = Game.BringToFront(game);
+                    }
+                    else if (show)
+                    {
+                        done = Game.HandBackFocus(front!, previousWindow);
+                    }
+                    else
+                    {
+                        // SW_SHOWMINNOACTIVE leaves a game that holds the foreground holding it, minimized, so its focus is handed back first.
+                        bool? handed = front is null ? null : Game.HandBackFocus(front, previousWindow);
+                        bool? minimized = Game.Minimize(game);
+                        done = handed == false || minimized == false ? false : handed ?? minimized;
+                    }
+
+                    if (done is not null)
+                    {
+                        lastFocusAction = DateTime.UtcNow;
+                    }
+                }
+
+                if (done == true)
+                {
+                    focusTimes.Add(elapsed);
+                }
+                else if (done == false)
+                {
+                    focus["refused"] = (int)focus["refused"]! + 1;
+                }
+            }
+
             string holder = "";
             void ForegroundMoved(int pid)
             {
@@ -879,12 +927,20 @@ internal static class Program
                         foreground.Add($"{Math.Round((DateTime.UtcNow - started).TotalSeconds, 1)} {now}");
                     }
                 }
+
+                if (pid != 0 && game is { } launched && peers.Any(p => p.Game?.Id == pid))
+                {
+                    lock (focus)
+                    {
+                        FocusAct(launched, pid, Math.Round((DateTime.UtcNow - started).TotalSeconds, 1), grab: true);
+                    }
+                }
             }
 
             ForegroundMoved(Game.ForegroundPid());
             foregroundWatch = new Game.ForegroundWatch(ForegroundMoved);
             DateTime? markSeen = null;
-            DateTime lastFocusAction = DateTime.MinValue, lastPlaced = DateTime.MinValue;
+            DateTime lastPlaced = DateTime.MinValue;
             interpreter = new Interpreter(scenario, peers, options.Launch && !options.Stage ? DateTime.MaxValue : started.AddSeconds(scenario.TimeoutS),
                 () =>
                 {
@@ -918,25 +974,9 @@ internal static class Program
                         WindowLayout.Place(gameWindow, want);
                     }
 
-                    // A group's client that takes the foreground has it handed back too.
-                    var front = peers.FirstOrDefault(p => p.Game?.Id == pid)?.Game;
-                    bool show = options.Show || MonitorEmpty() == true;
-                    bool due = computerUse ? interpreter?.Ready == true && pid != game.Id : front is not null || (!show && interpreter?.Ready == true);
-                    bool? done = null;
-                    // Once the owner has taken over, the window and its focus are theirs.
-                    if (due && interpreter?.TakenOver != true && (interpreter?.FirstStepT is null || focusTimes.Count == 0) && (DateTime.UtcNow - lastFocusAction).TotalSeconds > 1)
+                    lock (focus)
                     {
-                        lastFocusAction = DateTime.UtcNow;
-                        done = computerUse ? Game.BringToFront(game) : show ? Game.HandBackFocus(front!, previousWindow) : Game.Minimize(game);
-                    }
-
-                    if (done == true)
-                    {
-                        focusTimes.Add(elapsed);
-                    }
-                    else if (done == false)
-                    {
-                        focus["refused"] = (int)focus["refused"]! + 1;
+                        FocusAct(game, pid, elapsed, grab: false);
                     }
 
                     if (options.EndGameAfterMark is { } mark && !record.ContainsKey("ended_by_selftest"))
@@ -952,6 +992,8 @@ internal static class Program
                 },
                 Report, () => cancelled, speed: speed.Speed, stage: options.Stage, readyTimeoutS: options.Join is not null ? scenario.TimeoutS : null);
             interpreter.Run(Launch);
+            // Before a staged hand-off brings the game to the front, which would read as a grab to undo.
+            foregroundWatch.Dispose();
             if (options.Launch && interpreter.Ready && (!options.Stage || interpreter.Completed && results.All(s => s.Outcome == Outcome.Pass)))
             {
                 if (options.Stage)
@@ -966,7 +1008,6 @@ internal static class Program
                 record["under_test"] = host.UnderTest.Select(u => new { u.Source, u.FramePrefixes });
                 record["loaded"] = host.Loaded.Select(u => new { u.Source, u.FramePrefixes });
                 record["plugin_lines"] = host.PluginLines;
-                foregroundWatch?.Dispose();
                 File.WriteAllText(Path.Combine(runDir, Runs.Record), JsonSerializer.Serialize(record, Runs.Json));
                 artifactLines.ForEach(Console.Error.WriteLine);
                 if (options.ComputerUse is { } allowed)

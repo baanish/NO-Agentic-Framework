@@ -102,7 +102,7 @@ After changing the runner, the plugin or the verdict rules, run `no-agentic self
 
 ## The game window
 
-- The window is minimized once it holds the foreground or the mission is ready. `--show` on `run`, `smoke` or `selftest` keeps it restored and hands focus back instead.
+- The window is minimized as soon as it appears, with `SW_SHOWMINNOACTIVE`, so no other window is activated in its place. When the game takes the foreground, the runner hands it back to the window that had it before launch the moment Windows reports the change, then minimizes it. `--show` on `run`, `smoke` or `selftest` keeps it restored and hands focus back instead.
 - Without `--show`, a game whose monitor shows no other app's window also stays restored with its focus handed back, and `focus.window` reads `restored on an empty monitor`. A window counts unless it is minimized, cloaked, a tool window, the desktop or a taskbar.
 - It is a 1280x720 window. `--resolution 2560x1440` (on those commands and `launch`) makes it a borderless window of that size, for a person watching with `--show`; screenshots come out at that size.
 - `--monitor <w>x<h>` (the one monitor of that size and orientation, such as `2560x1440`) or `--monitor primary` on the same commands (MCP `monitor`) moves the window onto that monitor, borderless at its full size unless `--resolution` names another, shown with focus handed back as `--show` does. A group tiles that monitor. A size no monitor has, or two share, is refused with the list of monitors.

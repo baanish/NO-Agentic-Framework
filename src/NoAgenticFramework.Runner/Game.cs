@@ -549,13 +549,13 @@ public static partial class Game
 
     /// <summary>
     /// Minimizes the game's window: null when it has no window yet or is already minimized, else whether the request went
-    /// through. SW_MINIMIZE activates the next window in Z order, so the game loses focus even when no window was in front
-    /// before launch, and minimized runs keep 1.00x sim and valid captures (spike C).
+    /// through. SW_SHOWMINNOACTIVE, since SW_MINIMIZE activates the next window in Z order and so moves the person's focus
+    /// whether or not the game had it. Minimized runs keep 1.00x sim and valid captures (spike C).
     /// </summary>
     public static bool? Minimize(Process game)
     {
         var window = MainWindow(game);
-        return window == IntPtr.Zero || IsIconic(window) ? null : ShowWindowAsync(window, SwMinimize);
+        return window == IntPtr.Zero || IsIconic(window) ? null : ShowWindowAsync(window, SwShowMinNoActive);
     }
 
     public static bool IsMinimized(Process game) => IsIconic(MainWindow(game));
@@ -750,7 +750,7 @@ public static partial class Game
     [DllImport("user32.dll")]
     static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
 
-    const int SwMinimize = 6, SwRestore = 9;
+    const int SwShowMinNoActive = 7, SwRestore = 9;
 
     // Async: a synchronous ShowWindow on another process's window waits for its thread, which a hung game never frees.
     [DllImport("user32.dll")]
