@@ -64,7 +64,7 @@ The tool is not on a public package feed yet. Build its package (this needs the 
 
 ```
 pwsh ./build/Build.ps1
-dotnet tool install -g NoAgenticFramework.Runner --version 0.1.3 --add-source ./artifacts
+dotnet tool install -g NoAgenticFramework.Runner --version 0.1.4 --add-source ./artifacts
 ```
 
 `Build.ps1` builds the plugin and the framework's test mod, runs the tests and packs `artifacts/NoAgenticFramework.Runner.<version>.nupkg`; pass `-GameDir '<game folder>'` if it can't find the game. The tool finds the game in any Steam library; otherwise pass `--game-dir <game folder>` or set `NUCLEAR_OPTION_DIR`. To reinstall the same version, `dotnet tool uninstall -g NoAgenticFramework.Runner` first.
