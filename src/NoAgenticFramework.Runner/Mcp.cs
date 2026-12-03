@@ -51,7 +51,7 @@ internal static class Mcp
         ["monitor"] = ("string", "The monitor the game window opens on: <w>x<h>, the one monitor of that size and orientation (such as 2560x1440), or primary. "
             + "The window is borderless at that monitor's size unless resolution names another, and stays shown there with focus handed back, as show does."),
         ["input"] = ("boolean", "Leave physical input on, so a person can take over the game window."),
-        ["mute"] = ("boolean", "With stage=true, keep the game's sound off at the hand-off."),
+        ["mute"] = ("boolean", "Keep the game's sound off: in an input=true session, and at a stage=true hand-off."),
         ["stage"] = ("boolean", "Run every scenario step with input locked, then freeze at 0x and hand the person the game's free camera and sound. A failed step ends the session."),
         ["steam_mp"] = ("boolean", "Host the scenario's mission as a Steam game instead of offline single player, and allow Steam or UDP multiplayer; "
             + "another PC joins with -autoConnect <host SteamID64> from a different Steam account (the same account disconnects the player). "

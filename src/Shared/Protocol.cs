@@ -33,6 +33,9 @@ public static class Protocol
     /// </summary>
     public const string ComputerUseFlag = "-agenticComputerUse";
 
+    /// <summary><c>launch --mute</c>: the plugin keeps the game's sound off even where the session would leave it on, as <c>launch --input</c> does.</summary>
+    public const string MuteFlag = "-agenticMute";
+
     /// <summary>Explicitly allows multiplayer outside a private loopback group; absent by default.</summary>
     public const string SteamMpFlag = "-agenticSteamMp";
 
