@@ -45,7 +45,8 @@ public static class ActRules
             var (key, value) = args.FirstOrDefault();
             return args.Count != 1 || Hold.Contains(key)
                 ? $"takes exactly one action (valid: {string.Join(", ", CommandNames.StepArgs[CommandNames.Act].Except(Hold))}), or hold with dir and seconds"
-                : Held.Contains(key) ? SecondsError(key, value) : null;
+                : Held.Contains(key) ? SecondsError(key, value)
+                : key == CommandArgs.Click && string.IsNullOrWhiteSpace(value) ? "click=<name>: name a UI graphic's GameObject (call ui lists them)" : null;
         }
 
         args.TryGetValue(CommandArgs.Dir, out var dir);
