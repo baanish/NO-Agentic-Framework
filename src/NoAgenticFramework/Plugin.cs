@@ -88,8 +88,8 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         // Runtime only: the game keeps its volume settings in the AudioMixer and never writes AudioListener.volume. A launch
-        // --input session (no input lock, no computer use) is a person playing, who keeps the game's sound.
-        if (args.Contains(Protocol.LockInputFlag) || args.Contains(Protocol.ComputerUseFlag))
+        // --input session (no input lock, no computer use) is a person playing, who keeps the game's sound unless --mute.
+        if (args.Contains(Protocol.LockInputFlag) || args.Contains(Protocol.ComputerUseFlag) || args.Contains(Protocol.MuteFlag))
         {
             muted = true;
             AudioListener.volume = 0f;
@@ -106,6 +106,7 @@ public sealed class Plugin : BaseUnityPlugin
         observation = new Observation(trace, ui);
         writeSample = observation.WriteSample;
         BepInEx.Logging.Logger.Listeners.Add(trace);
+        Logger.LogInfo($"Game sound {(muted ? "muted" : "on")}: AudioListener.volume reads {AudioListener.volume}.");
         var harmony = new Harmony(Protocol.PluginGuid);
         if ((group = LoopbackGroup.Load(runDir, args, harmony)) is { } peer)
         {

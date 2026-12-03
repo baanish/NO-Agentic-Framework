@@ -45,7 +45,7 @@ internal static class Program
                no-agentic selftest [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped]
                no-agentic sweep <name>.sweep.jsonc [--game-dir <dir>] [--monitor <w>x<h>|primary] [--presentmon <PresentMon exe>]
                no-agentic digest <run folder>
-               no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage [--mute]]
+               no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--mute]
                                  [--computer-use [--allow-apps <exe or app id>,...]] [--steam-mp] [--save-mission <title>] [--uncapped]
                                  [--steam] [--game-arg <arg> ...]
                no-agentic call <command> [key=value ...]
@@ -92,7 +92,8 @@ internal static class Program
         menu_start template with "observe": true, which starts on the game's faction screen with no aircraft, or write the
         mission with --save-mission <title> and let them open it from the game's menu.
         Physical input stays off in every run and session; launch --input leaves it on for a person to take over, and
-        leaves the game's sound on, which every other run and session mutes.
+        leaves the game's sound on, which every other run and session mutes. launch --mute keeps it off there too, and at a
+        --stage hand-off.
         In every run and session F7 in the game window hands the owner their input and the game's sound until F7 again,
         and F8 opens the in-game panel: camera views of the player's aircraft, and flight, combat and spawn buttons. F7 or
         a panel button takes a scripted run over from the scenario, which then ends INCONCLUSIVE owner:.
@@ -237,11 +238,6 @@ internal static class Program
         if (options.Stage && (computerUse is not null || steamMp))
         {
             Console.Error.WriteLine("--stage needs offline single player and hands control to a person; drop --computer-use and --steam-mp");
-            return 2;
-        }
-        if (options.Mute && !options.Stage)
-        {
-            Console.Error.WriteLine("--mute keeps a staged hand-off silent; use it with --stage");
             return 2;
         }
         Console.CancelKeyPress += (_, e) =>
@@ -742,7 +738,7 @@ internal static class Program
                 peer.Bare ? "--doorstop-enabled false" : live ? null : $"--doorstop-enabled true --doorstop-target-assembly \"{Profile.Preloader(peer.Dir)}\"",
                 peer.Bare ? null : $"{Protocol.LaunchFlag} \"{peer.Dir}\"", peer.Bare || inputOn ? null : Protocol.LockInputFlag, !peer.Bare && scenario.ReadsTruth ? Protocol.TruthFlag : null,
                 !peer.Bare && sampleHz != Protocol.TraceHz ? $"{Protocol.SampleHzFlag} {sampleHz}" : null,
-                computerUse ? Protocol.ComputerUseFlag : null,
+                computerUse ? Protocol.ComputerUseFlag : null, options.Mute ? Protocol.MuteFlag : null,
                 peer.Spec.SpawnAt is { } spawnAt ? $"{Protocol.SpawnAtFlag} \"{spawnAt}\"" : null,
                 peer.Channel is null ? null : $"-ServerRemoteCommands {peer.Channel.Port}",
                 group ? GroupRun.NetArgs(peer, missionArg, udp, token, scenario.Lag is not null) : Game.SessionNetArgs(options.SteamMp, recorded ? Game.RecordedJoin(options.Join) : options.Join, missionArg),
