@@ -162,9 +162,16 @@ internal static class Interactive
         RunEnding.Collect(runDir, results.Add);
         new[] { "restored", "install" }.SelectMany(k => restore.GetValueOrDefault(k) as List<string> ?? new()).ToList().ForEach(line => say("  " + line));
 
-        // A failed gate ends like a run with its own verdict and story; recovery only restores it.
+        // A failed gate ends like a run with its own verdict and story; recovery only restores it, and records the restore for status.
         if (marker.Kind != Session.Launch || !File.Exists(recordFile) || File.Exists(Path.Combine(runDir, Runs.Verdict)))
         {
+            if (File.Exists(recordFile))
+            {
+                var run = JsonSerializer.Deserialize<Dictionary<string, object?>>(File.ReadAllText(recordFile))!;
+                run["restore"] = restore;
+                File.WriteAllText(recordFile, JsonSerializer.Serialize(run, Runs.Json));
+            }
+
             results.ForEach(r => say(RunEnding.StepLine(r)));
             return restored;
         }
