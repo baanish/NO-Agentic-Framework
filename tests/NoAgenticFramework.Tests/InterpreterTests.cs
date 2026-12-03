@@ -190,6 +190,12 @@ internal static class InterpreterTests
             "a joined client accepts a framework host's installed name and the bare name a host that is no framework run plays it under");
         ExpectText(Interpreter.MissionProblem(joinedFile, "Free Flight", null)!,
             "setup: the game loaded mission \"Free Flight\", not \"_agentic airborne\"; open the mission in the editor to see why it failed to load");
+        var saved = ScenarioFile.Joined(ScenarioFileTests.Parse(ScenarioFileTests.ObserverCheck,
+            "\"mission\": \"Saved Watched.json\", \"observe\": true, \"mods\": \"clean\",", Path.GetDirectoryName(Fixture("Saved Watched.json"))!));
+        Expect(saved.MissionName == "Saved Watched" && Interpreter.MissionProblem(saved, "Saved Watched", null) is null && Interpreter.MissionProblem(saved, "_agentic Saved Watched", null) is null,
+            "a joined client naming a mission file as the game saves one, <name>.json, accepts the name a dedicated server or a framework host plays it under");
+        ExpectText(Interpreter.MissionProblem(saved, "Free Flight", null)!,
+            "setup: the game loaded mission \"Free Flight\", not \"_agentic Saved Watched\"; open the mission in the editor to see why it failed to load");
 
         // The wiring: the plugin says not ready for want of an aircraft, and the observer's gate passes on the clock alone. After a
         // hangar fly, ready reports the aircraft as flownReady says, with the events flownBound lists.
