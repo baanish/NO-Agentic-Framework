@@ -83,11 +83,24 @@ internal static class Interactive
                 return 0;
             }
 
-            using var game = Process.GetProcessById(marker.GamePid);
+            // A scripted group whose runner died may have lost its host and kept a client, which has no port in the marker.
+            foreach (int pid in (marker.ClientPids ?? Array.Empty<int>()).Where(Session.GameAlive))
+            {
+                using var client = Process.GetProcessById(pid);
+                client.Kill();
+                client.WaitForExit(10_000);
+            }
 
-            // A Process opened by PID holds no handle, and without one ExitCode throws once the game has exited.
-            _ = game.SafeHandle;
-            string how = RunEnding.Stop(game, new Channel(marker.Port));
+            string how = "the game had exited";
+            if (Session.GameAlive(marker.GamePid))
+            {
+                using var game = Process.GetProcessById(marker.GamePid);
+
+                // A Process opened by PID holds no handle, and without one ExitCode throws once the game has exited.
+                _ = game.SafeHandle;
+                how = RunEnding.Stop(game, new Channel(marker.Port));
+            }
+
             if (!End(marker, "stop, " + how, playedSince: false, Console.WriteLine))
             {
                 return 2;

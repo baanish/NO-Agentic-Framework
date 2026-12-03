@@ -706,13 +706,6 @@ internal static class Program
             File.WriteAllText(Path.Combine(runDir, Runs.PrefsJson), JsonSerializer.Serialize(prefsBefore, Runs.Json));
             Game.ExportPrefs(Path.Combine(runDir, Runs.PrefsReg));
             prefsSaved = true;
-            // A bare peer has no plugin to silence it, so the game's own master volume is 0 for the run; the whole-key restore
-            // puts the player's back, after a killed run on the next no-agentic call.
-            if (!options.Sound && peers.Any(p => p.Bare))
-            {
-                Game.MuteMasterVolume();
-            }
-
             missionOwned = missionFolder.Length > 0 && !Directory.Exists(missionFolder);
             string? installedMission = missionFolder.Length > 0 ? Game.InstallMission(scenario.MissionFile, scenario.MissionName, scenario.Aircraft, scenario.Livery) : null;
 
@@ -796,6 +789,14 @@ internal static class Program
             // The host first: each client launches once every peer before it has passed its gate (Interpreter.Run).
             void Launch(RunPeer peer)
             {
+                // A bare peer has no plugin to silence it, so the game's own master volume is 0 from its launch on; the peers
+                // before it have passed their gates with the player's volume in their mixers, so F7 on the host still brings
+                // the sound back. The whole-key restore puts the player's value back, after a killed run on the next command.
+                if (peer.Bare && !options.Sound)
+                {
+                    Game.MuteMasterVolume();
+                }
+
                 string args = Args(peer);
                 peer.Game = Game.Launch(gameDir, args, peers.Where(p => p.Game is not null).Select(p => p.Game!.Id).ToList(), options.Steam);
                 if (peer == host)
