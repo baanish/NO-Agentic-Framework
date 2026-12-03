@@ -53,7 +53,7 @@ public sealed class Plugin : BaseUnityPlugin
     /// <summary>A `launch --input` session: a person flies with physical input and sends no commands, so the idle watchdog stays off.</summary>
     bool personDriving;
 
-    /// <summary>The run started with the game's sound off (a locked run or computer use), which a hand-back after a takeover restores.</summary>
+    /// <summary>The run started with the game's sound off (no <c>--sound</c>), which a hand-back after a takeover restores.</summary>
     bool muted;
 
     /// <summary>The owner holds the controls after F7 (<see cref="ToggleTakeover"/>); F7 again hands back.</summary>
@@ -88,9 +88,9 @@ public sealed class Plugin : BaseUnityPlugin
             return;
         }
 
-        // Runtime only: the game keeps its volume settings in the AudioMixer and never writes AudioListener.volume. A launch
-        // --input session (no input lock, no computer use) is a person playing, who keeps the game's sound unless --mute.
-        if (args.Contains(Protocol.LockInputFlag) || args.Contains(Protocol.ComputerUseFlag) || args.Contains(Protocol.MuteFlag))
+        // Runtime only: the game keeps its volume settings in the AudioMixer and never writes AudioListener.volume, and every
+        // sound it plays goes through the listener (no ignoreListenerVolume source, video player or other audio engine).
+        if (!args.Contains(Protocol.SoundFlag))
         {
             muted = true;
             AudioListener.volume = 0f;
@@ -379,7 +379,7 @@ public sealed class Plugin : BaseUnityPlugin
         trace!.TimeScale(from, 0f, EventNames.ByAgentic);
         inputLock?.Release();
         inputLock = null;
-        muted = args.TryGetValue(CommandArgs.Mute, out var mute) && mute == "true";
+        muted |= args.TryGetValue(CommandArgs.Mute, out var mute) && mute == "true";
         AudioListener.volume = muted ? 0f : 1f;
         personDriving = handedOff = true;
         takenOver = false;

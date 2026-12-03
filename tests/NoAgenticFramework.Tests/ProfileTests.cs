@@ -34,6 +34,7 @@ internal static class ProfileTests
         ("a restore after hand play leaves that play's LogOutput.log, whether or not the install had one before the run", LiveLeavesAHandPlayLog),
         ("a Build.ps1 -Install waiter is a command line holding both, in any case", InstallWaiter),
         ("the PlayerPrefs snapshot round-trips through reg import every value after a name past 255 characters", PrefsSnapshotKeepsLongNames),
+        ("a PlayerPrefs value name is the key and its hash, as the game's own window width value is named", PrefNameMatchesTheGame),
     };
 
     static void ArtifactBytes()
@@ -144,6 +145,10 @@ internal static class ProfileTests
         RunEnding.Collect(run, results.Add);
         Expect(!Directory.Exists(Path.Combine(run, "profile")), "retry removes the profile after keeping the log");
     }
+
+    /// <summary>A bare peer's MasterVolume is written under this name, so it must match a value name the game itself wrote.</summary>
+    static void PrefNameMatchesTheGame() =>
+        ExpectText(Game.PrefName("Screenmanager Resolution Window Width"), "Screenmanager Resolution Window Width_h2524650974");
 
     /// <summary>reg export stopped at Rewired's 271-character controller map names, so the window size after them was never restored.</summary>
     static void PrefsSnapshotKeepsLongNames()

@@ -17,7 +17,7 @@ internal static class GroupTests
         ("the peer proof is the token's HMAC of the nonce, and a group refuses time, freeze, unfreeze and restart on every peer and spawn on a client", ProofAndRefusals),
         ("the outside check passes the game port on 127.0.0.1 alone, a dual-stack socket on ::ffff:127.0.0.1 among them, and names any other bind", OutsideBind),
         ("peers name one host and its clients; on names a step's peer; a bare peer reads only its log and peer.alive", PeersAndOn),
-        ("groups with a bare peer keep the 540 s cap; framework-only groups accept five hours", TimeoutCaps),
+        ("groups accept five hours, a bare peer's too", TimeoutCaps),
         ("a join target is a 17-digit SteamID64 over Steam or address:port over UDP (IPv6 unbracketed), with an optional password that may not start with '-'", JoinTargets),
         ("a two-PC half reads net.* once linted or run as one (steam-mp or join); a single-player scenario still refuses it", NetPathsOnTwoPcHalves),
     };
@@ -192,9 +192,7 @@ internal static class GroupTests
     {
         const string Group = "\"mission\": \"group_airborne\", \"peers\": { \"host\": { \"role\": \"host\" }, \"client\": { \"role\": \"client\" } },";
         string bareGroup = Group.Replace("\"role\": \"client\"", "\"role\": \"client\", \"mods\": \"none\"");
-        Expect(Parse(Check, bareGroup + " \"timeout\": 540,").TimeoutS == 540, "a group with a bare peer accepts 540 s");
-        ExpectText(Errors(Check, bareGroup + " \"timeout\": 541,")[0],
-            "timeout: 541 s is above 540 s, the longest a group with a bare peer runs, whose muted game must quit before the host's idle watchdog");
+        Expect(Parse(Check, bareGroup + " \"timeout\": 18000,").TimeoutS == 18000, "a group with a bare peer accepts five hours");
         Expect(Parse(Check, Group + " \"timeout\": 18000,").TimeoutS == 18000, "framework-only groups accept five hours");
         Expect(Errors(Check, Group + " \"timeout\": 18001,")[0].StartsWith("timeout:", StringComparison.Ordinal), "framework-only groups refuse more than five hours");
     }

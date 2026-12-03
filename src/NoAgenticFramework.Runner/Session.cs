@@ -62,8 +62,9 @@ public sealed class Session : IDisposable
     /// <summary>
     /// The session rules, apart from the files: why <paramref name="command"/> may not go ahead, or null. No session: run and
     /// launch start one, and call and stop have nothing to act on. A session whose game is gone refuses nobody, since
-    /// <see cref="Take"/> recovers it first. A live launch session is call's and stop's and refuses run and launch. A live
-    /// scripted run refuses everyone.
+    /// <see cref="Take"/> recovers it first. A live launch session is call's and stop's and refuses run and launch. A scripted
+    /// run holds session.lock from start to end, so one seen here with its game alive has lost its runner: stop quits that game
+    /// and restores, and everything else is refused.
     /// </summary>
     public static string? Refusal(string command, SessionMarker? marker, bool gameAlive)
     {
@@ -79,7 +80,7 @@ public sealed class Session : IDisposable
         }
 
         string which = $"game pid {marker.GamePid}, run folder {marker.Run}";
-        return marker.Kind != Launch ? $"a scripted run is in progress ({which}); wait for it to end"
+        return marker.Kind != Launch ? command == Stop ? null : $"a scripted run's runner exited while its game still runs ({which}); end it with no-agentic stop"
             : acts ? null
             : $"a launch session is live ({which}); end it with no-agentic stop";
     }

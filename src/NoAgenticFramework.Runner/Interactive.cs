@@ -83,11 +83,24 @@ internal static class Interactive
                 return 0;
             }
 
-            using var game = Process.GetProcessById(marker.GamePid);
+            // A scripted group whose runner died may have lost its host and kept a client, which has no port in the marker.
+            foreach (int pid in (marker.ClientPids ?? Array.Empty<int>()).Where(Session.GameAlive))
+            {
+                using var client = Process.GetProcessById(pid);
+                client.Kill();
+                client.WaitForExit(10_000);
+            }
 
-            // A Process opened by PID holds no handle, and without one ExitCode throws once the game has exited.
-            _ = game.SafeHandle;
-            string how = RunEnding.Stop(game, new Channel(marker.Port));
+            string how = "the game had exited";
+            if (Session.GameAlive(marker.GamePid))
+            {
+                using var game = Process.GetProcessById(marker.GamePid);
+
+                // A Process opened by PID holds no handle, and without one ExitCode throws once the game has exited.
+                _ = game.SafeHandle;
+                how = RunEnding.Stop(game, new Channel(marker.Port));
+            }
+
             if (!End(marker, "stop, " + how, playedSince: false, Console.WriteLine))
             {
                 return 2;
@@ -162,9 +175,16 @@ internal static class Interactive
         RunEnding.Collect(runDir, results.Add);
         new[] { "restored", "install" }.SelectMany(k => restore.GetValueOrDefault(k) as List<string> ?? new()).ToList().ForEach(line => say("  " + line));
 
-        // A failed gate ends like a run with its own verdict and story; recovery only restores it.
+        // A failed gate ends like a run with its own verdict and story; recovery only restores it, and records the restore for status.
         if (marker.Kind != Session.Launch || !File.Exists(recordFile) || File.Exists(Path.Combine(runDir, Runs.Verdict)))
         {
+            if (File.Exists(recordFile))
+            {
+                var run = JsonSerializer.Deserialize<Dictionary<string, object?>>(File.ReadAllText(recordFile))!;
+                run["restore"] = restore;
+                File.WriteAllText(recordFile, JsonSerializer.Serialize(run, Runs.Json));
+            }
+
             results.ForEach(r => say(RunEnding.StepLine(r)));
             return restored;
         }

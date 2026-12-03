@@ -39,8 +39,8 @@ public static class Protocol
     /// </summary>
     public const string NoActivateFlag = "-agenticNoActivate";
 
-    /// <summary><c>launch --mute</c>: the plugin keeps the game's sound off even where the session would leave it on, as <c>launch --input</c> does.</summary>
-    public const string MuteFlag = "-agenticMute";
+    /// <summary><c>run</c> or <c>launch --sound</c>: the plugin leaves the game's sound on. Without it every run and session is silent.</summary>
+    public const string SoundFlag = "-agenticSound";
 
     /// <summary>Explicitly allows multiplayer outside a private loopback group; absent by default.</summary>
     public const string SteamMpFlag = "-agenticSteamMp";
@@ -360,7 +360,7 @@ public static class CommandArgs
     public const string Section = "section";
     public const string Key = "key";
     public const string Value = "value";
-    /// <summary>On handoff: keep the game's sound off for the person.</summary>
+    /// <summary>On handoff: keep the game's sound off for the person, even in a <c>--sound</c> session.</summary>
     public const string Mute = "mute";
     public const string DryRun = "dry_run";
 

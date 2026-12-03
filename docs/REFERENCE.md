@@ -51,11 +51,11 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 - `call spawn kind=missile type=AAM2 faction=Boscali back_m=3000 left_m=1500 speed_mps=450 name=m1` puts a missile behind-left of the player, aimed at it. `target=<UniqueName>` aims it at another unit; `target=none` flies it on the player's heading with nothing to guide on. The sample then names it under `threats.missiles`.
 - `no-agentic stop` quits the game, restores, and writes the session's `story.md` with every call in time order and no verdict.
 - While a session is live, `run`, `smoke` and `launch` refuse.
-- Physical input is locked as in a scripted run (`input_locked` in the trace), since Rewired hands keyboard and joystick input to the game even while it is minimized and unfocused. Every run and every session but `launch --input` mutes the game; a `launch --stage` session turns the sound on at its hand-off unless `--mute`. At load the plugin reads the volume back into the trace as a log line: `Game sound muted: AudioListener.volume reads 0.`
+- Physical input is locked as in a scripted run (`input_locked` in the trace), since Rewired hands keyboard and joystick input to the game even while it is minimized and unfocused. The game's sound is off in every run and session unless `--sound` ("Sound stays off" below).
 
 ### Hand-play: `launch --input`
 
-- `launch --input` leaves physical input and the game's sound on, for a person who takes over the window. `launch --input --mute` (MCP `input=true`, `mute=true`) keeps the sound off, for a capture or a session nobody listens to.
+- `launch --input` leaves physical input on, for a person who takes over the window. Add `--sound` (MCP `sound=true`) when they should hear the game.
 - To hand a build to a person to play, follow `AGENTS.md` "Hand a build to a person to play".
 - `spawn_at` is a group-peer field only. Every launch, `--steam-mp` included, auto-hosts the scenario's mission (`--steam-mp` hosts it as a Steam game instead of offline), with its player aircraft already placed when the mission places one. For a person to pick and spawn their own aircraft, launch a scenario on the `menu_start` template with `"observe": true`, which starts on the game's faction screen with no aircraft; or `--save-mission "<title>"` writes the mission for the person to open from the game's own menu.
 
@@ -345,7 +345,7 @@ A `camera` step frames a shot through the game's own camera.
 
 `docs/CINEMATIC.md` is the guide, with a worked composition. The surfaces:
 
-- `launch <scene> --stage [--mute]` (MCP `stage=true`, `mute=true`) runs every step with input locked, then hands over: the game's free camera at the last camera pose, time scale 0, input released, sound on unless `--mute`. A failed step ends the session with no hand-off. After it, `fly`, `act`, `camera`, `time`, `freeze`, `unfreeze` and `hangar` are refused and F7 is off.
+- `launch <scene> --stage [--sound]` (MCP `stage=true`, `sound=true`) runs every step with input locked, then hands over: the game's free camera at the last camera pose, time scale 0, input released, and the game's sound only with `--sound`. A failed step ends the session with no hand-off. After it, `fly`, `act`, `camera`, `time`, `freeze`, `unfreeze` and `hangar` are refused and F7 is off.
 - The header's `"aircraft": "<jsonKey>"` swaps the player's aircraft and `"livery": <i>` picks its built-in livery by index.
 - `spawn ... hdg_deg= pitch_deg=` points a spawned unit; `spawn kind=aircraft ... livery=<name>` paints it from its own livery list.
 - `fly mode=hold pitch_deg=<deg>` holds a flight-path angle, refused alongside `alt_msl_m`.
@@ -508,9 +508,11 @@ A scenario's screenshots and videos are the game's own frame (`ScreenCapture` an
 - The runner refuses while any Nuclear Option runs, and kills only the PID it launched (a group's, only its own PIDs). Under `--steam` that is the NuclearOption process that appeared after the launch, never Steam.
 - It checks again right before every launch for a game it didn't start, the owner's own, and refuses naming its PID: wait for it to end or close it. There is no override.
 
-### Sound stays off, except in `launch --input` and after a `--stage` hand-off, each without `--mute`
+### Sound stays off unless `--sound`
 
-- The plugin sets `AudioListener.volume = 0` at runtime, which never touches the player's saved volume. A `launch --input` session keeps the game's sound on for the person playing, and a `launch --stage` hand-off turns it on, each unless `--mute`.
-- A bare peer has no plugin, so the runner mutes its own Windows audio sessions by PID (`Runner/AudioSession.cs`).
-- Windows saves the mute of the game's last session to end on each device for its next launch. So the runner takes each device's mute at the first session it sees as the player's (`player`), sets every framework peer's sessions to it, and ends bare peers first, handing a bare peer left last the player's mute just before it ends (`handed_back_s`).
-- A group's run.json gives each peer's `audio`: when its session showed and was muted, and any sound that reached the speakers (`heard_s`, `peak`).
+- Every run and session is silent: `run`, `launch` in every mode, `smoke`, `selftest`, `sweep`, groups, `--join` clients and `--steam` launches. `--sound` on `run` or `launch` (MCP `sound=true`) leaves the game's sound on, for a person listening to a check or playing a build. `--mute` says the default explicitly and is refused with `--sound`. F7 hands the owner the sound until F7 again.
+- The framework mutes the game, never the PC: not the output device, its volume, the Windows volume mixer, or a process's audio session.
+- The plugin sets `AudioListener.volume = 0` at load, which every sound the game plays goes through (it has no `ignoreListenerVolume` source, video player or other audio engine), and which never touches the player's saved volume. It dies with the process, so a killed run needs no restore. The plugin reads the volume back into the trace as a log line: `Game sound muted: AudioListener.volume reads 0.`
+- A bare peer has no plugin, so the runner sets the game's own master volume to 0 in PlayerPrefs (`MasterVolume`, the audio menu's Master slider) right before it launches one. The peers before it keep the player's volume in their game, so F7 on the host still brings the sound back. The whole-key PlayerPrefs restore puts the player's value back at the end of the run, or on the next `no-agentic` call after a killed one.
+- A group's run.json gives each peer's `audio`, read from its Windows audio sessions and never set: when its session showed, when the player had muted it, and any sound that reached the speakers (`heard_s`, `peak`).
+- A game started by hand outside the framework, such as a client launched with `-autoConnect`, is not muted by it.

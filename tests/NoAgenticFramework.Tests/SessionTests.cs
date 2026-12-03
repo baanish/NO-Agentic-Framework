@@ -10,7 +10,7 @@ internal static class SessionTests
     {
         ("with no session, run and launch start one while call and stop refuse", NoSession),
         ("a live launch session is call's and stop's, and refuses run and launch with the way out", LiveLaunch),
-        ("a live scripted run refuses every other command", LiveRun),
+        ("a scripted run whose runner exited while its game runs is stop's alone", OrphanedRun),
         ("a session whose game is gone refuses no command, since Take recovers it first", GameGone),
         ("call refuses quit and unknown commands before sending, naming stop and the valid commands", CallRefusals),
         ("a game this run did not start refuses the launch with its pid, one it started does not", OwnerGame),
@@ -41,11 +41,12 @@ internal static class SessionTests
         ExpectText(Session.Refusal(Session.Run, Launched, true) ?? "", @"a launch session is live (game pid 4242, run folder C:\runs\poke); end it with no-agentic stop");
     }
 
-    static void LiveRun()
+    /// <summary>A live scripted run holds session.lock, so Take never reaches these rules for it; a marker read here has lost its runner.</summary>
+    static void OrphanedRun()
     {
-        var running = Launched with { Kind = Session.Run };
-        ExpectText(Decisions(running, true), "run refused, launch refused, call refused, stop refused");
-        ExpectContains(Session.Refusal(Session.Call, running, true) ?? "", "a scripted run is in progress (game pid 4242");
+        var orphaned = Launched with { Kind = Session.Run };
+        ExpectText(Decisions(orphaned, true), "run refused, launch refused, call refused, stop goes");
+        ExpectContains(Session.Refusal(Session.Call, orphaned, true) ?? "", "end it with no-agentic stop");
     }
 
     /// <summary>A crashed scripted run's marker refuses nobody either, so a dead run never locks commands out; Take recovers it.</summary>

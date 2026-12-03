@@ -30,7 +30,7 @@ namespace NoAgenticFramework.Runner;
 /// </summary>
 internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAfterMark = null, bool Launch = false, bool Input = false, bool Digest = false,
     (int Width, int Height)? Window = null, IReadOnlyList<string>? ComputerUse = null, bool SteamMp = false, Display? Monitor = null,
-    bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Mute = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
+    bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Mute = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
     string? Join = null, bool NoActivate = false);
 
 internal static class Program
@@ -38,14 +38,14 @@ internal static class Program
     const string Usage = """
         usage: no-agentic run <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
                                  [--save-mission <title>] [--speed <n>|--realtime] [--uncapped] [--steam] [--game-arg <arg> ...]
-                                 [--join <SteamID64>|<address>:<port>|@<file>] [--no-activate]
+                                 [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--no-activate]
                no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped]
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
                no-agentic lint --list
                no-agentic selftest [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped]
                no-agentic sweep <name>.sweep.jsonc [--game-dir <dir>] [--monitor <w>x<h>|primary] [--presentmon <PresentMon exe>]
                no-agentic digest <run folder>
-               no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--mute]
+               no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--sound|--mute]
                                  [--computer-use [--allow-apps <exe or app id>,...]] [--steam-mp] [--save-mission <title>] [--uncapped]
                                  [--steam] [--game-arg <arg> ...]
                no-agentic call <command> [key=value ...]
@@ -69,7 +69,7 @@ internal static class Program
         --no-activate on run has the plugin refuse every activation of the game window from the moment it loads until the mission
         is ready, so the game's own request for the foreground at launch leaves the window in front where it was.
         launch boots the scenario's mission, ignoring its steps, and prints {"pid", "port", "run"} once it is ready.
-        --stage runs every step with input locked first, then freezes at 0x and gives the person free camera, input and sound.
+        --stage runs every step with input locked first, then freezes at 0x and gives the person free camera and input.
         call prints the plugin's JSON reply (exit 0 ok, 1 refused by the game, 2 not delivered); stop quits, restores and writes
         story.md. A launch session ends after 600 s without a call, a --computer-use one included, and the next run, smoke,
         selftest, launch, call or stop recovers it. launch --input and a completed --stage never idle-quit.
@@ -93,9 +93,9 @@ internal static class Program
         A different mission still fails the ready gate. For a person to pick their own aircraft, launch a scenario on the
         menu_start template with "observe": true, which starts on the game's faction screen with no aircraft, or write the
         mission with --save-mission <title> and let them open it from the game's menu.
-        Physical input stays off in every run and session; launch --input leaves it on for a person to take over, and
-        leaves the game's sound on, which every other run and session mutes. launch --mute keeps it off there too, and at a
-        --stage hand-off.
+        Physical input stays off in every run and session; launch --input leaves it on for a person to take over.
+        The game's sound stays off in every run and session, by AudioListener.volume in the game, never the PC's volume;
+        --sound on run or launch leaves it on, for a person listening. --mute, the default, says so explicitly.
         In every run and session F7 in the game window hands the owner their input and the game's sound until F7 again,
         and F8 opens the in-game panel: camera views of the player's aircraft, and flight, combat and spawn buttons. F7 or
         a panel button takes a scripted run over from the scenario, which then ends INCONCLUSIVE owner:.
@@ -236,10 +236,15 @@ internal static class Program
         var options = new RunOptions(at >= 0 && at + 1 < args.Length ? args[at + 1] : null, CliArguments.Has(args, "show") || monitor is not null, Input: CliArguments.Has(args, "input"),
             Digest: CliArguments.Has(args, "digest"), Window: window ?? monitor?.Bounds.Size, SteamMp: steamMp, Monitor: monitor,
             Uncapped: CliArguments.Has(args, "uncapped"), Speed: speedFlag, Stage: CliArguments.Has(args, "stage"), Mute: CliArguments.Has(args, "mute"),
-            Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.Has(args, "no-activate"));
+            Sound: CliArguments.Has(args, "sound"), Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.Has(args, "no-activate"));
         if (options.Stage && (computerUse is not null || steamMp))
         {
             Console.Error.WriteLine("--stage needs offline single player and hands control to a person; drop --computer-use and --steam-mp");
+            return 2;
+        }
+        if (options.Sound && options.Mute)
+        {
+            Console.Error.WriteLine("--sound and --mute contradict each other; give one");
             return 2;
         }
         Console.CancelKeyPress += (_, e) =>
@@ -715,11 +720,9 @@ internal static class Program
                 GroupRun.WritePeerFile(peer, token, udp, peers.Count, scenario.Lag);
             }
 
-            // A launch session has no end time to give -closeafter: the plugin's idle watchdog ends one nobody calls. A bare
-            // peer's fires 20 s before the host's, counted from the host's launch, so a group whose runner died still ends its
-            // muted sessions before the framework peers' (AudioSession). Physical input is locked in every run and session
-            // (decision 7), unless launch --input leaves it on for a person to take over, or launch --computer-use for Codex,
-            // whose presses the plugin still records (decision 15). Truth records are
+            // A launch session has no end time to give -closeafter: the plugin's idle watchdog ends one nobody calls. Physical
+            // input is locked in every run and session (decision 7), unless launch --input leaves it on for a person to take over,
+            // or launch --computer-use for Codex, whose presses the plugin still records (decision 15). Truth records are
             // written only for a scenario whose steps read truth paths (decision 5). A group's peers run at 60 fps, which several
             // rendered processes need, unless a slices step measures frame times.
             bool inputOn = options.Launch && !options.Stage && (options.Input || computerUse);
@@ -741,12 +744,12 @@ internal static class Program
                 peer.Bare ? "--doorstop-enabled false" : live ? null : $"--doorstop-enabled true --doorstop-target-assembly \"{Profile.Preloader(peer.Dir)}\"",
                 peer.Bare ? null : $"{Protocol.LaunchFlag} \"{peer.Dir}\"", peer.Bare || inputOn ? null : Protocol.LockInputFlag, !peer.Bare && scenario.ReadsTruth ? Protocol.TruthFlag : null,
                 !peer.Bare && sampleHz != Protocol.TraceHz ? $"{Protocol.SampleHzFlag} {sampleHz}" : null,
-                computerUse ? Protocol.ComputerUseFlag : null, options.Mute ? Protocol.MuteFlag : null,
+                computerUse ? Protocol.ComputerUseFlag : null, !peer.Bare && options.Sound ? Protocol.SoundFlag : null,
                 !peer.Bare && options.NoActivate ? Protocol.NoActivateFlag : null,
                 peer.Spec.SpawnAt is { } spawnAt ? $"{Protocol.SpawnAtFlag} \"{spawnAt}\"" : null,
                 peer.Channel is null ? null : $"-ServerRemoteCommands {peer.Channel.Port}",
                 group ? GroupRun.NetArgs(peer, missionArg, udp, token, scenario.Lag is not null) : Game.SessionNetArgs(options.SteamMp, recorded ? Game.RecordedJoin(options.Join) : options.Join, missionArg),
-                options.Launch ? null : $"-closeafter {Math.Max(10, (int)scenario.TimeoutS + 60 - (peer.Bare ? (int)(DateTime.UtcNow - started).TotalSeconds + 20 : 0))}", "-screen-fullscreen 0",
+                options.Launch ? null : $"-closeafter {(int)scenario.TimeoutS + 60}", "-screen-fullscreen 0",
                 // The game keeps the menu's 60 fps cap into a mission unless told otherwise, so a launch measured from
                 // outside, such as by PresentMon, asks for --uncapped.
                 options.Uncapped || scenario.Steps.Any(s => s.Kind is CommandNames.Perf or StepKinds.Slices) ? $"-limitframerate {Interpreter.UncappedFrameRate}" : group ? "-limitframerate 60" : null,
@@ -789,6 +792,14 @@ internal static class Program
             // The host first: each client launches once every peer before it has passed its gate (Interpreter.Run).
             void Launch(RunPeer peer)
             {
+                // A bare peer has no plugin to silence it, so the game's own master volume is 0 from its launch on; the peers
+                // before it have passed their gates with the player's volume in their mixers, so F7 on the host still brings
+                // the sound back. The whole-key restore puts the player's value back, after a killed run on the next command.
+                if (peer.Bare && !options.Sound)
+                {
+                    Game.MuteMasterVolume();
+                }
+
                 string args = Args(peer);
                 peer.Game = Game.Launch(gameDir, args, peers.Where(p => p.Game is not null).Select(p => p.Game!.Id).ToList(), options.Steam);
                 if (peer == host)
@@ -831,9 +842,8 @@ internal static class Program
             }
 
             // A group's windows take their cells on the host's monitor as they appear and go down unless it is empty, every
-            // peer's audio sessions are looked at and a bare peer's muted (it has no plugin to mute it; framework peers'
-            // keep the player's saved mute), and the game port's binds are read from outside on every tick from the host's launch on,
-            // through every gate's wait: the port held anywhere but the bind patch's address kills every process of the group.
+            // peer's audio sessions are read (never set) into run.json, and the game port's binds are read from outside on every
+            // tick from the host's launch on, through every gate's wait: the port held anywhere but the bind patch's address kills every process of the group.
             void GroupTick()
             {
                 foreach (var bare in peers.Where(p => p.Bare && p.Game is not null))
@@ -864,8 +874,7 @@ internal static class Program
 
                 if (GroupRun.OutsideBind(udp) is { } bind)
                 {
-                    // Clients first, the host last: Windows saves the last-ended audio session's mute for the exe (AudioSession).
-                    peers.Where(p => p.Game is { HasExited: false }).Reverse().ToList().ForEach(p => RunEnding.Kill(p, peers));
+                    peers.Where(p => p.Game is { HasExited: false }).Reverse().ToList().ForEach(p => RunEnding.Kill(p));
                     record["bind_violation"] = bind;
                     Report(new StepResult(StepKinds.Gate, "loopback", Outcome.Inconclusive, null, $"harness: {bind}; every process of the group was killed"));
                 }
@@ -1001,7 +1010,7 @@ internal static class Program
             {
                 if (options.Stage)
                 {
-                    var reply = host.Channel!.Send(CommandNames.Handoff, options.Mute ? new[] { $"{CommandArgs.Mute}=true" } : Array.Empty<string>());
+                    var reply = host.Channel!.Send(CommandNames.Handoff, Array.Empty<string>());
                     if (!reply.GetProperty(ReplyFields.Ok).GetBoolean())
                         throw new HarnessException("staging handoff refused: " + reply.GetProperty(ReplyFields.Refused).GetString());
                     Game.BringToFront(game!);
@@ -1052,14 +1061,9 @@ internal static class Program
                     // -autoHost -socket UDP host binds every interface), so it is killed rather than waited on; a bind outside
                     // loopback kills the whole group, as GroupTick does.
                     bool outside = GroupRun.OutsideBind(udp) is not null;
-                    peers.Where(p => p.Game is { HasExited: false } && (outside || (!p.Bare && p.Trace.Header is null))).Reverse().ToList().ForEach(p => RunEnding.Kill(p, peers));
+                    peers.Where(p => p.Game is { HasExited: false } && (outside || (!p.Bare && p.Trace.Header is null))).Reverse().ToList().ForEach(p => RunEnding.Kill(p));
                     record["port_binds"] = GroupRun.PortBinds(udp);
-                    record["client_exits"] = peers.Skip(1).ToDictionary(p => p.Name, p =>
-                    {
-                        AudioSession.HandBack(p, peers);
-                        return RunEnding.Stop(p.Game, p.Channel);
-                    });
-                    AudioSession.HandBack(host, peers);
+                    record["client_exits"] = peers.Skip(1).ToDictionary(p => p.Name, p => RunEnding.Stop(p.Game, p.Channel));
                 }
 
                 record["exit"] = RunEnding.Stop(game, host.Channel);

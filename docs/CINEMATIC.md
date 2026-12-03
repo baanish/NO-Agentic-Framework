@@ -5,11 +5,11 @@
 ## Stage and hand over
 
 ```
-no-agentic launch <scene>.scenario.jsonc --stage [--mute] [--monitor <w>x<h>|primary] [--resolution <w>x<h>]
+no-agentic launch <scene>.scenario.jsonc --stage [--sound] [--monitor <w>x<h>|primary] [--resolution <w>x<h>]
 ```
 
 - Every step must pass. A failed step ends the session and nothing is handed over; the run folder's `story.md` names the step.
-- The hand-off switches the game's camera to its free state at the pose the last `camera` step left, sets the time scale to 0, releases the input lock and brings the window to the front. The game's sound comes on, unless `--mute` (MCP `mute=true`) keeps it off.
+- The hand-off switches the game's camera to its free state at the pose the last `camera` step left, sets the time scale to 0, releases the input lock and brings the window to the front. The game stays silent unless the launch had `--sound` (MCP `sound=true`).
 - After the hand-off `fly`, `act`, `camera`, `time` and `hangar` are refused, F7 is off and the idle watchdog never quits the game. `call state` and `call screenshot` still answer. `no-agentic stop` ends the session.
 - The game's photo mode (hold Switch View, default L) opens its camera controls: field of view, camera speed and the time slider. Its time stays at 0 until the person moves it.
 - `--monitor 3840x2160` puts a borderless window on the monitor of that size, so screenshots come out at that size.
