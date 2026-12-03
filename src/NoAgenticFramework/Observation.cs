@@ -319,6 +319,7 @@ internal sealed class Observation
         ScreenshotCamera.WriteAttached(w);
         ModState.Write(w);
         Field(w, F.Focused, HoldsForeground());
+        Field(w, F.MapOpen, DynamicMap.mapMaximized);
         Field(w, F.SampleMs, Math.Round(clock.Elapsed.TotalMilliseconds, 3));
     }
 

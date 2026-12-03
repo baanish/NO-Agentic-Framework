@@ -43,6 +43,11 @@ internal static class Act
             return Click(clickName);
         }
 
+        if (args.TryGetValue(CommandArgs.Map, out var mapState))
+        {
+            return Map(mapState == CommandArgs.Open);
+        }
+
         if (!GameManager.GetLocalAircraft(out var ac) || ac.disabled)
         {
             return Plugin.Refuse("no player aircraft: wait for ready, or restart after an eject or a crash");
@@ -155,6 +160,35 @@ internal static class Act
 
         ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerExitHandler);
         return Plugin.Ok(("hit", hit.name), ("clicked", fired ? clicked!.name : null));
+    }
+
+    /// <summary>
+    /// <c>map=open|close</c>: the Map key's own calls (ExtraUiInput.Update), DynamicMap.Maximize or Minimize, refused where the
+    /// key would do nothing: the scoreboard open, or the map not allowed to open (DynamicMap.AllowedToOpen).
+    /// </summary>
+    static Dictionary<string, object?> Map(bool open)
+    {
+        var map = SceneSingleton<DynamicMap>.i;
+        if (map == null)
+        {
+            return Plugin.Refuse("the game's map isn't up yet: wait for ready");
+        }
+
+        if (NuclearOption.UI.LeaderboardMenu.IsOpen())
+        {
+            return Plugin.Refuse("the scoreboard is open, where the Map key does nothing");
+        }
+
+        if (open)
+        {
+            map.Maximize();
+        }
+        else
+        {
+            map.Minimize();
+        }
+
+        return DynamicMap.mapMaximized == open ? Plugin.Ok() : Plugin.Refuse($"the map stayed {(open ? "closed" : "open")}: the game doesn't allow it to open now");
     }
 
     internal static Dictionary<string, object?> Damage(Aircraft ac, string name, string amount)
