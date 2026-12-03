@@ -53,12 +53,10 @@ internal static class RunEnding
     }
 
     /// <summary>
-    /// Kills a group's peer once its audio is handed back (<see cref="AudioSession.HandBack"/>) and waits until it is gone,
-    /// since a kill returns before the process ends and Windows saves the mute of the last session to end.
+    /// Kills a group's peer and waits until it is gone, since a kill returns before the process ends.
     /// </summary>
-    internal static void Kill(RunPeer peer, IReadOnlyList<RunPeer> peers)
+    internal static void Kill(RunPeer peer)
     {
-        AudioSession.HandBack(peer, peers);
         peer.Game!.Kill();
         peer.Game.WaitForExit(10_000);
     }

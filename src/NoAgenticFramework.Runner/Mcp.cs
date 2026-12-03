@@ -51,8 +51,9 @@ internal static class Mcp
         ["monitor"] = ("string", "The monitor the game window opens on: <w>x<h>, the one monitor of that size and orientation (such as 2560x1440), or primary. "
             + "The window is borderless at that monitor's size unless resolution names another, and stays shown there with focus handed back, as show does."),
         ["input"] = ("boolean", "Leave physical input on, so a person can take over the game window."),
-        ["mute"] = ("boolean", "Keep the game's sound off: in an input=true session, and at a stage=true hand-off."),
-        ["stage"] = ("boolean", "Run every scenario step with input locked, then freeze at 0x and hand the person the game's free camera and sound. A failed step ends the session."),
+        ["mute"] = ("boolean", "Keep the game's sound off, the default in every run and session."),
+        ["sound"] = ("boolean", "Leave the game's sound on, for a person listening; every run and session is silent without it."),
+        ["stage"] = ("boolean", "Run every scenario step with input locked, then freeze at 0x and hand the person the game's free camera. A failed step ends the session."),
         ["steam_mp"] = ("boolean", "Host the scenario's mission as a Steam game instead of offline single player, and allow Steam or UDP multiplayer; "
             + "another PC joins with -autoConnect <host SteamID64> from a different Steam account (the same account disconnects the player). "
             + "It has no password: any account that knows the host's SteamID64 can join while it runs. Refused with peers."),
@@ -86,7 +87,7 @@ internal static class Mcp
             + "lints, launches Nuclear Option minimized with physical input locked, runs the steps on sim time at 4x by default (realtime=true for 1x, in a final check), restores the PC and returns the digest: the "
             + $"verdict line, every step that did not pass with the values that decided it, and the run folder under {RunsDir}, whose story.md tells the "
             + $"whole run. INCONCLUSIVE setup: means fix the scenario; harness: means the framework or the PC. A run takes one to five minutes. {Still}",
-            ["path", "game_dir", "show", "resolution", "monitor", "save_mission", "steam_mp", "speed", "realtime", "uncapped", "steam", "game_arg", "join", "digest"], ["path"], Verdict: true),
+            ["path", "game_dir", "show", "resolution", "monitor", "save_mission", "steam_mp", "speed", "realtime", "uncapped", "steam", "game_arg", "join", "sound", "digest"], ["path"], Verdict: true),
         new("smoke", "Smoke-tests a mod with no scenario: loads it with the installed mod stack, holds 3,000 m for 60 s and checks its log for errors; "
             + $"returns the digest, the run folder under {RunsDir}. Takes about 90 s. {Still}", ["entry", "live", "game_dir", "show", "resolution", "monitor", "uncapped", "digest"], ["entry"], Verdict: true),
         new("selftest", "Runs the framework's six self-test scenarios on the real game (six launches, about six minutes) and prints each one's expected and "
@@ -100,7 +101,7 @@ internal static class Mcp
         new("launch", "Boots a scenario's mission on the real game and leaves it running for call, ignoring the scenario's steps (a draft with none "
             + "launches). Prints {\"pid\", \"port\", \"run\"} once the mission is ready, usually within 30 s; when it takes longer, result returns that line. "
             + "While the session is live, run, smoke and launch refuse. End it with stop; a session with no call for 600 s quits by itself, computer_use=true included, and the next "
-            + "run, smoke, selftest, launch, call or stop restores the PC. input=true or stage=true never idle-quits. stage=true runs the steps first and hands over only if every step passes.", ["path", "game_dir", "show", "resolution", "monitor", "input", "stage", "mute", "computer_use", "allow_apps", "save_mission", "steam_mp", "uncapped", "steam", "game_arg"], ["path"]),
+            + "run, smoke, selftest, launch, call or stop restores the PC. input=true or stage=true never idle-quits. stage=true runs the steps first and hands over only if every step passes.", ["path", "game_dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer_use", "allow_apps", "save_mission", "steam_mp", "uncapped", "steam", "game_arg"], ["path"]),
         new("doctor", "Tests the session lock, PlayerPrefs export, game and BepInEx files, Missions write access, Steam and game build id without launching. Each probe reports ok or blocked with its path and error; exit 0 all ok, 2 otherwise.", ["game_dir"], []),
         new("status", "Reads session state without recovery: live, PID, run folder, tier, launch kind, input, launch arguments, how the game was started (direct or steam) with any extra game arguments, and restore completion. Includes the MCP server's runner version, SHA-256 and newer-installed-copy notice. Optional folder selects a finished run.", ["folder"], []),
         new("call", "Sends one command to the live launch session and returns the game's JSON reply: exit 0 ok, 1 refused by the game (refused says "

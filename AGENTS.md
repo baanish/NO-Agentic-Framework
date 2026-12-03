@@ -50,11 +50,11 @@ Agent playtesting for Nuclear Option mods. An in-game BepInEx plugin (`src/NoAge
 ## Hand a build to a person to play
 
 1. Confirm no Nuclear Option and no live session runs.
-2. `no-agentic launch <scenario> --input`, in the default `mirror` tier (their enabled mods with the build swapped in). Add `--monitor <w>x<h>` or `--monitor primary` for the screen they named, and `--steam` for Steam's overlay and its FPS counter.
+2. `no-agentic launch <scenario> --input --sound`, in the default `mirror` tier (their enabled mods with the build swapped in). Add `--monitor <w>x<h>` or `--monitor primary` for the screen they named, and `--steam` for Steam's overlay and its FPS counter.
 3. Tell them in one message: the PID, the run folder, and what the build includes and lacks of what they asked for.
 4. Wait on the PID, then run `no-agentic stop`.
 
-Install into the real game folder only for a release install. A `launch --input` session keeps input and sound on and never idle-quits, nor does a `launch --stage` session once its staging has completed. Every other session and run quits after 600 s without a command.
+Install into the real game folder only for a release install. A `launch --input` session keeps input on and never idle-quits, nor does a `launch --stage` session once its staging has completed. Every other session and run quits after 600 s without a command.
 
 ## Where to look next
 
@@ -101,5 +101,5 @@ Each has its full statement in `docs/REFERENCE.md` "What the framework guarantee
 - **Restore PlayerPrefs whole,** by `reg import` of the export taken before launch, never value by value.
 - **The framework captures only the game:** its own frame from inside the game, or, through `tools/Drive-GameWindow.ps1`, the screen region of the game window, started only while the game is in front, so a window raised over it during a recording is recorded too (any agent may run it). Other windows are captured only by Codex in a computer-use session, for the apps the person allowed.
 - **One game at a time.** The runner refuses while any Nuclear Option runs, including one it didn't start. There is no override.
-- **Sound stays off,** except in a `launch --input` session or after a `launch --stage` hand-off, each without `--mute`, and while the owner holds an F7 takeover.
+- **Sound stays off,** muted inside the game and never at the PC's speakers, volume or mixer, unless `run` or `launch` is given `--sound`, and while the owner holds an F7 takeover.
 - **Run folders are private:** they hold the player's Steam name and SteamID and are never shared as they are.

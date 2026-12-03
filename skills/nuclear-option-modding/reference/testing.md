@@ -43,15 +43,16 @@ A sandboxed agent shell can be refused the game (`UnauthorizedAccessException` o
 - Show the user each visual checkpoint inline where they read, at full resolution, from several in-game angles, with before and after and the matching stock view, and confirm the image displays. A local file path is not delivery.
 - Freeze time before you set up a screenshot, or the aircraft flies on while you open a menu, move the camera or place the cursor. A `{ "freeze": {} }` step stops it, the setup and the `screenshot` steps follow, and `{ "unfreeze": {} }` puts the speed back; lint refuses a freeze with no unfreeze. In a launch session, run `no-agentic call freeze` and `no-agentic call unfreeze`. While frozen a wait's `hold` counts wall seconds, so hold 3 after a `camera` step.
 - Show a changed setting in the F1 settings menu (Configuration Manager) with a `config_menu` step: `{ "config_menu": { "show": true, "search": "<the mod's GUID>" } }` opens it at the mod's section, a `screenshot` step takes it, and `{ "config_menu": { "show": false } }` closes it. No helper plugin and no key press.
+- Framework sessions are silent. They mute the game, never the PC. For a sound check a person should hear, add `--sound` to `run` or `launch`.
 - Tools: a scenario's `camera`, `screenshot` and `video` steps, and `tools/Drive-GameWindow.ps1` under `launch --input` for the full map, hotkeys, clicks and clips (`AGENTS.md`). Shoot at the resolutions players use.
 - To check a map feature, frame it on the ground, not in the air (the map follows a moving jet): start from the `runway_start` template with `MapKey` set to the map's prefab (`Terrain_naval` is Ignus), the jet on the field at runway height plus 3.75 m, and give the airbase to the player's faction by its `UniqueName` from the asset data (Feldspar is "City Airport"). Zoom centres on the map, so pan with `Drive-GameWindow.ps1 -Action drag`, then crop at native resolution. Shoot proof at a resolution where the map's text is readable on a monitor the user has (3840x2160, for example): at 1600x900, size-8 map text is unreadable. The runner accepts a `--resolution` larger than any monitor, so pick one the user can view at native size.
 
 ## Hand a build to the user to play
 
 1. Confirm no game and no framework session is running.
-2. Run `no-agentic launch <scenario> --input`. The default `mirror` tier runs the user's enabled mods with your build swapped in. Add `--monitor <w>x<h>` or `--monitor primary` for the screen the user named, and `--steam` for Steam's overlay and its FPS counter.
+2. Run `no-agentic launch <scenario> --input --sound`. The default `mirror` tier runs the user's enabled mods with your build swapped in. Add `--monitor <w>x<h>` or `--monitor primary` for the screen the user named, and `--steam` for Steam's overlay and its FPS counter.
 3. In one message, give the user the PID, the run folder, and which requested changes this build includes and which it lacks.
-4. Wait on the PID. A `launch --input` session stays up until the user closes the game, with sound on, so it needs no keepalive calls.
+4. Wait on the PID. A `launch --input` session stays up until the user closes the game, so it needs no keepalive calls.
 5. Run `no-agentic stop`.
 
 Hand over the newest build that passes its automated checks, and list its open defects in the message. Never keep the user on an older build behind a gate of your own.

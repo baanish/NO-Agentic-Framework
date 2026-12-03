@@ -395,12 +395,6 @@ public static class ScenarioFile
         {
             errors.Add($"timeout: {Format.Number(timeout)} s is above {Format.Number(Protocol.MaxRunS)} s, the maximum run timeout");
         }
-        else if (timeout > Protocol.IdleQuitS - 60 && peers.Any(p => p.Bare))
-        {
-            // A bare peer's -closeafter fires 40 s past the timeout (Program's Args), and it must end before the framework peers'
-            // idle watchdogs can, or a group whose runner died leaves the muted bare session last, the one Windows saves (AudioSession).
-            errors.Add($"timeout: {Format.Number(timeout)} s is above {Format.Number(Protocol.IdleQuitS - 60)} s, the longest a group with a bare peer runs, whose muted game must quit before the host's idle watchdog");
-        }
 
         // An unstaged launch runs no steps, so a draft scenario's steps are neither read nor required.
         var steps = new List<Step>();

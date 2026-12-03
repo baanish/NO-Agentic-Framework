@@ -237,6 +237,37 @@ public static partial class Game
     public static void ExportPrefs(string regFile) => ExportKey(PrefsKey, regFile);
 
     /// <summary>
+    /// Sets the game's master volume to 0 in PlayerPrefs, as its audio menu's slider does (AudioMixerVolume.SetValue), for a bare
+    /// peer, which has no plugin to silence it. Unity keeps a float pref as an 8-byte double under a REG_DWORD value, which
+    /// RegistryKey.SetValue can't write; the whole-key restore puts the player's value back.
+    /// </summary>
+    public static void MuteMasterVolume()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(PrefsKey, writable: true) ?? throw new HarnessException($"HKCU\\{PrefsKey} does not exist; start the game once by hand");
+        if (RegSetValueEx(key.Handle, PrefName("MasterVolume"), 0, RegDword, new byte[8], 8) is not 0 and var err)
+        {
+            throw new HarnessException($"setting MasterVolume under HKCU\\{PrefsKey} failed: Win32 error {err}");
+        }
+    }
+
+    /// <summary>A PlayerPrefs key's registry value name as Unity writes it on Windows: the key, _h, and its djb2-xor hash.</summary>
+    internal static string PrefName(string key)
+    {
+        uint hash = 5381;
+        foreach (char c in key)
+        {
+            hash = hash * 33 ^ c;
+        }
+
+        return $"{key}_h{hash}";
+    }
+
+    const uint RegDword = 4;
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "RegSetValueExW")]
+    static extern int RegSetValueEx(SafeRegistryHandle key, string name, int reserved, uint type, byte[] data, int size);
+
+    /// <summary>
     /// Writes an HKCU key as a .reg file from each value's raw type and bytes. reg export stops without an error at the first
     /// value name past 255 characters, and Rewired's controller maps run past 270, so its PlayerPrefs snapshot left out every
     /// value after the first one, the window size among them. reg import takes those names and Unity's 8-byte REG_DWORDs.
