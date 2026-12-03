@@ -33,6 +33,12 @@ public static class Protocol
     /// </summary>
     public const string ComputerUseFlag = "-agenticComputerUse";
 
+    /// <summary>
+    /// <c>run --no-activate</c>'s flag: the plugin refuses every activation of the game's windows from its Awake until the
+    /// mission is ready (<c>NoActivate</c>), so the game's own request for the foreground during boot leaves the person's window in front.
+    /// </summary>
+    public const string NoActivateFlag = "-agenticNoActivate";
+
     /// <summary><c>run</c> or <c>launch --sound</c>: the plugin leaves the game's sound on. Without it every run and session is silent.</summary>
     public const string SoundFlag = "-agenticSound";
 
@@ -265,7 +271,7 @@ public static class CommandNames
         [Screenshot] = new[] { CommandArgs.Name },
         [Act] = new[]
         {
-            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject,
+            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click,
             CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Seconds, CommandArgs.Damage, CommandArgs.Amount,
         },
         [Restart] = new string[0],
@@ -323,6 +329,9 @@ public static class CommandArgs
     public const string Chaff = "chaff";
     public const string Jammer = "jammer";
     public const string Eject = "eject";
+
+    /// <summary>act's left click on the visible UI graphic of this GameObject name, through the EventSystem.</summary>
+    public const string Click = "click";
 
     /// <summary>hangar's own (<see cref="HangarRules"/>): an airbase to open the aircraft menu at, an aircraft to select, and the menu's buttons and controls.</summary>
     public const string Open = "open", Select = "select", Buy = "buy", Weapon = "weapon", Fuel = "fuel", FlyNow = "fly", Close = "close";

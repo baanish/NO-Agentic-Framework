@@ -72,6 +72,7 @@ internal static class Mcp
         ["speed"] = ("number", $"Sim speed for the run, {CommandArgs.SpeedRange}. Without it a run plays at 4x after its first wait (1x for fly mode=ai, held acts and groups), and a scenario's \"speed\" field applies; this overrides both."),
         ["realtime"] = ("boolean", "Play the run at 1x, the same as speed=1: for final checks, debugging, and breakup distributions."),
         ["uncapped"] = ("boolean", "Launch with -limitframerate 1000 for frame-cost measurements."),
+        ["no_activate"] = ("boolean", "Refuse every activation of the game window until the mission is ready, so the game's own foreground request at launch leaves the person's window in front."),
         ["digest"] = ("boolean", "Return the compact verdict digest. MCP verdict tools always return it."),
         ["allow_apps"] =("string", "With computer_use, more executables or app ids Codex may use besides NuclearOption.exe, comma-separated, for a mod's own window."),
     };
@@ -87,7 +88,7 @@ internal static class Mcp
             + "lints, launches Nuclear Option minimized with physical input locked, runs the steps on sim time at 4x by default (realtime=true for 1x, in a final check), restores the PC and returns the digest: the "
             + $"verdict line, every step that did not pass with the values that decided it, and the run folder under {RunsDir}, whose story.md tells the "
             + $"whole run. INCONCLUSIVE setup: means fix the scenario; harness: means the framework or the PC. A run takes one to five minutes. {Still}",
-            ["path", "game_dir", "show", "resolution", "monitor", "save_mission", "steam_mp", "speed", "realtime", "uncapped", "steam", "game_arg", "join", "sound", "digest"], ["path"], Verdict: true),
+            ["path", "game_dir", "show", "resolution", "monitor", "save_mission", "steam_mp", "speed", "realtime", "uncapped", "steam", "game_arg", "join", "no_activate", "sound", "digest"], ["path"], Verdict: true),
         new("smoke", "Smoke-tests a mod with no scenario: loads it with the installed mod stack, holds 3,000 m for 60 s and checks its log for errors; "
             + $"returns the digest, the run folder under {RunsDir}. Takes about 90 s. {Still}", ["entry", "live", "game_dir", "show", "resolution", "monitor", "uncapped", "digest"], ["entry"], Verdict: true),
         new("selftest", "Runs the framework's six self-test scenarios on the real game (six launches, about six minutes) and prints each one's expected and "
