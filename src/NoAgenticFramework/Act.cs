@@ -12,6 +12,7 @@ using Newtonsoft.Json;
 using NoAgenticFramework.Shared;
 using NuclearOption.SavedMission;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using Rules = NoAgenticFramework.Shared.ObservationRules;
 
 namespace NoAgenticFramework;
@@ -35,6 +36,11 @@ internal static class Act
         if (ActRules.ArgsError(args) is { } wrong)
         {
             return Plugin.Refuse("act " + wrong);
+        }
+
+        if (args.TryGetValue(CommandArgs.Click, out var clickName))
+        {
+            return Click(clickName);
         }
 
         if (!GameManager.GetLocalAircraft(out var ac) || ac.disabled)
@@ -64,6 +70,91 @@ internal static class Act
             CommandArgs.Fire => Fire(ac, value, held),
             _ => Countermeasures(ac, action, value, held),
         };
+    }
+
+    /// <summary>
+    /// <c>click=&lt;name&gt;</c>: a left click at the centre of the active UI graphic of that GameObject name, sent through the
+    /// EventSystem as its input module sends a mouse click (pointer down, up and click on what a raycast there hits first), so a
+    /// Button, a Toggle or an airbase's map icon reacts as to a person's click, minimized and without the foreground. Game code
+    /// that reads the real cursor instead (Input.mousePosition: a unit's map icon through IsCursorInMapRectangle, map panning,
+    /// waypoints) does not see it.
+    /// </summary>
+    static Dictionary<string, object?> Click(string name)
+    {
+        var events = EventSystem.current;
+        if (events == null)
+        {
+            return Plugin.Refuse("the game has no EventSystem yet: wait for ready");
+        }
+
+        var graphics = UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.Graphic>().Where(g => g.name == name && g.enabled && g.gameObject.activeInHierarchy && g.canvas != null).ToList();
+        if (graphics.Count == 0)
+        {
+            return Plugin.Refuse($"click={name}: no active UI graphic has that name (call ui lists them)");
+        }
+
+        // Of several graphics with the name, the first that a raycast at its own centre reaches, so a hidden or covered one is
+        // passed over for the one a person could click; with none, the first, clicking what covers it as a person's click would.
+        var hits = new List<RaycastResult>();
+        PointerEventData? pointer = null;
+        foreach (var graphic in graphics)
+        {
+            var root = graphic.canvas.rootCanvas;
+            var camera = root.renderMode == RenderMode.WorldSpace && root.worldCamera == null ? Camera.main : root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera;
+            var corners = new Vector3[4];
+            graphic.rectTransform.GetWorldCorners(corners);
+            var candidate = new PointerEventData(events)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(camera, (corners[0] + corners[2]) / 2f), button = PointerEventData.InputButton.Left, clickCount = 1,
+            };
+            var candidateHits = new List<RaycastResult>();
+            events.RaycastAll(candidate, candidateHits);
+            if (pointer == null || candidateHits.Count > 0 && candidateHits[0].gameObject.transform.IsChildOf(graphic.transform))
+            {
+                pointer = candidate;
+                hits = candidateHits;
+            }
+
+            if (hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(graphic.transform))
+            {
+                break;
+            }
+        }
+
+        if (hits.Count == 0)
+        {
+            return Plugin.Refuse($"click={name}: nothing takes a click at its centre ({pointer!.position.x:0}, {pointer.position.y:0})");
+        }
+
+        // As the game's input module sends a mouse click (StandaloneInputModule.ProcessMousePress): a click only on release over
+        // the object that took the press, while a handler has left the press eligible for one.
+        var hit = hits[0].gameObject;
+        pointer!.pointerCurrentRaycast = pointer.pointerPressRaycast = hits[0];
+        pointer.pressPosition = pointer.position;
+        pointer.eligibleForClick = true;
+        pointer.rawPointerPress = hit;
+        pointer.pointerEnter = hit;
+        ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerEnterHandler);
+        if (ExecuteEvents.GetEventHandler<ISelectHandler>(hit) != events.currentSelectedGameObject)
+        {
+            events.SetSelectedGameObject(null, pointer);
+        }
+
+        pointer.pointerPress = ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerDownHandler) ?? ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit);
+        if (pointer.pointerPress != null)
+        {
+            ExecuteEvents.Execute(pointer.pointerPress, pointer, ExecuteEvents.pointerUpHandler);
+        }
+
+        var clicked = ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit);
+        bool fired = clicked != null && clicked == pointer.pointerPress && pointer.eligibleForClick;
+        if (fired)
+        {
+            ExecuteEvents.Execute(clicked, pointer, ExecuteEvents.pointerClickHandler);
+        }
+
+        ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerExitHandler);
+        return Plugin.Ok(("hit", hit.name), ("clicked", fired ? clicked!.name : null));
     }
 
     internal static Dictionary<string, object?> Damage(Aircraft ac, string name, string amount)

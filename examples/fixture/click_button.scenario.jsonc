@@ -1,0 +1,18 @@
+// act click through the EventSystem: the fixture mod's Button setting puts a Unity UI Button named AgenticFixtureButton at the
+// screen's centre, and act click=AgenticFixtureButton clicks it as a mouse click would, with the game minimized and without
+// the foreground. The button logs each click. Clean tier: the framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/click_button.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "config": { "com.baanish.nuclearoption.agenticfixture": { "Fixture": { "Button": true } } },
+  "timeout": 60,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "mark": { "label": "click" } },
+    { "act": { "click": "AgenticFixtureButton" } },
+    { "check": { "log": "^Fixture button clicked$", "source": "NO Agentic Fixture", "since": "click" }, "within": 2,
+      "label": "the click reaches the button's onClick" },
+  ],
+}

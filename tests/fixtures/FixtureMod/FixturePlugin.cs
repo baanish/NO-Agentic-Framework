@@ -26,7 +26,8 @@ namespace NoAgenticFixture;
 /// leaves the colour alpha at 1). Each change of state is logged as "Fixture state: ...". A held-input reader (build step 10)
 /// reads the Throttle action through Rewired the way Throttle Detents does, in the mode its HeldReader setting picks. A
 /// deliberate per-frame cost (build step 11) busy-waits BusyMs milliseconds every frame, each change logged with its size. Its
-/// AgenticState() (build step 12) hands the framework the reader's hold time and the arrow's state line. In
+/// AgenticState() (build step 12) hands the framework the reader's hold time and the arrow's state line. Its Button setting
+/// shows a button that logs each click, for act click. In
 /// a multiplayer game (M1) a host sends each new Send setting to every client as a network message of its own, through the
 /// game's Mirage messaging, and a client with the mod logs the text it receives; a client without it has no handler for the
 /// message. It ships only in the framework repo and loads only when a scenario lists it.
@@ -58,6 +59,8 @@ public sealed class FixturePlugin : BaseUnityPlugin
     ConfigEntry<string> label = null!;
     ConfigEntry<HeldMode> heldReader = null!;
     ConfigEntry<float> busyMs = null!;
+    ConfigEntry<bool> button = null!;
+    GameObject? buttonCanvas;
     CombatHUD? hud;
     Canvas? canvas;
     Image? arrow;
@@ -71,6 +74,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
         label = Config.Bind("Fixture", "Label", "AGENTIC FIXTURE", "The label's text");
         heldReader = Config.Bind("Fixture", "HeldReader", HeldMode.Held, "How the held-input reader reads the Throttle action: Held (known good) or Taps (known bad)");
         busyMs = Config.Bind("Fixture", "BusyMs", 0f, "Milliseconds the mod busy-waits every frame: a known per-frame cost for frame-time checks");
+        button = Config.Bind("Fixture", "Button", false, "Show a button at the screen's centre that logs each click, for act click");
         busyMs.SettingChanged += (_, _) => Logger.LogInfo($"Fixture busy wait {busyMs.Value.ToString(CultureInfo.InvariantCulture)} ms per frame");
         var send = Config.Bind("Net", "Send", "", "Text a multiplayer host sends every client as the fixture's own network message, each time it changes");
         Writer<FixtureNetMessage>.Write = (w, m) => w.WriteString(m.Text);
@@ -136,6 +140,16 @@ public sealed class FixturePlugin : BaseUnityPlugin
 
     void LateUpdate()
     {
+        if (button.Value && buttonCanvas == null)
+        {
+            BuildButton();
+        }
+
+        if (buttonCanvas != null)
+        {
+            buttonCanvas.SetActive(button.Value);
+        }
+
         var current = SceneSingleton<CombatHUD>.i;
         if (current == null)
         {
@@ -171,6 +185,25 @@ public sealed class FixturePlugin : BaseUnityPlugin
             state = now;
             Logger.LogInfo("Fixture state: " + now);
         }
+    }
+
+    /// <summary>
+    /// With Button on: a Unity UI Button named AgenticFixtureButton at the screen's centre, on an overlay Canvas of its own with
+    /// a GraphicRaycaster, above the game's UI, which logs "Fixture button clicked" on each click.
+    /// </summary>
+    void BuildButton()
+    {
+        buttonCanvas = new GameObject("AgenticFixtureButtonCanvas", typeof(RectTransform));
+        DontDestroyOnLoad(buttonCanvas);
+        var own = buttonCanvas.AddComponent<Canvas>();
+        own.renderMode = RenderMode.ScreenSpaceOverlay;
+        own.sortingOrder = 1000;
+        buttonCanvas.AddComponent<GraphicRaycaster>();
+        var go = new GameObject("AgenticFixtureButton", typeof(RectTransform), typeof(Image), typeof(Button));
+        go.transform.SetParent(buttonCanvas.transform, false);
+        ((RectTransform)go.transform).sizeDelta = new Vector2(160f, 60f);
+        go.GetComponent<Button>().onClick.AddListener(() => Logger.LogInfo("Fixture button clicked"));
+        Logger.LogInfo("Fixture built its button");
     }
 
     /// <summary>The copies go under a GameObject with its own Canvas beside the target arrow, so hiding by canvas hides only them.</summary>
