@@ -98,7 +98,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 
 ## Self-test
 
-After changing the runner, the plugin or the verdict rules, run `no-agentic selftest`. It runs the six scenarios in `templates/selftest/` on the real game (six launches) and prints each one's expected and actual exit code; exit 0 when all match.
+After a change to the runner, the plugin or the verdict rules that can change a verdict, run `no-agentic selftest`. It runs the six scenarios in `templates/selftest/` on the real game (six launches) and prints each one's expected and actual exit code; exit 0 when all match.
 
 ## The game window
 
