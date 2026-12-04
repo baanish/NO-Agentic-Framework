@@ -1,7 +1,11 @@
 <#
 .SYNOPSIS
-Screenshots, clicks and key presses on a running Nuclear Option window, for checks the runner's own input can't make:
-the full map (M), mod hotkeys, map clicks. Use it on a `launch --input` session or a joined client.
+Clicks, key presses and recordings on a running Nuclear Option window, for checks the runner's own input can't make:
+the full map (M), mod hotkeys, map clicks. Use it on a `launch --input` session or a joined client, and only on a PC
+nobody is using: it brings the game to the front and sends real mouse and keyboard input.
+
+Take stills with `no-agentic call screenshot name=<name>`, the game's own frame. A capture of the screen, as `record`
+makes, clips the game's highlights to white on a display with Windows HDR on.
 
 .EXAMPLE
 pwsh tools/Drive-GameWindow.ps1 -Action key -Key 0x4D            # M: open the full map
@@ -10,25 +14,23 @@ pwsh tools/Drive-GameWindow.ps1 -Action click -X 560 -Y 200      # a click, in p
 pwsh tools/Drive-GameWindow.ps1 -Action click -X 560 -Y 200 -Right   # a right-click, such as a leaderboard player's menu
 pwsh tools/Drive-GameWindow.ps1 -Action wheel -X 640 -Y 380 -Notches -4   # scroll: down zooms the map out, about its center
 pwsh tools/Drive-GameWindow.ps1 -Action drag -X 500 -Y 600 -ToX 800 -ToY 450   # a left drag, which pans the full map
-pwsh tools/Drive-GameWindow.ps1 -Out .cache/shots/map.png        # a screenshot of the game window only
 pwsh tools/Drive-GameWindow.ps1 -Action record -Seconds 12 -Out .cache/clips/take.mp4   # a video of the game window (needs ffmpeg)
 
 Recording blocks for -Seconds, so start it in the background and drive the run (spawn, fly) while it captures.
 
 Remote: copy this file to the other PC and run it in that PC's logged-in desktop through a scheduled task with /IT
-(SSH sessions can't see a desktop), then scp the PNG back. Give the game time to take each input: a click sent right
+(SSH sessions can't see a desktop), then scp the clip back. Give the game time to take each input: a click sent right
 after a tool key can land before the tool is active.
 #>
 param(
-    [ValidateSet('shot', 'click', 'drag', 'key', 'wheel', 'record')] [string]$Action = 'shot',
+    [Parameter(Mandatory)] [ValidateSet('click', 'drag', 'key', 'wheel', 'record')] [string]$Action,
     [int]$X = 0, [int]$Y = 0, [int]$ToX = 0, [int]$ToY = 0, [switch]$Right,
     [int]$Key = 0, [switch]$Shift,
     [int]$Notches = -3,
     [int]$Seconds = 10, [int]$Fps = 30,
-    [string]$Out = '.cache/shots/window.png'
+    [string]$Out = '.cache/clips/take.mp4'
 )
 
-Add-Type -AssemblyName System.Drawing
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class NoWindowInput {
@@ -131,16 +133,4 @@ elseif ($Action -eq 'record') {
         -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p $path
     if ($LASTEXITCODE -ne 0) { throw "ffmpeg failed with exit code $LASTEXITCODE." }
     "$path $($client.R)x$($client.B) ${Seconds}s"
-    return
 }
-
-# Only the game window is captured: a capture of the desktop would take whatever else is open on it.
-if ($Action -eq 'shot') { Focus }
-$width = $rect.R - $rect.L; $height = $rect.B - $rect.T
-$bitmap = New-Object System.Drawing.Bitmap $width, $height
-Assert-GameForeground
-[System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($rect.L, $rect.T, 0, 0, $bitmap.Size)
-$path = [IO.Path]::GetFullPath($Out)
-New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
-$bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-"$path ${width}x$height"

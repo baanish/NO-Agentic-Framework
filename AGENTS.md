@@ -51,7 +51,7 @@ Agent playtesting for Nuclear Option mods. An in-game BepInEx plugin (`src/NoAge
 - `setup:` means fix the scenario; `harness:` means the framework, the PC or a game update; `owner:` means a person took the run over, so run it again.
 - When a scenario needs something `lint --list` does not offer, stop that scenario, file the missing command as a framework change, and run the rest of the queue. Never fake the measurement another way.
 - A sandboxed agent shell may be unable to launch the game (session lock, PlayerPrefs registry key, game or Missions folder). Drive the runner through its MCP tools, which start outside the sandbox. When a host permission check refuses a launch, hand over the exact command it refused.
-- Check a visual change yourself before handing it to a person: `launch --input` and `pwsh tools/Drive-GameWindow.ps1 -Out <file>.png`.
+- Check a visual change yourself before handing it to a person: `launch` and `no-agentic call screenshot name=<name>`. Reach the full map or a click with `pwsh tools/Drive-GameWindow.ps1` under `launch --input`, and only on a PC nobody is using, since it takes the foreground and sends real input.
 
 ## Hand a build to a person to play
 
@@ -107,7 +107,7 @@ Each has its full statement in `docs/REFERENCE.md` "What the framework guarantee
 - **Never write the player's install in `clean` or `mirror`.** The framework never moves, renames or deletes a file it did not create, except a `--join @<file>` run's address file and its `.menu` marker, which the person names for that handoff. The only writes outside the run folder are `Missions/_agentic <name>/` (removed after the run), the PlayerPrefs key, `--save-mission`'s folder on request, and that `.menu` marker.
 - **`live` writes only its own plugin and config values, and restores both, verified** byte for byte; anything left is INCONCLUSIVE `harness:`.
 - **Restore PlayerPrefs whole,** by `reg import` of the export taken before launch, never value by value.
-- **The framework captures only the game:** its own frame from inside the game, or, through `tools/Drive-GameWindow.ps1`, the screen region of the game window, started only while the game is in front, so a window raised over it during a recording is recorded too (any agent may run it). Other windows are captured only by Codex in a computer-use session, for the apps the person allowed.
+- **The framework captures only the game:** its own frame from inside the game, or, through `tools/Drive-GameWindow.ps1 -Action record`, the screen region of the game window, started only while the game is in front, so a window raised over it during a recording is recorded too (any agent may run it). Other windows are captured only by Codex in a computer-use session, for the apps the person allowed.
 - **One game at a time.** The runner refuses while any Nuclear Option runs, including one it didn't start. There is no override. A group's or a `batch`'s own games run side by side under one session.
 - **Sound stays off,** muted inside the game and never at the PC's speakers, volume or mixer, unless `run` or `launch` is given `--sound`, and while the owner holds a takeover (the takeover key, F6 by default).
 - **Run folders are private:** they hold the player's Steam name and SteamID and are never shared as they are.
