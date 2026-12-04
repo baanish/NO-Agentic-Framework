@@ -1,0 +1,24 @@
+// The mouse wheel zooms the full map with NO Map Overhaul loaded, driven only by the input step's scroll.
+// The game zooms the map from the wheel's Rewired action, Zoom View, 5% a notch; map_zoom reads its zoom level.
+// The game is never brought to the front: the input step's virtual mouse works unfocused.
+// Get the plugin first (README.md here), then from the repo root: no-agentic run examples/acceptance/map_overhaul/map_zoom.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "plugins": ["../../../.cache/mods/NoMapOverhaul-v0.7.0-beta-1/BepInEx/plugins/NoMapOverhaul/"],
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "record": { "path": "focused" }, "label": "whether the game had the foreground" },
+    { "act": { "map": "open" } },
+    { "require": { "path": "map_open", "eq": true }, "within": 2, "label": "the full map is open" },
+    { "require": { "path": "map_zoom", "eq": 2 }, "label": "the map opens at the game's default zoom, 2" },
+
+    { "input": { "pointer": "960,540" } },
+    { "input": { "scroll": 3 } },
+    { "check": { "path": "map_zoom", "near": 2.3153, "tol": 0.001 }, "within": 2, "for": 0.5, "label": "three notches up zoom in 5% each" },
+    { "input": { "scroll": -1 } },
+    { "check": { "path": "map_zoom", "near": 2.1995, "tol": 0.001 }, "within": 2, "for": 0.5, "label": "a notch down zooms back out 5%" },
+    { "screenshot": { "name": "map_zoomed" } },
+  ],
+}

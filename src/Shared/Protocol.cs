@@ -1171,6 +1171,9 @@ public static class SampleFields
     /// <summary>The full map is open (DynamicMap.mapMaximized), as the Map key or the map button leaves it.</summary>
     public const string MapOpen = "map_open";
 
+    /// <summary>The full map's zoom level (DynamicMap.GetZoomLevel), 1 to 40, which the mouse wheel's Zoom View changes.</summary>
+    public const string MapZoom = "map_zoom";
+
     /// <summary>Wall milliseconds the plugin spent reading the game and serializing this sample, before writing it.</summary>
     public const string SampleMs = "sample_ms";
 
@@ -1287,7 +1290,7 @@ public static class SampleFields
         P(Contacts, AnyKey, Id), P(Contacts, AnyKey, Pos, X), P(Contacts, AnyKey, Pos, Y), P(Contacts, AnyKey, Pos, Z), P(Contacts, AnyKey, RangeM),
         P(Contacts, AnyKey, BearingDeg), P(ThreatsMissiles, AnyKey, Id), P(ThreatsMissiles, AnyKey, RangeM), P(ThreatsMissiles, AnyKey, BearingDeg),
         P(ThreatsMissiles, AnyKey, Cam, X), P(ThreatsMissiles, AnyKey, Cam, Y), P(ThreatsMissiles, AnyKey, Cam, Z),
-        P(Ui, AnyKey, Count), P(Ui, AnyKey, EnabledCount), P(Screen, WPx), P(Screen, HPx), P(Fly, AltErrM), P(Fly, HdgErrDeg), SampleMs,
+        P(Ui, AnyKey, Count), P(Ui, AnyKey, EnabledCount), P(Screen, WPx), P(Screen, HPx), P(Fly, AltErrM), P(Fly, HdgErrDeg), MapZoom, SampleMs,
         P(Own, LoadG), P(Own, PitchRateDps), P(Own, RollRateDps), P(Own, YawRateDps), P(Own, AoaDeg), P(Own, SideslipDeg), P(Own, EasMps),
         P(Own, Ctl, In, Pitch), P(Own, Ctl, In, Roll), P(Own, Ctl, In, Yaw), P(Own, Ctl, Out, Pitch), P(Own, Ctl, Out, Roll), P(Own, Ctl, Out, Yaw),
         P(Own, Fbw, TargetPitchRateDps), P(Own, Fbw, LimitFactor),

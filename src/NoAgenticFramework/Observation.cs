@@ -320,6 +320,11 @@ internal sealed class Observation
         ModState.Write(w);
         Field(w, F.Focused, HoldsForeground());
         Field(w, F.MapOpen, DynamicMap.mapMaximized);
+        var map = SceneSingleton<DynamicMap>.i;
+        if (map != null)
+        {
+            Field(w, F.MapZoom, Math.Round(map.GetZoomLevel(), 4));
+        }
         Field(w, F.SampleMs, Math.Round(clock.Elapsed.TotalMilliseconds, 3));
     }
 

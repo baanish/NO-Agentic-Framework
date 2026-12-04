@@ -158,6 +158,11 @@ internal static class VirtualInput
         if (args.TryGetValue(CommandArgs.Scroll, out var notches))
         {
             scroll = float.Parse(notches, NumberStyles.Float, CultureInfo.InvariantCulture);
+            if (InputController.Missing.Length == 0 && InputController.Scroll(scroll) is { } why)
+            {
+                return Plugin.Refuse(why);
+            }
+
             scrollFrame = next;
             return Plugin.Ok((ReplyFields.Frame, next));
         }
