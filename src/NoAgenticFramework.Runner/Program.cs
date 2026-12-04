@@ -347,7 +347,7 @@ internal static class Program
 
                 try
                 {
-                    return BatchRun.Run(paths, members, args, Game.FindGameDir(options.GameDir));
+                    return BatchRun.Run(paths, members, args, Game.FindGameDir(options.GameDir), () => cancelled);
                 }
                 catch (HarnessException e)
                 {
@@ -666,6 +666,19 @@ internal static class Program
         // A batch member: the batch holds the session, ran the preflight and restores PlayerPrefs once every member has exited.
         string? batchDir = Environment.GetEnvironmentVariable(BatchRun.DirVariable);
         string member = Environment.GetEnvironmentVariable(BatchRun.MemberVariable) ?? "";
+        if (batchDir is not null)
+        {
+            new Thread(() =>
+            {
+                while (!File.Exists(Path.Combine(batchDir, BatchRun.CancelFile)))
+                {
+                    Thread.Sleep(250);
+                }
+
+                cancelled = true;
+            }) { IsBackground = true }.Start();
+        }
+
         if (batchDir is not null && !scenario.BuiltIn)
         {
             scenario = scenario with { MissionName = $"{scenario.MissionName} {member}" };
@@ -1150,7 +1163,7 @@ internal static class Program
 
                 record["duration_s"] = Math.Round((DateTime.UtcNow - started).TotalSeconds, 1);
                 record["restore"] = session is null
-                    ? new Dictionary<string, object> { ["restored"] = Game.RestoreRun(runDir, missionOwned ? missionFolder : null, prefs: false), ["batch"] = "PlayerPrefs are restored once every member has exited" }
+                    ? BatchRun.RestoreMember(runDir, missionOwned ? missionFolder : null, Report)
                     : RunEnding.Restore(session.Release, prefsSaved ? prefsBefore : null, missionOwned ? missionFolder : null, missionsBefore, runDir, live ? gameDir : null, Report);
                 RunEnding.Collect(runDir, Report, batchMember: session is null);
             }

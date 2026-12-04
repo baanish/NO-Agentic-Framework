@@ -114,7 +114,9 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 - The batch folder (`.agentic/runs/<time>-batch/`) holds each member's run folder (`m<n>-<scenario>`), its console output (`m<n>.log`), and `batch.json` with each member's exit code and the restore's result.
 - Exit code: the worst member's (0 PASS or MEASURED, 1 FAIL, 2 INCONCLUSIVE), or 2 when the restore did not check out.
 - Before anything launches it refuses (exit 2, INCONCLUSIVE `setup:`) a group scenario, a `live` one (it writes the install every member shares), one with a `perf` or `slices` step (the other games would skew its frame times), and under `--headless` one with a `screenshot` or `video` step.
-- Each game takes about 4 GB of memory. Pick N so the PC keeps at least 4 GB free with every game running; a member that runs short of memory or CPU shows it as a sample gap or a sim speed shortfall in its story. Physics records match a lone run's within its run to run spread as long as the games keep their speed.
+- Exit code: a member that ended any other way (crashed or killed) counts as 2.
+- Ctrl+C on the batch ends every member's run as Ctrl+C ends a lone run (INCONCLUSIVE `harness: cancelled`), then the batch restores as usual.
+- Each game takes about 4.2 GB of memory. Raise N one game at a time and stop before free memory with every game running falls under 4 GB. A 32 GB laptop with about 14 GB free before any game started ran 2 (3 left 2.5 GB free); other PCs are not measured yet. A member that runs short of memory or CPU shows it as a sample gap or a sim speed shortfall in its story. Physics records match a lone run's within its run to run spread as long as the games keep their speed.
 
 ## Self-test
 

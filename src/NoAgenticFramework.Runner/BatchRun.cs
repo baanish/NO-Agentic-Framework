@@ -19,6 +19,9 @@ internal static class BatchRun
     /// <summary>The flags a member takes from the batch's command line; game-dir and speed carry a value.</summary>
     static readonly string[] Passed = { "game-dir", "speed", "realtime", "uncapped", "potato", "headless" };
 
+    /// <summary>Written in the batch folder on Ctrl+C: each member's game runs without the batch's console, so it watches for this.</summary>
+    internal const string CancelFile = "cancel";
+
     const string GamesFile = "games.txt", Summary = "batch.json";
 
     /// <summary>
@@ -59,11 +62,37 @@ internal static class BatchRun
             ? $"--headless draws no scene, so its {capture.Kind} step {capture.Label} would capture an empty frame"
         : null;
 
-    /// <summary>The batch's exit code: the worst member's (FAIL 1, INCONCLUSIVE 2), or 2 when the restore did not check out.</summary>
-    internal static int ExitCode(IEnumerable<int> members, bool restored) => restored ? members.DefaultIfEmpty(0).Max() : 2;
+    /// <summary>
+    /// The batch's exit code: the worst member's (FAIL 1, INCONCLUSIVE 2), or 2 when the restore did not check out. A member
+    /// that ended with any other code crashed or was killed, so it counts as INCONCLUSIVE.
+    /// </summary>
+    internal static int ExitCode(IEnumerable<int> members, bool restored) =>
+        restored ? members.Select(c => c is 0 or 1 ? c : 2).DefaultIfEmpty(0).Max() : 2;
 
-    internal static int Run(IReadOnlyList<string> paths, IReadOnlyList<Scenario> scenarios, string[] args, string gameDir)
+    /// <summary>A member's own restore: its mission folder only, since the batch restores PlayerPrefs once every member has exited.</summary>
+    internal static Dictionary<string, object> RestoreMember(string runDir, string? missionFolder, Action<StepResult> report)
     {
+        var record = new Dictionary<string, object> { ["batch"] = "PlayerPrefs are restored once every member has exited" };
+        try
+        {
+            record["restored"] = Game.RestoreRun(runDir, missionFolder, prefs: false);
+        }
+        catch (Exception e) when (e is HarnessException or IOException or UnauthorizedAccessException)
+        {
+            report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null, "harness: the member's mission folder was not removed: " + e.Message));
+        }
+
+        return record;
+    }
+
+    internal static int Run(IReadOnlyList<string> paths, IReadOnlyList<Scenario> scenarios, string[] args, string gameDir, Func<bool> cancelled)
+    {
+        string cwd = Directory.GetCurrentDirectory();
+        if ((cwd + Path.DirectorySeparatorChar).StartsWith(Path.GetFullPath(gameDir).TrimEnd('\\') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new HarnessException($"the current directory {cwd} is inside the game install; run from the mod repo, since BepInEx would load the run folders' plugin copies");
+        }
+
         using var session = Session.Take(Session.Run, marker => Interactive.Recover(marker, Console.WriteLine));
         Game.Preflight(gameDir, live: false, steam: false);
         string batchDir = Program.RunFolder("batch");
@@ -92,6 +121,7 @@ internal static class BatchRun
             Console.WriteLine($"{name}: {scenarios[i].Name} started (pid {process.Id})");
             return (Name: name, Scenario: scenarios[i].Name, Process: process, Output: output.ContinueWith(t =>
             {
+                process.WaitForExit();
                 string text = string.Concat(t.Result);
                 File.WriteAllText(log, text);
                 lock (paths)
@@ -104,7 +134,16 @@ internal static class BatchRun
             }));
         }).ToList();
 
-        var codes = Task.WhenAll(members.Select(m => m.Output)).Result;
+        var all = Task.WhenAll(members.Select(m => m.Output));
+        while (!all.Wait(250))
+        {
+            if (cancelled() && !File.Exists(Path.Combine(batchDir, CancelFile)))
+            {
+                File.WriteAllText(Path.Combine(batchDir, CancelFile), "");
+            }
+        }
+
+        var codes = all.Result;
         string games = Path.Combine(batchDir, GamesFile);
         var ours = File.Exists(games) ? File.ReadAllLines(games).Select(int.Parse).ToList() : [];
         for (var until = DateTime.UtcNow.AddSeconds(30); DateTime.UtcNow < until && Game.RunningGamePids().Any(ours.Contains);)
