@@ -150,6 +150,11 @@ internal static class Program
             Console.Error.WriteLine(argumentError);
             return 2;
         }
+        if (!OperatingSystem.IsWindows() && (args[0] is not ("lint" or "digest" or "mcp") || CliArguments.IndexOf(args, "save-mission") >= 0))
+        {
+            Console.Error.WriteLine($"no-agentic {args[0]}{(args[0] == "lint" ? " --save-mission" : "")} needs Windows; lint and digest run anywhere");
+            return 2;
+        }
         if (args[0] == "status")
         {
             try { Console.WriteLine(RunnerDiagnostics.Status(args.ElementAtOrDefault(1)).ToJsonString(Runs.Json)); return 0; }
