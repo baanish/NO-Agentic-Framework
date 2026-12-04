@@ -140,6 +140,7 @@ internal sealed class Panel : MonoBehaviour
     void TakeOver(string button, System.Action act)
     {
         trace.Event(EventNames.OwnerTakeover, (EventFields.Button, button), (EventFields.MissionTimeS, Observation.MissionTimeS() ?? 0), (RecordFields.By, EventNames.ByHuman));
+        VirtualInput.Release();
         act();
     }
 
