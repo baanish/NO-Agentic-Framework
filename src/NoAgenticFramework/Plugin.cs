@@ -130,6 +130,7 @@ public sealed class Plugin : BaseUnityPlugin
         ContentWait.Patch(harmony, runDir);
         Fly.Patch(harmony);
         Handoff.Patch(harmony);
+        VirtualInput.Patch(harmony);
         Observation.Patch(harmony);
         FlightTelemetry.Patch(harmony);
         GameAi.Patch(harmony);
@@ -184,6 +185,7 @@ public sealed class Plugin : BaseUnityPlugin
             Command(CommandNames.Perf, PerfCommand),
             Command(CommandNames.Hangar, HangarMenu.Command),
             Command(CommandNames.ConfigMenu, Act.ConfigMenu),
+            Command(CommandNames.Input, VirtualInput.Command),
             Command(CommandNames.Quit, _ =>
             {
                 Fly.Release("the run ended");
@@ -496,7 +498,7 @@ public sealed class Plugin : BaseUnityPlugin
             {
                 (CommandNames.Fly, Fly.Missing), ("fly mode=ai", Handoff.Missing), ("fly mode=takeoff", Handoff.Missing), ("fly mode=land", Handoff.Missing), ("fly mode=taxi", Handoff.Missing),
                 (CommandNames.Ai, GameAi.Missing), ("fly mode=ai target=", GameAi.Missing), ("act hold=", InputController.Missing),
-                ("camera mode=cockpit", ScreenshotCamera.CockpitMissing), (CommandNames.Hangar, HangarMenu.Missing),
+                ("camera mode=cockpit", ScreenshotCamera.CockpitMissing), (CommandNames.Hangar, HangarMenu.Missing), (CommandNames.Input, VirtualInput.Missing),
             }.Where(d => d.Item2.Length > 0)
             .Select(d => new Dictionary<string, string> { [ReplyFields.Command] = d.Item1, [ReplyFields.Member] = d.Item2 }).ToList();
         reply[ReplyFields.Bound] = observation!.Bound.ToList();
@@ -818,7 +820,7 @@ public sealed class Plugin : BaseUnityPlugin
         // The owner's own panel buttons still go; the runner's would fight the owner's hands.
         if (handedOff && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Time or CommandNames.Freeze or CommandNames.Unfreeze or CommandNames.Hangar)
             return Refuse($"the person has the staged scene, so {name} is disabled; use the game's controls, or stop and launch --stage again");
-        if (takenOver && !Panel.Sending && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar or CommandNames.ConfigMenu)
+        if (takenOver && !Panel.Sending && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar or CommandNames.ConfigMenu or CommandNames.Input)
         {
             return Refuse($"the owner took over with {EventNames.TakeoverKey}, so {name} would fight their input; it answers again once they press {EventNames.TakeoverKey} to hand back");
         }

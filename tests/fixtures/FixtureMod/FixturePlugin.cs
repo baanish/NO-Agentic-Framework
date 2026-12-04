@@ -27,7 +27,8 @@ namespace NoAgenticFixture;
 /// reads the Throttle action through Rewired the way Throttle Detents does, in the mode its HeldReader setting picks. A
 /// deliberate per-frame cost (build step 11) busy-waits BusyMs milliseconds every frame, each change logged with its size. Its
 /// AgenticState() (build step 12) hands the framework the reader's hold time and the arrow's state line. Its Button setting
-/// shows a button that logs each click, for act click. In
+/// shows a button that logs each click, for act click. Its InputReader setting names a key whose down, hold and up it logs as
+/// UnityEngine.Input reads them, with every mouse button, pointer move and scroll, for the input command. In
 /// a multiplayer game (M1) a host sends each new Send setting to every client as a network message of its own, through the
 /// game's Mirage messaging, and a client with the mod logs the text it receives; a client without it has no handler for the
 /// message. It ships only in the framework repo and loads only when a scenario lists it.
@@ -60,6 +61,9 @@ public sealed class FixturePlugin : BaseUnityPlugin
     ConfigEntry<HeldMode> heldReader = null!;
     ConfigEntry<float> busyMs = null!;
     ConfigEntry<bool> button = null!;
+    ConfigEntry<KeyCode> inputReader = null!;
+    int keyHeldFrames;
+    Vector3 pointerAt;
     GameObject? buttonCanvas;
     CombatHUD? hud;
     Canvas? canvas;
@@ -75,6 +79,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
         heldReader = Config.Bind("Fixture", "HeldReader", HeldMode.Held, "How the held-input reader reads the Throttle action: Held (known good) or Taps (known bad)");
         busyMs = Config.Bind("Fixture", "BusyMs", 0f, "Milliseconds the mod busy-waits every frame: a known per-frame cost for frame-time checks");
         button = Config.Bind("Fixture", "Button", false, "Show a button at the screen's centre that logs each click, for act click");
+        inputReader = Config.Bind("Fixture", "InputReader", KeyCode.None, "A key whose down, hold and up the fixture logs, with every mouse button, pointer move and scroll, as UnityEngine.Input reads them; None reads nothing");
         busyMs.SettingChanged += (_, _) => Logger.LogInfo($"Fixture busy wait {busyMs.Value.ToString(CultureInfo.InvariantCulture)} ms per frame");
         var send = Config.Bind("Net", "Send", "", "Text a multiplayer host sends every client as the fixture's own network message, each time it changes");
         Writer<FixtureNetMessage>.Write = (w, m) => w.WriteString(m.Text);
@@ -85,6 +90,55 @@ public sealed class FixturePlugin : BaseUnityPlugin
             server.SendToAll(new FixtureNetMessage { Text = send.Value }, authenticatedOnly: true, excludeLocalPlayer: true);
             Logger.LogInfo($"Fixture net message sent to {server.AuthenticatedPlayers.Count - 1} clients: {send.Value}");
         };
+    }
+
+    /// <summary>
+    /// The input reader: what a mod's hotkey and pointer code read through UnityEngine.Input, logged as "Fixture input ..." with
+    /// the frame, so a log shows each getter answering, from a mod's own call site.
+    /// </summary>
+    void ReadInput(KeyCode key)
+    {
+        int frame = Time.frameCount;
+        if (Input.GetKeyDown(key))
+        {
+            Logger.LogInfo($"Fixture input {key} down at frame {frame}, anyKeyDown {Input.anyKeyDown}");
+        }
+
+        if (Input.GetKey(key) && keyHeldFrames++ == 0)
+        {
+            Logger.LogInfo($"Fixture input {key} held at frame {frame}, anyKey {Input.anyKey}");
+        }
+
+        if (Input.GetKeyUp(key))
+        {
+            Logger.LogInfo($"Fixture input {key} up at frame {frame} after {keyHeldFrames} frames held");
+            keyHeldFrames = 0;
+        }
+
+        for (int b = 0; b < 3; b++)
+        {
+            if (Input.GetMouseButtonDown(b))
+            {
+                Logger.LogInfo($"Fixture input mouse {b} down at frame {frame}, held {Input.GetMouseButton(b)}");
+            }
+
+            if (Input.GetMouseButtonUp(b))
+            {
+                Logger.LogInfo($"Fixture input mouse {b} up at frame {frame}");
+            }
+        }
+
+        var at = Input.mousePosition;
+        if (at != pointerAt)
+        {
+            Logger.LogInfo(FormattableString.Invariant($"Fixture input pointer {at.x:0},{at.y:0} at frame {frame}, Mouse X {Input.GetAxis("Mouse X"):0.###}, Mouse Y {Input.GetAxis("Mouse Y"):0.###}"));
+            pointerAt = at;
+        }
+
+        if (Input.mouseScrollDelta.y != 0f)
+        {
+            Logger.LogInfo(FormattableString.Invariant($"Fixture input scroll {Input.mouseScrollDelta.y:0.###} at frame {frame}, Mouse ScrollWheel {Input.GetAxis("Mouse ScrollWheel"):0.###}"));
+        }
     }
 
     /// <summary>
@@ -110,6 +164,11 @@ public sealed class FixturePlugin : BaseUnityPlugin
         {
             clientHandler = client.MessageHandler;
             ((IMessageReceiver)clientHandler).RegisterHandler<FixtureNetMessage>((_, m) => Logger.LogInfo("Fixture net message received: " + m.Text), false);
+        }
+
+        if (inputReader.Value != KeyCode.None)
+        {
+            ReadInput(inputReader.Value);
         }
 
         if (!ReInput.isReady)
