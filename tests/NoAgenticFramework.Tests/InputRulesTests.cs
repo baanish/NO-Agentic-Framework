@@ -19,7 +19,7 @@ internal static class InputRulesTests
         Expect(Error(("key", "Shift+1"), ("press", "tap"), ("frames", "3")) is null && Error(("button", "right"), ("press", "down")) is null
             && Error(("pointer", "AgenticFixtureButton")) is null && Error(("pointer", "off")) is null && Error(("pointer", "640.5,360")) is null
             && Error(("drag", "100,100"), ("from", "AgenticFixtureButton"), ("button", "middle"), ("seconds", "0.5")) is null
-            && Error(("scroll", "-2")) is null && Error(("text", "hello")) is null, "each action in a whole form");
+            && Error(("scroll", "-2")) is null && Error(("text", "hello")) is null && Error(("text", "hello, world")) is null, "each action in a whole form");
         ExpectText(Error(("scroll", "1"), ("text", "a"))!, "input takes exactly one of key, button, pointer, drag, scroll, text");
         ExpectText(Error(("press", "down"))!, "input takes exactly one of key, button, pointer, drag, scroll, text");
         ExpectText(Error(("key", "Space"))!, "key takes press=down|up|tap");
@@ -48,6 +48,7 @@ internal static class InputRulesTests
     {
         ExpectText(string.Join(" ", InputRules.KeyNames("Shift+1")), "LeftShift Alpha1");
         ExpectText(string.Join(" ", InputRules.KeyNames("ctrl+Alt+F5")), "LeftControl LeftAlt F5");
+        ExpectText(string.Join(" ", InputRules.KeyNames("Shift+up")), "LeftShift UpArrow");
         ExpectText(string.Join(" ", new[] { "left shift", "right ctrl", "left cmd", "1", "[7]", "up", "page down", "f5" }.Select(InputRules.KeyCodeName)),
             "leftshift rightcontrol leftcommand Alpha1 Keypad7 uparrow pagedown f5");
     }

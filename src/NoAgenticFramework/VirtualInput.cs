@@ -30,6 +30,7 @@ internal static class VirtualInput
 
     static Vector3? pointer, pointerBefore;
     static Vector2 pointerMove;
+    static (int Frame, Vector2 Move) moveBefore;
     static int pointerFrame = int.MaxValue;
     static float scroll;
     static int scrollFrame = -1;
@@ -59,6 +60,12 @@ internal static class VirtualInput
 
     /// <summary>Where the virtual pointer is this frame, or null while the framework drives none.</summary>
     public static Vector3? Pointer => Driven ? pointer : pointerBefore;
+
+    /// <summary>
+    /// How far the virtual pointer moved this frame, kept when a drag schedules its next step mid-frame, so a mod reading the mouse
+    /// axes after the plugin's Update sees the same movement as one reading before it.
+    /// </summary>
+    static Vector2 Moved => pointerFrame == Frame ? pointerMove : moveBefore.Frame == Frame ? moveBefore.Move : Vector2.zero;
 
     public static Vector2? Scroll => scrollFrame == Frame ? new Vector2(0f, scroll) : null;
 
@@ -159,6 +166,11 @@ internal static class VirtualInput
         {
             if (at == CommandArgs.ModeOff)
             {
+                if (dragging is { } d)
+                {
+                    Keys[d.Button] = (Keys[d.Button].Down, Math.Max(next, Keys[d.Button].Down + 1));
+                }
+
                 ReleasePointer();
                 return Plugin.Ok();
             }
@@ -185,6 +197,11 @@ internal static class VirtualInput
             if (Place(CommandArgs.Drag, target, out var end) is { } noEnd)
             {
                 return Plugin.Refuse(noEnd);
+            }
+
+            if (dragging is not null)
+            {
+                return Plugin.Refuse("a drag is still running");
             }
 
             if (UpFrame(button) > Frame)
@@ -253,6 +270,7 @@ internal static class VirtualInput
     /// <summary>Puts the virtual pointer at <paramref name="to"/> from <paramref name="frame"/> on, where it was until then.</summary>
     static void Move(Vector3 to, int frame)
     {
+        moveBefore = (pointerFrame, pointerMove);
         pointerBefore = Pointer;
         pointerMove = pointerBefore is { } from ? (Vector2)(to - from) : Vector2.zero;
         pointer = to;
@@ -334,8 +352,8 @@ internal static class VirtualInput
 
     static bool GetAxisPrefix(string __0, ref float __result) => __0 switch
     {
-        "Mouse X" => Answer(Driven, pointerFrame == Frame ? pointerMove.x * AxisPerUnit : 0f, ref __result),
-        "Mouse Y" => Answer(Driven, pointerFrame == Frame ? pointerMove.y * AxisPerUnit : 0f, ref __result),
+        "Mouse X" => Answer(Pointer is not null, Moved.x * AxisPerUnit, ref __result),
+        "Mouse Y" => Answer(Pointer is not null, Moved.y * AxisPerUnit, ref __result),
         "Mouse ScrollWheel" => Answer(scrollFrame == Frame, scroll * AxisPerUnit, ref __result),
         _ => true,
     };

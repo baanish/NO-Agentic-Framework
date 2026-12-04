@@ -26,10 +26,11 @@ public static class InputRules
 
     public static readonly string[] Presses = { CommandArgs.Down, CommandArgs.Up, CommandArgs.Tap };
 
-    /// <summary>Short names a combo may use for a Unity KeyCode: the left modifier, and a bare digit for the number row.</summary>
+    /// <summary>Short names a combo may use for a Unity KeyCode: the left modifier, an arrow by its direction, and a bare digit for the number row.</summary>
     static readonly Dictionary<string, string> Aliases = new(System.StringComparer.OrdinalIgnoreCase)
     {
         ["Shift"] = "LeftShift", ["Ctrl"] = "LeftControl", ["Control"] = "LeftControl", ["Alt"] = "LeftAlt",
+        ["Up"] = "UpArrow", ["Down"] = "DownArrow", ["Left"] = "LeftArrow", ["Right"] = "RightArrow",
     };
 
     /// <summary>A combo's Unity KeyCode names in press order, such as Shift+1 as LeftShift, Alpha1.</summary>
@@ -113,7 +114,7 @@ public static class InputRules
             return drag ? "drag=<x>,<y>|<UI name> takes from=<x>,<y>|<UI name>" : "pointer=<x>,<y>|<UI name>|off";
         }
 
-        if (new[] { value, args.TryGetValue(CommandArgs.From, out var start) ? start : "" }.FirstOrDefault(at => at.Contains(',') && Pixels(at) is null) is { } bad)
+        if ((action == CommandArgs.Pointer || drag) && new[] { value, args.TryGetValue(CommandArgs.From, out var start) ? start : "" }.FirstOrDefault(at => at.Contains(',') && Pixels(at) is null) is { } bad)
         {
             return $"{bad}: <x>,<y> in screen pixels, or a UI graphic's name";
         }
