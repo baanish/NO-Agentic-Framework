@@ -88,6 +88,11 @@ internal static class InputController
     /// </summary>
     public static string? Scroll(float notches)
     {
+        if (scrollFramesLeft > 0 || ReInput.isReady && ReInput.players.GetPlayer(0).GetAxis(ZoomView) != 0)
+        {
+            return "Zoom View is still rolling the last scroll; wait for it, as a check with a within does";
+        }
+
         int frames = Math.Max(1, (int)Math.Ceiling(Math.Abs(notches)));
         if (Press(ZoomView, true, notches / frames, true) is { } why)
         {
