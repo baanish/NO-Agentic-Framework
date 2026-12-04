@@ -12,6 +12,7 @@ using NuclearOption.Networking;
 using Rewired;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace NoAgenticFixture;
@@ -27,8 +28,9 @@ namespace NoAgenticFixture;
 /// reads the Throttle action through Rewired the way Throttle Detents does, in the mode its HeldReader setting picks. A
 /// deliberate per-frame cost (build step 11) busy-waits BusyMs milliseconds every frame, each change logged with its size. Its
 /// AgenticState() (build step 12) hands the framework the reader's hold time and the arrow's state line. Its Button setting
-/// shows a button that logs each click, for act click. Its InputReader setting names a key whose down, hold and up it logs as
-/// UnityEngine.Input reads them, with every mouse button, pointer move and scroll, for the input command. In
+/// shows a button that logs each click, for act click, and each pointer enter, exit, down, up, drag and scroll on it, for the
+/// input command. Its InputReader setting names a key whose down, hold and up it logs as UnityEngine.Input reads them, with
+/// every mouse button, pointer move and scroll, for the input command. In
 /// a multiplayer game (M1) a host sends each new Send setting to every client as a network message of its own, through the
 /// game's Mirage messaging, and a client with the mod logs the text it receives; a client without it has no handler for the
 /// message. It ships only in the framework repo and loads only when a scenario lists it.
@@ -248,7 +250,8 @@ public sealed class FixturePlugin : BaseUnityPlugin
 
     /// <summary>
     /// With Button on: a Unity UI Button named AgenticFixtureButton at the screen's centre, on an overlay Canvas of its own with
-    /// a GraphicRaycaster, above the game's UI, which logs "Fixture button clicked" on each click.
+    /// a GraphicRaycaster, above the game's UI, which logs "Fixture button clicked" on each click and "Fixture pointer ..." on
+    /// each pointer event the EventSystem sends it.
     /// </summary>
     void BuildButton()
     {
@@ -262,6 +265,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
         go.transform.SetParent(buttonCanvas.transform, false);
         ((RectTransform)go.transform).sizeDelta = new Vector2(160f, 60f);
         go.GetComponent<Button>().onClick.AddListener(() => Logger.LogInfo("Fixture button clicked"));
+        go.AddComponent<PointerLog>().Log = Logger;
         Logger.LogInfo("Fixture built its button");
     }
 
@@ -338,5 +342,30 @@ public sealed class FixturePlugin : BaseUnityPlugin
     {
         color.a = alpha;
         return color;
+    }
+
+    sealed class PointerLog : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler,
+        IBeginDragHandler, IDragHandler, IEndDragHandler, IScrollHandler
+    {
+        public BepInEx.Logging.ManualLogSource Log = null!;
+
+        void Write(string what, PointerEventData e) =>
+            Log.LogInfo($"Fixture pointer {what} at {e.position.x:0},{e.position.y:0} frame {Time.frameCount} focused {Application.isFocused}");
+
+        public void OnPointerEnter(PointerEventData e) => Write("enter", e);
+
+        public void OnPointerExit(PointerEventData e) => Write("exit", e);
+
+        public void OnPointerDown(PointerEventData e) => Write("down " + e.button, e);
+
+        public void OnPointerUp(PointerEventData e) => Write("up " + e.button, e);
+
+        public void OnBeginDrag(PointerEventData e) => Write("drag begin", e);
+
+        public void OnDrag(PointerEventData e) => Write("drag", e);
+
+        public void OnEndDrag(PointerEventData e) => Write("drag end", e);
+
+        public void OnScroll(PointerEventData e) => Write($"scroll {e.scrollDelta.y:0.##}", e);
     }
 }
