@@ -67,3 +67,22 @@ A sandboxed agent shell can be refused the game (`UnauthorizedAccessException` o
 Hand over the newest build that passes its automated checks, and list its open defects in the message. Never keep the user on an older build behind a gate of your own.
 
 Install into the real game folder only for a release install ([release.md](release.md#install-and-test-loop)). Two PCs: [multiplayer.md](multiplayer.md#testing-multiplayer).
+
+## When the framework can't run here
+
+NO-Agentic-Framework needs Windows. On Linux, a Steam Deck or the game under Proton, no build gets proven in game on that machine, so principles 7 and 8 can't be met there. Do this instead.
+
+1. Run the offline checks the change touches: the build and its unit tests, the editor and asset checks, `export_query.py` against the asset export, `nobp_manifest.py diff` against a working mod of the same kind, and a decompile `file:line` for each game fact. Both scripts are plain Python and run on Linux.
+2. Read the user's `Player.log` and `BepInEx/LogOutput.log` from their last session ([game.md](game.md#logs-and-diagnosis) has the Proton path).
+3. Say what didn't run. Write "not flown" or "not run in game" beside each change in every report and release note until a person's check of it is recorded. Never word an offline check as an in-game result.
+4. Hand the user a test card, and record their answer as a person's check in the mod's `docs/TESTING.md` only when the hashes they send back match the build ([release.md](release.md#install-and-test-loop)).
+
+```text
+Build: <mod> <version>, SHA-256 of each DLL and bundle it ships. Not run in game.
+1. <What to fly or click: the mission, the aircraft, each action in order.>
+2. <What to look for: each change as the player sees it.>
+Send back: the SHA-256 of each installed DLL and bundle, Player.log and
+BepInEx/LogOutput.log copied before the next launch, a screenshot of <the view>,
+and one line per step on what you saw. Remove server passwords and Steam names
+from the logs first: Player.log echoes launch arguments.
+```
