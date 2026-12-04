@@ -39,11 +39,21 @@ internal static class VirtualInput
 
     static bool Held(KeyCode key) => Keys.TryGetValue(key, out var k) && k.Down <= Frame && Frame < k.Up;
 
-    static bool Down(KeyCode key) => Keys.TryGetValue(key, out var k) && k.Down == Frame;
+    /// <summary>A virtual key went down this frame, which the takeover key's check leaves to the owner's own press.</summary>
+    public static bool Down(KeyCode key) => Keys.TryGetValue(key, out var k) && k.Down == Frame;
 
     static bool Up(KeyCode key) => Keys.TryGetValue(key, out var k) && k.Up == Frame;
 
     static bool Driven => pointer is not null && Frame >= pointerFrame;
+
+    /// <summary>Lets go of every virtual key, the pointer and the scroll, for a person taking the game.</summary>
+    public static void Release()
+    {
+        Keys.Clear();
+        pointer = pointerBefore = null;
+        pointerFrame = int.MaxValue;
+        scrollFrame = -1;
+    }
 
     public static void Patch(Harmony harmony)
     {
