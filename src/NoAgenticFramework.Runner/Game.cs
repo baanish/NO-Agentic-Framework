@@ -53,7 +53,7 @@ public static partial class Game
 
     static bool IsGame(string dir) => File.Exists(Path.Combine(dir, "NuclearOption.exe"));
 
-    static string? SteamDir() => (Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string)?.Replace('/', '\\');
+    static string? SteamDir() => !OperatingSystem.IsWindows() ? null : (Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string)?.Replace('/', '\\');
 
     [GeneratedRegex("\"path\"\\s+\"((?:\\\\.|[^\"\\\\])+)\"")]
     private static partial Regex VdfPath();

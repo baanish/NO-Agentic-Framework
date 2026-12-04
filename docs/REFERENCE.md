@@ -6,7 +6,7 @@ Every command, option, step and sample path `no-agentic` offers, and what the fr
 
 - `pwsh -File tools/Install-Local.ps1` (game closed) builds against the installed game, runs the unit tests and installs the tool into `.cache/tools`, nothing global. Pass `-GameDir '<game folder>'` if the Steam lookup fails.
 - Reinstall with the same script after pulling changes. A connected MCP server may keep running on the copy it started with; new processes get the new build.
-- Requirements: Windows, Steam running, and BepInEx 5.4.22 or later in the game. The tool finds the game in any Steam library, else at `--game-dir <dir>` or `NUCLEAR_OPTION_DIR`.
+- Requirements: Windows, Steam running, and BepInEx 5.4.22 or later in the game. The tool finds the game in any Steam library, else at `--game-dir <dir>` or `NUCLEAR_OPTION_DIR`. On another OS only `lint`, `digest` and `mcp` run; every other command exits 2 with `no-agentic <command> needs Windows` before it writes anything.
 - Scenarios point at the mod's build folder by path, wherever the mod's repo lives.
 - Run folders land in `.agentic/runs/` under the current directory. The runner refuses a run folder inside the game install or inside a plugins entry.
 - Global install, the alternative: after `pwsh ./build/Build.ps1`, `dotnet tool install -g NoAgenticFramework.Runner --version 0.1.5 --add-source artifacts` puts `no-agentic` on the PATH for use from a mod's own repo root, with run folders under it. Uninstall first to replace the same version.
