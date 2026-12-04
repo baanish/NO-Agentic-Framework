@@ -127,8 +127,10 @@ internal static class SpeedPlanTests
         ExpectText(Parsed("run", "a.scenario.jsonc", "--speed", "2", "--realtime"), "--realtime is --speed 1; give one of them");
         foreach (string verb in new[] { "smoke", "launch", "lint" })
         {
-            ExpectText(Parsed(verb, "a", "--realtime"), "--speed and --realtime apply to run only");
+            ExpectText(Parsed(verb, "a", "--realtime"), "--speed and --realtime apply to run and batch only");
         }
+
+        ExpectText(Parsed("batch", "a", "b", "--realtime"), "1 --realtime");
     }
 
     static void SpeedLine()

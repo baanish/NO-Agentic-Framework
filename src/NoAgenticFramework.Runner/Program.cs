@@ -41,6 +41,7 @@ internal static class Program
         usage: no-agentic run <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
                                  [--save-mission <title>] [--speed <n>|--realtime] [--uncapped] [--steam] [--game-arg <arg> ...]
                                  [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate] [--potato|--headless]
+               no-agentic batch <check>.scenario.jsonc <check>.scenario.jsonc ... [--game-dir <dir>] [--speed <n>|--realtime] [--uncapped] [--potato|--headless]
                no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--potato]
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
                no-agentic lint --list
@@ -325,6 +326,34 @@ internal static class Program
                 }
 
                 return SaveMission(scenario, saveTitle, launching: true) ? Execute(scenario, options).ExitCode : 2;
+            case ["batch", .. var rest]:
+                var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
+                var members = new List<Scenario>();
+                foreach (string path in paths)
+                {
+                    if (Load(() => LoadRunScenario(path), launching: true) is not { } member)
+                    {
+                        return 2;
+                    }
+
+                    if (BatchRun.Refusal(member, options.Headless) is { } why)
+                    {
+                        Console.WriteLine($"INCONCLUSIVE setup: {path} can't run in a batch: {why}; nothing was launched");
+                        return 2;
+                    }
+
+                    members.Add(member);
+                }
+
+                try
+                {
+                    return BatchRun.Run(paths, members, args, Game.FindGameDir(options.GameDir), () => cancelled);
+                }
+                catch (HarnessException e)
+                {
+                    Console.WriteLine("INCONCLUSIVE harness: " + e.Message);
+                    return 2;
+                }
             case ["smoke", var entry, ..]:
                 return Load(() => ScenarioFile.Smoke(entry, Templates, install, CliArguments.Has(args, "live")), launching: true) is { } smoke ? Execute(smoke, options with { Speed = NormalSpeed }).ExitCode : 2;
             case ["launch", var path, ..]:
@@ -634,10 +663,35 @@ internal static class Program
 
         int sampleHz = SpeedPlan.SampleHz(scenario, speed.Speed);
 
-        using var session = Session.Take(kind, marker => Interactive.Recover(marker, Console.WriteLine));
-        Game.Preflight(gameDir, live, options.Steam);
+        // A batch member: the batch holds the session, ran the preflight and restores PlayerPrefs once every member has exited.
+        string? batchDir = Environment.GetEnvironmentVariable(BatchRun.DirVariable);
+        string member = Environment.GetEnvironmentVariable(BatchRun.MemberVariable) ?? "";
+        if (batchDir is not null)
+        {
+            new Thread(() =>
+            {
+                while (!File.Exists(Path.Combine(batchDir, BatchRun.CancelFile)))
+                {
+                    Thread.Sleep(250);
+                }
+
+                cancelled = true;
+            }) { IsBackground = true }.Start();
+        }
+
+        if (batchDir is not null && !scenario.BuiltIn)
+        {
+            scenario = scenario with { MissionName = $"{scenario.MissionName} {member}" };
+        }
+
+        using var session = batchDir is null ? Session.Take(kind, marker => Interactive.Recover(marker, Console.WriteLine)) : null;
+        if (batchDir is null)
+        {
+            Game.Preflight(gameDir, live, options.Steam);
+        }
+
         // Built-in missions load from the game's data. Joined clients load the host's mission.
-        string runDir = RunFolder(scenario.Name), missionFolder = scenario.BuiltIn || options.Join is not null ? "" : Game.MissionFolder(scenario.MissionName);
+        string runDir = batchDir is null ? RunFolder(scenario.Name) : Path.Combine(batchDir, $"{member}-{scenario.Name}"), missionFolder = scenario.BuiltIn || options.Join is not null ? "" : Game.MissionFolder(scenario.MissionName);
         string missionArg = scenario.BuiltIn ? scenario.MissionName : Path.GetFileName(missionFolder);
 
         // Refused before the marker names it: a dead session's recovery deletes the marker's mission folder, and Session.Take
@@ -647,7 +701,7 @@ internal static class Program
             throw new HarnessException($"{missionFolder} already exists and no session owns it; remove it by hand");
         }
 
-        session.Write(new SessionMarker(kind, runDir, missionFolder, LiveGameDir: live ? gameDir : null));
+        session?.Write(new SessionMarker(kind, runDir, missionFolder, LiveGameDir: live ? gameDir : null));
         Directory.CreateDirectory(runDir);
         var peers = GroupRun.Peers(scenario, runDir);
         var host = peers[0];
@@ -783,7 +837,7 @@ internal static class Program
                 options.Launch ? null : $"-closeafter {(int)scenario.TimeoutS + 60}", "-screen-fullscreen 0",
                 // The game keeps the menu's 60 fps cap into a mission unless told otherwise, so a launch measured from
                 // outside, such as by PresentMon, asks for --uncapped.
-                options.Uncapped || scenario.Steps.Any(s => s.Kind is CommandNames.Perf or StepKinds.Slices) ? $"-limitframerate {Interpreter.UncappedFrameRate}" : group ? "-limitframerate 60" : null,
+                options.Uncapped || scenario.Steps.Any(s => s.Kind is CommandNames.Perf or StepKinds.Slices) ? $"-limitframerate {Interpreter.UncappedFrameRate}" : group || batchDir is not null ? "-limitframerate 60" : null,
                 peer.Spec.Headless ? "-batchmode -nographics"
                     : (group ? WindowLayout.Cell(hostArea ?? WindowLayout.WorkArea(IntPtr.Zero), windowed.IndexOf(peer), windowed.Count).Size : options.Window) is { } size
                     ? $"-popupwindow -screen-width {size.Width} -screen-height {size.Height}" : "-screen-width 1280 -screen-height 720",
@@ -832,16 +886,18 @@ internal static class Program
                 }
 
                 string args = Args(peer);
-                peer.Game = Game.Launch(gameDir, args, peers.Where(p => p.Game is not null).Select(p => p.Game!.Id).ToList(), options.Steam);
+                var ours = peers.Where(p => p.Game is not null).Select(p => p.Game!.Id).ToList();
+                peer.Game = batchDir is null ? Game.Launch(gameDir, args, ours, options.Steam)
+                    : BatchRun.LaunchMember(batchDir, siblings => Game.Launch(gameDir, args, [.. ours, .. siblings], options.Steam));
                 if (peer == host)
                 {
                     game = peer.Game;
-                    session.SetGame(game.Id, peer.Channel!.Port);
+                    session?.SetGame(game.Id, peer.Channel!.Port);
                     record["pid"] = game.Id;
                 }
                 else
                 {
-                    session.Write(session.Marker! with { ClientPids = peers.Skip(1).Where(p => p.Game is not null).Select(p => p.Game!.Id).ToArray() });
+                    session?.Write(session.Marker! with { ClientPids = peers.Skip(1).Where(p => p.Game is not null).Select(p => p.Game!.Id).ToArray() });
                 }
 
                 if (group)
@@ -1106,9 +1162,10 @@ internal static class Program
                 record["exit"] = RunEnding.Stop(game, host.Channel);
 
                 record["duration_s"] = Math.Round((DateTime.UtcNow - started).TotalSeconds, 1);
-                record["restore"] = RunEnding.Restore(session.Release, prefsSaved ? prefsBefore : null, missionOwned ? missionFolder : null, missionsBefore, runDir,
-                    live ? gameDir : null, Report);
-                RunEnding.Collect(runDir, Report);
+                record["restore"] = session is null
+                    ? BatchRun.RestoreMember(runDir, missionOwned ? missionFolder : null, Report)
+                    : RunEnding.Restore(session.Release, prefsSaved ? prefsBefore : null, missionOwned ? missionFolder : null, missionsBefore, runDir, live ? gameDir : null, Report);
+                RunEnding.Collect(runDir, Report, batchMember: session is null);
             }
 
             Game.ClearJoinFiles(options.Join, target: false);
@@ -1170,7 +1227,7 @@ internal static class Program
     /// The path of <c>.agentic/runs/&lt;stamp&gt;-&lt;scenario&gt;/</c> under the current directory, created once the session is
     /// taken. <c>.agentic</c> ignores itself in git, so a mod repo needs no edit.
     /// </summary>
-    static string RunFolder(string scenario)
+    internal static string RunFolder(string scenario)
     {
         string agentic = Path.Combine(Directory.GetCurrentDirectory(), ".agentic");
         Directory.CreateDirectory(agentic);

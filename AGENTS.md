@@ -28,6 +28,8 @@ Agent playtesting for Nuclear Option mods. An in-game BepInEx plugin (`src/NoAge
 
 `no-agentic sweep <name>.sweep.jsonc` runs a scenario (the war template unless it names another) once per mod with baselines between, and ranks the mods by the FPS each costs over its dependencies, with the noise band (`docs/REFERENCE.md`, "Mod cost sweep").
 
+`no-agentic batch <check>.scenario.jsonc <check>.scenario.jsonc ...` runs several offline single-player scenarios at once, each in its own game with its own verdict, and restores PlayerPrefs once when the last game exits; each game takes about 4.2 GB of memory, so raise N one game at a time and keep at least 4 GB free (`docs/REFERENCE.md`, "A batch of single-player runs").
+
 `--steam` on `run` or `launch` starts the game through Steam (`steam.exe -applaunch`), so Steam's overlay and its FPS counter come up for a person watching and the player's Steam launch options apply; the run is otherwise the same offline one. `--game-arg <arg>`, repeatable, adds a game argument after the runner's own (`--game-arg -force-d3d12` for DirectX 12). Compare frame times only between runs started the same way with the same arguments: `run.json`'s `launched_by` and `game_args`, the story's `Launch:` line and `status` say which.
 
 `--potato` on `run`, `launch`, `smoke`, `selftest` or `sweep` cuts the game's graphics for that game only (shadows, lights, post processing, grass, render scale 0.1, lowest LOD), for a PC whose GPU can't keep up. Flight, AI and every value a check reads except frame times are unchanged, so those verdicts hold; frame times and pictures compare only with other `--potato` runs. Never use it when a person will judge the picture; `launch --stage` refuses it (`docs/REFERENCE.md`, "--potato").
@@ -106,6 +108,6 @@ Each has its full statement in `docs/REFERENCE.md` "What the framework guarantee
 - **`live` writes only its own plugin and config values, and restores both, verified** byte for byte; anything left is INCONCLUSIVE `harness:`.
 - **Restore PlayerPrefs whole,** by `reg import` of the export taken before launch, never value by value.
 - **The framework captures only the game:** its own frame from inside the game, or, through `tools/Drive-GameWindow.ps1`, the screen region of the game window, started only while the game is in front, so a window raised over it during a recording is recorded too (any agent may run it). Other windows are captured only by Codex in a computer-use session, for the apps the person allowed.
-- **One game at a time.** The runner refuses while any Nuclear Option runs, including one it didn't start. There is no override.
+- **One game at a time.** The runner refuses while any Nuclear Option runs, including one it didn't start. There is no override. A group's or a `batch`'s own games run side by side under one session.
 - **Sound stays off,** muted inside the game and never at the PC's speakers, volume or mixer, unless `run` or `launch` is given `--sound`, and while the owner holds a takeover (the takeover key, F6 by default).
 - **Run folders are private:** they hold the player's Steam name and SteamID and are never shared as they are.
