@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using HarmonyLib;
 using NoAgenticFramework.Shared;
 using Rewired;
 using UnityEngine;
@@ -8,8 +9,9 @@ namespace NoAgenticFramework;
 /// <summary>
 /// Decision 7, for every run and launch session but <c>launch --input</c>: switches off every Keyboard, Mouse and Joystick
 /// map on the player's Rewired player (ChatBox's pattern, ChatBox.cs:54-61, widened to joysticks) and holds
-/// GameplayUI.AllowPauseKeybind false, which keeps Escape from pausing (GameplayUI.cs:267). Both are re-asserted every frame,
-/// since the game turns them back on (ChatBox.cs:72-84, GameplayUI.cs:78 on every scene load). A key or mouse button that still goes down, which a mod's own hotkey could read
+/// GameplayUI.AllowPauseKeybind false for GameplayUI.Update alone, which keeps Escape from pausing (GameplayUI.cs:267, 286) and
+/// leaves the flag as the game and mods set it everywhere else, since a mod reads it false as chat owning the keyboard. The maps
+/// are re-asserted every frame, since the game turns them back on (ChatBox.cs:72-84). A key or mouse button that still goes down, which a mod's own hotkey could read
 /// through UnityEngine.Input, is written as human_input, unless it is the framework's own (VirtualInput). <see cref="Release"/> gives back only the maps it switched off.
 /// Without <paramref name="locks"/>, in a computer-use session, it only writes human_input, which there is Codex's input (decision 15).
 /// </summary>
@@ -21,6 +23,27 @@ internal sealed class InputLock(Trace trace, bool locks)
 
     /// <summary>The owner's takeover holds the controls: the maps are given back and the lock waits for <see cref="Resume"/>.</summary>
     bool suspended;
+
+    /// <summary>The lock holds Escape off the pause menu: set while it locks and is not suspended.</summary>
+    static bool holdingPause;
+
+    public static void Patch(Harmony harmony)
+    {
+        var update = AccessTools.DeclaredMethod(typeof(GameplayUI), "Update");
+        Plugin.PatchSite(harmony, "keeping Escape from pausing", () => harmony.Patch(update, prefix: new HarmonyMethod(typeof(InputLock), nameof(PauseUpdatePrefix)),
+            postfix: new HarmonyMethod(typeof(InputLock), nameof(PauseUpdatePostfix))), update);
+    }
+
+    static void PauseUpdatePrefix(out bool __state)
+    {
+        __state = GameplayUI.AllowPauseKeybind;
+        if (holdingPause)
+        {
+            GameplayUI.AllowPauseKeybind = false;
+        }
+    }
+
+    static void PauseUpdatePostfix(bool __state) => GameplayUI.AllowPauseKeybind = __state;
 
     /// <summary>Once per frame, from the plugin's first Update; Rewired and GameplayUI come up during boot.</summary>
     public void Tick()
@@ -37,7 +60,7 @@ internal sealed class InputLock(Trace trace, bool locks)
             return;
         }
 
-        GameplayUI.AllowPauseKeybind = false;
+        holdingPause = true;
         if (ReInput.isReady)
         {
             int before = switchedOff.Count;
@@ -73,7 +96,7 @@ internal sealed class InputLock(Trace trace, bool locks)
             map.enabled = true;
         }
 
-        GameplayUI.AllowPauseKeybind = true;
+        holdingPause = false;
         trace.Event(EventNames.InputReleased, (EventFields.Maps, switchedOff.Count));
         switchedOff.Clear();
     }

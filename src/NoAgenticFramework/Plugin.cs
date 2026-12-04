@@ -133,6 +133,7 @@ public sealed class Plugin : BaseUnityPlugin
         Fly.Patch(harmony);
         Handoff.Patch(harmony);
         VirtualInput.Patch(harmony);
+        InputLock.Patch(harmony);
         Observation.Patch(harmony);
         FlightTelemetry.Patch(harmony);
         GameAi.Patch(harmony);
