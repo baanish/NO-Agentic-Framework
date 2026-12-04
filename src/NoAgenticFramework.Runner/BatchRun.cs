@@ -1,0 +1,169 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using NoAgenticFramework.Shared;
+
+namespace NoAgenticFramework.Runner;
+
+/// <summary>
+/// <c>no-agentic batch</c>: several offline single-player runs at once on one PC, each a child <c>no-agentic run</c> with its
+/// own scenario, game, run folder and verdict. The batch holds the session, runs the preflight and snapshots PlayerPrefs and
+/// the Missions folder once; each member removes its own mission folder when its run ends, and the batch restores PlayerPrefs
+/// and checks Missions once every member has exited, since every game writes the same PlayerPrefs key.
+/// </summary>
+internal static class BatchRun
+{
+    /// <summary>Set on a member's process: the batch folder its run folder goes in, and the member's name (m1, m2, ...).</summary>
+    internal const string DirVariable = "NO_AGENTIC_BATCH_DIR", MemberVariable = "NO_AGENTIC_BATCH_MEMBER";
+
+    /// <summary>The flags a member takes from the batch's command line; game-dir and speed carry a value.</summary>
+    static readonly string[] Passed = { "game-dir", "speed", "realtime", "uncapped", "potato", "headless" };
+
+    /// <summary>Written in the batch folder on Ctrl+C: each member's game runs without the batch's console, so it watches for this.</summary>
+    internal const string CancelFile = "cancel";
+
+    const string GamesFile = "games.txt", Summary = "batch.json";
+
+    /// <summary>
+    /// Launches a member's game, one member at a time: the launch refuses a Nuclear Option it did not start, so it is told
+    /// every sibling's game, which each launch adds to the batch's games file while it still holds the lock.
+    /// </summary>
+    internal static Process LaunchMember(string batchDir, Func<IReadOnlyCollection<int>, Process> launch)
+    {
+        using var mutex = new Mutex(false, @"Local\no-agentic-batch-launch");
+        try
+        {
+            mutex.WaitOne();
+        }
+        catch (AbandonedMutexException)
+        {
+        }
+
+        try
+        {
+            string games = Path.Combine(batchDir, GamesFile);
+            var game = launch(File.Exists(games) ? File.ReadAllLines(games).Select(int.Parse).ToList() : []);
+            File.AppendAllLines(games, [game.Id.ToString()]);
+            return game;
+        }
+        finally
+        {
+            mutex.ReleaseMutex();
+        }
+    }
+
+    /// <summary>Why <paramref name="scenario"/> can't be a batch member, or null when it can.</summary>
+    internal static string? Refusal(Scenario scenario, bool headless) =>
+        scenario.Peers.Count > 0 ? "it is a group; a batch member is one offline game"
+        : scenario.Tier == Profile.Live ? "it runs in live, which writes the install every member shares"
+        : scenario.Steps.FirstOrDefault(s => s.Kind is CommandNames.Perf or StepKinds.Slices) is { } timed
+            ? $"its {timed.Kind} step {timed.Label} measures frame times, which the other members' games would skew"
+        : headless && scenario.Steps.FirstOrDefault(s => s.Kind is CommandNames.Screenshot or CommandNames.Video) is { } capture
+            ? $"--headless draws no scene, so its {capture.Kind} step {capture.Label} would capture an empty frame"
+        : null;
+
+    /// <summary>
+    /// The batch's exit code: the worst member's (FAIL 1, INCONCLUSIVE 2), or 2 when the restore did not check out. A member
+    /// that ended with any other code crashed or was killed, so it counts as INCONCLUSIVE.
+    /// </summary>
+    internal static int ExitCode(IEnumerable<int> members, bool restored) =>
+        restored ? members.Select(c => c is 0 or 1 ? c : 2).DefaultIfEmpty(0).Max() : 2;
+
+    /// <summary>A member's own restore: its mission folder only, since the batch restores PlayerPrefs once every member has exited.</summary>
+    internal static Dictionary<string, object> RestoreMember(string runDir, string? missionFolder, Action<StepResult> report)
+    {
+        var record = new Dictionary<string, object> { ["batch"] = "PlayerPrefs are restored once every member has exited" };
+        try
+        {
+            record["restored"] = Game.RestoreRun(runDir, missionFolder, prefs: false);
+        }
+        catch (Exception e) when (e is HarnessException or IOException or UnauthorizedAccessException)
+        {
+            report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null, "harness: the member's mission folder was not removed: " + e.Message));
+        }
+
+        return record;
+    }
+
+    internal static int Run(IReadOnlyList<string> paths, IReadOnlyList<Scenario> scenarios, string[] args, string gameDir, Func<bool> cancelled)
+    {
+        string cwd = Directory.GetCurrentDirectory();
+        if ((cwd + Path.DirectorySeparatorChar).StartsWith(Path.GetFullPath(gameDir).TrimEnd('\\') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new HarnessException($"the current directory {cwd} is inside the game install; run from the mod repo, since BepInEx would load the run folders' plugin copies");
+        }
+
+        using var session = Session.Take(Session.Run, marker => Interactive.Recover(marker, Console.WriteLine));
+        Game.Preflight(gameDir, live: false, steam: false);
+        string batchDir = Program.RunFolder("batch");
+        Directory.CreateDirectory(batchDir);
+        var prefsBefore = Game.ReadPrefs();
+        var missionsBefore = Game.MissionNames();
+        File.WriteAllText(Path.Combine(batchDir, Runs.PrefsJson), JsonSerializer.Serialize(prefsBefore, Runs.Json));
+        Game.ExportPrefs(Path.Combine(batchDir, Runs.PrefsReg));
+        session.Write(new SessionMarker(Session.Run, batchDir, ""));
+        Console.WriteLine($"batch of {paths.Count} in {batchDir}");
+
+        var flags = Passed.Where(f => CliArguments.Has(args, f))
+            .SelectMany(f => f is "game-dir" or "speed" ? new[] { "--" + f, CliArguments.Value(args, f)! } : ["--" + f]).ToList();
+        var members = paths.Select((path, i) =>
+        {
+            string name = $"m{i + 1}", log = Path.Combine(batchDir, $"{name}.log");
+            var psi = new ProcessStartInfo(Environment.ProcessPath!)
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = new UTF8Encoding(false), StandardErrorEncoding = new UTF8Encoding(false),
+                Environment = { [DirVariable] = batchDir, [MemberVariable] = name },
+            };
+            new[] { "run", path, "--digest" }.Concat(flags).ToList().ForEach(psi.ArgumentList.Add);
+            var process = Process.Start(psi)!;
+            var output = Task.WhenAll(process.StandardOutput.ReadToEndAsync(), process.StandardError.ReadToEndAsync());
+            Console.WriteLine($"{name}: {scenarios[i].Name} started (pid {process.Id})");
+            return (Name: name, Scenario: scenarios[i].Name, Process: process, Output: output.ContinueWith(t =>
+            {
+                process.WaitForExit();
+                string text = string.Concat(t.Result);
+                File.WriteAllText(log, text);
+                lock (paths)
+                {
+                    Console.WriteLine($"--- {name}: {scenarios[i].Name} exited {process.ExitCode} ---");
+                    Console.Write(text);
+                }
+
+                return process.ExitCode;
+            }));
+        }).ToList();
+
+        var all = Task.WhenAll(members.Select(m => m.Output));
+        while (!all.Wait(250))
+        {
+            if (cancelled() && !File.Exists(Path.Combine(batchDir, CancelFile)))
+            {
+                File.WriteAllText(Path.Combine(batchDir, CancelFile), "");
+            }
+        }
+
+        var codes = all.Result;
+        string games = Path.Combine(batchDir, GamesFile);
+        var ours = File.Exists(games) ? File.ReadAllLines(games).Select(int.Parse).ToList() : [];
+        for (var until = DateTime.UtcNow.AddSeconds(30); DateTime.UtcNow < until && Game.RunningGamePids().Any(ours.Contains);)
+        {
+            Thread.Sleep(250);
+        }
+
+        var results = new List<StepResult>();
+        var restore = RunEnding.Restore(session.Release, prefsBefore, null, missionsBefore, batchDir, null, results.Add);
+        bool restored = results.Count == 0;
+        results.ForEach(r => Console.WriteLine(RunEnding.StepLine(r)));
+        int exit = ExitCode(codes, restored);
+        File.WriteAllText(Path.Combine(batchDir, Summary), JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["members"] = members.Select((m, i) => new Dictionary<string, object> { ["member"] = m.Name, ["scenario"] = m.Scenario, ["path"] = paths[i], ["exit_code"] = codes[i] }).ToList(),
+            ["restore"] = restore, ["exit_code"] = exit,
+        }, Runs.Json));
+        Console.WriteLine($"batch: {string.Join(", ", members.Select((m, i) => $"{m.Name} {m.Scenario} {Word(codes[i])}"))}; restore {(restored ? "checked out" : "incomplete")}; exit {exit}");
+        return exit;
+    }
+
+    static string Word(int code) => code switch { 0 => "PASS/MEASURED", 1 => "FAIL", _ => "INCONCLUSIVE" };
+}

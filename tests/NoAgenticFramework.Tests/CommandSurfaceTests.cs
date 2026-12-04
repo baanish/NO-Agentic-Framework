@@ -31,6 +31,10 @@ internal static class CommandSurfaceTests
         foreach (string[] args in new string[][] { ["run", "x", "--realtime", "--uncapped"], ["launch", "x", "--input"], ["sweep", "x", "--potato"], ["run", "x", "--headless"], ["launch", "x", "--headless"], ["doctor", "--game-dir", "x"], ["status"], ["status", "folder"], ["call", "state", "tier=truth"] })
             Expect(CliArguments.Validate(args) is null, string.Join(' ', args));
         ExpectContains(CliArguments.Validate(["bogus"])!, "valid commands");
+        foreach (string[] args in new string[][] { ["batch"], ["batch", "x"], ["batch", "x", "--headless", "y"] })
+            ExpectContains(CliArguments.Validate(args) ?? "", "a batch needs two or more scenarios");
+        ExpectContains(CliArguments.Validate(["batch", "x", "y", "--steam"]) ?? "", "valid arguments");
+        Expect(CliArguments.Validate(["batch", "x", "y", "z", "--speed", "4", "--uncapped", "--headless"]) is null, "batch of three");
         string[] shadowed = ["run", "x", "--game-arg", "--steam-mp", "--game-arg", "--live", "--digest"];
         Expect(!CliArguments.Has(shadowed, "steam-mp") && !CliArguments.Has(shadowed, "live") && CliArguments.Has(shadowed, "digest")
             && CliArguments.IndexOf(shadowed, "digest") == 6, "a --game-arg value is never read as the runner's own flag");
