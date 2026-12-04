@@ -6,12 +6,12 @@ internal static class CliArguments
 {
     internal static readonly Dictionary<string, string[]> Flags = new()
     {
-        ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "game-arg", "join", "activate", "no-activate", "sound"],
-        ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer-use", "allow-apps", "steam-mp", "save-mission", "uncapped", "steam", "game-arg", "activate"],
-        ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped"],
-        ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped"],
+        ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "game-arg", "join", "activate", "no-activate", "sound", "potato"],
+        ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer-use", "allow-apps", "steam-mp", "save-mission", "uncapped", "steam", "game-arg", "activate", "potato"],
+        ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped", "potato"],
+        ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "potato"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
-        ["sweep"] = ["game-dir", "monitor", "presentmon"],
+        ["sweep"] = ["game-dir", "monitor", "presentmon", "potato"],
         ["doctor"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["call"] = [], ["stop"] = [], ["mcp"] = [],
     };
     static readonly string[] Values = ["game-dir", "resolution", "monitor", "save-mission", "speed", "allow-apps", "game-arg", "join", "presentmon"];

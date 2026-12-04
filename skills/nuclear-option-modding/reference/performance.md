@@ -19,6 +19,8 @@ section "Measure a per-frame cost in interleaved slices".
   keeps its 60 fps cap. A `frames` event's reported `fps_cap` of `-1` does mean Unlimited) and match
   both sides on aircraft count, player aircraft, mission phase, build and method. Reject a
   difference whose two sides were measured under different loads.
+- A run with `--potato` (cut graphics for a weak GPU) measures a different game: compare its frame
+  times only with other `--potato` runs, and never judge a picture from one.
 - Measure whole frames: mod off, mod on and idle, a typical load, and a stress load. Plugin timers
   alone miss canvas, text, mesh and draw-call cost.
 - Measure conditions interleaved, never in sequential blocks while flying: drift lands on whichever

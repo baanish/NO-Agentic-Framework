@@ -26,28 +26,29 @@ namespace NoAgenticFramework.Runner;
 /// <paramref name="Show"/> and at the monitor's size unless <c>--resolution</c> names another (a group tiles its work area);
 /// <paramref name="Speed"/>, from <c>--speed</c> or <c>--realtime</c>, overrides the scenario's speed (<see cref="SpeedPlan.Choose"/>);
 /// <paramref name="Steam"/> starts the game through Steam instead of directly (<see cref="Game.Launch"/>), with nothing else changed;
+/// <paramref name="Potato"/>, from <c>--potato</c>, has the plugin cut the game's graphics for a weak GPU (<see cref="Protocol.PotatoFlag"/>);
 /// <paramref name="GameArgs"/>, from <c>--game-arg</c>, go on the game's command line after the runner's own.
 /// </summary>
 internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAfterMark = null, bool Launch = false, bool Input = false, bool Digest = false,
     (int Width, int Height)? Window = null, IReadOnlyList<string>? ComputerUse = null, bool SteamMp = false, Display? Monitor = null,
     bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Mute = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
-    string? Join = null, bool NoActivate = false);
+    string? Join = null, bool NoActivate = false, bool Potato = false);
 
 internal static class Program
 {
     const string Usage = """
         usage: no-agentic run <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
                                  [--save-mission <title>] [--speed <n>|--realtime] [--uncapped] [--steam] [--game-arg <arg> ...]
-                                 [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate]
-               no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped]
+                                 [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate] [--potato]
+               no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--potato]
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
                no-agentic lint --list
-               no-agentic selftest [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped]
-               no-agentic sweep <name>.sweep.jsonc [--game-dir <dir>] [--monitor <w>x<h>|primary] [--presentmon <PresentMon exe>]
+               no-agentic selftest [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--potato]
+               no-agentic sweep <name>.sweep.jsonc [--game-dir <dir>] [--monitor <w>x<h>|primary] [--presentmon <PresentMon exe>] [--potato]
                no-agentic digest <run folder>
                no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--sound|--mute]
                                  [--computer-use [--allow-apps <exe or app id>,...]] [--steam-mp] [--save-mission <title>] [--uncapped]
-                                 [--steam] [--game-arg <arg> ...] [--activate]
+                                 [--steam] [--game-arg <arg> ...] [--activate] [--potato]
                no-agentic call <command> [key=value ...]
                no-agentic stop
                no-agentic doctor [--game-dir <dir>]
@@ -91,6 +92,10 @@ internal static class Program
         It refuses peers. It is not --steam-mp, which changes how the mission is hosted, not how the game is started.
         --game-arg <arg>, once per argument, adds it to the game's command line after the runner's own (such as
         --game-arg -force-d3d12); an argument the runner sets itself is refused.
+        --potato on run, launch, smoke, selftest or sweep cuts the game's graphics for a PC with a weak GPU, in that game only and
+        never in the player's settings: no shadows, extra lights, MSAA, anisotropic filtering, post processing or grass, render
+        scale 0.5, LOD bias 0.25, the shortest tree range and the least cloud detail. Flight, AI and every value a check reads except
+        frame times are unchanged; frame times and pictures compare only with other --potato runs. launch --stage refuses it.
         A different mission still fails the ready gate. For a person to pick their own aircraft, launch a scenario on the
         menu_start template with "observe": true, which starts on the game's faction screen with no aircraft, or write the
         mission with --save-mission <title> and let them open it from the game's menu.
@@ -243,10 +248,16 @@ internal static class Program
         var options = new RunOptions(at >= 0 && at + 1 < args.Length ? args[at + 1] : null, CliArguments.Has(args, "show") || monitor is not null, Input: CliArguments.Has(args, "input"),
             Digest: CliArguments.Has(args, "digest"), Window: window ?? monitor?.Bounds.Size, SteamMp: steamMp, Monitor: monitor,
             Uncapped: CliArguments.Has(args, "uncapped"), Speed: speedFlag, Stage: CliArguments.Has(args, "stage"), Mute: CliArguments.Has(args, "mute"),
-            Sound: CliArguments.Has(args, "sound"), Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.NoActivate(args));
+            Sound: CliArguments.Has(args, "sound"), Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.NoActivate(args),
+            Potato: CliArguments.Has(args, "potato"));
         if (options.Stage && (computerUse is not null || steamMp))
         {
             Console.Error.WriteLine("--stage needs offline single player and hands control to a person; drop --computer-use and --steam-mp");
+            return 2;
+        }
+        if (options.Stage && options.Potato)
+        {
+            Console.Error.WriteLine("--stage stages a scene for a picture, which --potato would spoil; drop --potato");
             return 2;
         }
         if (options.Sound && options.Mute)
@@ -543,7 +554,7 @@ internal static class Program
             File.WriteAllText(Path.Combine(folder, "sweep.json"), JsonSerializer.Serialize(runs, Runs.Json));
         }
 
-        string report = ModCost.Report(plan, runs);
+        string report = (options.Potato ? Story.PotatoNote + Environment.NewLine + Environment.NewLine : "") + ModCost.Report(plan, runs);
         File.WriteAllText(Path.Combine(folder, "report.md"), report);
         Console.WriteLine(report);
         Console.WriteLine(Path.Combine(folder, "report.md"));
@@ -633,7 +644,7 @@ internal static class Program
             ["scenario"] = scenario.Name, ["tier"] = scenario.Tier, ["game_dir"] = gameDir, ["game_build"] = Game.Build(gameDir),
             ["framework"] = Protocol.PluginVersion, ["mission"] = scenario.BuiltIn ? ScenarioFile.BuiltIn + scenario.MissionName : scenario.MissionFile, ["repo"] = repo, ["steam_mp"] = options.SteamMp,
             ["launch_kind"] = options.Launch ? "launch" : "run", ["launched_by"] = options.Steam ? LaunchedBy.Steam : LaunchedBy.Direct,
-            ["game_args"] = options.GameArgs ?? [],
+            ["game_args"] = options.GameArgs ?? [], ["potato"] = options.Potato,
             ["join"] = options.Join is { } joinTarget ? JoinRules.RecordKind(joinTarget) : null,
         };
         var results = new List<StepResult>();
@@ -752,7 +763,7 @@ internal static class Program
                 peer.Bare ? null : $"{Protocol.LaunchFlag} \"{peer.Dir}\"", peer.Bare || inputOn ? null : Protocol.LockInputFlag, !peer.Bare && scenario.ReadsTruth ? Protocol.TruthFlag : null,
                 !peer.Bare && sampleHz != Protocol.TraceHz ? $"{Protocol.SampleHzFlag} {sampleHz}" : null,
                 computerUse ? Protocol.ComputerUseFlag : null, !peer.Bare && options.Sound ? Protocol.SoundFlag : null,
-                !peer.Bare && options.NoActivate ? Protocol.NoActivateFlag : null,
+                !peer.Bare && options.NoActivate ? Protocol.NoActivateFlag : null, !peer.Bare && options.Potato ? Protocol.PotatoFlag : null,
                 peer.Spec.SpawnAt is { } spawnAt ? $"{Protocol.SpawnAtFlag} \"{spawnAt}\"" : null,
                 peer.Channel is null ? null : $"-ServerRemoteCommands {peer.Channel.Port}",
                 group ? GroupRun.NetArgs(peer, missionArg, udp, token, scenario.Lag is not null) : Game.SessionNetArgs(options.SteamMp, recorded ? Game.RecordedJoin(options.Join) : options.Join, missionArg),
@@ -1102,7 +1113,8 @@ internal static class Program
         {
             Verdict = Verdict.Word(verdict.Outcome), Reason = verdict.Reason, ExitCode = verdict.ExitCode,
             Headline = $"{Verdict.Word(verdict.Outcome)} {scenario.Name}  {record["duration_s"]} s  {scenario.Tier}  focused {Format.Number(focused)} s  game build {record["game_build"]}{(tested.Length > 0 ? "  " + tested : "")}",
-            Notes = new[] { Verdict.RestoreProblem(results, verdict), Verdict.PlayerLoss(results, trace.Records), options.SteamMp ? "Multiplayer allowed under --steam-mp." : null }.OfType<string>().ToList(),
+            Notes = new[] { Verdict.RestoreProblem(results, verdict), Verdict.PlayerLoss(results, trace.Records), options.SteamMp ? "Multiplayer allowed under --steam-mp." : null,
+                options.Potato ? Story.PotatoNote : null }.OfType<string>().ToList(),
             Steps = results, Records = interpreter?.Records ?? new(), Noise = noise, Speed = speedReport,
             Artifacts = artifactLines,
             NotRun = scenario.Steps.Skip(results.Count(r => StepKinds.IsScenarioStep(r.Kind))).Select(s => $"{s.Kind,-7} {s.Label}".TrimEnd()).ToList(),
