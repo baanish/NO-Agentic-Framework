@@ -48,6 +48,9 @@ public static class SavedMission
     /// </summary>
     static readonly string[] Commands = { CommandNames.Fly, CommandNames.Act, CommandNames.Ai, CommandNames.Config, CommandNames.Time, CommandNames.Restart, CommandNames.Hangar, CommandNames.Input, StepKinds.Slices };
 
+    /// <summary>The characters Windows refuses in a file name. The game is a Windows program, under Proton too, so these hold whatever OS the runner is on.</summary>
+    static readonly char[] WindowsInvalidNameChars = "\"<>|:*?\\/".Concat(Enumerable.Range(0, 32).Select(c => (char)c)).ToArray();
+
     /// <summary>
     /// Why <paramref name="title"/> can't name a saved mission's folder, or null. The rules are the game's own for a save name
     /// (FileUtils.CheckOsSafeName, which would rename it: no file-name or path character, no leading or trailing dot or space,
@@ -55,7 +58,7 @@ public static class SavedMission
     /// </summary>
     public static string? TitleError(string title)
     {
-        char[] invalid = Path.GetInvalidFileNameChars().Concat(new[] { '/', '\\' }).ToArray();
+        char[] invalid = WindowsInvalidNameChars;
         return title.Trim().Length == 0 ? "--save-mission needs a title"
             : title.IndexOfAny(invalid) is >= 0 and var at ? $"--save-mission \"{title}\": a title can't hold {(char.IsControl(title[at]) ? "a control character" : $"'{title[at]}'")}, since it names a folder"
             : title[0] is '.' or ' ' || title[^1] is '.' or ' ' ? $"--save-mission \"{title}\": a title can't start or end with a dot or a space, which the game trims from a mission's name"

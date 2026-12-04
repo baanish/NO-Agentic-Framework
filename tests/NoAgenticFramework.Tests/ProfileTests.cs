@@ -153,6 +153,7 @@ internal static class ProfileTests
     /// <summary>reg export stopped at Rewired's 271-character controller map names, so the window size after them was never restored.</summary>
     static void PrefsSnapshotKeepsLongNames()
     {
+        WindowsOnly("the PlayerPrefs snapshot is a registry export");
         const string key = @"Software\NoAgenticFrameworkTest";
         var dir = Directory.CreateTempSubdirectory("no-agentic-prefs-");
         string file = Path.Combine(dir.FullName, "prefs.reg");
@@ -189,7 +190,7 @@ internal static class ProfileTests
         using var fake = new Fake();
         var found = Lint(fake, "\"installed:NoMissileIndicators\", \"installed:com.nikkorap.blueprinter\"").Plugins;
         ExpectText(string.Join(" | ", found.Select(e => $"{e.Source} {Path.GetRelativePath(fake.Game, e.Location)} {e.Installed}")),
-            @"installed:NoMissileIndicators BepInEx\plugins\NoMissileIndicators True | installed:com.nikkorap.blueprinter BepInEx\disabledPlugins\Blueprinter 2.0.1 True");
+            @"installed:NoMissileIndicators BepInEx\plugins\NoMissileIndicators True | installed:com.nikkorap.blueprinter BepInEx\disabledPlugins\Blueprinter 2.0.1 True".Replace('\\', Path.DirectorySeparatorChar));
         ExpectText(LintErrors(fake, "\"installed:Blueprinter 2.0.1\"")[0], "plugins[0]: no folder in BepInEx/plugins or disabledPlugins has the id \"Blueprinter 2.0.1\" (installed: "
             + $"InputFramework, MyMod, no-autopilot-mod, NoMissileIndicators, NO_Tactitools, aryx.f16m, {Blueprinter}, NoMissileIndicators)");
         ExpectContains(ScenarioFileTests.Refused(() => ScenarioFile.Parse(Scenario("\"installed:MyMod\"", "mirror"), Templates, "t", Templates))[0], "no Nuclear Option install was found");
@@ -437,7 +438,7 @@ internal static class ProfileTests
             Write(@"framework\NoAgenticFramework.dll", "framework");
         }
 
-        public string P(string relative) => Path.Combine(Root, relative);
+        public string P(string relative) => Path.Combine(Root, relative.Replace('\\', Path.DirectorySeparatorChar));
 
         public void Write(string relative, string text)
         {

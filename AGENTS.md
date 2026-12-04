@@ -80,7 +80,8 @@ Install into the real game folder only for a release install. A `launch --input`
 
 ## Tests
 
-- The tests link `src/Shared/` and the runner's scenario, mission, profile and trace code, run recorded traces and samples from `tests/NoAgenticFramework.Tests/Fixtures/`, build profiles from a fake install in a temp folder, and lint `examples/` where they stand (the fixture ones need the fixture mod built; the NO Map Overhaul ones are skipped until its plugin is in `.cache/mods/`).
+- The tests link `src/Shared/` and the runner's scenario, mission, profile and trace code, run recorded traces and samples from `tests/NoAgenticFramework.Tests/Fixtures/`, build profiles from a fake install in a temp folder, and lint `examples/` where they stand (the fixture ones need the fixture mod built, and off Windows are skipped until it is; the NO Map Overhaul ones are skipped until its plugin is in `.cache/mods/`).
+- A test that reads what only Windows has (the registry, a Win32 API, Windows path or socket rules) starts with `WindowsOnly(...)`, so elsewhere it prints a SKIP line and the summary counts it apart from the passes.
 - A rule's exact text is pinned once, in one suite (`FlightRulesTests` for `FlightRules.ArgsError`, `VerdictTests` for `Verdict.PlayerLoss`, `StoryTests` for the story header, `GameAiTests` for the story's truth lines); a caller's test pins only its wiring, one row.
 - A `(valid: ...)` list of an inventory that grows (step kinds, events, act actions, call commands) is asserted by its prefix, and a member that matters by a positive parse, so a new one edits no other test; a step's fixed field list may be pinned whole. `ListIsComplete` checks that every name lint lists as valid appears in `--list`.
 - A test is deleted only for a keeper that stays: two deletions that each name the other's test as the keeper leave the contract with no proof.

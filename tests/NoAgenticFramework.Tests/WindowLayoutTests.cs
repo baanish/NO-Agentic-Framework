@@ -32,6 +32,7 @@ internal static class WindowLayoutTests
 
     static void PickDisplay()
     {
+        WindowsOnly("WindowLayout sets the process DPI awareness through user32 when first used");
         Display[] owner = [Primary, Landscape, Portrait];
         ExpectText(WindowLayout.PickDisplay("2560x1440", owner).Device, "DISPLAY2");
         ExpectText(WindowLayout.PickDisplay("1440x2560", owner).Device, "DISPLAY1");
@@ -45,12 +46,14 @@ internal static class WindowLayoutTests
 
     static void CenteredWindow()
     {
+        WindowsOnly("WindowLayout sets the process DPI awareness through user32 when first used");
         ExpectText(WindowLayout.Centered(Landscape.Bounds, Landscape.Bounds.Size).ToString(), "2560x1440 at (-2560,113)");
         ExpectText(WindowLayout.Centered(Landscape.Bounds, (1920, 1080)).ToString(), "1920x1080 at (-2240,293)");
     }
 
     static void GridCells()
     {
+        WindowsOnly("WindowLayout sets the process DPI awareness through user32 when first used");
         ExpectText(string.Join(" ", Enumerable.Range(2, 8).Select(WindowLayout.Grid)), "(2, 1) (2, 2) (2, 2) (3, 2) (3, 2) (3, 3) (3, 3) (3, 3)");
 
         // A monitor left of the primary has negative coordinates, and its work area stops above a 40 px taskbar.
