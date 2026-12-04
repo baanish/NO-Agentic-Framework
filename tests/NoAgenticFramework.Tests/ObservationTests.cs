@@ -20,7 +20,40 @@ internal static class ObservationTests
         ("every field a recorded sample holds is in the catalog", RecordedSampleMatchesCatalog),
         ("body rates, attack and sideslip read in the attitude's signs, and every pilot state is a word lint knows", FlightSigns),
         ("a runway offset reads right of the centreline and short of the touchdown point as positive, whatever way the runway runs", RunwayOffsets),
+        ("mass properties weigh each body's centre and move each body's rotated tensor to the common centre by the parallel axis theorem", MassOfBodies),
+        ("mass properties of one body, as on simple physics, are that body's own mass, centre and rotated tensor", MassOfOneBody),
     };
+
+    static string Tensor(double[,] inertia) => string.Join(" ", new[] { inertia[0, 0], inertia[1, 1], inertia[2, 2], inertia[0, 1], inertia[0, 2], inertia[1, 2], inertia[1, 0], inertia[2, 0], inertia[2, 1] }
+        .Select(v => Number(Math.Round(v, 6))));
+
+    static string Number(double v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    static void MassOfBodies()
+    {
+        double[][] identity = { new double[] { 1, 0, 0 }, new double[] { 0, 1, 0 }, new double[] { 0, 0, 1 } };
+        double[][] yawed = { new double[] { 0, 1, 0 }, new double[] { -1, 0, 0 }, new double[] { 0, 0, 1 } };
+        var (massKg, com, inertia) = Rules.MassProperties(new[]
+        {
+            (1000.0, new double[] { 0, 0, 3 }, new double[] { 10, 20, 30 }, identity),
+            (2000.0, new double[] { 1.5, 0, 0 }, new double[] { 100, 200, 300 }, yawed),
+        });
+        ExpectText(Number(massKg), "3000");
+        ExpectText(string.Join(" ", com.Select(Number)), "1 0 1");
+        ExpectText(Tensor(inertia), "6210 7620 1830 0 3000 0 0 3000 0");
+    }
+
+    static void MassOfOneBody()
+    {
+        double h = Math.Sqrt(0.5);
+        var (massKg, com, inertia) = Rules.MassProperties(new[]
+        {
+            (9000.0, new double[] { 0.2, -0.1, 0.5 }, new double[] { 1000, 2000, 4000 }, new[] { new double[] { 1, 0, 0 }, new double[] { 0, h, h }, new double[] { 0, -h, h } }),
+        });
+        ExpectText(Number(massKg), "9000");
+        ExpectText(string.Join(" ", com.Select(Number)), "0.2 -0.1 0.5");
+        ExpectText(Tensor(inertia), "1000 3000 3000 0 0 -1000 0 0 -1000");
+    }
 
     /// <summary>
     /// Eight samples: one recorded in a real fixture run while m1 closed (observe.sample.jsonl), one recorded from a stock jet in a hold

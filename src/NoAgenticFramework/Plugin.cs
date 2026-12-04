@@ -186,6 +186,7 @@ public sealed class Plugin : BaseUnityPlugin
             Command(CommandNames.Analyze, GameAi.Analyze),
             Command(CommandNames.Suggest, GameAi.Suggest),
             Command(CommandNames.Perf, PerfCommand),
+            Command(CommandNames.Mass, MassCommand),
             Command(CommandNames.Hangar, HangarMenu.Command),
             Command(CommandNames.ConfigMenu, Act.ConfigMenu),
             Command(CommandNames.Input, VirtualInput.Command),
@@ -567,6 +568,54 @@ public sealed class Plugin : BaseUnityPlugin
         (frameMs ??= new List<float>()).Clear();
         traceMs = 0;
         return Ok();
+    }
+
+    /// <summary>
+    /// The player's aircraft's mass properties as a mass event, and each attached part's mass and centre of mass in the reply. The
+    /// sum is over the distinct rigid bodies the attached parts ride on, so a merged part (simple physics) counts once, in the root
+    /// body's mass, and a part's own mass field is what the game's CalcCenterOfMass weighs it at. Writes nothing to the game.
+    /// </summary>
+    Dictionary<string, object?> MassCommand(Dictionary<string, string> args)
+    {
+        if (!GameManager.GetLocalAircraft(out var ac) || ac.disabled)
+        {
+            return Refuse("no player aircraft: wait for ready, or restart after an eject or a crash");
+        }
+
+        var toAircraft = Quaternion.Inverse(ac.transform.rotation);
+        double[] Local(Vector3 world) => Axes(toAircraft * (world - ac.transform.position));
+        double[] Axes(Vector3 v) => new double[] { v.x, v.y, v.z };
+
+        var parts = ac.partLookup.Where(p => p != null && !p.IsDetached()).ToList();
+        var bodies = parts.Select(p => p.rb).Append(ac.rb).Where(rb => rb != null).Distinct().Select(rb =>
+        {
+            var principal = toAircraft * rb.transform.rotation * rb.inertiaTensorRotation;
+            return ((double)rb.mass, Local(rb.transform.position + rb.transform.rotation * rb.centerOfMass), Axes(rb.inertiaTensor),
+                new[] { Axes(principal * Vector3.right), Axes(principal * Vector3.up), Axes(principal * Vector3.forward) });
+        }).ToList();
+        var (massKg, com, inertia) = ObservationRules.MassProperties(bodies);
+
+        (string Field, object Value)[] fields =
+        {
+            (EventFields.MassKg, Math.Round(massKg, 2)), (EventFields.ComXM, Math.Round(com[0], 3)), (EventFields.ComYM, Math.Round(com[1], 3)),
+            (EventFields.ComZM, Math.Round(com[2], 3)), (EventFields.IxxKgm2, Math.Round(inertia[0, 0], 1)), (EventFields.IyyKgm2, Math.Round(inertia[1, 1], 1)),
+            (EventFields.IzzKgm2, Math.Round(inertia[2, 2], 1)), (EventFields.IxyKgm2, Math.Round(inertia[0, 1], 1)), (EventFields.IxzKgm2, Math.Round(inertia[0, 2], 1)),
+            (EventFields.IyzKgm2, Math.Round(inertia[1, 2], 1)), (EventFields.Bodies, bodies.Count),
+            (EventFields.Physics, ac.simplePhysics ? EventFields.Simple : EventFields.Complex),
+        };
+        trace!.Event(EventNames.Mass, args.TryGetValue(CommandArgs.Label, out var label) ? fields.Prepend((RecordFields.Label, (object)label)).ToArray() : fields);
+
+        var reply = Ok(fields.Select(f => (f.Field, (object?)f.Value)).ToArray());
+        reply[ReplyFields.Parts] = parts.Select(p =>
+        {
+            var partCom = Local(p.CenterOfMass != null ? p.CenterOfMass.position : p.transform.position);
+            return new Dictionary<string, object?>
+            {
+                [EventFields.Part] = p.name, [EventFields.MassKg] = Math.Round(p.mass, 2),
+                [EventFields.ComXM] = Math.Round(partCom[0], 3), [EventFields.ComYM] = Math.Round(partCom[1], 3), [EventFields.ComZM] = Math.Round(partCom[2], 3),
+            };
+        }).ToList();
+        return reply;
     }
 
     /// <summary>Adds GameObject names to the UI readback; the next sample lists their instances.</summary>

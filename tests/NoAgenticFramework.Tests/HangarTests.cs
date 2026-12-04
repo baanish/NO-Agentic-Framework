@@ -83,6 +83,8 @@ internal static class HangarTests
         {
             ("{ \"fly\": { \"mode\": \"off\" } }", "fly mode=off needs the player's aircraft"),
             ("{ \"wait\": { \"path\": \"own.alive\", \"eq\": true }, \"timeout\": 30 }", "own.alive reads the player's aircraft"),
+            ("{ \"mass\": {} }", "mass needs the player's aircraft"),
+            ("{ \"wait\": { \"event\": \"mass\" }, \"timeout\": 30 }", "mass is an event on the player's aircraft"),
         })
         {
             ExpectText(Errors(step + ", " + ObserverCheck, MenuStart).Single(), $"steps[0]: {refused}, and an observer has none");
