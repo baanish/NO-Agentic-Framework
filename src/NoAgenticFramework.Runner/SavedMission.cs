@@ -46,7 +46,7 @@ public static class SavedMission
     /// Command steps that act on the game and that a mission can't hold, named in the left-out list. The others only observe
     /// (mark, watch, screenshot, catalog, analyze, perf, camera).
     /// </summary>
-    static readonly string[] Commands = { CommandNames.Fly, CommandNames.Act, CommandNames.Ai, CommandNames.Config, CommandNames.Time, CommandNames.Restart, CommandNames.Hangar, StepKinds.Slices };
+    static readonly string[] Commands = { CommandNames.Fly, CommandNames.Act, CommandNames.Ai, CommandNames.Config, CommandNames.Time, CommandNames.Restart, CommandNames.Hangar, CommandNames.Input, StepKinds.Slices };
 
     /// <summary>
     /// Why <paramref name="title"/> can't name a saved mission's folder, or null. The rules are the game's own for a save name

@@ -30,6 +30,7 @@ internal static class Program
         tests.AddRange(FlightRulesTests.All);
         tests.AddRange(ActRulesTests.All);
         tests.AddRange(CameraRulesTests.All);
+        tests.AddRange(InputRulesTests.All);
         tests.AddRange(VideoRulesTests.All);
         tests.AddRange(DigestTests.All);
         tests.AddRange(GroupTests.All);

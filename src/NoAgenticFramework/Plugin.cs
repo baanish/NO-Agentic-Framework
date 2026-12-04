@@ -219,6 +219,7 @@ public sealed class Plugin : BaseUnityPlugin
         group?.Tick();
         remote?.Tick();
         notice.Tick();
+        VirtualInput.Tick();
         string gate = Gate(out string why);
         if (steamMp && group is null && !multiplayerTold && GameManager.gameState is GameState.Multiplayer or GameState.ServerWaiting)
         {

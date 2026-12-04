@@ -248,8 +248,8 @@ public static class CommandNames
     public const string ConfigMenu = "config_menu";
 
     /// <summary>
-    /// <c>input key=&lt;KeyCode&gt; press=down|up</c>, <c>input pointer=&lt;x&gt;,&lt;y&gt;|off</c> or <c>input scroll=&lt;notches&gt;</c>: the
-    /// virtual keyboard and mouse that UnityEngine.Input reads, for a mod's hotkey or the UI. A call, not a step.
+    /// <c>input</c>: the virtual keyboard and mouse that UnityEngine.Input reads, for a mod's hotkey or the UI, one action a step:
+    /// a key combo or mouse button pressed down, up or tapped, a pointer move, a drag, a scroll or typed text (<see cref="InputRules"/>).
     /// </summary>
     public const string Input = "input";
 
@@ -289,6 +289,7 @@ public static class CommandNames
         [Camera] = new[] { CommandArgs.Mode, CommandArgs.Target, CommandArgs.DistanceM, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.X, CommandArgs.Z, CommandArgs.AltMslM },
         [Video] = new[] { CommandArgs.Name, CommandArgs.Seconds, CommandArgs.Fps, CommandArgs.Resolution, CommandArgs.Crf },
         [Hangar] = HangarRules.Args,
+        [Input] = InputRules.Args,
         [ConfigMenu] = new[] { CommandArgs.Show, CommandArgs.Search },
         [Freeze] = new string[0],
         [Unfreeze] = new string[0],
@@ -306,7 +307,6 @@ public static class CommandNames
         [State] = new[] { CommandArgs.Tier },
         [Suggest] = new string[0],
         [Handoff] = new[] { CommandArgs.Mute },
-        [Input] = new[] { CommandArgs.Key, CommandArgs.Press, CommandArgs.Pointer, CommandArgs.Scroll },
     };
 }
 
@@ -395,6 +395,8 @@ public static class CommandArgs
     public const string Press = "press";
     public const string Pointer = "pointer";
     public const string Scroll = "scroll";
+    /// <summary>input's own: a mouse button, a drag's end and start, a tap's or drag's length, and text to type.</summary>
+    public const string Button = "button", Drag = "drag", From = "from", Frames = "frames", Tap = "tap", Text = "text";
     public const string Plus = "+";
     public const string Minus = "-";
     public const float MaxHoldS = 30f;
