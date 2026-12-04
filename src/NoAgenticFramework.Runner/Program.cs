@@ -38,7 +38,7 @@ internal static class Program
     const string Usage = """
         usage: no-agentic run <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
                                  [--save-mission <title>] [--speed <n>|--realtime] [--uncapped] [--steam] [--game-arg <arg> ...]
-                                 [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--no-activate]
+                                 [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate]
                no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped]
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
                no-agentic lint --list
@@ -47,7 +47,7 @@ internal static class Program
                no-agentic digest <run folder>
                no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--sound|--mute]
                                  [--computer-use [--allow-apps <exe or app id>,...]] [--steam-mp] [--save-mission <title>] [--uncapped]
-                                 [--steam] [--game-arg <arg> ...]
+                                 [--steam] [--game-arg <arg> ...] [--activate]
                no-agentic call <command> [key=value ...]
                no-agentic stop
                no-agentic doctor [--game-dir <dir>]
@@ -66,8 +66,9 @@ internal static class Program
         with fly mode=ai, a held act or peers plays at 1x unless its "speed" says otherwise; its own time steps are never overridden.
         --digest prints only the verdict line, every step that did not pass with the values that decided it, the steps
         never run, other mods' noise as one count and the run folder; digest prints the same for a finished run's folder.
-        --no-activate on run has the plugin refuse every activation of the game window from the moment it loads until the mission
-        is ready, so the game's own request for the foreground at launch leaves the window in front where it was.
+        The plugin refuses every activation of the game window from the moment it loads until the mission is ready, so the game's
+        own request for the foreground at launch leaves the window in front where it was. launch --input, --stage and --computer-use
+        turn the refusal off, as does --activate on run or launch. --no-activate on run is the default spelled out.
         launch boots the scenario's mission, ignoring its steps, and prints {"pid", "port", "run"} once it is ready.
         --stage runs every step with input locked first, then freezes at 0x and gives the person free camera and input.
         call prints the plugin's JSON reply (exit 0 ok, 1 refused by the game, 2 not delivered); stop quits, restores and writes
@@ -236,7 +237,7 @@ internal static class Program
         var options = new RunOptions(at >= 0 && at + 1 < args.Length ? args[at + 1] : null, CliArguments.Has(args, "show") || monitor is not null, Input: CliArguments.Has(args, "input"),
             Digest: CliArguments.Has(args, "digest"), Window: window ?? monitor?.Bounds.Size, SteamMp: steamMp, Monitor: monitor,
             Uncapped: CliArguments.Has(args, "uncapped"), Speed: speedFlag, Stage: CliArguments.Has(args, "stage"), Mute: CliArguments.Has(args, "mute"),
-            Sound: CliArguments.Has(args, "sound"), Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.Has(args, "no-activate"));
+            Sound: CliArguments.Has(args, "sound"), Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.NoActivate(args));
         if (options.Stage && (computerUse is not null || steamMp))
         {
             Console.Error.WriteLine("--stage needs offline single player and hands control to a person; drop --computer-use and --steam-mp");

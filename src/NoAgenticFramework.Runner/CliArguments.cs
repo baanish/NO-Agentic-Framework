@@ -6,8 +6,8 @@ internal static class CliArguments
 {
     internal static readonly Dictionary<string, string[]> Flags = new()
     {
-        ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "game-arg", "join", "no-activate", "sound"],
-        ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer-use", "allow-apps", "steam-mp", "save-mission", "uncapped", "steam", "game-arg"],
+        ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "game-arg", "join", "activate", "no-activate", "sound"],
+        ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer-use", "allow-apps", "steam-mp", "save-mission", "uncapped", "steam", "game-arg", "activate"],
         ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped"],
         ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
@@ -22,6 +22,15 @@ internal static class CliArguments
     /// <summary>Every value of <c>--game-arg</c>, in order.</summary>
     internal static List<string> GameArgs(string[] args) =>
         args.Select((a, i) => (a, i)).Where(p => p.a == "--" + GameArg && p.i + 1 < args.Length).Select(p => args[p.i + 1]).ToList();
+
+    /// <summary>
+    /// Whether the plugin refuses the game window's activations until the mission is ready (<see cref="Protocol.NoActivateFlag"/>).
+    /// On by default, so a run, smoke, selftest, sweep or launch nobody watches leaves the person's window in front. A launch a
+    /// person plays or Codex drives (<c>--input</c>, <c>--stage</c>, <c>--computer-use</c>) and <c>--activate</c> turn the refusal
+    /// off; the runner's own focus hand-back still applies. <c>--no-activate</c> is the default spelled out.
+    /// </summary>
+    internal static bool NoActivate(string[] args) =>
+        !Has(args, "activate") && !(args is ["launch", ..] && (Has(args, "input") || Has(args, "stage") || Has(args, "computer-use")));
 
     /// <summary>Where <c>--&lt;flag&gt;</c> stands among the arguments, never a <c>--game-arg</c> value that happens to spell it; -1 without one.</summary>
     internal static int IndexOf(string[] args, string flag)
