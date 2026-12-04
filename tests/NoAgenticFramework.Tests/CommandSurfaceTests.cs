@@ -13,7 +13,16 @@ internal static class CommandSurfaceTests
         ("every launch CLI flag has an MCP parameter", Parity),
         ("status distinguishes live, pending, complete and unknown restore", Status),
         ("MCP reports its runner identity and a newer installed copy", Identity),
+        ("only a launch a person plays or --activate lets the game window activate", Activation),
     };
+
+    static void Activation()
+    {
+        foreach (string[] args in new string[][] { ["run", "x"], ["run", "x", "--show"], ["run", "x", "--no-activate"], ["launch", "x"], ["smoke", "x"], ["selftest"], ["sweep", "x"] })
+            Expect(CliArguments.NoActivate(args), string.Join(' ', args));
+        foreach (string[] args in new string[][] { ["run", "x", "--activate"], ["launch", "x", "--activate"], ["launch", "x", "--input"], ["launch", "x", "--stage"], ["launch", "x", "--computer-use"] })
+            Expect(!CliArguments.NoActivate(args), string.Join(' ', args));
+    }
 
     static void Arguments()
     {
