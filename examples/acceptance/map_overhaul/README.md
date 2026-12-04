@@ -8,6 +8,7 @@ These scenarios drive NO Map Overhaul's map tools with the `input` step alone, w
 | `draw_undo_redo` | A Pen drag draws, `Z` undoes, `Y` redoes, a right click on the drawing deletes it and `Z` brings it back. |
 | `text_note` | A click starts a note, typed text reaches it, `H` stays inert while typing, `Return` places it. |
 | `runway_pick` | With the Runway tool (`9`), a click on Sandrift 36's end targets it and a second click clears it, wherever the PC's own mouse sits. |
+| `unit_hover` | The pointer on a spawned truck's map icon (`pointer=unit:Hover1`) shows the game's tooltip naming it, and moving off hides it. |
 | `map_zoom` | Three wheel notches up zoom the full map in 5% each, one down zooms it back out 5%, read from `map_zoom`. |
 
 The placed note and the runway hover bar have nothing to read back, so they are screenshots for a person, never part of the verdict.

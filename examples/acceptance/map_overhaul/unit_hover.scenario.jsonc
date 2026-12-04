@@ -1,0 +1,25 @@
+// Hovering a unit's icon on the full map, with NO Map Overhaul v0.7.0-beta-1 loaded, pins the game's tooltip to it.
+// The input step's pointer=unit:<UniqueName> finds the icon; the tooltip's text names the unit, read through ui.
+// The game is never brought to the front: the input step's virtual mouse works unfocused.
+// Get the plugin first (README.md here), then from the repo root: no-agentic run examples/acceptance/map_overhaul/unit_hover.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "plugins": ["../../../.cache/mods/NoMapOverhaul-v0.7.0-beta-1/BepInEx/plugins/NoMapOverhaul/"],
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "record": { "path": "focused" }, "label": "whether the game had the foreground" },
+    { "spawn": { "kind": "vehicle", "type": "Truck2-T", "faction": "Primeva", "back_m": -8000, "name": "Hover1" } },
+    { "act": { "map": "open" } },
+    { "require": { "path": "map_open", "eq": true }, "within": 2, "label": "the full map is open" },
+    { "watch": { "ui": "InfoText" } },
+    { "check": { "not": { "visible": "InfoText" } }, "for": 1, "label": "no tooltip before the hover, while the map settles" },
+
+    { "input": { "pointer": "unit:Hover1" } },
+    { "check": { "visible": "InfoText", "with_text": "MSV Tractor" }, "within": 2, "label": "hovering the truck's icon shows the tooltip naming it" },
+    { "screenshot": { "name": "unit_hover" } },
+    { "input": { "pointer": "960,1000" } },
+    { "check": { "not": { "visible": "InfoText" } }, "within": 2, "label": "moving off the icon hides the tooltip" },
+  ],
+}

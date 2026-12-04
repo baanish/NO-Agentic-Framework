@@ -9,6 +9,7 @@ internal static class InputRulesTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("input takes one action a step, each with only its own arguments: a press for a key or button, frames or seconds for a tap or drag, a start for a drag; lint names the step", Args),
+        ("a place unit:<name> is that unit's icon on the full map, by UniqueName or own, and names a unit", UnitIcon),
         ("a combo names Unity KeyCodes, Shift and a bare digit as the left shift and the number row; a by-name read maps Unity's key names onto them", Keys),
     };
 
@@ -31,9 +32,9 @@ internal static class InputRulesTests
         ExpectText(Error(("key", "Space"), ("press", "tap"), ("seconds", "-1"))!, "seconds=-1: sim seconds above 0");
         ExpectText(Error(("key", "Shift+"), ("press", "down"))!, "key=Shift+: Unity KeyCode names joined by +, such as Shift+1 or LeftControl+S");
         ExpectText(Error(("button", "back"), ("press", "down"))!, "button=back: left|right|middle");
-        ExpectText(Error(("pointer", ""))!, "pointer=<x>,<y>|<UI name>|off");
+        ExpectText(Error(("pointer", ""))!, "pointer=<x>,<y>|unit:<name>|<UI name>|off");
         ExpectText(Error(("pointer", "10,ten"))!, "10,ten: <x>,<y> in screen pixels, or a UI graphic's name");
-        ExpectText(Error(("drag", "100,100"), ("frames", "5"))!, "drag=<x>,<y>|<UI name> takes from=<x>,<y>|<UI name>");
+        ExpectText(Error(("drag", "100,100"), ("frames", "5"))!, "drag=<x>,<y>|unit:<name>|<UI name> takes from=<x>,<y>|unit:<name>|<UI name>");
         ExpectText(Error(("drag", "100,100"), ("from", "1,2,3"), ("frames", "5"))!, "1,2,3: <x>,<y> in screen pixels, or a UI graphic's name");
         ExpectText(Error(("drag", "100,100"), ("from", "AgenticFixtureButton"))!, "drag takes one of frames=<count> or seconds=<sim seconds>");
         ExpectText(Error(("pointer", "1,1"), ("press", "down"))!, "pointer does not take press");
@@ -42,6 +43,16 @@ internal static class InputRulesTests
 
         ScenarioFileTests.Parse("{ \"input\": { \"drag\": \"100,100\", \"from\": \"AgenticFixtureButton\", \"frames\": 10 } }, " + ScenarioFileTests.Check);
         ExpectText(ScenarioFileTests.Errors("{ \"input\": { \"key\": \"Space\" } }, " + ScenarioFileTests.Check)[0], "steps[0].input: key takes press=down|up|tap");
+    }
+
+    static void UnitIcon()
+    {
+        Expect(InputRules.MapIconUnit("unit:own") == "own" && InputRules.MapIconUnit("unit:Truck 2") == "Truck 2", "unit: takes the rest as the unit's name");
+        Expect(InputRules.MapIconUnit("own") is null && InputRules.MapIconUnit("640,360") is null && InputRules.MapIconUnit("Unit:own") is null, "a place without the unit: prefix is pixels or a UI name");
+        Expect(Error(("pointer", "unit:own")) is null && Error(("pointer", "unit:Truck 2")) is null
+            && Error(("drag", "unit:V1"), ("from", "unit:own"), ("frames", "10")) is null, "unit icons are places for pointer and drag");
+        ExpectText(Error(("pointer", "unit:"))!, "unit: names no unit: unit:<UniqueName> or unit:own");
+        ExpectText(Error(("drag", "100,100"), ("from", "unit:"), ("frames", "5"))!, "unit: names no unit: unit:<UniqueName> or unit:own");
     }
 
     static void Keys()

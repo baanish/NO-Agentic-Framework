@@ -260,13 +260,44 @@ internal static class VirtualInput
     /// <summary>The frame a key or mouse button last went or goes up: int.MaxValue while it is held, -1 for one never pressed.</summary>
     static int UpFrame(KeyCode key) => Keys.TryGetValue(key, out var k) ? k.Up : -1;
 
-    /// <summary>A place as screen pixels, or the centre of the active UI graphic it names; <paramref name="arg"/> names it in a refusal.</summary>
+    /// <summary>
+    /// A place as screen pixels, a unit's icon on the open full map, or the centre of the active UI graphic it names; <paramref name="arg"/>
+    /// names it in a refusal. A unit's icon is where its image is now, since the full map's canvas draws in screen pixels.
+    /// </summary>
     static string? Place(string arg, string at, out Vector3 to)
     {
         to = default;
         if (InputRules.Pixels(at) is { } xy)
         {
             to = new Vector3(xy.X, xy.Y, 0f);
+            return null;
+        }
+
+        if (InputRules.MapIconUnit(at) is { } name)
+        {
+            var unit = name == CommandArgs.Own ? (GameManager.GetLocalAircraft(out var own) ? own : null) : GameAi.LiveUnit(name);
+            if (unit == null || unit.disabled)
+            {
+                return $"{arg}={at}: {name} is not a live unit's UniqueName (own is the player)";
+            }
+
+            if (!DynamicMap.mapMaximized)
+            {
+                return $"{arg}={at}: the full map is closed (act map=open opens it)";
+            }
+
+            if (!DynamicMap.TryGetMapIcon(unit, out var icon) || !icon.isActiveAndEnabled || icon.iconImage == null || !icon.iconImage.enabled)
+            {
+                return $"{arg}={at}: {name} has no icon on the player's map";
+            }
+
+            var root = icon.iconImage.canvas.rootCanvas;
+            to = RectTransformUtility.WorldToScreenPoint(root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera, icon.iconImage.transform.position);
+            if (to.x < 0 || to.y < 0 || to.x > Screen.width || to.y > Screen.height)
+            {
+                return $"{arg}={at}: {name}'s icon is off the screen at {to.x:0},{to.y:0}";
+            }
+
             return null;
         }
 
