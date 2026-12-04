@@ -28,6 +28,7 @@ A sandboxed agent shell can be refused the game (`UnauthorizedAccessException` o
 - A fix ships without a new check that guards against the same bug. This overrides any general workflow step that asks for a new test proving each fix. Add one only when the bug has already come back once, or when an ordinary edit could cause it and players wouldn't notice until release.
 - Roll forward. When something slips through, the next change fixes it.
 - A review bot liking a check, or asking for one, is no reason to add it.
+- General advice to pin a heuristic's output values with characterization tests (defend the estimate as a contract) doesn't apply to mods. Don't pin a heuristic's output values. A check still asserts what the mod must show.
 - These rules cover mods. The framework's own unit tests are exempt. They run in seconds without the game, and a framework regression silently changes every mod's verdict, a bug players wouldn't notice. A framework change still runs only the in-game checks its diff can affect.
 
 ## Keep tests honest
@@ -38,7 +39,7 @@ A sandboxed agent shell can be refused the game (`UnauthorizedAccessException` o
 - `no-agentic run` plays at 4x. Run a timing, handling or final check with `--realtime`, and state the speed beside every number you report ([docs/WRITING-SCENARIOS.md](https://github.com/baanish/NO-Agentic-Framework/blob/main/docs/WRITING-SCENARIOS.md), "Play at 4x").
 - A check starts in the aircraft the mission places, which never shows the aircraft selection menu. For anything a player picks there (a new aircraft, a livery, a weapon on a pylon), start with no aircraft and drive the menu with `hangar` steps ([docs/WRITING-SCENARIOS.md](https://github.com/baanish/NO-Agentic-Framework/blob/main/docs/WRITING-SCENARIOS.md), "Check an aircraft in the aircraft selection menu, and take it out").
 - A PASS covers only the checks it ran. A flight circuit that passes says nothing about the HUD, the art, the handling or ejection. Claim only what was checked.
-- When the baseline already fails a gate, record it, then fix the code or the test, or get the user's yes to defer it ([working-with-the-user.md](working-with-the-user.md#report-what-you-observed)).
+- When the baseline already fails a gate, record it, then fix the code or the test, or defer it ([working-with-the-user.md](working-with-the-user.md#report-what-you-observed)).
 - When a code reading gives a limit (a launch boundary, a range), treat it as a hypothesis until a run shows it.
 - Record an automated run as an automated check, apart from a person's flight or multiplayer check. It adds evidence; it never replaces the user's check of a behaviour change.
 

@@ -53,8 +53,8 @@ The user brings the vision; you help make it buildable. Before writing code or a
 
 - Read status from its live source before reporting it: the process by PID, the run's verdict, the installed DLL's hash against the build, the file on disk, the published listing. Reconcile done and pending item by item against the decisions file and the test log.
 - Put a number in a README, a changelog, a release gate or a question that asks the user to decide only when it was measured in game, and name the run. Label every other number an estimate, with what it came from.
-- Fix the acceptance criteria before work starts. Making a check report-only, adding an exception, closing a check that never triggered or parking a failure needs the user's explicit yes; otherwise fix the code or the test.
-- At every hand-back, list each acceptance item as passed, failed, blocked (with the blocker), deferred (with who approved it) or awaiting a decision. One blocked item never ends the others.
+- Fix the acceptance criteria before work starts.
+- At every hand-back, list each acceptance item as passed, failed, blocked (with the blocker), deferred (with why) or awaiting a decision. One blocked item never ends the others.
 - When you hand over a build to play, say which requested changes it includes and which it lacks ([testing.md](testing.md#hand-a-build-to-the-user-to-play)).
 
 ## Publishing waits for the user
