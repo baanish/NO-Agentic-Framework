@@ -86,7 +86,7 @@ Covers how to read the game's code and data, units and missions, launch flags, i
 
 ## Logs and diagnosis
 
-- `BepInEx/LogOutput.log` covers the mod; Unity's `Player.log` and `Player-prev.log` live in `%USERPROFILE%/AppData/LocalLow/Shockfront/NuclearOption/`. The next launch overwrites both, so copy them, with SHA-256, first.
+- `BepInEx/LogOutput.log` covers the mod; Unity's `Player.log` and `Player-prev.log` live in `%USERPROFILE%/AppData/LocalLow/Shockfront/NuclearOption/`. Under Proton (Linux, a Steam Deck) they are in the game's prefix: `<library>/steamapps/compatdata/2168680/pfx/drive_c/users/steamuser/AppData/LocalLow/Shockfront/NuclearOption/`, where `<library>` is the Steam library that holds the game (`~/.local/share/Steam` by default). The next launch overwrites both, so copy them, with SHA-256, first.
 - `LogOutput.log` carries Unity's output only with `WriteUnityLog` on.
 - Useful markers: `Loaded Mission`, `MissionManager StartMission`, `NetworkMission Unloaded -> Running`, `FinishGame`, `Application_quitting`.
 - Blueprinter rewrites `Application.version` (for example `0.34.1_com.nikkorap.blueprinter-v2.0.1_NOBUNDLES`), and `Application.version` lags the menu label anyway (0.34.1 against 0.34.2). Identify a game build by its Steam build id.
