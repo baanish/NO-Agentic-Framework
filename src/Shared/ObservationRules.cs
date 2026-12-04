@@ -158,6 +158,40 @@ public static class ObservationRules
         return (Math.Round(sorted.Average(), 3), Math.Round(sorted[(int)Math.Ceiling(0.95 * sorted.Count) - 1], 3));
     }
 
+    /// <summary>
+    /// An aircraft's mass, centre of mass and inertia tensor about that centre, all in aircraft axes, from the rigid bodies its
+    /// parts ride on. Each body comes as its mass, its centre of mass, Unity's principal moments (Rigidbody.inertiaTensor) and the
+    /// three principal axes they act about (Rigidbody.inertiaTensorRotation applied to x, y and z). The game never sets an inertia
+    /// tensor, so Unity's own, from each body's colliders, is the one it flies. Each body's tensor moves to the common centre by
+    /// the parallel axis theorem, I + m (|d|^2 E - d d^T). With simple physics every part rides the root body, so the sum is that
+    /// one body as Unity holds it.
+    /// </summary>
+    public static (double MassKg, double[] Com, double[,] Inertia) MassProperties(IReadOnlyList<(double MassKg, double[] Com, double[] Principal, double[][] Axes)> bodies)
+    {
+        double mass = bodies.Sum(b => b.MassKg);
+        var com = new double[3];
+        for (int i = 0; i < 3; i++)
+        {
+            com[i] = bodies.Sum(b => b.MassKg * b.Com[i]) / mass;
+        }
+
+        var inertia = new double[3, 3];
+        foreach (var (bodyKg, bodyCom, principal, axes) in bodies)
+        {
+            var d = new[] { bodyCom[0] - com[0], bodyCom[1] - com[1], bodyCom[2] - com[2] };
+            double d2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+            for (int i = 0; i < 3; i++)
+            {
+                for (int j = 0; j < 3; j++)
+                {
+                    inertia[i, j] += Enumerable.Range(0, 3).Sum(k => principal[k] * axes[k][i] * axes[k][j]) + bodyKg * ((i == j ? d2 : 0) - d[i] * d[j]);
+                }
+            }
+        }
+
+        return (mass, com, inertia);
+    }
+
     /// <summary>Levenshtein distance: the fewest single-character insertions, deletions and substitutions from a to b.</summary>
     static int EditDistance(string a, string b)
     {

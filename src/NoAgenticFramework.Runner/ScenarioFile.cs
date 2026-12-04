@@ -1131,7 +1131,7 @@ public static class ScenarioFile
 
     /// <summary>
     /// Why an observer (<see cref="Scenario.Observe"/>) can't run <paramref name="step"/>, or null when it can: a command that
-    /// flies, fires, spawns from or looks through the player's aircraft, a restart (it waits for mission_ready, which needs one),
+    /// flies, fires, spawns from, weighs or looks through the player's aircraft, a restart (it waits for mission_ready, which needs one),
     /// or a condition on the player's aircraft, its contacts, threats or flight, or on an event bound to it, which would only
     /// wait out its timeout.
     /// </summary>
@@ -1139,14 +1139,14 @@ public static class ScenarioFile
     {
         string? Arg(string key) => step.Args.FirstOrDefault(a => a.StartsWith(key + "=", StringComparison.Ordinal))?[(key.Length + 1)..];
         string[] ownPaths = { SampleFields.Own + ".", SampleFields.Contacts + ".", SampleFields.Threats + ".", SampleFields.Fly + ".", $"{TruthFields.AiList}.{TruthFields.Own}.", TruthFields.SeenByEnemyPath };
-        return step.Kind is CommandNames.Fly or CommandNames.Spawn or CommandNames.Analyze or CommandNames.Restart
+        return step.Kind is CommandNames.Fly or CommandNames.Spawn or CommandNames.Analyze or CommandNames.Restart or CommandNames.Mass
             || step.Kind == CommandNames.Act && Arg(CommandArgs.Click) is null && Arg(CommandArgs.Map) is null
             || step.Kind == CommandNames.Camera && (Arg(CommandArgs.Target) == CommandArgs.Own || Arg(CommandArgs.Mode) is CommandArgs.ModeGame or CommandArgs.ModeCockpit)
             || step.Kind == CommandNames.Ai && Arg(CommandArgs.Target) == CommandArgs.Own
             ? $"{string.Join(" ", step.Args.Prepend(step.Kind))} needs the player's aircraft, and an observer has none"
             : step.Condition?.Paths.FirstOrDefault(p => ownPaths.Any(o => p.StartsWith(o, StringComparison.Ordinal)) || p == $"{TruthFields.AiList}.{TruthFields.NearestRangeM}") is { } path
             ? $"{path} reads the player's aircraft, and an observer has none"
-            : step.Condition?.Events.FirstOrDefault(e => EventNames.Subscribed.Contains(e) || e == EventNames.MissionReady) is { } bound
+            : step.Condition?.Events.FirstOrDefault(e => EventNames.Subscribed.Contains(e) || e is EventNames.MissionReady or EventNames.Mass) is { } bound
             ? $"{bound} is an event on the player's aircraft, and an observer has none"
             : null;
     }

@@ -1,0 +1,35 @@
+// Mass properties: the player's KR-67 on the custom loadout mission beside this file reads its mass, centre of mass and
+// inertia, fires one MMR-S3 at a spawned hostile aircraft, and reads them again, so the second reading is lighter by the
+// missile. The vanilla game alone: clean tier, no mod under test.
+// From the repo root: no-agentic run examples/actions/mass_after_launch.scenario.jsonc
+{
+  "mission": "custom_loadout.mission.json",   // airborne's start with four MMR-S3 on the outer pylons
+  "mods": "clean",
+  "measure": true,
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] }, "label": "the player's KR-67 is alive" },
+    { "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "back_m": -2500, "speed_mps": 150, "name": "T1" } },
+    { "ai": { "path": "T1", "points": "27342,40000,3000" } },
+    { "wait": { "path": "contacts.T1.live", "eq": true }, "timeout": 10, "label": "the player's HQ tracks T1" },
+    { "act": { "station": 3 } },
+    { "act": { "target": "T1" } },
+    { "require": { "path": "own.station.ammo", "eq": 4 }, "label": "the MMR-S3 station holds 4" },
+    { "mark": { "label": "loaded" } },
+    { "mass": { "label": "loaded" } },
+    { "record": { "event": "mass", "field": "mass_kg", "since": "loaded" }, "label": "mass with four MMR-S3 (kg)" },
+    { "record": { "event": "mass", "field": "com_z_m", "since": "loaded" }, "label": "centre of mass forward of the root, loaded (m)" },
+    { "record": { "event": "mass", "field": "ixx_kgm2", "since": "loaded" }, "label": "pitch inertia, loaded (kg m2)" },
+    { "mark": { "label": "fire" } },
+    { "act": { "fire": 0.2 } },
+    { "wait": { "event": "own_launch", "type": "AAM1", "since": "fire" }, "timeout": 2, "label": "the player launched an MMR-S3" },
+    { "wait": { "path": "own.station.ammo", "eq": 3 }, "timeout": 2, "label": "one MMR-S3 left the rack" },
+    { "mass": { "label": "fired" } },
+    { "record": { "event": "mass", "field": "mass_kg", "since": "fire" }, "label": "mass with three MMR-S3 (kg)" },
+    { "record": { "event": "mass", "field": "com_z_m", "since": "fire" }, "label": "centre of mass forward of the root, fired (m)" },
+    { "record": { "event": "mass", "field": "ixx_kgm2", "since": "fire" }, "label": "pitch inertia, fired (kg m2)" },
+    { "record": { "event": "mass", "field": "physics", "since": "fire" }, "label": "physics" },
+  ],
+}
