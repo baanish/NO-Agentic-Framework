@@ -20,11 +20,14 @@
     <ToolCommandName>no-agentic</ToolCommandName>
     <PackageId>NoAgenticFramework.Runner</PackageId>
     <PackageOutputPath>$(MSBuildThisFileDirectory)..\..\artifacts</PackageOutputPath>
-    <PluginDll>$(MSBuildThisFileDirectory)..\NoAgenticFramework\bin\Release\netstandard2.1\NoAgenticFramework.dll</PluginDll>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NoAgenticFramework\NoAgenticFramework.csproj" ReferenceOutputAssembly="false" OutputItemType="None" Link="plugin\NoAgenticFramework.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -34,12 +37,7 @@
   <!-- Shipped inside the tool: the plugin is copied into each run's profile, never into the install. -->
   <ItemGroup>
     <None Include="..\..\templates\**\*" Link="templates\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(PluginDll)" Link="plugin\NoAgenticFramework.dll" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\THIRD_PARTY_NOTICES.md" Pack="true" PackagePath="\" />
     <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
   </ItemGroup>
-
-  <Target Name="ValidatePlugin" BeforeTargets="Build">
-    <Error Condition="!Exists('$(PluginDll)')" Text="The plugin isn't built. Run pwsh ./build/Build.ps1, which builds it before the runner." />
-  </Target>
 </Project>
