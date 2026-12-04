@@ -222,6 +222,13 @@ public static class CommandNames
     /// <summary><c>perf [label=]</c>: with a label, a <c>frames</c> event under it summing up the frames since the previous perf; then counts afresh.</summary>
     public const string Perf = "perf";
 
+    /// <summary>
+    /// <c>mass [label=]</c>: a <c>mass</c> event with the player's aircraft's mass, centre of mass and inertia tensor about it, in the
+    /// aircraft's axes, from the rigid bodies its attached parts ride on (<see cref="ObservationRules.MassProperties"/>); the reply
+    /// adds each attached part's own mass and centre of mass. Reads only: it changes no mass.
+    /// </summary>
+    public const string Mass = "mass";
+
     /// <summary><c>camera mode=orbit|attached|free|game|cockpit|map</c>, framing screenshots through the game's own camera states or its full map (<see cref="CameraRules"/>).</summary>
     public const string Camera = "camera";
 
@@ -286,6 +293,7 @@ public static class CommandNames
             CommandArgs.Damage, CommandArgs.Amount },
         [Analyze] = new[] { CommandArgs.Target },
         [Perf] = new[] { CommandArgs.Label },
+        [Mass] = new[] { CommandArgs.Label },
         [Camera] = new[] { CommandArgs.Mode, CommandArgs.Target, CommandArgs.DistanceM, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.X, CommandArgs.Z, CommandArgs.AltMslM },
         [Video] = new[] { CommandArgs.Name, CommandArgs.Seconds, CommandArgs.Fps, CommandArgs.Resolution, CommandArgs.Crf },
         [Hangar] = HangarRules.Args,
@@ -478,6 +486,9 @@ public static class ReplyFields
 
     /// <summary>The frame (Time.frameCount) an input change shows on.</summary>
     public const string Frame = "frame";
+
+    /// <summary><c>mass</c>: each attached part of the player's aircraft, its GameObject name, mass and centre of mass in aircraft axes.</summary>
+    public const string Parts = "parts";
     public const string Ready = "ready";
     public const string Gate = "gate";
     public const string GameState = "game_state";
@@ -755,6 +766,13 @@ public static class EventNames
     public const string Frames = "frames";
 
     /// <summary>
+    /// A <c>mass</c> step's readout of the player's aircraft: its mass, its centre of mass and inertia tensor about that centre in
+    /// aircraft axes (x right, y up, z forward, from the aircraft's root, so Ixx is pitch, Iyy yaw and Izz roll), how many rigid
+    /// bodies it sums, and whether the game had the aircraft on simple physics (every part merged onto the root body) or complex.
+    /// </summary>
+    public const string Mass = "mass";
+
+    /// <summary>
     /// A part of the player's aircraft was torn off at its joint (UnitPart.onPartDetached, UnitPart.cs:380-391), named by its
     /// GameObject; the parts that hang from it go with it unnamed. Written after destroyed too, so a break-up reads in order.
     /// </summary>
@@ -791,6 +809,11 @@ public static class EventNames
         [AiLaunch] = new[] { EventFields.Shooter, EventFields.Type, EventFields.Target, EventFields.RangeM, EventFields.RangeNm },
         [Frames] = new[] { RecordFields.Label, EventFields.Frames, EventFields.MeanMs, EventFields.P95Ms, EventFields.TraceMs, EventFields.Vsync, EventFields.FpsCap },
         [PartDetached] = new[] { EventFields.Part },
+        [Mass] = new[]
+        {
+            RecordFields.Label, EventFields.MassKg, EventFields.ComXM, EventFields.ComYM, EventFields.ComZM, EventFields.IxxKgm2, EventFields.IyyKgm2,
+            EventFields.IzzKgm2, EventFields.IxyKgm2, EventFields.IxzKgm2, EventFields.IyzKgm2, EventFields.Bodies, EventFields.Physics,
+        },
         [Video] = new[] { EventFields.File, EventFields.Frames, EventFields.WPx, EventFields.HPx, EventFields.Fps, EventFields.WallS, EventFields.Stopped },
         [OwnerView] = new[] { EventFields.View, RecordFields.By },
         [Handoff] = new[] { EventFields.MissionTimeS, RecordFields.By },
@@ -810,7 +833,8 @@ public static class EventNames
         RecordFields.From, RecordFields.To, EventFields.MissileId, EventFields.RangeM, EventFields.BearingDeg, EventFields.FlightS,
         EventFields.Amount, EventFields.Parts, EventFields.HpFrac, EventFields.VsMps, EventFields.GsMps, EventFields.WPx, EventFields.HPx,
         EventFields.Maps, EventFields.RangeNm, EventFields.Frames, EventFields.MeanMs, EventFields.P95Ms, EventFields.TraceMs, EventFields.Vsync, EventFields.FpsCap,
-        EventFields.MissionTimeS, EventFields.Fps, EventFields.WallS,
+        EventFields.MissionTimeS, EventFields.Fps, EventFields.WallS, EventFields.MassKg, EventFields.ComXM, EventFields.ComYM, EventFields.ComZM,
+        EventFields.IxxKgm2, EventFields.IyyKgm2, EventFields.IzzKgm2, EventFields.IxyKgm2, EventFields.IxzKgm2, EventFields.IyzKgm2, EventFields.Bodies,
     };
 
     /// <summary>String fields with a fixed set of values; lint refuses a filter outside the set, since it could never match.</summary>
@@ -821,6 +845,7 @@ public static class EventNames
         [EventFields.Reason] = new[] { EventFields.ShotDown, EventFields.Terrain, EventFields.Impact, EventFields.Proximity, EventFields.SelfDestruct, EventFields.Removed },
         [EventFields.State] = SampleFields.GearStates,
         [EventFields.Device] = new[] { EventFields.Key, EventFields.Mouse },
+        [EventFields.Physics] = new[] { EventFields.Simple, EventFields.Complex },
     };
 }
 
@@ -927,6 +952,11 @@ public static class EventFields
 
     /// <summary>video: the frame rate it recorded at, the wall seconds the recording took, and why it stopped early (empty when it did not).</summary>
     public const string Fps = "fps", WallS = "wall_s", Stopped = "stopped";
+
+    // A mass event's figures (EventNames.Mass): kg, m and kg m^2 in aircraft axes, the rigid bodies summed, and the physics mode.
+    public const string MassKg = "mass_kg", ComXM = "com_x_m", ComYM = "com_y_m", ComZM = "com_z_m", Bodies = "bodies", Physics = "physics";
+    public const string IxxKgm2 = "ixx_kgm2", IyyKgm2 = "iyy_kgm2", IzzKgm2 = "izz_kgm2", IxyKgm2 = "ixy_kgm2", IxzKgm2 = "ixz_kgm2", IyzKgm2 = "iyz_kgm2";
+    public const string Simple = "simple", Complex = "complex";
 }
 
 /// <summary>
