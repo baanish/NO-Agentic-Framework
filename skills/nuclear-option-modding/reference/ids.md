@@ -1,8 +1,13 @@
 # Stock ids and display names
 
-Lists the stock `jsonKey` behind each display name for aircraft, missiles and ground units. Read it before you name, keep, delete or reference a stock unit or weapon.
+Lists the stock `jsonKey` behind each display name for aircraft, missiles and ground units. Read it
+before you name, keep, delete or reference a stock unit or weapon.
 
-Save files, missions, loadouts, scenarios and Blueprinter ops use `jsonKey`; players and the user use display names. Look a name up here before grepping the asset export again. Every row is from the 0.34.2 asset export's `MonoBehaviour/<file>.asset`: `jsonKey` and `unitName` for units, `weaponName` from `<key>_info.asset` for weapons. The asset file name is not the key: take keys from this table or the live `Encyclopedia`, never from file names ([game.md](game.md#reading-the-game)).
+Save files, missions, loadouts, scenarios and Blueprinter ops use `jsonKey`; players and the user
+use display names. Look a name up here before grepping the asset export again. Every row is from the
+0.34.2 asset export's `MonoBehaviour/<file>.asset`: `jsonKey` and `unitName` for units, `weaponName`
+from `<key>_info.asset` for weapons. The asset file name is not the key: take keys from this table
+or the live `Encyclopedia`, never from file names ([game.md](game.md#reading-the-game)).
 
 ## Aircraft
 
@@ -22,7 +27,11 @@ Save files, missions, loadouts, scenarios and Blueprinter ops use `jsonKey`; pla
 | `AttackHelo1` | SAH-46 Chicane | `AttackHelo1.asset` |
 | `UtilityHelo1` | UH-90 Ibis | `UtilityHelo1.asset` |
 
-Only the Compass and the Ifrit have an arrestor hook, and it is a mount, not a part: `TailHook_Trainer` and `TailHook_Multirole1` are the only mounts with `tailHook: 1`. The Hyperion's two deck spawns offer the Cricket, Compass, Ifrit and Medusa (`FleetCarrier1.prefab:22777,23069`). It launches aircraft by ski jump; it has no catapult. The Revoker is the usual fighter donor ([aircraft.md](aircraft.md#starting-from-a-donor-prefab)).
+Only the Compass and the Ifrit have an arrestor hook, and it is a mount, not a part:
+`TailHook_Trainer` and `TailHook_Multirole1` are the only mounts with `tailHook: 1`. The Hyperion's
+two deck spawns offer the Cricket, Compass, Ifrit and Medusa (`FleetCarrier1.prefab:22777,23069`).
+It launches aircraft by ski jump; it has no catapult. The Revoker is the usual fighter donor
+([aircraft.md](aircraft.md#starting-from-a-donor-prefab)).
 
 ## Air-to-air missiles
 
@@ -40,7 +49,9 @@ Only the Compass and the Ifrit have an arrestor hook, and it is a mount, not a p
 | `AGM_heavy` | AGM-68 | large optically guided missile against structures and heavily armoured vehicles: an anti-tank weapon, not the bunker buster |
 | `bomb_penetrator1` | GPO-2P Auger | penetrator bomb |
 
-Mounts are named `<key>_<carriage>`: `AAM2_single`, `AAM2_double`, `AAM2_triple`, `AAM2_double_internal`, `AAM3_quad_internal` and so on, each its own `WeaponMount` asset with its own `jsonKey`.
+Mounts are named `<key>_<carriage>`: `AAM2_single`, `AAM2_double`, `AAM2_triple`,
+`AAM2_double_internal`, `AAM3_quad_internal` and so on, each its own `WeaponMount` asset with its
+own `jsonKey`.
 
 ## Ground and naval units
 
@@ -50,4 +61,5 @@ Mounts are named `<key>_<carriage>`: `AAM2_single`, `AAM2_double`, `AAM2_triple`
 | `SPAAG2` | FGA-57 Anvil (also coded `SPAAG`) |
 | `FleetCarrier1` | Hyperion Class Carrier |
 
-The Anvil is a ground gun vehicle, not an aircraft. Both SPAAGs report `code: SPAAG`, so tell them apart by `jsonKey`.
+The Anvil is a ground gun vehicle, not an aircraft. Both SPAAGs report `code: SPAAG`, so tell them
+apart by `jsonKey`.

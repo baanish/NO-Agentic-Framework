@@ -1,12 +1,17 @@
 # Setup and where to find things
 
-Takes a machine from nothing to a first mod build, and maps where every doc lives. Read it before the first build on a machine, when a tool is missing or fails to start, or when you need a URL or a version.
+Takes a machine from nothing to a first mod build, and maps where every doc lives. Read it before
+the first build on a machine, when a tool is missing or fails to start, or when you need a URL or a
+version.
 
-Versions and URLs below were checked on 2026-11-02. A newer 5.x BepInEx or a newer Blueprinter is fine; Unity is not: it must match the game exactly.
+Versions and URLs below were checked on 2026-11-02. A newer 5.x BepInEx or a newer Blueprinter is
+fine; Unity is not: it must match the game exactly.
 
 ## Check what is installed before installing anything
 
-Run each check, list what is missing or too old, and show the user that list before installing anything. Installing Unity, signing in to a Unity account and activating its licence are the user's actions: ask for them at this point, not when a build first needs them.
+Run each check, list what is missing or too old, and show the user that list before installing
+anything. Installing Unity, signing in to a Unity account and activating its licence are the user's
+actions: ask for them at this point, not when a build first needs them.
 
 | Tool | Check | Need |
 | --- | --- | --- |
@@ -34,17 +39,27 @@ For a Blueprinter content mod, also check:
 
 ## Install the mod loader
 
-1. Download `BepInEx_win_x64_<version>.zip` from https://github.com/BepInEx/BepInEx/releases (5.4.23.6 is the latest 5.x; this skill was run on 5.4.23.4). Use BepInEx 5, never 6 or MelonLoader.
+1. Download `BepInEx_win_x64_<version>.zip` from https://github.com/BepInEx/BepInEx/releases
+   (5.4.23.6 is the latest 5.x; this skill was run on 5.4.23.4). Use BepInEx 5, never 6 or
+   MelonLoader.
 2. Unzip it into the game folder, beside `NuclearOption.exe`.
-3. Launch the game to the main menu once and quit. `BepInEx/config/` and `BepInEx/LogOutput.log` now exist.
+3. Launch the game to the main menu once and quit. `BepInEx/config/` and `BepInEx/LogOutput.log` now
+   exist.
 
-BepInEx docs: https://docs.bepinex.dev/articles/user_guide/installation/index.html. NOMM can also install BepInEx: on a vanilla game its first Install installs only BepInEx ([release.md](release.md#nomm-and-nomnom)).
+BepInEx docs: https://docs.bepinex.dev/articles/user_guide/installation/index.html. NOMM can also
+install BepInEx: on a vanilla game its first Install installs only BepInEx
+([release.md](release.md#nomm-and-nomnom)).
 
-Players open mod settings with BepInEx Configuration Manager (F1 in game), 18.4.1: https://github.com/BepInEx/BepInEx.ConfigurationManager. It is the player's install, not a dependency your package declares ([ui.md](ui.md#settings-and-configuration-manager)).
+Players open mod settings with BepInEx Configuration Manager (F1 in game), 18.4.1:
+https://github.com/BepInEx/BepInEx.ConfigurationManager. It is the player's install, not a
+dependency your package declares ([ui.md](ui.md#settings-and-configuration-manager)).
 
 ## Install the mod manager
 
-NOMM (Nuclear Option Mod Manager) installs and updates mods: https://github.com/Combat787/NOMM (5.4.1 is the latest; this skill was run on 5.4.0). Its catalog is NOMNOM: https://github.com/KopterBuzz/NOMNOM. Install testing and listing are in [release.md](release.md#nomm-and-nomnom).
+NOMM (Nuclear Option Mod Manager) installs and updates mods: https://github.com/Combat787/NOMM
+(5.4.1 is the latest; this skill was run on 5.4.0). Its catalog is NOMNOM:
+https://github.com/KopterBuzz/NOMNOM. Install testing and listing are in
+[release.md](release.md#nomm-and-nomnom).
 
 ## Decompile the game
 
@@ -52,58 +67,115 @@ NOMM (Nuclear Option Mod Manager) installs and updates mods: https://github.com/
 2. `ilspycmd -p -o .cache/decompiled/Assembly-CSharp "<game>/NuclearOption_Data/Managed/Assembly-CSharp.dll"`
 3. Gitignore `.cache/`. Decompile again after every game update (the `buildid` changes).
 
-The ILSpy desktop app (https://github.com/icsharpcode/ILSpy, v11.2) reads the same DLL interactively. How to read the decompile: [game.md](game.md#reading-the-game).
+The ILSpy desktop app (https://github.com/icsharpcode/ILSpy, v11.2) reads the same DLL
+interactively. How to read the decompile: [game.md](game.md#reading-the-game).
 
 ## Export the game's assets
 
-Prefabs, unit and weapon data, missions, HUD layout and input bindings live in assets, not code. Export them with AssetRipper (https://github.com/AssetRipper/AssetRipper, 2.0.0):
+Prefabs, unit and weapon data, missions, HUD layout and input bindings live in assets, not code.
+Export them with AssetRipper (https://github.com/AssetRipper/AssetRipper, 2.0.0):
 
-1. Start AssetRipper. `File` > `Settings`: `Script Content Level` = `Level 1`, `Script Export Format` = `Decompilation`. Save.
+1. Start AssetRipper. `File` > `Settings`: `Script Content Level` = `Level 1`,
+   `Script Export Format` = `Decompilation`. Save.
 2. `File` > `Open File`, pick `<game>/NuclearOption.exe`.
-3. `Export` > `Export all files`, pick an output folder outside every repo, enable `Create Subfolder`, click `Export Unity Project`.
-4. Wait for `Export : Finished post-export` in its console. A file window can open behind the browser window: check the taskbar.
+3. `Export` > `Export all files`, pick an output folder outside every repo, enable
+   `Create Subfolder`, click `Export Unity Project`.
+4. Wait for `Export : Finished post-export` in its console. A file window can open behind the
+   browser window: check the taskbar.
 
-In the output's `ExportedProject/Assets`: aircraft prefabs under `GameObject/` (`Fighter1.prefab` is the FS-12 Revoker), unit and weapon data under `MonoBehaviour/`, stock missions under `Resources/missions/`. Read `.prefab` and `.asset` files as text. Never commit or ship anything from the export.
+In the output's `ExportedProject/Assets`: aircraft prefabs under `GameObject/` (`Fighter1.prefab` is
+the FS-12 Revoker), unit and weapon data under `MonoBehaviour/`, stock missions under
+`Resources/missions/`. Read `.prefab` and `.asset` files as text. Never commit or ship anything from
+the export.
 
-Query the export with [scripts/export_query.py](../scripts/export_query.py) (set `NO_EXPORT_ASSETS` to that `Assets` folder): `find <text>`, `prefab <name>` for its objects and components, `--component <Type>` for a component's fields with references named, `asset <path>`, and `refs <path>` for everything that references an asset.
+Query the export with [scripts/export_query.py](../scripts/export_query.py) (set `NO_EXPORT_ASSETS`
+to that `Assets` folder): `find <text>`, `prefab <name>` for its objects and components,
+`--component <Type>` for a component's fields with references named, `asset <path>`, and
+`refs <path>` for everything that references an asset.
 
-For scripted reads of bundles and `.asset` data, use UnityPy (https://github.com/K0lb3/UnityPy): `pip install UnityPy TypeTreeGeneratorAPI`.
+For scripted reads of bundles and `.asset` data, use UnityPy (https://github.com/K0lb3/UnityPy):
+`pip install UnityPy TypeTreeGeneratorAPI`.
 
 ## Install NO-Agentic-Framework
 
-Get a checkout first if you have none: `git clone https://github.com/baanish/NO-Agentic-Framework`. This skill ships in that repository under `skills/`, but a copy of the skill alone (in a skills folder) has no framework with it. From the checkout's root, with the game closed: `pwsh -File tools/Install-Local.ps1`. The framework links in these references point at the repository on GitHub; the same files are in your checkout. Its `README.md` and `AGENTS.md` cover the options and what to do when it can't find the game. After you pull the checkout, `pwsh -File tools/Install-Skill.ps1` there updates the copy of this skill your agent loads (`docs/INSTALL-SKILL.md` says where each agent keeps it). Using it: [testing.md](testing.md).
+Get a checkout first if you have none: `git clone https://github.com/baanish/NO-Agentic-Framework`.
+This skill ships in that repository under `skills/`, but a copy of the skill alone (in a skills
+folder) has no framework with it. From the checkout's root, with the game closed:
+`pwsh -File tools/Install-Local.ps1`. The framework links in these references point at the
+repository on GitHub; the same files are in your checkout. Its `README.md` and `AGENTS.md` cover the
+options and what to do when it can't find the game. After you pull the checkout,
+`pwsh -File tools/Install-Skill.ps1` there updates the copy of this skill your agent loads
+(`docs/INSTALL-SKILL.md` says where each agent keeps it). Using it: [testing.md](testing.md).
 
 ## Blueprinter content mods: Unity, Blueprinter and Blender
 
 Blueprinter has two halves:
 
-- The in-game loader: https://github.com/nikkorap/NOBlueprinter-Releases (2.1.1, NOMM id `com.nikkorap.blueprinter`). Put `Blueprinter_<version>.dll` under `BepInEx/plugins`; `.nobp` mod files load from anywhere under `BepInEx/plugins`.
-- The editor, a Unity project: https://github.com/nikkorap/NOBlueprinter-Editor. Its setup guide is https://github.com/nikkorap/NOBlueprinter-Editor/blob/main/GUIDE.md (1 to 3 hours). Follow it; the steps below are its order with the traps marked.
+- The in-game loader: https://github.com/nikkorap/NOBlueprinter-Releases (2.1.1, NOMM id
+  `com.nikkorap.blueprinter`). Put `Blueprinter_<version>.dll` under `BepInEx/plugins`; `.nobp` mod
+  files load from anywhere under `BepInEx/plugins`.
+- The editor, a Unity project: https://github.com/nikkorap/NOBlueprinter-Editor. Its setup guide is
+  https://github.com/nikkorap/NOBlueprinter-Editor/blob/main/GUIDE.md (1 to 3 hours). Follow it; the
+  steps below are its order with the traps marked.
 
-1. Install Unity Hub (https://unity.com/download) and, through it, Unity 2022.3.62f2: open `unityhub://2022.3.62f2/7670c08855a9`, or find it at https://unity.com/releases/editor/archive. The user signs in and activates the licence.
+1. Install Unity Hub (https://unity.com/download) and, through it, Unity 2022.3.62f2: open
+   `unityhub://2022.3.62f2/7670c08855a9`, or find it at https://unity.com/releases/editor/archive.
+   The user signs in and activates the licence.
 2. Make the AssetRipper export above.
-3. Download the Blueprinter Unity Project ZIP from the editor's Releases page, extract it, and add it in Unity Hub (`Add` > `Add project from disk`).
-4. In Unity, `Blueprinter` > `Project Setup`: enter the game version, `Import Game Assemblies` (pick `NuclearOption.exe`), `Import Game Assets` (pick `ExportedProject/Assets`), `Import TMP Essentials` when asked and never `TMP Examples & Extras`, `Refresh Op References`, `Build _donotship`.
-5. Import and build the example (`Assets/Blueprinter/Example/myfirstmod.source.zip`) before your own mod. It proves the toolchain end to end.
+3. Download the Blueprinter Unity Project ZIP from the editor's Releases page, extract it, and add
+   it in Unity Hub (`Add` > `Add project from disk`).
+4. In Unity, `Blueprinter` > `Project Setup`: enter the game version, `Import Game Assemblies` (pick
+   `NuclearOption.exe`), `Import Game Assets` (pick `ExportedProject/Assets`),
+   `Import TMP Essentials` when asked and never `TMP Examples & Extras`, `Refresh Op References`,
+   `Build _donotship`.
+5. Import and build the example (`Assets/Blueprinter/Example/myfirstmod.source.zip`) before your own
+   mod. It proves the toolchain end to end.
 
-Never rename, move, edit or ship anything in `_donotship`. Building a mod writes `<DisplayName>_<Version>.nobp` to a folder you pick outside `Assets/Blueprinter/Mods` and `_donotship`.
+Never rename, move, edit or ship anything in `_donotship`. Building a mod writes
+`<DisplayName>_<Version>.nobp` to a folder you pick outside `Assets/Blueprinter/Mods` and
+`_donotship`.
 
-When `Assembly-CSharp.dll: The target path already exists and is read-only` keeps appearing, delete `Assets/TextMesh Pro/Examples & Extras`: no `.cs` file may sit under `Assets/`.
+When `Assembly-CSharp.dll: The target path already exists and is read-only` keeps appearing, delete
+`Assets/TextMesh Pro/Examples & Extras`: no `.cs` file may sit under `Assets/`.
 
-An agent drives Unity without its window with [scripts/unity_batch.py](../scripts/unity_batch.py): `python unity_batch.py <project> <Class.Method> --marker "[tag]" -- <arguments for the method>`. It runs the project's own editor version in batch mode through the Unity CLI (`unity run`, installed by Unity Hub; https://docs.unity.com/en-us/unity-cli), one editor per project at a time, and prints the verdict, the errors and your marker lines. The CLI's live-Editor commands (`unity command`, `unity eval`, `unity mcp`) need Unity 6 and do not reach this game's 2022.3 project.
+An agent drives Unity without its window with [scripts/unity_batch.py](../scripts/unity_batch.py):
+`python unity_batch.py <project> <Class.Method> --marker "[tag]" -- <arguments for the method>`. It
+runs the project's own editor version in batch mode through the Unity CLI (`unity run`, installed by
+Unity Hub; https://docs.unity.com/en-us/unity-cli), one editor per project at a time, and prints the
+verdict, the errors and your marker lines. The CLI's live-Editor commands (`unity command`,
+`unity eval`, `unity mcp`) need Unity 6 and do not reach this game's 2022.3 project.
 
-A sandboxed agent shell can fail a Unity batch build at licensing (exit 199 after a licensing IPC timeout, Unity 2022.3.62f2). Run Unity builds from a shell the sandbox does not confine, and don't retry inside it.
+A sandboxed agent shell can fail a Unity batch build at licensing (exit 199 after a licensing IPC
+timeout, Unity 2022.3.62f2). Run Unity builds from a shell the sandbox does not confine, and don't
+retry inside it.
 
-For Project Setup and the mod build, copy [scripts/BlueprinterBatch.cs](../scripts/BlueprinterBatch.cs) into the project's `Assets/Editor/` and run its methods in the order its header gives (Blueprinter Editor 0.1.3): `Verify` says which stage is next. `ImportGameAssemblies` must be a run of its own, since Unity compiles the game assemblies at the start of the next run. The template takes the newest Blueprinter Editor, so record the version a build was made with.
+For Project Setup and the mod build, copy
+[scripts/BlueprinterBatch.cs](../scripts/BlueprinterBatch.cs) into the project's `Assets/Editor/`
+and run its methods in the order its header gives (Blueprinter Editor 0.1.3): `Verify` says which
+stage is next. `ImportGameAssemblies` must be a run of its own, since Unity compiles the game
+assemblies at the start of the next run. The template takes the newest Blueprinter Editor, so record
+the version a build was made with.
 
-Blender: https://www.blender.org/download/, the latest stable release. Export settings and the export contract are in [aircraft-art.md](aircraft-art.md#exports-and-builds).
+Blender: https://www.blender.org/download/, the latest stable release. Export settings and the
+export contract are in [aircraft-art.md](aircraft-art.md#exports-and-builds).
 
 ## Bootstrap a fresh checkout or another build machine
 
-- When a Blueprinter project is checked out fresh, or builds move to another machine, run one scripted bootstrap before any build depends on it: list and install what the pipeline needs there (SDKs, Python imports, the asset export, the Unity licence, line-ending settings for hashed inputs), import once, restore the game assemblies and links, and check that donor scripts and references resolve. Then run one full pipeline end to end.
-- Before giving a machine or a sandboxed agent a queue of builds or game runs, run one narrow probe there in the real checkout: one Unity build past licensing, one game run to a verdict. When it fails, name the layer that failed (licence, lock file, sandbox, runner) before calling the capability missing, and send that step to an environment that can do it instead of retrying.
-- The first Unity import of a fresh checkout wipes `Library/ScriptAssemblies` and fails on partly loaded game types. Copy the game assemblies back and retry once. A build wrapper may retry this failure only.
-- Before authoring HUD content without the editor window (batch mode or over a remote shell), import the TextMesh Pro essentials. A missing TMP folder opens an import window, and with no desktop that is a window-creation error.
+- When a Blueprinter project is checked out fresh, or builds move to another machine, run one
+  scripted bootstrap before any build depends on it: list and install what the pipeline needs there
+  (SDKs, Python imports, the asset export, the Unity licence, line-ending settings for hashed
+  inputs), import once, restore the game assemblies and links, and check that donor scripts and
+  references resolve. Then run one full pipeline end to end.
+- Before giving a machine or a sandboxed agent a queue of builds or game runs, run one narrow probe
+  there in the real checkout: one Unity build past licensing, one game run to a verdict. When it
+  fails, name the layer that failed (licence, lock file, sandbox, runner) before calling the
+  capability missing, and send that step to an environment that can do it instead of retrying.
+- The first Unity import of a fresh checkout wipes `Library/ScriptAssemblies` and fails on partly
+  loaded game types. Copy the game assemblies back and retry once. A build wrapper may retry this
+  failure only.
+- Before authoring HUD content without the editor window (batch mode or over a remote shell), import
+  the TextMesh Pro essentials. A missing TMP folder opens an import window, and with no desktop that
+  is a window-creation error.
 
 ## Where to find docs
 
