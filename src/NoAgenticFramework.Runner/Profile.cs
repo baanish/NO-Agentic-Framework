@@ -382,8 +382,9 @@ public static class LiveInstall
         }
 
         // Listed before anything is written, so a run that dies at any point after leaves its recovery the files to delete. The
-        // framework's settings turn the disk log on, so the log is the run's to remove when the install had none.
-        var written = Profile.ConfigFiles(settings.Select(s => s.Guid).Concat(setGuids)).Select(f => Path.Combine("config", f)).Prepend(Framework).Append(Runs.LogOutput).ToList();
+        // framework's settings turn the disk log on, so the log is the run's to remove when the install had none, and its own Keys
+        // settings write its config.
+        var written = Profile.ConfigFiles(settings.Select(s => s.Guid).Concat(setGuids).Append(Protocol.PluginGuid)).Select(f => Path.Combine("config", f)).Prepend(Framework).Append(Runs.LogOutput).ToList();
         File.WriteAllText(Path.Combine(runDir, Created), JsonSerializer.Serialize(written.Where(f => !File.Exists(Path.Combine(bep, f)))));
         Profile.Copy(frameworkDll, Path.Combine(bep, Framework));
         var outputs = Profile.WriteConfig(Path.Combine(bep, "config"), runDir, settings);

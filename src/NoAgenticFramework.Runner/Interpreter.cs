@@ -56,7 +56,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
     public double? LastStepT { get; private set; }
 
-    /// <summary>The owner's first takeover in the host's window (F7, or a button on the F8 panel) and its position in the host's trace, once seen.</summary>
+    /// <summary>The owner's first takeover in the host's window (the takeover key, or a button on the panel) and its position in the host's trace, once seen.</summary>
     TraceRecord? takeover;
     int takeoverAt, takeoverScan;
 
@@ -1124,7 +1124,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
         if (Takeover() is { } owner)
         {
-            return Verdict.OwnerTookOver(owner.T, owner.Text(EventFields.Button), owner.Fields.GetValueOrDefault(EventFields.MissionTimeS) as double?);
+            return Verdict.OwnerTookOver(owner.T, owner.Text(EventFields.TakeoverKey), owner.Text(EventFields.Button), owner.Fields.GetValueOrDefault(EventFields.MissionTimeS) as double?);
         }
 
         if (peers.FirstOrDefault(p => !p.Bare && p.Game is { HasExited: true }) is { } exited)
@@ -1155,7 +1155,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
     /// <summary>
     /// After the owner took over, the runner sends nothing and keeps reading the trace until the game ends, the run is
-    /// cancelled, the scenario's time runs out or the owner hands back with F7 (<see cref="EventNames.OwnerReturn"/>), so the
+    /// cancelled, the scenario's time runs out or the owner hands back with the takeover key (<see cref="EventNames.OwnerReturn"/>), so the
     /// trace and the story hold what the owner did. The run is tainted either way, so nothing is left to run after a hand-back.
     /// </summary>
     void AwaitOwner()

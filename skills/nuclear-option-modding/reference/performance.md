@@ -1,6 +1,6 @@
 # Measuring frame cost
 
-Covers measuring what a mod costs per frame and comparing two builds or settings fairly. Read it before you quote any frame time, FPS or speedup, and before a release of a mod with per-frame work. How to keep hooks cheap is in [patching.md](patching.md#hooks); UI techniques are in [ui.md](ui.md#unity-ui-performance).
+Covers measuring what a mod costs per frame and comparing two builds or settings fairly. Read it before you quote any frame time, FPS or speedup. Measure frame time only when the diff adds or changes per-frame work. How to keep hooks cheap is in [patching.md](patching.md#hooks); UI techniques are in [ui.md](ui.md#unity-ui-performance).
 
 ## Measure with the framework when you can
 

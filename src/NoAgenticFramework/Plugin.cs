@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using BepInEx;
 using BepInEx.Bootstrap;
+using BepInEx.Configuration;
 using BepInEx.Logging;
 using Cysharp.Threading.Tasks;
 using HarmonyLib;
@@ -56,8 +57,9 @@ public sealed class Plugin : BaseUnityPlugin
     /// <summary>The run started with the game's sound off (no <c>--sound</c>), which a hand-back after a takeover restores.</summary>
     bool muted;
 
-    /// <summary>The owner holds the controls after F7 (<see cref="ToggleTakeover"/>); F7 again hands back.</summary>
+    /// <summary>The owner holds the controls after the takeover key (<see cref="ToggleTakeover"/>); the key again hands back.</summary>
     bool takenOver;
+    ConfigEntry<KeyCode> takeoverKey = null!;
     bool handedOff;
 
     /// <summary>A restart was accepted and the old mission is still running; the gate reads not ready from the command on.</summary>
@@ -195,7 +197,11 @@ public sealed class Plugin : BaseUnityPlugin
         });
         lastCommandAt = Time.realtimeSinceStartup;
         trace.Header();
-        Panel.Install(gameObject, args, trace);
+        // The game's default controls bind F2 to F4 (debug) and F9 and F10 (vote kick), and NORS and Unity Explorer take F7.
+        takeoverKey = Config.Bind("Keys", "Takeover", KeyCode.F6, "Takes the run over in the game window, handing the owner the controls and the game's sound, and hands it back");
+        var panelKey = Config.Bind("Keys", "Panel", KeyCode.F8, "Shows and hides the owner's panel in the game window");
+        Logger.LogInfo($"Takeover key {takeoverKey.Value}, panel key {panelKey.Value}");
+        Panel.Install(gameObject, args, trace, panelKey);
         gameObject.AddComponent<ScreenshotCamera.AttachedCamera>();
         video = gameObject.AddComponent<VideoRecorder>();
         Logger.LogInfo("Active, run folder " + args[at + 1]);
@@ -238,7 +244,7 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         // A group's clients are the host's run, which reads the host's trace alone, so only a single-player run or the host takes over.
-        if (!handedOff && Input.GetKeyDown(KeyCode.F7) && gate == GateStates.Active && (group?.Role is null or GroupRules.Host) && !quitRequested)
+        if (!handedOff && Input.GetKeyDown(takeoverKey.Value) && gate == GateStates.Active && (group?.Role is null or GroupRules.Host) && !quitRequested)
         {
             ToggleTakeover();
         }
@@ -318,7 +324,7 @@ public sealed class Plugin : BaseUnityPlugin
     }
 
     /// <summary>
-    /// F7 in the game window (decision 7): the owner takes the run over, or hands it back. Taking over undoes what a run holds:
+    /// The takeover key in the game window (decision 7): the owner takes the run over, or hands it back. Taking over undoes what a run holds:
     /// the input lock gives the owner's keyboard, mouse and joysticks back, the game's sound comes back, the time scale drops to
     /// 1x, and the framework lets go of whatever it flew, held or framed, then refuses fly, act, camera, video and hangar from the
     /// runner (<see cref="Handle"/>). owner_takeover tells the runner, which sends no step from there and ends the run INCONCLUSIVE
@@ -331,7 +337,7 @@ public sealed class Plugin : BaseUnityPlugin
         if (takenOver)
         {
             // Told first, so the runner stops before anything else changes.
-            trace!.Event(EventNames.OwnerTakeover, (EventFields.Button, EventNames.TakeoverKey), (EventFields.MissionTimeS, at), (RecordFields.By, EventNames.ByHuman));
+            trace!.Event(EventNames.OwnerTakeover, (EventFields.TakeoverKey, takeoverKey.Value.ToString()), (EventFields.MissionTimeS, at), (RecordFields.By, EventNames.ByHuman));
             Fly.Release("owner takeover");
             held.Clear();
             ScreenshotCamera.LetGo();
@@ -346,14 +352,14 @@ public sealed class Plugin : BaseUnityPlugin
                 trace.TimeScale(from, 1f, EventNames.ByHuman);
             }
 
-            Logger.LogInfo($"Takeover on at mission time {at:0.##} s: the owner has the controls and the sound; the run can't PASS or FAIL. F7 hands back.");
+            Logger.LogInfo($"Takeover on at mission time {at:0.##} s: the owner has the controls and the sound; the run can't PASS or FAIL. {takeoverKey.Value} hands back.");
             return;
         }
 
         inputLock?.Resume();
         AudioListener.volume = muted ? 0f : 1f;
         lastCommandAt = Time.realtimeSinceStartup;
-        trace!.Event(EventNames.OwnerReturn, (EventFields.Button, EventNames.TakeoverKey), (EventFields.MissionTimeS, at), (RecordFields.By, EventNames.ByHuman));
+        trace!.Event(EventNames.OwnerReturn, (EventFields.TakeoverKey, takeoverKey.Value.ToString()), (EventFields.MissionTimeS, at), (RecordFields.By, EventNames.ByHuman));
         Logger.LogInfo($"Takeover off at mission time {at:0.##} s: input {(inputLock != null ? "locked" : "left on")}, sound {(muted ? "muted" : "on")} again.");
     }
 
@@ -396,12 +402,12 @@ public sealed class Plugin : BaseUnityPlugin
     [DllImport("user32.dll")]
     static extern bool SetForegroundWindow(IntPtr window);
 
-    /// <summary>The takeover's hint in the bottom-left corner, IMGUI like the F8 panel, while the owner holds the controls.</summary>
+    /// <summary>The takeover's hint in the bottom-left corner, IMGUI like the panel, while the owner holds the controls.</summary>
     void OnGUI()
     {
         if (takenOver)
         {
-            GUI.Box(new Rect(8, Screen.height - 32, 190, 24), "Takeover: F7 to return");
+            GUI.Box(new Rect(8, Screen.height - 32, 190, 24), $"Takeover: {takeoverKey.Value} to return");
         }
     }
 
@@ -822,7 +828,7 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse($"the person has the staged scene, so {name} is disabled; use the game's controls, or stop and launch --stage again");
         if (takenOver && !Panel.Sending && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar or CommandNames.ConfigMenu or CommandNames.Input)
         {
-            return Refuse($"the owner took over with {EventNames.TakeoverKey}, so {name} would fight their input; it answers again once they press {EventNames.TakeoverKey} to hand back");
+            return Refuse($"the owner took over with {takeoverKey.Value}, so {name} would fight their input; it answers again once they press {takeoverKey.Value} to hand back");
         }
 
         return handler(args);

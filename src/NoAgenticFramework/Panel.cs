@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using BepInEx.Configuration;
 using Newtonsoft.Json.Linq;
 using NoAgenticFramework.Shared;
 using NuclearOption.DedicatedServer.Commands;
@@ -12,8 +13,8 @@ using F = NoAgenticFramework.Shared.SampleFields;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// The owner's F8 panel, in every run and session (decision 7), off until F8 (F7 is the owner's whole takeover, Plugin's
-/// ToggleTakeover). Its view buttons move the camera alone, through the camera command, each told as an owner_view event; every
+/// The owner's panel, in every run and session (decision 7), off until its key (the Keys.Panel setting, F8 by default; the
+/// takeover key is the owner's whole takeover, Plugin's ToggleTakeover). Its view buttons move the camera alone, through the camera command, each told as an owner_view event; every
 /// other button (flight, combat, spawns) is the owner taking the aircraft over, told as an owner_takeover event before its
 /// command goes, after which a scripted run sends no more steps.
 /// Every command a button sends is traced by: human. It draws with IMGUI, which reads Unity's own input, so it works with the
@@ -31,6 +32,7 @@ internal sealed class Panel : MonoBehaviour
     static readonly (string Name, int HdgDeg, int PitchDeg)[] Orbits = { ("behind", 180, 10), ("side", 90, 5), ("front quarter", 35, 10), ("below", 160, -35) };
 
     Trace trace = null!;
+    ConfigEntry<KeyCode> key = null!;
     Rect window = new(20, 20, 380, 0);
     bool visible;
     int spawnNumber, distanceM = 150;
@@ -45,17 +47,19 @@ internal sealed class Panel : MonoBehaviour
     internal static bool Sending { get; private set; }
 
     /// <summary>In every run and session; a headless group client draws nothing.</summary>
-    public static void Install(GameObject host, string[] args, Trace trace)
+    public static void Install(GameObject host, string[] args, Trace trace, ConfigEntry<KeyCode> key)
     {
         if (args.Contains(Protocol.LaunchFlag) && !Application.isBatchMode)
         {
-            host.AddComponent<Panel>().trace = trace;
+            var panel = host.AddComponent<Panel>();
+            panel.trace = trace;
+            panel.key = key;
         }
     }
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.F8))
+        if (Input.GetKeyDown(key.Value))
         {
             visible = !visible;
         }
@@ -69,7 +73,7 @@ internal sealed class Panel : MonoBehaviour
     {
         if (visible && GameManager.gameState == GameState.SinglePlayer && MissionManager.IsRunning)
         {
-            window = GUILayout.Window(GetInstanceID(), window, Draw, "Agentic panel (F8)", GUILayout.Width(380));
+            window = GUILayout.Window(GetInstanceID(), window, Draw, $"Agentic panel ({key.Value})", GUILayout.Width(380));
         }
     }
 

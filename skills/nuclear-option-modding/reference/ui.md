@@ -101,5 +101,5 @@ All additive.
 - Do switch off the player's Rewired maps while you own a device, as `ChatBox` does, and re-enable only the maps you switched off. Switch them off again each frame while a button is held, since closing chat re-enables every map.
 - Do restore input only after the key or button is released; Rewired reads a held key as a new press. Take the keyboard in the same frame the click starts typing.
 - Do mirror chat while typing: `GameplayUI.AllowPauseKeybind = false` and `CursorFlags.Chat` set. Gate hotkeys off in chat, the game menu, or a text field (`InputFieldChecker.InsideInputField`).
-- Do check the default bindings in `resources.assets` before picking keys. At 0.34.2 the number row, H, and Y are unbound in flight. `KeyboardShortcut.IsDown` ignores keys pressed with Shift or Ctrl held.
+- Do check the default bindings in `resources.assets` before picking keys. At 0.34.2 the number row, H, and Y are unbound in flight. Of the function keys the defaults bind F2 to F4 (debug) and F9 and F10 (vote kick yes and no). `KeyboardShortcut.IsDown` ignores keys pressed with Shift or Ctrl held.
 - Do define precedence with other mods' input explicitly (for map right-click: stock unit orders first, the mod while its menu is open, NOAutopilot otherwise) and test both open and closed transitions.
