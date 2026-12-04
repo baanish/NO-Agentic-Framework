@@ -51,6 +51,12 @@ public static class InputRules
             : name;
     }
 
+    /// <summary>The prefix of a place that is a unit's icon on the full map: <c>unit:own</c> or <c>unit:&lt;UniqueName&gt;</c>.</summary>
+    public const string UnitPlace = "unit:";
+
+    /// <summary>The unit a place names by its map icon, or null when the place is not <see cref="UnitPlace"/>.</summary>
+    public static string? MapIconUnit(string at) => at.StartsWith(UnitPlace, System.StringComparison.Ordinal) ? at.Substring(UnitPlace.Length) : null;
+
     /// <summary>A place as screen pixels, or null for a UI graphic's name.</summary>
     public static (float X, float Y)? Pixels(string at)
     {
@@ -111,7 +117,12 @@ public static class InputRules
 
         if (action == CommandArgs.Pointer && value.Length == 0 || drag && (value.Length == 0 || !args.TryGetValue(CommandArgs.From, out var from) || from.Length == 0))
         {
-            return drag ? "drag=<x>,<y>|<UI name> takes from=<x>,<y>|<UI name>" : "pointer=<x>,<y>|<UI name>|off";
+            return drag ? "drag=<x>,<y>|unit:<name>|<UI name> takes from=<x>,<y>|unit:<name>|<UI name>" : "pointer=<x>,<y>|unit:<name>|<UI name>|off";
+        }
+
+        if ((action == CommandArgs.Pointer || drag) && new[] { value, args.TryGetValue(CommandArgs.From, out var on) ? on : "" }.FirstOrDefault(at => MapIconUnit(at) == "") is { } noUnit)
+        {
+            return $"{noUnit} names no unit: unit:<UniqueName> or unit:own";
         }
 
         if ((action == CommandArgs.Pointer || drag) && new[] { value, args.TryGetValue(CommandArgs.From, out var start) ? start : "" }.FirstOrDefault(at => at.Contains(',') && Pixels(at) is null) is { } bad)
