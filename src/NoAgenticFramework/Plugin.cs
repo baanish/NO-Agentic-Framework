@@ -132,6 +132,7 @@ public sealed class Plugin : BaseUnityPlugin
         ContentWait.Patch(harmony, runDir);
         Fly.Patch(harmony);
         Handoff.Patch(harmony);
+        VirtualInput.Patch(harmony);
         Observation.Patch(harmony);
         FlightTelemetry.Patch(harmony);
         GameAi.Patch(harmony);
@@ -186,6 +187,7 @@ public sealed class Plugin : BaseUnityPlugin
             Command(CommandNames.Perf, PerfCommand),
             Command(CommandNames.Hangar, HangarMenu.Command),
             Command(CommandNames.ConfigMenu, Act.ConfigMenu),
+            Command(CommandNames.Input, VirtualInput.Command),
             Command(CommandNames.Quit, _ =>
             {
                 Fly.Release("the run ended");
@@ -242,7 +244,7 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         // A group's clients are the host's run, which reads the host's trace alone, so only a single-player run or the host takes over.
-        if (!handedOff && Input.GetKeyDown(takeoverKey.Value) && gate == GateStates.Active && (group?.Role is null or GroupRules.Host) && !quitRequested)
+        if (!handedOff && Input.GetKeyDown(takeoverKey.Value) && !VirtualInput.Down(takeoverKey.Value) && gate == GateStates.Active && (group?.Role is null or GroupRules.Host) && !quitRequested)
         {
             ToggleTakeover();
         }
@@ -339,6 +341,7 @@ public sealed class Plugin : BaseUnityPlugin
             trace!.Event(EventNames.OwnerTakeover, (EventFields.TakeoverKey, takeoverKey.Value.ToString()), (EventFields.MissionTimeS, at), (RecordFields.By, EventNames.ByHuman));
             Fly.Release("owner takeover");
             held.Clear();
+            VirtualInput.Release();
             ScreenshotCamera.LetGo();
             video?.Stop("the owner took over");
             inputLock?.Suspend();
@@ -386,6 +389,7 @@ public sealed class Plugin : BaseUnityPlugin
         trace!.TimeScale(from, 0f, EventNames.ByAgentic);
         inputLock?.Release();
         inputLock = null;
+        VirtualInput.Release();
         muted |= args.TryGetValue(CommandArgs.Mute, out var mute) && mute == "true";
         AudioListener.volume = muted ? 0f : 1f;
         personDriving = handedOff = true;
@@ -503,7 +507,7 @@ public sealed class Plugin : BaseUnityPlugin
             {
                 (CommandNames.Fly, Fly.Missing), ("fly mode=ai", Handoff.Missing), ("fly mode=takeoff", Handoff.Missing), ("fly mode=land", Handoff.Missing), ("fly mode=taxi", Handoff.Missing),
                 (CommandNames.Ai, GameAi.Missing), ("fly mode=ai target=", GameAi.Missing), ("act hold=", InputController.Missing),
-                ("camera mode=cockpit", ScreenshotCamera.CockpitMissing), (CommandNames.Hangar, HangarMenu.Missing),
+                ("camera mode=cockpit", ScreenshotCamera.CockpitMissing), (CommandNames.Hangar, HangarMenu.Missing), (CommandNames.Input, VirtualInput.Missing),
             }.Where(d => d.Item2.Length > 0)
             .Select(d => new Dictionary<string, string> { [ReplyFields.Command] = d.Item1, [ReplyFields.Member] = d.Item2 }).ToList();
         reply[ReplyFields.Bound] = observation!.Bound.ToList();
@@ -823,9 +827,9 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         // The owner's own panel buttons still go; the runner's would fight the owner's hands.
-        if (handedOff && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Time or CommandNames.Freeze or CommandNames.Unfreeze or CommandNames.Hangar)
+        if (handedOff && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Time or CommandNames.Freeze or CommandNames.Unfreeze or CommandNames.Hangar or CommandNames.Input)
             return Refuse($"the person has the staged scene, so {name} is disabled; use the game's controls, or stop and launch --stage again");
-        if (takenOver && !Panel.Sending && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar or CommandNames.ConfigMenu)
+        if (takenOver && !Panel.Sending && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar or CommandNames.ConfigMenu or CommandNames.Input)
         {
             return Refuse($"the owner took over with {takeoverKey.Value}, so {name} would fight their input; it answers again once they press {takeoverKey.Value} to hand back");
         }

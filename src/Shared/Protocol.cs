@@ -248,6 +248,12 @@ public static class CommandNames
     public const string ConfigMenu = "config_menu";
 
     /// <summary>
+    /// <c>input key=&lt;KeyCode&gt; press=down|up</c>, <c>input pointer=&lt;x&gt;,&lt;y&gt;|off</c> or <c>input scroll=&lt;notches&gt;</c>: the
+    /// virtual keyboard and mouse that UnityEngine.Input reads, for a mod's hotkey or the UI. A call, not a step.
+    /// </summary>
+    public const string Input = "input";
+
+    /// <summary>
     /// <c>freeze</c> stops sim time for a capture: it keeps the time scale it found and sets 0, through the game's
     /// TimeScaleManager as <c>time</c> does; <c>unfreeze</c> puts back the kept scale. Refused while frozen (freeze) or not
     /// (unfreeze), and <c>time</c> is refused while frozen, so the kept scale is the one to restore.
@@ -300,6 +306,7 @@ public static class CommandNames
         [State] = new[] { CommandArgs.Tier },
         [Suggest] = new string[0],
         [Handoff] = new[] { CommandArgs.Mute },
+        [Input] = new[] { CommandArgs.Key, CommandArgs.Press, CommandArgs.Pointer, CommandArgs.Scroll },
     };
 }
 
@@ -385,6 +392,9 @@ public static class CommandArgs
     public const string NoTarget = "none";
     public const string Up = "up";
     public const string Down = "down";
+    public const string Press = "press";
+    public const string Pointer = "pointer";
+    public const string Scroll = "scroll";
     public const string Plus = "+";
     public const string Minus = "-";
     public const float MaxHoldS = 30f;
@@ -463,6 +473,9 @@ public static class ReplyFields
 {
     public const string Ok = "ok";
     public const string Refused = "refused";
+
+    /// <summary>The frame (Time.frameCount) an input change shows on.</summary>
+    public const string Frame = "frame";
     public const string Ready = "ready";
     public const string Gate = "gate";
     public const string GameState = "game_state";

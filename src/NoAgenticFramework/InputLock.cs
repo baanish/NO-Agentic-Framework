@@ -10,7 +10,7 @@ namespace NoAgenticFramework;
 /// map on the player's Rewired player (ChatBox's pattern, ChatBox.cs:54-61, widened to joysticks) and holds
 /// GameplayUI.AllowPauseKeybind false, which keeps Escape from pausing (GameplayUI.cs:267). Both are re-asserted every frame,
 /// since the game turns them back on (ChatBox.cs:72-84, GameplayUI.cs:78 on every scene load). A key or mouse button that still goes down, which a mod's own hotkey could read
-/// through UnityEngine.Input, is written as human_input. <see cref="Release"/> gives back only the maps it switched off.
+/// through UnityEngine.Input, is written as human_input, unless it is the framework's own (VirtualInput). <see cref="Release"/> gives back only the maps it switched off.
 /// Without <paramref name="locks"/>, in a computer-use session, it only writes human_input, which there is Codex's input (decision 15).
 /// </summary>
 internal sealed class InputLock(Trace trace, bool locks)
@@ -26,7 +26,7 @@ internal sealed class InputLock(Trace trace, bool locks)
     public void Tick()
     {
         // During a takeover every press is the owner's own flying, told by owner_takeover rather than press by press.
-        if (Input.anyKeyDown && !suspended)
+        if (Input.anyKeyDown && !suspended && !VirtualInput.AnyDown)
         {
             bool mouse = Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Input.GetMouseButtonDown(2);
             trace.Event(EventNames.HumanInput, (EventFields.Device, mouse ? EventFields.Mouse : EventFields.Key));
