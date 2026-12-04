@@ -1,0 +1,36 @@
+// NO Map Overhaul v0.7.0-beta-1's map tools, driven only by the input step: a typed note.
+// The mod has no AgenticState() and logs nothing from its tools, so each check reads the mod's own graphics through ui.
+// The game is never brought to the front: the input step's virtual keyboard and mouse work unfocused.
+// Get the plugin first (README.md here), then from the repo root: no-agentic run examples/acceptance/map_overhaul/text_note.scenario.jsonc
+// The note itself is drawn as glyph meshes, so the placed note is shown in a screenshot for a person, which never decides
+// the verdict. The checks read the Text tool's strip.
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "plugins": ["../../../.cache/mods/NoMapOverhaul-v0.7.0-beta-1/BepInEx/plugins/NoMapOverhaul/"],
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "record": { "path": "focused" }, "label": "whether the game had the foreground" },
+    { "act": { "map": "open" } },
+    { "require": { "path": "map_open", "eq": true }, "within": 2, "label": "the full map is open" },
+    // The rail's cells are named after their tools, and every text on it is a TMP graphic named Text.
+    { "watch": { "ui": "Text" } },
+    { "input": { "key": "3", "press": "tap", "frames": 2 } },
+    { "require": { "visible": "Text", "with_text": "Text" }, "within": 2, "label": "the Text tool is picked" },
+
+    { "input": { "pointer": "640,360" } },
+    { "input": { "button": "left", "press": "tap", "frames": 2 } },
+    { "check": { "visible": "Text", "with_text": "0/64" }, "within": 2, "label": "a click on the map starts a note" },
+    // hello holds H, which toggles the rail unless the keys stand down while a note is typed.
+    { "input": { "text": "hello" } },
+    { "check": { "visible": "Text", "with_text": "5/64" }, "within": 2, "label": "the typed text reaches the note, 5 of 64 characters" },
+    { "check": { "visible": "Text", "with_text": "Text" }, "label": "typing H leaves the rail open" },
+    // The mod reads Enter from Input.inputString, as Unity gives it, so Enter is typed rather than pressed as a key.
+    { "input": { "text": "\r" } },
+    { "check": { "not": { "visible": "Text", "with_text": "5/64" } }, "within": 2, "label": "Enter places the note" },
+    { "screenshot": { "name": "note_placed" } },
+
+    { "input": { "pointer": "off" } },
+  ],
+}

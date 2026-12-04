@@ -1,0 +1,37 @@
+// NO Map Overhaul v0.7.0-beta-1's map tools, driven only by the input step: the rail key, the tool keys and the channel keys.
+// The mod has no AgenticState() and logs nothing from its tools, so each check reads the mod's own graphics through ui.
+// The game is never brought to the front: the input step's virtual keyboard and mouse work unfocused.
+// Get the plugin first (README.md here), then from the repo root: no-agentic run examples/acceptance/map_overhaul/rail_and_keys.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "plugins": ["../../../.cache/mods/NoMapOverhaul-v0.7.0-beta-1/BepInEx/plugins/NoMapOverhaul/"],
+  // Two Broadcast channels for Shift+1 and Shift+2 to pick. Seeding a setting also proves the plugin loaded.
+  "config": { "com.baanish.nuclearoption.mapoverhaul": { "Map Tools / Sharing": { "BroadcastChannels": "alpha,bravo" } } },
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "record": { "path": "focused" }, "label": "whether the game had the foreground" },
+    { "act": { "map": "open" } },
+    { "require": { "path": "map_open", "eq": true }, "within": 2, "label": "the full map is open" },
+    // The rail's cells are named after their tools, and every text on it is a TMP graphic named Text.
+    { "watch": { "ui": "Text" } },
+    { "watch": { "ui": "Pen" } },
+
+    { "input": { "key": "H", "press": "tap", "frames": 2 } },
+    { "check": { "visible": "Pen" }, "within": 2, "label": "H opens the rail on its tool cells" },
+    { "input": { "key": "H", "press": "tap", "frames": 2 } },
+    { "check": { "not": { "visible": "Pen" } }, "within": 2, "label": "H again closes the rail" },
+
+    { "input": { "key": "4", "press": "tap", "frames": 2 } },
+    { "check": { "visible": "Text", "with_text": "Pen" }, "within": 2, "label": "4 opens the rail on Pen" },
+    { "input": { "key": "5", "press": "tap", "frames": 2 } },
+    { "check": { "visible": "Text", "with_text": "Waypoint" }, "within": 2, "label": "5 picks Waypoint" },
+
+    { "input": { "key": "Shift+2", "press": "tap", "frames": 2 } },
+    { "check": { "visible": "Text", "with_text": "Draw to: bravo" }, "within": 2, "label": "Shift+2 picks the second channel" },
+    { "input": { "key": "Shift+1", "press": "tap", "frames": 2 } },
+    { "check": { "visible": "Text", "with_text": "Draw to: alpha" }, "within": 2, "label": "Shift+1 picks the first channel" },
+    { "screenshot": { "name": "rail_on_alpha" } },
+  ],
+}

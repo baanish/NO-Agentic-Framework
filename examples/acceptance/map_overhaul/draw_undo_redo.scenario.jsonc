@@ -1,0 +1,42 @@
+// NO Map Overhaul v0.7.0-beta-1's map tools, driven only by the input step: a Pen drag, Z, Y and a right click on the drawing.
+// The mod has no AgenticState() and logs nothing from its tools, so the check reads the mod's own graphics through ui.
+// The drawing's graphic, Strokes, stays in place once made and only its mesh empties, which ui does not read, so Z, Y and the
+// right click are shown in screenshots for a person, which never decide the verdict.
+// The game is never brought to the front: the input step's virtual keyboard and mouse work unfocused.
+// Get the plugin first (README.md here), then from the repo root: no-agentic run examples/acceptance/map_overhaul/draw_undo_redo.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "plugins": ["../../../.cache/mods/NoMapOverhaul-v0.7.0-beta-1/BepInEx/plugins/NoMapOverhaul/"],
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "record": { "path": "focused" }, "label": "whether the game had the foreground" },
+    { "act": { "map": "open" } },
+    { "require": { "path": "map_open", "eq": true }, "within": 2, "label": "the full map is open" },
+    // The rail's cells are named after their tools, and every text on it is a TMP graphic named Text.
+    { "watch": { "ui": "Text" } },
+    { "input": { "key": "4", "press": "tap", "frames": 2 } },
+    { "require": { "visible": "Text", "with_text": "Pen" }, "within": 2, "label": "Pen is picked" },
+
+    // Each drawing puts its lines in its own graphic named Strokes, made with the first drawing, so it is watched after the drag.
+    { "input": { "drag": "720,420", "from": "560,300", "seconds": 0.5 } },
+    { "watch": { "ui": "Strokes" } },
+    { "check": { "path": "ui.Strokes.count", "eq": 1 }, "within": 2, "label": "a drag with Pen draws a drawing" },
+    // A step doesn't wait out a drag, so Z waits until the drag has released.
+    { "wait": { "path": "own.alive", "eq": true }, "hold": 1, "timeout": 5, "label": "the drag has released" },
+    { "screenshot": { "name": "drawn" } },
+    { "input": { "key": "Z", "press": "tap", "frames": 2 } },
+    { "screenshot": { "name": "after_undo" } },
+    { "input": { "key": "Y", "press": "tap", "frames": 2 } },
+    { "screenshot": { "name": "after_redo" } },
+
+    // 640,360 lies on the drag's line, halfway along it.
+    { "input": { "pointer": "640,360" } },
+    { "input": { "button": "right", "press": "tap", "frames": 2 } },
+    { "screenshot": { "name": "after_right_click" } },
+    { "input": { "key": "Z", "press": "tap", "frames": 2 } },
+    { "screenshot": { "name": "deleted_then_undone" } },
+    { "input": { "pointer": "off" } },
+  ],
+}
