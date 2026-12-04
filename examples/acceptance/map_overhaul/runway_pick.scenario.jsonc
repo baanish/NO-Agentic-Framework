@@ -1,0 +1,44 @@
+// NO Map Overhaul v0.7.0-beta-1's Runway tool, driven only by the input step: a click on a runway end targets it, a second clears it.
+// The mod has no AgenticState() and logs nothing from its tools, so each check reads the Runway tool's strip through ui:
+// a targeted end adds the Flip, Slot and Clear options. The hover bar is a mesh, shown in a screenshot for a person.
+// The game is never brought to the front, and the click lands while the PC's own mouse sits anywhere.
+// Get the plugin first (README.md here), then from the repo root: no-agentic run examples/acceptance/map_overhaul/runway_pick.scenario.jsonc
+{
+  "mission": "builtin:Escalation",
+  "observe": true,
+  "mods": "clean",
+  "plugins": ["../../../.cache/mods/NoMapOverhaul-v0.7.0-beta-1/BepInEx/plugins/NoMapOverhaul/"],
+  "timeout": 180,
+  "steps": [
+    { "record": { "path": "focused" }, "label": "whether the game had the foreground" },
+    // The hangar centres the map on Sandrift Airbase, so its runway sits at a known place on screen.
+    { "hangar": { "open": "Sandrift Airbase" } },
+    { "require": { "path": "hangar.open", "eq": true }, "within": 60, "label": "Sandrift's hangar is open" },
+    { "hangar": { "close": true } },
+    { "camera": { "mode": "map" } },
+    { "require": { "path": "map_open", "eq": true }, "within": 5, "label": "the full map is open" },
+    { "watch": { "ui": "Text" } },
+    { "input": { "key": "9", "press": "tap", "frames": 3 } },
+    { "require": { "visible": "Text", "with_text": "Click a runway end to target it and show its approaches. Receive only. Sharing off." }, "within": 2, "label": "the Runway tool is picked, nothing targeted" },
+    // Five notches zoom in 5% each from the default 2, and each scroll finishes rolling before the next.
+    { "require": { "path": "map_zoom", "eq": 2 }, "label": "the map opens at the game's default zoom, 2" },
+    { "input": { "scroll": 5 } },
+    { "require": { "path": "map_zoom", "near": 2.5526, "tol": 0.001 }, "within": 3, "for": 0.5, "label": "the first five notches zoom in" },
+    { "input": { "scroll": 5 } },
+    { "require": { "path": "map_zoom", "near": 3.2578, "tol": 0.001 }, "within": 3, "for": 0.5, "label": "the next five notches zoom in" },
+    { "input": { "scroll": 5 } },
+    { "require": { "path": "map_zoom", "near": 4.1579, "tol": 0.001 }, "within": 3, "for": 0.5, "label": "the last five notches zoom in" },
+
+    // Sandrift 36's end, at this zoom on a 1280x720 window.
+    { "input": { "pointer": "648,371" } },
+    { "check": { "not": { "log": "Exception" } }, "for": 1, "label": "the pointer rests on the runway end" },
+    { "screenshot": { "name": "runway_hover" } },
+    { "input": { "button": "left", "press": "tap", "frames": 3 } },
+    { "check": { "visible": "Text", "with_text": "Flip" }, "within": 2, "label": "a click on the runway end targets it" },
+    { "screenshot": { "name": "runway_targeted" } },
+    { "input": { "button": "left", "press": "tap", "frames": 3 } },
+    { "check": { "not": { "visible": "Text", "with_text": "Flip" } }, "within": 2, "label": "a second click on the same end clears it" },
+
+    { "input": { "pointer": "off" } },
+  ],
+}
