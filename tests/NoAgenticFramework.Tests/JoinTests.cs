@@ -179,6 +179,7 @@ internal static class JoinTests
 
     static void JoinLaunchArgs()
     {
+        WindowsOnly("the @file path is resolved against a Windows drive path");
         var (join, error) = CliArguments.Join(new[] { "run", "x.scenario.jsonc", "--join", "@pairs/a.join" }, @"E:\mod");
         Expect(error is null, "the @file target is accepted");
         string args = Game.SessionNetArgs(steamMp: false, join, "_agentic m");
@@ -197,6 +198,7 @@ internal static class JoinTests
 
     static void JoinRecordedArgs()
     {
+        WindowsOnly("the @file path is resolved against a Windows drive path");
         ExpectText(Game.SessionNetArgs(steamMp: false, Game.RecordedJoin("192.0.2.10:7777"), "_agentic m"), $"{Protocol.SteamMpFlag} {Protocol.JoinFlag} \"<{JoinRules.Udp}>\"");
         ExpectText(Game.SessionNetArgs(steamMp: false, Game.RecordedJoin("76561197960287930"), "_agentic m"), $"{Protocol.SteamMpFlag} {Protocol.JoinFlag} \"<{JoinRules.Steam}>\"");
         var (join, _) = CliArguments.Join(new[] { "run", "x.scenario.jsonc", "--join", "@pairs/a.join" }, @"E:\mod");
@@ -218,7 +220,10 @@ internal static class JoinTests
         ExpectText(Join("--join", "nowhere"), "--join: join target nowhere is neither a SteamID64 (17 digits) nor <address>:<port>");
         ExpectText(Join("--join", "@"), "--join @<file> needs a file path");
         ExpectText(Join("--join", "@pairs/a.join"), "@" + Path.Combine(cwd, "pairs", "a.join"));
-        ExpectText(Join("--join", @"@C:\x\a.join"), @"@C:\x\a.join");
+        if (OperatingSystem.IsWindows())
+        {
+            ExpectText(Join("--join", @"@C:\x\a.join"), @"@C:\x\a.join");
+        }
         ExpectText(Join("--digest"), "(none)");
     }
 

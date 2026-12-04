@@ -128,6 +128,7 @@ internal static class GroupTests
     /// </summary>
     static void OutsideBind()
     {
+        WindowsOnly("Windows lists a dual-stack socket on ::ffff:127.0.0.1 as 127.0.0.1 in its UDP listener table");
         static (Socket Socket, int Port) Bind(string address)
         {
             var socket = new Socket(AddressFamily.InterNetworkV6, SocketType.Dgram, ProtocolType.Udp) { DualMode = true };

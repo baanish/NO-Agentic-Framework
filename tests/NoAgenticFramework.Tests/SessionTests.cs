@@ -21,7 +21,11 @@ internal static class SessionTests
     /// The level-1 data sits 8-byte aligned, so reading the flags at offset 12 took SessionState, 0 for an active session, and
     /// every active session read as locked. A null here means the session id isn't where the layout says, so the flags aren't either.
     /// </summary>
-    static void LockStateLayout() => Expect(Game.SessionLocked() is not null, "WTSINFOEX's SessionId at offset 8 is this process's session");
+    static void LockStateLayout()
+    {
+        WindowsOnly("the lock state is read through wtsapi32");
+        Expect(Game.SessionLocked() is not null, "WTSINFOEX's SessionId at offset 8 is this process's session");
+    }
 
     static readonly string[] Commands = { Session.Run, Session.Launch, Session.Call, Session.Stop };
     static readonly SessionMarker Launched = new(Session.Launch, @"C:\runs\poke", @"C:\Missions\_agentic airborne", 4242, 51000);

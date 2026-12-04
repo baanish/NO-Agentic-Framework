@@ -335,6 +335,11 @@ internal static class ScenarioFileTests
     /// <summary>A clean run loads the framework and its plugins entries alone, so lint knows every GUID a config can name there.</summary>
     static void ConfigLint()
     {
+        if (!FixtureModLintable)
+        {
+            throw new SkipException(FixtureModUnbuilt);
+        }
+
         string fixture = Path.Combine(RepoRoot, "tests", "fixtures", "FixtureMod", "bin", "Release", "netstandard2.1").Replace('\\', '/');
         string clean = $"\"mission\": \"airborne\", \"mods\": \"clean\", \"plugins\": [\"{fixture}\"],";
         string step = "{ \"config\": { \"guid\": \"GUID\", \"section\": \"Fixture\", \"key\": \"Hide\", \"value\": \"Alpha\" } }, ";
@@ -524,6 +529,15 @@ internal static class ScenarioFileTests
     }
 
     /// <summary>
+    /// The fixture mod builds against the game's own assemblies (build/Build.ps1), so off Windows it is usually not built;
+    /// there the scenarios that load it are skipped until it is. On Windows an unbuilt fixture mod stays a failure.
+    /// </summary>
+    static bool FixtureModLintable => OperatingSystem.IsWindows()
+        || File.Exists(Path.Combine(RepoRoot, "tests", "fixtures", "FixtureMod", "bin", "Release", "netstandard2.1", "NoAgenticFixture.dll"));
+
+    const string FixtureModUnbuilt = "the fixture mod is not built (build/Build.ps1 builds it against the game)";
+
+    /// <summary>
     /// The examples are read where they stand, since the fixture ones name the fixture mod's build folder by a relative path.
     /// Each loads under its file's name, which names its run folder and its story.
     /// The NO Map Overhaul examples load a published plugin a person downloads into .cache/mods, so they are skipped until it is there.
@@ -541,6 +555,13 @@ internal static class ScenarioFileTests
         var files = Directory.GetFiles(Templates, "*" + ScenarioFile.Extension, SearchOption.AllDirectories)
             .Concat(Directory.GetFiles(examples, "*" + ScenarioFile.Extension, SearchOption.AllDirectories)
                 .Where(f => mapOverhaulFetched || !f.StartsWith(mapOverhaul + Path.DirectorySeparatorChar, StringComparison.Ordinal))).ToList();
+        if (!FixtureModLintable)
+        {
+            var fixtureExamples = files.Where(f => File.ReadAllText(f).Contains("tests/fixtures/FixtureMod/", StringComparison.Ordinal)).ToList();
+            Console.WriteLine($"SKIP linting the {fixtureExamples.Count} examples that load the fixture mod: {FixtureModUnbuilt}");
+            files = files.Except(fixtureExamples).ToList();
+        }
+
         Expect(files.Count >= 12, $"expected the smoke and selftest templates and the examples, found {files.Count}");
         foreach (var file in files)
         {

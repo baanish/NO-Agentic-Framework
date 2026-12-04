@@ -44,12 +44,18 @@ internal static class Program
         tests.AddRange(SweepTests.All);
 
         var failed = 0;
+        var skipped = 0;
         foreach (var (name, test) in tests)
         {
             try
             {
                 test();
                 Console.WriteLine($"PASS {name}");
+            }
+            catch (SkipException skip)
+            {
+                skipped++;
+                Console.WriteLine($"SKIP {name}: {skip.Message}");
             }
             catch (Exception exception)
             {
@@ -58,7 +64,8 @@ internal static class Program
             }
         }
 
-        Console.WriteLine(failed == 0 ? $"All {tests.Count} tests passed." : $"{failed} of {tests.Count} tests failed.");
+        int ran = tests.Count - skipped;
+        Console.WriteLine((failed == 0 ? $"All {ran} tests passed." : $"{failed} of {ran} tests failed.") + (skipped == 0 ? "" : $" {skipped} skipped."));
         return failed == 0 ? 0 : 1;
     }
 
@@ -91,6 +98,18 @@ internal static class Program
             }
 
             return dir?.FullName ?? throw new InvalidOperationException("no AGENTS.md above " + AppContext.BaseDirectory);
+        }
+    }
+
+    /// <summary>A test that can't run here: Main reports it as SKIP, counted neither as passed nor as failed.</summary>
+    internal sealed class SkipException(string reason) : Exception(reason);
+
+    /// <summary>Skips the calling test off Windows, for one that reads what only Windows has (the registry, a Win32 API, its path or socket rules).</summary>
+    internal static void WindowsOnly(string what)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            throw new SkipException($"Windows only: {what}");
         }
     }
 
