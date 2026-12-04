@@ -25,7 +25,7 @@ A sandboxed agent shell can be refused the game (`UnauthorizedAccessException` o
 ## Test what the change touches
 
 - Run the builds, checks and game runs the diff can affect, and no others.
-- A fix ships without a new check that guards against the same bug. Add one only when the bug has already come back once, or when an ordinary edit could cause it and players wouldn't notice until release.
+- A fix ships without a new check that guards against the same bug. This overrides any general workflow step that asks for a new test proving each fix. Add one only when the bug has already come back once, or when an ordinary edit could cause it and players wouldn't notice until release.
 - Roll forward. When something slips through, the next change fixes it.
 - A review bot liking a check, or asking for one, is no reason to add it.
 - These rules cover mods. The framework's own unit tests are exempt. They run in seconds without the game, and a framework regression silently changes every mod's verdict, a bug players wouldn't notice. A framework change still runs only the in-game checks its diff can affect.
