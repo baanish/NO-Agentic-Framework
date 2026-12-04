@@ -103,6 +103,19 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 - Run folders land under the server's working directory.
 - The MCP server starts outside an agent's shell sandbox. When a sandbox blocks a launch (the session lock, the PlayerPrefs registry key, the game or Missions folder), drive the runner through the MCP tools.
 
+## A batch of single-player runs
+
+`no-agentic batch <check>.scenario.jsonc <check>.scenario.jsonc ... [--game-dir <dir>] [--speed <n>|--realtime] [--uncapped] [--potato|--headless]` runs two or more offline single-player scenarios at once on one PC, each in its own game with its own run folder and verdict. Use it to gather data or run several checks against one build faster than one after another.
+
+- Each member is a child `no-agentic run` of its scenario, with the batch's flags. Launches go one at a time; the games then run side by side. Each member's mission folder is `_agentic <mission> m<n>`, so two members can play the same mission.
+- Each game quits and prints its verdict as soon as its own scenario ends, under `--- m<n>: <scenario> exited <code> ---`. The batch ends when the slowest member does.
+- PlayerPrefs are exported once before the first launch and restored whole once, after every member's game has exited, since every game writes the same key. The batch also checks the Missions folder holds what it held before.
+- Every game runs at the 60 fps cap by default; `--uncapped` lifts it for every member.
+- The batch folder (`.agentic/runs/<time>-batch/`) holds each member's run folder (`m<n>-<scenario>`), its console output (`m<n>.log`), and `batch.json` with each member's exit code and the restore's result.
+- Exit code: the worst member's (0 PASS or MEASURED, 1 FAIL, 2 INCONCLUSIVE), or 2 when the restore did not check out.
+- Before anything launches it refuses (exit 2, INCONCLUSIVE `setup:`) a group scenario, a `live` one (it writes the install every member shares), one with a `perf` or `slices` step (the other games would skew its frame times), and under `--headless` one with a `screenshot` or `video` step.
+- Each game takes about 4 GB of memory. Pick N so the PC keeps at least 4 GB free with every game running; a member that runs short of memory or CPU shows it as a sample gap or a sim speed shortfall in its story. Physics records match a lone run's within its run to run spread as long as the games keep their speed.
+
 ## Self-test
 
 After a change to the runner, the plugin or the verdict rules that can change a verdict, run `no-agentic selftest`. It runs the six scenarios in `templates/selftest/` on the real game (six launches) and prints each one's expected and actual exit code; exit 0 when all match.
@@ -526,7 +539,7 @@ A scenario's screenshots and videos are the game's own frame (`ScreenCapture` an
 
 ### One game at a time
 
-- The runner refuses while any Nuclear Option runs, and kills only the PID it launched (a group's, only its own PIDs). Under `--steam` that is the NuclearOption process that appeared after the launch, never Steam.
+- The runner refuses while any Nuclear Option runs, and kills only the PID it launched (a group's or a batch's, only its own PIDs). Under `--steam` that is the NuclearOption process that appeared after the launch, never Steam.
 - It checks again right before every launch for a game it didn't start, the owner's own, and refuses naming its PID: wait for it to end or close it. There is no override.
 
 ### Sound stays off unless `--sound`

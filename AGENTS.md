@@ -28,6 +28,8 @@ Agent playtesting for Nuclear Option mods. An in-game BepInEx plugin (`src/NoAge
 
 `no-agentic sweep <name>.sweep.jsonc` runs a scenario (the war template unless it names another) once per mod with baselines between, and ranks the mods by the FPS each costs over its dependencies, with the noise band (`docs/REFERENCE.md`, "Mod cost sweep").
 
+`no-agentic batch <check>.scenario.jsonc <check>.scenario.jsonc ...` runs several offline single-player scenarios at once, each in its own game with its own verdict, and restores PlayerPrefs once when the last game exits; each game takes about 4 GB of memory (`docs/REFERENCE.md`, "A batch of single-player runs").
+
 `--steam` on `run` or `launch` starts the game through Steam (`steam.exe -applaunch`), so Steam's overlay and its FPS counter come up for a person watching and the player's Steam launch options apply; the run is otherwise the same offline one. `--game-arg <arg>`, repeatable, adds a game argument after the runner's own (`--game-arg -force-d3d12` for DirectX 12). Compare frame times only between runs started the same way with the same arguments: `run.json`'s `launched_by` and `game_args`, the story's `Launch:` line and `status` say which.
 
 `--potato` on `run`, `launch`, `smoke`, `selftest` or `sweep` cuts the game's graphics for that game only (shadows, lights, post processing, grass, render scale 0.1, lowest LOD), for a PC whose GPU can't keep up. Flight, AI and every value a check reads except frame times are unchanged, so those verdicts hold; frame times and pictures compare only with other `--potato` runs. Never use it when a person will judge the picture; `launch --stage` refuses it (`docs/REFERENCE.md`, "--potato").
