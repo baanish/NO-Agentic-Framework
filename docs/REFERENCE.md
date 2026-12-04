@@ -78,9 +78,10 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 - The runner's input reaches only what `act` and `input` drive. For the full map (M) or map clicks, run `launch --input` and use `pwsh tools/Drive-GameWindow.ps1`:
   - `-Action key -Key 0x4D` presses a key.
   - `-Action click -X -Y` clicks; `-Right` right-clicks, for a menu such as a leaderboard player's.
-  - `-Out <file>.png` takes a screenshot of the game window alone.
-  - `-Action record -Seconds 12 -Out <clip>.mp4` records the game window alone with ffmpeg, for a demo video. It blocks, so start it in the background and spawn or fly while it runs.
-- A screenshot brings the game window to the front first. A screenshot or a recording refuses to start while another window stays in front, naming that window's title and handle, since a capture of the screen region would take whatever covers the game. A recording checks once, at its start: a window raised over the game during the take is recorded, so keep the desktop untouched while it runs.
+  - `-Action record -Seconds 12 -Out <clip>.mp4` records the game window alone with ffmpeg, for a demo video with the map or other screen-space UI, which a `video` step leaves out. It blocks, so start it in the background and spawn or fly while it runs.
+- Run the script only on a PC nobody is using: every action brings the game window to the front, and the input is real mouse and keyboard input that lands wherever the person is working.
+- Take stills with `no-agentic call screenshot name=<name>`, the game's own frame, written to the run's `shots/`. The script takes none: a capture of the screen on a display with Windows HDR and Auto HDR on clips the game's sky and ground to white.
+- A recording is that same capture of the screen, so it clips the same way while Windows HDR is on. It refuses to start while another window stays in front, naming that window's title and handle, since a capture of the screen region would take whatever covers the game. It checks once, at its start: a window raised over the game during the take is recorded, so keep the desktop untouched while it runs.
 - Check a visual change this way before handing it to a person.
 - On a second PC it runs in that desktop through a scheduled task with `/IT`, and the PNG comes back over scp.
 
@@ -522,7 +523,7 @@ Verify every game member against a decompile of the game's `Assembly-CSharp.dll`
 
 ### The framework captures only the game
 
-A scenario's screenshots and videos are the game's own frame (`ScreenCapture` and the camera stack inside the game), minimized windows included. `tools/Drive-GameWindow.ps1` captures the screen region of the game window, and starts only while the game is the foreground window, so a window raised over the game during a recording is recorded too; any agent may run it. Other windows are captured only by Codex in a computer-use session (`launch --computer-use`), for the apps the person allowed.
+A scenario's screenshots and videos are the game's own frame (`ScreenCapture` and the camera stack inside the game), minimized windows included. `tools/Drive-GameWindow.ps1` records the screen region of the game window, and starts only while the game is the foreground window, so a window raised over the game during a recording is recorded too; any agent may run it. Other windows are captured only by Codex in a computer-use session (`launch --computer-use`), for the apps the person allowed.
 
 ### One game at a time
 
