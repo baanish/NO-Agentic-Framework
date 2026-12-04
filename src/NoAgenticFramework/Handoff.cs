@@ -463,12 +463,15 @@ internal static class Handoff
         Plugin.Log.LogInfo($"the player's pilot is {(park ? "parked with brakes held" : "back in its own state")}: {why}");
     }
 
-    /// <summary>A throttle input needs the player's state to read it; unrelated actions leave a landing parked.</summary>
+    /// <summary>
+    /// A held input hands a parked landing back to the player's state: flight axes, throttle, gear and weapon keys are read
+    /// only by that state, so any hold releases the park rather than guess which actions the parked state ignores.
+    /// </summary>
     public static void ReleaseParked()
     {
         if (parked != null)
         {
-            GiveBack("throttle input");
+            GiveBack("held input");
         }
     }
 
