@@ -930,7 +930,7 @@ internal static class Program
             }
 
             string holder = "";
-            void NoteForeground(int pid)
+            void NoteForeground(int pid, string how = "")
             {
                 string now = pid == 0 ? "none" : pid == game?.Id ? "the game" : "other";
                 lock (foreground)
@@ -938,7 +938,7 @@ internal static class Program
                     if (now != holder)
                     {
                         holder = now;
-                        foreground.Add($"{Math.Round((DateTime.UtcNow - started).TotalSeconds, 1)} {now}");
+                        foreground.Add($"{Math.Round((DateTime.UtcNow - started).TotalSeconds, 1)} {now}{how}");
                     }
                 }
             }
@@ -1013,7 +1013,7 @@ internal static class Program
             // Before a staged hand-off brings the game to the front, which would read as a grab to undo.
             foregroundWatch.Dispose();
             // A hand-back Windows reports no move for, or reports after the watch stopped, would leave the game as the last holder.
-            NoteForeground(Game.ForegroundPid());
+            NoteForeground(Game.ForegroundPid(), ", read at the end");
             if (options.Launch && interpreter.Ready && (!options.Stage || interpreter.Completed && results.All(s => s.Outcome == Outcome.Pass)))
             {
                 if (options.Stage)
