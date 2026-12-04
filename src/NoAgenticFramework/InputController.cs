@@ -24,6 +24,7 @@ internal static class InputController
     /// <summary>An id and type GUID no definition in the game's user data has.</summary>
     const int DefinitionId = 727_001;
     const string TypeGuid = "4e6f4167-656e-7469-6349-6e7075740001";
+    const string ZoomView = "Zoom View";
 
     static readonly (System.Type Type, string Field)[] Needed =
     {
@@ -37,6 +38,7 @@ internal static class InputController
     static bool ignoredUnfocused;
     static Action? firstWrite;
     static int madeFrame;
+    static int scrollFramesLeft;
 
     /// <summary>The first private Rewired member the controller needs that this build lacks, or empty. A missing one disables only <c>act hold</c>.</summary>
     public static readonly string Missing = Needed.Where(n => AccessTools.DeclaredField(n.Type, n.Field) == null).Select(n => n.Type.Name + "." + n.Field).FirstOrDefault() ?? "";
@@ -79,9 +81,40 @@ internal static class InputController
         return null;
     }
 
-    /// <summary>Writes the first press once the frame that made the controller has passed.</summary>
+    /// <summary>
+    /// <paramref name="notches"/> on Zoom View, the action the game binds the mouse wheel to (DynamicMap.MapControls zooms the
+    /// full map by it), since InputLock keeps the physical mouse's map off; why not, or null. The axis holds at most one notch,
+    /// so the notches spread over one frame each, as a person rolls them.
+    /// </summary>
+    public static string? Scroll(float notches)
+    {
+        if (scrollFramesLeft > 0 || ReInput.isReady && ReInput.players.GetPlayer(0).GetAxis(ZoomView) != 0)
+        {
+            return "Zoom View is still rolling the last scroll; wait for it, as a check with a within does";
+        }
+
+        int frames = Math.Max(1, (int)Math.Ceiling(Math.Abs(notches)));
+        if (Press(ZoomView, true, notches / frames, true) is { } why)
+        {
+            return why;
+        }
+
+        scrollFramesLeft = frames;
+        return null;
+    }
+
+    /// <summary>
+    /// Writes the first press once the frame that made the controller has passed, and lets go of a scroll once the game has
+    /// read it for its frames: a write shows in the frame it lands or the next, by when in the frame it lands, so the frames
+    /// are counted as the player's axis reads them.
+    /// </summary>
     public static void Tick()
     {
+        if (scrollFramesLeft > 0 && ReInput.players.GetPlayer(0).GetAxis(ZoomView) != 0 && --scrollFramesLeft == 0)
+        {
+            Press(ZoomView, true, 0, false);
+        }
+
         if (firstWrite == null || UnityEngine.Time.frameCount <= madeFrame) return;
         firstWrite();
         firstWrite = null;

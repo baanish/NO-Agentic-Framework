@@ -52,7 +52,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
   - `key=<KeyCode>` or a combo such as `key=Shift+1` or `key=LeftControl+S` (`Shift`, `Ctrl` and `Alt` are the left ones, `up`, `down`, `left` and `right` the arrows, a bare digit the number row), or `button=left|right|middle`, with `press=down`, `up` or `tap`. A tap holds for `frames=<count>` or `seconds=<sim seconds>`; a down holds until its up. A press of a key already down, or an up of one not down, is refused. A mod that reads a key by name (`Input.GetKey("left shift")`) sees it too.
   - `pointer=<place>` moves the pointer there, and `pointer=off` gives it back.
   - `drag=<place> from=<place>` presses at the start, moves to the end over `frames=<count>` or `seconds=<sim seconds>` a step each frame, and releases there; `button=` names another button than left.
-  - `scroll=<notches>`, up positive; one notch reads as one notch of a real wheel.
+  - `scroll=<notches>`, up positive; one notch reads as one notch of a real wheel. The game's own wheel action, Zoom View, which zooms the full map, gets the notches one frame each, and a scroll sent while one is still rolling is refused.
   - `text=<characters>` types them in one frame through `Input.inputString`.
   - A change shows from the frame the reply names, and a down, an up, a scroll and typed text last that one frame, as Unity's do. A step doesn't wait out a tap or a drag, so a check after it takes a `within` (`examples/fixture/input_keys_and_pointer.scenario.jsonc`). `pointer=off`, a takeover and a stage hand-off remove the virtual mouse and restore the cursor lock, and a takeover and a hand-off also release every key. A game launched behind another window reports itself focused (`Application.isFocused` true) until it first sees a focus change, so to check the unfocused path, bring the game's window to the front once and then another window over it. The getters pass through to Unity while the framework drives nothing, and a virtual key is never written as `human_input`.
 - `call spawn kind=missile type=AAM2 faction=Boscali back_m=3000 left_m=1500 speed_mps=450 name=m1` puts a missile behind-left of the player, aimed at it. `target=<UniqueName>` aims it at another unit; `target=none` flies it on the player's heading with nothing to guide on. The sample then names it under `threats.missiles`.
@@ -276,7 +276,7 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 - `own.type` names the player's aircraft type.
 - `own.airbrake` reads how far the player's air brake is open, 0 to 1: the most open of its Airbrake components and split control surfaces, absent for an aircraft with neither. The game opens either only at a throttle of exactly 0, so it tells a closed throttle from an idle just above 0, which `own.inputs.throttle` (three decimals) reads as 0 too; a split surface also opens with yaw (`examples/observation/airbrake.scenario.jsonc`).
 - Every sample carries `sample_ms`, the plugin's own cost.
-- `map_open` is true while the full map is open.
+- `map_open` is true while the full map is open, and `map_zoom` reads its zoom level, 1 to 40.
 
 ### Truth paths
 
