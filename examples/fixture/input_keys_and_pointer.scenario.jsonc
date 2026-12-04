@@ -1,5 +1,5 @@
 // The input step drives a virtual keyboard and mouse that a mod reads through UnityEngine.Input and the game's UI reads
-// through the Input System, with the game unfocused. The fixture mod's Button setting puts a Unity UI Button named
+// through the Input System. The fixture mod's Button setting puts a Unity UI Button named
 // AgenticFixtureButton at the screen's centre that logs each pointer event on it, and its InputReader setting logs Space,
 // a left shift read by name, typed text, mouse buttons, pointer moves and scroll as UnityEngine.Input reads them.
 // Clean tier: the framework and the fixture mod alone.
