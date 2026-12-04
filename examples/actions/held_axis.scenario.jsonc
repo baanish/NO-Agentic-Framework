@@ -8,13 +8,13 @@
   "timeout": 60,
   "steps": [
     { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "act": { "hold": "Roll", "value": 0.6, "seconds": 3 } },
+    { "check": { "path": "own.ctl.in.roll", "gt": 0.5 }, "within": 2, "label": "the game's roll input reads the held axis" },
+    { "check": { "path": "own.ctl.in.roll", "eq": 0 }, "within": 4, "label": "the roll input returns to centre as the hold ends" },
     { "require": { "path": "map_open", "eq": false }, "label": "the full map starts closed" },
     { "act": { "hold": "Map", "dir": "+", "seconds": 0.3 } },
     { "check": { "path": "map_open", "eq": true }, "within": 2, "label": "a held Map button opens the full map" },
     { "act": { "map": "close" } },
     { "require": { "path": "map_open", "eq": false }, "within": 2, "label": "the map is closed again" },
-    { "act": { "hold": "Roll", "value": 0.6, "seconds": 3 } },
-    { "check": { "path": "own.inputs.roll", "gt": 0.5 }, "within": 2, "label": "the game's roll input reads the held axis" },
-    { "check": { "path": "own.inputs.roll", "lt": 0.05 }, "within": 4, "label": "the roll input returns to centre as the hold ends" },
   ],
 }

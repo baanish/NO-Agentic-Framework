@@ -295,6 +295,7 @@ public sealed class Plugin : BaseUnityPlugin
     /// <summary>After PlayerControls has read the player's own buttons this frame, the buttons act holds (<see cref="HeldButtons"/>).</summary>
     void LateUpdate()
     {
+        InputController.Tick();
         if (trace is not null && Gate(out _) == GateStates.Active)
         {
             held.Tick();

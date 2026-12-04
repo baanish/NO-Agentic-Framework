@@ -35,6 +35,8 @@ internal static class InputController
     static CustomController? controller;
     static string[] actions = new string[0];
     static bool ignoredUnfocused;
+    static Action? firstWrite;
+    static int madeFrame;
 
     /// <summary>The first private Rewired member the controller needs that this build lacks, or empty. A missing one disables only <c>act hold</c>.</summary>
     public static readonly string Missing = Needed.Where(n => AccessTools.DeclaredField(n.Type, n.Field) == null).Select(n => n.Type.Name + "." + n.Field).FirstOrDefault() ?? "";
@@ -45,7 +47,8 @@ internal static class InputController
     /// </summary>
     public static string? Press(string action, bool axis, float value, bool down)
     {
-        if (controller == null && (ReInput.isReady ? Create() : "Rewired isn't ready") is { } why)
+        bool made = controller == null;
+        if (made && (ReInput.isReady ? Create() : "Rewired isn't ready") is { } why)
         {
             return why;
         }
@@ -58,16 +61,30 @@ internal static class InputController
 
         // InputLock keeps the physical maps off while the focus gate is lifted.
         ReInput.configuration.ignoreInputWhenAppNotInFocus = !down && ignoredUnfocused;
-        if (axis)
+        Action write = axis
+            ? () => controller!.SetAxisValue(Array.IndexOf(ActRules.AxisActions, action), down ? value : 0)
+            : () => controller!.SetButtonValue(index * 2 + (value > 0 ? 0 : 1), down);
+
+        // Rewired never reports a press written in the frame its controller was made (GetButtonDown stays false), so the
+        // first press waits for the next frame.
+        firstWrite = null;
+        if (made)
         {
-            controller!.SetAxisValue(Array.IndexOf(ActRules.AxisActions, action), down ? value : 0);
-        }
-        else
-        {
-            controller!.SetButtonValue(index * 2 + (value > 0 ? 0 : 1), down);
+            madeFrame = UnityEngine.Time.frameCount;
+            firstWrite = write;
+            return null;
         }
 
+        write();
         return null;
+    }
+
+    /// <summary>Writes the first press once the frame that made the controller has passed.</summary>
+    public static void Tick()
+    {
+        if (firstWrite == null || UnityEngine.Time.frameCount <= madeFrame) return;
+        firstWrite();
+        firstWrite = null;
     }
 
     static string? Create()
