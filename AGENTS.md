@@ -75,7 +75,7 @@ Install into the real game folder only for a release install. A `launch --input`
   - an `AgenticState()` returning the reader's hold time (`held_s`) and the arrow's state line (`state`);
   - in a group, a host that sends each new `Net.Send` text to every client as the mod's own Mirage message, which a client with the mod logs.
 - `examples/fixture/` runs UI readback, the named checks, runtime config, screenshots, `act hold`, frame-time slices, mod state and a scenario-local check against it. Change those when the readback, the checks, the input path or the sampler change.
-- After changing the runner, the plugin or the verdict rules, run `no-agentic selftest` (six launches on the real game; exit 0 when all match).
+- After a change to the runner, the plugin or the verdict rules that can change a verdict, run `no-agentic selftest` (six launches on the real game; exit 0 when all match).
 - Verify every game member against a decompile of the game's `Assembly-CSharp.dll` (ILSpy or similar, kept in the gitignored `.cache/decompiled/`) before relying on it.
 
 ## Tests

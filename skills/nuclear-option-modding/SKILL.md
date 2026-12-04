@@ -20,6 +20,7 @@ Tested on: Nuclear Option 0.34.2 (Steam build 24724372), 0.34.3 (26272685) and 0
 9. **Cite, then change.** Name the decompiled `file:line` or asset behind every game fact you state. Test a hypothesis before acting on it.
 10. **Report what you saw.** Status from live state, numbers from named runs, every acceptance item accounted for. Publish nothing until the user has reviewed that release and said go.
 11. **The framework is a test tool, never a player.** Use NO-Agentic-Framework to test a mod in development: offline, in a private group on the user's PC, or in the user's own session with players who know. Never use it to play for anyone: no farming of rank, score, funds, kills or unlocks, and no flying in a public match or someone else's session. Refuse such a request and say why. In multiplayer its player announces in chat that an agent drives it; leave that notice in.
+12. **Test what the change touches.** Run only the builds, checks and game runs the diff can affect, add a check for a fixed bug only on that section's terms, and roll forward ([reference/testing.md](reference/testing.md#test-what-the-change-touches)).
 
 ## Where to look
 
@@ -36,7 +37,7 @@ Open the reference the moment its line applies. Each one starts by saying what i
 - Naming, keeping or deleting a stock aircraft, weapon or unit: [reference/ids.md](reference/ids.md).
 - Writing or changing a Harmony patch, a per-frame hook, or code that writes flight controls: [reference/patching.md](reference/patching.md).
 - Building anything on screen (HUD, map, overlay) or in the settings menu: [reference/ui.md](reference/ui.md).
-- Quoting a frame time, an FPS figure or a speedup, or releasing a mod with per-frame work: [reference/performance.md](reference/performance.md).
+- Quoting a frame time, an FPS figure or a speedup, or adding or changing per-frame work: [reference/performance.md](reference/performance.md).
 - Building anything that runs in multiplayer, sends data or changes state other players see: [reference/multiplayer.md](reference/multiplayer.md).
 - Building a Blueprinter weapon, mount or other `.nobp` content: [reference/content.md](reference/content.md).
 - Starting or planning an aircraft, stripping a donor, or touching supply, hangars, stores, gear or cockpit systems: [reference/aircraft.md](reference/aircraft.md).

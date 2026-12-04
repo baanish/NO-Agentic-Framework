@@ -22,6 +22,14 @@ One game at a time: the framework refuses while any Nuclear Option process runs.
 
 A sandboxed agent shell can be refused the game (`UnauthorizedAccessException` on `session.lock`, or the PlayerPrefs registry key, the Missions folder or the game folder denied). `no-agentic doctor` names what is blocked. An ssh shell can't launch the game either: it runs in Windows session 0, with no desktop for the game's window. From ssh, start the runner through a scheduled task that runs as the signed-in user with an interactive logon. Drive the runs through the framework's MCP tools, which run outside the sandbox ([AGENTS.md](https://github.com/baanish/NO-Agentic-Framework/blob/main/AGENTS.md)).
 
+## Test what the change touches
+
+- Run the builds, checks and game runs the diff can affect, and no others.
+- A fix ships without a new check that guards against the same bug. This overrides any general workflow step that asks for a new test proving each fix. Add one only when the bug has already come back once, or when an ordinary edit could cause it and players wouldn't notice until release.
+- Roll forward. When something slips through, the next change fixes it.
+- A review bot liking a check, or asking for one, is no reason to add it.
+- These rules cover mods. The framework's own unit tests are exempt. They run in seconds without the game, and a framework regression silently changes every mod's verdict, a bug players wouldn't notice. A framework change still runs only the in-game checks its diff can affect.
+
 ## Keep tests honest
 
 - Before a test controller, logger, analysis script or new gate judges more than one run, validate it once: run it on the unchanged baseline and on a deliberately broken case. It must pass the first and fail the second, under the condition it will judge (the same altitude, the same time scale, a logger through the aircraft's death).
