@@ -56,8 +56,9 @@ internal static class Act
         if (args.TryGetValue(CommandArgs.Hold, out var holdAction))
         {
             return InputController.Missing.Length > 0 ? Plugin.Refuse($"act hold is disabled: {InputController.Missing} is missing in this game build")
-                : held.Input(Array.IndexOf(ActRules.HeldActions, holdAction) * 2 + (args[CommandArgs.Dir] == CommandArgs.Plus ? 0 : 1),
-                    float.Parse(args[CommandArgs.Seconds], CultureInfo.InvariantCulture));
+                : args.TryGetValue(CommandArgs.Value, out var axisValue)
+                ? held.Input(holdAction, true, float.Parse(axisValue, CultureInfo.InvariantCulture), float.Parse(args[CommandArgs.Seconds], CultureInfo.InvariantCulture))
+                : held.Input(holdAction, false, args[CommandArgs.Dir] == CommandArgs.Plus ? 1 : -1, float.Parse(args[CommandArgs.Seconds], CultureInfo.InvariantCulture));
         }
 
         if (args.TryGetValue(CommandArgs.Damage, out var part))
@@ -772,26 +773,26 @@ internal sealed class HeldButtons
     float fireUntil, countermeasureUntil, inputUntil;
     WeaponStation? fireStation;
     byte countermeasure;
-    int inputButton;
+    (string Action, bool Axis, float Value) input;
 
     /// <summary>
-    /// Presses one of the controller's buttons for <paramref name="seconds"/>; refused while a hold is still down, since a
+    /// Holds one of the controller's buttons or axes for <paramref name="seconds"/>; refused while a hold is still down, since a
     /// press written in the frame of the last one's release would reach Rewired as one press with no release between.
     /// </summary>
-    public Dictionary<string, object?> Input(int button, float seconds)
+    public Dictionary<string, object?> Input(string action, bool axis, float value, float seconds)
     {
         if (inputUntil > 0)
         {
             return Plugin.Refuse($"a hold is still held until t={inputUntil:0.##}: wait for it to end (a check on the mod's release) before the next one");
         }
 
-        if (InputController.Press(button, true) is { } why)
+        if (InputController.Press(action, axis, value, true) is { } why)
         {
             return Plugin.Refuse(why);
         }
 
         Handoff.ReleaseParked();
-        inputButton = button;
+        input = (action, axis, value);
         inputUntil = Time.time + seconds;
         return Plugin.Ok();
     }
@@ -800,7 +801,7 @@ internal sealed class HeldButtons
     {
         if (inputUntil > 0)
         {
-            InputController.Press(inputButton, false);
+            InputController.Press(input.Action, input.Axis, input.Value, false);
             inputUntil = 0;
         }
     }
