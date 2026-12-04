@@ -19,7 +19,7 @@ internal sealed class InputLock(Trace trace, bool locks)
 
     readonly HashSet<ControllerMap> switchedOff = new();
 
-    /// <summary>The owner's F7 takeover holds the controls: the maps are given back and the lock waits for <see cref="Resume"/>.</summary>
+    /// <summary>The owner's takeover holds the controls: the maps are given back and the lock waits for <see cref="Resume"/>.</summary>
     bool suspended;
 
     /// <summary>Once per frame, from the plugin's first Update; Rewired and GameplayUI come up during boot.</summary>
@@ -78,7 +78,7 @@ internal sealed class InputLock(Trace trace, bool locks)
         switchedOff.Clear();
     }
 
-    /// <summary>The owner's F7 takeover: gives the maps back as <see cref="Release"/> does, and holds them off no more until <see cref="Resume"/>.</summary>
+    /// <summary>The owner's takeover: gives the maps back as <see cref="Release"/> does, and holds them off no more until <see cref="Resume"/>.</summary>
     public void Suspend()
     {
         Release();

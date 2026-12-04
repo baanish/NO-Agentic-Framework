@@ -41,7 +41,7 @@ internal sealed class Trace : ILogListener
 
     public void Header() => Record(RecordKinds.Header, (RecordFields.Version, Protocol.PluginVersion), (RecordFields.Hz, hz));
 
-    /// <summary>A command with its reply; <paramref name="by"/> is <see cref="EventNames.ByHuman"/> for one the owner's F8 panel sent.</summary>
+    /// <summary>A command with its reply; <paramref name="by"/> is <see cref="EventNames.ByHuman"/> for one the owner's panel sent.</summary>
     public void Command(string name, string[] args, string replyJson, string? by = null) => Write(RecordKinds.Command, w =>
     {
         w.WritePropertyName(RecordFields.Name);

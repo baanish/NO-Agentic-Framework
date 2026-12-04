@@ -97,8 +97,9 @@ internal static class Program
         Physical input stays off in every run and session; launch --input leaves it on for a person to take over.
         The game's sound stays off in every run and session, by AudioListener.volume in the game, never the PC's volume;
         --sound on run or launch leaves it on, for a person listening. --mute, the default, says so explicitly.
-        In every run and session F7 in the game window hands the owner their input and the game's sound until F7 again,
-        and F8 opens the in-game panel: camera views of the player's aircraft, and flight, combat and spawn buttons. F7 or
+        In every run and session the takeover key (F6 by default) in the game window hands the owner their input and the
+        game's sound until it is pressed again, and the panel key (F8 by default) opens the in-game panel: camera views of
+        the player's aircraft, and flight, combat and spawn buttons. The takeover key or
         a panel button takes a scripted run over from the scenario, which then ends INCONCLUSIVE owner:.
         launch --computer-use leaves it on for Codex's computer use, in a 1920x1080 window kept in front unless --resolution
         names another, and prints the always_allowed_app_ids entries Codex needs (NuclearOption.exe, plus each --allow-apps
@@ -794,7 +795,7 @@ internal static class Program
             void Launch(RunPeer peer)
             {
                 // A bare peer has no plugin to silence it, so the game's own master volume is 0 from its launch on; the peers
-                // before it have passed their gates with the player's volume in their mixers, so F7 on the host still brings
+                // before it have passed their gates with the player's volume in their mixers, so the takeover key on the host still brings
                 // the sound back. The whole-key restore puts the player's value back, after a killed run on the next command.
                 if (peer.Bare && !options.Sound)
                 {

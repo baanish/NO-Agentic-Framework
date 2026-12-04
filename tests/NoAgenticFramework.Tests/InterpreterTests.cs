@@ -18,7 +18,7 @@ internal static class InterpreterTests
         ("low-rate windows allow three sample periods while rates of 10 Hz or more retain the 0.3 s gap limit", SampleGaps),
         ("4x windows pass at 10 wall Hz in both tiers and refuse a real sampling gap", AcceleratedWindows),
         ("owner takeover stops keepalives while the runner continues tracing", OwnerStopsKeepalives),
-        ("an F7 takeover ends the run INCONCLUSIVE at its mission time, and the hand-back ends the runner's wait", TakeoverHandBack),
+        ("a takeover key press ends the run INCONCLUSIVE at its mission time, and the hand-back ends the runner's wait", TakeoverHandBack),
         ("keepalives wait for a newly launched peer's trace header without shortening its startup allowance", StartupKeepalives),
         ("a ping the game doesn't answer leaves the window running and the next keepalive on schedule", DroppedPing),
         ("at 4x the runner sends time scale before the step the plan names, in the trace as the framework's own write, and nothing at 1x", SpeedSwitches),
@@ -535,7 +535,7 @@ internal static class InterpreterTests
     static void TakeoverHandBack()
     {
         var run = RunWindow(1, 1, 700, new[] { "" }, takeoverS: 300, handBackS: 400);
-        ExpectText(run.Results.Last().Detail, "owner: taken over by the player at mission time 295 s (t=300) with F7, so the steps from there did not run and the run"
+        ExpectText(run.Results.Last().Detail, "owner: taken over by the player at mission time 295 s (t=300) with F6, so the steps from there did not run and the run"
             + " can't PASS or FAIL; story.md tells what the player did; run the scenario again for a verdict");
         Expect(run.Clock.Seconds is >= 400 and < 402, $"the runner stops waiting once the owner hands back, not at its deadline (stopped at {run.Clock.Seconds} s)");
     }
@@ -610,14 +610,14 @@ internal static class InterpreterTests
             if (!tookOver && takeoverS is { } at && clock.Seconds >= at)
             {
                 ((List<TraceRecord>)peers[0].Trace.Records).Add(Record(RecordKinds.Event, clock.Seconds,
-                    (RecordFields.Name, EventNames.OwnerTakeover), (EventFields.Button, handBackS is null ? "hold" : EventNames.TakeoverKey), (EventFields.MissionTimeS, clock.Seconds - 5)));
+                    (RecordFields.Name, EventNames.OwnerTakeover), handBackS is null ? (EventFields.Button, "hold") : (EventFields.TakeoverKey, "F6"), (EventFields.MissionTimeS, clock.Seconds - 5)));
                 tookOver = true;
             }
 
             if (tookOver && handBackS is { } back && clock.Seconds >= back)
             {
                 ((List<TraceRecord>)peers[0].Trace.Records).Add(Record(RecordKinds.Event, clock.Seconds,
-                    (RecordFields.Name, EventNames.OwnerReturn), (EventFields.Button, EventNames.TakeoverKey), (EventFields.MissionTimeS, clock.Seconds - 5)));
+                    (RecordFields.Name, EventNames.OwnerReturn), (EventFields.TakeoverKey, "F6"), (EventFields.MissionTimeS, clock.Seconds - 5)));
                 handBackS = null;
             }
         }

@@ -1,6 +1,6 @@
 // Game check: run shown at 1x. During the first perf window, click the game and alt-tab away.
 // The affected perf window and slices must list the input/focus times. Repeat touching every slice for setup: INCONCLUSIVE.
-// Checks still use every slice. F7 and F8 action buttons remain owner takeover, so use neither for this check.
+// Checks still use every slice. The takeover key and the panel's action buttons remain owner takeover, so use neither for this check.
 {
   "mission": "airborne",
   "mods": "clean",
