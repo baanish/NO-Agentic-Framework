@@ -78,10 +78,10 @@ NO-Agentic-Framework needs Windows. On Linux, a Steam Deck or the game under Pro
 4. Hand the user a test card, and record their answer as a person's check in the mod's `docs/TESTING.md` only when the hashes they send back match the build ([release.md](release.md#install-and-test-loop)).
 
 ```text
-Build: <mod> <version>, DLL SHA-256 <hash>, bundle SHA-256 <hash>. Not run in game.
+Build: <mod> <version>, SHA-256 of each DLL and bundle it ships. Not run in game.
 1. <What to fly or click: the mission, the aircraft, each action in order.>
 2. <What to look for: each change as the player sees it.>
-Send back: the SHA-256 of the installed DLL and bundle, Player.log and
+Send back: the SHA-256 of each installed DLL and bundle, Player.log and
 BepInEx/LogOutput.log copied before the next launch, a screenshot of <the view>,
 and one line per step on what you saw. Remove server passwords and Steam names
 from the logs first: Player.log echoes launch arguments.
