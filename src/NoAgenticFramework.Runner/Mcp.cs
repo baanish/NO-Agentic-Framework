@@ -77,7 +77,7 @@ internal static class Mcp
         ["headless"] = ("boolean", "Potato graphics with no scene drawn: every camera culls everything, for the lightest load a check can run at. Screenshot and video are refused; frame times compare only with other headless runs. Refused with stage."),
         ["activate"] = ("boolean", "Turn off the plugin's refusal of the game window's activations, for a session a person plays or watches: the game may take the foreground at launch, and the runner "
             + "hands it back as usual. Without it the game's own foreground request leaves the person's window in front. input, stage and computer_use on launch imply it."),
-        ["no_activate"] = ("boolean", "The default, spelled out: refuse every activation of the game window until the mission is ready."),
+        ["no_activate"] = ("boolean", "The default, spelled out: refuse every activation of the game window but a click in it, for the whole run."),
         ["digest"] = ("boolean", "Return the compact verdict digest. MCP verdict tools always return it."),
         ["allow_apps"] =("string", "With computer_use, more executables or app ids Codex may use besides NuclearOption.exe, comma-separated, for a mod's own window."),
     };

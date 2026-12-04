@@ -149,7 +149,7 @@ public sealed class Plugin : BaseUnityPlugin
         {
             noActivate = NoActivate.Hold(out int error);
             Logger.LogInfo(noActivate is null ? $"--no-activate: Windows refused the hook (error {error}); the window may take the foreground"
-                : "--no-activate: refusing every activation of the game window until the mission is ready");
+                : "--no-activate: refusing every activation of the game window but a click in it, until the owner takes over");
         }
 
         HangarMenu.Patch(harmony);
@@ -262,18 +262,12 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         inputLock?.Tick();
+        noActivate?.Track();
         if (gate == GateStates.Active)
         {
             observation!.Update();
             Handoff.Tick();
             airbaseSpawn?.Tick();
-            if (noActivate is not null)
-            {
-                noActivate.Dispose();
-                Logger.LogInfo($"--no-activate: refused {noActivate.Refused} activations, gave the foreground back {noActivate.HandedBack} times, now released");
-                noActivate = null;
-            }
-
             MissionReady();
             if (writeTruth != null)
             {
@@ -357,6 +351,8 @@ public sealed class Plugin : BaseUnityPlugin
             ScreenshotCamera.LetGo();
             video?.Stop("the owner took over");
             inputLock?.Suspend();
+            noActivate?.Dispose();
+            noActivate = null;
             AudioListener.volume = 1f;
             frozenFrom = null;
             if (Time.timeScale != 1f)
@@ -406,6 +402,8 @@ public sealed class Plugin : BaseUnityPlugin
         AudioListener.volume = muted ? 0f : 1f;
         personDriving = handedOff = true;
         takenOver = false;
+        noActivate?.Dispose();
+        noActivate = null;
         SetForegroundWindow(GetActiveWindow());
         trace.Event(EventNames.Handoff, (EventFields.MissionTimeS, Observation.MissionTimeS() ?? 0), (RecordFields.By, EventNames.ByAgentic));
         return Ok();

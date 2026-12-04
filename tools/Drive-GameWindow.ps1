@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
 Clicks, key presses and recordings on a running Nuclear Option window, for checks the runner's own input can't make:
-the full map (M), mod hotkeys, map clicks. Use it on a `launch --input` session or a joined client, and only on a PC
+the full map (M), mod hotkeys, map clicks. Use it on a `launch --input` session or a joined client run with `--activate`, and only on a PC
 nobody is using: it brings the game to the front and sends real mouse and keyboard input.
 
 Take stills with `no-agentic call screenshot name=<name>`, the game's own frame. A capture of the screen, as `record`
@@ -62,6 +62,7 @@ function Focus {
     [NoWindowInput]::SetForegroundWindow($window) | Out-Null
     [NoWindowInput]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
     Start-Sleep -Milliseconds 300
+    if ([NoWindowInput]::GetForegroundWindow() -ne $window) { throw "Nuclear Option did not come to the front, so nothing was sent. A run refuses the game window's activations unless it was started with --activate or as launch --input." }
 }
 
 function Assert-GameForeground {
