@@ -56,6 +56,13 @@ Code citations (`Turbojet.cs:303`) are the decompiled 0.34.2 `Assembly-CSharp`. 
 - Donors for special systems: the Alkyon (`FastBomber1`) has four engines, four capacitor sources and a custom axis; the Medusa (`EW1`) has the capacitor, defensive laser and removable radar patterns.
 - `AircraftParameters.maxSpeed` feeds only the mission editor (`AircraftOptions.cs:182`); it changes neither the engine taper nor the encyclopedia's `AircraftInfo.maxSpeed`. Encyclopedia mass and speed can disagree with other serialized fields: keep published claims apart from flight measurements.
 
+## A clone that spawns broken
+
+When a clone's rotor never turns, it spawns with no weapons, or it tumbles in the air or never finishes initialising, look in `Player.log` for the first exception with `Unit.InitializeUnit` in its stack, and fix that one first. `Unit.InitializeUnit` raises `onInitialize`, and parts start from handlers on that event. `RotorShaft` unfolds the rotor from one of them. The first handler that throws stops every handler after it, so one bad part takes down parts that have nothing wrong with them. Two causes are known:
+
+- Same-named siblings. Blueprinter patches only the first of two children with one name, and the second keeps null references (the same-named siblings entry under [Starting from a donor prefab](#starting-from-a-donor-prefab)).
+- A donor reference the clone never patched. A `Gun` whose `WeaponInfo` field `info` is null throws `NullReferenceException` in `Gun.Awake`, which reads `info.muzzleVelocity`, and again in `Gun.AttachToHardpoint`, which reads `info.massPerRound`. Point every such reference at a stock or owned asset before the build.
+
 ## Faction supply, factories, hangars and spawn paths (0.34.2)
 
 - Aircraft catalog, faction reserves, player restrictions and hangar compatibility are four separate systems (`FactionHQ.cs:928-960,1019-1043`; `Hangar.cs:565-602`). Prove ownership, spawn and flight separately; a kill-feed line is no proof.
