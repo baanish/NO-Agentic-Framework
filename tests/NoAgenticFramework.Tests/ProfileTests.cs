@@ -295,7 +295,7 @@ internal static class ProfileTests
         var live = LiveInstall.Prepare(run, fake.Game, fake.Framework, [.. Builds(Path.Combine(bep, "plugins", "MyMod")), new PluginEntry(addon, addon, Host: MyMod, Keys: ["k"])], seeds,
             ["com.example.stepped"]);
         ExpectText(string.Join(", ", live.Written), "BepInEx/plugins/NoAgenticFramework/NoAgenticFramework.dll, BepInEx/config/BepInEx.cfg, BepInEx/config/xyz.KopterBuzz.NOBlackBox.cfg, "
-            + $"BepInEx/config/{MyMod}.cfg, BepInEx/config/com.example.stepped.cfg, BepInEx/LogOutput.log");
+            + $"BepInEx/config/{MyMod}.cfg, BepInEx/config/com.example.stepped.cfg, BepInEx/config/{Protocol.PluginGuid}.cfg, BepInEx/LogOutput.log");
         ExpectText($"{live.Entries[1].Folder} {live.Entries[1].Plugins.Count}", $"{addon} 0");
         Expect(File.Exists(Path.Combine(bep, "plugins", "NoAgenticFramework", "NoAgenticFramework.dll")), "the framework is in the install's plugins for the run");
         string blackbox = File.ReadAllText(Path.Combine(bep, "config", "xyz.KopterBuzz.NOBlackBox.cfg"));
@@ -307,6 +307,7 @@ internal static class ProfileTests
         File.AppendAllText(Path.Combine(bep, "config", "BOTE", "UnitConfig.jsonc"), "a mod saved its config");
         File.WriteAllText(Path.Combine(bep, "config", "com.example.firstrun.cfg"), "a mod's first Bind");
         File.WriteAllText(Path.Combine(bep, "config", "com.example.stepped.cfg"), "a config step's value, saved by BepInEx");
+        File.WriteAllText(Path.Combine(bep, "config", Protocol.PluginGuid + ".cfg"), "the framework's key settings, saved by BepInEx");
         LiveInstall.Track(run, "com.example.called");
         LiveInstall.Track(run, "xyz.KopterBuzz.NOBlackBox");
         // A GUID that climbs out of config/ would list another folder's file as the run's, and the restore would delete it.
@@ -319,6 +320,7 @@ internal static class ProfileTests
         ExpectText(string.Join(", ", LiveInstall.Restore(run, fake.Game)), "restored BepInEx/cache/chainloader_typeloader.dat, restored BepInEx/config/BepInEx.cfg, "
             + "restored BepInEx/config/BOTE/UnitConfig.jsonc, restored BepInEx/config/xyz.KopterBuzz.NOBlackBox.cfg, restored BepInEx/LogOutput.log, "
             + $"removed BepInEx/plugins/NoAgenticFramework/NoAgenticFramework.dll, removed BepInEx/config/{MyMod}.cfg, removed BepInEx/config/com.example.stepped.cfg, "
+            + $"removed BepInEx/config/{Protocol.PluginGuid}.cfg, "
             + "removed BepInEx/config/com.example.called.cfg, left BepInEx/config/com.example.firstrun.cfg (created during the run)");
         File.Delete(Path.Combine(bep, "config", "com.example.firstrun.cfg"));
         ExpectText(File.ReadAllText(Path.Combine(bep, "plugins", "Example", "settings.cfg")), "a mod's own file");

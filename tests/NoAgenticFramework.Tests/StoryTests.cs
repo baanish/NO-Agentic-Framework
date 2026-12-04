@@ -17,7 +17,7 @@ internal static class StoryTests
         ("a Unity exception from the plugin under test is told at its t, under the plugin's name", ExceptionIsTold),
         ("a session's story says how it ended, not a verdict, and tells every call after the ready gate in time order", SessionStory),
         ("a run sampled faster than 10 Hz tells its rate and what sampling cost under the header; a 10 Hz run says nothing of it", SamplingCost),
-        ("the owner's panel is told in time order: its takeover and views by human, and each command it sent as the owner's", OwnerPanel),
+        ("the owner's panel and takeover key are told in time order: the takeover, views and hand-back by human, and each command the panel sent as the owner's", OwnerPanel),
         ("the header tells the run's speed line right under the reason, and a session's story has none", SpeedHeader),
         ("the header tells how the game was started and its extra arguments, and a run folder that recorded neither tells nothing", LaunchHeader),
         ("a video's encoded MP4 is told with its frames, wall time and size, though a passed command is otherwise told by its sent line", VideoLine),
@@ -58,9 +58,10 @@ internal static class StoryTests
             """{"k":"e","t":31.5,"name":"owner_takeover","button":"Hold here","by":"human"}""",
             """{"k":"c","t":31.5,"name":"fly","args":["mode=hold","alt_msl_m=3000"],"reply":{"ok":true},"by":"human"}""",
             """{"k":"c","t":32,"name":"mark","args":["label=x"],"reply":{"ok":true}}""",
+            """{"k":"e","t":33,"name":"owner_return","takeover_key":"F6","mission_time_s":28,"by":"human"}""",
         }.Select(TraceFile.Parse).ToList();
         ExpectContains(Build(trace), "t=30    event owner_view view=behind 150 m by=human\nt=31.5  event owner_takeover button=Hold here by=human\n"
-            + "t=31.5  owner fly mode=hold alt_msl_m=3000: ok\nt=32    sent  mark label=x: ok\n");
+            + "t=31.5  owner fly mode=hold alt_msl_m=3000: ok\nt=32    sent  mark label=x: ok\nt=33    event owner_return takeover_key=F6 mission_time_s=28 by=human\n");
     }
 
     static readonly (string Source, string[] FramePrefixes)[] Tested = { ("NO Missile Indicators", new[] { "NoMissileIndicators." }) };

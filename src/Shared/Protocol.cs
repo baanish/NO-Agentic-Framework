@@ -779,8 +779,8 @@ public static class EventNames
         [Video] = new[] { EventFields.File, EventFields.Frames, EventFields.WPx, EventFields.HPx, EventFields.Fps, EventFields.WallS, EventFields.Stopped },
         [OwnerView] = new[] { EventFields.View, RecordFields.By },
         [Handoff] = new[] { EventFields.MissionTimeS, RecordFields.By },
-        [OwnerTakeover] = new[] { EventFields.Button, EventFields.MissionTimeS, RecordFields.By },
-        [OwnerReturn] = new[] { EventFields.Button, EventFields.MissionTimeS, RecordFields.By },
+        [OwnerTakeover] = new[] { EventFields.Button, EventFields.TakeoverKey, EventFields.MissionTimeS, RecordFields.By },
+        [OwnerReturn] = new[] { EventFields.TakeoverKey, EventFields.MissionTimeS, RecordFields.By },
     };
 
     /// <summary>
