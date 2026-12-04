@@ -526,12 +526,21 @@ internal static class ScenarioFileTests
     /// <summary>
     /// The examples are read where they stand, since the fixture ones name the fixture mod's build folder by a relative path.
     /// Each loads under its file's name, which names its run folder and its story.
+    /// The NO Map Overhaul examples load a published plugin a person downloads into .cache/mods, so they are skipped until it is there.
     /// </summary>
     static void BundledScenariosLint()
     {
         string examples = Path.Combine(RepoRoot, "examples");
+        string mapOverhaul = Path.Combine(examples, "acceptance", "map_overhaul");
+        bool mapOverhaulFetched = Directory.Exists(Path.Combine(RepoRoot, ".cache", "mods", "NoMapOverhaul-v0.7.0-beta-1", "BepInEx", "plugins", "NoMapOverhaul"));
+        if (!mapOverhaulFetched)
+        {
+            Console.WriteLine($"SKIP linting {Path.GetRelativePath(RepoRoot, mapOverhaul)}: the NO Map Overhaul plugin is not in .cache/mods (see its README)");
+        }
+
         var files = Directory.GetFiles(Templates, "*" + ScenarioFile.Extension, SearchOption.AllDirectories)
-            .Concat(Directory.GetFiles(examples, "*" + ScenarioFile.Extension, SearchOption.AllDirectories)).ToList();
+            .Concat(Directory.GetFiles(examples, "*" + ScenarioFile.Extension, SearchOption.AllDirectories)
+                .Where(f => mapOverhaulFetched || !f.StartsWith(mapOverhaul + Path.DirectorySeparatorChar, StringComparison.Ordinal))).ToList();
         Expect(files.Count >= 12, $"expected the smoke and selftest templates and the examples, found {files.Count}");
         foreach (var file in files)
         {
