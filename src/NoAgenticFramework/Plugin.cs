@@ -590,7 +590,7 @@ public sealed class Plugin : BaseUnityPlugin
         var bodies = parts.Select(p => p.rb).Append(ac.rb).Where(rb => rb != null).Distinct().Select(rb =>
         {
             var principal = toAircraft * rb.transform.rotation * rb.inertiaTensorRotation;
-            return ((double)rb.mass, Local(rb.transform.TransformPoint(rb.centerOfMass)), Axes(rb.inertiaTensor),
+            return ((double)rb.mass, Local(rb.transform.position + rb.transform.rotation * rb.centerOfMass), Axes(rb.inertiaTensor),
                 new[] { Axes(principal * Vector3.right), Axes(principal * Vector3.up), Axes(principal * Vector3.forward) });
         }).ToList();
         var (massKg, com, inertia) = ObservationRules.MassProperties(bodies);
