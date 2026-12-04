@@ -227,7 +227,8 @@ internal static class Interactive
             GameArgs = Field("game_args") is { ValueKind: JsonValueKind.Array } ga ? ga.EnumerateArray().Select(a => a.GetString()!).ToList() : new(),
             TestedSources = underTest, Files = files, Noise = noise, Ended = ended,
             Artifacts = Field("artifact_lines") is { ValueKind: JsonValueKind.Array } a ? a.EnumerateArray().Select(l => l.GetString()!).ToList() : new(),
-            Notes = Field("steam_mp") is { ValueKind: JsonValueKind.True } ? new[] { "Multiplayer allowed under --steam-mp." } : Array.Empty<string>(),
+            Notes = new[] { Field("steam_mp") is { ValueKind: JsonValueKind.True } ? "Multiplayer allowed under --steam-mp." : null,
+                Field("potato") is { ValueKind: JsonValueKind.True } ? Story.PotatoNote : null }.OfType<string>().ToList(),
             Locked = Field("lock_changes") is { ValueKind: JsonValueKind.Array } lc && lc.GetArrayLength() > 0
                 ? string.Join(", ", lc.EnumerateArray().Select(c => c.GetString())) + " while it booted" : "",
             Install = RunEnding.InstallLine(Field("install_writes") is { ValueKind: JsonValueKind.Array } w ? w.EnumerateArray().Select(f => f.GetString()!).ToList() : new(), restore),

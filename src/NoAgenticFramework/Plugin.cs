@@ -206,6 +206,11 @@ public sealed class Plugin : BaseUnityPlugin
         Panel.Install(gameObject, args, trace, panelKey);
         gameObject.AddComponent<ScreenshotCamera.AttachedCamera>();
         video = gameObject.AddComponent<VideoRecorder>();
+        if (args.Contains(Protocol.PotatoFlag))
+        {
+            gameObject.AddComponent<Potato>().Trace = trace;
+        }
+
         Logger.LogInfo("Active, run folder " + args[at + 1]);
     }
 

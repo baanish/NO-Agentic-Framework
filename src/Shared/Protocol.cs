@@ -42,6 +42,12 @@ public static class Protocol
     /// <summary><c>run</c> or <c>launch --sound</c>: the plugin leaves the game's sound on. Without it every run and session is silent.</summary>
     public const string SoundFlag = "-agenticSound";
 
+    /// <summary>
+    /// <c>--potato</c>: the plugin cuts the game's graphics to the lightest GPU load for this process alone (Potato), never in
+    /// PlayerPrefs, so a PC with a weak GPU can run checks. Frame times and pictures then hold only against other potato runs.
+    /// </summary>
+    public const string PotatoFlag = "-agenticPotato";
+
     /// <summary>Explicitly allows multiplayer outside a private loopback group; absent by default.</summary>
     public const string SteamMpFlag = "-agenticSteamMp";
 
@@ -784,6 +790,12 @@ public static class EventNames
     /// </summary>
     public const string Video = "video";
 
+    /// <summary>
+    /// A <c>--potato</c> run's graphics cuts took effect (<c>overrides</c>, each <c>setting=value</c>), written once, when the game's
+    /// render pipeline first exists. The plugin holds them until the game exits.
+    /// </summary>
+    public const string Potato = "potato";
+
     /// <summary>Every event the plugin writes, with the fields an event condition may filter on.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Fields = new Dictionary<string, string[]>
     {
@@ -815,6 +827,7 @@ public static class EventNames
             EventFields.IzzKgm2, EventFields.IxyKgm2, EventFields.IxzKgm2, EventFields.IyzKgm2, EventFields.Bodies, EventFields.Physics,
         },
         [Video] = new[] { EventFields.File, EventFields.Frames, EventFields.WPx, EventFields.HPx, EventFields.Fps, EventFields.WallS, EventFields.Stopped },
+        [Potato] = new[] { EventFields.Overrides },
         [OwnerView] = new[] { EventFields.View, RecordFields.By },
         [Handoff] = new[] { EventFields.MissionTimeS, RecordFields.By },
         [OwnerTakeover] = new[] { EventFields.Button, EventFields.TakeoverKey, EventFields.MissionTimeS, RecordFields.By },
@@ -937,6 +950,9 @@ public static class EventFields
 
     /// <summary>part_detached: the GameObject name of the part torn off.</summary>
     public const string Part = "part";
+
+    /// <summary>potato: the graphics cuts in force, each <c>setting=value</c>, comma separated.</summary>
+    public const string Overrides = "overrides";
 
     /// <summary>owner_view: the view the owner picked, as the panel's buttons name it ("behind 150 m", "cockpit").</summary>
     public const string View = "view";

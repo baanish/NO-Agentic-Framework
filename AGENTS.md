@@ -30,6 +30,8 @@ Agent playtesting for Nuclear Option mods. An in-game BepInEx plugin (`src/NoAge
 
 `--steam` on `run` or `launch` starts the game through Steam (`steam.exe -applaunch`), so Steam's overlay and its FPS counter come up for a person watching and the player's Steam launch options apply; the run is otherwise the same offline one. `--game-arg <arg>`, repeatable, adds a game argument after the runner's own (`--game-arg -force-d3d12` for DirectX 12). Compare frame times only between runs started the same way with the same arguments: `run.json`'s `launched_by` and `game_args`, the story's `Launch:` line and `status` say which.
 
+`--potato` on `run`, `launch`, `smoke`, `selftest` or `sweep` cuts the game's graphics for that game only (shadows, lights, post processing, grass, half render scale, lowest LOD), for a PC whose GPU can't keep up. Flight, AI and every value a check reads except frame times are unchanged, so those verdicts hold; frame times and pictures compare only with other `--potato` runs. Never use it when a person will judge the picture; `launch --stage` refuses it (`docs/REFERENCE.md`, "--potato").
+
 `no-agentic doctor` tries every launch prerequisite without launching (exit 0 all ok, 2 when one is blocked, each with its path and error): run it first on a new machine and inside any sandbox before a game queue. `no-agentic status [<run folder>]` says whether a session is live and whether the last run's restore finished. The CLI refuses an unknown or repeated argument and lists the valid ones.
 
 ## Rules for every scenario and run
