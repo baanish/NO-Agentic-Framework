@@ -904,7 +904,7 @@ public static class EventFields
     /// <summary>owner_takeover: the panel button the owner pressed, as it reads.</summary>
     public const string Button = "button";
 
-    /// <summary>owner_takeover and owner_return: the takeover key the owner pressed, as the plugin's Keys.Takeover setting names it (F7 by default).</summary>
+    /// <summary>owner_takeover and owner_return: the takeover key the owner pressed, as the plugin's Keys.Takeover setting names it (F6 by default).</summary>
     public const string TakeoverKey = "takeover_key";
 
     /// <summary>owner_takeover and owner_return: the mission's clock (<see cref="SampleFields.MissionTimeS"/>) at the press; absent before a mission loads.</summary>

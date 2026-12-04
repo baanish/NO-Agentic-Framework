@@ -41,7 +41,7 @@ internal static class VerdictTests
 
     static void TakeoverTaints()
     {
-        var taken = new StepResult(StepKinds.Gate, "owner", Outcome.Inconclusive, 50.1, Verdict.OwnerTookOver(50.1, "F7", "", 42.5));
+        var taken = new StepResult(StepKinds.Gate, "owner", Outcome.Inconclusive, 50.1, Verdict.OwnerTookOver(50.1, "F6", "", 42.5));
         var failed = new StepResult(StepKinds.Check, "climbed", Outcome.Fail, 30, "own.alt_msl_m 900 (> 1000)");
         var noisy = new StepResult(StepKinds.Builtin, "mod errors", Outcome.Fail, null, "1 error line");
         foreach (var (results, touches) in new[] { (new[] { failed, taken }, Array.Empty<string>()), (new[] { taken, noisy }, Array.Empty<string>()), (new[] { taken }, new[] { "time_scale by game" }) })

@@ -96,7 +96,7 @@ internal static class Program
         Physical input stays off in every run and session; launch --input leaves it on for a person to take over.
         The game's sound stays off in every run and session, by AudioListener.volume in the game, never the PC's volume;
         --sound on run or launch leaves it on, for a person listening. --mute, the default, says so explicitly.
-        In every run and session the takeover key (F7 by default) in the game window hands the owner their input and the
+        In every run and session the takeover key (F6 by default) in the game window hands the owner their input and the
         game's sound until it is pressed again, and the panel key (F8 by default) opens the in-game panel: camera views of
         the player's aircraft, and flight, combat and spawn buttons. The takeover key or
         a panel button takes a scripted run over from the scenario, which then ends INCONCLUSIVE owner:.
