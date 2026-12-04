@@ -18,7 +18,7 @@ dotnet run --project (Join-Path $root 'tests\NoAgenticFramework.Tests') -c Relea
 if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
 
 # The runner ships the plugin DLL and the templates inside its tool package, so the plugin builds first.
-dotnet pack (Join-Path $root 'src\NoAgenticFramework.Runner\NoAgenticFramework.Runner.csproj') -c Release
+dotnet pack (Join-Path $root 'src\NoAgenticFramework.Runner\NoAgenticFramework.Runner.csproj') -c Release "-p:GameDir=$game"
 if ($LASTEXITCODE -ne 0) { throw 'Runner build failed.' }
 
 Write-Output "Built the plugin, the fixture mod and the runner; tool package in $(Join-Path $root 'artifacts')"
