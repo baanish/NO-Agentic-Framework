@@ -125,15 +125,15 @@ which run outside the sandbox
 - Tools: a scenario's `camera`, `screenshot` and `video` steps, its `input` steps for a mod's
   hotkeys, pointer, drags and typed text, and `tools/Drive-GameWindow.ps1` under `launch --input`
   for the full map, map clicks and clips (`AGENTS.md`), only on a PC nobody is using, since it takes
-  the foreground and sends real input. Take stills with `no-agentic call screenshot`: the script's
-  screen capture clips to white on a display with Windows HDR on. Shoot at the resolutions
-  players use.
+  the foreground and sends real input. Take stills with `no-agentic call screenshot name=<name>`:
+  the script's screen capture clips to white on a display with Windows HDR on. Shoot at the
+  resolutions players use.
 - To check a map feature, frame it on the ground, not in the air (the map follows a moving jet):
   start from the `runway_start` template with `MapKey` set to the map's prefab (`Terrain_naval` is
   Ignus), the jet on the field at runway height plus 3.75 m, and give the airbase to the player's
   faction by its `UniqueName` from the asset data (Feldspar is "City Airport"). Zoom centres on the
-  map, so pan with `Drive-GameWindow.ps1 -Action drag`, then `call screenshot` and crop at native
-  resolution. Shoot proof at a resolution where the map's text is readable on a monitor the user has (3840x2160, for
+  map, so pan with `Drive-GameWindow.ps1 -Action drag`, then `call screenshot name=<name>`, and
+  once the run's `shots/<name>.png` is written, crop it at native resolution. Shoot proof at a resolution where the map's text is readable on a monitor the user has (3840x2160, for
   example): at 1600x900, size-8 map text is unreadable. The runner accepts a `--resolution` larger
   than any monitor, so pick one the user can view at native size.
 
