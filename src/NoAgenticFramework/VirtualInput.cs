@@ -6,15 +6,19 @@ using System.Reflection;
 using HarmonyLib;
 using NoAgenticFramework.Shared;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace NoAgenticFramework;
 
 /// <summary>
-/// A virtual keyboard and mouse under UnityEngine.Input, for what reads it: a mod's hotkey, or the EventSystem, whose
-/// BaseInput reads the pointer and buttons. Prefixes on Input's getters answer with the framework's keys, pointer and scroll
-/// while it drives one and pass through to Unity otherwise, so they work with the game unfocused, where Unity reads no device.
-/// A change from the input command shows from the next frame on, so every reader in a frame sees the same state, and a down,
-/// an up and a scroll last that one frame, as Unity's do.
+/// A virtual keyboard and mouse under UnityEngine.Input, for what reads it, such as a mod's hotkey. Prefixes on Input's getters
+/// answer with the framework's keys, pointer and scroll while it drives one and pass through to Unity otherwise, so they work
+/// with the game unfocused, where Unity reads no device. A change from the input command shows from the next frame on, so every
+/// reader in a frame sees the same state, and a down, an up and a scroll last that one frame, as Unity's do. The game's UI reads
+/// the Input System instead, so while the pointer is driven a virtual Input System mouse carries it to the game's own
+/// InputSystemUIInputModule, which sends hover, press, drag and scroll as for a person.
 /// </summary>
 internal static class VirtualInput
 {
@@ -37,22 +41,41 @@ internal static class VirtualInput
     /// <summary>A virtual key went down this frame, which InputLock leaves out of human_input.</summary>
     public static bool AnyDown => Keys.Values.Any(k => k.Down == Frame);
 
-    static bool Held(KeyCode key) => Keys.TryGetValue(key, out var k) && k.Down <= Frame && Frame < k.Up;
+    public static bool Held(KeyCode key) => Keys.TryGetValue(key, out var k) && k.Down <= Frame && Frame < k.Up;
 
     /// <summary>A virtual key went down this frame, which the takeover key's check leaves to the owner's own press.</summary>
     public static bool Down(KeyCode key) => Keys.TryGetValue(key, out var k) && k.Down == Frame;
 
-    static bool Up(KeyCode key) => Keys.TryGetValue(key, out var k) && k.Up == Frame;
+    public static bool Up(KeyCode key) => Keys.TryGetValue(key, out var k) && k.Up == Frame;
 
     static bool Driven => pointer is not null && Frame >= pointerFrame;
+
+    /// <summary>Where the virtual pointer is this frame, or null while the framework drives none.</summary>
+    public static Vector3? Pointer => Driven ? pointer : pointerBefore;
+
+    public static Vector2? Scroll => scrollFrame == Frame ? new Vector2(0f, scroll) : null;
 
     /// <summary>Lets go of every virtual key, the pointer and the scroll, for a person taking the game.</summary>
     public static void Release()
     {
         Keys.Clear();
+        ReleasePointer();
+        scrollFrame = -1;
+    }
+
+    /// <summary>Gives the pointer back: removes the virtual mouse, so it is never the game's mouse after, and restores the cursor lock.</summary>
+    static void ReleasePointer()
+    {
         pointer = pointerBefore = null;
         pointerFrame = int.MaxValue;
-        scrollFrame = -1;
+        if (mouse is null)
+        {
+            return;
+        }
+
+        InputSystem.RemoveDevice(mouse);
+        mouse = null;
+        Cursor.lockState = lockBefore;
     }
 
     public static void Patch(Harmony harmony)
@@ -74,6 +97,7 @@ internal static class VirtualInput
             (AccessTools.DeclaredPropertyGetter(typeof(Input), nameof(Input.mouseScrollDelta)), nameof(MouseScrollDeltaPrefix)),
             (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetAxis), axis), nameof(GetAxisPrefix)),
             (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetAxisRaw), axis), nameof(GetAxisPrefix)),
+            (AccessTools.DeclaredMethod(typeof(EventSystem), "Update"), nameof(EventSystemUpdatePrefix)),
         };
         var originals = sites.Select(s => s.Original).ToArray();
         Missing = Plugin.PatchSite(harmony, CommandNames.Input, () =>
@@ -135,8 +159,7 @@ internal static class VirtualInput
         {
             if (at == CommandArgs.ModeOff)
             {
-                pointer = pointerBefore = null;
-                pointerFrame = int.MaxValue;
+                ReleasePointer();
                 return Plugin.Ok();
             }
 
@@ -192,10 +215,9 @@ internal static class VirtualInput
 
     static bool AnyKeyDownPrefix(ref bool __result) => Answer(AnyDown, true, ref __result);
 
-    static bool MousePositionPrefix(ref Vector3 __result) =>
-        Answer(pointer is not null && (Driven || pointerBefore is not null), Driven ? pointer.GetValueOrDefault() : pointerBefore.GetValueOrDefault(), ref __result);
+    static bool MousePositionPrefix(ref Vector3 __result) => Answer(Pointer is not null, Pointer.GetValueOrDefault(), ref __result);
 
-    static bool MouseScrollDeltaPrefix(ref Vector2 __result) => Answer(scrollFrame == Frame, new Vector2(0f, scroll), ref __result);
+    static bool MouseScrollDeltaPrefix(ref Vector2 __result) => Answer(Scroll is not null, Scroll.GetValueOrDefault(), ref __result);
 
     static bool GetAxisPrefix(string __0, ref float __result) => __0 switch
     {
@@ -204,4 +226,65 @@ internal static class VirtualInput
         "Mouse ScrollWheel" => Answer(scrollFrame == Frame, scroll * AxisPerUnit, ref __result),
         _ => true,
     };
+
+    /// <summary>
+    /// What one notch of a real wheel adds to the Input System mouse's scroll on Windows (WHEEL_DELTA): Input System 1.14 on
+    /// Unity 2022.3 passes the platform's range through, so the UI module's scrollDeltaPerTick is tuned to it.
+    /// </summary>
+    const float WheelDeltaPerNotch = 120f;
+
+    static Mouse? mouse;
+    static CursorLockMode lockBefore;
+    static bool focusForced;
+    static int mouseFrame = -1;
+
+    /// <summary>
+    /// Before each EventSystem's update: while the pointer is driven, a virtual Input System mouse holds the pointer, buttons and
+    /// scroll, written to its state directly since the game's event queue drops events while unfocused, the EventSystem counts as
+    /// focused, and the cursor is unlocked, since the UI module puts a locked cursor's pointer off screen and starts no drag.
+    /// Once the pointer is let go, the focus is the game window's again.
+    /// </summary>
+    static void EventSystemUpdatePrefix(ref bool ___m_HasFocus)
+    {
+        if (Pointer is not { } at)
+        {
+            if (focusForced)
+            {
+                ___m_HasFocus = Application.isFocused;
+                focusForced = false;
+            }
+
+            return;
+        }
+
+        ___m_HasFocus = focusForced = true;
+        if (mouse is null)
+        {
+            lockBefore = Cursor.lockState;
+        }
+
+        Cursor.lockState = CursorLockMode.None;
+        if (mouseFrame == Frame)
+        {
+            return;
+        }
+
+        mouseFrame = Frame;
+        mouse ??= InputSystem.AddDevice<Mouse>("AgenticMouse");
+        if (!mouse.enabled)
+        {
+            InputSystem.EnableDevice(mouse);
+        }
+
+        var state = new MouseState { position = at, scroll = (Scroll ?? Vector2.zero) * WheelDeltaPerNotch };
+        foreach (var (key, button) in new[] { (KeyCode.Mouse0, MouseButton.Left), (KeyCode.Mouse1, MouseButton.Right), (KeyCode.Mouse2, MouseButton.Middle) })
+        {
+            if (Held(key))
+            {
+                state = state.WithButton(button);
+            }
+        }
+
+        InputState.Change(mouse, state);
+    }
 }
