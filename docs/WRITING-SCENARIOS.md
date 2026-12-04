@@ -194,6 +194,16 @@ Flares do nothing against a radar seeker. The templates' Multirole1 carries IR f
 
 Check what the mod did with it (a log line, a UI element, a config it saves) and, where it matters, what the game did (`own.inputs.throttle`; it reads an idle just above 0 and a closed throttle both as 0, but only the closed one opens the air brake, which `own.airbrake` reads). Leave `fly mode=hold` off meanwhile: Fly pins the throttle every frame. The source reads as a `Custom` controller's `Button`, which Detents counts as a key; a check that needs a keyboard or an analog axis specifically can't be made this way. `examples/fixture/held_throttle.scenario.jsonc` PASSes against the fixture mod's known-good reader and FAILs against its known-bad one, which reads a held axis as one tap.
 
+A mod that reads the keyboard or mouse itself (a hotkey through `Input.GetKeyDown`, a cursor tool, a UI it builds) takes an `input` step instead: a key or combo, a mouse button, a pointer placed on a UI element by name, a drag, scroll notches or typed text, each reaching the mod as from a person's keyboard and mouse with the game unfocused. A tap or a drag runs on after the step, so give the check after it a `within`, and end with `pointer=off` when a later step needs the cursor back.
+
+```jsonc
+{ "mark": { "label": "key" } },
+{ "input": { "key": "Space", "press": "tap", "frames": 3 } },
+{ "check": { "log": "^Fixture input Space up at frame \\d+ after 3 frames held$", "source": "NO Agentic Fixture", "since": "key" }, "within": 2, "label": "a three frame tap reads as held three frames" },
+```
+
+`examples/fixture/input_keys_and_pointer.scenario.jsonc` drives a key, a combo read by name, a hover, scroll, a drag and typed text against the fixture mod.
+
 ## Drive a UI no command reaches with computer use
 
 Some interactions have no command: a mod's mouse-driven map tool, an IMGUI window such as NO-Autopilot's F8 window, a menu or settings flow. Look for an in-process seam first (`config` sets what a Configuration Manager window would); for the rest, run a computer-use session, in which Codex's own computer use drives that one interaction and the framework sets up and judges. Never use it for flight or timed input: OS input arrives as taps rather than held keys, and Escape and the lock screen stop it.

@@ -79,30 +79,27 @@ internal static class Act
     }
 
     /// <summary>
-    /// <c>click=&lt;name&gt;</c>: a left click at the centre of the active UI graphic of that GameObject name, sent through the
-    /// EventSystem as its input module sends a mouse click (pointer down, up and click on what a raycast there hits first), so a
-    /// Button, a Toggle or an airbase's map icon reacts as to a person's click, minimized and without the foreground. Game code
-    /// that reads the real cursor instead (Input.mousePosition: a unit's map icon through IsCursorInMapRectangle, map panning,
-    /// waypoints) does not see it.
+    /// A pointer at the centre of the active UI graphic named <paramref name="name"/> and what a raycast there hits, for act click and
+    /// input's places; <paramref name="arg"/> names the argument in a refusal.
     /// </summary>
-    static Dictionary<string, object?> Click(string name)
+    internal static string? Aim(string arg, string name, out PointerEventData pointer, out List<RaycastResult> hits)
     {
+        pointer = null!;
+        hits = new List<RaycastResult>();
         var events = EventSystem.current;
         if (events == null)
         {
-            return Plugin.Refuse("the game has no EventSystem yet: wait for ready");
+            return "the game has no EventSystem yet: wait for ready";
         }
 
         var graphics = UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.Graphic>().Where(g => g.name == name && g.enabled && g.gameObject.activeInHierarchy && g.canvas != null).ToList();
         if (graphics.Count == 0)
         {
-            return Plugin.Refuse($"click={name}: no active UI graphic has that name (call ui lists them)");
+            return $"{arg}={name}: no active UI graphic has that name (call ui lists them)";
         }
 
         // Of several graphics with the name, the first that a raycast at its own centre reaches, so a hidden or covered one is
         // passed over for the one a person could click; with none, the first, clicking what covers it as a person's click would.
-        var hits = new List<RaycastResult>();
-        PointerEventData? pointer = null;
         foreach (var graphic in graphics)
         {
             var root = graphic.canvas.rootCanvas;
@@ -127,15 +124,33 @@ internal static class Act
             }
         }
 
+        return null;
+    }
+
+    /// <summary>
+    /// <c>click=&lt;name&gt;</c>: a left click at the centre of the active UI graphic of that GameObject name, sent through the
+    /// EventSystem as its input module sends a mouse click (pointer down, up and click on what a raycast there hits first), so a
+    /// Button, a Toggle or an airbase's map icon reacts as to a person's click, minimized and without the foreground. Game code
+    /// that reads the real cursor instead (Input.mousePosition: a unit's map icon through IsCursorInMapRectangle, map panning,
+    /// waypoints) does not see it.
+    /// </summary>
+    static Dictionary<string, object?> Click(string name)
+    {
+        if (Aim(CommandArgs.Click, name, out var pointer, out var hits) is { } refused)
+        {
+            return Plugin.Refuse(refused);
+        }
+
         if (hits.Count == 0)
         {
-            return Plugin.Refuse($"click={name}: nothing takes a click at its centre ({pointer!.position.x:0}, {pointer.position.y:0})");
+            return Plugin.Refuse($"click={name}: nothing takes a click at its centre ({pointer.position.x:0}, {pointer.position.y:0})");
         }
 
         // As the game's input module sends a mouse click (StandaloneInputModule.ProcessMousePress): a click only on release over
         // the object that took the press, while a handler has left the press eligible for one.
+        var events = EventSystem.current;
         var hit = hits[0].gameObject;
-        pointer!.pointerCurrentRaycast = pointer.pointerPressRaycast = hits[0];
+        pointer.pointerCurrentRaycast = pointer.pointerPressRaycast = hits[0];
         pointer.pressPosition = pointer.position;
         pointer.eligibleForClick = true;
         pointer.rawPointerPress = hit;

@@ -670,6 +670,10 @@ public static class ScenarioFile
 
         Line($"  {CommandNames.Time} {CommandArgs.Scale}", new[] { CommandArgs.TimeScaleRange });
         Line($"  {CommandNames.Hangar} actions, exactly one a step ({CommandArgs.Weapon} with {CommandArgs.Station}), for a player with no aircraft", HangarRules.Actions);
+        Line($"  {CommandNames.Input} actions, exactly one a step (a place is <x>,<y> in screen pixels or a UI graphic's name)", new[] {
+            $"{CommandArgs.Key}=<KeyCode[+KeyCode]> or {CommandArgs.Button}={string.Join("|", InputRules.Buttons)}, with {CommandArgs.Press}={string.Join("|", InputRules.Presses)}",
+            $"{CommandArgs.Pointer}=<place>|{CommandArgs.ModeOff}", $"{CommandArgs.Drag}=<place> with {CommandArgs.From}=<place> and an optional {CommandArgs.Button}",
+            $"{CommandArgs.Scroll}=<notches>", $"{CommandArgs.Text}=<characters>", $"a tap and a drag take {CommandArgs.Frames}=<count> or {CommandArgs.Seconds}=<sim seconds>" });
         Line($"  {CommandNames.ConfigMenu} {CommandArgs.Show} (Configuration Manager's window)", new[] { $"true, with an optional {CommandArgs.Search}", "false" });
         Line($"  {CommandNames.Freeze} and {CommandNames.Unfreeze} (single player)", new[] { "a pair around a capture: time stands still between them and the scale before the freeze comes back at the unfreeze",
             "hold, for, within and timeout between them count wall seconds", $"{CommandNames.Time}, {CommandNames.Restart} and {StepKinds.Slices} between them are refused" });
@@ -1084,6 +1088,12 @@ public static class ScenarioFile
             {
                 errors.Add($"{at}.hangar: {wrongHangar}");
             }
+        }
+
+        if (kind == CommandNames.Input
+            && InputRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrongInput)
+        {
+            errors.Add($"{at}.{CommandNames.Input}: {wrongInput}");
         }
 
         if (kind == CommandNames.ConfigMenu

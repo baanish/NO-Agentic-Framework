@@ -30,7 +30,7 @@ namespace NoAgenticFixture;
 /// AgenticState() (build step 12) hands the framework the reader's hold time and the arrow's state line. Its Button setting
 /// shows a button that logs each click, for act click, and each pointer enter, exit, down, up, drag and scroll on it, for the
 /// input command. Its InputReader setting names a key whose down, hold and up it logs as UnityEngine.Input reads them, with
-/// every mouse button, pointer move and scroll, for the input command. In
+/// every mouse button, pointer move and scroll, a left shift read by name and typed text, for the input command. In
 /// a multiplayer game (M1) a host sends each new Send setting to every client as a network message of its own, through the
 /// game's Mirage messaging, and a client with the mod logs the text it receives; a client without it has no handler for the
 /// message. It ships only in the framework repo and loads only when a scenario lists it.
@@ -115,6 +115,16 @@ public sealed class FixturePlugin : BaseUnityPlugin
         {
             Logger.LogInfo($"Fixture input {key} up at frame {frame} after {keyHeldFrames} frames held");
             keyHeldFrames = 0;
+        }
+
+        if (Input.GetKeyDown("left shift"))
+        {
+            Logger.LogInfo($"Fixture input left shift down by name at frame {frame}");
+        }
+
+        if (Input.inputString.Length > 0)
+        {
+            Logger.LogInfo($"Fixture input typed \"{Input.inputString}\" at frame {frame}");
         }
 
         for (int b = 0; b < 3; b++)

@@ -16,7 +16,7 @@ namespace NoAgenticFramework;
 /// A virtual keyboard and mouse under UnityEngine.Input, for what reads it, such as a mod's hotkey. Prefixes on Input's getters
 /// answer with the framework's keys, pointer and scroll while it drives one and pass through to Unity otherwise, so they work
 /// with the game unfocused, where Unity reads no device. A change from the input command shows from the next frame on, so every
-/// reader in a frame sees the same state, and a down, an up and a scroll last that one frame, as Unity's do. The game's UI reads
+/// reader in a frame sees the same state, and a down, an up, a scroll and typed text last that one frame, as Unity's do. The game's UI reads
 /// the Input System instead, so while the pointer is driven a virtual Input System mouse carries it to the game's own
 /// InputSystemUIInputModule, which sends hover, press, drag and scroll as for a person.
 /// </summary>
@@ -30,9 +30,17 @@ internal static class VirtualInput
 
     static Vector3? pointer, pointerBefore;
     static Vector2 pointerMove;
+    static (int Frame, Vector2 Move) moveBefore;
     static int pointerFrame = int.MaxValue;
     static float scroll;
     static int scrollFrame = -1;
+    static string typed = "";
+    static int typedFrame = -1;
+
+    /// <summary>Taps timed in seconds, let go once the game's clock reaches At.</summary>
+    static readonly List<(KeyCode[] Codes, float At)> releases = new();
+
+    static (Vector3 From, Vector3 To, KeyCode Button, int Start, float StartTime, int Frames, float Seconds)? dragging;
 
     public static string Missing = "";
 
@@ -53,14 +61,21 @@ internal static class VirtualInput
     /// <summary>Where the virtual pointer is this frame, or null while the framework drives none.</summary>
     public static Vector3? Pointer => Driven ? pointer : pointerBefore;
 
+    /// <summary>
+    /// How far the virtual pointer moved this frame, kept when a drag schedules its next step mid-frame, so a mod reading the mouse
+    /// axes after the plugin's Update sees the same movement as one reading before it.
+    /// </summary>
+    static Vector2 Moved => pointerFrame == Frame ? pointerMove : moveBefore.Frame == Frame ? moveBefore.Move : Vector2.zero;
+
     public static Vector2? Scroll => scrollFrame == Frame ? new Vector2(0f, scroll) : null;
 
     /// <summary>Lets go of every virtual key, the pointer and the scroll, for a person taking the game.</summary>
     public static void Release()
     {
         Keys.Clear();
+        releases.Clear();
         ReleasePointer();
-        scrollFrame = -1;
+        scrollFrame = typedFrame = -1;
     }
 
     /// <summary>Gives the pointer back: removes the virtual mouse, so it is never the game's mouse after, and restores the cursor lock.</summary>
@@ -68,6 +83,7 @@ internal static class VirtualInput
     {
         pointer = pointerBefore = null;
         pointerFrame = int.MaxValue;
+        dragging = null;
         if (mouse is null)
         {
             return;
@@ -82,12 +98,15 @@ internal static class VirtualInput
     {
         var keyCode = new[] { typeof(KeyCode) };
         var button = new[] { typeof(int) };
-        var axis = new[] { typeof(string) };
+        var name = new[] { typeof(string) };
         var sites = new (MethodBase? Original, string Prefix)[]
         {
             (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetKey), keyCode), nameof(GetKeyPrefix)),
             (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetKeyDown), keyCode), nameof(GetKeyDownPrefix)),
             (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetKeyUp), keyCode), nameof(GetKeyUpPrefix)),
+            (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetKey), name), nameof(GetKeyNamePrefix)),
+            (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetKeyDown), name), nameof(GetKeyDownNamePrefix)),
+            (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetKeyUp), name), nameof(GetKeyUpNamePrefix)),
             (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetMouseButton), button), nameof(GetMouseButtonPrefix)),
             (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetMouseButtonDown), button), nameof(GetMouseButtonDownPrefix)),
             (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetMouseButtonUp), button), nameof(GetMouseButtonUpPrefix)),
@@ -95,8 +114,9 @@ internal static class VirtualInput
             (AccessTools.DeclaredPropertyGetter(typeof(Input), nameof(Input.anyKeyDown)), nameof(AnyKeyDownPrefix)),
             (AccessTools.DeclaredPropertyGetter(typeof(Input), nameof(Input.mousePosition)), nameof(MousePositionPrefix)),
             (AccessTools.DeclaredPropertyGetter(typeof(Input), nameof(Input.mouseScrollDelta)), nameof(MouseScrollDeltaPrefix)),
-            (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetAxis), axis), nameof(GetAxisPrefix)),
-            (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetAxisRaw), axis), nameof(GetAxisPrefix)),
+            (AccessTools.DeclaredPropertyGetter(typeof(Input), nameof(Input.inputString)), nameof(InputStringPrefix)),
+            (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetAxis), name), nameof(GetAxisPrefix)),
+            (AccessTools.DeclaredMethod(typeof(Input), nameof(Input.GetAxisRaw), name), nameof(GetAxisPrefix)),
             (AccessTools.DeclaredMethod(typeof(EventSystem), "Update"), nameof(EventSystemUpdatePrefix)),
         };
         var originals = sites.Select(s => s.Original).ToArray();
@@ -110,9 +130,10 @@ internal static class VirtualInput
     }
 
     /// <summary>
-    /// <c>input</c>, exactly one of: <c>key=&lt;KeyCode&gt; press=down|up</c> (a mouse button is Mouse0, Mouse1 and on),
-    /// <c>pointer=&lt;x&gt;,&lt;y&gt;</c> in screen pixels from the bottom left, as Input.mousePosition reads, or <c>pointer=off</c>
-    /// to give the pointer back, and <c>scroll=&lt;notches&gt;</c>, up positive.
+    /// <c>input</c>, one action a step (<see cref="InputRules"/>): a key combo or mouse button pressed down, up or tapped, a
+    /// pointer move or <c>pointer=off</c> to give the pointer back, a drag with a button held from one place to another, a scroll
+    /// in notches, up positive, or text typed through Input.inputString. A place in pixels is from the bottom left, as
+    /// Input.mousePosition reads; a place by name is the centre of that UI graphic, as act click aims.
     /// </summary>
     public static Dictionary<string, object?> Command(Dictionary<string, string> args)
     {
@@ -121,71 +142,170 @@ internal static class VirtualInput
             return Plugin.Refuse($"{CommandNames.Input} is disabled: {Missing}");
         }
 
-        var given = new[] { CommandArgs.Key, CommandArgs.Pointer, CommandArgs.Scroll }.Where(args.ContainsKey).ToList();
-        if (given.Count != 1 || args.ContainsKey(CommandArgs.Press) != given.Contains(CommandArgs.Key))
+        if (InputRules.ArgsError(args) is { } wrong)
         {
-            return Plugin.Refuse($"{CommandNames.Input} takes exactly one of key=<KeyCode> press=down|up, pointer=<x>,<y>|off, or scroll=<notches>");
+            return Plugin.Refuse(wrong);
         }
 
         int next = Frame + 1;
-        if (args.TryGetValue(CommandArgs.Key, out var name))
+        if (args.TryGetValue(CommandArgs.Text, out var text))
         {
-            if (!Enum.TryParse(name, true, out KeyCode key) || !Enum.IsDefined(typeof(KeyCode), key) || key == KeyCode.None)
-            {
-                return Plugin.Refuse($"key={name} is no Unity KeyCode");
-            }
+            typed = text;
+            typedFrame = next;
+            return Plugin.Ok((ReplyFields.Frame, next));
+        }
 
-            bool held = Keys.TryGetValue(key, out var k) && k.Up == int.MaxValue;
-            switch (args[CommandArgs.Press])
-            {
-                case CommandArgs.Down when held:
-                    return Plugin.Refuse($"{key} is already down");
-                case CommandArgs.Down:
-                    Keys[key] = (next, int.MaxValue);
-                    break;
-                case CommandArgs.Up when !held:
-                    return Plugin.Refuse($"{key} is not down");
-                case CommandArgs.Up:
-                    Keys[key] = (k.Down, Math.Max(next, k.Down + 1));
-                    break;
-                default:
-                    return Plugin.Refuse($"press={args[CommandArgs.Press]}: down or up");
-            }
-
-            return Plugin.Ok((CommandArgs.Key, key.ToString()), (ReplyFields.Frame, Keys[key].Up == int.MaxValue ? Keys[key].Down : Keys[key].Up));
+        if (args.TryGetValue(CommandArgs.Scroll, out var notches))
+        {
+            scroll = float.Parse(notches, NumberStyles.Float, CultureInfo.InvariantCulture);
+            scrollFrame = next;
+            return Plugin.Ok((ReplyFields.Frame, next));
         }
 
         if (args.TryGetValue(CommandArgs.Pointer, out var at))
         {
             if (at == CommandArgs.ModeOff)
             {
+                if (dragging is { } d)
+                {
+                    Keys[d.Button] = (Keys[d.Button].Down, Math.Max(next, Keys[d.Button].Down + 1));
+                }
+
                 ReleasePointer();
                 return Plugin.Ok();
             }
 
-            var xy = at.Split(',');
-            if (xy.Length != 2 || !float.TryParse(xy[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float x)
-                || !float.TryParse(xy[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float y))
+            if (Place(CommandArgs.Pointer, at, out var to) is { } unplaced)
             {
-                return Plugin.Refuse($"pointer={at}: <x>,<y> in screen pixels, or off");
+                return Plugin.Refuse(unplaced);
             }
 
-            pointerBefore = Driven ? pointer : null;
-            var to = new Vector3(x, y, 0f);
-            pointerMove = pointerBefore is { } from ? (Vector2)(to - from) : Vector2.zero;
-            pointer = to;
-            pointerFrame = next;
+            Move(to, next);
             return Plugin.Ok((ReplyFields.Frame, next));
         }
 
-        if (!float.TryParse(args[CommandArgs.Scroll], NumberStyles.Float, CultureInfo.InvariantCulture, out float notches) || notches == 0f)
+        var (frames, seconds) = (args.TryGetValue(CommandArgs.Frames, out var f) ? int.Parse(f, CultureInfo.InvariantCulture) : 0,
+            args.TryGetValue(CommandArgs.Seconds, out var s) ? float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture) : 0f);
+        if (args.TryGetValue(CommandArgs.Drag, out var target))
         {
-            return Plugin.Refuse($"scroll={args[CommandArgs.Scroll]}: a number of notches other than 0, up positive");
+            var button = KeyCode.Mouse0 + Array.IndexOf(InputRules.Buttons, args.TryGetValue(CommandArgs.Button, out var b) ? b : InputRules.Buttons[0]);
+            if (Place(CommandArgs.From, args[CommandArgs.From], out var from) is { } noStart)
+            {
+                return Plugin.Refuse(noStart);
+            }
+
+            if (Place(CommandArgs.Drag, target, out var end) is { } noEnd)
+            {
+                return Plugin.Refuse(noEnd);
+            }
+
+            if (dragging is not null)
+            {
+                return Plugin.Refuse("a drag is still running");
+            }
+
+            if (UpFrame(button) > Frame)
+            {
+                return Plugin.Refuse($"{button} is already down");
+            }
+
+            Move(from, next);
+            Keys[button] = (next, int.MaxValue);
+            dragging = (from, end, button, next, Time.time, frames, seconds);
+            return Plugin.Ok((ReplyFields.Frame, next));
         }
 
-        scroll = notches;
-        scrollFrame = next;
-        return Plugin.Ok((ReplyFields.Frame, next));
+        var keys = new List<KeyCode>();
+        foreach (string name in args.TryGetValue(CommandArgs.Key, out var combo) ? InputRules.KeyNames(combo) : new[] { "Mouse" + Array.IndexOf(InputRules.Buttons, args[CommandArgs.Button]) })
+        {
+            if (!Enum.TryParse(name, true, out KeyCode key) || !Enum.IsDefined(typeof(KeyCode), key) || key == KeyCode.None)
+            {
+                return Plugin.Refuse($"key={name} is no Unity KeyCode");
+            }
+
+            keys.Add(key);
+        }
+
+        bool up = args[CommandArgs.Press] == CommandArgs.Up;
+        if (keys.Where(k => up ? UpFrame(k) != int.MaxValue : UpFrame(k) > Frame).Select(k => (KeyCode?)k).FirstOrDefault() is { } stuck)
+        {
+            return Plugin.Refuse(up ? $"{stuck} is not down" : $"{stuck} is already down");
+        }
+
+        foreach (var key in keys)
+        {
+            Keys[key] = up ? (Keys[key].Down, Math.Max(next, Keys[key].Down + 1)) : (next, frames > 0 ? next + frames : int.MaxValue);
+        }
+
+        if (seconds > 0f)
+        {
+            releases.Add((keys.ToArray(), Time.time + seconds));
+        }
+
+        return Plugin.Ok((CommandArgs.Key, string.Join("+", keys)), (ReplyFields.Frame, up ? Keys[keys[0]].Up : next));
+    }
+
+    /// <summary>The frame a key or mouse button last went or goes up: int.MaxValue while it is held, -1 for one never pressed.</summary>
+    static int UpFrame(KeyCode key) => Keys.TryGetValue(key, out var k) ? k.Up : -1;
+
+    /// <summary>A place as screen pixels, or the centre of the active UI graphic it names; <paramref name="arg"/> names it in a refusal.</summary>
+    static string? Place(string arg, string at, out Vector3 to)
+    {
+        to = default;
+        if (InputRules.Pixels(at) is { } xy)
+        {
+            to = new Vector3(xy.X, xy.Y, 0f);
+            return null;
+        }
+
+        if (Act.Aim(arg, at, out var aimed, out _) is { } refused)
+        {
+            return refused;
+        }
+
+        to = aimed.position;
+        return null;
+    }
+
+    /// <summary>Puts the virtual pointer at <paramref name="to"/> from <paramref name="frame"/> on, where it was until then.</summary>
+    static void Move(Vector3 to, int frame)
+    {
+        moveBefore = (pointerFrame, pointerMove);
+        pointerBefore = Pointer;
+        pointerMove = pointerBefore is { } from ? (Vector2)(to - from) : Vector2.zero;
+        pointer = to;
+        pointerFrame = frame;
+    }
+
+    /// <summary>
+    /// Each frame, from the plugin's Update: lets go of a tap timed in seconds once its sim time is up, and moves a drag on toward
+    /// its end, letting go of its button the frame after the pointer reaches it.
+    /// </summary>
+    public static void Tick()
+    {
+        int next = Frame + 1;
+        foreach (var release in releases.Where(r => Time.time >= r.At).ToList())
+        {
+            foreach (var key in release.Codes.Where(k => UpFrame(k) == int.MaxValue))
+            {
+                Keys[key] = (Keys[key].Down, Math.Max(next, Keys[key].Down + 1));
+            }
+
+            releases.Remove(release);
+        }
+
+        if (dragging is not { } d)
+        {
+            return;
+        }
+
+        float done = d.Frames > 0 ? (float)(next - d.Start) / d.Frames : (Time.time - d.StartTime) / d.Seconds;
+        Move(Vector3.Lerp(d.From, d.To, done), next);
+        if (done >= 1f)
+        {
+            Keys[d.Button] = (Keys[d.Button].Down, next + 1);
+            dragging = null;
+        }
     }
 
     static bool Answer<T>(bool virtualState, T value, ref T __result)
@@ -205,6 +325,17 @@ internal static class VirtualInput
 
     static bool GetKeyUpPrefix(KeyCode __0, ref bool __result) => Answer(Up(__0), true, ref __result);
 
+    /// <summary>The key a by-name read such as Input.GetKey("left shift") names, while the framework holds any key.</summary>
+    static KeyCode? Named(string name) => Keys.Count > 0 && Enum.TryParse(InputRules.KeyCodeName(name), true, out KeyCode key) ? key : null;
+
+    static bool GetKeyNamePrefix(string __0, ref bool __result) => Answer(Named(__0) is { } key && Held(key), true, ref __result);
+
+    static bool GetKeyDownNamePrefix(string __0, ref bool __result) => Answer(Named(__0) is { } key && Down(key), true, ref __result);
+
+    static bool GetKeyUpNamePrefix(string __0, ref bool __result) => Answer(Named(__0) is { } key && Up(key), true, ref __result);
+
+    static bool InputStringPrefix(ref string __result) => Answer(typedFrame == Frame, typed, ref __result);
+
     static bool GetMouseButtonPrefix(int __0, ref bool __result) => Answer(Held(KeyCode.Mouse0 + __0), true, ref __result);
 
     static bool GetMouseButtonDownPrefix(int __0, ref bool __result) => Answer(Down(KeyCode.Mouse0 + __0), true, ref __result);
@@ -221,8 +352,8 @@ internal static class VirtualInput
 
     static bool GetAxisPrefix(string __0, ref float __result) => __0 switch
     {
-        "Mouse X" => Answer(Driven, pointerFrame == Frame ? pointerMove.x * AxisPerUnit : 0f, ref __result),
-        "Mouse Y" => Answer(Driven, pointerFrame == Frame ? pointerMove.y * AxisPerUnit : 0f, ref __result),
+        "Mouse X" => Answer(Pointer is not null, Moved.x * AxisPerUnit, ref __result),
+        "Mouse Y" => Answer(Pointer is not null, Moved.y * AxisPerUnit, ref __result),
         "Mouse ScrollWheel" => Answer(scrollFrame == Frame, scroll * AxisPerUnit, ref __result),
         _ => true,
     };

@@ -1,0 +1,143 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace NoAgenticFramework.Shared;
+
+/// <summary>
+/// The pure rules of <c>input</c>, the virtual keyboard and mouse under UnityEngine.Input. One action a step: <c>key=&lt;combo&gt;</c>
+/// or <c>button=left|right|middle</c> with <c>press=down|up|tap</c>, a tap lasting <c>frames=</c> or <c>seconds=</c>;
+/// <c>pointer=&lt;at&gt;|off</c>; <c>drag=&lt;at&gt; from=&lt;at&gt;</c> with an optional <c>button</c> and <c>frames=</c> or
+/// <c>seconds=</c>; <c>scroll=&lt;notches&gt;</c>; <c>text=&lt;characters&gt;</c>. A place is <c>&lt;x&gt;,&lt;y&gt;</c> in screen pixels
+/// from the bottom left or a UI graphic's name, as act click takes. The plugin applies it in game and lint before launch.
+/// </summary>
+public static class InputRules
+{
+    /// <summary>The actions, one of which an input step takes; button is drag's own argument when a drag is given.</summary>
+    public static readonly string[] Actions =
+    {
+        CommandArgs.Key, CommandArgs.Button, CommandArgs.Pointer, CommandArgs.Drag, CommandArgs.Scroll, CommandArgs.Text,
+    };
+
+    public static readonly string[] Args = Actions.Concat(new[] { CommandArgs.Press, CommandArgs.From, CommandArgs.Frames, CommandArgs.Seconds }).ToArray();
+
+    /// <summary>The mouse buttons by name, in Unity's order: Mouse0 is left.</summary>
+    public static readonly string[] Buttons = { "left", "right", "middle" };
+
+    public static readonly string[] Presses = { CommandArgs.Down, CommandArgs.Up, CommandArgs.Tap };
+
+    /// <summary>Short names a combo may use for a Unity KeyCode: the left modifier, an arrow by its direction, and a bare digit for the number row.</summary>
+    static readonly Dictionary<string, string> Aliases = new(System.StringComparer.OrdinalIgnoreCase)
+    {
+        ["Shift"] = "LeftShift", ["Ctrl"] = "LeftControl", ["Control"] = "LeftControl", ["Alt"] = "LeftAlt",
+        ["Up"] = "UpArrow", ["Down"] = "DownArrow", ["Left"] = "LeftArrow", ["Right"] = "RightArrow",
+    };
+
+    /// <summary>A combo's Unity KeyCode names in press order, such as Shift+1 as LeftShift, Alpha1.</summary>
+    public static string[] KeyNames(string combo) => combo.Split('+')
+        .Select(k => Aliases.TryGetValue(k, out var name) ? name : k.Length == 1 && char.IsDigit(k[0]) ? "Alpha" + k : k).ToArray();
+
+    /// <summary>
+    /// The KeyCode name of a key as Input.GetKey(string) names it: Unity's lower-case name with the spaces out and ctrl and cmd
+    /// spelled whole, an arrow by its direction, a bare digit as the number row and a bracketed one as the keypad, so "left shift"
+    /// is LeftShift, "up" UpArrow, "1" Alpha1 and "[1]" Keypad1.
+    /// </summary>
+    public static string KeyCodeName(string unityName)
+    {
+        string name = unityName.Replace(" ", "").Replace("ctrl", "control").Replace("cmd", "command");
+        return name.Length == 1 && char.IsDigit(name[0]) ? "Alpha" + name
+            : name.Length == 3 && name[0] == '[' && name[2] == ']' && char.IsDigit(name[1]) ? "Keypad" + name[1]
+            : name is "up" or "down" or "left" or "right" ? name + "arrow"
+            : name;
+    }
+
+    /// <summary>A place as screen pixels, or null for a UI graphic's name.</summary>
+    public static (float X, float Y)? Pixels(string at)
+    {
+        var xy = at.Split(',');
+        return xy.Length == 2 && float.TryParse(xy[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float x)
+            && float.TryParse(xy[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float y) ? (x, y) : null;
+    }
+
+    public static string? ArgsError(IReadOnlyDictionary<string, string> args)
+    {
+        bool drag = args.ContainsKey(CommandArgs.Drag);
+        var given = Actions.Where(a => args.ContainsKey(a) && !(drag && a == CommandArgs.Button)).ToList();
+        if (given.Count != 1)
+        {
+            return $"input takes exactly one of {string.Join(", ", Actions)}";
+        }
+
+        string action = given[0];
+        bool pressed = action is CommandArgs.Key or CommandArgs.Button;
+        args.TryGetValue(CommandArgs.Press, out var press);
+        bool timed = drag || press == CommandArgs.Tap;
+        var allowed = new List<string> { action };
+        if (pressed)
+        {
+            allowed.Add(CommandArgs.Press);
+        }
+
+        if (drag)
+        {
+            allowed.AddRange(new[] { CommandArgs.From, CommandArgs.Button });
+        }
+
+        if (timed)
+        {
+            allowed.AddRange(new[] { CommandArgs.Frames, CommandArgs.Seconds });
+        }
+
+        if (args.Keys.FirstOrDefault(k => !allowed.Contains(k)) is { } extra)
+        {
+            return $"{action} does not take {extra}";
+        }
+
+        string value = args[action];
+        if (pressed && !Presses.Contains(press))
+        {
+            return $"{action} takes press={string.Join("|", Presses)}";
+        }
+
+        if (action == CommandArgs.Key && KeyNames(value).Any(k => k.Length == 0))
+        {
+            return $"key={value}: Unity KeyCode names joined by +, such as Shift+1 or LeftControl+S";
+        }
+
+        if (args.TryGetValue(CommandArgs.Button, out var button) && !Buttons.Contains(button))
+        {
+            return $"button={button}: {string.Join("|", Buttons)}";
+        }
+
+        if (action == CommandArgs.Pointer && value.Length == 0 || drag && (value.Length == 0 || !args.TryGetValue(CommandArgs.From, out var from) || from.Length == 0))
+        {
+            return drag ? "drag=<x>,<y>|<UI name> takes from=<x>,<y>|<UI name>" : "pointer=<x>,<y>|<UI name>|off";
+        }
+
+        if ((action == CommandArgs.Pointer || drag) && new[] { value, args.TryGetValue(CommandArgs.From, out var start) ? start : "" }.FirstOrDefault(at => at.Contains(',') && Pixels(at) is null) is { } bad)
+        {
+            return $"{bad}: <x>,<y> in screen pixels, or a UI graphic's name";
+        }
+
+        if (action == CommandArgs.Scroll && !(double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double notches) && notches != 0 && !double.IsInfinity(notches)))
+        {
+            return $"scroll={value}: a number of notches other than 0, up positive";
+        }
+
+        if (action == CommandArgs.Text && value.Length == 0)
+        {
+            return "text= takes the characters to type";
+        }
+
+        if (!timed)
+        {
+            return null;
+        }
+
+        bool frames = args.TryGetValue(CommandArgs.Frames, out var f), seconds = args.TryGetValue(CommandArgs.Seconds, out var s);
+        return frames == seconds ? $"{(drag ? CommandArgs.Drag : "press=tap")} takes one of frames=<count> or seconds=<sim seconds>"
+            : frames && !(int.TryParse(f, NumberStyles.None, CultureInfo.InvariantCulture, out int count) && count > 0) ? $"frames={f}: a whole number of frames above 0"
+            : seconds && !(double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double span) && span > 0 && !double.IsInfinity(span)) ? $"seconds={s}: sim seconds above 0"
+            : null;
+    }
+}
