@@ -7,9 +7,10 @@ These scenarios drive NO Map Overhaul's map tools with the `input` step alone, w
 | `rail_and_keys` | `H` opens and closes the rail, `4` and `5` pick Pen and Waypoint, `Shift+1` and `Shift+2` pick a Broadcast channel. |
 | `draw_undo_redo` | A Pen drag draws, `Z` undoes, `Y` redoes, a right click on the drawing deletes it and `Z` brings it back. |
 | `text_note` | A click starts a note, typed text reaches it, `H` stays inert while typing, `Return` places it. |
+| `runway_pick` | With the Runway tool (`9`), a click on Sandrift 36's end targets it and a second click clears it, wherever the PC's own mouse sits. |
 | `map_zoom` | Three wheel notches up zoom the full map in 5% each, one down zooms it back out 5%, read from `map_zoom`. |
 
-The placed note has nothing to read back, so it is a screenshot for a person, never part of the verdict.
+The placed note and the runway hover bar have nothing to read back, so they are screenshots for a person, never part of the verdict.
 
 ## Get the plugin
 

@@ -91,6 +91,12 @@ internal static class VirtualInput
 
         InputSystem.RemoveDevice(mouse);
         mouse = null;
+        foreach (var real in realMice.Where(m => m.added))
+        {
+            InputSystem.EnableDevice(real);
+        }
+
+        realMice.Clear();
         Cursor.lockState = lockBefore;
     }
 
@@ -371,6 +377,7 @@ internal static class VirtualInput
     const float WheelDeltaPerNotch = 120f;
 
     static Mouse? mouse;
+    static readonly List<Mouse> realMice = new();
     static CursorLockMode lockBefore;
     static bool focusForced;
     static int mouseFrame = -1;
@@ -379,7 +386,9 @@ internal static class VirtualInput
     /// Before each EventSystem's update: while the pointer is driven, a virtual Input System mouse holds the pointer, buttons and
     /// scroll, written to its state directly since the game's event queue drops events while unfocused, the EventSystem counts as
     /// focused, and the cursor is unlocked, since the UI module puts a locked cursor's pointer off screen and starts no drag.
-    /// Once the pointer is let go, the focus is the game window's again.
+    /// The real mice are disabled meanwhile, since the UI module shares one pointer among every mouse, so the slightest move of
+    /// the PC's own mouse would take the pointer to the real cursor, unfocused, until the virtual pointer next moves.
+    /// Once the pointer is let go, the focus is the game window's again and the real mice are enabled.
     /// </summary>
     static void EventSystemUpdatePrefix(ref bool ___m_HasFocus)
     {
@@ -411,6 +420,12 @@ internal static class VirtualInput
         if (!mouse.enabled)
         {
             InputSystem.EnableDevice(mouse);
+        }
+
+        foreach (var real in InputSystem.devices.OfType<Mouse>().Where(m => m != mouse && m.enabled).ToList())
+        {
+            InputSystem.DisableDevice(real);
+            realMice.Add(real);
         }
 
         var state = new MouseState { position = at, scroll = (Scroll ?? Vector2.zero) * WheelDeltaPerNotch };
