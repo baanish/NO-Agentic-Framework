@@ -12,6 +12,7 @@ internal static class CliArguments
         ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "potato"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
         ["sweep"] = ["game-dir", "monitor", "presentmon", "potato"],
+        ["batch"] = ["game-dir", "speed", "realtime", "uncapped", "potato", "headless"],
         ["doctor"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["call"] = [], ["stop"] = [], ["mcp"] = [],
     };
     static readonly string[] Values = ["game-dir", "resolution", "monitor", "save-mission", "speed", "allow-apps", "game-arg", "join", "presentmon"];
@@ -102,7 +103,7 @@ internal static class CliArguments
     /// </summary>
     internal static string[] PositionalFirst(string[] args)
     {
-        if (args.Length < 3 || args[0] == "call" || !Flags.ContainsKey(args[0]) || !args[1].StartsWith("--")) return args;
+        if (args.Length < 3 || args[0] is "call" or "batch" || !Flags.ContainsKey(args[0]) || !args[1].StartsWith("--")) return args;
         for (int i = 1; i < args.Length; i++)
         {
             if (!args[i].StartsWith("--")) return args.Take(1).Append(args[i]).Concat(args.Skip(1).Take(i - 1)).Concat(args.Skip(i + 1)).ToArray();
@@ -118,10 +119,12 @@ internal static class CliArguments
             return $"unknown command; valid commands: {string.Join(", ", Flags.Keys)}";
         }
 
-        string valid = $"valid arguments for {args[0]}: " + (args[0] is "run" or "launch" or "lint" ? "<scenario> "
+        string valid = $"valid arguments for {args[0]}: " + (args[0] is "run" or "launch" or "lint" ? "<scenario> " : args[0] == "batch" ? "<scenario> <scenario> ... "
             : args[0] == "smoke" ? "<entry> " : args[0] == "sweep" ? "<sweep file> " : args[0] == "digest" ? "<run folder> " : args[0] == "call" ? "<command> key=value ... " : "")
             + string.Join(", ", flags.Select(f => "--" + f));
         int positional = args[0] is "run" or "launch" or "smoke" or "sweep" or "digest" or "call" || args[0] == "lint" && !args.Contains("--list") ? 1 : 0;
+        if (args[0] == "batch") positional = args.Skip(1).TakeWhile(a => !a.StartsWith("--")).Count();
+        if (args[0] == "batch" && positional < 2) return "a batch needs two or more scenarios; " + valid;
         if (positional == 1 && (args.Length < 2 || args[1].StartsWith("--"))) return "missing argument; " + valid;
         var seen = new HashSet<string>();
         if (args[0] == "status" && args.Length == 2 && !args[1].StartsWith("--")) return null;

@@ -117,9 +117,9 @@ internal static class RunEnding
     /// Keeps LogOutput.log beside each run's or peer's evidence, then removes its throwaway profile. After the restore,
     /// so a locked file costs the run's evidence, never the PC's state. A live game still needs its profile.
     /// </summary>
-    internal static void Collect(string runDir, Action<StepResult> report)
+    internal static void Collect(string runDir, Action<StepResult> report, bool batchMember = false)
     {
-        if (Game.AnyGameRunning())
+        if (!batchMember && Game.AnyGameRunning())
         {
             return;
         }
