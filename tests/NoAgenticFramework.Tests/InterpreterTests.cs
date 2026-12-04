@@ -18,7 +18,7 @@ internal static class InterpreterTests
         ("low-rate windows allow three sample periods while rates of 10 Hz or more retain the 0.3 s gap limit", SampleGaps),
         ("4x windows pass at 10 wall Hz in both tiers and refuse a real sampling gap", AcceleratedWindows),
         ("owner takeover stops keepalives while the runner continues tracing", OwnerStopsKeepalives),
-        ("an F7 takeover ends the run INCONCLUSIVE at its mission time, and the hand-back ends the runner's wait", TakeoverHandBack),
+        ("a takeover key press ends the run INCONCLUSIVE at its mission time, and the hand-back ends the runner's wait", TakeoverHandBack),
         ("keepalives wait for a newly launched peer's trace header without shortening its startup allowance", StartupKeepalives),
         ("a ping the game doesn't answer leaves the window running and the next keepalive on schedule", DroppedPing),
         ("at 4x the runner sends time scale before the step the plan names, in the trace as the framework's own write, and nothing at 1x", SpeedSwitches),
@@ -610,14 +610,14 @@ internal static class InterpreterTests
             if (!tookOver && takeoverS is { } at && clock.Seconds >= at)
             {
                 ((List<TraceRecord>)peers[0].Trace.Records).Add(Record(RecordKinds.Event, clock.Seconds,
-                    (RecordFields.Name, EventNames.OwnerTakeover), (EventFields.Button, handBackS is null ? "hold" : EventNames.TakeoverKey), (EventFields.MissionTimeS, clock.Seconds - 5)));
+                    (RecordFields.Name, EventNames.OwnerTakeover), handBackS is null ? (EventFields.Button, "hold") : (EventFields.TakeoverKey, "F7"), (EventFields.MissionTimeS, clock.Seconds - 5)));
                 tookOver = true;
             }
 
             if (tookOver && handBackS is { } back && clock.Seconds >= back)
             {
                 ((List<TraceRecord>)peers[0].Trace.Records).Add(Record(RecordKinds.Event, clock.Seconds,
-                    (RecordFields.Name, EventNames.OwnerReturn), (EventFields.Button, EventNames.TakeoverKey), (EventFields.MissionTimeS, clock.Seconds - 5)));
+                    (RecordFields.Name, EventNames.OwnerReturn), (EventFields.TakeoverKey, "F7"), (EventFields.MissionTimeS, clock.Seconds - 5)));
                 handBackS = null;
             }
         }

@@ -31,17 +31,17 @@ internal static class VerdictTests
 
     static void OwnerTakeover()
     {
-        var taken = new StepResult(StepKinds.Gate, "owner", Outcome.Inconclusive, 50.1, Verdict.OwnerTookOver(50.1, EventNames.TakeoverKey, 42.5));
+        var taken = new StepResult(StepKinds.Gate, "owner", Outcome.Inconclusive, 50.1, Verdict.OwnerTookOver(50.1, "F9", "", 42.5));
         var verdict = Verdict.Decide(new[] { new StepResult(StepKinds.Wait, "level", Outcome.Pass, 20, "ok"), taken }, 3, Array.Empty<string>());
-        ExpectText($"{verdict.Outcome} {verdict.Reason}", "Inconclusive owner: taken over by the player at mission time 42.5 s (t=50.1) with F7, so the steps from there"
+        ExpectText($"{verdict.Outcome} {verdict.Reason}", "Inconclusive owner: taken over by the player at mission time 42.5 s (t=50.1) with F9, so the steps from there"
             + " did not run and the run can't PASS or FAIL; story.md tells what the player did; run the scenario again for a verdict");
-        ExpectText(Verdict.OwnerTookOver(42.5, "Hold here", null), "owner: taken over by the player at t=42.5 with Hold here on the F8 panel, so the steps from there"
+        ExpectText(Verdict.OwnerTookOver(42.5, "", "Hold here", null), "owner: taken over by the player at t=42.5 with Hold here on the panel, so the steps from there"
             + " did not run and the run can't PASS or FAIL; story.md tells what the player did; run the scenario again for a verdict");
     }
 
     static void TakeoverTaints()
     {
-        var taken = new StepResult(StepKinds.Gate, "owner", Outcome.Inconclusive, 50.1, Verdict.OwnerTookOver(50.1, EventNames.TakeoverKey, 42.5));
+        var taken = new StepResult(StepKinds.Gate, "owner", Outcome.Inconclusive, 50.1, Verdict.OwnerTookOver(50.1, "F7", "", 42.5));
         var failed = new StepResult(StepKinds.Check, "climbed", Outcome.Fail, 30, "own.alt_msl_m 900 (> 1000)");
         var noisy = new StepResult(StepKinds.Builtin, "mod errors", Outcome.Fail, null, "1 error line");
         foreach (var (results, touches) in new[] { (new[] { failed, taken }, Array.Empty<string>()), (new[] { taken, noisy }, Array.Empty<string>()), (new[] { taken }, new[] { "time_scale by game" }) })

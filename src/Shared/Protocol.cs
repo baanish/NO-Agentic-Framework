@@ -642,28 +642,25 @@ public static class EventNames
     public const string ByGame = "game";
     public const string ByAgentic = "agentic";
 
-    /// <summary>The owner, through the F8 panel or the F7 takeover: <see cref="OwnerView"/>, <see cref="OwnerTakeover"/>, <see cref="OwnerReturn"/> and the commands the panel sends.</summary>
+    /// <summary>The owner, through the panel or the takeover key: <see cref="OwnerView"/>, <see cref="OwnerTakeover"/>, <see cref="OwnerReturn"/> and the commands the panel sends.</summary>
     public const string ByHuman = "human";
 
     /// <summary>
-    /// The owner picked a view on the F8 panel (<c>view</c>): the camera alone moved, through the camera command. Told in the
+    /// The owner picked a view on the panel (<c>view</c>): the camera alone moved, through the camera command. Told in the
     /// story, never judged; the scenario's own camera and screenshot steps still set the view they need.
     /// </summary>
     public const string OwnerView = "owner_view";
 
     /// <summary>
-    /// The owner took the run over (<c>button</c>, with the mission's clock in <c>mission_time_s</c>): <see cref="TakeoverKey"/>
-    /// in the game window, which hands them the game's sound and their own input, or a flight, combat or spawn button on the
-    /// F8 panel. The runner sends no step from then on, keeps tracing until the game ends, the owner hands back or the
+    /// The owner took the run over (<c>button</c>, with the mission's clock in <c>mission_time_s</c>): the takeover key
+    /// (<see cref="EventFields.TakeoverKey"/>) in the game window, which hands them the game's sound and their own input, or a
+    /// flight, combat or spawn button on the panel (<see cref="EventFields.Button"/>). The runner sends no step from then on, keeps tracing until the game ends, the owner hands back or the
     /// scenario's time runs out, and ends the run INCONCLUSIVE <c>owner:</c> (<see cref="Verdict.OwnerTookOver"/>).
     /// </summary>
     public const string OwnerTakeover = "owner_takeover";
 
-    /// <summary>The owner pressed <see cref="TakeoverKey"/> again (<c>mission_time_s</c>): input locked and sound muted as before, and the commands it refused answer again.</summary>
+    /// <summary>The owner pressed the takeover key again (<c>mission_time_s</c>): input locked and sound muted as before, and the commands it refused answer again.</summary>
     public const string OwnerReturn = "owner_return";
-
-    /// <summary>The key that toggles the owner's takeover in the game window.</summary>
-    public const string TakeoverKey = "F7";
 
     /// <summary>A <c>mark</c> command's label, for slicing the trace and for <c>"since"</c>.</summary>
     public const string Mark = "mark";
@@ -904,8 +901,11 @@ public static class EventFields
     /// <summary>owner_view: the view the owner picked, as the panel's buttons name it ("behind 150 m", "cockpit").</summary>
     public const string View = "view";
 
-    /// <summary>owner_takeover: the panel button the owner pressed, as it reads, or <see cref="EventNames.TakeoverKey"/>.</summary>
+    /// <summary>owner_takeover: the panel button the owner pressed, as it reads.</summary>
     public const string Button = "button";
+
+    /// <summary>owner_takeover and owner_return: the takeover key the owner pressed, as the plugin's Keys.Takeover setting names it (F7 by default).</summary>
+    public const string TakeoverKey = "takeover_key";
 
     /// <summary>owner_takeover and owner_return: the mission's clock (<see cref="SampleFields.MissionTimeS"/>) at the press; absent before a mission loads.</summary>
     public const string MissionTimeS = "mission_time_s";

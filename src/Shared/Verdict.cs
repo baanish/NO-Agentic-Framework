@@ -146,9 +146,9 @@ public sealed record Verdict(Outcome Outcome, string Reason)
     /// mod's fault nor the framework's, and no evidence either way, so the run can't PASS or FAIL and is run again for a verdict.
     /// <paramref name="missionTimeS"/> is null in a trace that predates it.
     /// </summary>
-    public static string OwnerTookOver(double t, string button, double? missionTimeS) =>
+    public static string OwnerTookOver(double t, string takeoverKey, string button, double? missionTimeS) =>
         $"{OwnerPrefix} taken over by the player at {(missionTimeS is { } m ? $"mission time {Format.Number(m)} s (t={Format.Number(t)})" : $"t={Format.Number(t)}")}"
-        + $" with {(button == EventNames.TakeoverKey ? button : button + " on the F8 panel")}, so the steps from there did not run and the run can't PASS or FAIL;"
+        + $" with {(takeoverKey.Length > 0 ? takeoverKey : button + " on the panel")}, so the steps from there did not run and the run can't PASS or FAIL;"
         + " story.md tells what the player did; run the scenario again for a verdict";
 
     /// <summary>
