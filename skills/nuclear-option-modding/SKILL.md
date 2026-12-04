@@ -37,7 +37,7 @@ Open the reference the moment its line applies. Each one starts by saying what i
 - Naming, keeping or deleting a stock aircraft, weapon or unit: [reference/ids.md](reference/ids.md).
 - Writing or changing a Harmony patch, a per-frame hook, or code that writes flight controls: [reference/patching.md](reference/patching.md).
 - Building anything on screen (HUD, map, overlay) or in the settings menu: [reference/ui.md](reference/ui.md).
-- Quoting a frame time, an FPS figure or a speedup, or releasing a mod with per-frame work: [reference/performance.md](reference/performance.md).
+- Quoting a frame time, an FPS figure or a speedup, or adding or changing per-frame work: [reference/performance.md](reference/performance.md).
 - Building anything that runs in multiplayer, sends data or changes state other players see: [reference/multiplayer.md](reference/multiplayer.md).
 - Building a Blueprinter weapon, mount or other `.nobp` content: [reference/content.md](reference/content.md).
 - Starting or planning an aircraft, stripping a donor, or touching supply, hangars, stores, gear or cockpit systems: [reference/aircraft.md](reference/aircraft.md).
