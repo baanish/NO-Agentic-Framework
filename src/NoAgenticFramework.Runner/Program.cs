@@ -69,8 +69,8 @@ internal static class Program
         with fly mode=ai, a held act or peers plays at 1x unless its "speed" says otherwise; its own time steps are never overridden.
         --digest prints only the verdict line, every step that did not pass with the values that decided it, the steps
         never run, other mods' noise as one count and the run folder; digest prints the same for a finished run's folder.
-        The plugin refuses every activation of the game window from the moment it loads until the mission is ready, so the game's
-        own request for the foreground at launch leaves the window in front where it was. launch --input, --stage and --computer-use
+        The plugin refuses every activation of the game window but a click in it, from the moment it loads until the owner takes
+        over, so neither the game's own request for the foreground nor one Windows makes later moves the person's focus. launch --input, --stage and --computer-use
         turn the refusal off, as does --activate on run or launch. --no-activate on run is the default spelled out.
         launch boots the scenario's mission, ignoring its steps, and prints {"pid", "port", "run"} once it is ready.
         --stage runs every step with input locked first, then freezes at 0x and gives the person free camera and input.

@@ -34,8 +34,9 @@ public static class Protocol
     public const string ComputerUseFlag = "-agenticComputerUse";
 
     /// <summary>
-    /// <c>run --no-activate</c>'s flag: the plugin refuses every activation of the game's windows from its Awake until the
-    /// mission is ready (<c>NoActivate</c>), so the game's own request for the foreground during boot leaves the person's window in front.
+    /// <c>run --no-activate</c>'s flag: the plugin refuses every activation of the game's windows but a click in them, from its
+    /// Awake until the owner takes over (<c>NoActivate</c>), so neither the game's own request for the foreground during boot nor
+    /// one Windows makes later moves the person's focus.
     /// </summary>
     public const string NoActivateFlag = "-agenticNoActivate";
 

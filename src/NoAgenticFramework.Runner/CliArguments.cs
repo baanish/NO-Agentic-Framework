@@ -25,7 +25,7 @@ internal static class CliArguments
         args.Select((a, i) => (a, i)).Where(p => p.a == "--" + GameArg && p.i + 1 < args.Length).Select(p => args[p.i + 1]).ToList();
 
     /// <summary>
-    /// Whether the plugin refuses the game window's activations until the mission is ready (<see cref="Protocol.NoActivateFlag"/>).
+    /// Whether the plugin refuses the game window's activations but a click in it (<see cref="Protocol.NoActivateFlag"/>).
     /// On by default, so a run, smoke, selftest, sweep or launch nobody watches leaves the person's window in front. A launch a
     /// person plays or Codex drives (<c>--input</c>, <c>--stage</c>, <c>--computer-use</c>) and <c>--activate</c> turn the refusal
     /// off; the runner's own focus hand-back still applies. <c>--no-activate</c> is the default spelled out.
