@@ -93,6 +93,9 @@ public static class Story
     /// </summary>
     public const string PotatoNote = "Potato graphics (--potato): shadows, lights, post processing and detail cut. Frame times and pictures compare only with other --potato runs.";
 
+    /// <summary>A <c>--headless</c> run's note, in place of <see cref="PotatoNote"/>: potato graphics with no scene drawn (<see cref="Protocol.HeadlessFlag"/>).</summary>
+    public const string HeadlessNote = "Headless (--headless): potato graphics with no scene drawn, and no screenshots or video. Frame times compare only with other --headless runs.";
+
     /// <summary>The header's launch line, or null for a run folder that recorded no launch kind.</summary>
     public static string? LaunchLine(string launchedBy, IReadOnlyList<string> gameArgs) => launchedBy.Length == 0 ? null
         : (launchedBy == LaunchedBy.Steam ? "Launch: through Steam (steam.exe -applaunch), with Steam's overlay and the player's Steam launch options."

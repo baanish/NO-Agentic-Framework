@@ -61,6 +61,7 @@ public sealed class Plugin : BaseUnityPlugin
     bool takenOver;
     ConfigEntry<KeyCode> takeoverKey = null!;
     bool handedOff;
+    bool headless;
 
     /// <summary>A restart was accepted and the old mission is still running; the gate reads not ready from the command on.</summary>
     bool restarting;
@@ -208,7 +209,10 @@ public sealed class Plugin : BaseUnityPlugin
         video = gameObject.AddComponent<VideoRecorder>();
         if (args.Contains(Protocol.PotatoFlag))
         {
-            gameObject.AddComponent<Potato>().Trace = trace;
+            headless = args.Contains(Protocol.HeadlessFlag);
+            var potato = gameObject.AddComponent<Potato>();
+            potato.Trace = trace;
+            potato.Headless = headless;
         }
 
         Logger.LogInfo("Active, run folder " + args[at + 1]);
@@ -888,6 +892,11 @@ public sealed class Plugin : BaseUnityPlugin
         if (takenOver && !Panel.Sending && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar or CommandNames.ConfigMenu or CommandNames.Input)
         {
             return Refuse($"the owner took over with {takeoverKey.Value}, so {name} would fight their input; it answers again once they press {takeoverKey.Value} to hand back");
+        }
+
+        if (headless && name is CommandNames.Screenshot or CommandNames.Video)
+        {
+            return Refuse($"--headless draws no scene, so {name} would capture an empty frame; run without --headless");
         }
 
         return handler(args);
