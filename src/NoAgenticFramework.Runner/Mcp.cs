@@ -74,6 +74,7 @@ internal static class Mcp
         ["uncapped"] = ("boolean", "Launch with -limitframerate 1000 for frame-cost measurements."),
         ["potato"] = ("boolean", "Cut the game's graphics for a PC with a weak GPU, in that game only (no shadows, extra lights, MSAA, post processing or grass, half render scale, "
             + "lowest LOD and detail). Flight, AI and check values other than frame times are unchanged; frame times and pictures compare only with other potato runs. Never for a run whose picture a person judges. Refused with stage."),
+        ["headless"] = ("boolean", "Potato graphics with no scene drawn: every camera culls everything, for the lightest load a check can run at. Screenshot and video are refused; frame times compare only with other headless runs. Refused with stage."),
         ["activate"] = ("boolean", "Turn off the plugin's refusal of the game window's activations, for a session a person plays or watches: the game may take the foreground at launch, and the runner "
             + "hands it back as usual. Without it the game's own foreground request leaves the person's window in front. input, stage and computer_use on launch imply it."),
         ["no_activate"] = ("boolean", "The default, spelled out: refuse every activation of the game window until the mission is ready."),
@@ -92,7 +93,7 @@ internal static class Mcp
             + "lints, launches Nuclear Option minimized with physical input locked, runs the steps on sim time at 4x by default (realtime=true for 1x, in a final check), restores the PC and returns the digest: the "
             + $"verdict line, every step that did not pass with the values that decided it, and the run folder under {RunsDir}, whose story.md tells the "
             + $"whole run. INCONCLUSIVE setup: means fix the scenario; harness: means the framework or the PC. A run takes one to five minutes. {Still}",
-            ["path", "game_dir", "show", "resolution", "monitor", "save_mission", "steam_mp", "speed", "realtime", "uncapped", "steam", "game_arg", "join", "activate", "no_activate", "sound", "potato", "digest"], ["path"], Verdict: true),
+            ["path", "game_dir", "show", "resolution", "monitor", "save_mission", "steam_mp", "speed", "realtime", "uncapped", "steam", "game_arg", "join", "activate", "no_activate", "sound", "potato", "headless", "digest"], ["path"], Verdict: true),
         new("smoke", "Smoke-tests a mod with no scenario: loads it with the installed mod stack, holds 3,000 m for 60 s and checks its log for errors; "
             + $"returns the digest, the run folder under {RunsDir}. Takes about 90 s. {Still}", ["entry", "live", "game_dir", "show", "resolution", "monitor", "uncapped", "potato", "digest"], ["entry"], Verdict: true),
         new("selftest", "Runs the framework's six self-test scenarios on the real game (six launches, about six minutes) and prints each one's expected and "
@@ -106,7 +107,7 @@ internal static class Mcp
         new("launch", "Boots a scenario's mission on the real game and leaves it running for call, ignoring the scenario's steps (a draft with none "
             + "launches). Prints {\"pid\", \"port\", \"run\"} once the mission is ready, usually within 30 s; when it takes longer, result returns that line. "
             + "While the session is live, run, smoke and launch refuse. End it with stop; a session with no call for 600 s quits by itself, computer_use=true included, and the next "
-            + "run, smoke, selftest, launch, call or stop restores the PC. input=true or stage=true never idle-quits. stage=true runs the steps first and hands over only if every step passes.", ["path", "game_dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer_use", "allow_apps", "save_mission", "steam_mp", "uncapped", "steam", "game_arg", "activate", "potato"], ["path"]),
+            + "run, smoke, selftest, launch, call or stop restores the PC. input=true or stage=true never idle-quits. stage=true runs the steps first and hands over only if every step passes.", ["path", "game_dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer_use", "allow_apps", "save_mission", "steam_mp", "uncapped", "steam", "game_arg", "activate", "potato", "headless"], ["path"]),
         new("doctor", "Tests the session lock, PlayerPrefs export, game and BepInEx files, Missions write access, Steam and game build id without launching. Each probe reports ok or blocked with its path and error; exit 0 all ok, 2 otherwise.", ["game_dir"], []),
         new("status", "Reads session state without recovery: live, PID, run folder, tier, launch kind, input, launch arguments, how the game was started (direct or steam) with any extra game arguments, and restore completion. Includes the MCP server's runner version, SHA-256 and newer-installed-copy notice. Optional folder selects a finished run.", ["folder"], []),
         new("call", "Sends one command to the live launch session and returns the game's JSON reply: exit 0 ok, 1 refused by the game (refused says "

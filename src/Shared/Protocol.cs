@@ -48,6 +48,12 @@ public static class Protocol
     /// </summary>
     public const string PotatoFlag = "-agenticPotato";
 
+    /// <summary>
+    /// <c>--headless</c>, always beside <see cref="PotatoFlag"/>: every camera also culls everything, so the game draws no scene.
+    /// The plugin refuses screenshot and video, which would capture an empty frame.
+    /// </summary>
+    public const string HeadlessFlag = "-agenticHeadless";
+
     /// <summary>Explicitly allows multiplayer outside a private loopback group; absent by default.</summary>
     public const string SteamMpFlag = "-agenticSteamMp";
 

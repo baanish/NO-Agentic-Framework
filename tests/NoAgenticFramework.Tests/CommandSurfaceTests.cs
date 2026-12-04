@@ -28,7 +28,7 @@ internal static class CommandSurfaceTests
     {
         foreach (string[] args in new string[][] { ["run", "x", "realtime=true"], ["launch", "x", "--typo"], ["stop", "extra"], ["selftest", "--game-dir"], ["smoke", "x", "--show", "--show"], ["doctor", "--game-dir", "--show"] })
             ExpectContains(CliArguments.Validate(args) ?? "", "valid arguments");
-        foreach (string[] args in new string[][] { ["run", "x", "--realtime", "--uncapped"], ["launch", "x", "--input"], ["sweep", "x", "--potato"], ["doctor", "--game-dir", "x"], ["status"], ["status", "folder"], ["call", "state", "tier=truth"] })
+        foreach (string[] args in new string[][] { ["run", "x", "--realtime", "--uncapped"], ["launch", "x", "--input"], ["sweep", "x", "--potato"], ["run", "x", "--headless"], ["launch", "x", "--headless"], ["doctor", "--game-dir", "x"], ["status"], ["status", "folder"], ["call", "state", "tier=truth"] })
             Expect(CliArguments.Validate(args) is null, string.Join(' ', args));
         ExpectContains(CliArguments.Validate(["bogus"])!, "valid commands");
         string[] shadowed = ["run", "x", "--game-arg", "--steam-mp", "--game-arg", "--live", "--digest"];

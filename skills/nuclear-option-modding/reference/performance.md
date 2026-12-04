@@ -20,7 +20,8 @@ section "Measure a per-frame cost in interleaved slices".
   both sides on aircraft count, player aircraft, mission phase, build and method. Reject a
   difference whose two sides were measured under different loads.
 - A run with `--potato` (cut graphics for a weak GPU) measures a different game: compare its frame
-  times only with other `--potato` runs, and never judge a picture from one.
+  times only with other `--potato` runs, and never judge a picture from one. `--headless` draws no scene at
+  all: compare its frame times only with other `--headless` runs.
 - Measure whole frames: mod off, mod on and idle, a typical load, and a stress load. Plugin timers
   alone miss canvas, text, mesh and draw-call cost.
 - Measure conditions interleaved, never in sequential blocks while flying: drift lands on whichever

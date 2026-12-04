@@ -27,19 +27,20 @@ namespace NoAgenticFramework.Runner;
 /// <paramref name="Speed"/>, from <c>--speed</c> or <c>--realtime</c>, overrides the scenario's speed (<see cref="SpeedPlan.Choose"/>);
 /// <paramref name="Steam"/> starts the game through Steam instead of directly (<see cref="Game.Launch"/>), with nothing else changed;
 /// <paramref name="Potato"/>, from <c>--potato</c>, has the plugin cut the game's graphics for a weak GPU (<see cref="Protocol.PotatoFlag"/>);
+/// <paramref name="Headless"/>, from <c>--headless</c>, cuts them as potato does and draws no scene as well (<see cref="Protocol.HeadlessFlag"/>);
 /// <paramref name="GameArgs"/>, from <c>--game-arg</c>, go on the game's command line after the runner's own.
 /// </summary>
 internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAfterMark = null, bool Launch = false, bool Input = false, bool Digest = false,
     (int Width, int Height)? Window = null, IReadOnlyList<string>? ComputerUse = null, bool SteamMp = false, Display? Monitor = null,
     bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Mute = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
-    string? Join = null, bool NoActivate = false, bool Potato = false);
+    string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false);
 
 internal static class Program
 {
     const string Usage = """
         usage: no-agentic run <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
                                  [--save-mission <title>] [--speed <n>|--realtime] [--uncapped] [--steam] [--game-arg <arg> ...]
-                                 [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate] [--potato]
+                                 [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate] [--potato|--headless]
                no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--potato]
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
                no-agentic lint --list
@@ -48,7 +49,7 @@ internal static class Program
                no-agentic digest <run folder>
                no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--sound|--mute]
                                  [--computer-use [--allow-apps <exe or app id>,...]] [--steam-mp] [--save-mission <title>] [--uncapped]
-                                 [--steam] [--game-arg <arg> ...] [--activate] [--potato]
+                                 [--steam] [--game-arg <arg> ...] [--activate] [--potato|--headless]
                no-agentic call <command> [key=value ...]
                no-agentic stop
                no-agentic doctor [--game-dir <dir>]
@@ -96,6 +97,8 @@ internal static class Program
         never in the player's settings: no shadows, extra lights, MSAA, anisotropic filtering, post processing or grass, render
         scale 0.5, LOD bias 0.25, the shortest tree range and the least cloud detail. Flight, AI and every value a check reads except
         frame times are unchanged; frame times and pictures compare only with other --potato runs. launch --stage refuses it.
+        --headless on run or launch is --potato with no scene drawn: every camera culls everything, and screenshot and video
+        are refused. Frame times compare only with other --headless runs. launch --stage refuses it.
         A different mission still fails the ready gate. For a person to pick their own aircraft, launch a scenario on the
         menu_start template with "observe": true, which starts on the game's faction screen with no aircraft, or write the
         mission with --save-mission <title> and let them open it from the game's menu.
@@ -249,7 +252,7 @@ internal static class Program
             Digest: CliArguments.Has(args, "digest"), Window: window ?? monitor?.Bounds.Size, SteamMp: steamMp, Monitor: monitor,
             Uncapped: CliArguments.Has(args, "uncapped"), Speed: speedFlag, Stage: CliArguments.Has(args, "stage"), Mute: CliArguments.Has(args, "mute"),
             Sound: CliArguments.Has(args, "sound"), Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.NoActivate(args),
-            Potato: CliArguments.Has(args, "potato"));
+            Potato: CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"), Headless: CliArguments.Has(args, "headless"));
         if (options.Stage && (computerUse is not null || steamMp))
         {
             Console.Error.WriteLine("--stage needs offline single player and hands control to a person; drop --computer-use and --steam-mp");
@@ -257,7 +260,8 @@ internal static class Program
         }
         if (options.Stage && options.Potato)
         {
-            Console.Error.WriteLine("--stage stages a scene for a picture, which --potato would spoil; drop --potato");
+            string flag = options.Headless ? "--headless" : "--potato";
+            Console.Error.WriteLine($"--stage stages a scene for a picture, which {flag} would spoil; drop {flag}");
             return 2;
         }
         if (options.Sound && options.Mute)
@@ -309,9 +313,18 @@ internal static class Program
             case ["selftest", ..]:
                 return SelfTest.Run(Templates, scenario => Execute(scenario, options with { EndGameAfterMark = SelfTest.EndGameMark, Speed = NormalSpeed }));
             case ["run", var path, ..]:
-                return Load(() => LoadRunScenario(path), launching: true) is { } scenario
-                    && SaveMission(scenario, saveTitle, launching: true)
-                    ? Execute(scenario, options).ExitCode : 2;
+                if (Load(() => LoadRunScenario(path), launching: true) is not { } scenario)
+                {
+                    return 2;
+                }
+
+                if (options.Headless && scenario.Steps.FirstOrDefault(s => s.Kind is CommandNames.Screenshot or CommandNames.Video) is { } capture)
+                {
+                    Console.Error.WriteLine($"--headless draws no scene, so the {capture.Kind} step {capture.Label} would capture an empty frame; run without --headless");
+                    return 2;
+                }
+
+                return SaveMission(scenario, saveTitle, launching: true) ? Execute(scenario, options).ExitCode : 2;
             case ["smoke", var entry, ..]:
                 return Load(() => ScenarioFile.Smoke(entry, Templates, install, CliArguments.Has(args, "live")), launching: true) is { } smoke ? Execute(smoke, options with { Speed = NormalSpeed }).ExitCode : 2;
             case ["launch", var path, ..]:
@@ -644,7 +657,7 @@ internal static class Program
             ["scenario"] = scenario.Name, ["tier"] = scenario.Tier, ["game_dir"] = gameDir, ["game_build"] = Game.Build(gameDir),
             ["framework"] = Protocol.PluginVersion, ["mission"] = scenario.BuiltIn ? ScenarioFile.BuiltIn + scenario.MissionName : scenario.MissionFile, ["repo"] = repo, ["steam_mp"] = options.SteamMp,
             ["launch_kind"] = options.Launch ? "launch" : "run", ["launched_by"] = options.Steam ? LaunchedBy.Steam : LaunchedBy.Direct,
-            ["game_args"] = options.GameArgs ?? [], ["potato"] = options.Potato,
+            ["game_args"] = options.GameArgs ?? [], ["potato"] = options.Potato, ["headless"] = options.Headless,
             ["join"] = options.Join is { } joinTarget ? JoinRules.RecordKind(joinTarget) : null,
         };
         var results = new List<StepResult>();
@@ -763,7 +776,7 @@ internal static class Program
                 peer.Bare ? null : $"{Protocol.LaunchFlag} \"{peer.Dir}\"", peer.Bare || inputOn ? null : Protocol.LockInputFlag, !peer.Bare && scenario.ReadsTruth ? Protocol.TruthFlag : null,
                 !peer.Bare && sampleHz != Protocol.TraceHz ? $"{Protocol.SampleHzFlag} {sampleHz}" : null,
                 computerUse ? Protocol.ComputerUseFlag : null, !peer.Bare && options.Sound ? Protocol.SoundFlag : null,
-                !peer.Bare && options.NoActivate ? Protocol.NoActivateFlag : null, !peer.Bare && options.Potato ? Protocol.PotatoFlag : null,
+                !peer.Bare && options.NoActivate ? Protocol.NoActivateFlag : null, !peer.Bare && options.Potato ? Protocol.PotatoFlag : null, !peer.Bare && options.Headless ? Protocol.HeadlessFlag : null,
                 peer.Spec.SpawnAt is { } spawnAt ? $"{Protocol.SpawnAtFlag} \"{spawnAt}\"" : null,
                 peer.Channel is null ? null : $"-ServerRemoteCommands {peer.Channel.Port}",
                 group ? GroupRun.NetArgs(peer, missionArg, udp, token, scenario.Lag is not null) : Game.SessionNetArgs(options.SteamMp, recorded ? Game.RecordedJoin(options.Join) : options.Join, missionArg),
@@ -1114,7 +1127,7 @@ internal static class Program
             Verdict = Verdict.Word(verdict.Outcome), Reason = verdict.Reason, ExitCode = verdict.ExitCode,
             Headline = $"{Verdict.Word(verdict.Outcome)} {scenario.Name}  {record["duration_s"]} s  {scenario.Tier}  focused {Format.Number(focused)} s  game build {record["game_build"]}{(tested.Length > 0 ? "  " + tested : "")}",
             Notes = new[] { Verdict.RestoreProblem(results, verdict), Verdict.PlayerLoss(results, trace.Records), options.SteamMp ? "Multiplayer allowed under --steam-mp." : null,
-                options.Potato ? Story.PotatoNote : null }.OfType<string>().ToList(),
+                options.Headless ? Story.HeadlessNote : options.Potato ? Story.PotatoNote : null }.OfType<string>().ToList(),
             Steps = results, Records = interpreter?.Records ?? new(), Noise = noise, Speed = speedReport,
             Artifacts = artifactLines,
             NotRun = scenario.Steps.Skip(results.Count(r => StepKinds.IsScenarioStep(r.Kind))).Select(s => $"{s.Kind,-7} {s.Label}".TrimEnd()).ToList(),
