@@ -5,8 +5,8 @@ using System.Linq;
 namespace NoAgenticFramework.Shared;
 
 /// <summary>
-/// The pure rule of <c>act</c>'s arguments (decision 7): one action, or <c>hold=&lt;action&gt; dir=+|- seconds=&lt;s&gt;</c>, a
-/// held input on the framework's Rewired controller. Unit-tested outside Unity; the plugin applies it in game and lint
+/// The pure rule of <c>act</c>'s arguments (decision 7): one action, or <c>hold=&lt;action&gt; dir=+|- seconds=&lt;s&gt;</c> (or
+/// <c>value=&lt;-1..1&gt;</c> for an axis), a held input on the framework's Rewired controller. Unit-tested outside Unity; the plugin applies it in game and lint
 /// applies it before launch.
 /// </summary>
 public static class ActRules
@@ -22,12 +22,23 @@ public static class ActRules
         return null;
     }
     /// <summary>
-    /// The game actions the controller carries, each as a button per direction: Throttle, which Throttle Detents reads. Pitch,
-    /// Roll, Yaw, Custom Axis 1 and the game's buttons (Brake, Axis Modifier) would go the same way when a check needs them.
+    /// The game's Rewired actions, which the controller carries as a button per direction. Lint checks a hold against this list;
+    /// in game the controller is made from Rewired's own action list, which refuses a name a game update dropped.
     /// </summary>
-    public static readonly string[] HeldActions = { "Throttle" };
+    public static readonly string[] GameActions =
+    {
+        "Axis Modifier", "Brake", "Cancel", "Cancel Chat", "Center", "Change Spectate Faction", "Countermeasures", "Custom Axis 1",
+        "Cycle Look At", "Eject", "Fire", "Flight Assist", "FOV", "Free Look", "Gear", "Jump Map", "Link Guns", "Map", "Move Lateral",
+        "Move Longitudinal", "Move Map Horizontal", "Move Map Vertical", "Move Vertical", "Nav Lights", "Next Countermeasure",
+        "Next Weapon", "Night Vis", "Open Chat", "Pan View", "Pause", "Pitch", "Previous Weapon", "Radar", "Radial Menu",
+        "Radial Menu Horizontal", "Radial Menu Vertical", "Roll", "Select", "Slow Motion", "Spectate Next Aircraft", "Submit Chat",
+        "Switch View", "Throttle", "Tilt View", "Toggle Engine", "Turret Control", "Weapon Wheel", "Yaw", "Zoom View",
+    };
 
-    static readonly string[] Hold = { CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Seconds };
+    /// <summary>The actions the controller also carries as an axis, held at a value from -1 to 1 with <c>value=</c>.</summary>
+    public static readonly string[] AxisActions = { "Pan View", "Tilt View", "Zoom View", "Pitch", "Roll", "Yaw" };
+
+    static readonly string[] Hold = { CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Value, CommandArgs.Seconds };
 
     /// <summary>The actions whose value is how many sim seconds the button is held.</summary>
     public static readonly string[] Held = { CommandArgs.Fire, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer };
@@ -44,7 +55,7 @@ public static class ActRules
         {
             var (key, value) = args.FirstOrDefault();
             return args.Count != 1 || Hold.Contains(key)
-                ? $"takes exactly one action (valid: {string.Join(", ", CommandNames.StepArgs[CommandNames.Act].Except(Hold))}), or hold with dir and seconds"
+                ? $"takes exactly one action (valid: {string.Join(", ", CommandNames.StepArgs[CommandNames.Act].Except(Hold))}), or hold with dir or value, and seconds"
                 : Held.Contains(key) ? SecondsError(key, value)
                 : key == CommandArgs.Click && string.IsNullOrWhiteSpace(value) ? "click=<name>: name a UI graphic's GameObject (call ui lists them)"
                 : key == CommandArgs.Map && value is not (CommandArgs.Open or CommandArgs.Close) ? $"map={value}: open or close the full map (map=open, map=close)" : null;
@@ -52,9 +63,17 @@ public static class ActRules
 
         args.TryGetValue(CommandArgs.Dir, out var dir);
         args.TryGetValue(CommandArgs.Seconds, out var seconds);
-        return args.Keys.Except(Hold).FirstOrDefault() is { } other ? $"hold takes dir and seconds, not {other}"
-            : !HeldActions.Contains(action) ? $"hold={action} is not an action the input controller carries (valid: {string.Join(", ", HeldActions)})"
-            : dir is not (CommandArgs.Plus or CommandArgs.Minus) ? $"dir={dir}: hold the action's positive (dir=+) or negative (dir=-) direction"
+        if (args.Keys.Except(Hold).FirstOrDefault() is { } other) return $"hold takes dir or value, and seconds, not {other}";
+        if (!GameActions.Contains(action)) return $"hold={action} is not an action of the game (valid: {string.Join(", ", GameActions)})";
+        if (args.TryGetValue(CommandArgs.Value, out var axisValue))
+        {
+            return dir != null ? "hold takes dir (a button) or value (an axis), not both"
+                : !AxisActions.Contains(action) ? $"hold={action} value= holds an axis, which the controller carries for {string.Join(", ", AxisActions)}: hold {action} with dir=+|-"
+                : !float.TryParse(axisValue, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) || !(v >= -1 && v <= 1) ? $"value={axisValue}: hold the axis at a number from -1 to 1"
+                : SecondsError(CommandArgs.Seconds, seconds);
+        }
+
+        return dir is not (CommandArgs.Plus or CommandArgs.Minus) ? $"dir={dir}: hold the action's positive (dir=+) or negative (dir=-) direction, or an axis at value=<-1..1>"
             : SecondsError(CommandArgs.Seconds, seconds);
     }
 

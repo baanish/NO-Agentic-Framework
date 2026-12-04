@@ -8,7 +8,7 @@ internal static class ActRulesTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
-        ("act's arguments: one action, or hold with an action the controller carries, dir + or -, and seconds above 0 up to 30; fire and the countermeasures take the same seconds", Args),
+        ("act's arguments: one action, or hold with a game action and dir + or -, or an axis action and a value from -1 to 1, and seconds above 0 up to 30; fire and the countermeasures take the same seconds", Args),
         ("act targets preserve exact names and order, accept each all-kind, and refuse empty names, duplicates and unknown kinds", Targets),
     };
 
@@ -39,16 +39,27 @@ internal static class ActRulesTests
     {
         Expect(Error(("fire", "1")) is null && Error(("hold", "Throttle"), ("dir", "+"), ("seconds", "3")) is null && Error(("hold", "Throttle"), ("dir", "-"), ("seconds", "30")) is null,
             "one action, or a whole hold");
+        Expect(Error(("hold", "Map"), ("dir", "+"), ("seconds", "0.2")) is null && Error(("hold", "Pitch"), ("dir", "-"), ("seconds", "1")) is null,
+            "any game action holds as a button");
+        Expect(Error(("hold", "Roll"), ("value", "-0.5"), ("seconds", "2")) is null && Error(("hold", "Zoom View"), ("value", "1"), ("seconds", "1")) is null,
+            "an axis action holds at a value");
         foreach (var notOne in new[] { Error(("gear", "up"), ("fire", "1")), Error(("dir", "+")), Error() })
         {
-            Expect(notOne!.StartsWith("takes exactly one action (valid: station, ") && notOne.EndsWith("), or hold with dir and seconds") && !notOne.Contains("hold, dir"),
+            Expect(notOne!.StartsWith("takes exactly one action (valid: station, ") && notOne.EndsWith("), or hold with dir or value, and seconds") && !notOne.Contains("hold, dir"),
                 $"two actions, a hold's argument alone, or none: {notOne}");
         }
 
-        ExpectText(Error(("hold", "Throttle"), ("dir", "+"), ("seconds", "3"), ("fire", "1"))!, "hold takes dir and seconds, not fire");
-        ExpectContains(Error(("hold", "Pitch"), ("dir", "+"), ("seconds", "3"))!, "hold=Pitch is not an action the input controller carries (valid: Throttle");
-        ExpectText(Error(("hold", "Throttle"), ("dir", "up"), ("seconds", "3"))!, "dir=up: hold the action's positive (dir=+) or negative (dir=-) direction");
-        ExpectText(Error(("hold", "Throttle"), ("seconds", "3"))!, "dir=: hold the action's positive (dir=+) or negative (dir=-) direction");
+        ExpectText(Error(("hold", "Throttle"), ("dir", "+"), ("seconds", "3"), ("fire", "1"))!, "hold takes dir or value, and seconds, not fire");
+        ExpectContains(Error(("hold", "Stick"), ("dir", "+"), ("seconds", "3"))!, "hold=Stick is not an action of the game (valid: Axis Modifier, Brake, ");
+        ExpectText(Error(("hold", "Throttle"), ("dir", "up"), ("seconds", "3"))!, "dir=up: hold the action's positive (dir=+) or negative (dir=-) direction, or an axis at value=<-1..1>");
+        ExpectText(Error(("hold", "Throttle"), ("seconds", "3"))!, "dir=: hold the action's positive (dir=+) or negative (dir=-) direction, or an axis at value=<-1..1>");
+        ExpectText(Error(("hold", "Throttle"), ("value", "1"), ("seconds", "3"))!, "hold=Throttle value= holds an axis, which the controller carries for Pan View, Tilt View, Zoom View, Pitch, Roll, Yaw: hold Throttle with dir=+|-");
+        ExpectText(Error(("hold", "Roll"), ("dir", "+"), ("value", "1"), ("seconds", "3"))!, "hold takes dir (a button) or value (an axis), not both");
+        foreach (var value in new[] { "1.5", "-2", "left", "NaN" })
+        {
+            ExpectText(Error(("hold", "Roll"), ("value", value), ("seconds", "3"))!, $"value={value}: hold the axis at a number from -1 to 1");
+        }
+        Expect(ActRules.AxisActions.All(ActRules.GameActions.Contains), "every axis action is a game action");
         foreach (var seconds in new[] { "0", "30.5", "three" })
         {
             ExpectText(Error(("hold", "Throttle"), ("dir", "-"), ("seconds", seconds))!, $"seconds={seconds}: hold it for a number of sim seconds above 0, at most 30");

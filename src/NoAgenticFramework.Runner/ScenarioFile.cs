@@ -712,7 +712,8 @@ public static class ScenarioFile
             + (EventNames.Choices.TryGetValue(f, out var values) ? $" (one of {string.Join(" ", values)})" : "")))})"));
         Line("Spawn kinds", CommandArgs.SpawnKinds);
         Line($"Catalog kinds ({CommandArgs.KindHardpoints} takes {CommandArgs.Type}=<aircraft jsonKey>)", CommandArgs.CatalogKinds);
-        Line($"Held actions (act {CommandArgs.Hold}=<action> {CommandArgs.Dir}=+|- {CommandArgs.Seconds}=<s>)", ActRules.HeldActions);
+        Line($"Held actions (act {CommandArgs.Hold}=<action> {CommandArgs.Dir}=+|- {CommandArgs.Seconds}=<s>)", ActRules.GameActions);
+        Line($"Held axes (act {CommandArgs.Hold}=<axis> {CommandArgs.Value}=<-1..1> {CommandArgs.Seconds}=<s>)", ActRules.AxisActions);
         Line("Act targets (target=<UniqueName>[,<UniqueName>...] in order, or target=all:<kind>; every target needs a HUD marker)", CommandArgs.ActTargetKinds);
         return sb.ToString();
 

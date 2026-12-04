@@ -184,7 +184,7 @@ Flares do nothing against a radar seeker. The templates' Multirole1 carries IR f
 
 ## Hold an input when the input path is the subject
 
-`act fire`, `flares`, `gear` and the rest call what the game's own controls call, which is all a flight, weapon or HUD check needs. A mod that reads the controls itself, as Throttle Detents reads `GetAxisRaw("Throttle")` and `GetCurrentInputSources`, needs the input to arrive through Rewired: `act hold=Throttle dir=+ seconds=3` holds a button on the framework's Rewired controller bound to that action, which the game and every mod read as a physical button, from the next frame until the frame after the hold ends. An act step doesn't wait out its hold, and a hold is refused while an earlier one is still down, so separate taps need a wait between them (a check on the mod's release).
+`act fire`, `flares`, `gear` and the rest call what the game's own controls call, which is all a flight, weapon or HUD check needs. A mod that reads the controls itself, as Throttle Detents reads `GetAxisRaw("Throttle")` and `GetCurrentInputSources`, needs the input to arrive through Rewired: `act hold=Throttle dir=+ seconds=3` holds a button on the framework's Rewired controller bound to that action, which the game and every mod read as a physical button, from the next frame until the frame after the hold ends. Any of the game's actions holds this way, and Pitch, Roll, Yaw and the view axes also hold as an axis at a deflection: `act hold=Roll value=0.5 seconds=2`. An act step doesn't wait out its hold, and a hold is refused while an earlier one is still down, so separate taps need a wait between them (a check on the mod's release).
 
 ```jsonc
 { "mark": { "label": "hold" } },

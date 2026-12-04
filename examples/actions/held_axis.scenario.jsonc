@@ -1,0 +1,20 @@
+// The input path for any game action: act hold presses a named action's button or holds one of the controller's axes on the
+// framework's Rewired controller, which the game reads as a physical button or stick bound to the action. Both work with the
+// game minimized and unfocused. No fly mode, since Fly's autopilot writes the stick and would override the held Roll.
+// From the repo root: no-agentic run examples/actions/held_axis.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "timeout": 60,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "require": { "path": "map_open", "eq": false }, "label": "the full map starts closed" },
+    { "act": { "hold": "Map", "dir": "+", "seconds": 0.3 } },
+    { "check": { "path": "map_open", "eq": true }, "within": 2, "label": "a held Map button opens the full map" },
+    { "act": { "map": "close" } },
+    { "require": { "path": "map_open", "eq": false }, "within": 2, "label": "the map is closed again" },
+    { "act": { "hold": "Roll", "value": 0.6, "seconds": 3 } },
+    { "check": { "path": "own.inputs.roll", "gt": 0.5 }, "within": 2, "label": "the game's roll input reads the held axis" },
+    { "check": { "path": "own.inputs.roll", "lt": 0.05 }, "within": 4, "label": "the roll input returns to centre as the hold ends" },
+  ],
+}

@@ -196,7 +196,7 @@ public static class CommandNames
     /// <c>station=&lt;i&gt;</c> selects a weapon station, <c>target=&lt;UniqueName&gt;</c> makes a unit with a HUD marker the only
     /// target, <c>gear=up|down</c>, <c>eject=true</c>, and <c>fire</c>, <c>flares</c>, <c>chaff</c> or <c>jammer</c> (the radar
     /// ECM countermeasure, against ARH and SARH seekers) holding that button for so many sim seconds (at most
-    /// <see cref="CommandArgs.MaxHoldS"/>). Or <c>hold=&lt;action&gt; dir=+|- seconds=&lt;s&gt;</c>, a held input through Rewired
+    /// <see cref="CommandArgs.MaxHoldS"/>). Or <c>hold=&lt;action&gt; dir=+|- seconds=&lt;s&gt;</c> (<c>value=&lt;-1..1&gt;</c> for an axis), a held input through Rewired
     /// for checks whose subject is the input path (<see cref="ActRules"/>).
     /// </summary>
     public const string Act = "act";
@@ -272,7 +272,7 @@ public static class CommandNames
         [Act] = new[]
         {
             CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click, CommandArgs.Map,
-            CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Seconds, CommandArgs.Damage, CommandArgs.Amount,
+            CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Value, CommandArgs.Seconds, CommandArgs.Damage, CommandArgs.Amount,
         },
         [Restart] = new string[0],
         [Ai] = new[] { CommandArgs.Pin, CommandArgs.Target, CommandArgs.Path, CommandArgs.Points, CommandArgs.Release,
@@ -339,7 +339,7 @@ public static class CommandArgs
     /// <summary>hangar's own (<see cref="HangarRules"/>): an airbase to open the aircraft menu at, an aircraft to select, and the menu's buttons and controls.</summary>
     public const string Open = "open", Select = "select", Buy = "buy", Weapon = "weapon", Fuel = "fuel", FlyNow = "fly", Close = "close";
 
-    /// <summary>An action of <see cref="ActRules.HeldActions"/>, held with <see cref="Dir"/> and <see cref="Seconds"/>.</summary>
+    /// <summary>An action of <see cref="ActRules.GameActions"/>, held with <see cref="Dir"/>, or <see cref="Value"/> for an axis, and <see cref="Seconds"/>.</summary>
     public const string Hold = "hold";
     public const string Dir = "dir";
     public const string Seconds = "seconds";
