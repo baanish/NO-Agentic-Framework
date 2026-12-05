@@ -12,6 +12,10 @@ and refuses a capped game. Use it first:
 [docs/WRITING-SCENARIOS.md](https://github.com/baanish/NO-Agentic-Framework/blob/main/docs/WRITING-SCENARIOS.md),
 section "Measure a per-frame cost in interleaved slices".
 
+An offline bench with stubbed Unity types measures the stubs, not the game's mesh and text work,
+and misses a type error the game would throw. Prove a gain in the game with a `slices` step on the
+mod's own setting.
+
 ## Any other comparison
 
 - Before any frame-time comparison outside the `slices` step, confirm the game runs uncapped (VSync
