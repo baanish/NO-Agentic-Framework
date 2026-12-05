@@ -18,8 +18,8 @@ namespace NoAgenticFramework.Runner;
 /// <paramref name="Input"/> leaves a launch session's physical input on, for a person who wants to take over;
 /// <paramref name="SteamMp"/> hosts the scenario's mission as a Steam game and allows multiplayer outside a private loopback group;
 /// <paramref name="Digest"/> prints the digest at the end instead of a line per step (<see cref="Runner.Digest"/>);
-/// <paramref name="Window"/> is a borderless window of that size instead of the 1280x720 one, for a person watching (with
-/// <paramref name="Show"/>); screenshots come out at that size too;
+/// <paramref name="Window"/> requests a borderless window of that size instead of the 1280x720 one, for a person watching (with
+/// <paramref name="Show"/>); screenshots use the actual frame size;
 /// <paramref name="ComputerUse"/>, for <c>launch --computer-use</c>, is the app ids Codex's computer use needs allowed, the
 /// game first: the session keeps the window restored and in front with input on, for Codex to drive (decision 15);
 /// <paramref name="Monitor"/>, from <c>--monitor</c>, is the monitor the window is moved onto, shown as with
@@ -59,8 +59,9 @@ internal static class Program
         Exit code 0 PASS (or MEASURED), 1 FAIL, 2 INCONCLUSIVE; lint exits 0 when clean, 2 on errors. Run folders go
         under .agentic/runs/ in the current directory. smoke runs in mirror; smoke installed:<id> --live runs the real install in live. The game window is minimized as soon as it appears,
         without activating another; --show keeps it restored and hands focus back to the window that had it, as does a monitor that shows
-        no other app's window. The window is 1280x720; --resolution <w>x<h> on run, smoke, selftest or launch makes it a
-        borderless window of that size instead. --monitor <w>x<h> (the one monitor of that size and orientation, such as
+        no other app's window. The window is 1280x720; --resolution <w>x<h> on run, smoke, selftest or launch requests a
+        borderless window of that size instead. Unity can clamp sizes that exceed the monitor.
+        --monitor <w>x<h> (the one monitor of that size and orientation, such as
         2560x1440) or --monitor primary moves the window onto that monitor, borderless at its full size unless --resolution
         names another, and keeps it shown there with focus handed back, as --show does. A group's windows tile the host's
         monitor, or the --monitor one.
@@ -688,6 +689,20 @@ internal static class Program
         if (batchDir is null)
         {
             Game.Preflight(gameDir, live, options.Steam);
+        }
+
+        if (!group && !options.Headless && options.Window is { } requested)
+        {
+            IReadOnlyList<Display> displays = options.Monitor is { } monitor ? [monitor] : WindowLayout.Displays();
+            if (displays.Count > 0 && !displays.Any(d => requested.Width <= d.Bounds.Width && requested.Height <= d.Bounds.Height))
+            {
+                string sizes = string.Join(", ", displays.Select(d => $"{d.Bounds.Width}x{d.Bounds.Height}").Distinct());
+                string targetMonitor = options.Monitor is null ? "any detected monitor" : "the selected monitor";
+                string captureSizes = string.Join(", ", displays.Select(d =>
+                    $"{Math.Min(requested.Width, d.Bounds.Width)}x{Math.Min(requested.Height, d.Bounds.Height)}").Distinct());
+                Console.Error.WriteLine($"warning: requested window {requested.Width}x{requested.Height} does not fit {targetMonitor} ({sizes}). "
+                    + $"If Unity clamps the window to the monitor, expect screenshots at {captureSizes}. Use a --resolution that fits the monitor.");
+            }
         }
 
         // Built-in missions load from the game's data. Joined clients load the host's mission.
