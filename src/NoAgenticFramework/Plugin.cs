@@ -75,9 +75,13 @@ public sealed class Plugin : BaseUnityPlugin
     /// <summary>A two-PC half under --steam-mp or run --join: the net group, and a client's join; null otherwise.</summary>
     RemoteJoin? remote;
 
-    /// <summary>The frame-time sampler: each frame's unscaled ms since the last perf command (null until the first), and the trace's per-frame work over them.</summary>
+    /// <summary>
+    /// The frame-time sampler: each frame's unscaled ms since the last perf command (null until the first), the trace's per-frame
+    /// work over them, and the garbage collection count at that command.
+    /// </summary>
     List<float>? frameMs;
     double traceMs;
+    int gcCountAtPerf;
 
     void Awake()
     {
@@ -560,20 +564,23 @@ public sealed class Plugin : BaseUnityPlugin
 
     /// <summary>
     /// With a label, the frames since the previous perf as a frames event, the trace's own work per frame beside them (inside the
-    /// mean); then counts afresh. Frame times stay in memory, never on the wire, and none are kept before the first perf.
+    /// mean) and the garbage collections that ran meanwhile; then counts afresh. Frame times stay in memory, never on the wire,
+    /// and none are kept before the first perf. Mono's collector has one generation, so GC.CollectionCount(0) counts every collection.
     /// </summary>
     Dictionary<string, object?> PerfCommand(Dictionary<string, string> args)
     {
+        int gcCount = GC.CollectionCount(0);
         if (frameMs is { Count: > 0 } && args.TryGetValue(CommandArgs.Label, out var label))
         {
-            var (mean, p95) = ObservationRules.FrameStats(frameMs);
+            var (mean, p95, p99) = ObservationRules.FrameStats(frameMs);
             trace!.Event(EventNames.Frames, (RecordFields.Label, label), (EventFields.Frames, frameMs.Count),
-                (EventFields.MeanMs, mean), (EventFields.P95Ms, p95), (EventFields.TraceMs, Math.Round(traceMs / frameMs.Count, 3)),
-                (EventFields.Vsync, QualitySettings.vSyncCount), (EventFields.FpsCap, Application.targetFrameRate));
+                (EventFields.MeanMs, mean), (EventFields.P95Ms, p95), (EventFields.P99Ms, p99), (EventFields.GcCount, gcCount - gcCountAtPerf),
+                (EventFields.TraceMs, Math.Round(traceMs / frameMs.Count, 3)), (EventFields.Vsync, QualitySettings.vSyncCount), (EventFields.FpsCap, Application.targetFrameRate));
         }
 
         (frameMs ??= new List<float>()).Clear();
         traceMs = 0;
+        gcCountAtPerf = gcCount;
         return Ok();
     }
 
