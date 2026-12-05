@@ -35,6 +35,12 @@
     { "check": { "log": "^Fixture input scroll -2 at frame ", "source": "NO Agentic Fixture", "since": "scroll" }, "within": 2,
       "label": "two notches down read as -2 through UnityEngine.Input" },
 
+    { "mark": { "label": "tap and move" } },
+    { "input": { "button": "left", "press": "tap", "frames": 30 } },
+    { "input": { "pointer": "200,200" } },
+    { "check": { "log": "^Fixture button clicked$", "source": "NO Agentic Fixture", "since": "tap and move" }, "within": 2,
+      "label": "a pointer move sent during a tap waits for the release, so the click lands" },
+
     { "mark": { "label": "drag" } },
     { "input": { "drag": "200,200", "from": "AgenticFixtureButton", "frames": 10 } },
     { "check": { "log": "^Fixture pointer drag begin at ", "source": "NO Agentic Fixture", "since": "drag" }, "within": 2,
