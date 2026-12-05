@@ -10,6 +10,7 @@ internal static class InputRulesTests
     {
         ("input takes one action a step, each with only its own arguments: a press for a key or button, frames or seconds for a tap or drag, a start for a drag; lint names the step", Args),
         ("a place unit:<name> is that unit's icon on the full map, by UniqueName or own, and names a unit", UnitIcon),
+        ("a UI name with a slash is the end of a graphic's path in whole names; one without is its GameObject name", GraphicPath),
         ("a combo names Unity KeyCodes, Shift and a bare digit as the left shift and the number row; a by-name read maps Unity's key names onto them", Keys),
     };
 
@@ -53,6 +54,15 @@ internal static class InputRulesTests
             && Error(("drag", "unit:V1"), ("from", "unit:own"), ("frames", "10")) is null, "unit icons are places for pointer and drag");
         ExpectText(Error(("pointer", "unit:"))!, "unit: names no unit: unit:<UniqueName> or unit:own");
         ExpectText(Error(("drag", "100,100"), ("from", "unit:"), ("frames", "5"))!, "unit: names no unit: unit:<UniqueName> or unit:own");
+    }
+
+    static void GraphicPath()
+    {
+        const string Path = "AgenticFixtureTwinCanvas/AgenticFixtureButton";
+        bool Names(string at) => InputRules.NamesGraphic(at, "AgenticFixtureButton", () => Path);
+        Expect(Names("AgenticFixtureButton") && Names("AgenticFixtureTwinCanvas/AgenticFixtureButton"), "the name, and its parent and name");
+        Expect(!Names("AgenticFixtureButtonCanvas/AgenticFixtureButton") && !Names("Canvas/AgenticFixtureButton"), "another parent, or part of one, names another graphic");
+        Expect(!InputRules.NamesGraphic("AgenticFixtureButton", "Other", () => "AgenticFixtureButton/Other"), "a name without a slash is never read as a path");
     }
 
     static void Keys()

@@ -57,6 +57,13 @@ public static class InputRules
     /// <summary>The unit a place names by its map icon, or null when the place is not <see cref="UnitPlace"/>.</summary>
     public static string? MapIconUnit(string at) => at.StartsWith(UnitPlace, System.StringComparison.Ordinal) ? at.Substring(UnitPlace.Length) : null;
 
+    /// <summary>
+    /// Whether a UI name names a graphic: a name without a slash is its GameObject's name, and one with a slash (Parent/Name)
+    /// is the end of its path in whole names, as call ui prints it, to pick one of several graphics that share a name.
+    /// </summary>
+    public static bool NamesGraphic(string at, string name, System.Func<string> path) =>
+        at.IndexOf('/') < 0 ? name == at : path() is var p && (p == at || p.EndsWith("/" + at, System.StringComparison.Ordinal));
+
     /// <summary>A place as screen pixels, or null for a UI graphic's name.</summary>
     public static (float X, float Y)? Pixels(string at)
     {
