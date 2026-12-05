@@ -139,7 +139,9 @@ internal static class VirtualInput
     /// <c>input</c>, one action a step (<see cref="InputRules"/>): a key combo or mouse button pressed down, up or tapped, a
     /// pointer move or <c>pointer=off</c> to give the pointer back, a drag with a button held from one place to another, a scroll
     /// in notches, up positive, or text typed through Input.inputString. A place in pixels is from the bottom left, as
-    /// Input.mousePosition reads; a place by name is the centre of that UI graphic, as act click aims.
+    /// Input.mousePosition reads; a place by name is the centre of that UI graphic, as act click aims. A pointer move waits for a
+    /// mouse button already due to go up, and is refused while a seconds= tap holds one, since a button let go after the pointer
+    /// left its place releases somewhere else and the UI sends no click.
     /// </summary>
     public static Dictionary<string, object?> Command(Dictionary<string, string> args)
     {
@@ -192,8 +194,14 @@ internal static class VirtualInput
                 return Plugin.Refuse(unplaced);
             }
 
-            Move(to, next);
-            return Plugin.Ok((ReplyFields.Frame, next));
+            if (releases.SelectMany(r => r.Codes).Where(k => IsMouseButton(k) && UpFrame(k) == int.MaxValue).Select(k => (KeyCode?)k).FirstOrDefault() is { } held)
+            {
+                return Plugin.Refuse($"pointer={at}: {held} is still down from a seconds= tap and would let go somewhere else; wait for the tap to end, or tap with frames=, which a move waits out");
+            }
+
+            int moveFrame = Keys.Where(k => IsMouseButton(k.Key) && k.Value.Up != int.MaxValue && k.Value.Up > Frame).Select(k => k.Value.Up + 1).DefaultIfEmpty(next).Max();
+            Move(to, moveFrame);
+            return Plugin.Ok((ReplyFields.Frame, moveFrame));
         }
 
         var (frames, seconds) = (args.TryGetValue(CommandArgs.Frames, out var f) ? int.Parse(f, CultureInfo.InvariantCulture) : 0,
@@ -259,6 +267,8 @@ internal static class VirtualInput
 
     /// <summary>The frame a key or mouse button last went or goes up: int.MaxValue while it is held, -1 for one never pressed.</summary>
     static int UpFrame(KeyCode key) => Keys.TryGetValue(key, out var k) ? k.Up : -1;
+
+    static bool IsMouseButton(KeyCode key) => key is >= KeyCode.Mouse0 and <= KeyCode.Mouse6;
 
     /// <summary>
     /// A place as screen pixels, a unit's icon on the open full map, or the centre of the active UI graphic it names; <paramref name="arg"/>

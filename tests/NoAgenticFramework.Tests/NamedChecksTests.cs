@@ -20,7 +20,7 @@ internal static class NamedChecksTests
         ("the ui listing filters by name in any case, orders by path and caps; a watch matching nothing names the closest", Discovery),
         ("on_minus_off takes each side's mean over its slices, so on, off, off, on cancels a steady drift, and one side alone is unreadable", OnMinusOff),
         ("log_value reads the latest matching line's first group as a number, compared like a field; no line or no number is unreadable", LogValue),
-        ("a frames event's mean and 95th percentile, by nearest rank", FrameStats),
+        ("a frames event's mean, 95th and 99th percentile, by nearest rank", FrameStats),
         ("change is a path's value on the sample less its value on the first record after the mark, an angle wrapped, and 0 on that first record", Change),
     };
 
@@ -95,9 +95,11 @@ internal static class NamedChecksTests
 
     static void FrameStats()
     {
-        var (mean, p95) = Rules.FrameStats(Enumerable.Range(1, 20).Select(i => (float)i).Reverse().ToList());
+        var (mean, p95, _) = Rules.FrameStats(Enumerable.Range(1, 20).Select(i => (float)i).Reverse().ToList());
         Expect(mean == 10.5 && p95 == 19, $"1 to 20 ms: mean {mean}, p95 {p95}, not 10.5 and 19");
-        Expect(Rules.FrameStats(new List<float> { 2.5f }) == (2.5, 2.5), "one frame is its own mean and percentile");
+        var (_, p95Of200, p99) = Rules.FrameStats(Enumerable.Range(1, 200).Select(i => (float)i).Reverse().ToList());
+        Expect(p95Of200 == 190 && p99 == 198, $"1 to 200 ms: p95 {p95Of200}, p99 {p99}, not 190 and 198");
+        Expect(Rules.FrameStats(new List<float> { 2.5f }) == (2.5, 2.5, 2.5), "one frame is its own mean and percentiles");
     }
 
     /// <summary>

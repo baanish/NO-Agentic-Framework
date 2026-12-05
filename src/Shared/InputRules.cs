@@ -57,6 +57,23 @@ public static class InputRules
     /// <summary>The unit a place names by its map icon, or null when the place is not <see cref="UnitPlace"/>.</summary>
     public static string? MapIconUnit(string at) => at.StartsWith(UnitPlace, System.StringComparison.Ordinal) ? at.Substring(UnitPlace.Length) : null;
 
+    /// <summary>
+    /// Whether a UI name names a graphic: a name without a slash is its GameObject's name, and one with a slash (Parent/Name)
+    /// is the end of its path in whole names, as call ui prints it, to pick one of several graphics that share a name.
+    /// </summary>
+    public static bool NamesGraphic(string at, string name, System.Func<string> path) =>
+        at.IndexOf('/') < 0 ? name == at : path() is var p && (p == at || p.EndsWith("/" + at, System.StringComparison.Ordinal));
+
+    /// <summary>
+    /// Of the graphics a UI name names, those whose whole path it is when any is, so a full path as call ui prints it picks its
+    /// own graphic over deeper ones whose path ends the same way; a name without a slash keeps them all.
+    /// </summary>
+    public static List<T> WholePathFirst<T>(string at, List<T> named, System.Func<T, string> path)
+    {
+        var whole = at.IndexOf('/') < 0 ? new List<T>() : named.Where(g => path(g) == at).ToList();
+        return whole.Count > 0 ? whole : named;
+    }
+
     /// <summary>A place as screen pixels, or null for a UI graphic's name.</summary>
     public static (float X, float Y)? Pixels(string at)
     {

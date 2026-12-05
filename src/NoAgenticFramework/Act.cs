@@ -79,7 +79,7 @@ internal static class Act
     }
 
     /// <summary>
-    /// A pointer at the centre of the active UI graphic named <paramref name="name"/> and what a raycast there hits, for act click and
+    /// A pointer at the centre of the active UI graphic named <paramref name="name"/> (a name, or a Parent/Name path suffix) and what a raycast there hits, for act click and
     /// input's places; <paramref name="arg"/> names the argument in a refusal.
     /// </summary>
     internal static string? Aim(string arg, string name, out PointerEventData pointer, out List<RaycastResult> hits)
@@ -92,7 +92,9 @@ internal static class Act
             return "the game has no EventSystem yet: wait for ready";
         }
 
-        var graphics = UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.Graphic>().Where(g => g.name == name && g.enabled && g.gameObject.activeInHierarchy && g.canvas != null).ToList();
+        var graphics = InputRules.WholePathFirst(name, UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.Graphic>()
+            .Where(g => InputRules.NamesGraphic(name, g.name, () => UiReadback.PathOf(g.transform)) && g.enabled && g.gameObject.activeInHierarchy && g.canvas != null).ToList(),
+            g => UiReadback.PathOf(g.transform));
         if (graphics.Count == 0)
         {
             return $"{arg}={name}: no active UI graphic has that name (call ui lists them)";

@@ -151,11 +151,12 @@ public static class ObservationRules
         .ThenBy(n => EditDistance(n.ToLowerInvariant(), name.ToLowerInvariant())).ThenBy(n => n, StringComparer.Ordinal)
         .Take(3).ToList();
 
-    /// <summary>A frames event's mean and 95th percentile (nearest rank) of one or more frame times in ms, to three decimals.</summary>
-    public static (double MeanMs, double P95Ms) FrameStats(IReadOnlyList<float> frameMs)
+    /// <summary>A frames event's mean, 95th and 99th percentiles (nearest rank) of one or more frame times in ms, to three decimals.</summary>
+    public static (double MeanMs, double P95Ms, double P99Ms) FrameStats(IReadOnlyList<float> frameMs)
     {
         var sorted = frameMs.OrderBy(ms => ms).ToList();
-        return (Math.Round(sorted.Average(), 3), Math.Round(sorted[(int)Math.Ceiling(0.95 * sorted.Count) - 1], 3));
+        double Percentile(double p) => Math.Round(sorted[(int)Math.Ceiling(p * sorted.Count) - 1], 3);
+        return (Math.Round(sorted.Average(), 3), Percentile(0.95), Percentile(0.99));
     }
 
     /// <summary>

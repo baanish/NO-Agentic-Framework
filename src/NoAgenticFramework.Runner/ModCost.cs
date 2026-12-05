@@ -23,13 +23,15 @@ public sealed record CostSummary(int Baselines, IReadOnlyDictionary<string, doub
 /// </summary>
 public static class ModCost
 {
-    public const string MeanMs = "mean_ms", P95Ms = "p95_ms", PmMeanMs = "pm_mean_ms", PmP95Ms = "pm_p95_ms", PmLow1Fps = "pm_low1_fps", PmGpuBusyMs = "pm_gpu_busy_ms";
+    public const string MeanMs = "mean_ms", P95Ms = "p95_ms", P99Ms = "p99_ms", GcCount = "gc_count", PmMeanMs = "pm_mean_ms", PmP95Ms = "pm_p95_ms", PmLow1Fps = "pm_low1_fps", PmGpuBusyMs = "pm_gpu_busy_ms";
 
     /// <summary>A run's figure for each metric: the mean over its perf windows, the sampler's or PresentMon's; null when the run has none.</summary>
     public static readonly (string Key, Func<SweepRun, double?> Of)[] Metrics =
     {
         (MeanMs, r => r.Windows.Average(w => w.MeanMs)),
         (P95Ms, r => r.Windows.Average(w => w.P95Ms)),
+        (P99Ms, r => r.Windows.Average(w => w.P99Ms)),
+        (GcCount, r => r.Windows.Average(w => w.GcCount)),
         (PmMeanMs, r => r.PresentMon is { Count: > 0 } pm ? pm.Average(w => w.MeanMs) : null),
         (PmP95Ms, r => r.PresentMon is { Count: > 0 } pm ? pm.Average(w => w.P95Ms) : null),
         (PmLow1Fps, r => r.PresentMon is { Count: > 0 } pm ? pm.Average(w => w.Low1Fps) : null),
@@ -148,7 +150,8 @@ public static class ModCost
             + $"{summary.Baselines} of {runs.Count(r => r.Condition == Sweep.Baseline)} baselines counted.");
         text.AppendLine($"Each change is the mod's frame time over its dependency set's (the baseline's when it has none), both against the baseline interpolated "
             + $"between the runs around them. The band is twice the baselines' run-to-run SD (mean {N(summary.NoiseSd[MeanMs], "0.000")} ms, "
-            + $"p95 {N(summary.NoiseSd[P95Ms], "0.000")} ms), scaled by the runs behind each figure; a change inside it is no measurable cost.");
+            + $"p95 {N(summary.NoiseSd[P95Ms], "0.000")} ms, p99 {N(summary.NoiseSd[P99Ms], "0.000")} ms, GC count {N(summary.NoiseSd[GcCount], "0.00")}), "
+            + "scaled by the runs behind each figure; a change inside it is no measurable cost.");
         if (pm)
         {
             text.AppendLine($"PresentMon lined up with {runs.Count(r => r.Measured && r.PresentMon is { Count: > 0 })} of the {runs.Count(r => r.Measured)} runs that counted.");
@@ -161,7 +164,7 @@ public static class ModCost
         text.AppendLine();
 
         var header = new List<string> { "Rank", "Mod", "Over", "Runs", "Avg FPS baseline", "Avg FPS mod", "Avg FPS change", "5% low FPS baseline", "5% low FPS mod",
-            "5% low FPS change", "Mean ms change", "p95 ms change" };
+            "5% low FPS change", "Mean ms change", "p95 ms change", "p99 ms change", "GC count change" };
         if (pm) header.AddRange(["PresentMon mean ms change", "PresentMon p95 ms change", "PresentMon 1% low FPS change", "PresentMon GPU busy ms change"]);
         header.Add("Verdict");
         text.AppendLine("| " + string.Join(" | ", header) + " |");
@@ -187,7 +190,7 @@ public static class ModCost
                 else cells.AddRange(["-", "-", "-"]);
             }
 
-            cells.AddRange([Change(row.Figures[MeanMs], "0.00"), Change(row.Figures[P95Ms], "0.00")]);
+            cells.AddRange([Change(row.Figures[MeanMs], "0.00"), Change(row.Figures[P95Ms], "0.00"), Change(row.Figures[P99Ms], "0.00"), Change(row.Figures[GcCount], "0.0")]);
             if (pm) cells.AddRange([Change(row.Figures[PmMeanMs], "0.00"), Change(row.Figures[PmP95Ms], "0.00"), Change(row.Figures[PmLow1Fps], "0.0"), Change(row.Figures[PmGpuBusyMs], "0.00")]);
             cells.Add(row.NotMeasured is null ? Verdict(row.Figures[MeanMs]) : "not measured: " + row.NotMeasured);
             text.AppendLine("| " + string.Join(" | ", cells.Select(c => c.Replace("|", "/"))) + " |");
@@ -223,13 +226,14 @@ public static class ModCost
         text.AppendLine();
         text.AppendLine("## Runs");
         text.AppendLine();
-        text.AppendLine("| # | Condition | Started (UTC) | Verdict | Counted | Mean ms | p95 ms | Run folder |");
-        text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- |");
+        text.AppendLine("| # | Condition | Started (UTC) | Verdict | Counted | Mean ms | p95 ms | p99 ms | GC count | Run folder |");
+        text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
         for (int i = 0; i < runs.Count; i++)
         {
             var r = runs[i];
             text.AppendLine($"| {i + 1} | {r.Condition} | {r.StartedUtc:yyyy-MM-dd HH:mm:ss} | {r.Verdict} | {(r.Measured ? "yes" : r.Contaminated ? "no, input touched a window" : "no")} | "
-                + $"{(r.Windows.Count > 0 ? N(r.Windows.Average(w => w.MeanMs), "0.000") : "-")} | {(r.Windows.Count > 0 ? N(r.Windows.Average(w => w.P95Ms), "0.000") : "-")} | {Path.GetFileName(r.Folder)} |");
+                + $"{(r.Windows.Count > 0 ? N(r.Windows.Average(w => w.MeanMs), "0.000") : "-")} | {(r.Windows.Count > 0 ? N(r.Windows.Average(w => w.P95Ms), "0.000") : "-")} | "
+                + $"{(r.Windows.Count > 0 ? N(r.Windows.Average(w => w.P99Ms), "0.000") : "-")} | {(r.Windows.Count > 0 ? N(r.Windows.Average(w => w.GcCount), "0.#") : "-")} | {Path.GetFileName(r.Folder)} |");
         }
 
         return text.ToString();
