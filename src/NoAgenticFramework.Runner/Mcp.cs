@@ -47,7 +47,7 @@ internal static class Mcp
             + "where there is one; config reads a setting without value and checks one with dry_run=true."),
         ["game_dir"] = ("string", "The Nuclear Option install folder, when the Steam lookup fails."),
         ["show"] = ("boolean", "Keep the game window restored instead of minimizing it."),
-        ["resolution"] = ("string", "A borderless window of <w>x<h>, such as 2560x1440, instead of the 1280x720 one, for a person watching with show."),
+        ["resolution"] = ("string", "Request a borderless window of <w>x<h>, such as 2560x1440, instead of 1280x720. Unity can clamp sizes that exceed the monitor."),
         ["monitor"] = ("string", "The monitor the game window opens on: <w>x<h>, the one monitor of that size and orientation (such as 2560x1440), or primary. "
             + "The window is borderless at that monitor's size unless resolution names another, and stays shown there with focus handed back, as show does."),
         ["input"] = ("boolean", "Leave physical input on, so a person can take over the game window."),
