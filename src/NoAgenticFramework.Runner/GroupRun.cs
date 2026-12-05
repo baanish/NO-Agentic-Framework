@@ -56,6 +56,14 @@ public static class GroupRun
         : scenario.Peers.Select(p => new RunPeer(p, Directory.CreateDirectory(Path.Combine(runDir, "peers", p.Name)).FullName)).ToList();
 
     /// <summary>The arguments that make a peer the group's host, on loopback UDP (LagUdp with <c>"lag"</c>), or one of its clients, with the run token as password.</summary>
+    /// <summary>
+    /// Why a group run refuses <c>--resolution</c>, or null: a group's windows tile the host monitor's work area, so the
+    /// size would be dropped. <c>--monitor</c> still picks that monitor.
+    /// </summary>
+    public static string? ResolutionRefusal(Scenario scenario, string[] args) => scenario.Peers.Count > 0 && CliArguments.Has(args, "resolution")
+        ? "--resolution sizes one game's window, but a group's windows tile the monitor's work area, one cell per peer; drop --resolution, or take shots at a set size in a single-player run"
+        : null;
+
     public static string NetArgs(RunPeer peer, string mission, int port, string token, bool lag) => peer.Spec.Role == GroupRules.Host
         ? $"-autoHost -mission \"{mission}\" -state Multiplayer -socket {(lag ? GroupRules.LagUdp : GroupRules.Udp)} -port {port}"
         : $"-autoConnect {GroupRules.BindAddress} {token} -port {port}";

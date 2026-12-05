@@ -320,6 +320,12 @@ internal static class Program
                     return 2;
                 }
 
+                if (GroupRun.ResolutionRefusal(scenario, args) is { } resolution)
+                {
+                    Console.Error.WriteLine(resolution);
+                    return 2;
+                }
+
                 if (options.Headless && scenario.Steps.FirstOrDefault(s => s.Kind is CommandNames.Screenshot or CommandNames.Video) is { } capture)
                 {
                     Console.Error.WriteLine($"--headless draws no scene, so the {capture.Kind} step {capture.Label} would capture an empty frame; run without --headless");
