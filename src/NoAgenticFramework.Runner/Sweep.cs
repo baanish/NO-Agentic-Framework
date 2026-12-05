@@ -19,8 +19,11 @@ public sealed record SweepCondition(string Name, IReadOnlyList<string> Plugins, 
 /// </summary>
 public sealed record SweepPlan(string Name, string Scenario, string Tier, int Repeats, int BaselineEvery, IReadOnlyList<SweepCondition> Conditions);
 
-/// <summary>A perf window of one run: the sampler's frame count, mean and 95th percentile, and its wall-clock bounds in the trace (<c>rt</c>).</summary>
-public sealed record SweepWindow(string Label, int Frames, double MeanMs, double P95Ms, double StartRt, double EndRt);
+/// <summary>
+/// A perf window of one run: the sampler's frame count, mean, 95th and 99th percentiles, the garbage collections in it, and its
+/// wall-clock bounds in the trace (<c>rt</c>).
+/// </summary>
+public sealed record SweepWindow(string Label, int Frames, double MeanMs, double P95Ms, double P99Ms, double GcCount, double StartRt, double EndRt);
 
 /// <summary>PresentMon's frames inside one perf window: their count, mean and 95th percentile frame time, 1% low FPS and mean GPU busy time.</summary>
 public sealed record PresentMonWindow(int Frames, double MeanMs, double P95Ms, double Low1Fps, double? GpuBusyMs);
@@ -279,7 +282,7 @@ public static class Sweep
             var start = records.Take(i).LastOrDefault(r => r.Kind == RecordKinds.Command && r.Text(RecordFields.Name) == CommandNames.Perf);
             contaminated |= MeasurementWindows.Frames(records, records[i]).Contaminated;
             windows.Add(new SweepWindow(records[i].Text(RecordFields.Label), (int)Number(records[i], EventFields.Frames), Number(records[i], EventFields.MeanMs),
-                Number(records[i], EventFields.P95Ms), start is null ? double.NaN : Number(start, RecordFields.WallTime), Number(records[i], RecordFields.WallTime)));
+                Number(records[i], EventFields.P95Ms), Number(records[i], EventFields.P99Ms), Number(records[i], EventFields.GcCount), start is null ? double.NaN : Number(start, RecordFields.WallTime), Number(records[i], RecordFields.WallTime)));
         }
 
         var summary = Digest.Read(folder);

@@ -158,7 +158,7 @@ public static class ScenarioFile
     };
 
     /// <summary>The frames figures on_minus_off compares.</summary>
-    static readonly string[] SliceFigures = { EventFields.MeanMs, EventFields.P95Ms, EventFields.TraceMs, EventFields.Frames };
+    static readonly string[] SliceFigures = { EventFields.MeanMs, EventFields.P95Ms, EventFields.P99Ms, EventFields.GcCount, EventFields.TraceMs, EventFields.Frames };
 
     static readonly string[] ConditionKinds = new[] { "path", "event", "log", "all", "any", "not" }.Concat(NamedCheckFields.Keys).Append(NamedChecks.ShotValid)
         .Concat(NamedValueFields.Keys).Append(ScenarioChecks.Custom).ToArray();

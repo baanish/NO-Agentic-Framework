@@ -29,7 +29,7 @@ public static class MeasurementWindows
         }
 
         return new RecordedValue(frames.Text(RecordFields.Label), EventNames.Frames, frames.T,
-            frames.Fields.Where(f => f.Key is EventFields.MeanMs or EventFields.P95Ms or EventFields.Frames).ToDictionary(f => f.Key, f => f.Value))
+            frames.Fields.Where(f => f.Key is EventFields.MeanMs or EventFields.P95Ms or EventFields.P99Ms or EventFields.GcCount or EventFields.Frames).ToDictionary(f => f.Key, f => f.Value))
             { Touches = Touches(trace, start, end) };
     }
 

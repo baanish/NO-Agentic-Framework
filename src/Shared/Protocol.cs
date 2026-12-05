@@ -826,7 +826,7 @@ public static class EventNames
         [InputLocked] = new[] { EventFields.Maps },
         [InputReleased] = new[] { EventFields.Maps },
         [AiLaunch] = new[] { EventFields.Shooter, EventFields.Type, EventFields.Target, EventFields.RangeM, EventFields.RangeNm },
-        [Frames] = new[] { RecordFields.Label, EventFields.Frames, EventFields.MeanMs, EventFields.P95Ms, EventFields.TraceMs, EventFields.Vsync, EventFields.FpsCap },
+        [Frames] = new[] { RecordFields.Label, EventFields.Frames, EventFields.MeanMs, EventFields.P95Ms, EventFields.P99Ms, EventFields.GcCount, EventFields.TraceMs, EventFields.Vsync, EventFields.FpsCap },
         [PartDetached] = new[] { EventFields.Part },
         [Mass] = new[]
         {
@@ -852,7 +852,7 @@ public static class EventNames
     {
         RecordFields.From, RecordFields.To, EventFields.MissileId, EventFields.RangeM, EventFields.BearingDeg, EventFields.FlightS,
         EventFields.Amount, EventFields.Parts, EventFields.HpFrac, EventFields.VsMps, EventFields.GsMps, EventFields.WPx, EventFields.HPx,
-        EventFields.Maps, EventFields.RangeNm, EventFields.Frames, EventFields.MeanMs, EventFields.P95Ms, EventFields.TraceMs, EventFields.Vsync, EventFields.FpsCap,
+        EventFields.Maps, EventFields.RangeNm, EventFields.Frames, EventFields.MeanMs, EventFields.P95Ms, EventFields.P99Ms, EventFields.GcCount, EventFields.TraceMs, EventFields.Vsync, EventFields.FpsCap,
         EventFields.MissionTimeS, EventFields.Fps, EventFields.WallS, EventFields.MassKg, EventFields.ComXM, EventFields.ComYM, EventFields.ComZM,
         EventFields.IxxKgm2, EventFields.IyyKgm2, EventFields.IzzKgm2, EventFields.IxyKgm2, EventFields.IxzKgm2, EventFields.IyzKgm2, EventFields.Bodies,
     };
@@ -953,7 +953,7 @@ public static class EventFields
     public const string Maps = "maps";
 
     // A frames event's figures (EventNames.Frames).
-    public const string Frames = "frames", MeanMs = "mean_ms", P95Ms = "p95_ms", TraceMs = "trace_ms", Vsync = "vsync", FpsCap = "fps_cap";
+    public const string Frames = "frames", MeanMs = "mean_ms", P95Ms = "p95_ms", P99Ms = "p99_ms", GcCount = "gc_count", TraceMs = "trace_ms", Vsync = "vsync", FpsCap = "fps_cap";
 
     /// <summary>part_detached: the GameObject name of the part torn off.</summary>
     public const string Part = "part";

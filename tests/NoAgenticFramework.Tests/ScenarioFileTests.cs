@@ -182,7 +182,7 @@ internal static class ScenarioFileTests
         ExpectContains(Errors("{ \"record\": { " + LogValue + " } } }", Measure)[0], "steps[0].record.log_value: needs \"since\", the mark it counts from");
         ExpectContains(Errors("{ \"check\": { \"on_minus_off\": { \"field\": \"mean_ms\", \"gt\": 1 } } }")[0], "steps[0].check.on_minus_off: needs \"since\", the mark it counts from");
         ExpectContains(Errors(Mark + "{ \"check\": { \"on_minus_off\": { \"field\": \"label\", \"since\": \"ab\", \"gt\": 1 } } }")[0],
-            "steps[1].check.on_minus_off.field: \"label\" is not a frames figure (valid: mean_ms, p95_ms, trace_ms, frames)");
+            "steps[1].check.on_minus_off.field: \"label\" is not a frames figure (valid: mean_ms, p95_ms, p99_ms, gc_count, trace_ms, frames)");
         Expect(Parse(Mark + "{ \"check\": { \"change\": { \"path\": \"own.pos.z\", \"since\": \"ab\", \"near\": 0, \"tol\": 0.5 } } }").Steps[1].Condition is ChangeCondition { Path: "own.pos.z", Since: "ab", Bound.Op: Comparator.Near },
             "change with its path, mark and comparator");
         Expect(Parse(Mark + "{ \"record\": { \"change\": { \"path\": \"truth.ai.own.pos.z\", \"since\": \"ab\" } } }", Measure).ReadsTruth, "a change of a truth path reads the truth records");

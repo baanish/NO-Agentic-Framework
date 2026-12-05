@@ -201,9 +201,9 @@ internal static class SweepTests
         ExpectText(lines[2], "Scenario war.scenario.jsonc, clean tier, 1 run of each mod, 19 of 20 baselines counted.");
         ExpectText(lines[4], "PresentMon lined up with 60 of the 60 runs that counted.");
         ExpectText(lines[6], "| Rank | Mod | Over | Runs | Avg FPS baseline | Avg FPS mod | Avg FPS change | 5% low FPS baseline | 5% low FPS mod | 5% low FPS change "
-            + "| Mean ms change | p95 ms change | PresentMon mean ms change | PresentMon p95 ms change | PresentMon 1% low FPS change | PresentMon GPU busy ms change | Verdict |");
+            + "| Mean ms change | p95 ms change | p99 ms change | GC count change | PresentMon mean ms change | PresentMon p95 ms change | PresentMon 1% low FPS change | PresentMon GPU busy ms change | Verdict |");
         ExpectText(lines[8], "| 1 | aryx.oa27@flown | com.nikkorap.blueprinter | 1 | 66.6 | 54.7 | -12.0 (band 8.6) | 52.0 | 39.3 | -12.7 (band 9.1) "
-            + "| +3.29 (band 2.21) | +6.22 (band 4.07) | +3.23 (band 2.18) | +6.07 (band 4.08) | -9.1 (band 8.5) | +1.58 (band 0.42) | measurable cost |");
+            + "| +3.29 (band 2.21) | +6.22 (band 4.07) | 0.00 (band 0.00) | 0.0 (band 0.0) | +3.23 (band 2.18) | +6.07 (band 4.08) | -9.1 (band 8.5) | +1.58 (band 0.42) | measurable cost |");
         ExpectContains(string.Join("\n", lines), "| NOBlackBox | BepInEx.ConfigurationManager | 1 | 63.9 | 53.9 | -9.9 (band 8.6) |");
         ExpectContains(string.Join("\n", lines), "| NoWingmen | baseline | 1 |");
         var failed = WarRuns.Select((r, i) => i == 1 ? r with { PresentMon = [], PresentMonFailure = "PresentMon wrote no capture (PresentMon exit code 1)" } : r).ToList();
@@ -218,7 +218,7 @@ internal static class SweepTests
             { "name": "voice", "plugins": ["installed:voice"], "deps": ["cm", "jet@flown"] }
             """);
         SweepRun Ran(string condition, int minute, double meanMs) => new(condition, DateTime.UnixEpoch.AddMinutes(minute), "", "MEASURED", "", false,
-            [new SweepWindow("w1", 1000, meanMs, meanMs, 0, 20)]);
+            [new SweepWindow("w1", 1000, meanMs, meanMs, meanMs, 0, 0, 20)]);
         var added = ModCost.Report(plan, [Ran("baseline", 0, 10), Ran("cm", 1, 10.5), Ran("jet@flown", 2, 12), Ran("baseline", 3, 10),
             Ran("voice", 4, 13), Ran("+cm+jet@flown", 5, 30), Ran("baseline", 6, 10)]).Split(Environment.NewLine);
         Expect(added.Any(l => l.StartsWith("| 1 | jet@flown |")), "the biggest drop among the listed mods ranks first, over a dependency set the sweep added");
@@ -245,12 +245,12 @@ internal static class SweepTests
         var missed = PresentMon.Align(PresentMon.Read(Path.Combine(folder, "presentmon.csv")), cut);
         Expect(missed.Windows.Count == 0 && missed.CountRms > 0, $"a capture that misses one window's count by over 1% gives no figures, and keeps its closest count mismatch, got {missed.CountRms}");
         var steady = Enumerable.Range(0, 30 * 128).Select(i => (i / 128.0, 1000 / 128.0, (double?)null)).ToList();
-        Expect(PresentMon.Align(steady, [new SweepWindow("w1", 384, 7.8125, 7.8125, 12, 15)]).Windows.Count == 0, "one window at a steady frame rate fits many clock offsets, so it gives no figures");
-        int Fits(int frames) => PresentMon.Align(Enumerable.Range(0, frames).Select(i => (2 + i / 128.0, 7.8125, (double?)null)).ToList(), [new SweepWindow("w1", 128, 7.8125, 7.8125, 0.839, 1.839)]).Windows.Count;
+        Expect(PresentMon.Align(steady, [new SweepWindow("w1", 384, 7.8125, 7.8125, 7.8125, 0, 12, 15)]).Windows.Count == 0, "one window at a steady frame rate fits many clock offsets, so it gives no figures");
+        int Fits(int frames) => PresentMon.Align(Enumerable.Range(0, frames).Select(i => (2 + i / 128.0, 7.8125, (double?)null)).ToList(), [new SweepWindow("w1", 128, 7.8125, 7.8125, 7.8125, 0, 0.839, 1.839)]).Windows.Count;
         Expect(Fits(192) == 1 && Fits(194) == 0, "offsets that fit equally well 0.50 s apart still give figures, and 0.51 s apart none");
         IEnumerable<(double, double, double?)> Block(double start, int count) => Enumerable.Range(0, count).Select(i => (start + 0.001 + i * 0.0099, 9.9, (double?)null));
         var outside = Block(2, 99).Concat(Block(4, 99)).Concat(Block(7, 100)).Concat(Block(9, 98)).ToList();
-        var fit = PresentMon.Align(outside, [new SweepWindow("w1", 100, 9.9, 9.9, 2, 3), new SweepWindow("w2", 99, 9.9, 9.9, 4, 5)]).Windows;
+        var fit = PresentMon.Align(outside, [new SweepWindow("w1", 100, 9.9, 9.9, 9.9, 0, 2, 3), new SweepWindow("w2", 99, 9.9, 9.9, 9.9, 0, 4, 5)]).Windows;
         Expect(fit.Select(w => w.Frames).SequenceEqual([99, 99]), "an offset 5 s away that ties the best fit but misses one window's count by over 1% does not compete with it");
         Expect(PresentMon.Read(Fixture(Path.Combine("sweep", "presentmon-empty.csv"))).Count == 0, "an empty capture gives no frames");
         Expect(run.PresentMonFailure is null, $"a capture that lines up is no failure, got {run.PresentMonFailure}");
@@ -269,7 +269,7 @@ internal static class SweepTests
         ExpectText(Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), Fixture(Path.Combine("sweep", "presentmon-elsewhen.csv"))).PresentMonFailure!,
             "its frame counts gave no single offset onto the perf windows (closest count RMS 1268.1)");
         var short98 = Enumerable.Range(0, 98).Select(i => (2.2 + i * 0.005, 5.0, (double?)null)).ToList();
-        var rms = PresentMon.Align(short98, [new SweepWindow("w1", 100, 5, 5, 0, 1)]).CountRms;
+        var rms = PresentMon.Align(short98, [new SweepWindow("w1", 100, 5, 5, 5, 0, 0, 1)]).CountRms;
         Expect(rms == 2, $"a capture 2 frames short of its one window keeps the closest count mismatch, 2, got {rms}");
         Expect(PresentMon.Read(Fixture(Path.Combine("sweep", "presentmon-no-frametime.csv"))).Count == 0, "a capture missing a column it needs gives no frames");
         string unknown = Fixture(Path.Combine("sweep", "presentmon-unknown.csv"));
