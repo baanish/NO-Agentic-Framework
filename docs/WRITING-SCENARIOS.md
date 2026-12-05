@@ -31,6 +31,7 @@ Sampling stays on wall time. Gap checks divide each sim-time segment by its trac
 - `"speed": 2` at the top of a scenario sets its own speed, and the command line beats it. Lint refuses it beside your own `time` steps, which the runner never overrides, and in a group, which refuses `time`.
 - A scenario with `fly mode=ai`, an `ai` command, a held or reaction-window `act` (`fire`, `flares`, `chaff`, `jammer`, `hold`) or `peers` defaults to 1x, because an AI gun pass failed at 4x: the command and sample timing run on wall time, so a reaction window shrinks fourfold in sim time. Set `"speed": 4` once you have checked it holds.
 - Steps run on wall time, so each step after a `wait` lands about four times further along in sim time at 4x (about 0.4 s a step against 0.1 s). A `check` or `record` of a value that is still changing a few steps after its `wait` (a speed just after liftoff) reads it later and further off: read it in the `wait`'s own condition, or set `"speed": 1`.
+- Outside a `freeze`, a `wait`'s `timeout` counts sim seconds at every speed, unlike the scenario's own `"timeout"`, which counts wall seconds. A wait that may last until mission time 600 needs a `timeout` above 600, though at 4x it ends in about 150 wall seconds.
 
 ## Let the game's AI do the work
 
@@ -291,6 +292,8 @@ A mod whose work grows with the number of units, such as a recorder, a map or a 
 
 A sweep runs one scenario once per mod, with baselines between the mod runs, and ranks the mods by the frames a second each one costs (`docs/REFERENCE.md`, "Mod cost sweep"). Its scenario needs labelled `perf` windows, and the war template has three of 20 s each in a fight big enough that a per-unit cost shows. Give each mod its dependencies in `deps`, so a mod that needs Blueprinter is charged only for itself. A mod that adds an aircraft costs most while the player flies it, so list it twice: loaded, and flown with `aircraft`. A single war run's noise band is several FPS, so a cost of a frame or two needs `repeats` above 1. Leave the PC alone while a sweep runs: a key press or a focus change inside a perf window keeps that run out of the report.
 
+A queue of perf runs across builds of one mod is a sweep too. Give each build folder its own `mods` entry, and the sweep runs them one game at a time with a baseline after every `baseline_every` runs, 3 by default. Set it to 1 for a baseline between every two builds. Sweep builds of a mod the install enables in the default `clean` tier, since `mirror` refuses them. `batch` refuses `perf` and `slices` steps, since its games run side by side.
+
 ## Read a number from a log line
 
 `log_value` reads the first capture group of the latest log line matching its regex as a number and compares it like a field: `{ "check": { "log_value": { "match": "^MyMod rebuilt (\\d+) markers$", "source": "My Mod", "since": "start", "between": [1, 32] } } }`. Without `source` it reads any mod's lines but the framework's own. `source` (here and on `log` checks and steps) is a plugin's name as its `BepInPlugin` attribute spells it, or `Unity Log`; one that names no loaded plugin and no source the game had logged from by the ready gate ends the run INCONCLUSIVE `setup:` listing the known sources, since a check on it could never see a line and `not` over it would always pass. A line whose group isn't a number, or no line at all, reads as unreadable, so `not` over it stays false. As a `record`, leave the comparator out and give the mark it counts from.
@@ -387,6 +390,8 @@ Every menu action but `open` needs an `open` before it since the last `close` or
 ## Frame a screenshot with the camera
 
 A screenshot shows what the game's camera shows, the cockpit view unless a `camera` step moves it. The game's "<name> joined the game" notice shows the player's Steam name for about the first 30 s of a run, so take the first screenshot at least 40 s after the mission is ready, and look over any image for the name before it leaves the PC. A `video` records no screen-space UI, so it never carries the notice.
+
+A list of shots is a scenario. Put each `camera` pose, `config` change, `act` input and `screenshot` in its steps and `run` it, with a `visible` check per shot or `"measure": true` with a record, since `run` refuses a scenario with nothing that decides a verdict. A `launch` without `--stage` ignores the steps: use it with `call` to find one pose, then copy that pose into a step.
 
 For a shot of a model, orbit the unit. Pick `distance_m` by how much of the frame the unit fills and how much haze lies between, not by clearance alone: at 10 km, 120 to 200 m left an aircraft too small in one run. The camera sits `distance_m` from it, `hdg_deg` clockwise from its nose and `pitch_deg` above it, and looks at it with the horizon level, so `hdg_deg` 180 shows it from behind and 330 from ahead and to its left. Give the game's own smoothing 3 s before the shot, and the camera back to the cockpit after it:
 
