@@ -77,7 +77,7 @@ Install into the real game folder only for a release install. A `launch --input`
   - a cloned HUD arrow and label held in known states by its `Hide` and `Label` settings, each state change logged;
   - a held-input reader that logs how it reads the Throttle action, as held (`HeldReader` `Held`, known good) or as taps (`Taps`, known bad);
   - a busy wait of `BusyMs` milliseconds every frame, each change logged with its size;
-  - with its `Button` setting, a Unity UI Button at the screen's centre that logs each click, for `act click`;
+  - with its `Button` setting, a Unity UI Button at the screen's centre that logs each click, for `act click`, and with `Twin` too, a second Button of the same name beside it that logs its clicks apart, for a `<Parent>/<name>` UI name;
   - an `AgenticState()` returning the reader's hold time (`held_s`) and the arrow's state line (`state`);
   - in a group, a host that sends each new `Net.Send` text to every client as the mod's own Mirage message, which a client with the mod logs.
 - `examples/fixture/` runs UI readback, the named checks, runtime config, screenshots, `act hold`, frame-time slices, mod state and a scenario-local check against it. Change those when the readback, the checks, the input path or the sampler change.

@@ -282,5 +282,5 @@ internal sealed class UiReadback
             canvas, culled, alpha, x, y, width, height, Rules.ScreenDeg(up.x, up.y));
     }
 
-    static string PathOf(Transform t) => t.parent == null ? t.name : PathOf(t.parent) + "/" + t.name;
+    internal static string PathOf(Transform t) => t.parent == null ? t.name : PathOf(t.parent) + "/" + t.name;
 }

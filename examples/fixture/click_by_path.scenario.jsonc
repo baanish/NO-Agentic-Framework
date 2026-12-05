@@ -1,0 +1,27 @@
+// act click by a path suffix: the fixture mod's Button and Twin settings put two Unity UI Buttons named AgenticFixtureButton
+// side by side, each on a canvas of its own, so the name alone can't say which one a click means. Parent/Name picks one:
+// click=AgenticFixtureTwinCanvas/AgenticFixtureButton clicks only the twin, and the other canvas's suffix only the button
+// at the centre. Clean tier: the framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/click_by_path.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "config": { "com.baanish.nuclearoption.agenticfixture": { "Fixture": { "Button": true, "Twin": true } } },
+  "timeout": 60,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "mark": { "label": "twin" } },
+    { "act": { "click": "AgenticFixtureTwinCanvas/AgenticFixtureButton" } },
+    { "check": { "log": "^Fixture twin button clicked$", "source": "NO Agentic Fixture", "since": "twin" }, "within": 2,
+      "label": "the twin's path clicks the twin" },
+    { "check": { "not": { "log": "^Fixture button clicked$", "source": "NO Agentic Fixture", "since": "twin" } },
+      "label": "and not the button at the centre" },
+    { "mark": { "label": "centre" } },
+    { "act": { "click": "AgenticFixtureButtonCanvas/AgenticFixtureButton" } },
+    { "check": { "log": "^Fixture button clicked$", "source": "NO Agentic Fixture", "since": "centre" }, "within": 2,
+      "label": "the centre button's path clicks the centre button" },
+    { "check": { "not": { "log": "^Fixture twin button clicked$", "source": "NO Agentic Fixture", "since": "centre" } },
+      "label": "and not the twin" },
+  ],
+}

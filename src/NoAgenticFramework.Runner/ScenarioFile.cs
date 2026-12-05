@@ -670,7 +670,7 @@ public static class ScenarioFile
 
         Line($"  {CommandNames.Time} {CommandArgs.Scale}", new[] { CommandArgs.TimeScaleRange });
         Line($"  {CommandNames.Hangar} actions, exactly one a step ({CommandArgs.Weapon} with {CommandArgs.Station}), for a player with no aircraft", HangarRules.Actions);
-        Line($"  {CommandNames.Input} actions, exactly one a step (a place is <x>,<y> in screen pixels, unit:<UniqueName>|unit:own for that unit's icon on the open full map, or a UI graphic's name)", new[] {
+        Line($"  {CommandNames.Input} actions, exactly one a step (a place is <x>,<y> in screen pixels, unit:<UniqueName>|unit:own for that unit's icon on the open full map, or a UI graphic's name or <Parent>/<name>)", new[] {
             $"{CommandArgs.Key}=<KeyCode[+KeyCode]> or {CommandArgs.Button}={string.Join("|", InputRules.Buttons)}, with {CommandArgs.Press}={string.Join("|", InputRules.Presses)}",
             $"{CommandArgs.Pointer}=<place>|{CommandArgs.ModeOff}", $"{CommandArgs.Drag}=<place> with {CommandArgs.From}=<place> and an optional {CommandArgs.Button}",
             $"{CommandArgs.Scroll}=<notches>", $"{CommandArgs.Text}=<characters>", $"a tap and a drag take {CommandArgs.Frames}=<count> or {CommandArgs.Seconds}=<sim seconds>" });
