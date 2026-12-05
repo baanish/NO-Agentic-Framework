@@ -92,8 +92,9 @@ internal static class Act
             return "the game has no EventSystem yet: wait for ready";
         }
 
-        var graphics = UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.Graphic>()
-            .Where(g => InputRules.NamesGraphic(name, g.name, () => UiReadback.PathOf(g.transform)) && g.enabled && g.gameObject.activeInHierarchy && g.canvas != null).ToList();
+        var graphics = InputRules.WholePathFirst(name, UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.Graphic>()
+            .Where(g => InputRules.NamesGraphic(name, g.name, () => UiReadback.PathOf(g.transform)) && g.enabled && g.gameObject.activeInHierarchy && g.canvas != null).ToList(),
+            g => UiReadback.PathOf(g.transform));
         if (graphics.Count == 0)
         {
             return $"{arg}={name}: no active UI graphic has that name (call ui lists them)";
