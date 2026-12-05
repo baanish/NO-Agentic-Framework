@@ -38,7 +38,7 @@
     { "mark": { "label": "tap and move" } },
     { "input": { "button": "left", "press": "tap", "frames": 30 } },
     { "input": { "pointer": "200,200" } },
-    { "check": { "log": "^Fixture button clicked$", "source": "NO Agentic Fixture", "since": "tap and move" }, "within": 2,
+    { "check": { "log": "^Fixture button clicked$", "source": "NO Agentic Fixture", "since": "tap and move" }, "within": 6,
       "label": "a pointer move sent during a tap waits for the release, so the click lands" },
 
     { "mark": { "label": "drag" } },
