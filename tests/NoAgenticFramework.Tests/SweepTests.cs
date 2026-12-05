@@ -17,6 +17,7 @@ internal static class SweepTests
         ("a sweep mod loads its dependencies' plugins with its own and is costed over the mod loading exactly them, or over a condition added for the set", Dependencies),
         ("a sweep file refuses an unknown or circular dependency, a repeated or reserved name, an empty plugins list and the live tier", Refusals),
         ("a sweep runs a baseline first, after every baseline_every condition runs and last", Order),
+        ("a sweep stops before its next run once its folder holds a stop file, and goes on without one", Stop),
         ("a flown entry's aircraft replaces the header aircraft in each own.type require that named it, except between a hangar step that presses Fly and a restart", FlownRequire),
         ("a sweep refuses a scenario with no labelled perf after another perf, and no slices step, before launching, and names a scenario file of any name without its extension", NoMeasurement),
         ("a run's baseline is interpolated between the baselines around it, and is the nearest one outside them", Interpolation),
@@ -128,6 +129,12 @@ internal static class SweepTests
         ExpectText(string.Join(" ", Sweep.Order(plan)), "baseline a b a b baseline a b baseline");
         ExpectText(string.Join(" ", Sweep.Order(War)).Split(' ').Take(9).Aggregate((a, b) => a + " " + b),
             "baseline BepInEx.ConfigurationManager ClientSideRenamer InputFramework baseline NOBlackBox NOSMR NVGConfig baseline");
+    }
+
+    static void Stop()
+    {
+        ExpectText(Sweep.Stopped(Fixture(Path.Combine("sweep", "stopped")), 2, 5) ?? "null", "Stopped before run 2 of 5: the sweep folder holds a stop file.");
+        Expect(Sweep.Stopped(Fixture("sweep"), 2, 5) is null, "a sweep folder with no stop file goes on");
     }
 
     static List<(double T, double Value)> Baselines(Func<SweepRun, double?> of) => WarRuns.Where(r => r.Measured && r.Condition == Sweep.Baseline)
