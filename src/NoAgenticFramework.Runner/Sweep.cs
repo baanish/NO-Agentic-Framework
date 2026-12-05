@@ -50,6 +50,12 @@ public static class Sweep
     public const string DefaultScenario = "war";
     public const int DefaultBaselineEvery = 3;
 
+    /// <summary>
+    /// A file of this name in the sweep's folder ends the sweep before its next run: a runner with no console can't send Ctrl+C,
+    /// and Ctrl+C also ends the run in progress as INCONCLUSIVE.
+    /// </summary>
+    public const string StopFile = "stop";
+
     static readonly string[] Fields = { "scenario", "tier", "repeats", "baseline_every", "mods" };
     static readonly string[] ModFields = { "name", "plugins", "deps", "aircraft" };
     static readonly string[] Tiers = { Profile.Clean, Profile.Mirror };
@@ -200,6 +206,10 @@ public static class Sweep
 
         return order;
     }
+
+    /// <summary>Why the sweep in <paramref name="folder"/> ends before its run <paramref name="next"/> of <paramref name="count"/>, or null while it goes on.</summary>
+    public static string? Stopped(string folder, int next, int count) =>
+        File.Exists(Path.Combine(folder, StopFile)) ? $"Stopped before run {next} of {count}: the sweep folder holds a {StopFile} file." : null;
 
     /// <summary>
     /// The plan's scenario for one condition: the sweep's tier and the condition's plugins and aircraft set in the scenario's

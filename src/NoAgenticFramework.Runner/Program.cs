@@ -474,7 +474,7 @@ internal static class Program
     /// <c>no-agentic sweep</c>: lints every condition's scenario first, then runs the plan's order one game at a time, each
     /// condition's profile built in the run's own folder (<see cref="Profile.Build"/>), PresentMon recording the game beside it
     /// when given, and writes <c>sweep.json</c> after every run, so a sweep cut short keeps what it measured, and
-    /// <c>report.md</c> at the end (<see cref="ModCost.Report"/>).
+    /// <c>report.md</c> at the end (<see cref="ModCost.Report"/>), or before the next run when <see cref="Sweep.StopFile"/> appears.
     /// </summary>
     static int RunSweep(string path, RunOptions options, string? install, string? presentMon)
     {
@@ -519,10 +519,19 @@ internal static class Program
         string folder = Path.Combine(cwd, ".agentic", "sweeps", $"{DateTime.Now:yyyyMMdd-HHmmss}-{plan.Name}");
         string runsDir = Path.Combine(cwd, ".agentic", "runs");
         Directory.CreateDirectory(folder);
+        Console.WriteLine($"sweep folder {folder}: a {Sweep.StopFile} file there ends the sweep before its next run");
         var order = Sweep.Order(plan);
         var runs = new List<SweepRun>();
+        string? stopReason = null;
         for (int i = 0; i < order.Count && !cancelled; i++)
         {
+            if (Sweep.Stopped(folder, i + 1, order.Count) is { } why)
+            {
+                stopReason = why;
+                File.WriteAllText(Path.Combine(folder, "sweep.json"), JsonSerializer.Serialize(runs, Runs.Json));
+                break;
+            }
+
             string condition = order[i];
             Console.WriteLine($"[{i + 1}/{order.Count}] {condition}");
             var before = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).ToHashSet() : [];
@@ -603,11 +612,12 @@ internal static class Program
             File.WriteAllText(Path.Combine(folder, "sweep.json"), JsonSerializer.Serialize(runs, Runs.Json));
         }
 
-        string report = (options.Potato ? Story.PotatoNote + Environment.NewLine + Environment.NewLine : "") + ModCost.Report(plan, runs);
+        string report = (stopReason is null ? "" : stopReason + Environment.NewLine + Environment.NewLine)
+            + (options.Potato ? Story.PotatoNote + Environment.NewLine + Environment.NewLine : "") + ModCost.Report(plan, runs);
         File.WriteAllText(Path.Combine(folder, "report.md"), report);
         Console.WriteLine(report);
         Console.WriteLine(Path.Combine(folder, "report.md"));
-        return ModCost.Summarize(plan, runs).Baselines >= 2 ? 0 : 2;
+        return stopReason is null && ModCost.Summarize(plan, runs).Baselines >= 2 ? 0 : 2;
     }
 
     static Verdict Execute(Scenario scenario, RunOptions options)
