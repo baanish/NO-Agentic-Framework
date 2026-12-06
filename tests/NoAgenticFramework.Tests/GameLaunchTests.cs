@@ -12,6 +12,7 @@ internal static class GameLaunchTests
     {
         ("a Steam launch hands steam.exe the game's arguments unchanged after -applaunch and the app id", SteamArguments),
         ("a Steam launch's game is the first NuclearOption process not running before it, or a harness error after the bounded wait", NewGamePid),
+        ("a run's end waits until Steam's RunningAppID stops naming the game, for at most 10 s", SteamCleared),
         ("--game-arg refuses an argument the runner sets, in any case, and quotes one with a space", GameArgRefusals),
         ("--game-arg repeats and may carry a --doorstop- value to its refusal; --steam is run's and launch's", CliFlags),
         ("MCP passes steam and each game_arg item to the CLI", McpFlags),
@@ -49,6 +50,21 @@ internal static class GameLaunchTests
 
         ExpectContains(refused ?? "", "--steam: no new NuclearOption process appeared within 60 s of steam.exe -applaunch 2168680");
         ExpectText(slept.ToString(), "240");
+    }
+
+    static void SteamCleared()
+    {
+        var reads = new Queue<object?>([2168680, 2168680, 0]);
+        int slept = 0;
+        Expect(Game.WaitSteamCleared(() => reads.Dequeue(), _ => slept++), "cleared once Steam names no game");
+        ExpectText(slept.ToString(), "2");
+
+        slept = 0;
+        Expect(Game.WaitSteamCleared(() => null, _ => slept++) && Game.WaitSteamCleared(() => 1001, _ => slept++), "no Steam, or another game, needs no wait");
+        ExpectText(slept.ToString(), "0");
+
+        Expect(!Game.WaitSteamCleared(() => 2168680, _ => slept++), "still named when the wait runs out");
+        ExpectText(slept.ToString(), "40");
     }
 
     static void GameArgRefusals()
