@@ -61,12 +61,14 @@ foreach ($base in [Environment]::GetEnvironmentVariable('ProgramFiles(x86)'),
 # Read only the library path lines we need. This intentionally avoids a full
 # Valve KeyValues parser; an explicit -GameDir remains the reliable override.
 foreach ($steam in $steamRoots) {
+    if (-not (Test-Path -LiteralPath $steam -PathType Container)) { continue }
     Add-Candidate $candidates (Join-Path $steam 'steamapps\common\Nuclear Option')
     $vdf = Join-Path $steam 'steamapps\libraryfolders.vdf'
     if (Test-Path -LiteralPath $vdf -PathType Leaf) {
         foreach ($line in Get-Content -LiteralPath $vdf) {
             if ($line -match '"path"\s+"(?<path>(?:\\.|[^"\\])+)"') {
                 $library = $Matches.path -replace '\\\\', '\'
+                if (-not (Test-Path -LiteralPath $library -PathType Container)) { continue }
                 Add-Candidate $candidates (Join-Path $library 'steamapps\common\Nuclear Option')
             }
         }
