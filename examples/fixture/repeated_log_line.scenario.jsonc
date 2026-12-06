@@ -1,6 +1,6 @@
 // Repeated log lines: the fixture mod's RepeatLine setting logs the same warning every frame. The trace writes the line once
-// and then one record per run of repeats with its count (repeat, and last_t for the last repeat's time), at most a wall second
-// apart, so a live log check still sees a line a mod keeps logging. The story's log summary shows the line once with every
+// and then one record per run of repeats with its count (repeat, and last_t for the last repeat's time), written before the
+// next sample, so a live log check still sees a line a mod keeps logging. The story's log summary shows the line once with every
 // repeat counted, which matches the count of that line in LogOutput.log.
 // Clean tier: the framework and the fixture mod alone.
 // From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/repeated_log_line.scenario.jsonc

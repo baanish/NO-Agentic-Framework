@@ -17,8 +17,8 @@ namespace NoAgenticFramework;
 /// events, a <c>time_scale</c> event whenever Time.timeScale changes, every command with its reply, and log records. Logs
 /// from the mods are kept at every level, the game's own ("Unity Log") from Error up. A log line identical to the one before it
 /// (level, source and text) is counted instead of written: the run of repeats becomes one record with <c>repeat</c>, stamped with
-/// the first repeat's time and carrying the last's as <c>last_t</c>, written at the next different line, when the trace closes,
-/// or once the run is <see cref="RepeatFlushS"/> wall seconds old.
+/// the first repeat's time and carrying the last's as <c>last_t</c>, written before the next record of any kind, when the trace
+/// closes, or once the run is <see cref="RepeatFlushS"/> wall seconds old.
 /// </summary>
 internal sealed class Trace : ILogListener
 {
@@ -30,8 +30,8 @@ internal sealed class Trace : ILogListener
     bool broken;
 
     /// <summary>
-    /// How long a run of repeats waits before it is written anyway, and a new run starts: a mod that logs the same line every
-    /// frame for the whole run would otherwise hide it from a live log check until it stopped, and a crash would lose the count.
+    /// How long a run of repeats waits before it is written anyway, and a new run starts, so a crash loses at most this much of
+    /// the count while no other record is written.
     /// </summary>
     const float RepeatFlushS = 1f;
 
@@ -225,6 +225,13 @@ internal sealed class Trace : ILogListener
         if (broken)
         {
             return null;
+        }
+
+        // A check is decided on the records before a sample, and a mark bounds a window by file position, so every repeat
+        // reaches the trace before the next record of another kind.
+        if (kind != RecordKinds.Log)
+        {
+            WriteRepeats();
         }
 
         try
