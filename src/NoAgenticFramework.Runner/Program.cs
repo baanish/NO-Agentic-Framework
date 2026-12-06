@@ -445,7 +445,7 @@ internal static class Program
 
         try
         {
-            var carried = SavedMission.WithSpawns(SavedMission.WithAircraft(File.ReadAllText(scenario.MissionFile), scenario.Aircraft, scenario.Livery), scenario.Steps);
+            var carried = SavedMission.WithSpawns(SavedMission.WithWind(SavedMission.WithAircraft(File.ReadAllText(scenario.MissionFile), scenario.Aircraft, scenario.Livery), scenario.Wind), scenario.Steps);
             string folder = Game.SaveMission(carried.Json, title);
             Console.WriteLine($"saved mission {scenario.MissionName} as {folder}; the framework never removes it. It holds "
                 + (carried.Units.Count > 0
@@ -1085,7 +1085,7 @@ internal static class Program
             Game.ExportPrefs(Path.Combine(runDir, Runs.PrefsReg));
             prefsSaved = true;
             missionOwned = missionFolder.Length > 0 && !Directory.Exists(missionFolder);
-            string? installedMission = missionFolder.Length > 0 ? Game.InstallMission(scenario.MissionFile, scenario.MissionName, scenario.Aircraft, scenario.Livery) : null;
+            string? installedMission = missionFolder.Length > 0 ? Game.InstallMission(scenario.MissionFile, scenario.MissionName, scenario.Aircraft, scenario.Livery, scenario.Wind) : null;
 
             Game.ClearJoinFiles(options.Join, target: true);
 

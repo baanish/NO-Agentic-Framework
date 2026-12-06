@@ -10,6 +10,9 @@ public sealed record Scenario
 {
     public string? Aircraft { get; init; }
     public int? Livery { get; init; }
+
+    /// <summary><c>"wind"</c>: the steady wind the staged mission sets (<see cref="SavedMission.WithWind"/>); null keeps the mission's own.</summary>
+    public MissionWind? Wind { get; init; }
     public string Name { get; init; } = "";
     public string MissionName { get; init; } = "";
 
@@ -133,11 +136,12 @@ public static class ScenarioFile
     const string Installed = "installed:", Content = "content:";
     const double DefaultTimeoutS = 150;
 
-    static readonly string[] TopFields = { "aircraft", "livery", "mission", "observe", "mods", "plugins", "config", "ui", "timeout", "measure", "sample_hz", "speed", "steps", "peers", "lag", "checks" };
+    static readonly string[] TopFields = { "aircraft", "livery", "mission", "observe", "mods", "plugins", "config", "ui", "timeout", "measure", "sample_hz", "speed", "steps", "peers", "lag", "checks", "wind" };
     static readonly string[] Tiers = { Profile.Clean, DefaultTier, Profile.Live };
     static readonly string[] PeerFields = { "role", "mods", "plugins", "config", "headless", "spawn_at", "sortie" };
     static readonly string[] PeerTiers = { Profile.Clean, DefaultTier, GroupRules.Bare };
     static readonly string[] LagFields = { GroupRules.LatencyMs, GroupRules.Drop };
+    static readonly string[] WindFields = { "speed_mps", "from_deg" };
     static readonly string[] Comparators = Enum.GetNames<Comparator>().Select(n => n.ToLowerInvariant()).ToArray();
     static readonly string[] FieldKeys = Comparators.Prepend("path").Append("tol").ToArray();
 
@@ -329,7 +333,21 @@ public static class ScenarioFile
                 units = MissionLint.ContactNames(missionJson, group: peers.Count > 0);
                 aircraft = MissionLint.AircraftNames(missionJson);
                 landings = MissionLint.LandingNames(missionJson);
+                if (root.TryGetProperty("wind", out _) && !MissionLint.HasEnvironment(missionJson))
+                    errors.Add($"wind: mission {mission} has no \"environment\" object to set it in");
             }
+        }
+
+        MissionWind? wind = null;
+        if (root.TryGetProperty("wind", out var windJson))
+        {
+            double? Number(string field) => windJson.TryGetProperty(field, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
+            if (windJson.ValueKind == JsonValueKind.Object) Unknown(windJson, WindFields, "wind", errors);
+            if (windJson.ValueKind != JsonValueKind.Object || Number("speed_mps") is not (>= 0 and < double.PositiveInfinity and var speedMps) || Number("from_deg") is not (>= 0 and < 360 and var fromDeg))
+                errors.Add("wind: { \"speed_mps\": metres per second, 0 or more, \"from_deg\": the compass bearing the wind blows from, 0 to under 360 }");
+            else wind = new MissionWind(speedMps, fromDeg);
+            if (builtIn || joined)
+                errors.Add("wind: sets the wind in the mission file the run stages, so it needs a mission file, not builtin: or --join");
         }
 
         string tier = Str(root, "mods", "mods", errors) ?? DefaultTier;
@@ -502,7 +520,7 @@ public static class ScenarioFile
 
         return new Scenario
         {
-            Aircraft = playerAircraft, Livery = livery, Name = name, MissionName = missionName, MissionFile = missionFile, BuiltIn = builtIn, Observe = observe, Tier =peers.Count > 0 ? string.Join("+", peers.Select(p => p.Tier)) : tier,
+            Aircraft = playerAircraft, Livery = livery, Wind = wind, Name = name, MissionName = missionName, MissionFile = missionFile, BuiltIn = builtIn, Observe = observe, Tier =peers.Count > 0 ? string.Join("+", peers.Select(p => p.Tier)) : tier,
             Plugins = plugins, TimeoutS = timeout, Steps = steps, RepoDir = baseDir, Ui = ui, Config = config, Measure = measure, Peers = peers, Lag = lag,
             SampleHz = sampleHz, Speed = speed,
         };
