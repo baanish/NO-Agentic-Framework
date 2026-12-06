@@ -99,7 +99,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 
 ## MCP
 
-- `no-agentic mcp` serves these commands as MCP tools over stdio: `lint`, `run`, `smoke`, `selftest`, `sweep`, `digest`, `launch`, `call`, `stop`, `doctor`, `status`, and `result`, which returns a run's digest once it ends, since a run outlasts a client's tool timeout. Every CLI flag of `run`, `launch`, `smoke` and `selftest` has an MCP parameter.
+- `no-agentic mcp` serves these commands as MCP tools over stdio: `lint`, `run`, `smoke`, `selftest`, `sweep`, `digest`, `trace`, `launch`, `call`, `stop`, `doctor`, `status`, and `result`, which returns a run's digest once it ends, since a run outlasts a client's tool timeout. Every CLI flag of `run`, `launch`, `smoke` and `selftest` has an MCP parameter.
 - The server reports its runner version and SHA-256, and says when the installed `.cache/tools` copy is newer than the one it runs: reconnect the server to use the new build.
 - The repo's `.mcp.json` registers the `.cache/tools` copy for Claude Code, so a connected server never holds the build output `Build.ps1` writes. A running server holds that copy instead; the install moves it aside rather than overwrites it, so the server needs no stopping.
 - The repo's `.codex/config.toml` registers the same copy for Codex in this repo only, loaded once the project is trusted. Elsewhere, with the tool installed globally, Codex takes `codex mcp add no-agentic -- no-agentic mcp`.
@@ -472,7 +472,9 @@ The sample's `hangar` group is written while the player has no aircraft or the m
   - `harness:` means the framework, the PC or a game update.
   - `owner:` means the owner took the run over (the takeover key, or a button on the panel). That taints the run whatever else passed or failed, so run it again for a verdict.
 - Other mods' errors are listed as noise under the story's header and never judged.
-- Never load `trace.jsonl` whole: search it for the lines one specific question needs, or hand it to a subagent with that question if your harness has one.
+- Never load the trace whole: search it for the lines one specific question needs, or hand it to a subagent with that question if your harness has one.
+- `no-agentic trace <run folder> [--grep <text>] [--kind h|s|e|c|l|truth] [--peer <name>] [--limit <n>]` prints the trace lines that contain `--grep` as written (case-sensitive, no patterns) and are records of `--kind` (header, sample, event, command, log line, truth), one JSON object per line, for a live session or a finished run. `--peer` reads that peer's trace in a group's run folder. `--limit` stops after that many lines and says on stderr when more matched. MCP `trace` takes the same arguments, with `limit` 1000 when the call gives none.
+- The game writes `trace.jsonl`. Once the verdict is decided and the restore has finished, the runner replaces it with `trace.jsonl.gz`, about a tenth of its size; a group compresses each peer's, and a batch member its own as it ends, before the batch's single PlayerPrefs restore. A run that ends INCONCLUSIVE `harness:`, a failed restore included, keeps its plain `trace.jsonl` for whoever looks into it. `no-agentic trace` reads either; `zgrep` also reads the `.gz` where it is installed.
 
 ## The owner's takeover key and panel
 

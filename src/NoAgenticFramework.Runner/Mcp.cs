@@ -28,6 +28,9 @@ internal static class Mcp
     /// </summary>
     internal const string ChildEnv = "NO_AGENTIC_MCP";
 
+    /// <summary>The trace tool's line limit when the call gives none, since its whole answer is held in memory and handed to the agent.</summary>
+    internal const int TraceLimit = 1000;
+
     /// <summary>The verbs that may outlast a tool call, and so answer through <c>result</c>.</summary>
     static readonly string[] Outlasting = { "run", "smoke", "selftest", "sweep", "launch", "stop" };
 
@@ -42,6 +45,10 @@ internal static class Mcp
         ["entry"] = ("string", $"A mod's build folder (absolute or relative to {Cwd}), or installed:<id> for a plugin already in the game's BepInEx/plugins."),
         ["live"] = ("boolean", "Smoke installed:<id> in the live tier: the player's real install with the framework added for the run and restored after. Without it, a copy of the install."),
         ["folder"] = ("string", $"A run folder, such as {Path.Combine(RunsDir, "<stamp>-<scenario>")}."),
+        ["grep"] = ("string", "Only the trace lines that contain this text, matched as written (case-sensitive, no patterns)."),
+        ["kind"] = ("string", $"Only the trace records of this kind: {RecordKinds.Header} header, {RecordKinds.Sample} sample, {RecordKinds.Event} event, {RecordKinds.Command} command, {RecordKinds.Log} log line, {RecordKinds.Truth} truth."),
+        ["peer"] = ("string", "In a group's run folder, the peer whose trace to read, as the scenario names it."),
+        ["limit"] = ("integer", $"The most trace lines to return, {TraceLimit} when not given; the answer says so when more matched."),
         ["command"] = ("string", $"The command: {string.Join(", ", Session.CallCommands)}."),
         ["args"] = ("object", "The command's arguments as key: value pairs (strings, numbers or true/false): the keys of the scenario step of that name, "
             + "where there is one; config reads a setting without value and checks one with dry_run=true."),
@@ -109,6 +116,8 @@ internal static class Mcp
             + "launches). Prints {\"pid\", \"port\", \"run\"} once the mission is ready, usually within 30 s; when it takes longer, result returns that line. "
             + "While the session is live, run, smoke and launch refuse. End it with stop; a session with no call for 600 s quits by itself, computer_use=true included, and the next "
             + "run, smoke, selftest, launch, call or stop restores the PC. input=true or stage=true never idle-quits. stage=true runs the steps first and hands over only if every step passes.", ["path", "game_dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer_use", "allow_apps", "save_mission", "steam_mp", "uncapped", "steam", "game_arg", "activate", "potato", "headless"], ["path"]),
+        new("trace", "Prints the lines of a run's trace (trace.jsonl, or the trace.jsonl.gz a finished run leaves) that contain grep and are records of "
+            + "kind, one JSON object per line; give at least one, since a whole trace runs to hundreds of megabytes. A group's run takes peer.", ["folder", "grep", "kind", "peer", "limit"], ["folder"]),
         new("doctor", "Tests the session lock, PlayerPrefs export, game and BepInEx files, Missions write access, Steam and game build id without launching. Each probe reports ok or blocked with its path and error; exit 0 all ok, 2 otherwise.", ["game_dir"], []),
         new("status", "Reads session state without recovery: live, PID, run folder, tier, launch kind, input, launch arguments, how the game was started (direct or steam) with any extra game arguments, and restore completion. Includes the MCP server's runner version, SHA-256 and newer-installed-copy notice. Optional folder selects a finished run.", ["folder"], []),
         new("call", "Sends one command to the live launch session and returns the game's JSON reply: exit 0 ok, 1 refused by the game (refused says "
@@ -125,7 +134,7 @@ internal static class Mcp
     static readonly string Instructions = "no-agentic playtests Nuclear Option mods: it launches the game into a mission, runs a <check>.scenario.jsonc "
         + "against it on sim time and returns PASS, FAIL or INCONCLUSIVE with the evidence. Write a scenario with lint list=true at hand and lint it; "
         + "launch it and poke the live game with call (state, spawn, fly, act) to learn names and geometry, then stop; run it for the verdict. "
-        + $"Every run and session writes a folder under {RunsDir}: read its story.md first, and never read trace.jsonl whole. One game at a time. "
+        + $"Every run and session writes a folder under {RunsDir}: read its story.md first, and never read its trace whole: search it with the trace tool (grep, kind). One game at a time. "
         + "AGENTS.md and docs/WRITING-SCENARIOS.md in the NO-Agentic-Framework repo are the full guide.";
 
     public static int Serve()
@@ -309,6 +318,7 @@ internal static class Mcp
                 else { cli.Add("--" + flag); cli.Add(value); }
             }
         }
+        if (name == "trace" && Text("limit") is null) cli.AddRange(["--limit", TraceLimit.ToString()]);
         if (tool.Verdict && name != "digest") cli.Add("--digest");
         return cli;
     }

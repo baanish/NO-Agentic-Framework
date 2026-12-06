@@ -39,6 +39,7 @@ internal static class Program
         tests.AddRange(ScenarioChecksTests.All);
         tests.AddRange(WindowLayoutTests.All);
         tests.AddRange(SavedMissionTests.All);
+        tests.AddRange(TraceFileTests.All);
         tests.AddRange(StagedStateTests.All);
         tests.AddRange(HangarTests.All);
         tests.AddRange(AgentNoticeTests.All);
