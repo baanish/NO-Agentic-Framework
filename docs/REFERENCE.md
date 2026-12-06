@@ -203,6 +203,7 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 
 ## Flight
 
+- The header's `"wind": { "speed_mps": 20, "from_deg": 270 }` sets the mission's steady wind for the run: `speed_mps` in metres per second, `from_deg` the compass bearing the wind blows from (270 is a westerly, blowing east), as a weather report gives it. The runner writes them into the staged copy's `environment` as `windSpeed` and `windHeading`, which the game reads as the bearing the wind blows toward, so a scenario never copies a template to set them. The mission's turbulence and random heading stay as it has them (0 in every template). Lint refuses a speed below 0, a bearing outside 0 to under 360, and a `builtin:` mission or `--join` run, which stage no mission file. `own.tas_mps`, `aoa_deg` and `sideslip_deg` are measured against the air, `own.gs_mps`, `own.track_deg` and `own.vel_mps` against the ground.
 - `fly mode=hold` flies a fixed-wing exactly (altitude, heading, throttle). On a helicopter or tiltwing every `fly` mode but `off` is refused, naming what the aircraft flies with.
 - `fly mode=ai [target=<UniqueName>]`, `fly mode=takeoff alt_msl_m= hdg_deg= throttle=`, `fly mode=land [target=<airbase or carrier>]` and `fly mode=taxi` hand the player's pilot to the game's own combat, takeoff, landing and taxi AI.
 - `ai` picks targets, fires and evades on its own, in the air only. Its `target` is held as `ai pin` holds one, refused until `contacts.<name>.live`.

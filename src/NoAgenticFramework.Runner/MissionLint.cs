@@ -152,6 +152,19 @@ public static class MissionLint
         }
     }
 
+    /// <summary>Whether the mission has the "environment" object a scenario's wind is written into. A mission that is not JSON counts as having one, since <see cref="Errors"/> already refuses it.</summary>
+    public static bool HasEnvironment(string json)
+    {
+        try
+        {
+            return JsonDocument.Parse(json).RootElement is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("environment", out var env) && env.ValueKind == JsonValueKind.Object;
+        }
+        catch (JsonException)
+        {
+            return true;
+        }
+    }
+
     /// <summary>The types of the aircraft, vehicles and ships the mission places, which the game looks up in its Encyclopedia as it spawns them.</summary>
     public static List<string> UnitTypes(string json)
     {
