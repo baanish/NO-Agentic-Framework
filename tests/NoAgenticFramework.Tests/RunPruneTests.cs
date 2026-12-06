@@ -16,7 +16,7 @@ internal static class RunPruneTests
         ("prune takes a run folder as its root, lists an empty target and skips one already gone", Edges),
     };
 
-    static string Root => Fixture("prune");
+    static string Root => RunPrune.RealPath(Fixture("prune"));
     static readonly DateTime Later = DateTime.UtcNow.AddDays(1000);
 
     static string Rel(string path) => Path.GetRelativePath(Root, path).Replace('\\', '/');
@@ -82,7 +82,7 @@ internal static class RunPruneTests
             File.SetLastWriteTimeUtc(to, DateTime.UtcNow);
         }
 
-        return dir;
+        return RunPrune.RealPath(dir);
     }
 
     static void ApplyByAge()
@@ -165,6 +165,7 @@ internal static class RunPruneTests
             {
                 var viaAlias = RunPrune.Plan(alias, 0, PruneScope.All, DateTime.UtcNow, Path.Combine(dir, "20261104-080000-clean"));
                 Expect(viaAlias.Single(r => r.Folder.EndsWith("20261104-080000-clean")).Kept == RunPrune.SessionKept, "the session's run is kept through a linked root");
+                ExpectContains(string.Join("\n", RunPrune.Lines(alias, 4, 0, PruneScope.All, viaAlias)), "kept: the session's run  20261104-080000-clean");
                 Directory.Delete(alias);
                 Directory.CreateSymbolicLink(alias, Path.Combine(dir, "20261104-080000-clean"));
                 ExpectText(string.Join(",", RunPrune.RunFolders(alias)), Path.Combine(dir, "20261104-080000-clean"));
