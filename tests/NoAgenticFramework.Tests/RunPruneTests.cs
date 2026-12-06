@@ -48,6 +48,7 @@ internal static class RunPruneTests
         ExpectContains(lines[0], ": 4 run folders, 4 at least 7 days old; removing profile copies and raw .rgb frames");
         Expect(lines.Count == 4 && !lines.Any(l => l.Contains("clean")), "one line per run with something to free: " + string.Join(" | ", lines));
         ExpectText(lines[^1], "2 run folders, 9 KB to free");
+        ExpectText(RunPrune.Bytes(100), "100 B");
 
         var media = RunPrune.Plan(Root, 7, PruneScope.Media, Later, null);
         ExpectText(Targets(Run(media, "20261101-100000-solo")),
@@ -69,6 +70,9 @@ internal static class RunPruneTests
 
         plan = RunPrune.Plan(Root, 7, PruneScope.All, Later, Path.Combine(Root, "20261102-090000-batch"));
         Expect(Run(plan, "20261102-090000-batch/20261102-090001-m1").Kept == RunPrune.SessionKept, "a member of the session's batch is kept");
+
+        plan = RunPrune.Plan(Root, 7, PruneScope.All, Later, Path.Combine(Root, "20261101-100000-SOLO"));
+        Expect(Run(plan, "20261101-100000-solo").Kept == RunPrune.SessionKept, "the session's run spelt in another case is kept");
     }
 
     static string Copy()

@@ -525,7 +525,22 @@ internal static class Program
         }
 
         var scope = CliArguments.Has(args, "all") ? PruneScope.All : CliArguments.Has(args, "media") ? PruneScope.Media : PruneScope.Bulk;
-        int runFolders = RunPrune.RunFolders(root).Count();
+        bool apply = CliArguments.Has(args, "apply");
+        FileStream? held = null;
+        if (apply)
+        {
+            try
+            {
+                held = Session.OpenLock();
+            }
+            catch (IOException e)
+            {
+                Console.Error.WriteLine($"another no-agentic command is starting or changing a session; nothing deleted, try again once it is done: {e.Message}");
+                return 2;
+            }
+        }
+
+        using var _ = held;
         SessionMarker? marker;
         try
         {
@@ -537,9 +552,21 @@ internal static class Program
             return 2;
         }
 
-        var plan = RunPrune.Plan(root, olderThan, scope, DateTime.UtcNow, marker?.Run);
+        int runFolders;
+        List<PruneRun> plan;
+        try
+        {
+            runFolders = RunPrune.RunFolders(root).Count();
+            plan = RunPrune.Plan(root, olderThan, scope, DateTime.UtcNow, marker?.Run);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"cannot read a folder under the root; nothing planned: {e.Message}");
+            return 2;
+        }
+
         RunPrune.Lines(root, runFolders, olderThan, scope, plan).ForEach(Console.WriteLine);
-        if (!CliArguments.Has(args, "apply"))
+        if (!apply)
         {
             Console.WriteLine("Nothing was deleted; add --apply to delete it.");
             return 0;

@@ -146,7 +146,7 @@ public static class RunPrune
     {
         string a = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)) + Path.DirectorySeparatorChar;
         string b = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
-        return a.StartsWith(b, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        return a.StartsWith(b, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>A file's length, or a folder's files' total, never counting through a link.</summary>
@@ -229,5 +229,5 @@ public static class RunPrune
         _ => "profile copies and raw .rgb frames",
     };
 
-    public static string Bytes(long bytes) => bytes >= 1_000_000_000 ? $"{bytes / 1e9:0.0} GB" : bytes >= 1_000_000 ? $"{bytes / 1e6:0.0} MB" : $"{bytes / 1e3:0} KB";
+    public static string Bytes(long bytes) => bytes >= 1_000_000_000 ? $"{bytes / 1e9:0.0} GB" : bytes >= 1_000_000 ? $"{bytes / 1e6:0.0} MB" : bytes >= 1_000 ? $"{bytes / 1e3:0} KB" : $"{bytes} B";
 }
