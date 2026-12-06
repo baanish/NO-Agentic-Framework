@@ -85,7 +85,7 @@ A check on a reaction means something only when the thing it reacts to happened.
 - Read what the requirement names at the moment it names it: the event's own field, the interval between two events, the target the AI chose, the outcome the contract defines.
 - Read from state that survives the event: a sample path, an event field, `AgenticState()`. A mod log line can be skipped by an exception at the moment of death, and a fatal break can suppress the diagnostic lines after it.
 - When the game's AI picks its own target, check the selection rule the mod promises (any target of a kind, the nearest, a valid shot) or measure it. Never hard-code the target the AI happened to pick once.
-- To assert a mod never creates a UI element, watch its name with `"absent_ok": true` and check `not visible` over the window; a plain watch refuses a name no graphic carries, as a typo (`examples/fixture/never_created.scenario.jsonc`).
+- To assert a mod never shows a UI element, watch its name with `"absent_ok": true` and check `not visible` over the window. The check reads samples, so a flash between two can be missed (`docs/REFERENCE.md` lists this and the other limits). A plain watch refuses a name no graphic carries, as a typo (`examples/fixture/never_created.scenario.jsonc`).
 - Fix or delete a known-bad assertion before the next acceptance run.
 
 ## A PASS covers only its checks

@@ -1,4 +1,4 @@
-// An element a mod never creates: the fixture mod makes no AgenticFixtureButton while its Button setting is off, so a plain
+// An element a mod never shows: the fixture mod makes no AgenticFixtureButton while its Button setting is off, so a plain
 // watch of that name is refused as a typo. absent_ok=true watches it anyway, listed with no instances, and the check holds
 // not visible for 10 s. Turning Button on then makes the button, and the same watch reads it visible.
 // Clean tier: the framework and the fixture mod alone.
