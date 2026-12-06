@@ -659,6 +659,13 @@ public static class RecordFields
     public const string Source = "source";
     public const string Text = "text";
 
+    /// <summary>
+    /// On a log record, the run of lines identical to the record before it (level, source and text) that the plugin counted
+    /// instead of writing; the record's t is the first of them and <see cref="LastSimTime"/> the last.
+    /// </summary>
+    public const string Repeat = "repeat";
+    public const string LastSimTime = "last_t";
+
     public const string From = "from";
     public const string To = "to";
     public const string By = "by";
