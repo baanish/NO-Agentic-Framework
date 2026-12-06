@@ -58,6 +58,7 @@ internal static class Program
                no-agentic stop
                no-agentic doctor [--game-dir <dir>]
                no-agentic status [<run folder>]
+               no-agentic version
                no-agentic prune [--root <dir>] [--older-than <days>] [--media|--all] [--apply]
                no-agentic mcp
         Exit code 0 PASS (or MEASURED), 1 FAIL, 2 INCONCLUSIVE; lint exits 0 when clean, 2 on errors. Run folders go
@@ -84,6 +85,7 @@ internal static class Program
         selftest, launch, call or stop recovers it. launch --input and a completed --stage never idle-quit.
         doctor tests launch permissions and prerequisites without launching; exit 0 when all are ok, 2 when blocked.
         status reads session and restore state without changing it; an optional run folder selects a finished run.
+        version (or --version) prints the runner's version, its bundled plugin's version and the commit it was built from, when known.
         --steam-mp on run or launch hosts the scenario's mission as a Steam game (another PC joins with -autoConnect <host
         SteamID64> from a different Steam account) and allows Steam or UDP multiplayer; it refuses peers. The game has no
         password: any account that knows the host's SteamID64 can join while it runs.
@@ -158,6 +160,7 @@ internal static class Program
         }
 
         // What a newcomer tries first answers with the usage, not "unknown command".
+        if (args is ["--version"]) args = ["version"];
         if (args.Length == 0 || args[0] is "help" or "--help" or "-h" or "/?")
         {
             Console.WriteLine(Usage);
@@ -168,6 +171,11 @@ internal static class Program
         {
             Console.Error.WriteLine(argumentError);
             return 2;
+        }
+        if (args[0] == "version")
+        {
+            Console.WriteLine(RunnerDiagnostics.VersionLine());
+            return 0;
         }
         if (!OperatingSystem.IsWindows() && (args[0] is not ("lint" or "digest" or "trace" or "prune" or "mcp") || CliArguments.IndexOf(args, "save-mission") >= 0))
         {
