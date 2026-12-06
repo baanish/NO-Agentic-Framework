@@ -21,6 +21,7 @@ internal static class Program
         tests.AddRange(ProfileTests.All);
         tests.AddRange(SessionTests.All);
         tests.AddRange(CommandSurfaceTests.All);
+        tests.AddRange(RunPruneTests.All);
         tests.AddRange(GameLaunchTests.All);
         tests.AddRange(ObservationTests.All);
         tests.AddRange(NamedChecksTests.All);
