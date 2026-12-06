@@ -533,9 +533,9 @@ internal static class Program
             {
                 held = Session.OpenLock();
             }
-            catch (IOException e)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                Console.Error.WriteLine($"another no-agentic command is starting or changing a session; nothing deleted, try again once it is done: {e.Message}");
+                Console.Error.WriteLine($"cannot take the session lock, held through a scripted run and while a launch starts; nothing deleted, try again once it is done: {e.Message}");
                 return 2;
             }
         }
@@ -564,6 +564,8 @@ internal static class Program
             Console.Error.WriteLine($"cannot read a folder under the root; nothing planned: {e.Message}");
             return 2;
         }
+
+        held?.Dispose();
 
         RunPrune.Lines(root, runFolders, olderThan, scope, plan).ForEach(Console.WriteLine);
         if (!apply)
