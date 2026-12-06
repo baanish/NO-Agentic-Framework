@@ -15,6 +15,7 @@
     { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
     { "check": { "all": [ { "visible": "AgenticFixtureArrow" }, { "visible": "AgenticFixtureLabel", "with_text": "SEEDED BY THE SCENARIO" } ] },
       "within": 2, "label": "the arrow and the seeded label are on screen" },
+    { "check": { "visible": "AgenticFixtureLabel", "with_text_contains": "BY THE" }, "label": "the label holds part of the seeded text" },
     { "mark": { "label": "spawn" } },
     { "spawn": { "kind": "missile", "type": "AAM2", "faction": "Boscali", "back_m": 4200, "left_m": 1800, "speed_mps": 400, "name": "m1" } },
     { "wait": { "event": "warning_on", "missile": "m1" }, "timeout": 5, "label": "the game warned about m1" },

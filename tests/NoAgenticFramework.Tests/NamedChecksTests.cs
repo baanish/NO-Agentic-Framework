@@ -199,6 +199,12 @@ internal static class NamedChecksTests
         ExpectText(new VisibleCondition { Ui = "Arrow", WithText = "OTHER" }.Read(shown, NoTrace).Detail,
             "no visible Arrow with text \"OTHER\": x_px 640, y_px 200 (120 by 30 px), alpha 1, canvas true, text \"SEEDED\"");
         Expect(!new VisibleCondition { Ui = "Arrow", WithText = "" }.Read(Sample($"[{At(0)}]"), NoTrace).Ok, "an arrow has no text");
+        ExpectText(new VisibleCondition { Ui = "Arrow", WithTextContains = "EED" }.Read(shown, NoTrace).Detail, "Arrow visible at x_px 640, y_px 200, text \"SEEDED\"");
+        Expect(new VisibleCondition { Ui = "Arrow", WithTextContains = "SEEDED" }.Read(shown, NoTrace).Ok, "the whole text contains itself");
+        ExpectText(new VisibleCondition { Ui = "Arrow", WithTextContains = "eed" }.Read(shown, NoTrace).Detail,
+            "no visible Arrow with text containing \"eed\": x_px 640, y_px 200 (120 by 30 px), alpha 1, canvas true, text \"SEEDED\"");
+        Expect(!new VisibleCondition { Ui = "Arrow", WithTextContains = "SEEDED" }.Read(hidden, NoTrace).Ok, "a hidden instance's text is not read");
+        Expect(!new VisibleCondition { Ui = "Arrow", WithTextContains = "A" }.Read(Sample($"[{At(0)}]"), NoTrace).Ok, "an arrow has no text to contain it");
     }
 
     const string M2Named = """{"id":42,"name":"m2","marker":"live","cam":{"x":0.5,"y":-0.5,"z":-0.7}}""";
