@@ -156,6 +156,7 @@ After a change to the runner, the plugin or the verdict rules that can change a 
 - `--steam` is not `--steam-mp`. `--steam` changes only how the game process is started, and the run stays offline single player; `--steam-mp` changes how the mission is hosted. Either goes without the other.
 - `--game-arg <arg>` on `run` or `launch` (MCP `game_arg`, a list), once per argument, adds it to the game's command line after the runner's own, with or without `--steam`: `--game-arg -force-d3d12` runs the game on DirectX 12. In a group every peer gets it. An argument the runner sets itself (`-mission`, `-socket`, `-limitframerate`, `-screen-width`, `-logFile` and the rest of `Game.RunnerArgs`, every `-agentic` flag, every `--doorstop-` flag) is refused, as is a double quote.
 - `run.json`'s `launched_by` (`direct` or `steam`) and `game_args`, the story header's `Launch:` line and `status` say how the game was started. Frame times compare only between runs started the same way with the same arguments.
+- Steam keeps naming the game in `HKCU\Software\Valve\Steam` `RunningAppID` for a few seconds after it exits, so on Windows a run's restore, `stop` and recovery wait up to 10 s for that value to clear before they return, and a caller's own check of it before its next launch sees the game closed. A value still set after 10 s doesn't fail the run: `run.json`'s `restore.restored` notes it, and `stop` prints it.
 
 ## Act, spawn and restart
 

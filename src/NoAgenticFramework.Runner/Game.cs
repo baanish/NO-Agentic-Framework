@@ -428,6 +428,30 @@ public static partial class Game
     }
 
     /// <summary>
+    /// How long a run's end waits, once the game has exited, for Steam to stop naming it in HKCU\Software\Valve\Steam
+    /// RunningAppID, which lags the exit by a few seconds: a caller that reads it before its next launch would see the game running.
+    /// </summary>
+    internal const int SteamClearWaitS = 10;
+
+    internal static object? SteamRunningAppId() => !OperatingSystem.IsWindows() ? null : Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "RunningAppID", null);
+
+    /// <summary>Polls <paramref name="runningAppId"/> until it no longer names the game, for at most <see cref="SteamClearWaitS"/>; false when it still does.</summary>
+    internal static bool WaitSteamCleared(Func<object?> runningAppId, Action<int> sleep)
+    {
+        for (int waitedMs = 0; runningAppId()?.ToString() == SteamAppId; waitedMs += SteamPollMs)
+        {
+            if (waitedMs >= SteamClearWaitS * 1000)
+            {
+                return false;
+            }
+
+            sleep(SteamPollMs);
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// The game arguments the runner sets itself (Program's Args and <see cref="GroupRun.NetArgs"/>), which a <c>--game-arg</c>
     /// may not repeat: the game applies every occurrence in order (CommandParser.Parse), so a later one would replace the
     /// mission, the network mode, the window, the frame cap or the log the run reads. Then the game's other ways online
