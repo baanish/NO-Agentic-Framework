@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using NoAgenticFramework.Shared;
 
@@ -334,7 +333,7 @@ public static class ScenarioFile
                 units = MissionLint.ContactNames(missionJson, group: peers.Count > 0);
                 aircraft = MissionLint.AircraftNames(missionJson);
                 landings = MissionLint.LandingNames(missionJson);
-                if (root.TryGetProperty("wind", out _) && JsonNode.Parse(missionJson)?["environment"] is not JsonObject)
+                if (root.TryGetProperty("wind", out _) && !MissionLint.HasEnvironment(missionJson))
                     errors.Add($"wind: mission {mission} has no \"environment\" object to set it in");
             }
         }
@@ -344,7 +343,7 @@ public static class ScenarioFile
         {
             double? Number(string field) => windJson.TryGetProperty(field, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
             if (windJson.ValueKind == JsonValueKind.Object) Unknown(windJson, WindFields, "wind", errors);
-            if (windJson.ValueKind != JsonValueKind.Object || Number("speed_mps") is not (>= 0 and var speedMps) || Number("from_deg") is not (>= 0 and < 360 and var fromDeg))
+            if (windJson.ValueKind != JsonValueKind.Object || Number("speed_mps") is not (>= 0 and < double.PositiveInfinity and var speedMps) || Number("from_deg") is not (>= 0 and < 360 and var fromDeg))
                 errors.Add("wind: { \"speed_mps\": metres per second, 0 or more, \"from_deg\": the compass bearing the wind blows from, 0 to under 360 }");
             else wind = new MissionWind(speedMps, fromDeg);
             if (builtIn || joined)

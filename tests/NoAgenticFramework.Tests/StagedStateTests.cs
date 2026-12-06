@@ -93,6 +93,8 @@ internal static class StagedStateTests
         ExpectContains(Error("{ \"speed_mps\": -1, \"from_deg\": 0 }"), "wind: { \"speed_mps\": metres per second, 0 or more");
         ExpectContains(Error("{ \"speed_mps\": 5, \"from_deg\": 360 }"), "the compass bearing the wind blows from, 0 to under 360");
         ExpectContains(Error("{ \"speed_mps\": 5 }"), "the compass bearing the wind blows from");
+        ExpectContains(Error("{ \"speed_mps\": 1e400, \"from_deg\": 0 }"), "wind: { \"speed_mps\": metres per second, 0 or more");
+        ExpectContains(string.Join(" | ", ScenarioFileTests.Errors(ScenarioFileTests.Check, "\"mission\": \"not_json.mission.json\", \"mods\": \"clean\", \"wind\": { \"speed_mps\": 5, \"from_deg\": 0 },", Fixture(""))), "mission not_json.mission.json: not valid JSON");
         ExpectContains(Error("{ \"speed_mps\": 5, \"from_deg\": 0, \"gust_mps\": 2 }"), "wind: unknown field \"gust_mps\" (valid: speed_mps, from_deg)");
         ExpectContains(Error("{ \"speed_mps\": 5, \"from_deg\": 0 }", "\"mission\": \"builtin:Escalation\", \"observe\": true, \"mods\": \"clean\","), "wind: sets the wind in the mission file the run stages");
     }

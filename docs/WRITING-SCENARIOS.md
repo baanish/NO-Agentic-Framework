@@ -250,7 +250,7 @@ This is unofficial and may break with any Codex update. The framework never ship
 
 ## Set the wind
 
-A check that needs wind, such as a crosswind landing or a drift-sensitive weapon, sets it in the header instead of copying a template mission: `"wind": { "speed_mps": 10, "from_deg": 270 }` gives a 10 m/s wind from the west, blowing east. The bearing is where the wind comes from. Hold a heading across it and `own.track_deg` drifts downwind of `own.hdg_deg`; fly into it and `own.gs_mps` reads `own.tas_mps` less the wind.
+A check that needs wind, such as a crosswind landing or a drift-sensitive weapon, sets it in the header instead of copying a template mission: `"wind": { "speed_mps": 10, "from_deg": 270 }` gives a 10 m/s wind from the west, blowing east. The bearing is where the wind comes from. In level flight, hold a heading across it and `own.track_deg` drifts downwind of `own.hdg_deg`; fly straight into it and `own.gs_mps` reads `own.tas_mps` less the wind. In a climb or a dive `own.gs_mps` counts only the horizontal part of the speed, so it reads less.
 
 ## Debug an aircraft's handling with the flight fields
 
