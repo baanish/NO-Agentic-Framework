@@ -180,11 +180,31 @@ internal static class RunEnding
         return Verdict.Noise(log, underTest, loaded);
     }
 
+    /// <summary>
+    /// Compresses each finished trace in <paramref name="dirs"/> (<see cref="TraceFile.Compress"/>) once the run is judged and
+    /// restored, since the trace is only searched afterwards and an hour's can pass half a gigabyte. A run the framework could
+    /// not judge or put back (a <c>harness:</c> <paramref name="reason"/> or result, the restore gate's included) keeps its
+    /// plain trace for whoever looks into it.
+    /// </summary>
+    internal static void CompressTraces(IEnumerable<string> dirs, IReadOnlyList<StepResult> results, string? reason)
+    {
+        if (reason?.StartsWith("harness:", StringComparison.Ordinal) == true
+            || results.Any(r => r.Outcome == Outcome.Inconclusive && r.Detail.StartsWith("harness:", StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        foreach (string dir in dirs)
+        {
+            TraceFile.Compress(Path.Combine(dir, Protocol.TraceFileName));
+        }
+    }
+
     /// <summary>The run folder's files story.md lists: the ones written at the end, the logs and trace that exist, and the screenshots.</summary>
     internal static List<string> Files(string runDir, bool verdict)
     {
         string shots = Path.Combine(runDir, Protocol.ShotsFolder);
-        return new[] { Runs.Story, Runs.Verdict, Runs.Record, Protocol.TraceFileName, Runs.PlayerLog, Runs.LogOutput }
+        return new[] { Runs.Story, Runs.Verdict, Runs.Record, Protocol.TraceFileName, Protocol.TraceFileName + TraceFile.GzSuffix, Runs.PlayerLog, Runs.LogOutput }
             .Where(f => f is Runs.Story or Runs.Record || (f == Runs.Verdict ? verdict : File.Exists(Path.Combine(runDir, f))))
             .Concat(Directory.Exists(shots) ? Directory.GetFiles(shots).Order(StringComparer.Ordinal).Select(f => Protocol.ShotsFolder + "/" + Path.GetFileName(f)) : Array.Empty<string>())
             .ToList();
