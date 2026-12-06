@@ -183,12 +183,12 @@ internal static class RunEnding
     /// <summary>
     /// Compresses each finished trace in <paramref name="dirs"/> (<see cref="TraceFile.Compress"/>) once the run is judged and
     /// restored, since the trace is only searched afterwards and an hour's can pass half a gigabyte. A run the framework could
-    /// not judge or put back (a <c>harness:</c> reason on the verdict or on any result, the restore gate's included) keeps its
+    /// not judge or put back (a <c>harness:</c> <paramref name="reason"/> or result, the restore gate's included) keeps its
     /// plain trace for whoever looks into it.
     /// </summary>
-    internal static void CompressTraces(IEnumerable<string> dirs, IReadOnlyList<StepResult> results, Verdict? verdict)
+    internal static void CompressTraces(IEnumerable<string> dirs, IReadOnlyList<StepResult> results, string? reason)
     {
-        if (verdict?.Reason.StartsWith("harness:", StringComparison.Ordinal) == true
+        if (reason?.StartsWith("harness:", StringComparison.Ordinal) == true
             || results.Any(r => r.Outcome == Outcome.Inconclusive && r.Detail.StartsWith("harness:", StringComparison.Ordinal)))
         {
             return;

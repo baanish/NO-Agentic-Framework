@@ -11,6 +11,7 @@ internal static class TraceFileTests
         ("a finished run's trace.jsonl.gz reads as the plain trace it was compressed from, for a sweep's past run too", Compressed),
         ("a judged run's traces are compressed, and a run with a harness: reason keeps its plain trace", CompressTraces),
         ("trace prints the lines of a kind that contain the text, from a peer's compressed or plain trace", Search),
+        ("trace leaves out a last record the game has not finished writing", Unfinished),
     };
 
     static string Shape(IReadOnlyList<TraceRecord> records) => string.Join(" ", records.Select(r => FormattableString.Invariant($"{r.Kind}@{r.T}")));
@@ -36,11 +37,11 @@ internal static class TraceFileTests
             string trace = Path.Combine(folder, Protocol.TraceFileName);
             File.Copy(Fixture("smoke.trace.jsonl"), trace);
             var restoreFailed = new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null, "harness: restore failed, the next no-agentic call retries it: denied");
-            RunEnding.CompressTraces([folder], [restoreFailed], new Verdict(Outcome.Fail, "check x: no"));
-            RunEnding.CompressTraces([folder], [], new Verdict(Outcome.Inconclusive, "harness: only 2 of 3 steps ran"));
+            RunEnding.CompressTraces([folder], [restoreFailed], "check x: no");
+            RunEnding.CompressTraces([folder], [], "harness: only 2 of 3 steps ran");
             Expect(File.Exists(trace) && !File.Exists(trace + TraceFile.GzSuffix), "a failed restore or a harness: verdict keeps the plain trace");
 
-            RunEnding.CompressTraces([folder], [new StepResult(StepKinds.Check, "x", Outcome.Fail, null, "no")], new Verdict(Outcome.Fail, "check x: no"));
+            RunEnding.CompressTraces([folder], [new StepResult(StepKinds.Check, "x", Outcome.Fail, null, "no")], "check x: no");
             Expect(!File.Exists(trace) && File.Exists(trace + TraceFile.GzSuffix) && Directory.GetFiles(folder).Length == 1, "a judged run leaves only trace.jsonl.gz");
             var compressed = new TraceFile(trace);
             compressed.ReadNew();
@@ -63,5 +64,11 @@ internal static class TraceFileTests
         ExpectText(TraceFile.Search(group, "host", "peer", null).Lines!.Single(), File.ReadAllLines(Fixture(Path.Combine("long_run", Protocol.TraceFileName)))[1]);
         ExpectContains(TraceFile.Search(group, null, null, null).Error!, "pass --peer with one of: client, host");
         ExpectContains(TraceFile.Search(group, "client", null, "sample").Error!, "unknown record kind 'sample'; valid kinds: h, s, e, c, l, truth");
+    }
+
+    static void Unfinished()
+    {
+        var lines = TraceFile.Search(Fixture("trace_unfinished"), null, null, null).Lines!.ToList();
+        Expect(lines.Count == 3 && lines.All(l => l.EndsWith('}')), $"the three whole lines and not the fragment, got {lines.Count}");
     }
 }

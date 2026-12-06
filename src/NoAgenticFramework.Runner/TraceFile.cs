@@ -93,25 +93,54 @@ public sealed class TraceFile(string path)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            File.Delete(part);
+            try
+            {
+                File.Delete(part);
+            }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+            }
         }
     }
 
     /// <summary>
-    /// The trace's lines as written, from trace.jsonl, which a live game may still be writing, or else trace.jsonl.gz; null
-    /// when neither exists.
+    /// The trace's whole lines, from trace.jsonl, which a live game may still be writing, or else trace.jsonl.gz; null when
+    /// neither exists. A last line with no newline yet is a record the game has not finished, so it is left out. The plain
+    /// file can be replaced by the archive between the check and the open, so its absence falls through to the archive.
     /// </summary>
-    public static IEnumerable<string>? Lines(string path) =>
-        File.Exists(path) ? ReadLines(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-        : File.Exists(path + GzSuffix) ? ReadLines(new GZipStream(File.OpenRead(path + GzSuffix), CompressionMode.Decompress))
-        : null;
+    public static IEnumerable<string>? Lines(string path)
+    {
+        try
+        {
+            return ReadLines(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        }
+        catch (FileNotFoundException)
+        {
+            return File.Exists(path + GzSuffix) ? ReadLines(new GZipStream(File.OpenRead(path + GzSuffix), CompressionMode.Decompress)) : null;
+        }
+    }
 
     static IEnumerable<string> ReadLines(Stream stream)
     {
         using var reader = new StreamReader(stream);
-        while (reader.ReadLine() is { } line)
+        var line = new StringBuilder();
+        var buffer = new char[1 << 16];
+        for (int n; (n = reader.Read(buffer, 0, buffer.Length)) > 0;)
         {
-            yield return line;
+            for (int start = 0; start < n;)
+            {
+                int end = Array.IndexOf(buffer, '\n', start, n - start);
+                if (end < 0)
+                {
+                    line.Append(buffer, start, n - start);
+                    break;
+                }
+
+                line.Append(buffer, start, end - start);
+                yield return line.ToString().TrimEnd('\r');
+                line.Clear();
+                start = end + 1;
+            }
         }
     }
 

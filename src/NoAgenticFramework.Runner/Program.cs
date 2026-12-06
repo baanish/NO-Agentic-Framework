@@ -48,7 +48,7 @@ internal static class Program
                no-agentic selftest [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--potato]
                no-agentic sweep <name>.sweep.jsonc [--game-dir <dir>] [--monitor <w>x<h>|primary] [--presentmon <PresentMon exe>] [--potato]
                no-agentic digest <run folder>
-               no-agentic trace <run folder> [--grep <text>] [--kind h|s|e|c|l|truth] [--peer <name>]
+               no-agentic trace <run folder> [--grep <text>] [--kind h|s|e|c|l|truth] [--peer <name>] [--limit <n>]
                no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--sound|--mute]
                                  [--computer-use [--allow-apps <exe or app id>,...]] [--steam-mp] [--save-mission <title>] [--uncapped]
                                  [--steam] [--game-arg <arg> ...] [--activate] [--potato|--headless]
@@ -379,7 +379,7 @@ internal static class Program
             case ["digest", var folder, ..]:
                 return PrintDigest(folder);
             case ["trace", var folder, ..]:
-                return PrintTrace(folder, CliArguments.Value(args, "grep"), CliArguments.Value(args, "kind"), CliArguments.Value(args, "peer"));
+                return PrintTrace(folder, CliArguments.Value(args, "grep"), CliArguments.Value(args, "kind"), CliArguments.Value(args, "peer"), CliArguments.Value(args, "limit"));
             case ["mcp", ..]:
                 return Mcp.Serve();
             default:
@@ -445,9 +445,19 @@ internal static class Program
         }
     }
 
-    /// <summary><c>no-agentic digest &lt;run folder&gt;</c>: the digest a finished run printed with --digest; exit the run's own code.</summary>
-    static int PrintTrace(string folder, string? grep, string? kind, string? peer)
+    /// <summary>
+    /// <c>no-agentic trace &lt;run folder&gt;</c>: the matching lines, written as UTF-8 since the console's code page may lack the
+    /// trace's text, and at most <paramref name="limit"/> of them, with a note on stderr when more matched.
+    /// </summary>
+    static int PrintTrace(string folder, string? grep, string? kind, string? peer, string? limit)
     {
+        int max = int.MaxValue;
+        if (limit is not null && !(int.TryParse(limit, out max) && max > 0))
+        {
+            Console.Error.WriteLine($"--limit takes a whole number above 0, not '{limit}'");
+            return 2;
+        }
+
         var (lines, error) = TraceFile.Search(folder, peer, grep, kind);
         if (lines is null)
         {
@@ -455,14 +465,26 @@ internal static class Program
             return 2;
         }
 
-        foreach (string line in lines)
+        int printed = 0;
+        using (var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)))
         {
-            Console.WriteLine(line);
+            foreach (string line in lines)
+            {
+                if (printed == max)
+                {
+                    Console.Error.WriteLine($"stopped at --limit {max} lines; more match, so narrow with --grep or --kind, or raise --limit");
+                    break;
+                }
+
+                stdout.WriteLine(line);
+                printed++;
+            }
         }
 
         return 0;
     }
 
+    /// <summary><c>no-agentic digest &lt;run folder&gt;</c>: the digest a finished run printed with --digest; exit the run's own code.</summary>
     static int PrintDigest(string folder)
     {
         if (!Directory.Exists(folder))
@@ -1227,7 +1249,11 @@ internal static class Program
         var noise = peers.Where(p => !p.Bare).SelectMany(p => RunEnding.JudgeLogs(p.Dir, p.UnderTest, p.Loaded, r => Report(group ? r with { Label = $"{p.Name}: {r.Label}" } : r))).ToList();
         var verdict = Verdict.Decide(results, scenario.Steps.Count, interpreter?.OutsideTouches() ?? new(), scenario.Measure);
         double focused = RunEnding.FocusedSeconds(trace.Records);
-        RunEnding.CompressTraces(peers.Select(p => p.Dir), results, verdict);
+        if (session is not null)
+        {
+            RunEnding.CompressTraces(peers.Select(p => p.Dir), results, verdict.Reason);
+        }
+
         var files = RunEnding.Files(runDir, verdict: true);
         string tested = string.Join(", ", underTest.Select(u => u.Source).Distinct());
         var speedReport = SpeedPlan.Report(speed, sampleHz, trace.Records);

@@ -61,7 +61,8 @@ internal static class CommandSurfaceTests
         foreach (string verb in new[] { "doctor", "status" }) Expect(tools.Any(t => t!["name"]!.GetValue<string>() == verb), verb);
         ExpectContains(tools.Single(t => t!["name"]!.GetValue<string>() == "launch")!["description"]!.GetValue<string>(), "input=true or stage=true never idle-quits");
         ExpectText(string.Join(' ', Mcp.Arguments("launch", new JsonObject { ["path"] = "scene", ["stage"] = true })), "launch scene --stage");
-        ExpectText(string.Join(' ', Mcp.Arguments("trace", new JsonObject { ["folder"] = "run", ["grep"] = "fly", ["kind"] = "c", ["peer"] = "host" })), "trace run --grep fly --kind c --peer host");
+        ExpectText(string.Join(' ', Mcp.Arguments("trace", new JsonObject { ["folder"] = "run", ["grep"] = "fly", ["kind"] = "c", ["peer"] = "host" })), "trace run --grep fly --kind c --peer host --limit 1000");
+        ExpectText(string.Join(' ', Mcp.Arguments("trace", new JsonObject { ["folder"] = "run", ["kind"] = "e", ["limit"] = 50 })), "trace run --kind e --limit 50");
     }
 
     static void Status()

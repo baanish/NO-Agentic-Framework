@@ -154,6 +154,17 @@ internal static class BatchRun
         var results = new List<StepResult>();
         var restore = RunEnding.Restore(session.Release, prefsBefore, null, missionsBefore, batchDir, null, results.Add);
         bool restored = results.Count == 0;
+        if (restored)
+        {
+            foreach (string dir in members.Select(m => Path.Combine(batchDir, $"{m.Name}-{m.Scenario}")))
+            {
+                if (Digest.Read(dir) is { } run)
+                {
+                    RunEnding.CompressTraces([dir], run.Steps, run.Reason);
+                }
+            }
+        }
+
         results.ForEach(r => Console.WriteLine(RunEnding.StepLine(r)));
         int exit = ExitCode(codes, restored);
         File.WriteAllText(Path.Combine(batchDir, Summary), JsonSerializer.Serialize(new Dictionary<string, object>
