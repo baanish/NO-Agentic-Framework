@@ -63,6 +63,7 @@ internal static class TraceFileTests
         Expect(Count("client", "hold", RecordKinds.Command) == 1 && Count("client", "hold", RecordKinds.Sample) == 6, "both filters at once");
         ExpectText(TraceFile.Search(group, "host", "peer", null).Lines!.Single(), File.ReadAllLines(Fixture(Path.Combine("long_run", Protocol.TraceFileName)))[1]);
         ExpectContains(TraceFile.Search(group, null, null, null).Error!, "pass --peer with one of: client, host");
+        ExpectContains(TraceFile.Search(group, "nobody", null, null).Error!, "nobody has no trace.jsonl or trace.jsonl.gz");
         ExpectContains(TraceFile.Search(group, "client", null, "sample").Error!, "unknown record kind 'sample'; valid kinds: h, s, e, c, l, truth");
     }
 

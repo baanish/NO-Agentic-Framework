@@ -1249,11 +1249,7 @@ internal static class Program
         var noise = peers.Where(p => !p.Bare).SelectMany(p => RunEnding.JudgeLogs(p.Dir, p.UnderTest, p.Loaded, r => Report(group ? r with { Label = $"{p.Name}: {r.Label}" } : r))).ToList();
         var verdict = Verdict.Decide(results, scenario.Steps.Count, interpreter?.OutsideTouches() ?? new(), scenario.Measure);
         double focused = RunEnding.FocusedSeconds(trace.Records);
-        if (session is not null)
-        {
-            RunEnding.CompressTraces(peers.Select(p => p.Dir), results, verdict.Reason);
-        }
-
+        RunEnding.CompressTraces(peers.Select(p => p.Dir), results, verdict.Reason);
         var files = RunEnding.Files(runDir, verdict: true);
         string tested = string.Join(", ", underTest.Select(u => u.Source).Distinct());
         var speedReport = SpeedPlan.Report(speed, sampleHz, trace.Records);

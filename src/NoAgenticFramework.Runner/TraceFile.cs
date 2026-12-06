@@ -114,7 +114,7 @@ public sealed class TraceFile(string path)
         {
             return ReadLines(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
         }
-        catch (FileNotFoundException)
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
         {
             return File.Exists(path + GzSuffix) ? ReadLines(new GZipStream(File.OpenRead(path + GzSuffix), CompressionMode.Decompress)) : null;
         }

@@ -48,7 +48,7 @@ internal static class Mcp
         ["grep"] = ("string", "Only the trace lines that contain this text, matched as written (case-sensitive, no patterns)."),
         ["kind"] = ("string", $"Only the trace records of this kind: {RecordKinds.Header} header, {RecordKinds.Sample} sample, {RecordKinds.Event} event, {RecordKinds.Command} command, {RecordKinds.Log} log line, {RecordKinds.Truth} truth."),
         ["peer"] = ("string", "In a group's run folder, the peer whose trace to read, as the scenario names it."),
-        ["limit"] = ("number", $"The most trace lines to return, {TraceLimit} when not given; the answer says so when more matched."),
+        ["limit"] = ("integer", $"The most trace lines to return, {TraceLimit} when not given; the answer says so when more matched."),
         ["command"] = ("string", $"The command: {string.Join(", ", Session.CallCommands)}."),
         ["args"] = ("object", "The command's arguments as key: value pairs (strings, numbers or true/false): the keys of the scenario step of that name, "
             + "where there is one; config reads a setting without value and checks one with dry_run=true."),
