@@ -217,6 +217,8 @@ internal static class Interactive
         record["duration_s"] = duration;
         record["restore"] = restore;
         File.WriteAllText(recordFile, JsonSerializer.Serialize(record, Runs.Json));
+        RunEnding.CompressTraces([runDir], results, null);
+
         var files = RunEnding.Files(runDir, verdict: false);
         File.WriteAllText(Path.Combine(runDir, Runs.Story), Story.Build(new StoryRun
         {

@@ -47,7 +47,7 @@ Agent playtesting for Nuclear Option mods. An in-game BepInEx plugin (`src/NoAge
 - Hand flying and fighting to the game's own AI (`fly mode=taxi|takeoff|land|ai`, the opponents' combat AI) unless the check needs a behaviour done one exact way. Only then script it (`fly mode=hold`, `act fire=`, a fixed geometry).
 - Measure what the game's AI makes vary (`"measure": true` and `record` steps) instead of checking it.
 - A PASS covers only the checks that ran. Before you call a feature tested, every claim about it has an executed check.
-- Read the digest or `story.md` first. Never load `trace.jsonl` whole: search it for the lines one question needs (an event name, a field), or hand it to a subagent with that question if your harness has one.
+- Read the digest or `story.md` first. Never load the trace whole: `no-agentic trace <run folder> --grep <text> --kind <kind>` (MCP `trace`) prints the lines one question needs (an event name, a field), or hand it to a subagent with that question if your harness has one. A finished run keeps it as `trace.jsonl.gz`, which the command reads as it reads `trace.jsonl`.
 - `setup:` means fix the scenario; `harness:` means the framework, the PC or a game update; `owner:` means a person took the run over, so run it again.
 - When a scenario needs something `lint --list` does not offer, stop that scenario, file the missing command as a framework change, and run the rest of the queue. Never fake the measurement another way.
 - A sandboxed agent shell may be unable to launch the game (session lock, PlayerPrefs registry key, game or Missions folder). Drive the runner through its MCP tools, which start outside the sandbox. When a host permission check refuses a launch, hand over the exact command it refused.
