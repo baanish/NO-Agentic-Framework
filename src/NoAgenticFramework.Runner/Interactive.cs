@@ -88,6 +88,7 @@ internal static class Interactive
             foreach (int pid in (marker.ClientPids ?? Array.Empty<int>()).Where(Session.GameAlive))
             {
                 using var client = Process.GetProcessById(pid);
+                _ = client.SafeHandle;
                 client.Kill();
                 client.WaitForExit(10_000);
                 if (RunGame.ExitTime(client) is { } exited) exits[pid] = exited;
