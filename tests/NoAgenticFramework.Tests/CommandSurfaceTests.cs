@@ -18,7 +18,7 @@ internal static class CommandSurfaceTests
 
     static void Activation()
     {
-        foreach (string[] args in new string[][] { ["run", "x"], ["run", "x", "--show"], ["run", "x", "--no-activate"], ["launch", "x"], ["smoke", "x"], ["selftest"], ["sweep", "x"] })
+        foreach (string[] args in new string[][] { ["run", "x"], ["run", "x", "--show"], ["run", "x", "--no-activate"], ["launch", "x"], ["smoke", "x"], ["selftest"], ["sweep", "x"], ["queue", "x"] })
             Expect(CliArguments.NoActivate(args), string.Join(' ', args));
         foreach (string[] args in new string[][] { ["run", "x", "--activate"], ["launch", "x", "--activate"], ["launch", "x", "--input"], ["launch", "x", "--stage"], ["launch", "x", "--computer-use"] })
             Expect(!CliArguments.NoActivate(args), string.Join(' ', args));
@@ -28,7 +28,7 @@ internal static class CommandSurfaceTests
     {
         foreach (string[] args in new string[][] { ["run", "x", "realtime=true"], ["launch", "x", "--typo"], ["stop", "extra"], ["selftest", "--game-dir"], ["smoke", "x", "--show", "--show"], ["doctor", "--game-dir", "--show"] })
             ExpectContains(CliArguments.Validate(args) ?? "", "valid arguments");
-        foreach (string[] args in new string[][] { ["run", "x", "--realtime", "--uncapped"], ["launch", "x", "--input"], ["sweep", "x", "--potato"], ["run", "x", "--headless"], ["launch", "x", "--headless"], ["doctor", "--game-dir", "x"], ["status"], ["status", "folder"], ["call", "state", "tier=truth"], ["trace", "x", "--kind", "s", "--grep", "fly", "--peer", "host"] })
+        foreach (string[] args in new string[][] { ["run", "x", "--realtime", "--uncapped"], ["launch", "x", "--input"], ["sweep", "x", "--potato"], ["queue", "x", "--realtime", "--headless"], ["run", "x", "--headless"], ["launch", "x", "--headless"], ["doctor", "--game-dir", "x"], ["status"], ["status", "folder"], ["call", "state", "tier=truth"], ["trace", "x", "--kind", "s", "--grep", "fly", "--peer", "host"] })
             Expect(CliArguments.Validate(args) is null, string.Join(' ', args));
         ExpectContains(CliArguments.Validate(["bogus"])!, "valid commands");
         foreach (string[] args in new string[][] { ["batch"], ["batch", "x"], ["batch", "x", "--headless", "y"] })
@@ -51,7 +51,7 @@ internal static class CommandSurfaceTests
     {
         ExpectText(string.Join(' ', Mcp.Arguments("lint", new JsonObject { ["list"] = true })), "lint --list");
         var tools = Reply("tools/list")["result"]!["tools"]!.AsArray();
-        foreach (string verb in new[] { "run", "launch", "smoke", "selftest" })
+        foreach (string verb in new[] { "run", "launch", "smoke", "selftest", "queue" })
         {
             var properties = tools.Single(t => t!["name"]!.GetValue<string>() == verb)!["inputSchema"]!["properties"]!.AsObject();
             foreach (string flag in CliArguments.Flags[verb]) Expect(properties.ContainsKey(flag.Replace('-', '_')), $"{verb} missing {flag}");

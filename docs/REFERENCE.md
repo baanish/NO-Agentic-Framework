@@ -99,7 +99,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 
 ## MCP
 
-- `no-agentic mcp` serves these commands as MCP tools over stdio: `lint`, `run`, `smoke`, `selftest`, `sweep`, `digest`, `trace`, `launch`, `call`, `stop`, `doctor`, `status`, and `result`, which returns a run's digest once it ends, since a run outlasts a client's tool timeout. Every CLI flag of `run`, `launch`, `smoke` and `selftest` has an MCP parameter.
+- `no-agentic mcp` serves these commands as MCP tools over stdio: `lint`, `run`, `smoke`, `selftest`, `sweep`, `queue`, `digest`, `trace`, `launch`, `call`, `stop`, `doctor`, `status`, and `result`, which returns a run's digest once it ends, since a run outlasts a client's tool timeout. Every CLI flag of `run`, `launch`, `smoke`, `selftest` and `queue` has an MCP parameter.
 - The server reports its runner version and SHA-256, and says when the installed `.cache/tools` copy is newer than the one it runs: reconnect the server to use the new build.
 - The repo's `.mcp.json` registers the `.cache/tools` copy for Claude Code, so a connected server never holds the build output `Build.ps1` writes. A running server holds that copy instead; the install moves it aside rather than overwrites it, so the server needs no stopping.
 - The repo's `.codex/config.toml` registers the same copy for Codex in this repo only, loaded once the project is trusted. Elsewhere, with the tool installed globally, Codex takes `codex mcp add no-agentic -- no-agentic mcp`.
@@ -120,6 +120,18 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 - Exit code: a member that ended any other way (crashed or killed) counts as 2.
 - Ctrl+C on the batch ends every member's run as Ctrl+C ends a lone run (INCONCLUSIVE `harness: cancelled`), then the batch restores as usual.
 - To find a PC's safe N, run the MEASURED scenario you mean to batch at 1x (`--realtime`, with no `time` or `freeze` step) and raise N one game at a time. Stop at the first N where a member's sim time falls behind wall time or free memory with every game running drops under 4 GB. A member falls behind when its trace's `t` gains less than its `rt` across the whole stretch every game runs (under 1.000 sim seconds per wall second), or when it ends INCONCLUSIVE `harness: sim time stopped`. The trace rounds `t` and `rt` to the millisecond, so two neighbouring samples are too close to judge. Use the largest N clear of both. That N holds for that scenario's mission, mods and flags, so find it again for a heavier one. Each game used about 2 to 4 GB on the PCs measured, and CPU can run out before memory: memory held one PC to 2 games, and CPU held another to 9. Physics records match a lone run's within its run to run spread as long as the games keep their speed.
+
+## A queue of runs
+
+`no-agentic queue <queue file> [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--speed <n>|--realtime] [--uncapped] [--steam] [--game-arg <arg> ...] [--sound] [--activate] [--potato|--headless]` runs the scenarios a queue file lists one after another, one game at a time, and takes new lines while it runs. Use it for a list of checks that grows while the first ones run.
+
+- A queue file holds one scenario path a line, relative to the file or absolute. Blank lines and lines starting with `#` are skipped. A path listed twice runs twice.
+- Each line is an ordinary `run` of its scenario with the queue's flags, with its own run folder under `.agentic/runs/`. A scenario the run refuses before launch counts as INCONCLUSIVE `setup:`, and the queue goes on to the next line.
+- Before each run the queue reads its file again and starts the first line not yet run, so a line appended while a run plays is run after it. A line is matched by its text and which occurrence of that text it is, so a line inserted above one already run moves no run onto another.
+- The queue's folder is `.agentic/queues/<file name>/`. `queue.json` lists each run's line, scenario, run folder, verdict, reason, start and duration, written after every run, so a queue cut short keeps what ran. Started again on the same file, the queue skips the lines already run. Delete `queue.json` to run them all again. A folder holding another queue file's state of the same name is refused.
+- To end a queue early without cutting a run short, put a file named `stop` in its folder, which the queue prints when it starts. Before each run the queue looks for it, and when it is there writes the summary from the runs so far, opens it with `Stopped before line <n>`, and exits 2. The queue never deletes the stop file, and refuses to start while one is there. Ctrl+C also ends the queue, but ends the run in progress as INCONCLUSIVE.
+- At the end or on a stop it prints and writes `summary.md`: each run's line, scenario, run folder, verdict and duration.
+- Exit code: 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE, a stop, or a queue that ran nothing.
 
 ## Self-test
 

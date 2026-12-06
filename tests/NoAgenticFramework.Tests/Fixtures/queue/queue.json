@@ -1,0 +1,15 @@
+{
+  "file": "C:\\queues\\nightly.queue",
+  "runs": [
+    {
+      "line": 2,
+      "text": "own_aircraft.scenario.jsonc",
+      "occurrence": 1,
+      "folder": "C:\\queues\\.agentic\\runs\\20261206-101500-own_aircraft",
+      "verdict": "PASS",
+      "reason": "every check passed",
+      "started_utc": "2026-12-06T10:15:00Z",
+      "seconds": 64.2
+    }
+  ]
+}

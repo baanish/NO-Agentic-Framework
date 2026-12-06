@@ -41,6 +41,8 @@ internal static class Program
         usage: no-agentic run <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
                                  [--save-mission <title>] [--speed <n>|--realtime] [--uncapped] [--steam] [--game-arg <arg> ...]
                                  [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate] [--potato|--headless]
+               no-agentic queue <queue file> [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--speed <n>|--realtime]
+                                 [--uncapped] [--steam] [--game-arg <arg> ...] [--sound] [--activate] [--potato|--headless]
                no-agentic batch <check>.scenario.jsonc <check>.scenario.jsonc ... [--game-dir <dir>] [--speed <n>|--realtime] [--uncapped] [--potato|--headless]
                no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--potato]
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
@@ -125,6 +127,11 @@ internal static class Program
         5% low FPS over its dependency set against the interpolated baseline, with the baselines' noise band, then each
         condition's scenario records. --presentmon adds
         PresentMon's frame times, GPU busy time and 1% low FPS. Exit 0 with a report, 2 when fewer than two baselines counted.
+        queue runs the scenarios a queue file lists, one path a line (blank lines and lines starting with # skipped), one run
+        after another with the queue's flags, reading the file again before each run, so a line appended meanwhile runs too.
+        .agentic/queues/<file name>/ keeps each line's run and verdict, so a queue started again skips the lines already run; a
+        stop file there ends the queue before its next run. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an
+        INCONCLUSIVE or a stop.
         mcp serves these commands as MCP tools over stdio, for an agent's MCP client.
         """;
 
@@ -301,6 +308,29 @@ internal static class Program
             return options.Join is null ? scenario : ScenarioFile.Joined(scenario);
         }
 
+        // A run's verdict, or null when it was refused before launch, with the reason printed.
+        Verdict? RunScenario(string path)
+        {
+            if (Load(() => LoadRunScenario(path), launching: true) is not { } scenario)
+            {
+                return null;
+            }
+
+            if (GroupRun.ResolutionRefusal(scenario, args) is { } resolution)
+            {
+                Console.Error.WriteLine(resolution);
+                return null;
+            }
+
+            if (options.Headless && scenario.Steps.FirstOrDefault(s => s.Kind is CommandNames.Screenshot or CommandNames.Video) is { } capture)
+            {
+                Console.Error.WriteLine($"--headless draws no scene, so the {capture.Kind} step {capture.Label} would capture an empty frame; run without --headless");
+                return null;
+            }
+
+            return SaveMission(scenario, saveTitle, launching: true) ? Execute(scenario, options) : null;
+        }
+
         switch (args)
         {
             case ["lint", "--list", ..]:
@@ -318,24 +348,9 @@ internal static class Program
             case ["selftest", ..]:
                 return SelfTest.Run(Templates, scenario => Execute(scenario, options with { EndGameAfterMark = SelfTest.EndGameMark, Speed = NormalSpeed }));
             case ["run", var path, ..]:
-                if (Load(() => LoadRunScenario(path), launching: true) is not { } scenario)
-                {
-                    return 2;
-                }
-
-                if (GroupRun.ResolutionRefusal(scenario, args) is { } resolution)
-                {
-                    Console.Error.WriteLine(resolution);
-                    return 2;
-                }
-
-                if (options.Headless && scenario.Steps.FirstOrDefault(s => s.Kind is CommandNames.Screenshot or CommandNames.Video) is { } capture)
-                {
-                    Console.Error.WriteLine($"--headless draws no scene, so the {capture.Kind} step {capture.Label} would capture an empty frame; run without --headless");
-                    return 2;
-                }
-
-                return SaveMission(scenario, saveTitle, launching: true) ? Execute(scenario, options).ExitCode : 2;
+                return RunScenario(path)?.ExitCode ?? 2;
+            case ["queue", var path, ..]:
+                return RunQueueFile(path, RunScenario);
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
                 var members = new List<Scenario>();
@@ -755,6 +770,60 @@ internal static class Program
         Console.WriteLine(report);
         Console.WriteLine(Path.Combine(folder, "report.md"));
         return stopReason is null && ModCost.Summarize(plan, runs).Baselines >= 2 ? 0 : 2;
+    }
+
+    /// <summary>
+    /// <c>no-agentic queue</c>: each line an ordinary run (<paramref name="run"/>, the run command's own path), one game at a time,
+    /// the file read again before each run (<see cref="RunQueue.Drive"/>), and the queue's state written after every run, so a
+    /// queue cut short keeps what ran. Prints and writes the summary at the end or on a stop.
+    /// </summary>
+    static int RunQueueFile(string path, Func<string, Verdict?> run)
+    {
+        string file = Path.GetFullPath(path);
+        if (!File.Exists(file))
+        {
+            Console.WriteLine($"INCONCLUSIVE setup: {file} does not exist");
+            return 2;
+        }
+
+        string cwd = Directory.GetCurrentDirectory();
+        string folder = RunQueue.Folder(cwd, file), state = Path.Combine(folder, RunQueue.StateFile), runsDir = Path.Combine(cwd, ".agentic", "runs");
+        List<QueueRun> done;
+        try
+        {
+            done = RunQueue.ParseState(File.Exists(state) ? File.ReadAllText(state) : null, file);
+        }
+        catch (Exception e) when (e is InvalidDataException or JsonException)
+        {
+            Console.WriteLine($"INCONCLUSIVE setup: {state}: {e.Message}");
+            return 2;
+        }
+
+        if (RunQueue.StopRequested(folder))
+        {
+            Console.WriteLine($"INCONCLUSIVE setup: {Path.Combine(folder, RunQueue.StopFile)} is left from an earlier stop; delete it to run the queue");
+            return 2;
+        }
+
+        Directory.CreateDirectory(folder);
+        Console.WriteLine($"queue folder {folder}: a {RunQueue.StopFile} file there ends the queue before its next run"
+            + (done.Count > 0 ? $"; {done.Count} line(s) already ran and are skipped" : ""));
+        var (runs, stopped) = RunQueue.Drive(done, () => File.ReadAllText(file), () => RunQueue.StopRequested(folder), () => cancelled,
+            line =>
+            {
+                Console.WriteLine($"[line {line.Number}] {line.Text}");
+                var before = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).ToHashSet() : [];
+                var verdict = run(Path.GetFullPath(line.Text, Path.GetDirectoryName(file)!)) ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
+                string? runDir = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).Where(d => !before.Contains(d)).OrderBy(d => d).LastOrDefault() : null;
+                return (runDir ?? "", verdict);
+            },
+            runs => File.WriteAllText(state, RunQueue.StateJson(file, runs)));
+
+        string summary = RunQueue.Summary(file, runs, stopped);
+        File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);
+        Console.WriteLine(summary);
+        Console.WriteLine(Path.Combine(folder, RunQueue.SummaryFile));
+        return RunQueue.ExitCode(runs, stopped is not null);
     }
 
     static Verdict Execute(Scenario scenario, RunOptions options)

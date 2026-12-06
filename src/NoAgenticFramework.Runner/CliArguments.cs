@@ -12,6 +12,7 @@ internal static class CliArguments
         ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "potato"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
         ["sweep"] = ["game-dir", "monitor", "presentmon", "potato"],
+        ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless"],
         ["batch"] = ["game-dir", "speed", "realtime", "uncapped", "potato", "headless"],
         ["prune"] = ["root", "older-than", "media", "all", "apply"],
         ["doctor"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = [], ["mcp"] = [],
@@ -121,9 +122,9 @@ internal static class CliArguments
         }
 
         string valid = $"valid arguments for {args[0]}: " + (args[0] is "run" or "launch" or "lint" ? "<scenario> " : args[0] == "batch" ? "<scenario> <scenario> ... "
-            : args[0] == "smoke" ? "<entry> " : args[0] == "sweep" ? "<sweep file> " : args[0] is "digest" or "trace" ? "<run folder> " : args[0] == "call" ? "<command> key=value ... " : "")
+            : args[0] == "smoke" ? "<entry> " : args[0] == "sweep" ? "<sweep file> " : args[0] == "queue" ? "<queue file> " : args[0] is "digest" or "trace" ? "<run folder> " : args[0] == "call" ? "<command> key=value ... " : "")
             + string.Join(", ", flags.Select(f => "--" + f));
-        int positional = args[0] is "run" or "launch" or "smoke" or "sweep" or "digest" or "trace" or "call" || args[0] == "lint" && !args.Contains("--list") ? 1 : 0;
+        int positional = args[0] is "run" or "launch" or "smoke" or "sweep" or "queue" or "digest" or "trace" or "call" || args[0] == "lint" && !args.Contains("--list") ? 1 : 0;
         if (args[0] == "batch") positional = args.Skip(1).TakeWhile(a => !a.StartsWith("--")).Count();
         if (args[0] == "batch" && positional < 2) return "a batch needs two or more scenarios; " + valid;
         if (positional == 1 && (args.Length < 2 || args[1].StartsWith("--"))) return "missing argument; " + valid;

@@ -1,0 +1,93 @@
+using NoAgenticFramework.Runner;
+using NoAgenticFramework.Shared;
+using static NoAgenticFramework.Tests.Program;
+
+namespace NoAgenticFramework.Tests;
+
+/// <summary>
+/// The run queue: its file read again before each run, the lines a restarted queue skips, its stop file and its exit code, on the
+/// queue files and state in Fixtures/queue.
+/// </summary>
+internal static class QueueTests
+{
+    public static readonly (string Name, Action Test)[] All =
+    {
+        ("a queue file's scenario lines skip blanks and # comments, trimmed, and a line listed twice is its second occurrence", Lines),
+        ("a queue reads its file again before each run, so a line appended while it runs is run too", Appended),
+        ("a queue started again skips the lines its state says ran, and refuses the state of another queue file of the same name", Restart),
+        ("a queue folder's stop file ends the queue before its next run, keeping the runs so far in the summary", Stop),
+        ("a queue exits 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE, a stop or no run", ExitCodes),
+    };
+
+    const string StateFile = "C:\\queues\\nightly.queue";
+
+    static string Queue(string name) => File.ReadAllText(Fixture(Path.Combine("queue", name)));
+
+    static (string, Verdict) Pass(QueueLine line) => ("runs/" + line.Number, new Verdict(Outcome.Pass, "ok"));
+
+    static QueueRun Ran(string verdict) => new(1, "a", 1, "runs/1", verdict, "", DateTime.UnixEpoch, 1);
+
+    static void Lines()
+    {
+        var lines = RunQueue.Lines(Queue("nightly.queue"));
+        ExpectText(string.Join("\n", lines.Select(l => $"{l.Number} {l.Text} #{l.Occurrence}")), string.Join("\n",
+            "2 own_aircraft.scenario.jsonc #1",
+            "4 ../fixture/hud.scenario.jsonc #1",
+            "6 own_aircraft.scenario.jsonc #2"));
+    }
+
+    static void Appended()
+    {
+        int reads = 0;
+        var (runs, stopped) = RunQueue.Drive([], () => Queue(++reads == 1 ? "nightly.queue" : "nightly-appended.queue"), () => false, () => false, Pass, _ => { });
+        Expect(stopped is null, "a queue that ran every line did not stop");
+        ExpectText(string.Join(" ", runs.Select(r => r.Line)), "2 4 6 7");
+        Expect(reads == 5, $"the file is read before each of the four runs and once more to find none left, read {reads} times");
+    }
+
+    static void Restart()
+    {
+        var done = RunQueue.ParseState(Queue("queue.json"), StateFile);
+        var started = new List<int>();
+        var (runs, _) = RunQueue.Drive(done, () => Queue("nightly.queue"), () => false, () => false, l => { started.Add(l.Number); return Pass(l); }, _ => { });
+        ExpectText(string.Join(" ", started), "4 6");
+        ExpectText(runs[0].Folder, "C:\\queues\\.agentic\\runs\\20261206-101500-own_aircraft");
+        Expect(RunQueue.ParseState(null, StateFile).Count == 0, "a queue with no state yet has run nothing");
+        try
+        {
+            RunQueue.ParseState(Queue("queue.json"), "C:\\other\\nightly.queue");
+            Expect(false, "the state of another queue file of the same name is refused");
+        }
+        catch (InvalidDataException e)
+        {
+            Expect(e.Message.Contains("another queue file of the same name"), e.Message);
+        }
+    }
+
+    static void Stop()
+    {
+        Expect(RunQueue.StopRequested(Fixture(Path.Combine("queue", "stopped"))), "a queue folder holding a stop file asks to stop");
+        Expect(!RunQueue.StopRequested(Fixture("queue")), "a queue folder with no stop file goes on");
+        var saved = new List<int>();
+        var (runs, stopped) = RunQueue.Drive([], () => Queue("nightly.queue"), () => saved.Count > 0, () => false, Pass, r => saved.Add(r.Count));
+        ExpectText(stopped ?? "null", "Stopped before line 4: the queue folder holds a stop file.");
+        ExpectText(string.Join(" ", saved), "1");
+        ExpectText(RunQueue.Summary("nightly.queue", runs.Select(r => r with { Seconds = 64.2 }).ToList(), stopped), string.Join(Environment.NewLine,
+            "Queue nightly.queue: 1 run, 1 PASS.",
+            "Stopped before line 4: the queue folder holds a stop file.",
+            "",
+            "| line | scenario | run folder | verdict | duration |",
+            "| --- | --- | --- | --- | --- |",
+            "| 2 | own_aircraft.scenario.jsonc | runs/2 | PASS | 64 s |",
+            ""));
+    }
+
+    static void ExitCodes()
+    {
+        Expect(RunQueue.ExitCode([Ran("PASS"), Ran("MEASURED")], stopped: false) == 0, "every run passed or measured exits 0");
+        Expect(RunQueue.ExitCode([Ran("PASS"), Ran("FAIL")], stopped: false) == 1, "a FAIL exits 1");
+        Expect(RunQueue.ExitCode([Ran("FAIL"), Ran("INCONCLUSIVE")], stopped: false) == 2, "an INCONCLUSIVE exits 2");
+        Expect(RunQueue.ExitCode([Ran("PASS")], stopped: true) == 2, "a stop exits 2");
+        Expect(RunQueue.ExitCode([], stopped: false) == 2, "a queue that ran nothing exits 2");
+    }
+}

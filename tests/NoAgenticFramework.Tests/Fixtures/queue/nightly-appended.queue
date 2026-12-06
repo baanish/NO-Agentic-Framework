@@ -1,0 +1,7 @@
+# nightly checks
+own_aircraft.scenario.jsonc
+
+  ../fixture/hud.scenario.jsonc  
+# a scenario listed twice runs twice
+own_aircraft.scenario.jsonc
+takeoff.scenario.jsonc

@@ -44,6 +44,7 @@ internal static class Program
         tests.AddRange(HangarTests.All);
         tests.AddRange(AgentNoticeTests.All);
         tests.AddRange(SweepTests.All);
+        tests.AddRange(QueueTests.All);
 
         var failed = 0;
         var skipped = 0;
