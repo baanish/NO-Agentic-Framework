@@ -16,6 +16,7 @@ internal static class QueueTests
         ("a queue reads its file again before each run, so a line appended while it runs is run too", Appended),
         ("a queue started again skips the lines its state says ran, and refuses the state of another queue file of the same name", Restart),
         ("a queue folder's stop file ends the queue before its next run, keeping the runs so far in the summary", Stop),
+        ("a Ctrl+C during the last run still stops the queue", CtrlCOnLastLine),
         ("a queue exits 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE, a stop or no run", ExitCodes),
     };
 
@@ -80,6 +81,14 @@ internal static class QueueTests
             "| --- | --- | --- | --- | --- |",
             "| 2 | own_aircraft.scenario.jsonc | runs/2 | PASS | 64 s |",
             ""));
+    }
+
+    static void CtrlCOnLastLine()
+    {
+        int ran = 0;
+        var (runs, stopped) = RunQueue.Drive([], () => Queue("nightly.queue"), () => false, () => ran == 3, l => { ran++; return Pass(l); }, _ => { });
+        ExpectText(string.Join(" ", runs.Select(r => r.Line)), "2 4 6");
+        ExpectText(stopped ?? "null", "Stopped after the last line: Ctrl+C.");
     }
 
     static void ExitCodes()

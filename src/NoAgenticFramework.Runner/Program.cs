@@ -350,7 +350,7 @@ internal static class Program
             case ["run", var path, ..]:
                 return RunScenario(path)?.ExitCode ?? 2;
             case ["queue", var path, ..]:
-                return RunQueueFile(path, RunScenario);
+                return RunQueueFile(path, install, RunScenario);
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
                 var members = new List<Scenario>();
@@ -777,7 +777,7 @@ internal static class Program
     /// the file read again before each run (<see cref="RunQueue.Drive"/>), and the queue's state written after every run, so a
     /// queue cut short keeps what ran. Prints and writes the summary at the end or on a stop.
     /// </summary>
-    static int RunQueueFile(string path, Func<string, Verdict?> run)
+    static int RunQueueFile(string path, string? install, Func<string, Verdict?> run)
     {
         string file = Path.GetFullPath(path);
         if (!File.Exists(file))
@@ -787,6 +787,18 @@ internal static class Program
         }
 
         string cwd = Directory.GetCurrentDirectory();
+        if (install is null)
+        {
+            Console.WriteLine("INCONCLUSIVE harness: no Nuclear Option install found; pass --game-dir <dir> or set NUCLEAR_OPTION_DIR");
+            return 2;
+        }
+
+        if ((cwd + Path.DirectorySeparatorChar).StartsWith(Path.GetFullPath(install).TrimEnd('\\') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"INCONCLUSIVE harness: the current directory {cwd} is inside the game install; run the queue from the mod repo");
+            return 2;
+        }
+
         string folder = RunQueue.Folder(cwd, file), state = Path.Combine(folder, RunQueue.StateFile), runsDir = Path.Combine(cwd, ".agentic", "runs");
         List<QueueRun> done;
         try
@@ -805,25 +817,76 @@ internal static class Program
             return 2;
         }
 
+        AgenticRoot();
         Directory.CreateDirectory(folder);
+        using var held = TakeQueueLock(folder);
+        if (held is null)
+        {
+            Console.WriteLine($"INCONCLUSIVE setup: the queue in {folder} is already running in another process");
+            return 2;
+        }
+
         Console.WriteLine($"queue folder {folder}: a {RunQueue.StopFile} file there ends the queue before its next run"
             + (done.Count > 0 ? $"; {done.Count} line(s) already ran and are skipped" : ""));
-        var (runs, stopped) = RunQueue.Drive(done, () => File.ReadAllText(file), () => RunQueue.StopRequested(folder), () => cancelled,
+        var (runs, stopped) = RunQueue.Drive(done, () => ReadQueueFile(file), () => RunQueue.StopRequested(folder), () => cancelled,
             line =>
             {
                 Console.WriteLine($"[line {line.Number}] {line.Text}");
                 var before = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).ToHashSet() : [];
-                var verdict = run(Path.GetFullPath(line.Text, Path.GetDirectoryName(file)!)) ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
+                Verdict verdict;
+                try
+                {
+                    verdict = run(Path.GetFullPath(line.Text, Path.GetDirectoryName(file)!)) ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    Console.WriteLine($"INCONCLUSIVE setup: {line.Text}: {e.Message}");
+                    verdict = new Verdict(Outcome.Inconclusive, $"setup: {e.Message}");
+                }
+
                 string? runDir = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).Where(d => !before.Contains(d)).OrderBy(d => d).LastOrDefault() : null;
                 return (runDir ?? "", verdict);
             },
-            runs => File.WriteAllText(state, RunQueue.StateJson(file, runs)));
+            runs =>
+            {
+                File.WriteAllText(state + ".tmp", RunQueue.StateJson(file, runs));
+                File.Move(state + ".tmp", state, overwrite: true);
+            });
 
         string summary = RunQueue.Summary(file, runs, stopped);
         File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);
         Console.WriteLine(summary);
         Console.WriteLine(Path.Combine(folder, RunQueue.SummaryFile));
         return RunQueue.ExitCode(runs, stopped is not null);
+    }
+
+    /// <summary>The queue file's text, read again for a short while when its writer holds it open without sharing.</summary>
+    static string ReadQueueFile(string file)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(file);
+            }
+            catch (IOException) when (attempt < 20)
+            {
+                Thread.Sleep(250);
+            }
+        }
+    }
+
+    /// <summary>The queue folder's lock, held open for the whole queue so a second process on the same queue is refused; null when another holds it.</summary>
+    static FileStream? TakeQueueLock(string folder)
+    {
+        try
+        {
+            return new FileStream(Path.Combine(folder, "queue.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     static Verdict Execute(Scenario scenario, RunOptions options)
@@ -1465,7 +1528,10 @@ internal static class Program
     /// The path of <c>.agentic/runs/&lt;stamp&gt;-&lt;scenario&gt;/</c> under the current directory, created once the session is
     /// taken. <c>.agentic</c> ignores itself in git, so a mod repo needs no edit.
     /// </summary>
-    internal static string RunFolder(string scenario)
+    internal static string RunFolder(string scenario) => Path.Combine(AgenticRoot(), "runs", $"{DateTime.Now:yyyyMMdd-HHmmss}-{scenario}");
+
+    /// <summary><c>.agentic/</c> under the current directory, created with a <c>.gitignore</c> that ignores the whole folder.</summary>
+    static string AgenticRoot()
     {
         string agentic = Path.Combine(Directory.GetCurrentDirectory(), ".agentic");
         Directory.CreateDirectory(agentic);
@@ -1475,7 +1541,7 @@ internal static class Program
             File.WriteAllText(ignore, "*\n");
         }
 
-        return Path.Combine(agentic, "runs", $"{DateTime.Now:yyyyMMdd-HHmmss}-{scenario}");
+        return agentic;
     }
 
     /// <summary>"root at commit, clean|dirty" for the git repo holding <paramref name="dir"/>; empty outside a repo or without git.</summary>

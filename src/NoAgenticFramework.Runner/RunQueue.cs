@@ -29,7 +29,7 @@ public static class RunQueue
     sealed record State(string File, List<QueueRun> Runs);
 
     /// <summary>The queue's folder: one per queue file name under <c>.agentic/queues/</c>, beside the run root, so a restarted queue finds its state.</summary>
-    public static string Folder(string cwd, string file) => Path.Combine(cwd, ".agentic", "queues", Path.GetFileNameWithoutExtension(file));
+    public static string Folder(string cwd, string file) => Path.Combine(cwd, ".agentic", "queues", Path.GetFileName(file));
 
     /// <summary>The scenario lines of a queue file: every line but blank ones and those starting with #, trimmed.</summary>
     public static List<QueueLine> Lines(string text)
@@ -72,7 +72,7 @@ public static class RunQueue
             save(runs);
         }
 
-        return (runs, null);
+        return (runs, cancelled() ? "Stopped after the last line: Ctrl+C." : null);
     }
 
     /// <summary>The runs a queue folder's state holds, none when it has no state yet; refused when the state is another queue file's.</summary>
