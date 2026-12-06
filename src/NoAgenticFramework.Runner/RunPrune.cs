@@ -59,9 +59,10 @@ public static class RunPrune
     /// <summary>Folders under <paramref name="root"/> holding run.json, without descending into one or through a link.</summary>
     public static IEnumerable<string> RunFolders(string root)
     {
+        root = Real(root);
         if (File.Exists(Path.Combine(root, Runs.Record)))
         {
-            yield return Path.GetFullPath(root);
+            yield return root;
             yield break;
         }
 
@@ -179,11 +180,6 @@ public static class RunPrune
             {
                 try
                 {
-                    if (!File.Exists(target) && !Directory.Exists(target))
-                    {
-                        continue;
-                    }
-
                     long bytes = Size(target);
                     if (File.Exists(target))
                     {
@@ -195,6 +191,9 @@ public static class RunPrune
                     }
 
                     freed += bytes;
+                }
+                catch (DirectoryNotFoundException)
+                {
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {

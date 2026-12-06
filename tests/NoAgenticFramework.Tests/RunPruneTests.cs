@@ -165,6 +165,9 @@ internal static class RunPruneTests
             {
                 var viaAlias = RunPrune.Plan(alias, 0, PruneScope.All, DateTime.UtcNow, Path.Combine(dir, "20261104-080000-clean"));
                 Expect(viaAlias.Single(r => r.Folder.EndsWith("20261104-080000-clean")).Kept == RunPrune.SessionKept, "the session's run is kept through a linked root");
+                Directory.Delete(alias);
+                Directory.CreateSymbolicLink(alias, Path.Combine(dir, "20261104-080000-clean"));
+                ExpectText(string.Join(",", RunPrune.RunFolders(alias)), Path.Combine(dir, "20261104-080000-clean"));
             }
             finally
             {
