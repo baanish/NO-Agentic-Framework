@@ -41,6 +41,8 @@ internal static class Program
         usage: no-agentic run <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
                                  [--save-mission <title>] [--speed <n>|--realtime] [--uncapped] [--steam] [--game-arg <arg> ...]
                                  [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate] [--potato|--headless]
+               no-agentic queue <queue file> [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--speed <n>|--realtime]
+                                 [--uncapped] [--steam] [--game-arg <arg> ...] [--sound] [--activate] [--potato|--headless]
                no-agentic batch <check>.scenario.jsonc <check>.scenario.jsonc ... [--game-dir <dir>] [--speed <n>|--realtime] [--uncapped] [--potato|--headless]
                no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--potato]
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
@@ -125,6 +127,11 @@ internal static class Program
         5% low FPS over its dependency set against the interpolated baseline, with the baselines' noise band, then each
         condition's scenario records. --presentmon adds
         PresentMon's frame times, GPU busy time and 1% low FPS. Exit 0 with a report, 2 when fewer than two baselines counted.
+        queue runs the scenarios a queue file lists, one path a line (blank lines and lines starting with # skipped), one run
+        after another with the queue's flags, reading the file again before each run, so a line appended meanwhile runs too.
+        .agentic/queues/<file name>/ keeps each line's run and verdict, so a queue started again skips the lines already run; a
+        stop file there ends the queue before its next run. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an
+        INCONCLUSIVE or a stop.
         mcp serves these commands as MCP tools over stdio, for an agent's MCP client.
         """;
 
@@ -301,6 +308,29 @@ internal static class Program
             return options.Join is null ? scenario : ScenarioFile.Joined(scenario);
         }
 
+        // A run's verdict, or null when it was refused before launch, with the reason printed.
+        Verdict? RunScenario(string path)
+        {
+            if (Load(() => LoadRunScenario(path), launching: true) is not { } scenario)
+            {
+                return null;
+            }
+
+            if (GroupRun.ResolutionRefusal(scenario, args) is { } resolution)
+            {
+                Console.Error.WriteLine(resolution);
+                return null;
+            }
+
+            if (options.Headless && scenario.Steps.FirstOrDefault(s => s.Kind is CommandNames.Screenshot or CommandNames.Video) is { } capture)
+            {
+                Console.Error.WriteLine($"--headless draws no scene, so the {capture.Kind} step {capture.Label} would capture an empty frame; run without --headless");
+                return null;
+            }
+
+            return SaveMission(scenario, saveTitle, launching: true) ? Execute(scenario, options) : null;
+        }
+
         switch (args)
         {
             case ["lint", "--list", ..]:
@@ -318,24 +348,9 @@ internal static class Program
             case ["selftest", ..]:
                 return SelfTest.Run(Templates, scenario => Execute(scenario, options with { EndGameAfterMark = SelfTest.EndGameMark, Speed = NormalSpeed }));
             case ["run", var path, ..]:
-                if (Load(() => LoadRunScenario(path), launching: true) is not { } scenario)
-                {
-                    return 2;
-                }
-
-                if (GroupRun.ResolutionRefusal(scenario, args) is { } resolution)
-                {
-                    Console.Error.WriteLine(resolution);
-                    return 2;
-                }
-
-                if (options.Headless && scenario.Steps.FirstOrDefault(s => s.Kind is CommandNames.Screenshot or CommandNames.Video) is { } capture)
-                {
-                    Console.Error.WriteLine($"--headless draws no scene, so the {capture.Kind} step {capture.Label} would capture an empty frame; run without --headless");
-                    return 2;
-                }
-
-                return SaveMission(scenario, saveTitle, launching: true) ? Execute(scenario, options).ExitCode : 2;
+                return RunScenario(path)?.ExitCode ?? 2;
+            case ["queue", var path, ..]:
+                return RunQueueFile(path, install, RunScenario);
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
                 var members = new List<Scenario>();
@@ -403,7 +418,7 @@ internal static class Program
             Console.WriteLine(launching ? $"INCONCLUSIVE setup: the scenario has {e.Errors.Count} error(s); nothing was launched" : $"{e.Errors.Count} lint error(s)");
             return null;
         }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException)
         {
             Console.WriteLine((launching ? "INCONCLUSIVE setup: " : "") + e.Message);
             return null;
@@ -755,6 +770,114 @@ internal static class Program
         Console.WriteLine(report);
         Console.WriteLine(Path.Combine(folder, "report.md"));
         return stopReason is null && ModCost.Summarize(plan, runs).Baselines >= 2 ? 0 : 2;
+    }
+
+    /// <summary>
+    /// <c>no-agentic queue</c>: each line an ordinary run (<paramref name="run"/>, the run command's own path), one game at a time,
+    /// the file read again before each run (<see cref="RunQueue.Drive"/>), and the queue's state written after every run, so a
+    /// queue cut short keeps what ran. Prints and writes the summary at the end or on a stop.
+    /// </summary>
+    static int RunQueueFile(string path, string? install, Func<string, Verdict?> run)
+    {
+        string file = Path.GetFullPath(path);
+        if (!File.Exists(file))
+        {
+            Console.WriteLine($"INCONCLUSIVE setup: {file} does not exist");
+            return 2;
+        }
+
+        string cwd = Directory.GetCurrentDirectory();
+        if (install is null)
+        {
+            Console.WriteLine("INCONCLUSIVE harness: no Nuclear Option install found; pass --game-dir <dir> or set NUCLEAR_OPTION_DIR");
+            return 2;
+        }
+
+        if ((cwd + Path.DirectorySeparatorChar).StartsWith(Path.GetFullPath(install).TrimEnd('\\') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"INCONCLUSIVE harness: the current directory {cwd} is inside the game install; run the queue from the mod repo");
+            return 2;
+        }
+
+        string folder = RunQueue.Folder(cwd, file), state = Path.Combine(folder, RunQueue.StateFile), runsDir = Path.Combine(cwd, ".agentic", "runs");
+        List<QueueRun> done;
+        try
+        {
+            done = RunQueue.ParseState(File.Exists(state) ? File.ReadAllText(state) : null, file);
+        }
+        catch (Exception e) when (e is InvalidDataException or JsonException)
+        {
+            Console.WriteLine($"INCONCLUSIVE setup: {state}: {e.Message}");
+            return 2;
+        }
+
+        if (RunQueue.StopRequested(folder))
+        {
+            Console.WriteLine($"INCONCLUSIVE setup: {Path.Combine(folder, RunQueue.StopFile)} is left from an earlier stop; delete it to run the queue");
+            return 2;
+        }
+
+        AgenticRoot();
+        Directory.CreateDirectory(folder);
+        using var held = TakeQueueLock(folder);
+        if (held is null)
+        {
+            Console.WriteLine($"INCONCLUSIVE setup: the queue in {folder} is already running in another process");
+            return 2;
+        }
+
+        Console.WriteLine($"queue folder {folder}: a {RunQueue.StopFile} file there ends the queue before its next run"
+            + (done.Count > 0 ? $"; {done.Count} line(s) already ran and are skipped" : ""));
+        var (runs, stopped) = RunQueue.Drive(done, () => ReadQueueFile(file), () => RunQueue.StopRequested(folder), () => cancelled,
+            line =>
+            {
+                Console.WriteLine($"[line {line.Number}] {line.Text}");
+                var before = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).ToHashSet() : [];
+                var verdict = run(Path.GetFullPath(line.Text, Path.GetDirectoryName(file)!)) ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
+
+                string? runDir = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).Where(d => !before.Contains(d)).OrderBy(d => d).LastOrDefault() : null;
+                return (runDir ?? "", verdict);
+            },
+            runs =>
+            {
+                File.WriteAllText(state + ".tmp", RunQueue.StateJson(file, runs));
+                File.Move(state + ".tmp", state, overwrite: true);
+            });
+
+        string summary = RunQueue.Summary(file, runs, stopped);
+        File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);
+        Console.WriteLine(summary);
+        Console.WriteLine(Path.Combine(folder, RunQueue.SummaryFile));
+        return RunQueue.ExitCode(runs, stopped is not null);
+    }
+
+    /// <summary>The queue file's text, read again for a short while when its writer holds it open without sharing.</summary>
+    static string ReadQueueFile(string file)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(file);
+            }
+            catch (IOException) when (attempt < 20)
+            {
+                Thread.Sleep(250);
+            }
+        }
+    }
+
+    /// <summary>The queue folder's lock, held open for the whole queue so a second process on the same queue is refused; null when another holds it.</summary>
+    static FileStream? TakeQueueLock(string folder)
+    {
+        try
+        {
+            return new FileStream(Path.Combine(folder, "queue.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     static Verdict Execute(Scenario scenario, RunOptions options)
@@ -1396,7 +1519,10 @@ internal static class Program
     /// The path of <c>.agentic/runs/&lt;stamp&gt;-&lt;scenario&gt;/</c> under the current directory, created once the session is
     /// taken. <c>.agentic</c> ignores itself in git, so a mod repo needs no edit.
     /// </summary>
-    internal static string RunFolder(string scenario)
+    internal static string RunFolder(string scenario) => Path.Combine(AgenticRoot(), "runs", $"{DateTime.Now:yyyyMMdd-HHmmss}-{scenario}");
+
+    /// <summary><c>.agentic/</c> under the current directory, created with a <c>.gitignore</c> that ignores the whole folder.</summary>
+    static string AgenticRoot()
     {
         string agentic = Path.Combine(Directory.GetCurrentDirectory(), ".agentic");
         Directory.CreateDirectory(agentic);
@@ -1406,7 +1532,7 @@ internal static class Program
             File.WriteAllText(ignore, "*\n");
         }
 
-        return Path.Combine(agentic, "runs", $"{DateTime.Now:yyyyMMdd-HHmmss}-{scenario}");
+        return agentic;
     }
 
     /// <summary>"root at commit, clean|dirty" for the git repo holding <paramref name="dir"/>; empty outside a repo or without git.</summary>

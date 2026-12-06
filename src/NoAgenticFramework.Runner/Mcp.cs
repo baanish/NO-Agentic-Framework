@@ -32,14 +32,17 @@ internal static class Mcp
     internal const int TraceLimit = 1000;
 
     /// <summary>The verbs that may outlast a tool call, and so answer through <c>result</c>.</summary>
-    static readonly string[] Outlasting = { "run", "smoke", "selftest", "sweep", "launch", "stop" };
+    static readonly string[] Outlasting = { "run", "smoke", "selftest", "sweep", "queue", "launch", "stop" };
+
+    /// <summary>The verbs that run one game after another, releasing the session lock between runs.</summary>
+    static readonly string[] Sequences = { "sweep", "queue" };
 
     /// <summary>A tool: its verb, what it tells an agent, its parameters, the required ones, and whether its exit code is a verdict rather than a refusal.</summary>
     sealed record Tool(string Name, string Description, string[] Args, string[] Required, bool Verdict = false);
 
     static readonly Dictionary<string, (string Type, string Description)> Params = new()
     {
-        ["path"] = ("string", $"The scenario file, <check>.scenario.jsonc, or for sweep the sweep file, <name>.sweep.jsonc, absolute or relative to {Cwd}."),
+        ["path"] = ("string", $"The scenario file, <check>.scenario.jsonc, for sweep the sweep file, <name>.sweep.jsonc, or for queue the queue file, absolute or relative to {Cwd}."),
         ["presentmon"] = ("string", "PresentMon's executable, which records each run's frames from outside the game for the report's PresentMon columns (mean, p95, 1% low FPS, GPU busy)."),
         ["list"] = ("boolean", "Print every step kind, argument, condition, sample path and event a scenario may use, instead of linting a file."),
         ["entry"] = ("string", $"A mod's build folder (absolute or relative to {Cwd}), or installed:<id> for a plugin already in the game's BepInEx/plugins."),
@@ -110,6 +113,11 @@ internal static class Mcp
             + $"change over its dependency set against the interpolated baseline, with the noise band, then each condition's scenario records. A sweep is one run per condition, two to five minutes each. "
             + $"To end it before its next run, put a file named {Sweep.StopFile} in the newest folder under .agentic/sweeps/. {Still}",
             ["path", "game_dir", "monitor", "presentmon", "potato"], ["path"]),
+        new("queue", "Runs the scenarios a queue file lists, one path a line relative to the file (blank lines and lines starting with # skipped), one ordinary run after another, "
+            + "reading the file again before each run, so a line appended while the queue runs is run too. .agentic/queues/<file name>/ keeps each line's run folder and verdict "
+            + $"in {RunQueue.StateFile}, so a queue started again skips the lines already run, and {RunQueue.SummaryFile} with each run's line, run folder, verdict and duration. "
+            + $"To end it before its next run, put a file named {RunQueue.StopFile} in that folder. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE or a stop. {Still}",
+            ["path", "game_dir", "show", "resolution", "monitor", "speed", "realtime", "uncapped", "steam", "game_arg", "activate", "no_activate", "sound", "potato", "headless", "digest"], ["path"], Verdict: true),
         new("digest", "Prints a finished run's digest from its folder: the verdict line, every step that did not pass with the values that decided it, the "
             + "steps never run. A launch session's folder has none; read its story.md.", ["folder"], ["folder"], Verdict: true),
         new("launch", "Boots a scenario's mission on the real game and leaves it running for call, ignoring the scenario's steps (a draft with none "
@@ -127,7 +135,7 @@ internal static class Mcp
             + "player; ui args={filter: <part of a name>} finds a mod's UI element names.", ["command", "args"], ["command"]),
         new("stop", "Ends the live launch session: quits the game, restores PlayerPrefs, the mission folder and in the live tier the install, and "
             + "writes the session's story.md (every call in time order, no verdict) in its run folder.", [], []),
-        new("result", $"Returns the output of the latest run, smoke, selftest, sweep, launch or stop once it ends, waiting up to {WaitS} s, even when its own "
+        new("result", $"Returns the output of the latest run, smoke, selftest, sweep, queue, launch or stop once it ends, waiting up to {WaitS} s, even when its own "
             + "call already returned it; or says it is still running, so call it again.", [], []),
     };
 
@@ -252,14 +260,14 @@ internal static class Mcp
 
         // Pending from its start, so result answers for a job whose own call the client cut short (Esc, a shorter timeout), even
         // one that ends inside that call; a job still running stays pending, since a second one started meanwhile is refused by
-        // the session lock, and an ended one gives way, so it never answers for a newer one. A sweep releases the lock between its
-        // runs, so while one runs another outlasting job is refused here instead, and a sweep waits for a running job.
+        // the session lock, and an ended one gives way, so it never answers for a newer one. A sweep or queue releases the lock between
+        // its runs, so while one runs another outlasting job is refused here instead, and a sweep or queue waits for a running job.
         Job? job = null;
         string? refused = null;
         lock (Gate)
         {
             liveJobs.RemoveAll(j => j.Process.HasExited);
-            if (tool.Name != "result" && Outlasting.Contains(tool.Name) && liveJobs.FirstOrDefault(j => j.Tool.Name == "sweep" || tool.Name == "sweep") is { } running)
+            if (tool.Name != "result" && Outlasting.Contains(tool.Name) && liveJobs.FirstOrDefault(j => Sequences.Contains(j.Tool.Name) || Sequences.Contains(tool.Name)) is { } running)
             {
                 refused = $"{running.Tool.Name} is running (no-agentic pid {running.Process.Id}), so {tool.Name} did not start: call it again once {running.Tool.Name} ends";
             }
@@ -269,7 +277,7 @@ internal static class Mcp
                 if (Outlasting.Contains(tool.Name))
                 {
                     liveJobs.Add(job!);
-                    if (tool.Name == "sweep" || pending is not { Process.HasExited: false })
+                    if (Sequences.Contains(tool.Name) || pending is not { Process.HasExited: false })
                     {
                         pending = job;
                     }
@@ -335,7 +343,7 @@ internal static class Mcp
         bool ended = job.Process.WaitForExit(WaitS * 1000);
         lock (Gate)
         {
-            if (!ended && Outlasting.Contains(job.Tool.Name) && (pending == job || pending is not { Process.HasExited: false, Tool.Name: "sweep" }))
+            if (!ended && Outlasting.Contains(job.Tool.Name) && (pending == job || pending is not { Process.HasExited: false } running || !Sequences.Contains(running.Tool.Name)))
             {
                 pending = job;
             }
