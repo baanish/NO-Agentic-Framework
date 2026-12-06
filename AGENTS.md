@@ -47,7 +47,7 @@ Agent playtesting for Nuclear Option mods. An in-game BepInEx plugin (`src/NoAge
 - Hand flying and fighting to the game's own AI (`fly mode=taxi|takeoff|land|ai`, the opponents' combat AI) unless the check needs a behaviour done one exact way. Only then script it (`fly mode=hold`, `act fire=`, a fixed geometry).
 - Measure what the game's AI makes vary (`"measure": true` and `record` steps) instead of checking it.
 - A PASS covers only the checks that ran. Before you call a feature tested, every claim about it has an executed check.
-- Read the digest or `story.md` first. Never load `trace.jsonl` whole: search it for the lines one question needs (an event name, a field), or hand it to a subagent with that question if your harness has one.
+- Read the digest or `story.md` first. Never load the trace whole: `no-agentic trace <run folder> --grep <text> --kind <kind>` (MCP `trace`) prints the lines one question needs (an event name, a field), or hand it to a subagent with that question if your harness has one. A finished run keeps it as `trace.jsonl.gz`, which the command reads as it reads `trace.jsonl`.
 - `setup:` means fix the scenario; `harness:` means the framework, the PC or a game update; `owner:` means a person took the run over, so run it again.
 - When a scenario needs something `lint --list` does not offer, stop that scenario, file the missing command as a framework change, and run the rest of the queue. Never fake the measurement another way.
 - A sandboxed agent shell may be unable to launch the game (session lock, PlayerPrefs registry key, game or Missions folder). Drive the runner through its MCP tools, which start outside the sandbox. When a host permission check refuses a launch, hand over the exact command it refused.
@@ -77,6 +77,7 @@ Install into the real game folder only for a release install. A `launch --input`
   - a cloned HUD arrow and label held in known states by its `Hide` and `Label` settings, each state change logged;
   - a held-input reader that logs how it reads the Throttle action, as held (`HeldReader` `Held`, known good) or as taps (`Taps`, known bad);
   - a busy wait of `BusyMs` milliseconds every frame, each change logged with its size;
+  - with its `RepeatLine` setting, the same warning logged every frame, for the trace's collapsing of repeated log lines;
   - with its `Button` setting, a Unity UI Button at the screen's centre that logs each click, for `act click`, and with `Twin` too, a second Button of the same name beside it that logs its clicks apart, for a `<Parent>/<name>` UI name;
   - an `AgenticState()` returning the reader's hold time (`held_s`) and the arrow's state line (`state`);
   - in a group, a host that sends each new `Net.Send` text to every client as the mod's own Mirage message, which a client with the mod logs.

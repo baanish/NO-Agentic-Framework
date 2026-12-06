@@ -22,6 +22,9 @@ public sealed class TraceRecord
         new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>>();
 
     public string Text(string path) => Fields.TryGetValue(path, out var v) ? Format.Value(v) : "";
+
+    /// <summary>How many log lines this record stands for: its <see cref="RecordFields.Repeat"/> count, or 1.</summary>
+    public int Occurrences => Fields.TryGetValue(RecordFields.Repeat, out var v) && v is double n ? (int)n : 1;
 }
 
 public enum Comparator { Eq, Lt, Gt, Between, Near }

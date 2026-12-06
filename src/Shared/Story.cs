@@ -344,8 +344,8 @@ public static class Story
         .Where(r => r.Kind == RecordKinds.Log && r.Text(RecordFields.Level) is "Fatal" or "Error" or "Warning")
         .Select(r => (Record: r, Owner: tested.FirstOrDefault(p => Verdict.IsFrom(r.Text(RecordFields.Source), r.Text(RecordFields.Text), p.Source, p.FramePrefixes)).Source))
         .Where(l => l.Owner is not null)
-        .GroupBy(l => $"log   {l.Record.Text(RecordFields.Level)} {l.Owner}: {Verdict.Headline(l.Record.Text(RecordFields.Text))}", l => l.Record.T)
-        .Select(g => (g.First(), Stamp(g.First()) + (g.Count() > 1 ? $"{g.Key} (x{g.Count()})" : g.Key)));
+        .GroupBy(l => $"log   {l.Record.Text(RecordFields.Level)} {l.Owner}: {Verdict.Headline(l.Record.Text(RecordFields.Text))}", l => l.Record)
+        .Select(g => (g.First().T, Stamp(g.First().T) + (g.Sum(r => r.Occurrences) is var n and > 1 ? $"{g.Key} (x{n})" : g.Key)));
 
     static string Stamp(double t) => t == double.MaxValue ? "end     " : ("t=" + Format.Number(t) + " ").PadRight(8);
 }

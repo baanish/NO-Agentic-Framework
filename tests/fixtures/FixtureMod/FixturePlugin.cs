@@ -31,7 +31,8 @@ namespace NoAgenticFixture;
 /// shows a button that logs each click, for act click, and each pointer enter, exit, down, up, drag and scroll on it, for the
 /// input command; its Twin setting adds a second button of the same name that logs its own clicks, for a UI name's path
 /// suffix. Its InputReader setting names a key whose down, hold and up it logs as UnityEngine.Input reads them, with every
-/// mouse button, pointer move and scroll, a left shift read by name and typed text, for the input command. In
+/// mouse button, pointer move and scroll, a left shift read by name and typed text, for the input command. Its RepeatLine
+/// setting logs the same warning every frame, for the trace's collapsing of repeated log lines. In
 /// a multiplayer game (M1) a host sends each new Send setting to every client as a network message of its own, through the
 /// game's Mirage messaging, and a client with the mod logs the text it receives; a client without it has no handler for the
 /// message. It ships only in the framework repo and loads only when a scenario lists it.
@@ -65,6 +66,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
     ConfigEntry<float> busyMs = null!;
     ConfigEntry<bool> button = null!;
     ConfigEntry<KeyCode> inputReader = null!;
+    ConfigEntry<bool> repeatLine = null!;
     int keyHeldFrames;
     Vector3 pointerAt;
     GameObject? buttonCanvas;
@@ -85,6 +87,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
         busyMs = Config.Bind("Fixture", "BusyMs", 0f, "Milliseconds the mod busy-waits every frame: a known per-frame cost for frame-time checks");
         button = Config.Bind("Fixture", "Button", false, "Show a button at the screen's centre that logs each click, for act click");
         twin = Config.Bind("Fixture", "Twin", false, "With Button on, show a second button of the same name left of it, on a canvas of its own, that logs its clicks apart");
+        repeatLine = Config.Bind("Fixture", "RepeatLine", false, "Log the same warning every frame, for the trace's collapsing of repeated log lines");
         inputReader = Config.Bind("Fixture", "InputReader", KeyCode.None, "A key whose down, hold and up the fixture logs, with every mouse button, pointer move and scroll, as UnityEngine.Input reads them; None reads nothing");
         busyMs.SettingChanged += (_, _) => Logger.LogInfo($"Fixture busy wait {busyMs.Value.ToString(CultureInfo.InvariantCulture)} ms per frame");
         var send = Config.Bind("Net", "Send", "", "Text a multiplayer host sends every client as the fixture's own network message, each time it changes");
@@ -185,6 +188,11 @@ public sealed class FixturePlugin : BaseUnityPlugin
         if (inputReader.Value != KeyCode.None)
         {
             ReadInput(inputReader.Value);
+        }
+
+        if (repeatLine.Value)
+        {
+            Logger.LogWarning("Fixture repeated line");
         }
 
         if (!ReInput.isReady)

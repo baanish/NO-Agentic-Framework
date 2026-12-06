@@ -28,7 +28,7 @@ internal static class CommandSurfaceTests
     {
         foreach (string[] args in new string[][] { ["run", "x", "realtime=true"], ["launch", "x", "--typo"], ["stop", "extra"], ["selftest", "--game-dir"], ["smoke", "x", "--show", "--show"], ["doctor", "--game-dir", "--show"] })
             ExpectContains(CliArguments.Validate(args) ?? "", "valid arguments");
-        foreach (string[] args in new string[][] { ["run", "x", "--realtime", "--uncapped"], ["launch", "x", "--input"], ["sweep", "x", "--potato"], ["run", "x", "--headless"], ["launch", "x", "--headless"], ["doctor", "--game-dir", "x"], ["status"], ["status", "folder"], ["call", "state", "tier=truth"] })
+        foreach (string[] args in new string[][] { ["run", "x", "--realtime", "--uncapped"], ["launch", "x", "--input"], ["sweep", "x", "--potato"], ["run", "x", "--headless"], ["launch", "x", "--headless"], ["doctor", "--game-dir", "x"], ["status"], ["status", "folder"], ["call", "state", "tier=truth"], ["trace", "x", "--kind", "s", "--grep", "fly", "--peer", "host"] })
             Expect(CliArguments.Validate(args) is null, string.Join(' ', args));
         ExpectContains(CliArguments.Validate(["bogus"])!, "valid commands");
         foreach (string[] args in new string[][] { ["batch"], ["batch", "x"], ["batch", "x", "--headless", "y"] })
@@ -61,6 +61,8 @@ internal static class CommandSurfaceTests
         foreach (string verb in new[] { "doctor", "status" }) Expect(tools.Any(t => t!["name"]!.GetValue<string>() == verb), verb);
         ExpectContains(tools.Single(t => t!["name"]!.GetValue<string>() == "launch")!["description"]!.GetValue<string>(), "input=true or stage=true never idle-quits");
         ExpectText(string.Join(' ', Mcp.Arguments("launch", new JsonObject { ["path"] = "scene", ["stage"] = true })), "launch scene --stage");
+        ExpectText(string.Join(' ', Mcp.Arguments("trace", new JsonObject { ["folder"] = "run", ["grep"] = "fly", ["kind"] = "c", ["peer"] = "host" })), "trace run --grep fly --kind c --peer host --limit 1000");
+        ExpectText(string.Join(' ', Mcp.Arguments("trace", new JsonObject { ["folder"] = "run", ["kind"] = "e", ["limit"] = 50 })), "trace run --kind e --limit 50");
     }
 
     static void Status()
