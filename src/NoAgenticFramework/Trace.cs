@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -79,11 +80,16 @@ internal sealed class Trace : ILogListener
     /// <summary>The latest sample record, for <c>state</c>; null before the first.</summary>
     public string? LastSample { get; private set; }
 
+    /// <summary>Each mod's state block as last written to the trace, by GUID, which a later sample's <c>mods_unchanged</c> refers to.</summary>
+    readonly Dictionary<string, string> modsWritten = new();
+
+    public IReadOnlyDictionary<string, string> ModsWritten => modsWritten;
+
     /// <summary>
     /// Once per frame, on the main thread; <paramref name="sample"/> writes a sample's groups when one is due, and
     /// <paramref name="truth"/>, when given, a truth record's right after it, from the same frame.
     /// </summary>
-    public void Tick(bool sampling, Action<JsonTextWriter> sample, Action<JsonTextWriter>? truth)
+    public void Tick(bool sampling, Action<JsonTextWriter, Dictionary<string, string>?> sample, Action<JsonTextWriter>? truth)
     {
         if (focused != UnityEngine.Application.isFocused)
         {
@@ -124,7 +130,7 @@ internal sealed class Trace : ILogListener
         if (sampling && now >= nextSampleAt)
         {
             nextSampleAt = Math.Max(nextSampleAt + 1f / hz, now);
-            LastSample = Write(RecordKinds.Sample, sample) ?? LastSample;
+            LastSample = Write(RecordKinds.Sample, w => sample(w, modsWritten)) ?? LastSample;
             if (truth != null)
             {
                 Write(RecordKinds.Truth, truth);

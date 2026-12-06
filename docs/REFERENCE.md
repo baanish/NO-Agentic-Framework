@@ -404,6 +404,7 @@ A `camera` step frames a shot through the game's own camera.
 
 - A mod that declares a public `AgenticState()` with no parameters on its plugin class has what it returns (a dictionary or any object Newtonsoft serializes) in every sample under `mods.<guid>`, read as `mods.<guid>.<key>` with a bound of any type.
 - `call state` shows it; `call ready` lists the plugins that have one.
+- `trace.jsonl` writes a mod's block in full on the first sample that has it and again each time it changes. A sample whose block serializes the same as the one last written for that mod lists the GUID under `mods_unchanged` instead. Every check, record, the digest and `call state` read that sample as holding the block last written, so a mod's state reads the same as if every sample held it. `no-agentic trace` prints each line as written, so a `--grep` for a mod's value finds only the samples where it changed.
 - The ready gate ends INCONCLUSIVE `setup:` on a `mods.<guid>` path for a plugin without one. A key it doesn't return reads as missing, so return every key from the first call.
 - For arithmetic no named check covers, list C# files beside the scenario in `"checks": ["<file>.cs"]`. Every public static method of a public static class in them, `public static Reading Name(TraceRecord sample, ConditionScope scope, JsonElement args)`, is a condition, `{ "custom": { "name": "Name", "args": { ... } } }`, usable under `not`, `all` and `any`.
 - Lint compiles them, so a compile error is a lint error with its line. A throw ends the run INCONCLUSIVE `setup:`.

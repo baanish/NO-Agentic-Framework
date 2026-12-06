@@ -38,7 +38,7 @@ public sealed class Plugin : BaseUnityPlugin
     VideoRecorder? video;
     InputLock? inputLock;
     NoActivate? noActivate;
-    Action<JsonTextWriter>? writeSample;
+    Action<JsonTextWriter, Dictionary<string, string>?>? writeSample;
     readonly AgentNotice notice = new();
 
     /// <summary>The truth block, written as a truth record beside every sample, only when the run was launched with <see cref="Protocol.TruthFlag"/>.</summary>
@@ -118,17 +118,17 @@ public sealed class Plugin : BaseUnityPlugin
         var harmony = new Harmony(Protocol.PluginGuid);
         if ((group = LoopbackGroup.Load(runDir, args, harmony)) is { } peer)
         {
-            writeSample = w =>
+            writeSample = (w, mods) =>
             {
-                observation.WriteSample(w);
+                observation.WriteSample(w, mods);
                 peer.WriteNet(w);
             };
         }
         else if ((remote = RemoteJoin.Load(args, harmony, RequestQuit, () => quitRequested)) is not null)
         {
-            writeSample = w =>
+            writeSample = (w, mods) =>
             {
-                observation.WriteSample(w);
+                observation.WriteSample(w, mods);
                 RemoteJoin.WriteNet(w);
             };
         }
@@ -158,9 +158,9 @@ public sealed class Plugin : BaseUnityPlugin
 
         HangarMenu.Patch(harmony);
         var sampleBefore = writeSample;
-        writeSample = w =>
+        writeSample = (w, mods) =>
         {
-            sampleBefore(w);
+            sampleBefore(w, mods);
             HangarMenu.WriteSample(w);
         };
 
@@ -182,7 +182,7 @@ public sealed class Plugin : BaseUnityPlugin
             Command(CommandNames.Config, a => Act.Config(a, trace!)),
             Command(CommandNames.Watch, WatchCommand),
             Command(CommandNames.Ui, a => ui.List(a.TryGetValue(CommandArgs.Filter, out var filter) ? filter : "")),
-            Command(CommandNames.Screenshot, a => Act.Screenshot(a, this, runDir, trace!, writeSample!)),
+            Command(CommandNames.Screenshot, a => Act.Screenshot(a, this, runDir, trace!, w => writeSample!(w, null))),
             Command(CommandNames.Camera, ScreenshotCamera.Command),
             Command(CommandNames.Video, a => video!.Command(a, runDir, trace!)),
             Command(CommandNames.Act, a => Act.Controls(a, held)),
@@ -549,7 +549,18 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         var reply = Ok();
-        foreach (var property in JObject.Parse(sample).Properties().Where(p => p.Name != RecordFields.Kind))
+        var record = JObject.Parse(sample);
+        if (record[SampleFields.ModsUnchanged] is JArray unchanged && record[SampleFields.Mods] is JObject mods)
+        {
+            foreach (string guid in unchanged.Values<string>().OfType<string>())
+            {
+                mods[guid] = JToken.Parse(trace.ModsWritten[guid]);
+            }
+
+            record.Remove(SampleFields.ModsUnchanged);
+        }
+
+        foreach (var property in record.Properties().Where(p => p.Name != RecordFields.Kind))
         {
             reply[property.Name] = property.Value;
         }

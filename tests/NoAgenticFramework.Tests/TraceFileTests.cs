@@ -1,13 +1,16 @@
+using System.Text.Json;
 using NoAgenticFramework.Runner;
 using NoAgenticFramework.Shared;
 using static NoAgenticFramework.Tests.Program;
 
 namespace NoAgenticFramework.Tests;
 
+/// <summary>How the runner reads trace.jsonl.</summary>
 internal static class TraceFileTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
+        ("a sample's mods_unchanged reads as the block last written for each mod, so a deduplicated trace reads as the full one, compressed too", UnchangedModsCarryForward),
         ("a finished run's trace.jsonl.gz reads as the plain trace it was compressed from, for a sweep's past run too", Compressed),
         ("a judged run's traces are compressed, and a run with a harness: reason keeps its plain trace", CompressTraces),
         ("trace prints the lines of a kind that contain the text, from a peer's compressed or plain trace", Search),
@@ -72,4 +75,36 @@ internal static class TraceFileTests
         var lines = TraceFile.Search(Fixture("trace_unfinished"), null, null, null).Lines!.ToList();
         Expect(lines.Count == 3 && lines.All(l => l.EndsWith('}')), $"the three whole lines and not the fragment, got {lines.Count}");
     }
+
+    /// <summary>
+    /// agentic_state.full.trace.jsonl is a recorded run of the fixture mod with its block in every sample;
+    /// agentic_state.unchanged.trace.jsonl is the same lines with each block that matches the one last written moved to mods_unchanged,
+    /// and agentic_state_gz holds them as a finished run's trace.jsonl.gz.
+    /// </summary>
+    static void UnchangedModsCarryForward()
+    {
+        var unchangedLines = File.ReadLines(Fixture("agentic_state.unchanged.trace.jsonl")).Count(l => l.Contains("\"" + SampleFields.ModsUnchanged + "\""));
+        var modsLines = File.ReadLines(Fixture("agentic_state.unchanged.trace.jsonl")).Count(l => l.Contains("\"" + SampleFields.Mods + "\":{\""));
+        Expect(unchangedLines > 1 && modsLines > 1, $"the deduplicated fixture leaves some blocks out and writes others: {unchangedLines} unchanged, {modsLines} written");
+        var full = LoadTrace("agentic_state.full.trace.jsonl");
+        Expect(full.Count(r => r.Fields.ContainsKey("mods.com.baanish.nuclearoption.agenticfixture.held_s")) > 10, "the full trace's samples carry the mod's hold time");
+        foreach (var name in new[] { "agentic_state.unchanged.trace.jsonl", Path.Combine("agentic_state_gz", Protocol.TraceFileName) })
+        {
+            var deduplicated = LoadTrace(name);
+            Expect(full.Count == deduplicated.Count, $"{full.Count} records read from the full trace, {deduplicated.Count} from {name}");
+            for (int i = 0; i < full.Count; i++)
+            {
+                string expected = Canonical(full[i]), actual = Canonical(deduplicated[i]);
+                Expect(expected == actual, $"record {i} at t={full[i].T} reads differently from {name}:\nfull: {expected}\ndeduplicated: {actual}");
+            }
+        }
+    }
+
+    static string Canonical(TraceRecord r) => JsonSerializer.Serialize(new
+    {
+        r.Kind,
+        r.T,
+        Fields = new SortedDictionary<string, object>(r.Fields.ToDictionary(f => f.Key, f => f.Value)),
+        Lists = new SortedDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>>(r.Lists.ToDictionary(l => l.Key, l => l.Value)),
+    });
 }

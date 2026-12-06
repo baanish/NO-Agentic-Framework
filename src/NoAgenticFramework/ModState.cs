@@ -13,6 +13,8 @@ namespace NoAgenticFramework;
 /// The opt-in seam (decision 6): every loaded plugin whose class declares a public <c>AgenticState()</c> with no parameters is
 /// called on each sample, and what it returns goes under <c>mods.&lt;guid&gt;</c> as Newtonsoft serializes it. A null leaves the
 /// mod out of that sample; a throw or a value that won't serialize does too, logged once per mod as a Warning naming it.
+/// In the trace a mod's block is written only when it changes: a sample whose block serializes the same as the one last
+/// written for that mod names the mod under <c>mods_unchanged</c> instead, since a mod's state is often the same all run.
 /// </summary>
 internal static class ModState
 {
@@ -25,7 +27,11 @@ internal static class ModState
             Method: p.Instance?.GetType().GetMethod(SampleFields.AgenticState, BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static, null, Type.EmptyTypes, null)))
         .Where(m => m.Method != null).Select(m => (m.Guid, m.Instance, m.Method!)).ToList();
 
-    public static void Write(JsonTextWriter w)
+    /// <summary>
+    /// Writes the mods group, every block in full when <paramref name="written"/> is null. Given the blocks last written to the
+    /// trace by GUID, it writes only the ones that differ, records them there, and lists the rest under <c>mods_unchanged</c>.
+    /// </summary>
+    public static void Write(JsonTextWriter w, Dictionary<string, string>? written)
     {
         if (Mods.Count == 0)
         {
@@ -34,15 +40,26 @@ internal static class ModState
 
         w.WritePropertyName(SampleFields.Mods);
         w.WriteStartObject();
+        var unchanged = new List<string>();
         foreach (var (guid, instance, method) in Mods)
         {
             try
             {
                 // Serialized before any of it is written, so a value that fails halfway leaves the sample whole.
-                if (method.Invoke(instance, null) is { } state && JToken.FromObject(state) is var token)
+                if (method.Invoke(instance, null) is { } state && JToken.FromObject(state).ToString(Formatting.None) is var block)
                 {
+                    if (written != null && written.TryGetValue(guid, out var last) && last == block)
+                    {
+                        unchanged.Add(guid);
+                        continue;
+                    }
+
                     w.WritePropertyName(guid);
-                    token.WriteTo(w);
+                    w.WriteRawValue(block);
+                    if (written != null)
+                    {
+                        written[guid] = block;
+                    }
                 }
             }
             catch (Exception e)
@@ -55,5 +72,16 @@ internal static class ModState
         }
 
         w.WriteEndObject();
+        if (unchanged.Count > 0)
+        {
+            w.WritePropertyName(SampleFields.ModsUnchanged);
+            w.WriteStartArray();
+            foreach (var guid in unchanged)
+            {
+                w.WriteValue(guid);
+            }
+
+            w.WriteEndArray();
+        }
     }
 }
