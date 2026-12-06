@@ -61,6 +61,7 @@ internal static class RunnerDiagnostics
             ["live"] = ownLive, ["pid"] = own is null ? record?["pid"]?.DeepClone() : JsonValue.Create(own.GamePid), ["run"] = folder, ["kind"] = own?.Kind ?? record?["launch_kind"]?.GetValue<string>(),
             ["tier"] = record?["tier"]?.DeepClone(), ["input"] = record?["input"]?.DeepClone(),
             ["launch_args"] = record?["args"]?.DeepClone(), ["launched_by"] = record?["launched_by"]?.DeepClone(), ["game_args"] = record?["game_args"]?.DeepClone(),
+            ["games"] = record?["games"]?.DeepClone(),
             ["restore_pending"] = own is not null && !live,
             ["restore_completed"] = complete, ["restore"] = restore?.DeepClone(), ["runner"] = Identity(),
         };

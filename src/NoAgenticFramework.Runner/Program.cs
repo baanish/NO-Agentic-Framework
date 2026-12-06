@@ -1051,6 +1051,8 @@ internal static class Program
         Interpreter? interpreter = null;
         var started = DateTime.UtcNow;
         var launched = new List<Dictionary<string, object?>>();
+        var games = new List<RunGame>();
+        record["games"] = games;
         int udp = group ? GroupRun.FreeUdpPort() : 0;
         try
         {
@@ -1189,6 +1191,14 @@ internal static class Program
                 else
                 {
                     session?.Write(session.Marker! with { ClientPids = peers.Skip(1).Where(p => p.Game is not null).Select(p => p.Game!.Id).ToArray() });
+                }
+
+                // Written at once, so a live run's run.json names its games. The foreground watch writes focus from its own thread.
+                games.Add(RunGame.Launched(group ? peer.Name : null, peer.Game));
+                lock (focus)
+                lock (foreground)
+                {
+                    File.WriteAllText(Path.Combine(runDir, Runs.Record), JsonSerializer.Serialize(record, Runs.Json));
                 }
 
                 if (group)
@@ -1451,6 +1461,7 @@ internal static class Program
                 }
 
                 record["exit"] = RunEnding.Stop(game, host.Channel);
+                games.ForEach(g => g.ExitedUtc = RunGame.ExitTime(peers.First(p => p.Game?.Id == g.Pid).Game));
 
                 record["duration_s"] = Math.Round((DateTime.UtcNow - started).TotalSeconds, 1);
                 record["restore"] = session is null

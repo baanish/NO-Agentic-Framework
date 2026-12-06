@@ -68,7 +68,7 @@ internal static class CommandSurfaceTests
     static void Status()
     {
         var marker = new SessionMarker("launch", "folder", "mission", 42);
-        var record = JsonNode.Parse("""{"pid":42,"tier":"mirror","input":"on","launch_kind":"launch","args":"-input","restore":{"prefs_differ":[],"missions_match":true}}""")!.AsObject();
+        var record = JsonNode.Parse("""{"pid":42,"tier":"mirror","input":"on","launch_kind":"launch","args":"-input","games":[{"pid":42,"launched_utc":"2026-12-06T14:30:05Z","exited_utc":null}],"restore":{"prefs_differ":[],"missions_match":true}}""")!.AsObject();
         var live = RunnerDiagnostics.Describe(marker, true, "folder", record);
         ExpectText(live["live"]!.ToJsonString(), "true");
         ExpectText(live["pid"]!.ToJsonString(), "42");
@@ -76,6 +76,7 @@ internal static class CommandSurfaceTests
         ExpectText(live["input"]!.GetValue<string>(), "on");
         ExpectText(live["kind"]!.GetValue<string>(), "launch");
         ExpectText(live["launch_args"]!.GetValue<string>(), "-input");
+        ExpectText(live["games"]!.ToJsonString(), """[{"pid":42,"launched_utc":"2026-12-06T14:30:05Z","exited_utc":null}]""");
         ExpectText(RunnerDiagnostics.Describe(marker, false, "folder", record)["restore_pending"]!.ToJsonString(), "true");
         ExpectText(RunnerDiagnostics.Describe(marker, false, "folder", record)["restore_completed"]!.ToJsonString(), "false");
         ExpectText(RunnerDiagnostics.Describe(null, false, "folder", record)["restore_completed"]!.ToJsonString(), "true");
