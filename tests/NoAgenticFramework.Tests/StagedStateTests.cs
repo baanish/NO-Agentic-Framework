@@ -14,6 +14,8 @@ internal static class StagedStateTests
         ("staging damage requires a part and a finite damage fraction", Damage),
         ("staging pose refuses invalid heading and pitch", Pose),
         ("saved staging spawns retain their heading and positive climb angle", SavedPose),
+        ("a scenario's wind sets the staged mission's wind speed and the heading it blows toward, and nothing else", Wind),
+        ("lint refuses a wind out of range, with an unknown field, or on a mission the run does not stage", WindLint),
     };
 
     static void Aircraft()
@@ -69,5 +71,29 @@ internal static class StagedStateTests
         Expect(scenario.Aircraft == "Fighter1" && scenario.Livery == 2 && Math.Abs((double)q["x"]!) < 1e-6
             && Math.Abs((double)q["y"]! - 0.965925826) < 1e-6 && Math.Abs((double)q["z"]! - 0.258819045) < 1e-6
             && Math.Abs((double)q["w"]!) < 1e-6, "header values and quaternion for heading 180, pitch 30");
+    }
+
+    static void Wind()
+    {
+        var scenario = ScenarioFileTests.Parse(ScenarioFileTests.Check, ScenarioFileTests.Top + " \"wind\": { \"speed_mps\": 12.5, \"from_deg\": 270 },");
+        Expect(scenario.Wind == new MissionWind(12.5, 270), "header wind parsed");
+        string json = File.ReadAllText(scenario.MissionFile);
+        var original = JsonNode.Parse(json)!;
+        var result = JsonNode.Parse(SavedMission.WithWind(json, scenario.Wind))!;
+        Expect((double?)result["environment"]!["windSpeed"] == 12.5 && (double?)result["environment"]!["windHeading"] == 90, "wind from 270 blows toward 90");
+        Expect((double?)JsonNode.Parse(SavedMission.WithWind(json, new MissionWind(5, 90)))!["environment"]!["windHeading"] == 270, "wind from 90 blows toward 270, wrapped below 360");
+        original["environment"]!["windSpeed"] = 12.5;
+        original["environment"]!["windHeading"] = 90.0;
+        Expect(JsonNode.DeepEquals(original, result) && SavedMission.WithWind(json, null) == json, "every other field and absent wind stay unchanged");
+    }
+
+    static void WindLint()
+    {
+        string Error(string wind, string top = ScenarioFileTests.Top) => string.Join(" | ", ScenarioFileTests.Errors(ScenarioFileTests.Check, top + $" \"wind\": {wind},"));
+        ExpectContains(Error("{ \"speed_mps\": -1, \"from_deg\": 0 }"), "wind: { \"speed_mps\": metres per second, 0 or more");
+        ExpectContains(Error("{ \"speed_mps\": 5, \"from_deg\": 360 }"), "the compass bearing the wind blows from, 0 to under 360");
+        ExpectContains(Error("{ \"speed_mps\": 5 }"), "the compass bearing the wind blows from");
+        ExpectContains(Error("{ \"speed_mps\": 5, \"from_deg\": 0, \"gust_mps\": 2 }"), "wind: unknown field \"gust_mps\" (valid: speed_mps, from_deg)");
+        ExpectContains(Error("{ \"speed_mps\": 5, \"from_deg\": 0 }", "\"mission\": \"builtin:Escalation\", \"observe\": true, \"mods\": \"clean\","), "wind: sets the wind in the mission file the run stages");
     }
 }
