@@ -13,9 +13,10 @@ internal static class CliArguments
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
         ["sweep"] = ["game-dir", "monitor", "presentmon", "potato"],
         ["batch"] = ["game-dir", "speed", "realtime", "uncapped", "potato", "headless"],
+        ["prune"] = ["root", "older-than", "media", "all", "apply"],
         ["doctor"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = [], ["mcp"] = [],
     };
-    static readonly string[] Values = ["game-dir", "resolution", "monitor", "save-mission", "speed", "allow-apps", "game-arg", "join", "presentmon", "grep", "kind", "peer", "limit"];
+    static readonly string[] Values = ["game-dir", "resolution", "monitor", "save-mission", "speed", "allow-apps", "game-arg", "join", "presentmon", "grep", "kind", "peer", "limit", "root", "older-than"];
 
     /// <summary>The one flag given once per value; its value may start with "--", so a Doorstop flag reaches <see cref="Game.GameArgError"/> to be refused by name.</summary>
     internal const string GameArg = "game-arg";

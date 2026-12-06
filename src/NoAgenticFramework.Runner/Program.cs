@@ -56,6 +56,7 @@ internal static class Program
                no-agentic stop
                no-agentic doctor [--game-dir <dir>]
                no-agentic status [<run folder>]
+               no-agentic prune [--root <dir>] [--older-than <days>] [--media|--all] [--apply]
                no-agentic mcp
         Exit code 0 PASS (or MEASURED), 1 FAIL, 2 INCONCLUSIVE; lint exits 0 when clean, 2 on errors. Run folders go
         under .agentic/runs/ in the current directory. smoke runs in mirror; smoke installed:<id> --live runs the real install in live. The game window is minimized as soon as it appears,
@@ -161,9 +162,9 @@ internal static class Program
             Console.Error.WriteLine(argumentError);
             return 2;
         }
-        if (!OperatingSystem.IsWindows() && (args[0] is not ("lint" or "digest" or "trace" or "mcp") || CliArguments.IndexOf(args, "save-mission") >= 0))
+        if (!OperatingSystem.IsWindows() && (args[0] is not ("lint" or "digest" or "trace" or "prune" or "mcp") || CliArguments.IndexOf(args, "save-mission") >= 0))
         {
-            Console.Error.WriteLine($"no-agentic {args[0]}{(args[0] == "lint" ? " --save-mission" : "")} needs Windows; lint, digest and trace run anywhere");
+            Console.Error.WriteLine($"no-agentic {args[0]}{(args[0] == "lint" ? " --save-mission" : "")} needs Windows; lint, digest, trace and prune run anywhere");
             return 2;
         }
         if (args[0] == "status")
@@ -172,6 +173,7 @@ internal static class Program
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or System.ComponentModel.Win32Exception)
             { Console.Error.WriteLine(e.Message); return 2; }
         }
+        if (args[0] == "prune") return Prune(args);
         if (args[0] == "doctor") return RunnerDiagnostics.Doctor(args.Length > 1 ? args[2] : null);
 
         int at = CliArguments.IndexOf(args, "game-dir");
@@ -485,6 +487,99 @@ internal static class Program
     }
 
     /// <summary><c>no-agentic digest &lt;run folder&gt;</c>: the digest a finished run printed with --digest; exit the run's own code.</summary>
+    /// <summary>
+    /// Prints which run folders under the root prune would empty of bulk, or with --apply empties them. Exit 0 when the plan
+    /// printed or every target was deleted, 2 on a bad argument or a target it could not delete.
+    /// </summary>
+    static int Prune(string[] args)
+    {
+        string root;
+        try
+        {
+            root = Path.GetFullPath(CliArguments.Value(args, "root") ?? Path.Combine(Directory.GetCurrentDirectory(), ".agentic", "runs"));
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            Console.Error.WriteLine($"--root is not a usable path: {e.Message}");
+            return 2;
+        }
+
+        string? olderText = CliArguments.Value(args, "older-than");
+        double olderThan = RunPrune.DefaultOlderThanDays;
+        if (olderText is not null && !(double.TryParse(olderText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out olderThan) && olderThan >= 0))
+        {
+            Console.Error.WriteLine($"--older-than takes a number of days, 0 or more; got '{olderText}'");
+            return 2;
+        }
+
+        if (CliArguments.Has(args, "media") && CliArguments.Has(args, "all"))
+        {
+            Console.Error.WriteLine("--media and --all are two scopes; pass one");
+            return 2;
+        }
+
+        if (!Directory.Exists(root))
+        {
+            Console.Error.WriteLine($"{root} is not a folder");
+            return 2;
+        }
+
+        var scope = CliArguments.Has(args, "all") ? PruneScope.All : CliArguments.Has(args, "media") ? PruneScope.Media : PruneScope.Bulk;
+        bool apply = CliArguments.Has(args, "apply");
+        FileStream? held = null;
+        if (apply)
+        {
+            try
+            {
+                held = Session.OpenLock();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"cannot take the session lock, held through a scripted run and while a launch starts; nothing deleted, try again once it is done: {e.Message}");
+                return 2;
+            }
+        }
+
+        using var _ = held;
+        SessionMarker? marker;
+        try
+        {
+            marker = Session.ReadMarker();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Console.Error.WriteLine($"cannot read the session marker, so the session's run is unknown; nothing planned: {e.Message}");
+            return 2;
+        }
+
+        int runFolders;
+        List<PruneRun> plan;
+        try
+        {
+            runFolders = RunPrune.RunFolders(root).Count();
+            plan = RunPrune.Plan(root, olderThan, scope, DateTime.UtcNow, marker?.Run);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"cannot read a folder under the root; nothing planned: {e.Message}");
+            return 2;
+        }
+
+        held?.Dispose();
+
+        RunPrune.Lines(root, runFolders, olderThan, scope, plan).ForEach(Console.WriteLine);
+        if (!apply)
+        {
+            Console.WriteLine("Nothing was deleted; add --apply to delete it.");
+            return 0;
+        }
+
+        var (freed, errors) = RunPrune.Apply(plan);
+        errors.ForEach(error => Console.WriteLine("  not deleted: " + error));
+        Console.WriteLine($"Freed {RunPrune.Bytes(freed)}" + (errors.Count == 0 ? "." : $"; {errors.Count} path(s) not deleted."));
+        return errors.Count == 0 ? 0 : 2;
+    }
+
     static int PrintDigest(string folder)
     {
         if (!Directory.Exists(folder))

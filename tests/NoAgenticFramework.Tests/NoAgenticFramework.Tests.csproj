@@ -34,6 +34,7 @@
     <Compile Include="..\..\src\NoAgenticFramework.Runner\WindowLayout.cs" Link="Runner\WindowLayout.cs" />
     <Compile Include="..\..\src\NoAgenticFramework.Runner\Sweep.cs" Link="Runner\Sweep.cs" />
     <Compile Include="..\..\src\NoAgenticFramework.Runner\ModCost.cs" Link="Runner\ModCost.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\RunPrune.cs" Link="Runner\RunPrune.cs" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
     <!-- The scenario-local check fixtures are the runner's to compile, one of them broken on purpose. -->
     <Compile Remove="Fixtures\**" />
