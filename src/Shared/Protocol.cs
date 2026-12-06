@@ -1237,6 +1237,12 @@ public static class SampleFields
     /// <summary><c>mods.&lt;guid&gt;.&lt;key&gt;</c>: what a plugin's public <see cref="AgenticState"/>() returned (decision 6); the ready reply lists those plugins' GUIDs under it.</summary>
     public const string Mods = "mods";
 
+    /// <summary>
+    /// The GUIDs whose <see cref="AgenticState"/>() a trace sample leaves out of <see cref="Mods"/> because it serialized the same
+    /// as the block last written for that GUID; a reader carries that block forward. A GUID in neither returned nothing.
+    /// </summary>
+    public const string ModsUnchanged = "mods_unchanged";
+
     /// <summary>The parameterless method a mod's plugin class declares for internal state it neither draws, logs nor configures.</summary>
     public const string AgenticState = "AgenticState";
 

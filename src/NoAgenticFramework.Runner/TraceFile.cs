@@ -6,11 +6,13 @@ namespace NoAgenticFramework.Runner;
 
 /// <summary>
 /// Reads trace.jsonl while the game writes it. Only complete lines are parsed, so a half-written last line waits for the
-/// next read; a crashed game still leaves every line it finished.
+/// next read; a crashed game still leaves every line it finished. A sample's <c>mods_unchanged</c> GUIDs read as the block
+/// last written for each, so every sample has every mod's state as the plugin read it.
 /// </summary>
 public sealed class TraceFile(string path)
 {
     readonly List<TraceRecord> records = new();
+    readonly Dictionary<string, ModBlock> modsWritten = new();
     long offset;
 
     public IReadOnlyList<TraceRecord> Records => records;
@@ -47,18 +49,51 @@ public sealed class TraceFile(string path)
         {
             if (line.Trim().Length > 0)
             {
-                records.Add(Parse(line));
+                records.Add(Parse(line, modsWritten));
             }
         }
     }
 
-    public static TraceRecord Parse(string line)
+    /// <summary>One record read alone, with no earlier mod blocks to carry forward.</summary>
+    public static TraceRecord Parse(string line) => Parse(line, new());
+
+    /// <summary>
+    /// One record; <paramref name="modsWritten"/> holds each mod's block as the trace last wrote it, which this record's
+    /// <c>mods</c> updates and its <c>mods_unchanged</c> reads.
+    /// </summary>
+    static TraceRecord Parse(string line, Dictionary<string, ModBlock> modsWritten)
     {
         using var doc = JsonDocument.Parse(line);
         var fields = new Dictionary<string, object>();
         var lists = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>>();
-        Flatten(doc.RootElement, "", fields, lists);
         var root = doc.RootElement;
+        foreach (var p in root.EnumerateObject())
+        {
+            if (p.Name == SampleFields.Mods && p.Value.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var mod in p.Value.EnumerateObject())
+                {
+                    var block = modsWritten[mod.Name] = new ModBlock(new(), new());
+                    Flatten(new[] { mod }, SampleFields.Mods + ".", block.Fields, block.Lists);
+                    block.CopyTo(fields, lists);
+                }
+            }
+            else if (p.Name == SampleFields.ModsUnchanged && p.Value.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var guid in p.Value.EnumerateArray())
+                {
+                    if (guid.GetString() is { } g && modsWritten.TryGetValue(g, out var block))
+                    {
+                        block.CopyTo(fields, lists);
+                    }
+                }
+            }
+            else
+            {
+                Flatten(new[] { p }, "", fields, lists);
+            }
+        }
+
         return new TraceRecord
         {
             Kind = root.TryGetProperty(RecordFields.Kind, out var k) ? k.GetString() ?? "" : "",
@@ -85,9 +120,12 @@ public sealed class TraceFile(string path)
     /// with a non-empty key under that key, and the AI list's <see cref="TruthFields.NearestRangeM"/>. Every list's objects also go
     /// into <paramref name="lists"/> for named checks.
     /// </summary>
-    static void Flatten(JsonElement e, string prefix, Dictionary<string, object> into, Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> lists)
+    static void Flatten(JsonElement e, string prefix, Dictionary<string, object> into, Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> lists) =>
+        Flatten(e.EnumerateObject(), prefix, into, lists);
+
+    static void Flatten(IEnumerable<JsonProperty> properties, string prefix, Dictionary<string, object> into, Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> lists)
     {
-        foreach (var p in e.EnumerateObject())
+        foreach (var p in properties)
         {
             string path = prefix + p.Name;
             switch (p.Value.ValueKind)
@@ -139,6 +177,23 @@ public sealed class TraceFile(string path)
                     }
 
                     break;
+            }
+        }
+    }
+
+    /// <summary>One mod's state block as flattened paths under <c>mods.&lt;guid&gt;</c>, and its lists.</summary>
+    sealed record ModBlock(Dictionary<string, object> Fields, Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> Lists)
+    {
+        public void CopyTo(Dictionary<string, object> fields, Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> lists)
+        {
+            foreach (var (path, value) in Fields)
+            {
+                fields[path] = value;
+            }
+
+            foreach (var (path, list) in Lists)
+            {
+                lists[path] = list;
             }
         }
     }

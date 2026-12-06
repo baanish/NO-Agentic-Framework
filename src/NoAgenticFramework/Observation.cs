@@ -281,8 +281,11 @@ internal sealed class Observation
         warning = null;
     }
 
-    /// <summary>A sample's groups: own, contacts, threats, the UI readback, fly, the mods' own state, focused, and what writing them cost.</summary>
-    public void WriteSample(JsonTextWriter w)
+    /// <summary>
+    /// A sample's groups: own, contacts, threats, the UI readback, fly, the mods' own state, focused, and what writing them cost.
+    /// <paramref name="modsWritten"/> is the trace's record of the mod blocks it holds, null for a sample written whole.
+    /// </summary>
+    public void WriteSample(JsonTextWriter w, Dictionary<string, string>? modsWritten)
     {
         clock.Restart();
         GameManager.GetLocalAircraft(out var ac);
@@ -317,7 +320,7 @@ internal sealed class Observation
         }
 
         ScreenshotCamera.WriteAttached(w);
-        ModState.Write(w);
+        ModState.Write(w, modsWritten);
         Field(w, F.Focused, HoldsForeground());
         Field(w, F.MapOpen, DynamicMap.mapMaximized);
         var map = SceneSingleton<DynamicMap>.i;
