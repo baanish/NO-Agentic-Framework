@@ -143,6 +143,17 @@ public static class ObservationRules
     }
 
     /// <summary>
+    /// Why <c>watch</c> refuses <paramref name="names"/>, or null. A name no Graphic in <paramref name="all"/> carries (a typo, a
+    /// container with no Graphic of its own, a clone the mod hasn't made yet) is refused with the closest names that exist,
+    /// unless <paramref name="absentOk"/> says the scenario means to watch it absent.
+    /// </summary>
+    public static string? WatchRefusal(IReadOnlyList<string> names, IReadOnlyList<string> all, bool absentOk) =>
+        absentOk || names.Where(n => !all.Contains(n)).ToList() is not { Count: > 0 } unmatched ? null
+        : string.Join("; ", unmatched.Select(n => $"no UI graphic is named {n} (closest: {string.Join(", ", ClosestNames(n, all))})"))
+            + ". Watch the GameObject that holds the Image or text, once the mod has made it; call ui filter=<part of a name> lists them;"
+            + $" {CommandArgs.AbsentOk}=true watches a name that may never appear";
+
+    /// <summary>
     /// The scene's graphic names closest to a watched <paramref name="name"/> that none carries, for its refusal: those holding
     /// it first, then by edit distance, ignoring case; at most three.
     /// </summary>

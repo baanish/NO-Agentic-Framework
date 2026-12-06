@@ -438,6 +438,8 @@ internal static class ScenarioFileTests
         ExpectContains(Errors("{ \"check\": { \"visible\": \"Arrow\", \"with_text\": 1 } }", top)[0], "with_text: true for any text, or the text itself");
         ExpectContains(Errors(Check, Top + " \"ui\": [\"Hud.Arrow\"],")[0], "ui[0]: \"Hud.Arrow\" is not a UI name this build can watch");
         ExpectContains(Errors("{ \"watch\": { \"ui\": \"A,,B\" } }, " + Check)[0], "steps[0].watch.ui: \"\" is not a UI name");
+        ExpectText(string.Join(" ", Parse("{ \"watch\": { \"ui\": \"Late\", \"absent_ok\": true } }, { \"check\": { \"not\": { \"visible\": \"Late\" } } }").Steps[0].Args), "ui=Late absent_ok=true");
+        ExpectText(Errors("{ \"watch\": { \"ui\": \"Late\", \"absent_ok\": \"yes\" } }, " + Check)[0], "steps[0].watch.absent_ok: takes true or false");
     }
 
     static void ConfigArguments()

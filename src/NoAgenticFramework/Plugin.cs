@@ -641,7 +641,13 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse("watch needs ui=<name>[,<name>]: GameObject names, without dots");
         }
 
-        return ui.Watch(names);
+        args.TryGetValue(CommandArgs.AbsentOk, out var absentOk);
+        if (absentOk is not (null or "true" or "false"))
+        {
+            return Refuse($"{CommandArgs.AbsentOk}={absentOk}: use true or false");
+        }
+
+        return ui.Watch(names, absentOk == "true");
     }
 
     /// <summary>A mark event to slice the trace by, also logged so LogOutput.log and player.log line up with it.</summary>
