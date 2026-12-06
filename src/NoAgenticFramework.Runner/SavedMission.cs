@@ -16,8 +16,26 @@ public sealed record SpawnsCarried(string Json, IReadOnlyList<string> Units, IRe
 /// mission start (MissionObjectivesFactory.GetUnspawnedUnits), so a spawn the steps run later comes from a hidden WaitSeconds
 /// objective, started with Mission Start, whose SpawnUnit outcome spawns it, the pattern the game's own missions use.
 /// </summary>
+/// <summary>A scenario's <c>"wind"</c>: its speed in metres per second and the compass bearing in degrees it blows from, as a weather report gives it.</summary>
+public sealed record MissionWind(double SpeedMps, double FromDeg);
+
 public static class SavedMission
 {
+    /// <summary>
+    /// The mission with its environment's <c>windSpeed</c> and <c>windHeading</c> set from <paramref name="wind"/>. The game turns
+    /// its WindZone to <c>windHeading</c> and blows the wind along the zone's forward (LevelInfo.UpdateWindHeading and
+    /// UpdateWindVelocity), so <c>windHeading</c> is the bearing the wind blows toward, 180 degrees from the one it comes from.
+    /// </summary>
+    public static string WithWind(string json, MissionWind? wind)
+    {
+        if (wind is null) return json;
+        var root = JsonNode.Parse(json)!.AsObject();
+        if (root["environment"] is not JsonObject environment) throw new HarnessException("wind needs the mission's environment object");
+        environment["windSpeed"] = wind.SpeedMps;
+        environment["windHeading"] = (wind.FromDeg + 180) % 360;
+        return root.ToJsonString();
+    }
+
     public static string WithAircraft(string json, string? aircraft, int? livery)
     {
         if (aircraft is null) return json;
