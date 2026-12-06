@@ -187,8 +187,9 @@ public static class CommandNames
     public const string Config = "config";
 
     /// <summary>
-    /// <c>watch ui=&lt;name&gt;[,&lt;name&gt;]</c>: adds GameObject names to the UI readback, so a name can't hold a comma, nor a
-    /// dot (it is a path segment); a name no scene Graphic carries is refused with the closest ones that do.
+    /// <c>watch ui=&lt;name&gt;[,&lt;name&gt;] [absent_ok=true]</c>: adds GameObject names to the UI readback, so a name can't hold a
+    /// comma, nor a dot (it is a path segment); a name no scene Graphic carries is refused with the closest ones that do, unless
+    /// <see cref="CommandArgs.AbsentOk"/> watches it as absent.
     /// </summary>
     public const string Watch = "watch";
 
@@ -293,7 +294,7 @@ public static class CommandNames
             CommandArgs.SpeedMps, CommandArgs.Name, CommandArgs.HoldFire, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.Livery,
         },
         [Config] = new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key, CommandArgs.Value },
-        [Watch] = new[] { CommandArgs.Ui },
+        [Watch] = new[] { CommandArgs.Ui, CommandArgs.AbsentOk },
         [Screenshot] = new[] { CommandArgs.Name },
         [Act] = new[]
         {
@@ -399,6 +400,9 @@ public static class CommandArgs
     public const string Show = "show", Search = "search";
     public const string Filter = "filter";
     public const string Ui = "ui";
+
+    /// <summary>watch's own: true watches a name no scene Graphic carries yet, listed with no instances until one appears, so a check can assert it never shows.</summary>
+    public const string AbsentOk = "absent_ok";
     public const string Label = "label";
     public const string Scale = "scale";
     public const string TimeScaleRange = "a number from 0 to 4 (0 pauses, 1 is normal)";

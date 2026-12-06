@@ -1,0 +1,20 @@
+// An element a mod never shows: the fixture mod makes no AgenticFixtureButton while its Button setting is off, so a plain
+// watch of that name is refused as a typo. absent_ok=true watches it anyway, listed with no instances, and the check holds
+// not visible for 10 s. Turning Button on then makes the button, and the same watch reads it visible.
+// Clean tier: the framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/never_created.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "watch": { "ui": "AgenticFixtureButton", "absent_ok": true } },
+    { "check": { "all": [ { "not": { "visible": "AgenticFixtureButton" } }, { "path": "ui.AgenticFixtureButton.enabled_count", "eq": 0 } ] },
+      "for": 10, "label": "the button the mod never made is not visible and not listed for 10 s" },
+
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "Button", "value": true } },
+    { "check": { "visible": "AgenticFixtureButton" }, "within": 2, "label": "once the mod makes the button, the watch reads it visible" },
+  ],
+}

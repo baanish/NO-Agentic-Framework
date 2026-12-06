@@ -970,6 +970,11 @@ public static class ScenarioFile
                     earlier.Ui.Add(ok);
                 }
             }
+
+            if (body.TryGetProperty(CommandArgs.AbsentOk, out var absent) && absent.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                errors.Add($"{at}.watch.{CommandArgs.AbsentOk}: takes true or false");
+            }
         }
 
         if (kind == CommandNames.Screenshot)

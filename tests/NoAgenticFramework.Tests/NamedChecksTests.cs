@@ -18,6 +18,7 @@ internal static class NamedChecksTests
         ("on recorded samples the arrow points at m1 within 1 deg, and sits on the bottom edge for a missile astern and below", RecordedArrow),
         ("ui_on_edge judges the arrow paired with its missile among every known missile, fails when none is, and names every edge the rect reaches", OnEdgePairsAmongAllMissiles),
         ("the ui listing filters by name in any case, orders by path and caps; a watch matching nothing names the closest", Discovery),
+        ("a watch refuses a name no graphic carries unless absent_ok, and an absent name's empty list reads not visible", AbsentWatch),
         ("on_minus_off takes each side's mean over its slices, so on, off, off, on cancels a steady drift, and one side alone is unreadable", OnMinusOff),
         ("log_value reads the latest matching line's first group as a number, compared like a field; no line or no number is unreadable", LogValue),
         ("a frames event's mean, 95th and 99th percentile, by nearest rank", FrameStats),
@@ -224,6 +225,23 @@ internal static class NamedChecksTests
             "Arrow for m1 at x_px 640, y_px 700 (32 by 40 px) on the bottom edge");
         ExpectText(string.Join(" ", NamedChecks.EdgesReached(2, 2, 10, 10, 1280, 720)), "top left");
         ExpectText(string.Join(" ", NamedChecks.EdgesReached(640, 360, 10, 10, 1280, 720)), "");
+    }
+
+    /// <summary>
+    /// A typo must never pass as a hidden element, so a watch refuses a name no graphic carries; absent_ok is the scenario saying
+    /// the name may never appear, and the readback then lists it with no instances, which no visible check can pass.
+    /// </summary>
+    static void AbsentWatch()
+    {
+        var names = new List<string> { "AgenticFixtureArrow", "AgenticFixtureLabel" };
+        ExpectText(Rules.WatchRefusal(new[] { "AgenticFixtureButton", "AgenticFixtureArrow" }, names, absentOk: false) ?? "",
+            "no UI graphic is named AgenticFixtureButton (closest: AgenticFixtureArrow, AgenticFixtureLabel). Watch the GameObject that holds the Image or text,"
+            + " once the mod has made it; call ui filter=<part of a name> lists them; absent_ok=true watches a name that may never appear");
+        Expect(Rules.WatchRefusal(new[] { "AgenticFixtureButton" }, names, absentOk: true) is null, "absent_ok watches a name no graphic carries");
+        Expect(Rules.WatchRefusal(names, names, absentOk: false) is null, "names that exist are watched without absent_ok");
+        var absent = new VisibleCondition { Ui = "Arrow" }.Read(Sample("[]"), NoTrace);
+        Expect(!absent.Ok, "an absent name is not visible");
+        ExpectText(absent.Detail, "no visible Arrow: none listed (no Graphic named Arrow is enabled and active)");
     }
 
     const string M2Blind = """{"id":42,"name":"m2","marker":"none"}""";

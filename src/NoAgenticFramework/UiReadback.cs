@@ -52,17 +52,15 @@ internal sealed class UiReadback
 
     /// <summary>
     /// <c>watch</c>: adds names to the readback and answers each watched name with how many scene Graphics carry it, inactive
-    /// ones included. A name none carries (a typo, a container with no Graphic of its own, a clone the mod hasn't made yet) is
-    /// refused with the closest names that exist, and nothing is added.
+    /// ones included. A name none carries is refused and nothing is added (<see cref="Rules.WatchRefusal"/>), unless
+    /// <paramref name="absentOk"/>: then it is listed with no instances until a Graphic carrying it appears.
     /// </summary>
-    public Dictionary<string, object?> Watch(IReadOnlyList<string> names)
+    public Dictionary<string, object?> Watch(IReadOnlyList<string> names, bool absentOk)
     {
         var all = UnityEngine.Object.FindObjectsOfType<Graphic>(includeInactive: true).Select(g => g.gameObject.name).ToList();
-        var unmatched = names.Where(n => !all.Contains(n)).ToList();
-        if (unmatched.Count > 0)
+        if (Rules.WatchRefusal(names, all, absentOk) is { } refused)
         {
-            return Plugin.Refuse(string.Join("; ", unmatched.Select(n => $"no UI graphic is named {n} (closest: {string.Join(", ", Rules.ClosestNames(n, all))})"))
-                + ". Watch the GameObject that holds the Image or text, once the mod has made it; call ui filter=<part of a name> lists them");
+            return Plugin.Refuse(refused);
         }
 
         foreach (var name in names.Where(n => !watched.ContainsKey(n)))
