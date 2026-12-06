@@ -144,7 +144,7 @@ public static class ScenarioFile
     /// <summary>Each named check's fields; <c>visible</c> takes its UI name as its own value.</summary>
     static readonly Dictionary<string, string[]> NamedCheckFields = new()
     {
-        [NamedChecks.Visible] = new[] { NamedChecks.Visible, NamedChecks.WithText },
+        [NamedChecks.Visible] = new[] { NamedChecks.Visible, NamedChecks.WithText, NamedChecks.WithTextContains },
         [NamedChecks.UiPointsAt] = new[] { NamedChecks.Ui, NamedChecks.Missile, NamedChecks.TolDeg },
         [NamedChecks.UiOnEdge] = new[] { NamedChecks.Ui, NamedChecks.Missile, NamedChecks.Edge },
     };
@@ -1363,7 +1363,7 @@ public static class ScenarioFile
     }
 
     /// <summary>
-    /// A named check: <c>{ "visible": "&lt;ui&gt;", "with_text": true | "&lt;text&gt;" }</c>, or <c>ui_points_at</c> and
+    /// A named check: <c>{ "visible": "&lt;ui&gt;", "with_text": true | "&lt;text&gt;" }</c> or <c>"with_text_contains": "&lt;part&gt;"</c>, or <c>ui_points_at</c> and
     /// <c>ui_on_edge</c> over an object of fields. The UI name must be watched and a missile an earlier spawn's name.
     /// </summary>
     static Condition? ParseNamedCheck(string kind, JsonElement c, JsonElement body, string at, List<string> errors, Earlier earlier)
@@ -1419,7 +1419,21 @@ public static class ScenarioFile
                     }
                 }
 
-                return errors.Count > before ? null : new VisibleCondition { Ui = ui!, WithText = text };
+                string? part = null;
+                if (c.TryGetProperty(NamedChecks.WithTextContains, out var contains))
+                {
+                    part = contains.ValueKind == JsonValueKind.String ? contains.GetString() : null;
+                    if (string.IsNullOrEmpty(part))
+                    {
+                        errors.Add($"{at}.{NamedChecks.WithTextContains}: the part of the text to find, a string that is not empty");
+                    }
+                    else if (c.TryGetProperty(NamedChecks.WithText, out _))
+                    {
+                        errors.Add($"{at}: takes {NamedChecks.WithText} or {NamedChecks.WithTextContains}, not both");
+                    }
+                }
+
+                return errors.Count > before ? null : new VisibleCondition { Ui = ui!, WithText = text, WithTextContains = part };
             case NamedChecks.UiPointsAt:
                 double tol = args.TryGetProperty(NamedChecks.TolDeg, out var tolJson) ? Positive(tolJson, $"{at}.{NamedChecks.TolDeg}", errors) : 0;
                 if (tol == 0 && !args.TryGetProperty(NamedChecks.TolDeg, out _))

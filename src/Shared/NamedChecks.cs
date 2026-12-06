@@ -26,7 +26,7 @@ public static class NamedChecks
     public const string LogValue = "log_value", OnMinusOff = "on_minus_off", Change = "change";
 
     // Their arguments.
-    public const string WithText = "with_text";
+    public const string WithText = "with_text", WithTextContains = "with_text_contains";
     public const string Ui = "ui";
     public const string Missile = "missile";
     public const string TolDeg = "tol_deg";
@@ -172,23 +172,29 @@ public abstract class UiCheck : Condition
 
 /// <summary>
 /// <c>{ "visible": "&lt;ui&gt;" }</c>: at least one visible instance; with <c>"with_text": true</c> one with any text, with a
-/// string one with exactly that text.
+/// string one with exactly that text; with <c>"with_text_contains"</c> one whose text holds that string, case included.
 /// </summary>
 public sealed class VisibleCondition : UiCheck
 {
     /// <summary>Null: any visible instance. Empty: one with any text. Otherwise one with exactly this text.</summary>
     public string? WithText { get; init; }
 
+    /// <summary>When set, one whose text holds this string, compared ordinally; <see cref="WithText"/> is then null.</summary>
+    public string? WithTextContains { get; init; }
+
     protected override Reading ReadListed(TraceRecord sample, IReadOnlyList<Item> listed, List<Item> seen)
     {
-        var hit = seen.FirstOrDefault(i => WithText is null
-            || (i.TryGetValue(SampleFields.Text, out var t) && t is string text && (WithText.Length == 0 ? text.Length > 0 : text == WithText)));
+        var hit = seen.FirstOrDefault(i => (WithText is null && WithTextContains is null)
+            || (i.TryGetValue(SampleFields.Text, out var t) && t is string text
+                && (WithTextContains is not null ? text.Contains(WithTextContains)
+                    : WithText!.Length == 0 ? text.Length > 0 : text == WithText)));
         if (hit is not null)
         {
             return new Reading(true, 0, $"{Ui} visible at {NamedChecks.Where(hit)}{NamedChecks.TextPart(hit)}");
         }
 
-        string wanted = WithText is null ? "" : WithText.Length == 0 ? " with text" : $" with text \"{WithText}\"";
+        string wanted = WithTextContains is not null ? $" with text containing \"{WithTextContains}\""
+            : WithText is null ? "" : WithText.Length == 0 ? " with text" : $" with text \"{WithText}\"";
         return new Reading(false, -1, seen.Count > 0 ? $"no visible {Ui}{wanted}: {NamedChecks.Describe(seen[0])}"
             : listed.Count == 0 ? $"no visible {Ui}: none listed (no Graphic named {Ui} is enabled and active)"
             : $"no visible {Ui}: {listed.Count} listed, the first at {NamedChecks.Describe(listed[0])}");
