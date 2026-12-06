@@ -15,7 +15,10 @@ namespace NoAgenticFramework;
 /// trace.jsonl, written with the game's own Newtonsoft.Json and flushed per line: a header once the commands are registered,
 /// samples at <see cref="Protocol.TraceHz"/> on wall time while the gate is active (their content is <see cref="Observation"/>'s),
 /// events, a <c>time_scale</c> event whenever Time.timeScale changes, every command with its reply, and log records. Logs
-/// from the mods are kept at every level, the game's own ("Unity Log") from Error up.
+/// from the mods are kept at every level, the game's own ("Unity Log") from Error up. A log line identical to the one before it
+/// (level, source and text) is counted instead of written: the run of repeats becomes one record with <c>repeat</c>, stamped with
+/// the first repeat's time and carrying the last's as <c>last_t</c>, written at the next different line, when the trace closes,
+/// or once the run is <see cref="RepeatFlushS"/> wall seconds old.
 /// </summary>
 internal sealed class Trace : ILogListener
 {
@@ -25,6 +28,16 @@ internal sealed class Trace : ILogListener
     readonly ConcurrentQueue<(string Level, string Source, string Text)> logs = new();
     float nextSampleAt, lastScale;
     bool broken;
+
+    /// <summary>
+    /// How long a run of repeats waits before it is written anyway, and a new run starts: a mod that logs the same line every
+    /// frame for the whole run would otherwise hide it from a live log check until it stopped, and a crash would lose the count.
+    /// </summary>
+    const float RepeatFlushS = 1f;
+
+    (string Level, string Source, string Text)? lastLog;
+    int repeats, firstRepeatFrame;
+    float firstRepeatT, firstRepeatRt, lastRepeatT;
 
     /// <summary>
     /// Samples a second: <see cref="Protocol.TraceHz"/>, or a scenario's <c>sample_hz</c> capped at the physics rate, since a
@@ -80,7 +93,25 @@ internal sealed class Trace : ILogListener
 
         while (logs.TryDequeue(out var log))
         {
+            if (log == lastLog)
+            {
+                if (repeats++ == 0)
+                {
+                    (firstRepeatT, firstRepeatRt, firstRepeatFrame) = (Time.time, Time.realtimeSinceStartup, Time.frameCount);
+                }
+
+                lastRepeatT = Time.time;
+                continue;
+            }
+
+            WriteRepeats();
+            lastLog = log;
             Record(RecordKinds.Log, (RecordFields.Level, log.Level), (RecordFields.Source, log.Source), (RecordFields.Text, log.Text));
+        }
+
+        if (repeats > 0 && Time.realtimeSinceStartup - firstRepeatRt >= RepeatFlushS)
+        {
+            WriteRepeats();
         }
 
         // The time command records its own writes through TimeScale, so any change seen here is the game's (a pause menu, say).
@@ -111,14 +142,16 @@ internal sealed class Trace : ILogListener
     public void Event(string name, params (string Field, object Value)[] fields) => Record(RecordKinds.Event, [(RecordFields.Name, name), .. fields]);
 
     /// <summary>A record of flat name and value pairs.</summary>
-    void Record(string kind, params (string Field, object Value)[] fields) => Write(kind, w =>
+    void Record(string kind, params (string Field, object Value)[] fields) => Write(kind, Fields(fields));
+
+    static Action<JsonTextWriter> Fields((string Field, object Value)[] fields) => w =>
     {
         foreach (var (field, value) in fields)
         {
             w.WritePropertyName(field);
             w.WriteValue(value);
         }
-    });
+    };
 
     public void LogEvent(object sender, LogEventArgs e)
     {
@@ -141,12 +174,31 @@ internal sealed class Trace : ILogListener
         }
     }
 
-    public void Dispose() => writer.Dispose();
+    /// <summary>The run of repeats of the last log line, if any, as one record at the first repeat's time.</summary>
+    void WriteRepeats()
+    {
+        if (repeats > 0 && lastLog is { } log)
+        {
+            Write(RecordKinds.Log, Fields([(RecordFields.Level, log.Level), (RecordFields.Source, log.Source), (RecordFields.Text, log.Text),
+                (RecordFields.Repeat, repeats), (RecordFields.LastSimTime, Math.Round(lastRepeatT, 3))]), (firstRepeatT, firstRepeatRt, firstRepeatFrame));
+        }
+
+        repeats = 0;
+    }
+
+    public void Dispose()
+    {
+        WriteRepeats();
+        writer.Dispose();
+    }
 
     bool focused = UnityEngine.Application.isFocused;
 
     /// <summary>One record as the trace would hold it, without writing it: a screenshot's sidecar is a sample from its frame.</summary>
-    public static string Render(string kind, Action<JsonTextWriter> body)
+    public static string Render(string kind, Action<JsonTextWriter> body) =>
+        Render(kind, (Time.time, Time.realtimeSinceStartup, Time.frameCount), body);
+
+    static string Render(string kind, (float T, float Rt, int Frame) at, Action<JsonTextWriter> body)
     {
         var text = new StringWriter(CultureInfo.InvariantCulture);
         using (var w = new JsonTextWriter(text))
@@ -155,11 +207,11 @@ internal sealed class Trace : ILogListener
             w.WritePropertyName(RecordFields.Kind);
             w.WriteValue(kind);
             w.WritePropertyName(RecordFields.SimTime);
-            w.WriteValue(Math.Round(Time.time, 3));
+            w.WriteValue(Math.Round(at.T, 3));
             w.WritePropertyName(RecordFields.WallTime);
-            w.WriteValue(Math.Round(Time.realtimeSinceStartup, 3));
+            w.WriteValue(Math.Round(at.Rt, 3));
             w.WritePropertyName(RecordFields.Frame);
-            w.WriteValue(Time.frameCount);
+            w.WriteValue(at.Frame);
             body(w);
             w.WriteEndObject();
         }
@@ -168,7 +220,7 @@ internal sealed class Trace : ILogListener
     }
 
     /// <summary>Writes one record and returns its line, or null once the trace has broken.</summary>
-    string? Write(string kind, Action<JsonTextWriter> body)
+    string? Write(string kind, Action<JsonTextWriter> body, (float T, float Rt, int Frame)? at = null)
     {
         if (broken)
         {
@@ -177,7 +229,7 @@ internal sealed class Trace : ILogListener
 
         try
         {
-            string line = Render(kind, body);
+            string line = at is { } stamp ? Render(kind, stamp, body) : Render(kind, body);
             writer.WriteLine(line);
             return line;
         }

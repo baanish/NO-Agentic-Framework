@@ -472,6 +472,7 @@ The sample's `hangar` group is written while the player has no aircraft or the m
   - `owner:` means the owner took the run over (the takeover key, or a button on the panel). That taints the run whatever else passed or failed, so run it again for a verdict.
 - Other mods' errors are listed as noise under the story's header and never judged.
 - Never load `trace.jsonl` whole: search it for the lines one specific question needs, or hand it to a subagent with that question if your harness has one.
+- The trace writes a log line identical to the one before it (same level, source and text) only once. Its repeats become one log record with `repeat`, their count, stamped with the first repeat's `t` and carrying the last one's as `last_t`. That record is written at the next different line, when the trace closes, or once the repeats are a wall second old, so a mod that logs a line every frame adds about one record a second, and the record can follow records whose `t` is later. The story's log summary counts every repeat, and `log` and `log_value` checks read a repeat record as the line itself. `LogOutput.log` keeps every line.
 
 ## The owner's takeover key and panel
 

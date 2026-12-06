@@ -11,6 +11,7 @@ internal static class StoryTests
     {
         ("the story tells the recorded smoke run in time order and names steps never run", TellsTheRun),
         ("a repeated log line appears once with its count", RepeatsCollapse),
+        ("a log line the trace collapsed counts every repeat it stands for", CollapsedRepeatsCount),
         ("the header tells the notes, the reason, a locked session, the repo and other mods' noise, collapsed and capped", HeaderAndNoise),
         ("a flood of noise and log lines together still fits the cap, with the dropped range named and the footer last", BoundedWithNoise),
         ("the runner's quit is told after the last step, even when a pause froze sim time", QuitComesLast),
@@ -116,6 +117,20 @@ internal static class StoryTests
         var trace = Enumerable.Range(0, 50).Select(i => LogRecord(5 + i, "Error", "Disabled after an error; the game is unaffected.\n  at X")).ToList();
         var lines = Build(trace).Split('\n').Where(l => l.Contains("Disabled after an error", StringComparison.Ordinal)).ToList();
         ExpectText(string.Join("|", lines), "t=5     log   Error NO Missile Indicators: Disabled after an error; the game is unaffected. (x50)");
+    }
+
+    /// <summary>The plugin's shape: the line once, then a record per run of repeats with its count, one of them after an unrelated sample.</summary>
+    static void CollapsedRepeatsCount()
+    {
+        var trace = new[]
+        {
+            """{"k":"l","t":5,"rt":6,"f":300,"level":"Warning","source":"NO Missile Indicators","text":"Lost the HUD"}""",
+            """{"k":"s","t":5.1,"rt":6.1,"f":306}""",
+            """{"k":"l","t":5.02,"rt":6.02,"f":301,"level":"Warning","source":"NO Missile Indicators","text":"Lost the HUD","repeat":59,"last_t":5.98}""",
+            """{"k":"l","t":6,"rt":7,"f":360,"level":"Warning","source":"NO Missile Indicators","text":"Lost the HUD","repeat":149940,"last_t":2504.98}""",
+        }.Select(TraceFile.Parse).ToList();
+        var lines = Build(trace).Split('\n').Where(l => l.Contains("Lost the HUD", StringComparison.Ordinal)).ToList();
+        ExpectText(string.Join("|", lines), "t=5     log   Warning NO Missile Indicators: Lost the HUD (x150000)");
     }
 
     static readonly StoryRun Mirror = new()
