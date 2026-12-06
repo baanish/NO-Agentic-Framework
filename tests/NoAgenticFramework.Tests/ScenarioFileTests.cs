@@ -436,6 +436,13 @@ internal static class ScenarioFileTests
         ExpectContains(Errors(SpawnM1 + "{ \"check\": { \"ui_points_at\": { \"ui\": \"Arrow\", \"missile\": \"m9\", \"tol_deg\": 5 } } }", top)[0], "no earlier missile spawn step is named \"m9\"");
         ExpectContains(Errors("{ \"check\": { \"ui_points_at\": { \"ui\": \"Arrow\", \"tol\": 5 } } }", top)[0], "unknown field \"tol\" (valid: ui, missile, tol_deg)");
         ExpectContains(Errors("{ \"check\": { \"visible\": \"Arrow\", \"with_text\": 1 } }", top)[0], "with_text: true for any text, or the text itself");
+        Expect(Parse("{ \"check\": { \"visible\": \"Arrow\", \"with_text_contains\": \"3 of\" } }", top).Steps[0].Condition
+            is VisibleCondition { Ui: "Arrow", WithText: null, WithTextContains: "3 of" }, "with_text_contains parses");
+        ExpectContains(Errors("{ \"check\": { \"visible\": \"Arrow\", \"with_text\": \"A\", \"with_text_contains\": \"A\" } }", top)[0],
+            "steps[0].check: takes with_text or with_text_contains, not both");
+        ExpectContains(Errors("{ \"check\": { \"visible\": \"Arrow\", \"with_text_contains\": \"\" } }", top)[0],
+            "steps[0].check.with_text_contains: the part of the text to find, a string that is not empty");
+        ExpectContains(Errors("{ \"check\": { \"visible\": \"Arrow\", \"with_text_contains\": true } }", top)[0], "with_text_contains: the part of the text to find");
         ExpectContains(Errors(Check, Top + " \"ui\": [\"Hud.Arrow\"],")[0], "ui[0]: \"Hud.Arrow\" is not a UI name this build can watch");
         ExpectContains(Errors("{ \"watch\": { \"ui\": \"A,,B\" } }, " + Check)[0], "steps[0].watch.ui: \"\" is not a UI name");
         ExpectText(string.Join(" ", Parse("{ \"watch\": { \"ui\": \"Late\", \"absent_ok\": true } }, { \"check\": { \"not\": { \"visible\": \"Late\" } } }").Steps[0].Args), "ui=Late absent_ok=true");

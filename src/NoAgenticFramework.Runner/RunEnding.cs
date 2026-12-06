@@ -106,6 +106,11 @@ internal static class RunEnding
             released();
         }
 
+        if (!Game.WaitSteamCleared(Game.SteamRunningAppId, Thread.Sleep))
+        {
+            restored.Add($"Steam still named the game in RunningAppID {Game.SteamClearWaitS} s after it exited");
+        }
+
         return new() { ["restored"] = restored, ["install"] = install, ["prefs_values"] = after.Count, ["prefs_differ"] = prefsDiff, ["missions_match"] = missionsMatch };
     }
 

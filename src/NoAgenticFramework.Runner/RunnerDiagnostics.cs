@@ -10,13 +10,26 @@ internal static class RunnerDiagnostics
     static readonly string AssemblyPath = typeof(RunnerDiagnostics).Assembly.Location;
     static readonly string RunningHash = Hash(AssemblyPath);
     static readonly DateTime RunningWritten = File.GetLastWriteTimeUtc(AssemblyPath);
-    internal static string Version => typeof(RunnerDiagnostics).Assembly.GetName().Version?.ToString() ?? "unknown";
+    /// <summary>The package version, then <c>+</c> and the commit when the SDK built it from a git checkout.</summary>
+    static readonly string Informational = typeof(RunnerDiagnostics).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
+    internal static string Version => Informational.Split('+')[0];
+    internal static string? Commit => Informational.Split('+') is [_, var commit] ? commit : null;
+    static readonly string FrameworkDll = Path.Combine(AppContext.BaseDirectory, "plugin", "NoAgenticFramework.dll");
+
+    /// <summary>The bundled plugin's own <c>[BepInPlugin]</c> version, or null when the tool has no plugin beside it.</summary>
+    internal static string? PluginVersion(string dll) => File.Exists(dll)
+        ? Profile.PluginIds(dll).FirstOrDefault(p => p.Guid == NoAgenticFramework.Shared.Protocol.PluginGuid)?.Version : null;
+
+    internal static string VersionLine(string version, string? plugin, string? commit) =>
+        $"no-agentic {version}, plugin {plugin ?? "missing"}" + (commit is null ? "" : $", commit {commit}");
+
+    internal static string VersionLine() => VersionLine(Version, PluginVersion(FrameworkDll), Commit);
     static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
     internal static bool InstalledNewer(string hash, DateTime written, string runningHash, DateTime runningWritten) => hash != runningHash && written >= runningWritten;
 
     internal static JsonObject Identity()
     {
-        var result = new JsonObject { ["version"] = Version, ["path"] = AssemblyPath, ["sha256"] = RunningHash };
+        var result = new JsonObject { ["version"] = Version, ["commit"] = Commit, ["path"] = AssemblyPath, ["sha256"] = RunningHash };
         try
         {
             var tools = new DirectoryInfo(Path.GetDirectoryName(AssemblyPath)!);

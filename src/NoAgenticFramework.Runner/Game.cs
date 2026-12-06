@@ -170,7 +170,7 @@ public static partial class Game
     public static string MissionFolder(string missionName) => Path.Combine(MissionsDir, "_agentic " + missionName);
 
     /// <summary>Copies the mission in as <c>Missions/_agentic &lt;name&gt;/</c>, the user-mission route <c>-mission</c> loads.</summary>
-    public static string InstallMission(string missionFile, string missionName, string? aircraft = null, int? livery = null)
+    public static string InstallMission(string missionFile, string missionName, string? aircraft = null, int? livery = null, MissionWind? wind = null)
     {
         string folder = MissionFolder(missionName);
         if (Directory.Exists(folder))
@@ -180,7 +180,7 @@ public static partial class Game
 
         string name = Path.GetFileName(folder);
         Directory.CreateDirectory(folder);
-        string json = SavedMission.WithAircraft(File.ReadAllText(missionFile), aircraft, livery);
+        string json = SavedMission.WithWind(SavedMission.WithAircraft(File.ReadAllText(missionFile), aircraft, livery), wind);
         File.WriteAllText(Path.Combine(folder, name + ".json"), json);
         File.WriteAllText(Path.Combine(folder, "meta.json"), JsonSerializer.Serialize(new { FileName = name }));
         return json;
@@ -425,6 +425,30 @@ public static partial class Game
 
             sleep(SteamPollMs);
         }
+    }
+
+    /// <summary>
+    /// How long a run's end waits, once the game has exited, for Steam to stop naming it in HKCU\Software\Valve\Steam
+    /// RunningAppID, which lags the exit by a few seconds: a caller that reads it before its next launch would see the game running.
+    /// </summary>
+    internal const int SteamClearWaitS = 10;
+
+    internal static object? SteamRunningAppId() => !OperatingSystem.IsWindows() ? null : Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "RunningAppID", null);
+
+    /// <summary>Polls <paramref name="runningAppId"/> until it no longer names the game, for at most <see cref="SteamClearWaitS"/>; false when it still does.</summary>
+    internal static bool WaitSteamCleared(Func<object?> runningAppId, Action<int> sleep)
+    {
+        for (int waitedMs = 0; runningAppId()?.ToString() == SteamAppId; waitedMs += SteamPollMs)
+        {
+            if (waitedMs >= SteamClearWaitS * 1000)
+            {
+                return false;
+            }
+
+            sleep(SteamPollMs);
+        }
+
+        return true;
     }
 
     /// <summary>

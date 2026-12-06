@@ -13,6 +13,7 @@ internal static class CommandSurfaceTests
         ("every launch CLI flag has an MCP parameter", Parity),
         ("status distinguishes live, pending, complete and unknown restore", Status),
         ("MCP reports its runner identity and a newer installed copy", Identity),
+        ("version prints the runner, the bundled plugin and the build's commit", Version),
         ("only a launch a person plays or --activate lets the game window activate", Activation),
     };
 
@@ -101,5 +102,16 @@ internal static class CommandSurfaceTests
         Expect(!RunnerDiagnostics.InstalledNewer("old", now.AddDays(-1), "new", now), "older build");
         ExpectText(Reply("initialize")["result"]!["serverInfo"]!["version"]!.GetValue<string>(), RunnerDiagnostics.Version);
         ExpectContains(Reply("initialize")["result"]!["serverInfo"]!["description"]!.GetValue<string>(), identity["sha256"]!.GetValue<string>());
+    }
+
+    static void Version()
+    {
+        ExpectText(RunnerDiagnostics.VersionLine("0.2.0", "0.2.0", "2264b3799d1be251d3452453cf52d3bd64b8a3e2"),
+            "no-agentic 0.2.0, plugin 0.2.0, commit 2264b3799d1be251d3452453cf52d3bd64b8a3e2");
+        ExpectText(RunnerDiagnostics.VersionLine("0.2.0", null, null), "no-agentic 0.2.0, plugin missing");
+        ExpectText(RunnerDiagnostics.Identity()["commit"]?.GetValue<string>() ?? "", RunnerDiagnostics.Commit ?? "");
+        Expect(RunnerDiagnostics.PluginVersion(Path.Combine(Path.GetTempPath(), "no such plugin.dll")) is null, "a missing plugin reads as missing");
+        Expect(CliArguments.Validate(["version"]) is null, "version takes no arguments");
+        ExpectContains(CliArguments.Validate(["version", "--x"]) ?? "", "valid arguments for version");
     }
 }

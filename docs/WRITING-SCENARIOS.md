@@ -248,6 +248,10 @@ This is unofficial and may break with any Codex update. The framework never ship
 - **Ejection** is refused while the AI flies, whoever starts it: the game's AI states, a mod, a mission's Remove Unit outcome, the radial menu's Eject. A Warning names the method that asked; the taxi's own disembark at its stop is logged as Info instead. A scenario that tests a mod's eject gives the pilot back first, with `fly mode=hold` or `off`, or ejects with `act eject=true`, which gives it back itself.
 - **Read the AI's intent** in the truth tier: `truth.ai.own.state` (`taking off`, `Joining Pattern`, `Using Missiles`, `player controlled` once the pilot is back), `.target` and `.weapon`. A step on a truth path makes the run record truth, and `story.md` then tells each change.
 
+## Set the wind
+
+A check that needs wind, such as a crosswind landing or a drift-sensitive weapon, sets it in the header instead of copying a template mission: `"wind": { "speed_mps": 10, "from_deg": 270 }` gives a 10 m/s wind from the west, blowing east. The bearing is where the wind comes from. In level flight, hold a heading across it and `own.track_deg` drifts downwind of `own.hdg_deg`; fly straight into it and `own.gs_mps` reads `own.tas_mps` less the wind. In a climb or a dive `own.gs_mps` counts only the horizontal part of the speed, so it reads less.
+
 ## Debug an aircraft's handling with the flight fields
 
 Every sample's `own` carries what a pitch loop or a takeoff needs (`docs/DESIGN.md` decision 5 has each field's game source):
