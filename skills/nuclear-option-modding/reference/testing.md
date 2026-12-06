@@ -33,9 +33,9 @@ The framework tests mods. It never plays for the user, and never flies in a publ
    `no-agentic stop`.
 5. `no-agentic run <scenario> --digest`. The default tier mirrors the user's installed mods with
    your build swapped in, so a test build needs no install.
-6. Read the digest, then the run's `story.md`. Never load `trace.jsonl` whole: when one fact is
-   missing, search it for the matching lines only (an event name, a field), or hand it to a subagent
-   with one question if your harness has one.
+6. Read the digest, then the run's `story.md`. Never load the trace whole: when one fact is
+   missing, `no-agentic trace <run folder> --grep <text> --kind <kind>` prints the matching lines only
+   (an event name, a field), or hand it to a subagent with one question if your harness has one.
 7. Record each in-game check in the mod's `docs/TESTING.md`
    ([release.md](release.md#install-and-test-loop)).
 
