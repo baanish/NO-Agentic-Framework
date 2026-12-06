@@ -39,6 +39,7 @@ public static class RunPrune
     public static List<PruneRun> Plan(string root, double olderThanDays, PruneScope scope, DateTime nowUtc, string? sessionRun)
     {
         var plan = new List<PruneRun>();
+        string? session = sessionRun is null ? null : Real(sessionRun);
         foreach (string folder in RunFolders(root).Order(StringComparer.Ordinal))
         {
             double age = (nowUtc - File.GetLastWriteTimeUtc(Path.Combine(folder, Runs.Record))).TotalDays;
@@ -47,7 +48,7 @@ public static class RunPrune
                 continue;
             }
 
-            string? kept = sessionRun is not null && (Inside(folder, sessionRun) || Inside(sessionRun, folder)) ? SessionKept : null;
+            string? kept = session is not null && (Inside(Real(folder), session) || Inside(session, Real(folder))) ? SessionKept : null;
             var targets = kept is null ? Targets(folder, scope) : new List<string>();
             plan.Add(new PruneRun(folder, age, Size(folder), ReadVerdict(folder), targets, targets.Sum(Size), kept));
         }
@@ -58,6 +59,12 @@ public static class RunPrune
     /// <summary>Folders under <paramref name="root"/> holding run.json, without descending into one or through a link.</summary>
     public static IEnumerable<string> RunFolders(string root)
     {
+        if (File.Exists(Path.Combine(root, Runs.Record)))
+        {
+            yield return Path.GetFullPath(root);
+            yield break;
+        }
+
         var pending = new Stack<string>([root]);
         while (pending.TryPop(out var dir))
         {
@@ -94,7 +101,8 @@ public static class RunPrune
         foreach (string area in areas)
         {
             string profile = Path.Combine(area, "profile");
-            if (Directory.Exists(profile) && !IsLink(profile))
+            bool logCollected = File.Exists(Path.Combine(area, Runs.LogOutput)) || !File.Exists(Profile.LogOutput(area));
+            if (Directory.Exists(profile) && !IsLink(profile) && logCollected)
             {
                 targets.Add(profile);
             }
@@ -120,6 +128,19 @@ public static class RunPrune
 
     static bool IsLink(string path) => File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
 
+    /// <summary>The full path with every junction or symbolic link along it resolved, so an alias of a folder compares equal to it.</summary>
+    static string Real(string path)
+    {
+        string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (Path.GetDirectoryName(full) is not { } parent)
+        {
+            return full;
+        }
+
+        string here = Path.Combine(Real(parent), Path.GetFileName(full));
+        return new DirectoryInfo(here).LinkTarget is not null && new DirectoryInfo(here).ResolveLinkTarget(returnFinalTarget: true) is { } target ? Real(target.FullName) : here;
+    }
+
     static bool Inside(string path, string folder)
     {
         string a = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)) + Path.DirectorySeparatorChar;
@@ -138,7 +159,7 @@ public static class RunPrune
             using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, Runs.Verdict)));
             return json.RootElement.TryGetProperty("verdict", out var verdict) && verdict.GetString() is { Length: > 0 } word ? word : NoVerdict;
         }
-        catch (Exception e) when (e is IOException or JsonException or InvalidOperationException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
             return NoVerdict;
         }
@@ -156,9 +177,14 @@ public static class RunPrune
         {
             foreach (string target in run.Targets)
             {
-                long bytes = Size(target);
                 try
                 {
+                    if (!File.Exists(target) && !Directory.Exists(target))
+                    {
+                        continue;
+                    }
+
+                    long bytes = Size(target);
                     if (File.Exists(target))
                     {
                         File.Delete(target);
@@ -187,13 +213,13 @@ public static class RunPrune
         {
             $"{root}: {runFolders} run folders, {plan.Count} at least {olderThanDays:0.##} days old; removing {Removes(scope)}",
         };
-        foreach (var run in plan.Where(r => r.Kept is not null || r.FreeBytes > 0))
+        foreach (var run in plan.Where(r => r.Kept is not null || r.Targets.Count > 0))
         {
             string what = run.Kept is null ? $"frees {Bytes(run.FreeBytes)}" : $"kept: {run.Kept}";
             lines.Add($"  {run.AgeDays,6:0.0} d  {Bytes(run.Bytes),9}  {run.Verdict,-12}  {what,-16}  {Path.GetRelativePath(root, run.Folder)}");
         }
 
-        lines.Add($"{plan.Count(r => r.Kept is null && r.FreeBytes > 0)} run folders, {Bytes(plan.Where(r => r.Kept is null).Sum(r => r.FreeBytes))} to free");
+        lines.Add($"{plan.Count(r => r.Kept is null && r.Targets.Count > 0)} run folders, {Bytes(plan.Where(r => r.Kept is null).Sum(r => r.FreeBytes))} to free");
         return lines;
     }
 

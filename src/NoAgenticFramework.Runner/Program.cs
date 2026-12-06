@@ -451,7 +451,17 @@ internal static class Program
     /// </summary>
     static int Prune(string[] args)
     {
-        string root = Path.GetFullPath(CliArguments.Value(args, "root") ?? Path.Combine(Directory.GetCurrentDirectory(), ".agentic", "runs"));
+        string root;
+        try
+        {
+            root = Path.GetFullPath(CliArguments.Value(args, "root") ?? Path.Combine(Directory.GetCurrentDirectory(), ".agentic", "runs"));
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            Console.Error.WriteLine($"--root is not a usable path: {e.Message}");
+            return 2;
+        }
+
         string? olderText = CliArguments.Value(args, "older-than");
         double olderThan = RunPrune.DefaultOlderThanDays;
         if (olderText is not null && !(double.TryParse(olderText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out olderThan) && olderThan >= 0))
@@ -474,7 +484,18 @@ internal static class Program
 
         var scope = CliArguments.Has(args, "all") ? PruneScope.All : CliArguments.Has(args, "media") ? PruneScope.Media : PruneScope.Bulk;
         int runFolders = RunPrune.RunFolders(root).Count();
-        var plan = RunPrune.Plan(root, olderThan, scope, DateTime.UtcNow, Session.ReadMarker()?.Run);
+        SessionMarker? marker;
+        try
+        {
+            marker = Session.ReadMarker();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Console.Error.WriteLine($"cannot read the session marker, so the session's run is unknown; nothing planned: {e.Message}");
+            return 2;
+        }
+
+        var plan = RunPrune.Plan(root, olderThan, scope, DateTime.UtcNow, marker?.Run);
         RunPrune.Lines(root, runFolders, olderThan, scope, plan).ForEach(Console.WriteLine);
         if (!CliArguments.Has(args, "apply"))
         {

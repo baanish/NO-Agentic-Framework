@@ -13,6 +13,7 @@ internal static class RunPruneTests
         ("prune selects by run.json age, and --apply deletes only the plan's targets", ApplyByAge),
         ("prune never follows a link out of the root or out of a run folder", Links),
         ("prune takes --root, --older-than, --media, --all and --apply", Arguments),
+        ("prune takes a run folder as its root, lists an empty target and skips one already gone", Edges),
     };
 
     static string Root => Fixture("prune");
@@ -42,10 +43,11 @@ internal static class RunPruneTests
         Expect(Run(bulk, "20261101-100000-solo").FreeBytes == 7000, "solo frees its profile and .rgb");
         ExpectText(Targets(Run(bulk, "20261103-120000-group")), "20261103-120000-group/peers/client/videos/pass.rgb,20261103-120000-group/peers/host/profile");
         ExpectText(Targets(Run(bulk, "20261104-080000-clean")), "");
+        ExpectText(Targets(Run(bulk, "20261102-090000-batch/20261102-090001-m1")), "");
         var lines = RunPrune.Lines(Root, 4, 7, PruneScope.Bulk, bulk);
         ExpectContains(lines[0], ": 4 run folders, 4 at least 7 days old; removing profile copies and raw .rgb frames");
-        Expect(lines.Count == 5 && !lines.Any(l => l.Contains("clean")), "one line per run with something to free: " + string.Join(" | ", lines));
-        ExpectText(lines[^1], "3 run folders, 9 KB to free");
+        Expect(lines.Count == 4 && !lines.Any(l => l.Contains("clean")), "one line per run with something to free: " + string.Join(" | ", lines));
+        ExpectText(lines[^1], "2 run folders, 9 KB to free");
 
         var media = RunPrune.Plan(Root, 7, PruneScope.Media, Later, null);
         ExpectText(Targets(Run(media, "20261101-100000-solo")),
@@ -77,6 +79,7 @@ internal static class RunPruneTests
             string to = Path.Combine(dir, Path.GetRelativePath(Root, file));
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
             File.Copy(file, to);
+            File.SetLastWriteTimeUtc(to, DateTime.UtcNow);
         }
 
         return dir;
@@ -114,6 +117,28 @@ internal static class RunPruneTests
         }
     }
 
+    static void Edges()
+    {
+        string dir = Copy();
+        try
+        {
+            string solo = Path.Combine(dir, "20261101-100000-solo"), clean = Path.Combine(dir, "20261104-080000-clean");
+            ExpectText(string.Join(",", RunPrune.RunFolders(solo)), solo);
+
+            File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(Path.Combine(clean, "videos")).FullName, "empty.rgb"), []);
+            var plan = RunPrune.Plan(dir, 0, PruneScope.Bulk, DateTime.UtcNow, null);
+            ExpectContains(string.Join("\n", RunPrune.Lines(dir, 4, 0, PruneScope.Bulk, plan)), "20261104-080000-clean");
+
+            Directory.Delete(Path.Combine(solo, "profile"), recursive: true);
+            var (freed, errors) = RunPrune.Apply(plan);
+            Expect(errors.Count == 0 && freed == 4500, $"a target already gone is skipped: freed {freed}, errors {string.Join(";", errors)}");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     static void Links()
     {
         string dir = Copy(), outside = Path.Combine(Path.GetTempPath(), "no-agentic-prune-out-" + Guid.NewGuid().ToString("N"));
@@ -134,6 +159,18 @@ internal static class RunPruneTests
             }
 
             Expect(!RunPrune.RunFolders(dir).Any(f => f.Contains("linked")), "a linked folder is not searched");
+            string alias = dir + "-alias";
+            Directory.CreateSymbolicLink(alias, dir);
+            try
+            {
+                var viaAlias = RunPrune.Plan(alias, 0, PruneScope.All, DateTime.UtcNow, Path.Combine(dir, "20261104-080000-clean"));
+                Expect(viaAlias.Single(r => r.Folder.EndsWith("20261104-080000-clean")).Kept == RunPrune.SessionKept, "the session's run is kept through a linked root");
+            }
+            finally
+            {
+                Directory.Delete(alias);
+            }
+
             var bulk = RunPrune.Plan(dir, 0, PruneScope.Bulk, DateTime.UtcNow, null);
             Expect(bulk.Single(r => r.Folder == solo).Targets.All(t => !t.EndsWith("profile")), "a linked profile is no target");
             RunPrune.Apply(RunPrune.Plan(dir, 0, PruneScope.All, DateTime.UtcNow, null));
