@@ -418,7 +418,7 @@ internal static class Program
             Console.WriteLine(launching ? $"INCONCLUSIVE setup: the scenario has {e.Errors.Count} error(s); nothing was launched" : $"{e.Errors.Count} lint error(s)");
             return null;
         }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException)
         {
             Console.WriteLine((launching ? "INCONCLUSIVE setup: " : "") + e.Message);
             return null;
@@ -833,16 +833,7 @@ internal static class Program
             {
                 Console.WriteLine($"[line {line.Number}] {line.Text}");
                 var before = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).ToHashSet() : [];
-                Verdict verdict;
-                try
-                {
-                    verdict = run(Path.GetFullPath(line.Text, Path.GetDirectoryName(file)!)) ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    Console.WriteLine($"INCONCLUSIVE setup: {line.Text}: {e.Message}");
-                    verdict = new Verdict(Outcome.Inconclusive, $"setup: {e.Message}");
-                }
+                var verdict = run(Path.GetFullPath(line.Text, Path.GetDirectoryName(file)!)) ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
 
                 string? runDir = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).Where(d => !before.Contains(d)).OrderBy(d => d).LastOrDefault() : null;
                 return (runDir ?? "", verdict);
