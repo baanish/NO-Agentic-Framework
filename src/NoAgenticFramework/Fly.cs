@@ -23,6 +23,7 @@ internal static class Fly
     static Aircraft? target;
     static float altMslM, hdgDeg, throttle;
     static float? pitchDeg;
+    static bool aiming;
 
     /// <summary>The first game member Fly needs that this build lacks, or empty. A missing member disables only <c>fly</c>.</summary>
     public static string Missing { get; private set; } = "";
@@ -37,8 +38,11 @@ internal static class Fly
     {
         var fixedUpdate = AccessTools.DeclaredMethod(typeof(PilotPlayerState), "FixedUpdateState");
         var throttleControls = AccessTools.DeclaredMethod(typeof(PilotPlayerState), "PlayerThrottleAxis1Controls");
+        var controller = AccessTools.Inner(typeof(Autopilot), "ForwardFlightController");
+        var applyInputs = controller == null ? null : AccessTools.DeclaredMethod(controller, "ApplyInputs", new[] { typeof(ControlInputs), typeof(float), typeof(Vector3) });
         Missing = fixedUpdate == null ? "PilotPlayerState.FixedUpdateState"
             : throttleControls == null ? "PilotPlayerState.PlayerThrottleAxis1Controls"
+            : applyInputs == null ? "Autopilot.ForwardFlightController.ApplyInputs"
             : MissingField(typeof(PilotPlayerState), "gloc") ?? MissingField(typeof(PilotPlayerState), "pilotStrength")
             ?? MissingField(typeof(PilotPlayerState), "simulatedThrottle") ?? MissingField(typeof(PilotBaseState), "controlInputs") ?? "";
         if (Missing.Length > 0)
@@ -58,7 +62,10 @@ internal static class Fly
             // Last, so it pins the throttle after every other mod's postfix; a physical axis resting past 0.5 would otherwise drag
             // simulatedThrottle at deltaTime per frame (PilotPlayerState.cs:249-253).
             harmony.Patch(throttleControls, postfix: new HarmonyMethod(typeof(Fly), nameof(ThrottlePostfix)) { priority = Priority.Last });
-        }, fixedUpdate, throttleControls);
+
+            // First, so own.ap's sample records the yaw error the controller is given.
+            harmony.Patch(applyInputs, prefix: new HarmonyMethod(typeof(Fly), nameof(ApplyInputsPrefix)) { priority = Priority.First });
+        }, fixedUpdate, throttleControls, applyInputs);
     }
 
     public static void Engage(Aircraft aircraft, float alt, float hdg, float thr, float? pitch = null)
@@ -96,6 +103,7 @@ internal static class Fly
             var ahead = Quaternion.Euler(0f, hdgDeg, 0f) * Vector3.forward;
             var aim = ac.GlobalPosition() + ahead * AimAheadM;
             aim.y = pitchDeg is { } angle ? ac.GlobalPosition().y + Mathf.Tan(angle * Mathf.Deg2Rad) * AimAheadM : altMslM;
+            aiming = true;
             ac.autopilot.AutoAim(aim, aimVelocity: true, ignoreCollisions: false, runwayAlign: false, 0.95f, 135f, followTerrain: false, 0f, Vector3.zero);
             return false;
         }
@@ -105,6 +113,27 @@ internal static class Fly
             Plugin.Log.LogError("Fly released after an error: " + e);
             return true;
         }
+        finally
+        {
+            aiming = false;
+        }
+    }
+
+    /// <summary>
+    /// AutoAim steers the ground track onto the heading with pitch and roll, but its yaw error turns the nose onto that same
+    /// heading (AutopilotPlane.cs:82). In a crosswind both can't hold, so the jet flew wing low: rudder holding a sideslip and
+    /// a steady bank against the drift. During the hold's AutoAim the yaw error is the sideslip against the air instead, so the
+    /// nose crabs into the wind with the wings level; in calm air the two agree.
+    /// </summary>
+    static void ApplyInputsPrefix(ref Vector3 error)
+    {
+        if (!aiming)
+        {
+            return;
+        }
+
+        var cockpit = target!.cockpit.xform;
+        error.y = TargetCalc.GetAngleOnAxis(cockpit.forward, target.rb.velocity - target.GetWindVelocity(), cockpit.up);
     }
 
     static void ThrottlePostfix(PilotPlayerState __instance)
