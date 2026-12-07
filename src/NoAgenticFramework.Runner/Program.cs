@@ -131,6 +131,7 @@ internal static class Program
         PresentMon's frame times, GPU busy time and 1% low FPS. Exit 0 with a report, 2 when fewer than two baselines counted.
         queue runs the scenarios a queue file lists, one path a line (blank lines and lines starting with # skipped), one run
         after another with the queue's flags, reading the file again before each run, so a line appended meanwhile runs too.
+        A line may add run flags after its path (perf.scenario.jsonc --realtime), which replace the queue's of the same kind.
         .agentic/queues/<file name>/ keeps each line's run and verdict, so a queue started again skips the lines already run; a
         stop file there ends the queue before its next run. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an
         INCONCLUSIVE or a stop.
@@ -319,7 +320,7 @@ internal static class Program
         }
 
         // A run's verdict, or null when it was refused before launch, with the reason printed.
-        Verdict? RunScenario(string path)
+        Verdict? RunScenario(string path, RunOptions options)
         {
             if (Load(() => LoadRunScenario(path), launching: true) is not { } scenario)
             {
@@ -358,9 +359,9 @@ internal static class Program
             case ["selftest", ..]:
                 return SelfTest.Run(Templates, scenario => Execute(scenario, options with { EndGameAfterMark = SelfTest.EndGameMark, Speed = NormalSpeed }));
             case ["run", var path, ..]:
-                return RunScenario(path)?.ExitCode ?? 2;
+                return RunScenario(path, options)?.ExitCode ?? 2;
             case ["queue", var path, ..]:
-                return RunQueueFile(path, install, RunScenario);
+                return RunQueueFile(path, install, (scenario, flags) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags))));
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
                 var members = new List<Scenario>();
@@ -788,7 +789,7 @@ internal static class Program
     /// the file read again before each run (<see cref="RunQueue.Drive"/>), and the queue's state written after every run, so a
     /// queue cut short keeps what ran. Prints and writes the summary at the end or on a stop.
     /// </summary>
-    static int RunQueueFile(string path, string? install, Func<string, Verdict?> run)
+    static int RunQueueFile(string path, string? install, Func<string, IReadOnlyList<string>, Verdict?> run)
     {
         string file = Path.GetFullPath(path);
         if (!File.Exists(file))
@@ -843,9 +844,15 @@ internal static class Program
         var (runs, stopped) = RunQueue.Drive(done, () => ReadQueueFile(file), () => RunQueue.StopRequested(folder), () => cancelled,
             line =>
             {
-                Console.WriteLine($"[line {line.Number}] {line.Text}");
+                Console.WriteLine($"[line {line.Number}] {line.Text}{string.Concat(line.Flags.Select(f => " " + f))}");
+                if (line.Error is { } error)
+                {
+                    Console.WriteLine($"INCONCLUSIVE setup: line {line.Number}: {error}");
+                    return ("", new Verdict(Outcome.Inconclusive, $"setup: line {line.Number}: {error}"));
+                }
+
                 var before = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).ToHashSet() : [];
-                var verdict = run(Path.GetFullPath(line.Text, Path.GetDirectoryName(file)!)) ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
+                var verdict = run(Path.GetFullPath(line.Text, Path.GetDirectoryName(file)!), line.Flags) ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
 
                 string? runDir = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).Where(d => !before.Contains(d)).OrderBy(d => d).LastOrDefault() : null;
                 return (runDir ?? "", verdict);
@@ -861,6 +868,18 @@ internal static class Program
         Console.WriteLine(summary);
         Console.WriteLine(Path.Combine(folder, RunQueue.SummaryFile));
         return RunQueue.ExitCode(runs, stopped is not null);
+    }
+
+    /// <summary>The queue's options with one line's run flags (<see cref="RunQueue.RunFlags"/>, merged with the queue's) setting what they set.</summary>
+    static RunOptions LineOptions(RunOptions queue, List<string> flags)
+    {
+        string[] args = ["run", "", .. flags];
+        return queue with
+        {
+            Speed = SpeedPlan.ParseFlag(args).Flag, Uncapped = CliArguments.Has(args, "uncapped"), Steam = CliArguments.Has(args, "steam"), GameArgs = CliArguments.GameArgs(args),
+            NoActivate = CliArguments.NoActivate(args), Sound = CliArguments.Has(args, "sound"), Potato = CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"),
+            Headless = CliArguments.Has(args, "headless"),
+        };
     }
 
     /// <summary>The queue file's text, read again for a short while when its writer holds it open without sharing.</summary>

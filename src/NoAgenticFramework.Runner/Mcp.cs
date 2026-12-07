@@ -114,6 +114,8 @@ internal static class Mcp
             + $"To end it before its next run, put a file named {Sweep.StopFile} in the newest folder under .agentic/sweeps/. {Still}",
             ["path", "game_dir", "monitor", "presentmon", "potato"], ["path"]),
         new("queue", "Runs the scenarios a queue file lists, one path a line relative to the file (blank lines and lines starting with # skipped), one ordinary run after another, "
+            + "each line optionally followed by its own run flags (--speed, --realtime, --uncapped, --steam, --game-arg, --activate, --no-activate, --sound, --potato, --headless), "
+            + "which replace the queue's of the same kind for that run; a path holding spaces goes in double quotes. "
             + "reading the file again before each run, so a line appended while the queue runs is run too. .agentic/queues/<file name>/ keeps each line's run folder and verdict "
             + $"in {RunQueue.StateFile}, so a queue started again skips the lines already run, and {RunQueue.SummaryFile} with each run's line, run folder, verdict and duration. "
             + $"To end it before its next run, put a file named {RunQueue.StopFile} in that folder. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE or a stop. {Still}",

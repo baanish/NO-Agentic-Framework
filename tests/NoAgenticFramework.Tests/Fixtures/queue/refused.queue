@@ -1,0 +1,13 @@
+# lines a queue refuses, each read as INCONCLUSIVE setup:
+own_aircraft.scenario.jsonc --monitor primary
+own_aircraft.scenario.jsonc --steam-mp
+own_aircraft.scenario.jsonc --fast
+my checks/hud.scenario.jsonc
+"my checks/hud.scenario.jsonc --realtime
+--realtime own_aircraft.scenario.jsonc
+own_aircraft.scenario.jsonc --realtime --speed 2
+own_aircraft.scenario.jsonc --speed
+own_aircraft.scenario.jsonc --speed 9
+own_aircraft.scenario.jsonc --sound --sound
+own_aircraft.scenario.jsonc --activate --no-activate
+own_aircraft.scenario.jsonc --game-arg -mission

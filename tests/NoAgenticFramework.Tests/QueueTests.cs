@@ -13,6 +13,10 @@ internal static class QueueTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("a queue file's scenario lines skip blanks and # comments, trimmed, and a line listed twice is its second occurrence", Lines),
+        ("a queue line's run flags follow its path, a double-quoted path holding spaces whole", FlagLines),
+        ("a queue line with a flag it may not take, a broken quote or a bad value is refused with why", RefusedLines),
+        ("a queue started again skips a line that ran though its flags changed since", RestartFlagsChanged),
+        ("a line's run flags replace the queue's flags of the same group and keep the rest", RunFlags),
         ("a queue reads its file again before each run, so a line appended while it runs is run too", Appended),
         ("a queue started again skips the lines its state says ran, and refuses the state of another queue file of the same name", Restart),
         ("a queue folder's stop file ends the queue before its next run, keeping the runs so far in the summary", Stop),
@@ -35,6 +39,52 @@ internal static class QueueTests
             "2 own_aircraft.scenario.jsonc #1",
             "4 ../fixture/hud.scenario.jsonc #1",
             "6 own_aircraft.scenario.jsonc #2"));
+    }
+
+    static void FlagLines()
+    {
+        var lines = RunQueue.Lines(Queue("flags.queue"));
+        ExpectText(string.Join("\n", lines.Select(l => $"{l.Number} {l.Text} #{l.Occurrence} [{string.Join(" ", l.Flags)}] {l.Error ?? "ok"}")), string.Join("\n",
+            "2 own_aircraft.scenario.jsonc #1 [--realtime] ok",
+            "4 ../my checks/hud.scenario.jsonc #1 [--headless --game-arg -force-d3d12] ok",
+            "5 own_aircraft.scenario.jsonc #2 [--speed 2 --potato] ok",
+            "6 ../my checks/hud.scenario.jsonc #2 [--steam --sound --uncapped --activate] ok"));
+    }
+
+    static void RefusedLines()
+    {
+        var lines = RunQueue.Lines(Queue("refused.queue"));
+        ExpectText(string.Join("\n", lines.Select(l => $"{l.Number} {l.Text} #{l.Occurrence} [{string.Join(" ", l.Flags)}] {l.Error}")), string.Join("\n",
+            "2 own_aircraft.scenario.jsonc #1 [] --monitor holds for the whole queue; give it on the queue command",
+            "3 own_aircraft.scenario.jsonc #2 [] --steam-mp is not a run flag a queue line takes; a queue line takes --speed, --realtime, --uncapped, --steam, --game-arg, --activate, --no-activate, --sound, --potato, --headless",
+            "4 own_aircraft.scenario.jsonc #3 [] --fast is not a run flag a queue line takes; a queue line takes --speed, --realtime, --uncapped, --steam, --game-arg, --activate, --no-activate, --sound, --potato, --headless",
+            "5 my #1 [] 'checks/hud.scenario.jsonc' is not a flag; a path that holds spaces goes in double quotes",
+            "6 \"my checks/hud.scenario.jsonc --realtime #1 [] a double quote is not closed",
+            "7 --realtime own_aircraft.scenario.jsonc #1 [] a queue line starts with its scenario path, then the run's flags",
+            "8 own_aircraft.scenario.jsonc #4 [] --realtime is --speed 1; give one of them",
+            "9 own_aircraft.scenario.jsonc #5 [] --speed needs a value",
+            "10 own_aircraft.scenario.jsonc #6 [] --speed takes " + CommandArgs.SpeedRange,
+            "11 own_aircraft.scenario.jsonc #7 [] --sound is given twice",
+            "12 own_aircraft.scenario.jsonc #8 [] --activate and --no-activate contradict each other; give one",
+            "13 own_aircraft.scenario.jsonc #9 [] " + Game.GameArgError("-mission")));
+    }
+
+    static void RestartFlagsChanged()
+    {
+        var done = RunQueue.ParseState(Queue("queue.json"), StateFile);
+        var started = new List<int>();
+        RunQueue.Drive(done, () => Queue("flags.queue"), () => false, () => false, l => { started.Add(l.Number); return Pass(l); }, _ => { });
+        ExpectText(string.Join(" ", started), "4 5 6");
+    }
+
+    static void RunFlags()
+    {
+        string[] queue = ["--speed", "4", "--headless", "--game-arg", "-a", "--sound", "--show", "--game-dir", "C:\\game", "--resolution", "1280x720"];
+        ExpectText(string.Join(" ", RunQueue.RunFlags(queue, [])), string.Join(" ", queue));
+        ExpectText(string.Join(" ", RunQueue.RunFlags(queue, ["--realtime", "--potato"])), "--game-arg -a --sound --show --game-dir C:\\game --resolution 1280x720 --realtime --potato");
+        ExpectText(string.Join(" ", RunQueue.RunFlags(queue, ["--game-arg", "-b", "--game-arg", "-c", "--uncapped"])),
+            "--speed 4 --headless --sound --show --game-dir C:\\game --resolution 1280x720 --game-arg -b --game-arg -c --uncapped");
+        ExpectText(string.Join(" ", RunQueue.RunFlags(["--no-activate"], ["--activate"])), "--activate");
     }
 
     static void Appended()
