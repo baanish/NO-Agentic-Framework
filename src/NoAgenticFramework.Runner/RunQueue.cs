@@ -6,10 +6,12 @@ using NoAgenticFramework.Shared;
 namespace NoAgenticFramework.Runner;
 
 /// <summary>
-/// A scenario line of a queue file: its line number as the file stands, the path as written, and which occurrence of that same
-/// text it is (1 for the first), so a scenario listed twice runs twice and a line inserted above shifts no run onto another.
+/// A scenario line of a queue file: its line number as the file stands, the path as written, which occurrence of that same path
+/// it is (1 for the first), its run flags, and why the line is refused (null when it is not). A line is identified by its path and
+/// occurrence alone, so a scenario listed twice runs twice, a line inserted above shifts no run onto another, and a line whose
+/// flags change is still the line that ran. A line that cannot be read is identified by its whole text.
 /// </summary>
-public sealed record QueueLine(int Number, string Text, int Occurrence);
+public sealed record QueueLine(int Number, string Text, int Occurrence, IReadOnlyList<string> Flags, string? Error = null);
 
 /// <summary>One run of a queue as <c>queue.json</c> lists it: the line as it stood when the run started, its run folder ("" when the run was refused before launch), its verdict and reason, and how long it took.</summary>
 public sealed record QueueRun(int Line, string Text, int Occurrence, string Folder, string Verdict, string Reason, DateTime StartedUtc, double Seconds);
@@ -31,7 +33,19 @@ public static class RunQueue
     /// <summary>The queue's folder: one per queue file name under <c>.agentic/queues/</c>, beside the run root, so a restarted queue finds its state.</summary>
     public static string Folder(string cwd, string file) => Path.Combine(cwd, ".agentic", "queues", Path.GetFileName(file));
 
-    /// <summary>The scenario lines of a queue file: every line but blank ones and those starting with #, trimmed.</summary>
+    /// <summary>
+    /// The run flags a queue line may carry after its path: those that change how one run plays. The queue's display and output
+    /// flags (<c>--game-dir</c>, <c>--show</c>, <c>--resolution</c>, <c>--monitor</c>, <c>--digest</c>, <c>--stop-if-running</c>) hold for the whole queue.
+    /// </summary>
+    public static readonly string[] LineFlags = ["speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless"];
+
+    /// <summary>Line flags that set one thing between them: a line giving any of a group replaces the queue's flags of that group.</summary>
+    static readonly string[][] FlagGroups = [["speed", "realtime"], ["potato", "headless"], ["activate", "no-activate"], ["game-arg"], ["uncapped"], ["steam"], ["sound"]];
+
+    /// <summary>
+    /// The scenario lines of a queue file: every line but blank ones and those starting with #, each a scenario path and then its
+    /// run flags, split at spaces with a double-quoted path or value kept whole, as a shell passes the CLI its arguments.
+    /// </summary>
     public static List<QueueLine> Lines(string text)
     {
         var lines = new List<QueueLine>();
@@ -40,10 +54,90 @@ public static class RunQueue
         {
             string line = raw[i].Trim();
             if (line.Length == 0 || line.StartsWith('#')) continue;
-            lines.Add(new QueueLine(i + 1, line, lines.Count(l => l.Text == line) + 1));
+            var (tokens, error) = Split(line);
+            bool pathFirst = tokens[0].Length > 0 && !tokens[0].StartsWith("--");
+            string path = error is null && pathFirst ? tokens[0] : line;
+            error ??= pathFirst ? FlagError(tokens.Skip(1).ToArray()) : "a queue line starts with its scenario path, then the run's flags";
+            lines.Add(new QueueLine(i + 1, path, lines.Count(l => l.Text == path) + 1, error is null ? tokens.Skip(1).ToList() : [], error));
         }
 
         return lines;
+    }
+
+    static (List<string> Tokens, string? Error) Split(string line)
+    {
+        var tokens = new List<string>();
+        var token = new StringBuilder();
+        bool quoted = false, started = false;
+        foreach (char c in line)
+        {
+            if (c == '"')
+            {
+                quoted = !quoted;
+                started = true;
+            }
+            else if (char.IsWhiteSpace(c) && !quoted)
+            {
+                if (started) tokens.Add(token.ToString());
+                token.Clear();
+                started = false;
+            }
+            else
+            {
+                token.Append(c);
+                started = true;
+            }
+        }
+
+        if (started) tokens.Add(token.ToString());
+        return quoted ? (tokens, "a double quote is not closed") : (tokens, null);
+    }
+
+    /// <summary>Why a line's flags are refused, null when they are not: only <see cref="LineFlags"/>, each once (<c>--game-arg</c> as often as needed), with valid values.</summary>
+    static string? FlagError(string[] flags)
+    {
+        string valid = "a queue line takes " + string.Join(", ", LineFlags.Select(f => "--" + f));
+        var seen = new HashSet<string>();
+        for (int i = 0; i < flags.Length; i++)
+        {
+            if (!flags[i].StartsWith("--")) return $"'{flags[i]}' is not a flag; a path that holds spaces goes in double quotes";
+            string flag = flags[i][2..];
+            if (!LineFlags.Contains(flag))
+                return CliArguments.Flags["queue"].Contains(flag) ? $"{flags[i]} holds for the whole queue; give it on the queue command" : $"{flags[i]} is not a run flag a queue line takes; {valid}";
+            if (!seen.Add(flag) && flag != CliArguments.GameArg) return $"{flags[i]} is given twice";
+            if (CliArguments.Values.Contains(flag) && ++i == flags.Length) return $"--{flag} needs a value";
+            if (flag == "game-arg" && Game.GameArgError(flags[i]) is { } gameArgError) return gameArgError;
+        }
+
+        if (seen.Contains("activate") && seen.Contains("no-activate")) return "--activate and --no-activate contradict each other; give one";
+        return SpeedPlan.ParseFlag(["run", .. flags]).Error;
+    }
+
+    /// <summary>The flags one line's run takes: the queue's, with every group the line names (<see cref="FlagGroups"/>) replaced by the line's.</summary>
+    public static List<string> RunFlags(IReadOnlyList<string> queue, IReadOnlyList<string> line)
+    {
+        var given = new HashSet<string>();
+        for (int i = 0; i < line.Count; i++)
+        {
+            given.Add(line[i][2..]);
+            if (CliArguments.Values.Contains(line[i][2..])) i++;
+        }
+
+        var named = FlagGroups.Where(g => g.Any(given.Contains)).SelectMany(g => g).ToHashSet();
+        var flags = new List<string>();
+        for (int i = 0; i < queue.Count; i++)
+        {
+            bool value = queue[i].StartsWith("--") && CliArguments.Values.Contains(queue[i][2..]) && i + 1 < queue.Count;
+            if (!(queue[i].StartsWith("--") && named.Contains(queue[i][2..])))
+            {
+                flags.Add(queue[i]);
+                if (value) flags.Add(queue[i + 1]);
+            }
+
+            if (value) i++;
+        }
+
+        return [.. flags, .. line];
     }
 
     /// <summary>The first line no run in <paramref name="done"/> ran, by its text and occurrence, or null when every line has run.</summary>

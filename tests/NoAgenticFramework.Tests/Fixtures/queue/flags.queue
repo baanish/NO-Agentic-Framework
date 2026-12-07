@@ -1,0 +1,6 @@
+# the nightly checks, with run flags on some lines
+own_aircraft.scenario.jsonc --realtime
+
+"../my checks/hud.scenario.jsonc" --headless --game-arg -force-d3d12
+own_aircraft.scenario.jsonc --speed 2 --potato
+"../my checks/hud.scenario.jsonc" --steam --sound --uncapped --activate
