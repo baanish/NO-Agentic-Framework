@@ -182,8 +182,8 @@ internal static class JoinTests
         WindowsOnly("the @file path is resolved against a Windows drive path");
         var (join, error) = CliArguments.Join(new[] { "run", "x.scenario.jsonc", "--join", "@pairs/a.join" }, @"E:\mod");
         Expect(error is null, "the @file target is accepted");
-        string args = Game.SessionNetArgs(steamMp: false, join, "_agentic m");
-        ExpectText(args, $"{Protocol.SteamMpFlag} {Protocol.JoinFlag} \"@E:\\mod\\pairs\\a.join\"");
+        string args = string.Join('|', Game.SessionNetArgs(steamMp: false, join, "_agentic m"));
+        ExpectText(args, $"{Protocol.SteamMpFlag}|{Protocol.JoinFlag}|@E:\\mod\\pairs\\a.join");
         foreach (string hostFlag in new[] { "-autoHost", "-mission", "-socket", "-state", "-autoConnect" })
         {
             Expect(!args.Contains(hostFlag), $"a join run passes no {hostFlag}");
@@ -192,17 +192,17 @@ internal static class JoinTests
         ExpectText(JoinRules.RecordKind(join!), "file");
         ExpectText(JoinRules.RecordKind("76561197960287930"), JoinRules.Steam);
         ExpectText(JoinRules.RecordKind("10.0.0.5:27015"), JoinRules.Udp);
-        ExpectText(Game.SessionNetArgs(steamMp: true, null, "_agentic m"), $"{Protocol.SteamMpFlag} -autoHost -mission \"_agentic m\" -socket Steam");
-        ExpectText(Game.SessionNetArgs(steamMp: false, null, "_agentic m"), "-autoHost -mission \"_agentic m\" -state SinglePlayer -socket Offline");
+        ExpectText(string.Join('|', Game.SessionNetArgs(steamMp: true, null, "_agentic m")), $"{Protocol.SteamMpFlag}|-autoHost|-mission|_agentic m|-socket|Steam");
+        ExpectText(string.Join('|', Game.SessionNetArgs(steamMp: false, null, "_agentic m")), "-autoHost|-mission|_agentic m|-state|SinglePlayer|-socket|Offline");
     }
 
     static void JoinRecordedArgs()
     {
         WindowsOnly("the @file path is resolved against a Windows drive path");
-        ExpectText(Game.SessionNetArgs(steamMp: false, Game.RecordedJoin("192.0.2.10:7777"), "_agentic m"), $"{Protocol.SteamMpFlag} {Protocol.JoinFlag} \"<{JoinRules.Udp}>\"");
-        ExpectText(Game.SessionNetArgs(steamMp: false, Game.RecordedJoin("76561197960287930"), "_agentic m"), $"{Protocol.SteamMpFlag} {Protocol.JoinFlag} \"<{JoinRules.Steam}>\"");
+        ExpectText(string.Join('|', Game.SessionNetArgs(steamMp: false, Game.RecordedJoin("192.0.2.10:7777"), "_agentic m")), $"{Protocol.SteamMpFlag}|{Protocol.JoinFlag}|<{JoinRules.Udp}>");
+        ExpectText(string.Join('|', Game.SessionNetArgs(steamMp: false, Game.RecordedJoin("76561197960287930"), "_agentic m")), $"{Protocol.SteamMpFlag}|{Protocol.JoinFlag}|<{JoinRules.Steam}>");
         var (join, _) = CliArguments.Join(new[] { "run", "x.scenario.jsonc", "--join", "@pairs/a.join" }, @"E:\mod");
-        ExpectText(Game.SessionNetArgs(steamMp: false, Game.RecordedJoin(join), "_agentic m"), $"{Protocol.SteamMpFlag} {Protocol.JoinFlag} \"<file>\"");
+        ExpectText(string.Join('|', Game.SessionNetArgs(steamMp: false, Game.RecordedJoin(join), "_agentic m")), $"{Protocol.SteamMpFlag}|{Protocol.JoinFlag}|<file>");
         Expect(Game.RecordedJoin(null) is null, "a run without --join saves no join flag");
     }
 

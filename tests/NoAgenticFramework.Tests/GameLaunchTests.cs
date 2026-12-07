@@ -11,9 +11,10 @@ internal static class GameLaunchTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("a Steam launch hands steam.exe the game's arguments unchanged after -applaunch and the app id", SteamArguments),
+        ("a direct and a Steam launch pass each argument whole, one with a space and a trailing backslash included", StartInfoArguments),
         ("a Steam launch's game is the first NuclearOption process not running before it, or a harness error after the bounded wait", NewGamePid),
         ("a run's end waits until Steam's RunningAppID stops naming the game, for at most 10 s", SteamCleared),
-        ("--game-arg refuses an argument the runner sets, in any case, and quotes one with a space", GameArgRefusals),
+        ("--game-arg refuses an argument the runner sets, in any case", GameArgRefusals),
         ("--game-arg repeats and may carry a --doorstop- value to its refusal; --steam is run's and launch's", CliFlags),
         ("MCP passes steam and each game_arg item to the CLI", McpFlags),
         ("status reports how the game was started and its extra arguments", Status),
@@ -27,8 +28,19 @@ internal static class GameLaunchTests
     }
 
     static void SteamArguments() =>
-        ExpectText(Game.SteamArguments("--doorstop-enabled true --doorstop-target-assembly \"C:\\r un\\Preloader.dll\" -agentic \"C:\\r un\" -force-d3d12"),
-            "-applaunch 2168680 --doorstop-enabled true --doorstop-target-assembly \"C:\\r un\\Preloader.dll\" -agentic \"C:\\r un\" -force-d3d12");
+        ExpectText(string.Join('|', Game.SteamArguments(["--doorstop-enabled", "true", "--doorstop-target-assembly", @"C:\r un\Preloader.dll", "-agentic", @"C:\r un", "-force-d3d12"])),
+            @"-applaunch|2168680|--doorstop-enabled|true|--doorstop-target-assembly|C:\r un\Preloader.dll|-agentic|C:\r un|-force-d3d12");
+
+    static void StartInfoArguments()
+    {
+        string[] args = ["-agentic", @"C:\r un", @"C:\some dir\", "-force-d3d12", "Very High", ""];
+        var direct = Game.StartInfo(@"C:\game", args, steamExe: null);
+        ExpectText(string.Join('|', direct.ArgumentList), string.Join('|', args));
+        ExpectText(direct.Arguments, "");
+        var steam = Game.StartInfo(@"C:\game", args, @"C:\Steam\steam.exe");
+        ExpectText(string.Join('|', steam.ArgumentList), "-applaunch|2168680|" + string.Join('|', args));
+        ExpectText(steam.Arguments, "");
+    }
 
     static void NewGamePid()
     {
@@ -76,8 +88,7 @@ internal static class GameLaunchTests
             ExpectContains(Game.GameArgError(owned) ?? "", $"--game-arg {owned}: the runner owns this argument");
         }
 
-        ExpectContains(Game.GameArgError("-a\"b") ?? "", "may not hold a double quote");
-        ExpectText(Game.QuoteGameArg("Very High") + " " + Game.QuoteGameArg("-force-d3d12"), "\"Very High\" -force-d3d12");
+        Expect(Game.GameArgError("-a\"b") is null, "an argument holding a double quote goes through");
     }
 
     static void CliFlags()

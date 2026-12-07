@@ -64,9 +64,9 @@ public static class GroupRun
         ? "--resolution sizes one game's window, but a group's windows tile the monitor's work area, one cell per peer; drop --resolution, or take shots at a set size in a single-player run"
         : null;
 
-    public static string NetArgs(RunPeer peer, string mission, int port, string token, bool lag) => peer.Spec.Role == GroupRules.Host
-        ? $"-autoHost -mission \"{mission}\" -state Multiplayer -socket {(lag ? GroupRules.LagUdp : GroupRules.Udp)} -port {port}"
-        : $"-autoConnect {GroupRules.BindAddress} {token} -port {port}";
+    public static string[] NetArgs(RunPeer peer, string mission, int port, string token, bool lag) => peer.Spec.Role == GroupRules.Host
+        ? ["-autoHost", "-mission", mission, "-state", "Multiplayer", "-socket", lag ? GroupRules.LagUdp : GroupRules.Udp, "-port", $"{port}"]
+        : ["-autoConnect", GroupRules.BindAddress, token, "-port", $"{port}"];
 
     /// <summary>peer.json, which turns a framework peer's gate into the group's (<see cref="GroupRules.Gate"/>).</summary>
     public static void WritePeerFile(RunPeer peer, string token, int port, int peers, (double? LatencyMs, double? Drop)? lag) =>

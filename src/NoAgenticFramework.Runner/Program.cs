@@ -1150,25 +1150,26 @@ internal static class Program
                     peer.Entries.Where(e => e.IsContent).SelectMany(e => e.Keys!).Concat(peer == host ? missionTypes : new List<string>()).Prepend(scenario.Aircraft).OfType<string>().Distinct());
             }
 
-            string Args(RunPeer peer, bool recorded = false) => string.Join(" ", new[]
+            List<string> Args(RunPeer peer, bool recorded = false) => new IEnumerable<string>?[]
             {
-                peer.Bare ? "--doorstop-enabled false" : live ? null : $"--doorstop-enabled true --doorstop-target-assembly \"{Profile.Preloader(peer.Dir)}\"",
-                peer.Bare ? null : $"{Protocol.LaunchFlag} \"{peer.Dir}\"", peer.Bare || inputOn ? null : Protocol.LockInputFlag, !peer.Bare && scenario.ReadsTruth ? Protocol.TruthFlag : null,
-                !peer.Bare && sampleHz != Protocol.TraceHz ? $"{Protocol.SampleHzFlag} {sampleHz}" : null,
-                computerUse ? Protocol.ComputerUseFlag : null, !peer.Bare && options.Sound ? Protocol.SoundFlag : null,
-                !peer.Bare && options.NoActivate ? Protocol.NoActivateFlag : null, !peer.Bare && options.Potato ? Protocol.PotatoFlag : null, !peer.Bare && options.Headless ? Protocol.HeadlessFlag : null,
-                peer.Spec.SpawnAt is { } spawnAt ? $"{Protocol.SpawnAtFlag} \"{spawnAt}\"" : null,
-                peer.Channel is null ? null : $"-ServerRemoteCommands {peer.Channel.Port}",
+                peer.Bare ? ["--doorstop-enabled", "false"] : live ? null : ["--doorstop-enabled", "true", "--doorstop-target-assembly", Profile.Preloader(peer.Dir)],
+                peer.Bare ? null : [Protocol.LaunchFlag, peer.Dir], peer.Bare || inputOn ? null : [Protocol.LockInputFlag], !peer.Bare && scenario.ReadsTruth ? [Protocol.TruthFlag] : null,
+                !peer.Bare && sampleHz != Protocol.TraceHz ? [Protocol.SampleHzFlag, $"{sampleHz}"] : null,
+                computerUse ? [Protocol.ComputerUseFlag] : null, !peer.Bare && options.Sound ? [Protocol.SoundFlag] : null,
+                !peer.Bare && options.NoActivate ? [Protocol.NoActivateFlag] : null, !peer.Bare && options.Potato ? [Protocol.PotatoFlag] : null, !peer.Bare && options.Headless ? [Protocol.HeadlessFlag] : null,
+                peer.Spec.SpawnAt is { } spawnAt ? [Protocol.SpawnAtFlag, spawnAt] : null,
+                peer.Channel is null ? null : ["-ServerRemoteCommands", $"{peer.Channel.Port}"],
                 group ? GroupRun.NetArgs(peer, missionArg, udp, token, scenario.Lag is not null) : Game.SessionNetArgs(options.SteamMp, recorded ? Game.RecordedJoin(options.Join) : options.Join, missionArg),
-                options.Launch ? null : $"-closeafter {(int)scenario.TimeoutS + 60}", "-screen-fullscreen 0",
+                options.Launch ? null : ["-closeafter", $"{(int)scenario.TimeoutS + 60}"], ["-screen-fullscreen", "0"],
                 // The game keeps the menu's 60 fps cap into a mission unless told otherwise, so a launch measured from
                 // outside, such as by PresentMon, asks for --uncapped.
-                options.Uncapped || scenario.Steps.Any(s => s.Kind is CommandNames.Perf or StepKinds.Slices) ? $"-limitframerate {Interpreter.UncappedFrameRate}" : group || batchDir is not null ? "-limitframerate 60" : null,
-                peer.Spec.Headless ? "-batchmode -nographics"
+                options.Uncapped || scenario.Steps.Any(s => s.Kind is CommandNames.Perf or StepKinds.Slices) ? ["-limitframerate", $"{Interpreter.UncappedFrameRate}"] : group || batchDir is not null ? ["-limitframerate", "60"] : null,
+                peer.Spec.Headless ? ["-batchmode", "-nographics"]
                     : (group ? WindowLayout.Cell(hostArea ?? WindowLayout.WorkArea(IntPtr.Zero), windowed.IndexOf(peer), windowed.Count).Size : options.Window) is { } size
-                    ? $"-popupwindow -screen-width {size.Width} -screen-height {size.Height}" : "-screen-width 1280 -screen-height 720",
-                $"-logFile \"{Path.Combine(peer.Dir, Runs.PlayerLog)}\"",
-            }.Concat((options.GameArgs ?? []).Select(Game.QuoteGameArg)).OfType<string>());
+                    ? ["-popupwindow", "-screen-width", $"{size.Width}", "-screen-height", $"{size.Height}"] : ["-screen-width", "1280", "-screen-height", "720"],
+                ["-logFile", Path.Combine(peer.Dir, Runs.PlayerLog)],
+                options.GameArgs,
+            }.OfType<IEnumerable<string>>().SelectMany(a => a).ToList();
             record["args"] = Args(host, recorded: true);
             if (group)
             {
@@ -1211,7 +1212,7 @@ internal static class Program
                     Game.MuteMasterVolume();
                 }
 
-                string args = Args(peer);
+                var args = Args(peer);
                 var ours = peers.Where(p => p.Game is not null).Select(p => p.Game!.Id).ToList();
                 peer.Game = batchDir is null ? Game.Launch(gameDir, args, ours, options.Steam)
                     : BatchRun.LaunchMember(batchDir, siblings => Game.Launch(gameDir, args, [.. ours, .. siblings], options.Steam));
