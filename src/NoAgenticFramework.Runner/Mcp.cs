@@ -73,6 +73,7 @@ internal static class Mcp
         ["steam"] = ("boolean", "Start the game through Steam (steam.exe -applaunch) instead of directly, so Steam's overlay and its FPS counter come up and the player's "
             + "Steam launch options apply; the run is otherwise the same offline one. Not steam_mp, which changes how the mission is hosted. Refused with peers. "
             + "Compare frame times only between runs started the same way."),
+        ["stop_if_running"] = ("string", "Process names, comma separated, such as a game started outside Steam: the queue stops before its next run while any of them runs."),
         ["game_arg"] = ("array", "Extra arguments for the game's command line, one per item, after the runner's own, such as [\"-force-d3d12\"]. "
             + "An argument the runner sets itself (the mission, network, window, frame cap and log flags, -agentic and --doorstop- ones) is refused."),
         ["computer_use"] = ("boolean", "A session for Codex's computer use to drive a UI no command reaches: input on, a 1920x1080 window kept in front, "
@@ -116,8 +117,9 @@ internal static class Mcp
         new("queue", "Runs the scenarios a queue file lists, one path a line relative to the file (blank lines and lines starting with # skipped), one ordinary run after another, "
             + "reading the file again before each run, so a line appended while the queue runs is run too. .agentic/queues/<file name>/ keeps each line's run folder and verdict "
             + $"in {RunQueue.StateFile}, so a queue started again skips the lines already run, and {RunQueue.SummaryFile} with each run's line, run folder, verdict and duration. "
-            + $"To end it before its next run, put a file named {RunQueue.StopFile} in that folder. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE or a stop. {Still}",
-            ["path", "game_dir", "show", "resolution", "monitor", "speed", "realtime", "uncapped", "steam", "game_arg", "activate", "no_activate", "sound", "potato", "headless", "digest"], ["path"], Verdict: true),
+            + $"To end it before its next run, put a file named {RunQueue.StopFile} in that folder. Before each run it also stops when a Nuclear Option runs, "
+            + $"when Steam reports a running game, or when a process named in stop_if_running runs, with the reason in {RunQueue.SummaryFile}; started again, it resumes at that line. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE or a stop. {Still}",
+            ["path", "game_dir", "show", "resolution", "monitor", "speed", "realtime", "uncapped", "steam", "game_arg", "activate", "no_activate", "sound", "potato", "headless", "stop_if_running", "digest"], ["path"], Verdict: true),
         new("digest", "Prints a finished run's digest from its folder: the verdict line, every step that did not pass with the values that decided it, the "
             + "steps never run. A launch session's folder has none; read its story.md.", ["folder"], ["folder"], Verdict: true),
         new("launch", "Boots a scenario's mission on the real game and leaves it running for call, ignoring the scenario's steps (a draft with none "

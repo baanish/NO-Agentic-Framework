@@ -58,12 +58,13 @@ public static class RunQueue
     /// every run as it ends. Ends when every line has run, or before the next run on a stop file or Ctrl+C, with why it stopped.
     /// </summary>
     public static (List<QueueRun> Runs, string? Stopped) Drive(IEnumerable<QueueRun> done, Func<string> read, Func<bool> stopRequested, Func<bool> cancelled,
-        Func<QueueLine, (string Folder, Verdict Verdict)> run, Action<List<QueueRun>> save)
+        Func<QueueLine, (string Folder, Verdict Verdict)> run, Action<List<QueueRun>> save, Func<string?>? pcBusy = null)
     {
         var runs = done.ToList();
         while (Next(Lines(read()), runs) is { } line)
         {
             if (stopRequested()) return (runs, $"Stopped before line {line.Number}: the queue folder holds a {StopFile} file.");
+            if (pcBusy?.Invoke() is { } busy) return (runs, $"Stopped before line {line.Number}: {busy}.");
             if (cancelled()) return (runs, $"Stopped before line {line.Number}: Ctrl+C.");
 
             var started = DateTime.UtcNow;
@@ -86,6 +87,32 @@ public static class RunQueue
     }
 
     public static string StateJson(string file, List<QueueRun> runs) => JsonSerializer.Serialize(new State(Path.GetFullPath(file), runs), Runs.Json);
+
+    /// <summary>
+    /// The process names of <c>--stop-if-running</c>, comma separated, each trimmed and without a trailing <c>.exe</c>, as
+    /// <see cref="System.Diagnostics.Process.GetProcessesByName(string)"/> takes them.
+    /// </summary>
+    public static List<string> ProcessNames(string? list) =>
+        (list ?? "").Split(',').Select(n => n.Trim()).Select(n => n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? n[..^4] : n).Where(n => n.Length > 0).ToList();
+
+    /// <summary>
+    /// Why the PC is not free for the queue's next run, or null when it is: a Nuclear Option running, Steam naming a running game in
+    /// HKCU\Software\Valve\Steam RunningAppID (0 or absent when none), or a process named in <paramref name="stopIfRunning"/>, for a
+    /// game outside Steam. Checked before every run, since a person may start a game on this PC while the queue runs, and never
+    /// waited out: the queue stops and a restart resumes at that line. <paramref name="pids"/> and <paramref name="steamRunningAppId"/>
+    /// stand in for the process list and the registry in tests.
+    /// </summary>
+    public static string? PcBusy(IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<int>> pids, Func<object?> steamRunningAppId)
+    {
+        if (pids(Game.ProcessName) is { Count: > 0 } game) return $"Nuclear Option is running (PID {string.Join(", ", game)})";
+        if (steamRunningAppId()?.ToString() is { } appId && appId != "0") return $"Steam reports a running game, RunningAppID {appId}";
+        foreach (string name in stopIfRunning)
+        {
+            if (pids(name) is { Count: > 0 } running) return $"{name} is running (PID {string.Join(", ", running)}), named in --stop-if-running";
+        }
+
+        return null;
+    }
 
     /// <summary>The exit code: 2 when the queue stopped or ran nothing, else the worst run's (0 PASS or MEASURED, 1 FAIL, 2 INCONCLUSIVE).</summary>
     public static int ExitCode(IReadOnlyList<QueueRun> runs, bool stopped) =>
