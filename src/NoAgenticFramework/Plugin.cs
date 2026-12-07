@@ -936,10 +936,13 @@ public sealed class Plugin : BaseUnityPlugin
     /// Runs a patch site's setup and returns its Missing: empty, or the member the name pre-checks couldn't see. Harmony throws
     /// when a game update renames a field a patch injects or a parameter it binds by name, as FieldRefAccess and MethodDelegate
     /// do on a changed type, so this disables only <paramref name="feature"/>, not the whole plugin. Harmony keeps a failed
-    /// patch registered, where it would break any other mod's patch of that method, so the site's patches come off again.
+    /// patch registered, where it would break any other mod's patch of that method, so the site's patches come off again. Only
+    /// the patches this setup added come off: another site's patch of the same method (Fly's and own.ap's of ApplyInputs) stays.
     /// </summary>
     internal static string PatchSite(Harmony harmony, string feature, Action setup, params MethodBase?[] originals)
     {
+        var patched = originals.OfType<MethodBase>().Distinct().ToList();
+        var before = patched.ToDictionary(m => m, m => OwnPatches(harmony, m));
         try
         {
             setup();
@@ -947,10 +950,12 @@ public sealed class Plugin : BaseUnityPlugin
         }
         catch (Exception e)
         {
-            var patched = originals.OfType<MethodBase>().ToList();
-            foreach (var original in harmony.GetPatchedMethods().Intersect(patched).ToList())
+            foreach (var original in patched)
             {
-                harmony.Unpatch(original, HarmonyPatchType.All, harmony.Id);
+                foreach (var patch in OwnPatches(harmony, original).Except(before[original]))
+                {
+                    harmony.Unpatch(original, patch);
+                }
             }
 
             string missing = "a member the patch of " + string.Join(" or ", patched.Select(m => m.DeclaringType.Name + "." + m.Name)) + " uses";
@@ -958,6 +963,12 @@ public sealed class Plugin : BaseUnityPlugin
             return missing;
         }
     }
+
+    static List<MethodInfo> OwnPatches(Harmony harmony, MethodBase original) =>
+        Harmony.GetPatchInfo(original) is { } info
+            ? info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers)
+                .Where(p => p.owner == harmony.Id).Select(p => p.PatchMethod).ToList()
+            : new List<MethodInfo>();
 
     /// <summary>
     /// Skips the game's saved resolution (MainMenu.Awake, GameManager.PreSetupGame, ScreenResolutionHelper.LoadPrefs), which
