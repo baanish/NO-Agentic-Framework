@@ -1,0 +1,23 @@
+// Fly's hold in a 20 m/s crosswind: the airborne template's Multirole1 holds north at 3,000 m with the wind from the west, and
+// crabs into it with the wings level, its track on the heading and no sideslip. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/flight/crosswind_hold.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
+  "mods": "clean",
+  "wind": { "speed_mps": 20, "from_deg": 270 },
+  "timeout": 210,
+  "steps": [
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] },
+      "label": "the player flies a live Multirole1" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "check": { "all": [
+        { "path": "own.roll_deg", "near": 0, "tol": 2 },
+        { "path": "own.track_deg", "near": 0, "tol": 2 },
+        { "path": "own.sideslip_deg", "near": 0, "tol": 1 },
+        { "path": "own.hdg_deg", "between": [350, 359] },       // nose crabbed left, into the westerly
+        { "path": "own.alt_msl_m", "near": 3000, "tol": 50 },
+        { "path": "fly.mode", "eq": "hold" },
+      ] },
+      "within": 90, "for": 60, "label": "settles within 90 s, then wings level, track on 000 and the nose crabbed into the wind for 60 s" },
+  ],
+}
