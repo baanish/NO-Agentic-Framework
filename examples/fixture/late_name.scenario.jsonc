@@ -1,0 +1,21 @@
+// A graphic that takes a watched name late: once its LateName setting is on, the fixture mod makes AgenticFixturePending
+// and a bare CanvasRenderer named AgenticFixtureLateGraphic, then 3 s later renames the first to AgenticFixtureLate and adds
+// an Image to the second. Neither name is carried by any graphic at the watch, so both are watched with absent_ok=true.
+// Neither reads visible before the change, and both read visible within the name sweep's second of it.
+// Clean tier: the framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/late_name.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "watch": { "ui": "AgenticFixtureLate,AgenticFixtureLateGraphic", "absent_ok": true } },
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "LateName", "value": 3 } },
+    { "check": { "all": [ { "not": { "visible": "AgenticFixtureLate" } }, { "not": { "visible": "AgenticFixtureLateGraphic" } } ] },
+      "for": 2, "label": "before the change neither name is carried by a graphic" },
+    { "check": { "visible": "AgenticFixtureLate" }, "within": 4, "label": "the graphic renamed to the watched name reads visible" },
+    { "check": { "visible": "AgenticFixtureLateGraphic" }, "within": 1, "label": "the Image added to the watched renderer reads visible" },
+  ],
+}

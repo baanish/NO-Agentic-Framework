@@ -32,7 +32,9 @@ namespace NoAgenticFixture;
 /// input command; its Twin setting adds a second button of the same name that logs its own clicks, for a UI name's path
 /// suffix. Its InputReader setting names a key whose down, hold and up it logs as UnityEngine.Input reads them, with every
 /// mouse button, pointer move and scroll, a left shift read by name and typed text, for the input command. Its RepeatLine
-/// setting logs the same warning every frame, for the trace's collapsing of repeated log lines. In
+/// setting logs the same warning every frame, for the trace's collapsing of repeated log lines. Its LateName setting makes
+/// two graphics that take a watched name some seconds later, one by a rename and one by an Image added to its bare
+/// CanvasRenderer, for UI readback of a name taken late. In
 /// a multiplayer game (M1) a host sends each new Send setting to every client as a network message of its own, through the
 /// game's Mirage messaging, and a client with the mod logs the text it receives; a client without it has no handler for the
 /// message. It ships only in the framework repo and loads only when a scenario lists it.
@@ -67,6 +69,9 @@ public sealed class FixturePlugin : BaseUnityPlugin
     ConfigEntry<bool> button = null!;
     ConfigEntry<KeyCode> inputReader = null!;
     ConfigEntry<bool> repeatLine = null!;
+    ConfigEntry<float> lateName = null!;
+    GameObject? lateCanvas;
+    float lateAt;
     int keyHeldFrames;
     Vector3 pointerAt;
     GameObject? buttonCanvas;
@@ -88,6 +93,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
         button = Config.Bind("Fixture", "Button", false, "Show a button at the screen's centre that logs each click, for act click");
         twin = Config.Bind("Fixture", "Twin", false, "With Button on, show a second button of the same name left of it, on a canvas of its own, that logs its clicks apart");
         repeatLine = Config.Bind("Fixture", "RepeatLine", false, "Log the same warning every frame, for the trace's collapsing of repeated log lines");
+        lateName = Config.Bind("Fixture", "LateName", 0f, "Seconds after this is set above 0 at which the fixture renames a graphic it made then, AgenticFixturePending, to AgenticFixtureLate and adds an Image to AgenticFixtureLateGraphic, a bare CanvasRenderer it made then, for UI readback of a name taken late");
         inputReader = Config.Bind("Fixture", "InputReader", KeyCode.None, "A key whose down, hold and up the fixture logs, with every mouse button, pointer move and scroll, as UnityEngine.Input reads them; None reads nothing");
         busyMs.SettingChanged += (_, _) => Logger.LogInfo($"Fixture busy wait {busyMs.Value.ToString(CultureInfo.InvariantCulture)} ms per frame");
         var send = Config.Bind("Net", "Send", "", "Text a multiplayer host sends every client as the fixture's own network message, each time it changes");
@@ -223,6 +229,21 @@ public sealed class FixturePlugin : BaseUnityPlugin
 
     void LateUpdate()
     {
+        if (lateName.Value > 0f && lateCanvas == null)
+        {
+            lateCanvas = BuildLate();
+            lateAt = Time.time + lateName.Value;
+            Logger.LogInfo($"Fixture made AgenticFixturePending and AgenticFixtureLateGraphic, to take their names in {lateName.Value.ToString(CultureInfo.InvariantCulture)} s");
+        }
+
+        if (lateCanvas != null && lateAt > 0f && Time.time >= lateAt)
+        {
+            lateAt = 0f;
+            lateCanvas.transform.Find("AgenticFixturePending").name = "AgenticFixtureLate";
+            lateCanvas.transform.Find("AgenticFixtureLateGraphic").gameObject.AddComponent<Image>();
+            Logger.LogInfo("Fixture renamed AgenticFixturePending to AgenticFixtureLate and added an Image to AgenticFixtureLateGraphic");
+        }
+
         if (button.Value && buttonCanvas == null)
         {
             buttonCanvas = BuildButton("AgenticFixtureButtonCanvas", 0f, "Fixture button clicked");
@@ -290,6 +311,25 @@ public sealed class FixturePlugin : BaseUnityPlugin
     /// pointer event the EventSystem sends it; with Twin on too, a second of the same name left of it, so only a path tells
     /// them apart.
     /// </summary>
+    /// <summary>The LateName setting's canvas: a white square that takes its watched name later, and a bare CanvasRenderer beside it that takes an Image later.</summary>
+    static GameObject BuildLate()
+    {
+        var holder = new GameObject("AgenticFixtureLateCanvas", typeof(RectTransform));
+        DontDestroyOnLoad(holder);
+        var own = holder.AddComponent<Canvas>();
+        own.renderMode = RenderMode.ScreenSpaceOverlay;
+        own.sortingOrder = 1000;
+        foreach (var (name, x, part) in new[] { ("AgenticFixturePending", -60f, typeof(Image)), ("AgenticFixtureLateGraphic", 60f, typeof(CanvasRenderer)) })
+        {
+            var go = new GameObject(name, typeof(RectTransform), part);
+            go.transform.SetParent(holder.transform, false);
+            ((RectTransform)go.transform).sizeDelta = new Vector2(80f, 80f);
+            ((RectTransform)go.transform).anchoredPosition = new Vector2(x, -200f);
+        }
+
+        return holder;
+    }
+
     GameObject BuildButton(string canvasName, float x, string clicked)
     {
         var holder = new GameObject(canvasName, typeof(RectTransform));
