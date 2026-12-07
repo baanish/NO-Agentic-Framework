@@ -49,7 +49,7 @@ internal static class RunnerDiagnostics
     {
         var marker = Session.ReadMarker();
         var last = marker is null ? Session.ReadLast() : null;
-        bool live = marker is not null && marker.Pids.Concat(marker.Command == "batch" ? Session.BatchGames(marker.Run) : []).Any(Session.GameAlive);
+        bool live = marker is not null && marker.Pids.Concat(Session.BatchGames(marker.Run)).Any(Session.GameAlive);
         folder ??= marker?.Run ?? last?.Run;
         string runs = Path.Combine(Directory.GetCurrentDirectory(), ".agentic", "runs");
         folder ??= Directory.Exists(runs) ? Directory.EnumerateDirectories(runs).OrderDescending().FirstOrDefault() : null;

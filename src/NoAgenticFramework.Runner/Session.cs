@@ -54,7 +54,14 @@ public sealed class Session : IDisposable
     /// <summary>The marker of the session that ended last, from any install, or null before one has.</summary>
     internal static SessionMarker? ReadLast() => Read(LastPath);
 
-    static SessionMarker? Read(string path) => File.Exists(path) ? ParseMarker(File.ReadAllText(path)) : null;
+    static SessionMarker? Read(string path) => File.Exists(path) ? ParseMarker(ReadShared(path)) : null;
+
+    /// <summary>Reads a file another runner may append to, replace or move meanwhile, without blocking that writer.</summary>
+    static string ReadShared(string path)
+    {
+        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        return reader.ReadToEnd();
+    }
 
     internal static SessionMarker? ParseMarker(string json) => JsonSerializer.Deserialize<SessionMarker>(json);
 
@@ -67,14 +74,15 @@ public sealed class Session : IDisposable
     internal static List<int> BatchGames(string batchDir)
     {
         string games = Path.Combine(batchDir, BatchGamesFile);
-        return File.Exists(games) ? File.ReadAllLines(games).Select(l => int.TryParse(l, out int pid) ? pid : 0).Where(pid => pid != 0).ToList() : [];
+        return File.Exists(games) ? ReadShared(games).Split('\n').Select(l => int.TryParse(l, out int pid) ? pid : 0).Where(pid => pid != 0).ToList() : [];
     }
 
     static void End()
     {
         if (File.Exists(MarkerPath))
         {
-            File.Move(MarkerPath, LastPath, overwrite: true);
+            try { File.Move(MarkerPath, LastPath, overwrite: true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { File.Delete(MarkerPath); }
         }
     }
 
