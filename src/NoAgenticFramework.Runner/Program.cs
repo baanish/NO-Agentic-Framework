@@ -172,6 +172,8 @@ internal static class Program
             Console.Error.WriteLine(argumentError);
             return 2;
         }
+
+        Session.Command = args[0];
         if (args[0] == "version")
         {
             Console.WriteLine(RunnerDiagnostics.VersionLine());
@@ -679,6 +681,7 @@ internal static class Program
         string folder = Path.Combine(cwd, ".agentic", "sweeps", $"{DateTime.Now:yyyyMMdd-HHmmss}-{plan.Name}");
         string runsDir = Path.Combine(cwd, ".agentic", "runs");
         Directory.CreateDirectory(folder);
+        Session.CommandFolder = folder;
         Console.WriteLine($"sweep folder {folder}: a {Sweep.StopFile} file there ends the sweep before its next run");
         var order = Sweep.Order(plan);
         var runs = new List<SweepRun>();
@@ -834,6 +837,7 @@ internal static class Program
             return 2;
         }
 
+        Session.CommandFolder = folder;
         Console.WriteLine($"queue folder {folder}: a {RunQueue.StopFile} file there ends the queue before its next run"
             + (done.Count > 0 ? $"; {done.Count} line(s) already ran and are skipped" : ""));
         var (runs, stopped) = RunQueue.Drive(done, () => ReadQueueFile(file), () => RunQueue.StopRequested(folder), () => cancelled,
