@@ -54,7 +54,16 @@ public sealed class Session : IDisposable
     /// <summary>The marker of the session that ended last, from any install, or null before one has.</summary>
     internal static SessionMarker? ReadLast() => Read(LastPath);
 
-    static SessionMarker? Read(string path) => File.Exists(path) ? ParseMarker(ReadShared(path)) : null;
+    /// <summary>A runner rewrites its marker in place, so a read without the lock can catch it half written and reads again.</summary>
+    static SessionMarker? Read(string path)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try { return ParseMarker(ReadShared(path)); }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
+            catch (JsonException) when (attempt < 5) { Thread.Sleep(20); }
+        }
+    }
 
     /// <summary>Reads a file another runner may append to, replace or move meanwhile, without blocking that writer.</summary>
     static string ReadShared(string path)
