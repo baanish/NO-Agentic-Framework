@@ -48,23 +48,29 @@ internal static class RunnerDiagnostics
     internal static JsonObject Status(string? folder = null)
     {
         var marker = Session.ReadMarker();
-        bool live = marker is not null && marker.Pids.Any(Session.GameAlive);
-        folder ??= marker?.Run;
+        var last = marker is null ? Session.ReadLast() : null;
+        bool live = marker is not null && marker.Pids.Concat(marker.Command == "batch" ? Session.BatchGames(marker.Run) : []).Any(Session.GameAlive);
+        folder ??= marker?.Run ?? last?.Run;
         string runs = Path.Combine(Directory.GetCurrentDirectory(), ".agentic", "runs");
         folder ??= Directory.Exists(runs) ? Directory.EnumerateDirectories(runs).OrderDescending().FirstOrDefault() : null;
         JsonObject? record = folder is not null && File.Exists(Path.Combine(folder, Runs.Record))
             ? JsonNode.Parse(File.ReadAllText(Path.Combine(folder, Runs.Record))) as JsonObject : null;
-        return Describe(marker, live, folder, record);
+        return Describe(marker, live, folder, record, last);
     }
 
     /// <summary>A run folder named relatively or in another case is the same folder on Windows.</summary>
     static bool SameFolder(string a, string? b) => b is not null && string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
         Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
 
-    internal static JsonObject Describe(SessionMarker? marker, bool live, string? folder, JsonObject? record)
+    /// <summary>
+    /// <paramref name="last"/> is the marker of the session that ended last, read only when no session is open: it names the
+    /// command, command folder and runner of the selected run when it is that run's.
+    /// </summary>
+    internal static JsonObject Describe(SessionMarker? marker, bool live, string? folder, JsonObject? record, SessionMarker? last = null)
     {
         // The session marker describes the selected run only when it names that folder; another session is reported beside it.
         var own = marker is not null && SameFolder(marker.Run, folder) ? marker : null;
+        var owner = own ?? (last is not null && SameFolder(last.Run, folder) ? last : null);
         bool ownLive = own is not null && live;
         var restore = record?["restore"] as JsonObject;
         bool? complete = restore is null ? null : own is null && restore["skipped"] is null
@@ -72,6 +78,7 @@ internal static class RunnerDiagnostics
         var result = new JsonObject
         {
             ["live"] = ownLive, ["pid"] = own is null ? record?["pid"]?.DeepClone() : JsonValue.Create(own.GamePid), ["run"] = folder, ["kind"] = own?.Kind ?? record?["launch_kind"]?.GetValue<string>(),
+            ["command"] = owner?.Command, ["command_folder"] = owner?.CommandFolder, ["session_runner"] = owner?.Runner,
             ["tier"] = record?["tier"]?.DeepClone(), ["input"] = record?["input"]?.DeepClone(),
             ["launch_args"] = record?["args"]?.DeepClone(), ["launched_by"] = record?["launched_by"]?.DeepClone(), ["game_args"] = record?["game_args"]?.DeepClone(),
             ["games"] = record?["games"]?.DeepClone(),
@@ -80,7 +87,11 @@ internal static class RunnerDiagnostics
         };
         if (marker is not null && own is null)
         {
-            result["other_session"] = new JsonObject { ["live"] = live, ["pid"] = marker.GamePid, ["run"] = marker.Run, ["kind"] = marker.Kind };
+            result["other_session"] = new JsonObject
+            {
+                ["live"] = live, ["pid"] = marker.GamePid, ["run"] = marker.Run, ["kind"] = marker.Kind,
+                ["command"] = marker.Command, ["command_folder"] = marker.CommandFolder, ["session_runner"] = marker.Runner,
+            };
         }
 
         return result;

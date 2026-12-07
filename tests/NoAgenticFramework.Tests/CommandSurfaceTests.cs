@@ -12,6 +12,7 @@ internal static class CommandSurfaceTests
         ("CLI refuses ignored arguments before any launch", Arguments),
         ("every launch CLI flag has an MCP parameter", Parity),
         ("status distinguishes live, pending, complete and unknown restore", Status),
+        ("status names the command, its folder and the runner behind a session, live or ended", StatusOwner),
         ("MCP reports its runner identity and a newer installed copy", Identity),
         ("version prints the runner, the bundled plugin and the build's commit", Version),
         ("only a launch a person plays or --activate lets the game window activate", Activation),
@@ -90,6 +91,24 @@ internal static class CommandSurfaceTests
             "false|42|launch|false|another folder|7|true");
         var same = RunnerDiagnostics.Describe(new SessionMarker("launch", Path.GetFullPath("Folder") + Path.DirectorySeparatorChar, "mission", 7), true, "folder", record);
         ExpectText($"{same["live"]!.ToJsonString()}|{same["pid"]!.ToJsonString()}|{same["other_session"] is null}", "true|7|True");
+    }
+
+    static void StatusOwner()
+    {
+        var sweep = Session.ParseMarker(File.ReadAllText(Fixture(Path.Combine("status", "sweep.session.json"))))!;
+        static string Owner(JsonObject o) => string.Join('|', new[] { "live", "pid", "kind", "command", "command_folder", "session_runner", "restore_pending" }
+            .Select(k => o[k]?.ToJsonString() ?? "null"));
+        ExpectText(Owner(RunnerDiagnostics.Describe(sweep, true, sweep.Run, null)),
+            """true|4242|"run"|"sweep"|"C:\\mod\\.agentic\\sweeps\\20261207-101200-mods"|"C:\\scratch\\tool\\NoAgenticFramework.Runner.exe"|false""");
+        ExpectText(Owner(RunnerDiagnostics.Describe(null, false, sweep.Run, null, last: sweep)),
+            """false|null|null|"sweep"|"C:\\mod\\.agentic\\sweeps\\20261207-101200-mods"|"C:\\scratch\\tool\\NoAgenticFramework.Runner.exe"|false""");
+        ExpectText(Owner(RunnerDiagnostics.Describe(null, false, "another folder", null, last: sweep)), "false|null|null|null|null|null|false");
+        var other = RunnerDiagnostics.Describe(sweep, true, "another folder", null)["other_session"]!;
+        ExpectText($"{other["live"]}|{other["command"]}|{other["command_folder"]}", @"true|sweep|C:\mod\.agentic\sweeps\20261207-101200-mods");
+        var older = Session.ParseMarker(File.ReadAllText(Fixture(Path.Combine("status", "older-runner.session.json"))))!;
+        ExpectText(Owner(RunnerDiagnostics.Describe(older, true, older.Run, null)), """true|7|"launch"|null|null|null|false""");
+        ExpectText(string.Join(',', Session.BatchGames(Fixture(Path.Combine("status", "batch")))), "4242,4343");
+        Expect(!Session.BatchGames(Fixture("status")).Any(), "a batch with no game launched yet lists none");
     }
 
     static void Identity()
