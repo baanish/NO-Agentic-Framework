@@ -360,7 +360,7 @@ internal static class Program
             case ["run", var path, ..]:
                 return RunScenario(path)?.ExitCode ?? 2;
             case ["queue", var path, ..]:
-                return RunQueueFile(path, install, RunScenario);
+                return RunQueueFile(path, install, RunQueue.ProcessNames(CliArguments.Value(args, "stop-if-running")), RunScenario);
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
                 var members = new List<Scenario>();
@@ -786,9 +786,10 @@ internal static class Program
     /// <summary>
     /// <c>no-agentic queue</c>: each line an ordinary run (<paramref name="run"/>, the run command's own path), one game at a time,
     /// the file read again before each run (<see cref="RunQueue.Drive"/>), and the queue's state written after every run, so a
-    /// queue cut short keeps what ran. Prints and writes the summary at the end or on a stop.
+    /// queue cut short keeps what ran. Before each run it checks the PC is free (<see cref="RunQueue.PcBusy"/>) and stops if not.
+    /// Prints and writes the summary at the end or on a stop.
     /// </summary>
-    static int RunQueueFile(string path, string? install, Func<string, Verdict?> run)
+    static int RunQueueFile(string path, string? install, IReadOnlyList<string> stopIfRunning, Func<string, Verdict?> run)
     {
         string file = Path.GetFullPath(path);
         if (!File.Exists(file))
@@ -854,7 +855,8 @@ internal static class Program
             {
                 File.WriteAllText(state + ".tmp", RunQueue.StateJson(file, runs));
                 File.Move(state + ".tmp", state, overwrite: true);
-            });
+            },
+            () => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId));
 
         string summary = RunQueue.Summary(file, runs, stopped);
         File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);

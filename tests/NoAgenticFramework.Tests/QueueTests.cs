@@ -16,6 +16,9 @@ internal static class QueueTests
         ("a queue reads its file again before each run, so a line appended while it runs is run too", Appended),
         ("a queue started again skips the lines its state says ran, and refuses the state of another queue file of the same name", Restart),
         ("a queue folder's stop file ends the queue before its next run, keeping the runs so far in the summary", Stop),
+        ("a queue checks the PC before each run and stops before the line it would start when a game runs, naming the check", PcBusy),
+        ("the PC is busy while a Nuclear Option runs, while Steam's RunningAppID is not 0, or while a process --stop-if-running names runs", PcBusyChecks),
+        ("--stop-if-running takes comma separated process names, trimmed, with or without .exe", ProcessNames),
         ("a Ctrl+C during the last run still stops the queue", CtrlCOnLastLine),
         ("a queue exits 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE, a stop or no run", ExitCodes),
     };
@@ -81,6 +84,39 @@ internal static class QueueTests
             "| --- | --- | --- | --- | --- |",
             "| 2 | own_aircraft.scenario.jsonc | runs/2 | PASS | 64 s |",
             ""));
+    }
+
+    static void PcBusy()
+    {
+        var pids = new Dictionary<string, int[]>();
+        var (runs, stopped) = RunQueue.Drive([], () => Queue("nightly.queue"), () => false, () => false,
+            l => { pids["notepad"] = [4242]; return Pass(l); }, _ => { },
+            () => RunQueue.PcBusy(["notepad"], name => pids.GetValueOrDefault(name) ?? [], () => 0));
+        ExpectText(string.Join(" ", runs.Select(r => r.Line)), "2");
+        ExpectText(stopped ?? "null", "Stopped before line 4: notepad is running (PID 4242), named in --stop-if-running.");
+        Expect(RunQueue.ExitCode(runs, stopped is not null) == 2, "a queue stopped by a busy PC exits 2");
+
+        var (resumed, again) = RunQueue.Drive(runs, () => Queue("nightly.queue"), () => false, () => false, Pass, _ => { },
+            () => RunQueue.PcBusy(["notepad"], _ => [], () => null));
+        Expect(again is null, "a queue started again on a free PC runs to the end");
+        ExpectText(string.Join(" ", resumed.Select(r => r.Line)), "2 4 6");
+    }
+
+    static void PcBusyChecks()
+    {
+        IReadOnlyList<int> None(string name) => [];
+        Expect(RunQueue.PcBusy([], None, () => null) is null, "no game and no RunningAppID value is a free PC");
+        Expect(RunQueue.PcBusy(["notepad"], None, () => 0) is null, "RunningAppID 0 is a free PC");
+        ExpectText(RunQueue.PcBusy([], name => name == "NuclearOption" ? [17, 18] : [], () => 0) ?? "null", "Nuclear Option is running (PID 17, 18)");
+        ExpectText(RunQueue.PcBusy([], None, () => 1938090) ?? "null", "Steam reports a running game, RunningAppID 1938090");
+        ExpectText(RunQueue.PcBusy(["other", "notepad"], name => name == "notepad" ? [9] : [], () => 0) ?? "null", "notepad is running (PID 9), named in --stop-if-running");
+        Expect(RunQueue.PcBusy([], name => name == "notepad" ? [9] : [], () => 0) is null, "a process no check names is ignored");
+    }
+
+    static void ProcessNames()
+    {
+        ExpectText(string.Join("|", RunQueue.ProcessNames(" cod.exe, Game.EXE ,,other ")), "cod|Game|other");
+        Expect(RunQueue.ProcessNames(null).Count == 0, "no --stop-if-running names no process");
     }
 
     static void CtrlCOnLastLine()

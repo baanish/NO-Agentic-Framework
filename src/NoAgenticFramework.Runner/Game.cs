@@ -70,9 +70,12 @@ public static partial class Game
     public static bool AnyGameRunning() => RunningGamePids().Count > 0;
 
     /// <summary>The PIDs of every NuclearOption process, whoever started it.</summary>
-    public static IReadOnlyList<int> RunningGamePids()
+    public static IReadOnlyList<int> RunningGamePids() => ProcessPids(ProcessName);
+
+    /// <summary>The PIDs of every process of this name (no <c>.exe</c>), whoever started it.</summary>
+    public static IReadOnlyList<int> ProcessPids(string name)
     {
-        var running = Process.GetProcessesByName(ProcessName);
+        var running = Process.GetProcessesByName(name);
         try
         {
             return running.Select(p => p.Id).ToList();
