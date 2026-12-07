@@ -377,17 +377,17 @@ public static partial class Game
     /// starts with it and the player's Steam launch options apply: the process started here is Steam's, which hands the
     /// arguments to the running client and exits, and the game's own PID is the NuclearOption process that appears next.
     /// </summary>
-    public static Process Launch(string gameDir, string arguments, IReadOnlyCollection<int> ours, bool steam = false)
+    public static Process Launch(string gameDir, IReadOnlyList<string> arguments, IReadOnlyCollection<int> ours, bool steam = false)
     {
         RefuseOwnerGame(ours);
         if (!steam)
         {
-            return Process.Start(new ProcessStartInfo(Path.Combine(gameDir, "NuclearOption.exe"), arguments) { UseShellExecute = true, WorkingDirectory = gameDir })!;
+            return Process.Start(StartInfo(gameDir, arguments, steamExe: null))!;
         }
 
         var before = RunningGamePids();
         string steamExe = Path.Combine(SteamDir() ?? throw new HarnessException(@"--steam: Steam's folder is not in HKCU\Software\Valve\Steam (SteamPath); run without --steam"), "steam.exe");
-        using (Process.Start(new ProcessStartInfo(steamExe, SteamArguments(arguments)) { UseShellExecute = true }))
+        using (Process.Start(StartInfo(gameDir, arguments, steamExe)))
         {
         }
 
@@ -398,8 +398,17 @@ public static partial class Game
         return game;
     }
 
-    /// <summary>steam.exe's command line for <c>--steam</c>: the game's arguments as they stand, after Steam's own launch flag.</summary>
-    internal static string SteamArguments(string gameArguments) => $"-applaunch {SteamAppId} {gameArguments}";
+    /// <summary>
+    /// The process <see cref="Launch"/> starts: the game, or steam.exe when <paramref name="steamExe"/> is set. Each argument
+    /// goes into ArgumentList, which the runtime quotes by the Windows rules, so one holding a space or ending in a backslash
+    /// stays one argument.
+    /// </summary>
+    internal static ProcessStartInfo StartInfo(string gameDir, IReadOnlyList<string> arguments, string? steamExe) => steamExe is null
+        ? new ProcessStartInfo(Path.Combine(gameDir, "NuclearOption.exe"), arguments) { UseShellExecute = true, WorkingDirectory = gameDir }
+        : new ProcessStartInfo(steamExe, SteamArguments(arguments)) { UseShellExecute = true };
+
+    /// <summary>steam.exe's arguments for <c>--steam</c>: the game's arguments as they stand, after Steam's own launch flag.</summary>
+    internal static List<string> SteamArguments(IEnumerable<string> gameArguments) => ["-applaunch", $"{SteamAppId}", .. gameArguments];
 
     /// <summary>How long Steam may take from <c>-applaunch</c> to the game's process; it took about 2 s with Steam already running.</summary>
     internal const int SteamStartWaitS = 60;
@@ -580,23 +589,19 @@ public static partial class Game
     /// Steam game (no lobby is listed, so players join by the host's SteamID with the game's own -autoConnect &lt;SteamID64&gt;);
     /// <c>--join</c> loads no mission and hosts nothing, since the host sends its own once the plugin has joined it (RemoteJoin).
     /// </summary>
-    internal static string SessionNetArgs(bool steamMp, string? join, string missionArg) =>
-        join is not null ? $"{Protocol.SteamMpFlag} {Protocol.JoinFlag} \"{join}\""
-        : steamMp ? $"{Protocol.SteamMpFlag} -autoHost -mission \"{missionArg}\" -socket Steam"
-        : $"-autoHost -mission \"{missionArg}\" -state SinglePlayer -socket Offline";
+    internal static string[] SessionNetArgs(bool steamMp, string? join, string missionArg) =>
+        join is not null ? [Protocol.SteamMpFlag, Protocol.JoinFlag, join]
+        : steamMp ? [Protocol.SteamMpFlag, "-autoHost", "-mission", missionArg, "-socket", "Steam"]
+        : ["-autoHost", "-mission", missionArg, "-state", "SinglePlayer", "-socket", "Offline"];
 
     /// <summary>The <c>--join</c> target as run.json's saved launch arguments and <c>status</c> show it: its kind only, never the host's address or SteamID64 or the address file's path.</summary>
     internal static string? RecordedJoin(string? join) => join is null ? null : $"<{JoinRules.RecordKind(join)}>";
 
-    /// <summary>Why a <c>--game-arg</c> is refused, or null: one the runner sets (<see cref="RunnerArgs"/>, in any case), or one holding a double quote, which would split the command line.</summary>
+    /// <summary>Why a <c>--game-arg</c> is refused, or null: one the runner sets (<see cref="RunnerArgs"/>, in any case).</summary>
     internal static string? GameArgError(string arg) =>
-        arg.Contains('"') ? $"--game-arg {arg}: a game argument may not hold a double quote"
-        : RunnerArgs.Contains(arg, StringComparer.OrdinalIgnoreCase) || RunnerArgPrefixes.Any(p => arg.StartsWith(p, StringComparison.OrdinalIgnoreCase))
+        RunnerArgs.Contains(arg, StringComparer.OrdinalIgnoreCase) || RunnerArgPrefixes.Any(p => arg.StartsWith(p, StringComparison.OrdinalIgnoreCase))
             ? $"--game-arg {arg}: the runner owns this argument (it sets or keeps out {string.Join(" ", RunnerArgs)}, every -agentic flag and every --doorstop- flag); drop it"
         : null;
-
-    /// <summary>A <c>--game-arg</c> as the command line carries it: quoted when it holds a space.</summary>
-    internal static string QuoteGameArg(string arg) => arg.Any(char.IsWhiteSpace) ? $"\"{arg}\"" : arg;
 
     /// <summary>The process holding the foreground window, or 0 when none does.</summary>
     public static int ForegroundPid()
