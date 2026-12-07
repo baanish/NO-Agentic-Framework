@@ -22,6 +22,9 @@ public sealed class RunPeer(PeerSpec spec, string dir)
     public Channel? Channel { get; set; }
     public Process? Game { get; set; }
 
+    /// <summary><see cref="GameExit.Killed"/> once the runner has killed its game before the run's end stops it, else null.</summary>
+    public string? ExitCause { get; set; }
+
     /// <summary>The plugins entries as placed in this peer's profile.</summary>
     public IReadOnlyList<PluginEntry> Entries { get; set; } = new List<PluginEntry>();
 

@@ -1423,6 +1423,7 @@ internal static class Program
                             && r.Text(RecordFields.Label) == mark) ? DateTime.UtcNow : null;
                         if ((DateTime.UtcNow - markSeen)?.TotalSeconds > SelfTest.EndGameAfterS)
                         {
+                            host.ExitCause = GameExit.Killed;
                             game.Kill();
                             record["ended_by_selftest"] = $"killed pid {game.Id} {SelfTest.EndGameAfterS} s after the mark \"{mark}\"";
                         }
@@ -1482,6 +1483,14 @@ internal static class Program
                     focus["minimized_at_end"] = Game.IsMinimized(game);
                 }
 
+                // A game the runner killed earlier has exited by the time it is stopped; it keeps the kill as its cause.
+                string StopPeer(RunPeer peer)
+                {
+                    var (how, cause) = RunEnding.Stop(peer.Game, peer.Channel);
+                    peer.ExitCause ??= cause;
+                    return how;
+                }
+
                 // The clients first, so a client's quit on a lost host doesn't log the end of the run as its error.
                 if (group)
                 {
@@ -1491,11 +1500,18 @@ internal static class Program
                     bool outside = GroupRun.OutsideBind(udp) is not null;
                     peers.Where(p => p.Game is { HasExited: false } && (outside || (!p.Bare && p.Trace.Header is null))).Reverse().ToList().ForEach(p => RunEnding.Kill(p));
                     record["port_binds"] = GroupRun.PortBinds(udp);
-                    record["client_exits"] = peers.Skip(1).ToDictionary(p => p.Name, p => RunEnding.Stop(p.Game, p.Channel));
+                    record["client_exits"] = peers.Skip(1).ToDictionary(p => p.Name, StopPeer);
                 }
 
-                record["exit"] = RunEnding.Stop(game, host.Channel);
-                games.ForEach(g => g.ExitedUtc = RunGame.ExitTime(peers.First(p => p.Game?.Id == g.Pid).Game));
+                record["exit"] = StopPeer(host);
+                foreach (var g in games)
+                {
+                    var peer = peers.First(p => p.Game?.Id == g.Pid);
+                    if (RunGame.Ended(peer.Game, peer.ExitCause!) is { } end)
+                    {
+                        g.Stamp(end);
+                    }
+                }
 
                 record["duration_s"] = Math.Round((DateTime.UtcNow - started).TotalSeconds, 1);
                 record["restore"] = session is null
@@ -1537,7 +1553,7 @@ internal static class Program
             NotRun = summary.NotRun, Notes = summary.Notes, Speed = SpeedPlan.Line(speedReport),
             Locked = lockChanges.Count > 0 ? string.Join(", ", lockChanges) + " after launch" : "",
             Install = RunEnding.InstallLine(record.GetValueOrDefault("install_writes") as List<string> ?? new(), (Dictionary<string, object>)record["restore"]!),
-            LaunchedBy = (string)record["launched_by"]!, GameArgs = options.GameArgs ?? [],
+            LaunchedBy = (string)record["launched_by"]!, Exit = RunGame.ExitLine(games), GameArgs = options.GameArgs ?? [],
         }, verdict, results, trace.Records));
 
         (options.Digest ? Digest.Lines(summary, runDir) : Digest.VerdictBlock(summary, runDir, files)).ForEach(Console.WriteLine);

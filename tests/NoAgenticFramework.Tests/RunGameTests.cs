@@ -14,6 +14,9 @@ internal static class RunGameTests
         ("a single-player game's entry has no peer name, a group peer's names its peer, both in snake_case", Written),
         ("stop writes each exit it saw by pid into run.json's games, keeps an exit already written and ignores a pid no game has", StampExits),
         ("a run.json written before games existed is left without them", OlderRecord),
+        ("a game that exited has its exit time, exit code and the cause the runner gives it", ExitRead),
+        ("an NTSTATUS error code is a crash unless the runner killed the game, whose kill leaves 0xFFFFFFFF", CrashCodes),
+        ("the story's Exit line tells each game's end by peer and names a crash's code in hex", ExitLine),
     };
 
     static void Launched()
@@ -22,7 +25,7 @@ internal static class RunGameTests
         var game = RunGame.Launched("host", self);
         ExpectText($"{game.Peer}|{game.Pid}|{game.LaunchedUtc.Kind}|{game.ExitedUtc is null}", $"host|{self.Id}|Utc|True");
         Expect(game.LaunchedUtc == self.StartTime.ToUniversalTime(), "the launch time is the process's own start time");
-        Expect(RunGame.ExitTime(self) is null && RunGame.ExitTime(null) is null, "a running or never launched game has no exit time");
+        Expect(RunGame.Ended(self, GameExit.Quit) is null && RunGame.Ended(null, GameExit.Quit) is null, "a running or never launched game has no end");
     }
 
     static readonly JsonSerializerOptions Compact = new(Runs.Json) { WriteIndented = false };
@@ -31,9 +34,11 @@ internal static class RunGameTests
     {
         var at = new DateTime(2026, 12, 6, 14, 30, 5, DateTimeKind.Utc);
         ExpectText(JsonSerializer.Serialize(new RunGame { Pid = 42, LaunchedUtc = at }, Compact),
-            """{"pid":42,"launched_utc":"2026-12-06T14:30:05Z","exited_utc":null}""");
-        ExpectText(JsonSerializer.Serialize(new RunGame { Peer = "client", Pid = 43, LaunchedUtc = at, ExitedUtc = at.AddMinutes(2) }, Compact),
-            """{"peer":"client","pid":43,"launched_utc":"2026-12-06T14:30:05Z","exited_utc":"2026-12-06T14:32:05Z"}""");
+            """{"pid":42,"launched_utc":"2026-12-06T14:30:05Z","exited_utc":null,"exit_code":null,"exit_cause":null,"crashed":null}""");
+        var client = new RunGame { Peer = "client", Pid = 43, LaunchedUtc = at };
+        client.Stamp(new GameEnd(at.AddMinutes(2), unchecked((int)0xC0000409), GameExit.Itself));
+        ExpectText(JsonSerializer.Serialize(client, Compact),
+            """{"peer":"client","pid":43,"launched_utc":"2026-12-06T14:30:05Z","exited_utc":"2026-12-06T14:32:05Z","exit_code":-1073740791,"exit_cause":"itself","crashed":true}""");
     }
 
     static void StampExits()
@@ -43,16 +48,48 @@ internal static class RunGameTests
                       {"peer":"client","pid":43,"launched_utc":"2026-12-06T14:30:20Z","exited_utc":"2026-12-06T14:31:00Z"}]}
             """)!;
         var stop = new DateTime(2026, 12, 6, 14, 40, 0, DateTimeKind.Utc);
-        RunGame.StampExits(record, new Dictionary<int, DateTime> { [42] = stop, [43] = stop, [44] = stop });
+        var games = RunGame.StampExits(record, new Dictionary<int, GameEnd> { [42] = new(stop, 0, GameExit.Quit), [43] = new(stop, -1, GameExit.Killed), [44] = new(stop, 0, GameExit.Quit) });
         using var written = JsonDocument.Parse(JsonSerializer.Serialize(record, Runs.Json));
-        ExpectText(string.Join(" ", written.RootElement.GetProperty("games").EnumerateArray().Select(g => $"{g.GetProperty("pid")}:{g.GetProperty("exited_utc")}")),
-            "42:2026-12-06T14:40:00Z 43:2026-12-06T14:31:00Z");
+        ExpectText(string.Join(" ", written.RootElement.GetProperty("games").EnumerateArray().Select(g => $"{g.GetProperty("pid")}:{g.GetProperty("exited_utc")}:{g.GetProperty("exit_code")}:{g.GetProperty("exit_cause")}")),
+            "42:2026-12-06T14:40:00Z:0:quit 43:2026-12-06T14:31:00Z::");
+        Expect(ReferenceEquals(games, record["games"]), "stop tells its story from the games it wrote");
     }
 
     static void OlderRecord()
     {
         var record = JsonSerializer.Deserialize<Dictionary<string, object?>>("""{"pid":42}""")!;
-        RunGame.StampExits(record, new Dictionary<int, DateTime> { [42] = DateTime.UtcNow });
+        RunGame.StampExits(record, new Dictionary<int, GameEnd> { [42] = new(DateTime.UtcNow, 0, GameExit.Quit) });
         Expect(!record.ContainsKey("games"), "no games entry is made up for an older run folder");
+    }
+
+    static void ExitRead()
+    {
+        using var child = Process.Start(OperatingSystem.IsWindows() ? new ProcessStartInfo("cmd.exe", "/c exit 3") : new ProcessStartInfo("sh", "-c \"exit 3\""))!;
+        child.WaitForExit();
+        var end = RunGame.Ended(child, GameExit.Itself)!;
+        ExpectText($"{end.Code}|{end.Cause}|{end.Utc.Kind}", "3|itself|Utc");
+        Expect(end.Utc == child.ExitTime.ToUniversalTime(), "the exit time is the process's own");
+    }
+
+    static void CrashCodes()
+    {
+        int stackBuffer = unchecked((int)0xC0000409), access = unchecked((int)0xC0000005), below = unchecked((int)0xBFFFFFFF);
+        ExpectText(string.Join(" ", new[] { (stackBuffer, GameExit.Itself), (access, GameExit.Quit), (-1, GameExit.Itself), (-1, GameExit.Killed), (stackBuffer, GameExit.Killed),
+            (below, GameExit.Itself), (0, GameExit.Itself), (1, GameExit.Quit) }.Select(c => GameExit.Crashed(c.Item1, c.Item2) ? "crash" : "-")),
+            "crash crash crash - - - - -");
+        var killed = new RunGame { Pid = 42 };
+        killed.Stamp(new GameEnd(DateTime.UtcNow, -1, GameExit.Killed));
+        Expect(killed.Crashed == false && new RunGame().Crashed is null, "a killed game is no crash, and a running one is neither");
+    }
+
+    static void ExitLine()
+    {
+        RunGame Game(string? peer, int? code, string? cause) => new() { Peer = peer, ExitCode = code, ExitCause = cause, ExitedUtc = code is null ? null : DateTime.UtcNow };
+        ExpectText(RunGame.ExitLine([Game(null, 0, GameExit.Quit)]), "Exit: quit when the runner asked, code 0.");
+        ExpectText(RunGame.ExitLine([Game(null, unchecked((int)0xC0000409), GameExit.Itself)]), "Exit: crashed with 0xC0000409.");
+        ExpectText(RunGame.ExitLine([Game("host", unchecked((int)0xC0000005), GameExit.Quit), Game("client", -1, GameExit.Killed), Game("bare", 1, GameExit.Itself), Game("late", null, null)]),
+            "Exit: host crashed with 0xC0000005 after the runner asked it to quit; client killed by the runner; bare exited by itself, code 1; "
+            + "late not seen by the runner (the game was gone before stop or recovery looked).");
+        ExpectText(RunGame.ExitLine([]), "");
     }
 }

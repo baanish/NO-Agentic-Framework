@@ -58,6 +58,9 @@ public sealed record StoryRun
     /// <summary>How the game was started, a <see cref="Shared.LaunchedBy"/> word; empty for a run folder from before the runner recorded it.</summary>
     public string LaunchedBy { get; init; } = "";
 
+    /// <summary>How each game ended, with a crash's code named; empty for a run folder from before the runner recorded it.</summary>
+    public string Exit { get; init; } = "";
+
     /// <summary>The <c>--game-arg</c> arguments added after the runner's own, in order.</summary>
     public IReadOnlyList<string> GameArgs { get; init; } = new List<string>();
 }
@@ -117,6 +120,11 @@ public static class Story
         if (LaunchLine(run.LaunchedBy, run.GameArgs) is { } launch)
         {
             head.Add(launch);
+        }
+
+        if (run.Exit.Length > 0)
+        {
+            head.Add(run.Exit);
         }
 
         if (run.Locked.Length > 0)

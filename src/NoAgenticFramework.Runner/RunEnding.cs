@@ -9,12 +9,15 @@ namespace NoAgenticFramework.Runner;
 /// </summary>
 internal static class RunEnding
 {
-    /// <summary>Asks the plugin to quit, then kills the game by PID if it hasn't exited 30 s later.</summary>
-    internal static string Stop(Process? game, Channel? channel)
+    /// <summary>
+    /// Asks the plugin to quit, then kills the game by PID if it hasn't exited 30 s later. Returns how it went, for run.json's
+    /// exit, and who ended the game, a <see cref="GameExit"/> word.
+    /// </summary>
+    internal static (string How, string Cause) Stop(Process? game, Channel? channel)
     {
         if (game is null)
         {
-            return "not launched";
+            return ("not launched", GameExit.Itself);
         }
 
         if (game.HasExited)
@@ -22,7 +25,7 @@ internal static class RunEnding
             // HasExited turns true once the exit code is set; a killed or crashed game still holds its files and its place in
             // the process list until the wait returns, and the restore refuses while it is listed.
             game.WaitForExit(10_000);
-            return $"exited by itself, code {game.ExitCode}";
+            return ($"exited by itself, code {game.ExitCode}", GameExit.Itself);
         }
 
         try
@@ -44,12 +47,12 @@ internal static class RunEnding
 
         if (game.WaitForExit(30_000))
         {
-            return "quit";
+            return ("quit", GameExit.Quit);
         }
 
         game.Kill();
         game.WaitForExit(10_000);
-        return "killed after 30 s";
+        return ("killed after 30 s", GameExit.Killed);
     }
 
     /// <summary>
@@ -57,6 +60,7 @@ internal static class RunEnding
     /// </summary>
     internal static void Kill(RunPeer peer)
     {
+        peer.ExitCause = GameExit.Killed;
         peer.Game!.Kill();
         peer.Game.WaitForExit(10_000);
     }
