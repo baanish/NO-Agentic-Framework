@@ -22,6 +22,7 @@ internal static class ObservationTests
         ("a runway offset reads right of the centreline and short of the touchdown point as positive, whatever way the runway runs", RunwayOffsets),
         ("mass properties weigh each body's centre and move each body's rotated tensor to the common centre by the parallel axis theorem", MassOfBodies),
         ("mass properties of one body, as on simple physics, are that body's own mass, centre and rotated tensor", MassOfOneBody),
+        ("the UI name sweep reads every renderer's name again within its period and one sample, at 1, 10 and 100 Hz and on uneven frames, a slice at a time", NameSweep),
     };
 
     static string Tensor(double[,] inertia) => string.Join(" ", new[] { inertia[0, 0], inertia[1, 1], inertia[2, 2], inertia[0, 1], inertia[0, 2], inertia[1, 2], inertia[1, 0], inertia[2, 0], inertia[2, 1] }
@@ -178,6 +179,37 @@ internal static class ObservationTests
         };
         ExpectText(string.Join(" ", reasons), "proximity impact terrain terrain self_destruct self_destruct removed shot_down shot_down");
         Expect(reasons.All(EventNames.Choices[EventFields.Reason].Contains), "every reason is one lint knows");
+    }
+
+    static void NameSweep()
+    {
+        var uneven = new Random(7);
+        foreach (var (label, step) in new (string, Func<double>)[] { ("1 Hz", () => 1), ("10 Hz", () => 0.1), ("100 Hz", () => 0.01), ("uneven", () => 0.005 + uneven.NextDouble() * 0.3) })
+        {
+            const int renderers = 1234;
+            var sweep = new UiNameSweep();
+            var readAt = new double[renderers];
+            double now = 0, maxStep = 0;
+            Expect(sweep.Next(renderers, now).Count == 0, $"{label}: the first sample, after the watch read every name, reads none");
+            while (now < 20)
+            {
+                double dt = step();
+                now += dt;
+                maxStep = Math.Max(maxStep, dt);
+                var (start, count) = sweep.Next(renderers, now);
+                Expect(count <= Math.Ceiling(renderers * dt / UiNameSweep.PeriodS), $"{label}: {count} names at a sample {dt} s after the last is more than its share");
+                for (int k = 0; k < count; k++)
+                {
+                    readAt[(start + k) % renderers] = now;
+                }
+
+                for (int i = 0; i < renderers; i++)
+                {
+                    Expect(now - readAt[i] <= UiNameSweep.PeriodS + maxStep, $"{label}: renderer {i} unread for {now - readAt[i]:0.###} s at {now:0.###} s");
+                    Expect(UiNameSweep.Covers((start, count), i, renderers) == (readAt[i] == now), $"{label}: Covers disagrees with the slice for renderer {i}");
+                }
+            }
+        }
     }
 
     static void PartHealth()

@@ -223,3 +223,37 @@ public static class ObservationRules
         return row[b.Length];
     }
 }
+
+/// <summary>
+/// Which renderers' names UI readback reads again at a sample, so a graphic that takes a watched name at any time, by a
+/// rename or by a Graphic added to its GameObject, is seen within <see cref="PeriodS"/> of wall time and one sample. Each
+/// sample takes the next slice of the renderer list, sized by the wall time since the sample before, so the whole list is
+/// read once a period at any sample rate and the reads spread over the period's samples instead of landing in one.
+/// </summary>
+public sealed class UiNameSweep
+{
+    /// <summary>Seconds of wall time in which every renderer's name is read again.</summary>
+    public const double PeriodS = 1;
+
+    int cursor;
+    double? last;
+
+    /// <summary>The slice of a list of <paramref name="count"/> renderers to read at <paramref name="now"/>, from Start, wrapping; none at the first call.</summary>
+    public (int Start, int Count) Next(int count, double now)
+    {
+        double elapsed = last is { } before ? Math.Max(0, now - before) : 0;
+        last = now;
+        if (count == 0)
+        {
+            return (0, 0);
+        }
+
+        int start = cursor % count;
+        int read = (int)Math.Min(count, Math.Ceiling(count * elapsed / PeriodS));
+        cursor = (start + read) % count;
+        return (start, read);
+    }
+
+    /// <summary>Whether index <paramref name="i"/> of a list of <paramref name="count"/> lies in <paramref name="slice"/>.</summary>
+    public static bool Covers((int Start, int Count) slice, int i, int count) => (i - slice.Start + count) % count < slice.Count;
+}

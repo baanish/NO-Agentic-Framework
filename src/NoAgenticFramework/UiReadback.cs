@@ -19,10 +19,11 @@ namespace NoAgenticFramework;
 /// has one, a native type is found without scanning every script, and only an active one is ever listed), and reads each
 /// instance's parent chain then, so an instance a mod has just made, moved or switched on is in it. Names are what cost: a
 /// renderer's name is read when it first appears after the first sample, again over its first <see cref="RenameGraceS"/>
-/// (a mod may rename a clone a frame after making it), and every sample while it carries a watched name (so one renamed
-/// away drops out). When the renderers are the very ones of the sample before, nothing was made, destroyed, switched on or
-/// off, so only those names are read. An object renamed to a watched name later than that is not seen until the next
-/// <c>watch</c>, which reads every name again. The cost shows in the sample's sample_ms.
+/// (a mod may rename a clone a frame after making it), every sample while it carries a watched name (so one renamed away
+/// drops out), and once every <see cref="UiNameSweep.PeriodS"/> by a sweep that reads a slice of the renderers each sample
+/// (so one renamed to a watched name later, or given a Graphic later, is seen within that period, or two when the renderers
+/// change meanwhile, each plus one sample). When the renderers are the very ones of the sample before, nothing was made, destroyed, switched on or
+/// off, so only those names are read. The cost shows in the sample's sample_ms.
 /// </summary>
 internal sealed class UiReadback
 {
@@ -38,14 +39,16 @@ internal sealed class UiReadback
     readonly Vector3[] corners = new Vector3[4];
     readonly Vector2[] onScreen = new Vector2[4];
 
-    /// <summary>Each CanvasRenderer's GameObject name as last read, by instance id, with the realtime it first appeared; swapped every full pass.</summary>
-    Dictionary<int, (string Name, float Since)> rendererNames = new(), nextNames = new();
+    /// <summary>Each CanvasRenderer's GameObject name as last read, by instance id, with the realtime it first appeared and the realtime the name was read; swapped every full pass.</summary>
+    Dictionary<int, (string Name, float Since, float ReadAt)> rendererNames = new(), nextNames = new();
 
     /// <summary>The renderers the last full pass found, in the order the search gave them.</summary>
     CanvasRenderer[] scanned = new CanvasRenderer[0];
 
     /// <summary>The renderers still in their <see cref="RenameGraceS"/>, whose names every sample reads again.</summary>
     readonly List<(CanvasRenderer Renderer, int Id, float Since)> recent = new();
+
+    readonly UiNameSweep sweep = new();
 
     /// <summary>A watch landed: the next sample reads every renderer's name.</summary>
     bool readAll = true;
@@ -143,15 +146,17 @@ internal sealed class UiReadback
             }
 
             recent.RemoveAll(r => now - r.Since >= RenameGraceS);
-            for (int i = 0; i < recent.Count; i++)
+            foreach (var (renderer, id, since) in recent)
             {
-                var (renderer, id, since) = recent[i];
-                string name = renderer.gameObject.name;
-                rendererNames[id] = (name, since);
-                if (watched.TryGetValue(name, out var list) && renderer.TryGetComponent<Graphic>(out var graphic) && !list.Contains(graphic))
-                {
-                    list.Add(graphic);
-                }
+                ReadName(renderer, id, since, now);
+            }
+
+            var (start, count) = sweep.Next(scanned.Length, now);
+            for (int k = 0; k < count; k++)
+            {
+                var renderer = scanned[(start + k) % scanned.Length];
+                int id = renderer.GetInstanceID();
+                ReadName(renderer, id, rendererNames[id].Since, now);
             }
 
             return;
@@ -164,15 +169,20 @@ internal sealed class UiReadback
 
         // What the first sample finds was there at the watch, which read its names; only what appears after needs the grace.
         float firstSeen = rendererNames.Count == 0 ? now - RenameGraceS : now;
+        var slice = sweep.Next(renderers.Length, now);
         nextNames.Clear();
         recent.Clear();
-        foreach (var renderer in renderers)
+        for (int i = 0; i < renderers.Length; i++)
         {
+            var renderer = renderers[i];
             int id = renderer.GetInstanceID();
             bool fresh = !rendererNames.TryGetValue(id, out var known);
-            if (fresh || readAll || now - known.Since < RenameGraceS || watched.ContainsKey(known.Name))
+
+            // The sweep's slice is by position, which a changed list shifts, so a name read longer ago than its period is read too.
+            if (fresh || readAll || now - known.Since < RenameGraceS || watched.ContainsKey(known.Name)
+                || UiNameSweep.Covers(slice, i, renderers.Length) || now - known.ReadAt >= UiNameSweep.PeriodS)
             {
-                known = (renderer.gameObject.name, fresh ? firstSeen : known.Since);
+                known = (renderer.gameObject.name, fresh ? firstSeen : known.Since, now);
             }
 
             nextNames[id] = known;
@@ -190,6 +200,17 @@ internal sealed class UiReadback
         (rendererNames, nextNames) = (nextNames, rendererNames);
         scanned = renderers;
         readAll = false;
+    }
+
+    /// <summary>Reads one renderer's name again and lists its Graphic under that name if it is watched and not listed yet.</summary>
+    void ReadName(CanvasRenderer renderer, int id, float since, float now)
+    {
+        string name = renderer.gameObject.name;
+        rendererNames[id] = (name, since, now);
+        if (watched.TryGetValue(name, out var list) && renderer.TryGetComponent<Graphic>(out var graphic) && !list.Contains(graphic))
+        {
+            list.Add(graphic);
+        }
     }
 
     /// <summary>The very renderers of the last full pass, in the same order: nothing was made, destroyed, switched on or off since.</summary>
