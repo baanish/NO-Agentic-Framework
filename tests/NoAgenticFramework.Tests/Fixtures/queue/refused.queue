@@ -11,3 +11,4 @@ own_aircraft.scenario.jsonc --speed 9
 own_aircraft.scenario.jsonc --sound --sound
 own_aircraft.scenario.jsonc --activate --no-activate
 own_aircraft.scenario.jsonc --game-arg -mission
+"" --realtime

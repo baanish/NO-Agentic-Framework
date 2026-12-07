@@ -66,7 +66,8 @@ internal static class QueueTests
             "10 own_aircraft.scenario.jsonc #6 [] --speed takes " + CommandArgs.SpeedRange,
             "11 own_aircraft.scenario.jsonc #7 [] --sound is given twice",
             "12 own_aircraft.scenario.jsonc #8 [] --activate and --no-activate contradict each other; give one",
-            "13 own_aircraft.scenario.jsonc #9 [] " + Game.GameArgError("-mission")));
+            "13 own_aircraft.scenario.jsonc #9 [] " + Game.GameArgError("-mission"),
+            "14 \"\" --realtime #1 [] a queue line starts with its scenario path, then the run's flags"));
     }
 
     static void RestartFlagsChanged()
@@ -85,6 +86,7 @@ internal static class QueueTests
         ExpectText(string.Join(" ", RunQueue.RunFlags(queue, ["--game-arg", "-b", "--game-arg", "-c", "--uncapped"])),
             "--speed 4 --headless --sound --show --game-dir C:\\game --resolution 1280x720 --game-arg -b --game-arg -c --uncapped");
         ExpectText(string.Join(" ", RunQueue.RunFlags(["--no-activate"], ["--activate"])), "--activate");
+        ExpectText(string.Join(" ", RunQueue.RunFlags(["--speed", "4"], ["--game-arg", "--realtime"])), "--speed 4 --game-arg --realtime");
     }
 
     static void Appended()

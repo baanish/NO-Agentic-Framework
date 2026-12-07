@@ -55,8 +55,9 @@ public static class RunQueue
             string line = raw[i].Trim();
             if (line.Length == 0 || line.StartsWith('#')) continue;
             var (tokens, error) = Split(line);
-            string path = error is null && !tokens[0].StartsWith("--") ? tokens[0] : line;
-            error ??= tokens[0].StartsWith("--") ? "a queue line starts with its scenario path, then the run's flags" : FlagError(tokens.Skip(1).ToArray());
+            bool pathFirst = tokens[0].Length > 0 && !tokens[0].StartsWith("--");
+            string path = error is null && pathFirst ? tokens[0] : line;
+            error ??= pathFirst ? FlagError(tokens.Skip(1).ToArray()) : "a queue line starts with its scenario path, then the run's flags";
             lines.Add(new QueueLine(i + 1, path, lines.Count(l => l.Text == path) + 1, error is null ? tokens.Skip(1).ToList() : [], error));
         }
 
@@ -115,7 +116,14 @@ public static class RunQueue
     /// <summary>The flags one line's run takes: the queue's, with every group the line names (<see cref="FlagGroups"/>) replaced by the line's.</summary>
     public static List<string> RunFlags(IReadOnlyList<string> queue, IReadOnlyList<string> line)
     {
-        var named = FlagGroups.Where(g => g.Any(f => line.Contains("--" + f))).SelectMany(g => g).ToHashSet();
+        var given = new HashSet<string>();
+        for (int i = 0; i < line.Count; i++)
+        {
+            given.Add(line[i][2..]);
+            if (CliArguments.Values.Contains(line[i][2..])) i++;
+        }
+
+        var named = FlagGroups.Where(g => g.Any(given.Contains)).SelectMany(g => g).ToHashSet();
         var flags = new List<string>();
         for (int i = 0; i < queue.Count; i++)
         {
