@@ -7,10 +7,13 @@
   "wind": { "speed_mps": 20, "from_deg": 270 },
   "timeout": 210,
   "steps": [
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] },
+      "label": "the player flies a live Multirole1" },
     { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
     { "wait": { "all": [ { "path": "own.track_deg", "near": 0, "tol": 2 }, { "path": "own.alt_msl_m", "near": 3000, "tol": 50 },
                          { "path": "own.roll_deg", "near": 0, "tol": 2 } ] },
       "timeout": 90, "hold": 5, "label": "settled on a 000 track at 3,000 m, wings level" },
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
     { "check": { "all": [
         { "path": "own.roll_deg", "near": 0, "tol": 2 },
         { "path": "own.track_deg", "near": 0, "tol": 2 },
