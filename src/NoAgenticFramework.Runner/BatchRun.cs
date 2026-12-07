@@ -22,7 +22,7 @@ internal static class BatchRun
     /// <summary>Written in the batch folder on Ctrl+C: each member's game runs without the batch's console, so it watches for this.</summary>
     internal const string CancelFile = "cancel";
 
-    const string GamesFile = "games.txt", Summary = "batch.json";
+    const string GamesFile = Session.BatchGamesFile, Summary = "batch.json";
 
     /// <summary>
     /// Launches a member's game, one member at a time: the launch refuses a Nuclear Option it did not start, so it is told
@@ -101,6 +101,7 @@ internal static class BatchRun
         var missionsBefore = Game.MissionNames();
         File.WriteAllText(Path.Combine(batchDir, Runs.PrefsJson), JsonSerializer.Serialize(prefsBefore, Runs.Json));
         Game.ExportPrefs(Path.Combine(batchDir, Runs.PrefsReg));
+        Session.CommandFolder = batchDir;
         session.Write(new SessionMarker(Session.Run, batchDir, ""));
         Console.WriteLine($"batch of {paths.Count} in {batchDir}");
 
@@ -144,8 +145,7 @@ internal static class BatchRun
         }
 
         var codes = all.Result;
-        string games = Path.Combine(batchDir, GamesFile);
-        var ours = File.Exists(games) ? File.ReadAllLines(games).Select(int.Parse).ToList() : [];
+        var ours = Session.BatchGames(batchDir);
         for (var until = DateTime.UtcNow.AddSeconds(30); DateTime.UtcNow < until && Game.RunningGamePids().Any(ours.Contains);)
         {
             Thread.Sleep(250);

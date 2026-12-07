@@ -9,10 +9,13 @@ namespace NoAgenticFramework.Runner;
 /// mission folders, the game's PID and command port once launched, and when it was last written, which recovery compares
 /// with LocalLow's Player.log to tell whether the game was played by hand since. In the live tier, <see cref="LiveGameDir"/>
 /// is the install recovery restores (<see cref="LiveInstall.Restore"/>), or names when the run folder is gone. A group's run
-/// lists its clients' PIDs in <see cref="ClientPids"/>, and recovery waits until every one is gone.
+/// lists its clients' PIDs in <see cref="ClientPids"/>, and recovery waits until every one is gone. <see cref="Command"/> is the
+/// command that wrote it (run, launch, sweep, queue, batch, smoke or selftest), <see cref="CommandFolder"/> the sweep, queue or
+/// batch folder it runs in, and <see cref="Runner"/> the runner that wrote it, so status from any install names the owner; a
+/// marker from a runner before these fields has them null.
 /// </summary>
 public sealed record SessionMarker(string Kind, string Run, string Mission, int GamePid = 0, int Port = 0, DateTime Written = default, string? LiveGameDir = null,
-    int[]? ClientPids = null)
+    int[]? ClientPids = null, string? Command = null, string? CommandFolder = null, string? Runner = null)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public IEnumerable<int> Pids => (ClientPids ?? Array.Empty<int>()).Prepend(GamePid);
@@ -25,7 +28,8 @@ public sealed record SessionMarker(string Kind, string Run, string Mission, int 
 /// and stop act on a launch session through its port and run folder. session.lock is held open only while one process
 /// changes the session (a scripted run from start to end, a launch until its game is ready, a stop, a recovery), so two never
 /// interleave and none mistakes a session still booting for an abandoned one. A marker whose game is gone belongs to a
-/// crashed or abandoned session, and the next command recovers it.
+/// crashed or abandoned session, and the next command recovers it. A marker whose session ended, by its restore or a
+/// recovery, moves to last.json, so status names the last run whichever install started it.
 /// </summary>
 public sealed class Session : IDisposable
 {
@@ -34,9 +38,62 @@ public sealed class Session : IDisposable
     /// <summary>%LOCALAPPDATA%\no-agentic: the session files.</summary>
     static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "no-agentic");
     static readonly string MarkerPath = Path.Combine(Dir, "session.json");
+    static readonly string LastPath = Path.Combine(Dir, "last.json");
     internal static readonly string LockPath = Path.Combine(Dir, "session.lock");
 
-    internal static SessionMarker? ReadMarker() => File.Exists(MarkerPath) ? JsonSerializer.Deserialize<SessionMarker>(File.ReadAllText(MarkerPath)) : null;
+    /// <summary>
+    /// The command this process runs and, for a sweep, queue or batch, its folder: <see cref="Write"/> stamps both on the marker.
+    /// Set once by Main, and by the sweep, queue or batch before its first run.
+    /// </summary>
+    internal static string? Command { get; set; }
+
+    internal static string? CommandFolder { get; set; }
+
+    internal static SessionMarker? ReadMarker() => Read(MarkerPath);
+
+    /// <summary>The marker of the session that ended last, from any install, or null before one has.</summary>
+    internal static SessionMarker? ReadLast() => Read(LastPath);
+
+    /// <summary>A runner rewrites its marker in place, so a read without the lock can catch it half written and reads again.</summary>
+    static SessionMarker? Read(string path)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try { return ParseMarker(ReadShared(path)); }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
+            catch (JsonException) when (attempt < 5) { Thread.Sleep(20); }
+        }
+    }
+
+    /// <summary>Reads a file another runner may append to, replace or move meanwhile, without blocking that writer.</summary>
+    static string ReadShared(string path)
+    {
+        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        return reader.ReadToEnd();
+    }
+
+    internal static SessionMarker? ParseMarker(string json) => JsonSerializer.Deserialize<SessionMarker>(json);
+
+    /// <summary>
+    /// In a batch folder, the member games launched so far, one PID a line, which the batch's own marker does not list. A line
+    /// still being appended reads as no game, since status reads it while the batch writes.
+    /// </summary>
+    internal const string BatchGamesFile = "games.txt";
+
+    internal static List<int> BatchGames(string batchDir)
+    {
+        string games = Path.Combine(batchDir, BatchGamesFile);
+        return File.Exists(games) ? ReadShared(games).Split('\n').Select(l => int.TryParse(l, out int pid) ? pid : 0).Where(pid => pid != 0).ToList() : [];
+    }
+
+    static void End()
+    {
+        if (File.Exists(MarkerPath))
+        {
+            try { File.Move(MarkerPath, LastPath, overwrite: true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { File.Delete(MarkerPath); }
+        }
+    }
 
     internal static FileStream OpenLock()
     {
@@ -113,7 +170,7 @@ public sealed class Session : IDisposable
 
         try
         {
-            var marker = File.Exists(MarkerPath) ? JsonSerializer.Deserialize<SessionMarker>(File.ReadAllText(MarkerPath)) : null;
+            var marker = ReadMarker();
             bool alive = marker is not null && marker.Pids.Any(GameAlive);
             if (Refusal(command, marker, alive) is { } why)
             {
@@ -123,7 +180,7 @@ public sealed class Session : IDisposable
             if (marker is not null && !alive)
             {
                 recover(marker);
-                File.Delete(MarkerPath);
+                End();
                 marker = null;
             }
 
@@ -148,7 +205,7 @@ public sealed class Session : IDisposable
     {
         if (released)
         {
-            File.Delete(MarkerPath);
+            End();
         }
 
         held.Dispose();
@@ -157,7 +214,7 @@ public sealed class Session : IDisposable
     /// <summary>run and launch, and SetGame: the marker goes down before anything outside the run folder changes.</summary>
     public void Write(SessionMarker marker)
     {
-        Marker = marker with { Written = DateTime.UtcNow };
+        Marker = marker with { Written = DateTime.UtcNow, Command = Command, CommandFolder = CommandFolder, Runner = Environment.ProcessPath };
         File.WriteAllText(MarkerPath, JsonSerializer.Serialize(Marker));
     }
 
