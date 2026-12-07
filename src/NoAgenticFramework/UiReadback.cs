@@ -22,7 +22,7 @@ namespace NoAgenticFramework;
 /// (a mod may rename a clone a frame after making it), every sample while it carries a watched name (so one renamed away
 /// drops out), and once every <see cref="UiNameSweep.PeriodS"/> by a sweep that reads a slice of the renderers each sample
 /// (so one renamed to a watched name later, or given a Graphic later, is seen within that period, or two when the renderers
-/// change meanwhile). When the renderers are the very ones of the sample before, nothing was made, destroyed, switched on or
+/// change meanwhile, each plus one sample). When the renderers are the very ones of the sample before, nothing was made, destroyed, switched on or
 /// off, so only those names are read. The cost shows in the sample's sample_ms.
 /// </summary>
 internal sealed class UiReadback
