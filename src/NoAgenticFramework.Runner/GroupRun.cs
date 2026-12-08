@@ -60,11 +60,13 @@ public static class GroupRun
 
     /// <summary>The arguments that make a peer the group's host, on loopback UDP (LagUdp with <c>"lag"</c>), or one of its clients, with the run token as password.</summary>
     /// <summary>
-    /// Why a group run refuses <c>--resolution</c>, or null: a group's windows tile the host monitor's work area, so the
-    /// size would be dropped. <c>--monitor</c> still picks that monitor.
+    /// Why a group run refuses <c>--resolution</c>, or null: two or more windowed peers tile the host monitor's work area,
+    /// so the size would be dropped. A group whose only windowed peer is the host takes it, and that window is the size asked
+    /// for, centred on the monitor. <c>--monitor</c> still picks that monitor.
     /// </summary>
-    public static string? ResolutionRefusal(Scenario scenario, string[] args) => scenario.Peers.Count > 0 && CliArguments.Has(args, "resolution")
-        ? "--resolution sizes one game's window, but a group's windows tile the monitor's work area, one cell per peer; drop --resolution, or take shots at a set size in a single-player run"
+    public static string? ResolutionRefusal(Scenario scenario, string[] args) =>
+        scenario.Peers.Count(p => !p.Headless) is var windowed and > 1 && CliArguments.Has(args, "resolution")
+        ? $"--resolution sizes one game's window, but this group's {windowed} windowed peers tile the monitor's work area, one cell per peer; drop --resolution, or give every client \"headless\": true"
         : null;
 
     public static string[] NetArgs(RunPeer peer, string mission, int port, string token, bool lag) => peer.Spec.Role == GroupRules.Host

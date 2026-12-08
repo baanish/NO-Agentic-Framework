@@ -69,7 +69,7 @@ internal static class Program
         --monitor <w>x<h> (the one monitor of that size and orientation, such as
         2560x1440) or --monitor primary moves the window onto that monitor, borderless at its full size unless --resolution
         names another, and keeps it shown there with focus handed back, as --show does. A group's windows tile the host's
-        monitor, or the --monitor one.
+        monitor, or the --monitor one; a group whose only windowed peer is the host takes --resolution for that window.
         run plays the scenario at 4x sim speed by default, switching after its first wait step and running perf brackets, screenshots,
         slices and restarts at 1x; --speed <n> (above 0, up to 4) or --realtime (1x) overrides the scenario's "speed". A scenario
         with fly mode=ai, a held act or peers plays at 1x unless its "speed" says otherwise; its own time steps are never overridden.
@@ -1000,7 +1000,7 @@ internal static class Program
             Game.Preflight(gameDir, live, options.Steam);
         }
 
-        if (!group && !options.Headless && options.Window is { } requested)
+        if (!options.Headless && options.Window is { } requested)
         {
             IReadOnlyList<Display> displays = options.Monitor is { } monitor ? [monitor] : WindowLayout.Displays();
             if (displays.Count > 0 && !displays.Any(d => requested.Width <= d.Bounds.Width && requested.Height <= d.Bounds.Height))
@@ -1165,7 +1165,7 @@ internal static class Program
                 // outside, such as by PresentMon, asks for --uncapped.
                 options.Uncapped || scenario.Steps.Any(s => s.Kind is CommandNames.Perf or StepKinds.Slices) ? ["-limitframerate", $"{Interpreter.UncappedFrameRate}"] : group || batchDir is not null ? ["-limitframerate", "60"] : null,
                 peer.Spec.Headless ? ["-batchmode", "-nographics"]
-                    : (group ? WindowLayout.Cell(hostArea ?? WindowLayout.WorkArea(IntPtr.Zero), windowed.IndexOf(peer), windowed.Count).Size : options.Window) is { } size
+                    : (group && options.Window is null ? WindowLayout.Cell(hostArea ?? WindowLayout.WorkArea(IntPtr.Zero), windowed.IndexOf(peer), windowed.Count).Size : options.Window) is { } size
                     ? ["-popupwindow", "-screen-width", $"{size.Width}", "-screen-height", $"{size.Height}"] : ["-screen-width", "1280", "-screen-height", "720"],
                 ["-logFile", Path.Combine(peer.Dir, Runs.PlayerLog)],
                 options.GameArgs,
@@ -1281,7 +1281,9 @@ internal static class Program
                     if (window != IntPtr.Zero)
                     {
                         hostArea ??= WindowLayout.WorkArea(window);
-                        WindowLayout.Place(window, WindowLayout.Cell(hostArea.Value, windowed.IndexOf(peer), windowed.Count));
+                        WindowLayout.Place(window, options.Window is { } size
+                            ? WindowLayout.Centered(options.Monitor?.Bounds ?? WindowLayout.MonitorBounds(window), size)
+                            : WindowLayout.Cell(hostArea.Value, windowed.IndexOf(peer), windowed.Count));
                         peer.Placed = true;
                     }
                 }

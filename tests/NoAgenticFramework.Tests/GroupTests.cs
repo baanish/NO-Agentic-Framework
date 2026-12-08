@@ -18,7 +18,7 @@ internal static class GroupTests
         ("the outside check passes the game port on 127.0.0.1 alone, a dual-stack socket on ::ffff:127.0.0.1 among them, and names any other bind", OutsideBind),
         ("peers name one host and its clients; on names a step's peer; a bare peer reads only its log and peer.alive", PeersAndOn),
         ("groups accept five hours, a bare peer's too", TimeoutCaps),
-        ("a group run refuses --resolution, which its tiled windows would drop, and still takes --monitor", ResolutionRefused),
+        ("a group with two windowed peers refuses --resolution, which their tiled windows would drop; one with a single windowed peer takes it, and a group still takes --monitor", ResolutionRefused),
         ("a join target is a 17-digit SteamID64 over Steam or address:port over UDP (IPv6 unbracketed), with an optional password that may not start with '-'", JoinTargets),
         ("a two-PC half reads net.* once linted or run as one (steam-mp or join); a single-player scenario still refuses it", NetPathsOnTwoPcHalves),
         ("story.md lists every peer's screenshots by their path from the run folder", PeerShotsListed),
@@ -158,7 +158,10 @@ internal static class GroupTests
     {
         var group = Parse(Check, "\"mission\": \"group_airborne\", \"peers\": { \"h\": { \"role\": \"host\" }, \"c\": { \"role\": \"client\" } },");
         var single = Parse(Check, "\"mission\": \"airborne\",");
-        ExpectContains(GroupRun.ResolutionRefusal(group, ["run", "g", "--resolution", "2560x1440"]) ?? "", "--resolution sizes one game's window, but a group's windows tile");
+        var oneWindow = Parse(Check, "\"mission\": \"group_airborne\", \"peers\": { \"h\": { \"role\": \"host\" }, \"c\": { \"role\": \"client\", \"headless\": true } },");
+        ExpectText(GroupRun.ResolutionRefusal(group, ["run", "g", "--resolution", "2560x1440"]) ?? "",
+            "--resolution sizes one game's window, but this group's 2 windowed peers tile the monitor's work area, one cell per peer; drop --resolution, or give every client \"headless\": true");
+        Expect(GroupRun.ResolutionRefusal(oneWindow, ["run", "g", "--resolution", "3840x2160"]) is null, "a group whose only windowed peer is the host takes --resolution");
         Expect(GroupRun.ResolutionRefusal(group, ["run", "g", "--monitor", "primary"]) is null, "a group takes --monitor");
         Expect(GroupRun.ResolutionRefusal(single, ["run", "s", "--resolution", "2560x1440"]) is null, "a single-player run takes --resolution");
     }
