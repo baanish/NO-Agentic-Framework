@@ -28,12 +28,14 @@ namespace NoAgenticFramework.Runner;
 /// <paramref name="Steam"/> starts the game through Steam instead of directly (<see cref="Game.Launch"/>), with nothing else changed;
 /// <paramref name="Potato"/>, from <c>--potato</c>, has the plugin cut the game's graphics for a weak GPU (<see cref="Protocol.PotatoFlag"/>);
 /// <paramref name="Headless"/>, from <c>--headless</c>, cuts them as potato does and draws no scene as well (<see cref="Protocol.HeadlessFlag"/>);
-/// <paramref name="GameArgs"/>, from <c>--game-arg</c>, go on the game's command line after the runner's own.
+/// <paramref name="GameArgs"/>, from <c>--game-arg</c>, go on the game's command line after the runner's own;
+/// <paramref name="Resolution"/> is <c>--resolution</c>'s size alone, the only size a group's window takes, and only when the
+/// host is its one windowed peer, since <paramref name="Window"/> also carries the monitor's or computer use's default.
 /// </summary>
 internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAfterMark = null, bool Launch = false, bool Input = false, bool Digest = false,
     (int Width, int Height)? Window = null, IReadOnlyList<string>? ComputerUse = null, bool SteamMp = false, Display? Monitor = null,
     bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Mute = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
-    string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false);
+    string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false, (int Width, int Height)? Resolution = null);
 
 internal static class Program
 {
@@ -275,7 +277,7 @@ internal static class Program
             Digest: CliArguments.Has(args, "digest"), Window: window ?? monitor?.Bounds.Size, SteamMp: steamMp, Monitor: monitor,
             Uncapped: CliArguments.Has(args, "uncapped"), Speed: speedFlag, Stage: CliArguments.Has(args, "stage"), Mute: CliArguments.Has(args, "mute"),
             Sound: CliArguments.Has(args, "sound"), Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.NoActivate(args),
-            Potato: CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"), Headless: CliArguments.Has(args, "headless"));
+            Potato: CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"), Headless: CliArguments.Has(args, "headless"), Resolution: window);
         if (options.Stage && (computerUse is not null || steamMp))
         {
             Console.Error.WriteLine("--stage needs offline single player and hands control to a person; drop --computer-use and --steam-mp");
@@ -1000,7 +1002,7 @@ internal static class Program
             Game.Preflight(gameDir, live, options.Steam);
         }
 
-        if (!options.Headless && options.Window is { } requested)
+        if (!options.Headless && (group ? options.Resolution : options.Window) is { } requested)
         {
             IReadOnlyList<Display> displays = options.Monitor is { } monitor ? [monitor] : WindowLayout.Displays();
             if (displays.Count > 0 && !displays.Any(d => requested.Width <= d.Bounds.Width && requested.Height <= d.Bounds.Height))
@@ -1139,6 +1141,7 @@ internal static class Program
             bool inputOn = options.Launch && !options.Stage && (options.Input || computerUse);
             Rect? hostArea = options.Monitor?.Work;
             var windowed = peers.Where(p => !p.Spec.Headless).ToList();
+            var hostWindow = windowed.Count == 1 ? options.Resolution : null;
             // A mod registers its units after the main menu loads, so the host's start, or a joined client's join, waits for every
             // unit type the mission places (only the host loads it), the player's aircraft, and every key the ready gate will look
             // for. A joined run installs no mission, so it reads the mission file its scenario names as it stands.
@@ -1165,7 +1168,7 @@ internal static class Program
                 // outside, such as by PresentMon, asks for --uncapped.
                 options.Uncapped || scenario.Steps.Any(s => s.Kind is CommandNames.Perf or StepKinds.Slices) ? ["-limitframerate", $"{Interpreter.UncappedFrameRate}"] : group || batchDir is not null ? ["-limitframerate", "60"] : null,
                 peer.Spec.Headless ? ["-batchmode", "-nographics"]
-                    : (group && options.Window is null ? WindowLayout.Cell(hostArea ?? WindowLayout.WorkArea(IntPtr.Zero), windowed.IndexOf(peer), windowed.Count).Size : options.Window) is { } size
+                    : (group ? hostWindow ?? WindowLayout.Cell(hostArea ?? WindowLayout.WorkArea(IntPtr.Zero), windowed.IndexOf(peer), windowed.Count).Size : options.Window) is { } size
                     ? ["-popupwindow", "-screen-width", $"{size.Width}", "-screen-height", $"{size.Height}"] : ["-screen-width", "1280", "-screen-height", "720"],
                 ["-logFile", Path.Combine(peer.Dir, Runs.PlayerLog)],
                 options.GameArgs,
@@ -1281,7 +1284,7 @@ internal static class Program
                     if (window != IntPtr.Zero)
                     {
                         hostArea ??= WindowLayout.WorkArea(window);
-                        WindowLayout.Place(window, options.Window is { } size
+                        WindowLayout.Place(window, hostWindow is { } size
                             ? WindowLayout.Centered(options.Monitor?.Bounds ?? WindowLayout.MonitorBounds(window), size)
                             : WindowLayout.Cell(hostArea.Value, windowed.IndexOf(peer), windowed.Count));
                         peer.Placed = true;
