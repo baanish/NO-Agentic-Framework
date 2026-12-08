@@ -515,6 +515,7 @@ The sample's `hangar` group is written while the player has no aircraft or the m
 - A run folder holds the player's Steam name and SteamID (in `player.log`, `LogOutput.log` and NOBlackBox recordings), a PlayerPrefs snapshot, and in `live` a config snapshot. It is local and gitignored, and not meant to be shared as it is. Screenshots taken in the first 30 s show the Steam name too, so check any image before it leaves the PC.
 - After the game exits and restore runs, normal completion, `stop` and abandoned-session recovery keep the profile's `LogOutput.log` at the run root and delete `profile/`. Groups do this in each `peers/<name>/`. Live sessions keep their profiles.
 - Post-restore log checks and story writing use the kept logs; `digest` reads `verdict.json` alone.
+- `story.md` ends with the run folder's files, every screenshot among them by its path from the run folder: `shots/<name>.png` in a single-player run, and `peers/<name>/shots/<shot>.png` for each peer of a group, whose screenshots sit in the peer's folder.
 
 ## Game code
 
