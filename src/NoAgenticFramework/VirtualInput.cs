@@ -60,7 +60,7 @@ internal static class VirtualInput
     static bool Driven => pointer is not null && Frame >= pointerFrame;
 
     /// <summary>Where the virtual pointer is this frame, or null while the framework drives none.</summary>
-    public static Vector3? Pointer => Driven ? pointer : pointerBefore;
+    public static Vector3? Pointer => Frame >= pointerOffFrame ? null : Driven ? pointer : pointerBefore;
 
     /// <summary>
     /// How far the virtual pointer moved this frame, kept when a drag schedules its next step mid-frame, so a mod reading the mouse
@@ -445,6 +445,11 @@ internal static class VirtualInput
     /// </summary>
     static void EventSystemUpdatePrefix(ref bool ___m_HasFocus)
     {
+        if (Frame >= pointerOffFrame)
+        {
+            ReleasePointer();
+        }
+
         if (Pointer is not { } at)
         {
             if (focusForced)
