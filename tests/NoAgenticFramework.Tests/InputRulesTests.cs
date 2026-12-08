@@ -12,6 +12,7 @@ internal static class InputRulesTests
         ("a place unit:<name> is that unit's icon on the full map, by UniqueName or own, and names a unit", UnitIcon),
         ("a UI name with a slash is the end of a graphic's path in whole names; one without is its GameObject name, and a whole path picks its own graphic first", GraphicPath),
         ("a combo names Unity KeyCodes, Shift and a bare digit as the left shift and the number row; a by-name read maps Unity's key names onto them", Keys),
+        ("a pointer move or pointer=off sent while a mouse button is due to go up takes effect the frame after it goes up, so the click lands; else the next frame", PointerFrame),
     };
 
     static string? Error(params (string Key, string Value)[] args) => InputRules.ArgsError(args.ToDictionary(a => a.Key, a => a.Value));
@@ -44,6 +45,15 @@ internal static class InputRulesTests
 
         ScenarioFileTests.Parse("{ \"input\": { \"drag\": \"100,100\", \"from\": \"AgenticFixtureButton\", \"frames\": 10 } }, " + ScenarioFileTests.Check);
         ExpectText(ScenarioFileTests.Errors("{ \"input\": { \"key\": \"Space\" } }, " + ScenarioFileTests.Check)[0], "steps[0].input: key takes press=down|up|tap");
+    }
+
+    static void PointerFrame()
+    {
+        Expect(InputRules.PointerFrame(100, new[] { 104 }) == 105, "a frames=3 tap sent on frame 100 goes up on 104, so the pointer waits for 105");
+        Expect(InputRules.PointerFrame(100, new[] { 104, 102 }) == 105, "the last of two buttons due to go up");
+        Expect(InputRules.PointerFrame(100, new int[0]) == 101, "no mouse button: the next frame");
+        Expect(InputRules.PointerFrame(100, new[] { 90, 100 }) == 101, "a button already up by this frame is not waited for");
+        Expect(InputRules.PointerFrame(100, new[] { int.MaxValue }) == 101, "a button held with no up due is not waited for");
     }
 
     static void UnitIcon()

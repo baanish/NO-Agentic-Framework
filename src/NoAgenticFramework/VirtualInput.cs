@@ -32,6 +32,7 @@ internal static class VirtualInput
     static Vector2 pointerMove;
     static (int Frame, Vector2 Move) moveBefore;
     static int pointerFrame = int.MaxValue;
+    static int pointerOffFrame = int.MaxValue;
     static float scroll;
     static int scrollFrame = -1;
     static string typed = "";
@@ -82,7 +83,7 @@ internal static class VirtualInput
     static void ReleasePointer()
     {
         pointer = pointerBefore = null;
-        pointerFrame = int.MaxValue;
+        pointerFrame = pointerOffFrame = int.MaxValue;
         dragging = null;
         if (mouse is null)
         {
@@ -139,9 +140,9 @@ internal static class VirtualInput
     /// <c>input</c>, one action a step (<see cref="InputRules"/>): a key combo or mouse button pressed down, up or tapped, a
     /// pointer move or <c>pointer=off</c> to give the pointer back, a drag with a button held from one place to another, a scroll
     /// in notches, up positive, or text typed through Input.inputString. A place in pixels is from the bottom left, as
-    /// Input.mousePosition reads; a place by name is the centre of that UI graphic, as act click aims. A pointer move waits for a
-    /// mouse button already due to go up, and is refused while a seconds= tap holds one, since a button let go after the pointer
-    /// left its place releases somewhere else and the UI sends no click.
+    /// Input.mousePosition reads; a place by name is the centre of that UI graphic, as act click aims. A pointer move or
+    /// pointer=off waits for a mouse button already due to go up, and is refused while a seconds= tap holds one, since a button
+    /// let go after the pointer left its place, or after the virtual mouse is gone, releases somewhere else and the UI sends no click.
     /// </summary>
     public static Dictionary<string, object?> Command(Dictionary<string, string> args)
     {
@@ -178,29 +179,34 @@ internal static class VirtualInput
 
         if (args.TryGetValue(CommandArgs.Pointer, out var at))
         {
-            if (at == CommandArgs.ModeOff)
+            if (at == CommandArgs.ModeOff && dragging is { } d)
             {
-                if (dragging is { } d)
-                {
-                    Keys[d.Button] = (Keys[d.Button].Down, Math.Max(next, Keys[d.Button].Down + 1));
-                }
-
+                Keys[d.Button] = (Keys[d.Button].Down, Math.Max(next, Keys[d.Button].Down + 1));
                 ReleasePointer();
                 return Plugin.Ok();
             }
 
-            if (Place(CommandArgs.Pointer, at, out var to) is { } unplaced)
+            var to = Vector3.zero;
+            if (at != CommandArgs.ModeOff && Place(CommandArgs.Pointer, at, out to) is { } unplaced)
             {
                 return Plugin.Refuse(unplaced);
             }
 
             if (releases.SelectMany(r => r.Codes).Where(k => IsMouseButton(k) && UpFrame(k) == int.MaxValue).Select(k => (KeyCode?)k).FirstOrDefault() is { } held)
             {
-                return Plugin.Refuse($"pointer={at}: {held} is still down from a seconds= tap and would let go somewhere else; wait for the tap to end, or tap with frames=, which a move waits out");
+                return Plugin.Refuse($"pointer={at}: {held} is still down from a seconds= tap and would let go somewhere else; wait for the tap to end, or tap with frames=, which pointer= waits out");
             }
 
-            int moveFrame = Keys.Where(k => IsMouseButton(k.Key) && k.Value.Up != int.MaxValue && k.Value.Up > Frame).Select(k => k.Value.Up + 1).DefaultIfEmpty(next).Max();
-            Move(to, moveFrame);
+            int moveFrame = InputRules.PointerFrame(Frame, Keys.Where(k => IsMouseButton(k.Key)).Select(k => k.Value.Up));
+            if (at == CommandArgs.ModeOff)
+            {
+                pointerOffFrame = moveFrame;
+            }
+            else
+            {
+                Move(to, moveFrame);
+            }
+
             return Plugin.Ok((ReplyFields.Frame, moveFrame));
         }
 
@@ -328,15 +334,21 @@ internal static class VirtualInput
         pointerMove = pointerBefore is { } from ? (Vector2)(to - from) : Vector2.zero;
         pointer = to;
         pointerFrame = frame;
+        pointerOffFrame = int.MaxValue;
     }
 
     /// <summary>
-    /// Each frame, from the plugin's Update: lets go of a tap timed in seconds once its sim time is up, and moves a drag on toward
-    /// its end, letting go of its button the frame after the pointer reaches it.
+    /// Each frame, from the plugin's Update: gives the pointer back once a pointer=off's frame comes, lets go of a tap timed in
+    /// seconds once its sim time is up, and moves a drag on toward its end, letting go of its button the frame after the pointer reaches it.
     /// </summary>
     public static void Tick()
     {
         int next = Frame + 1;
+        if (Frame >= pointerOffFrame)
+        {
+            ReleasePointer();
+        }
+
         foreach (var release in releases.Where(r => Time.time >= r.At).ToList())
         {
             foreach (var key in release.Codes.Where(k => UpFrame(k) == int.MaxValue))
