@@ -15,6 +15,7 @@ internal static class RunGameTests
         ("stop writes each exit it saw by pid into run.json's games, keeps an exit already written and ignores a pid no game has", StampExits),
         ("a run.json written before games existed is left without them", OlderRecord),
         ("a game that exited has its exit time, exit code and the cause the runner gives it", ExitRead),
+        ("a game that exits with no quit delivered, or before its kill, ended by itself", EndedItself),
         ("an NTSTATUS error code is a crash unless the runner killed the game, whose kill leaves 0xFFFFFFFF", CrashCodes),
         ("the story's Exit line tells each game's end by peer and names a crash's code in hex", ExitLine),
     };
@@ -69,6 +70,27 @@ internal static class RunGameTests
         var end = RunGame.Ended(child, GameExit.Itself)!;
         ExpectText($"{end.Code}|{end.Cause}|{end.Utc.Kind}", "3|itself|Utc");
         Expect(end.Utc == child.ExitTime.ToUniversalTime(), "the exit time is the process's own");
+    }
+
+    static Process Child(string seconds, int code) => Process.Start(OperatingSystem.IsWindows()
+        ? new ProcessStartInfo("powershell.exe", $"-NoProfile -Command \"Start-Sleep {seconds}; exit {code}\"")
+        : new ProcessStartInfo("sh", $"-c \"sleep {seconds}; exit {code}\""))!;
+
+    static void EndedItself()
+    {
+        using (var unasked = Child("1", 3))
+        {
+            ExpectText(RunEnding.Stop(unasked, new Channel(Channel.FreePort())).ToString(), "(exited by itself, code 3, itself)");
+        }
+
+        using (var exited = Child("0", 0))
+        {
+            exited.WaitForExit();
+            ExpectText(RunEnding.Kill(exited), GameExit.Itself);
+        }
+
+        using var running = Child("30", 0);
+        ExpectText(RunEnding.Kill(running), GameExit.Killed);
     }
 
     static void CrashCodes()

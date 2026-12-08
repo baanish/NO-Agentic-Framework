@@ -89,9 +89,7 @@ internal static class Interactive
             {
                 using var client = Process.GetProcessById(pid);
                 _ = client.SafeHandle;
-                client.Kill();
-                client.WaitForExit(10_000);
-                if (RunGame.Ended(client, GameExit.Killed) is { } end) exits[pid] = end;
+                if (RunGame.Ended(client, RunEnding.Kill(client)) is { } end) exits[pid] = end;
             }
 
             string how = "the game had exited";

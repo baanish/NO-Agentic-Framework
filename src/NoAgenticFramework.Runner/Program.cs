@@ -1423,7 +1423,7 @@ internal static class Program
                             && r.Text(RecordFields.Label) == mark) ? DateTime.UtcNow : null;
                         if ((DateTime.UtcNow - markSeen)?.TotalSeconds > SelfTest.EndGameAfterS)
                         {
-                            host.ExitCause = GameExit.Killed;
+                            host.ExitCause = game.HasExited ? GameExit.Itself : GameExit.Killed;
                             game.Kill();
                             record["ended_by_selftest"] = $"killed pid {game.Id} {SelfTest.EndGameAfterS} s after the mark \"{mark}\"";
                         }

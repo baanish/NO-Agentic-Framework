@@ -28,16 +28,18 @@ internal static class RunEnding
             return ($"exited by itself, code {game.ExitCode}", GameExit.Itself);
         }
 
+        bool asked = false;
         try
         {
             // A group's bare peer has no command port: its window's close quits it.
             if (channel is null)
             {
-                game.CloseMainWindow();
+                asked = game.CloseMainWindow();
             }
             else
             {
                 channel.Send(CommandNames.Quit, Array.Empty<string>(), timeoutMs: 5000);
+                asked = true;
             }
         }
         catch (IOException)
@@ -47,7 +49,7 @@ internal static class RunEnding
 
         if (game.WaitForExit(30_000))
         {
-            return ("quit", GameExit.Quit);
+            return asked ? ("quit", GameExit.Quit) : ($"exited by itself, code {game.ExitCode}", GameExit.Itself);
         }
 
         game.Kill();
@@ -58,11 +60,18 @@ internal static class RunEnding
     /// <summary>
     /// Kills a group's peer and waits until it is gone, since a kill returns before the process ends.
     /// </summary>
-    internal static void Kill(RunPeer peer)
+    internal static void Kill(RunPeer peer) => peer.ExitCause = Kill(peer.Game!);
+
+    /// <summary>
+    /// Kills a game, waits until it is gone, and returns who ended it: <see cref="GameExit.Itself"/> when it had already exited,
+    /// so a game that crashed while the runner was stopping another keeps its crash.
+    /// </summary>
+    internal static string Kill(Process game)
     {
-        peer.ExitCause = GameExit.Killed;
-        peer.Game!.Kill();
-        peer.Game.WaitForExit(10_000);
+        string cause = game.HasExited ? GameExit.Itself : GameExit.Killed;
+        game.Kill();
+        game.WaitForExit(10_000);
+        return cause;
     }
 
     /// <summary>
