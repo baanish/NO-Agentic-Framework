@@ -18,7 +18,7 @@ internal static class ProfileTests
         ("artifact manifest records placed builds, content and nested mirrored DLLs before sources change", ArtifactCopies),
         ("live artifact manifest survives restore and clean has no mirrored inventory", ArtifactLive),
         ("artifact identities survive serialization and appear in story and digest without expanding the mirrored stack", ArtifactReports),
-        ("the manifest records the commit the runner was built from in run.json and on the story's Runner line, unknown for an older run folder", ArtifactRunnerCommit),
+        ("the manifest records the commit the runner was built from in run.json and on the story's Runner line, and a manifest saved without it reads unknown", ArtifactRunnerCommit),
         ("collect keeps each peer's log and removes its entire profile, also on retry and without a log", CollectProfiles),
         ("collect leaves a profile intact when its log cannot be copied", CollectLockedLog),
         ("mirror copies the enabled stack and configs, swaps each build in by GUID, and never touches the install", MirrorSwapsBuilds),
