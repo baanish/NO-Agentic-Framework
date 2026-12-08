@@ -218,13 +218,18 @@ internal static class RunEnding
         }
     }
 
-    /// <summary>The run folder's files story.md lists: the ones written at the end, the logs and trace that exist, and the screenshots.</summary>
+    /// <summary>
+    /// The run folder's files story.md lists: the ones written at the end, the logs and trace that exist, and the screenshots,
+    /// a group's from each <c>peers/&lt;name&gt;/shots/</c> too, so every screenshot is named relative to the run folder.
+    /// </summary>
     internal static List<string> Files(string runDir, bool verdict)
     {
-        string shots = Path.Combine(runDir, Protocol.ShotsFolder);
+        string peers = Path.Combine(runDir, "peers");
+        var shotFolders = new[] { Protocol.ShotsFolder }
+            .Concat(Directory.Exists(peers) ? Directory.GetDirectories(peers).Select(p => "peers/" + Path.GetFileName(p)).Order(StringComparer.Ordinal).Select(p => p + "/" + Protocol.ShotsFolder) : Array.Empty<string>());
         return new[] { Runs.Story, Runs.Verdict, Runs.Record, Protocol.TraceFileName, Protocol.TraceFileName + TraceFile.GzSuffix, Runs.PlayerLog, Runs.LogOutput }
             .Where(f => f is Runs.Story or Runs.Record || (f == Runs.Verdict ? verdict : File.Exists(Path.Combine(runDir, f))))
-            .Concat(Directory.Exists(shots) ? Directory.GetFiles(shots).Order(StringComparer.Ordinal).Select(f => Protocol.ShotsFolder + "/" + Path.GetFileName(f)) : Array.Empty<string>())
+            .Concat(shotFolders.Where(s => Directory.Exists(Path.Combine(runDir, s))).SelectMany(s => Directory.GetFiles(Path.Combine(runDir, s)).Order(StringComparer.Ordinal).Select(f => s + "/" + Path.GetFileName(f))))
             .ToList();
     }
 

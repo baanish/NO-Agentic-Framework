@@ -21,7 +21,11 @@ internal static class GroupTests
         ("a group run refuses --resolution, which its tiled windows would drop, and still takes --monitor", ResolutionRefused),
         ("a join target is a 17-digit SteamID64 over Steam or address:port over UDP (IPv6 unbracketed), with an optional password that may not start with '-'", JoinTargets),
         ("a two-PC half reads net.* once linted or run as one (steam-mp or join); a single-player scenario still refuses it", NetPathsOnTwoPcHalves),
+        ("story.md lists every peer's screenshots by their path from the run folder", PeerShotsListed),
     };
+
+    static void PeerShotsListed() => ExpectText(string.Join(" ", RunEnding.Files(Fixture("group_shots"), verdict: true)),
+        "story.md verdict.json run.json peers/client/shots/merge.json peers/client/shots/merge.png peers/host/shots/merge.json peers/host/shots/merge.png");
 
     static void JoinTargets()
     {
