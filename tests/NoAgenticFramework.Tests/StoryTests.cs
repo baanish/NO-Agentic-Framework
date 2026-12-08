@@ -20,7 +20,7 @@ internal static class StoryTests
         ("a run sampled faster than 10 Hz tells its rate and what sampling cost under the header; a 10 Hz run says nothing of it", SamplingCost),
         ("the owner's panel and takeover key are told in time order: the takeover, views and hand-back by human, and each command the panel sent as the owner's", OwnerPanel),
         ("the header tells the run's speed line right under the reason, and a session's story has none", SpeedHeader),
-        ("the header tells how the game was started and its extra arguments, and a run folder that recorded neither tells nothing", LaunchHeader),
+        ("the header tells how the game was started, its extra arguments and how it ended, and a run folder that recorded none tells nothing", LaunchHeader),
         ("a video's encoded MP4 is told with its frames, wall time and size, though a passed command is otherwise told by its sent line", VideoLine),
     };
 
@@ -40,6 +40,8 @@ internal static class StoryTests
         ExpectContains(Header(Run with { LaunchedBy = LaunchedBy.Steam, GameArgs = ["-force-d3d12", "\"Very High\""] }),
             "\nLaunch: through Steam (steam.exe -applaunch), with Steam's overlay and the player's Steam launch options. Extra game arguments: -force-d3d12 \"Very High\".\n");
         Expect(!Header(Run).Contains("Launch:", StringComparison.Ordinal), "an older run folder has no launch line");
+        ExpectContains(Header(Run with { LaunchedBy = LaunchedBy.Direct, Exit = "Exit: crashed with 0xC0000409." }), "started by the runner).\nExit: crashed with 0xC0000409.\n");
+        Expect(!Header(Run).Contains("Exit:", StringComparison.Ordinal), "an older run folder has no exit line");
     }
 
     static void SpeedHeader()

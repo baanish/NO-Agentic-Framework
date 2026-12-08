@@ -84,14 +84,12 @@ internal static class Interactive
             }
 
             // A scripted group whose runner died may have lost its host and kept a client, which has no port in the marker.
-            var exits = new Dictionary<int, DateTime>();
+            var exits = new Dictionary<int, GameEnd>();
             foreach (int pid in (marker.ClientPids ?? Array.Empty<int>()).Where(Session.GameAlive))
             {
                 using var client = Process.GetProcessById(pid);
                 _ = client.SafeHandle;
-                client.Kill();
-                client.WaitForExit(10_000);
-                if (RunGame.ExitTime(client) is { } exited) exits[pid] = exited;
+                if (RunGame.Ended(client, RunEnding.Kill(client)) is { } end) exits[pid] = end;
             }
 
             string how = "the game had exited";
@@ -101,8 +99,8 @@ internal static class Interactive
 
                 // A Process opened by PID holds no handle, and without one ExitCode throws once the game has exited.
                 _ = game.SafeHandle;
-                how = RunEnding.Stop(game, new Channel(marker.Port));
-                if (RunGame.ExitTime(game) is { } exited) exits[marker.GamePid] = exited;
+                (how, string cause) = RunEnding.Stop(game, new Channel(marker.Port));
+                if (RunGame.Ended(game, cause) is { } end) exits[marker.GamePid] = end;
             }
 
             if (!End(marker, "stop, " + how, playedSince: false, Console.WriteLine, exits))
@@ -167,7 +165,7 @@ internal static class Interactive
     /// launch session that reached ready also gets its built-in log checks, from the plugins its ready gate found, and
     /// story.md told from its trace with no verdict, since a session checks nothing. Returns whether the restore went through.
     /// </summary>
-    static bool End(SessionMarker marker, string ended, bool playedSince, Action<string> say, IReadOnlyDictionary<int, DateTime>? exits = null)
+    static bool End(SessionMarker marker, string ended, bool playedSince, Action<string> say, IReadOnlyDictionary<int, GameEnd>? exits = null)
     {
         string runDir = marker.Run, prefsFile = Path.Combine(runDir, Runs.PrefsJson), recordFile = Path.Combine(runDir, Runs.Record);
         var results = new List<StepResult>();
@@ -186,7 +184,7 @@ internal static class Interactive
             {
                 var run = JsonSerializer.Deserialize<Dictionary<string, object?>>(File.ReadAllText(recordFile))!;
                 run["restore"] = restore;
-                RunGame.StampExits(run, exits ?? new Dictionary<int, DateTime>());
+                RunGame.StampExits(run, exits ?? new Dictionary<int, GameEnd>());
                 File.WriteAllText(recordFile, JsonSerializer.Serialize(run, Runs.Json));
             }
 
@@ -195,7 +193,7 @@ internal static class Interactive
         }
 
         var record = JsonSerializer.Deserialize<Dictionary<string, object?>>(File.ReadAllText(recordFile))!;
-        RunGame.StampExits(record, exits ?? new Dictionary<int, DateTime>());
+        var games = RunGame.StampExits(record, exits ?? new Dictionary<int, GameEnd>());
         // The ready gate saves under_test at handoff. A launch interrupted during boot has only the artifact record.
         if (!record.ContainsKey("under_test"))
         {
@@ -232,7 +230,7 @@ internal static class Interactive
             Scenario = Field("scenario").GetString()!, Tier = Field("tier").GetString()!, GameBuild = Field("game_build").GetString()!, Folder = runDir,
             DurationS = duration, FocusedS = RunEnding.FocusedSeconds(trace.Records), Window = Field("focus").GetProperty("window").GetString()!,
             Repo = Field("repo").GetString()!, Plugins = Field("plugin_lines").EnumerateArray().Select(p => p.GetString()!).ToList(),
-            LaunchedBy = Field("launched_by") is { ValueKind: JsonValueKind.String } by ? by.GetString()! : "",
+            LaunchedBy = Field("launched_by") is { ValueKind: JsonValueKind.String } by ? by.GetString()! : "", Exit = RunGame.ExitLine(games),
             GameArgs = Field("game_args") is { ValueKind: JsonValueKind.Array } ga ? ga.EnumerateArray().Select(a => a.GetString()!).ToList() : new(),
             TestedSources = underTest, Files = files, Noise = noise, Ended = ended,
             Artifacts = Field("artifact_lines") is { ValueKind: JsonValueKind.Array } a ? a.EnumerateArray().Select(l => l.GetString()!).ToList() : new(),

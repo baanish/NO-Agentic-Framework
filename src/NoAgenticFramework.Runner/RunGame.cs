@@ -27,30 +27,86 @@ internal sealed class RunGame
     /// </summary>
     public DateTime? ExitedUtc { get; set; }
 
+    /// <summary>The process's exit code; null exactly when <see cref="ExitedUtc"/> is.</summary>
+    public int? ExitCode { get; set; }
+
+    /// <summary>Who ended the game, a <see cref="GameExit"/> word; null exactly when <see cref="ExitedUtc"/> is.</summary>
+    public string? ExitCause { get; set; }
+
+    /// <summary>Whether the game crashed (<see cref="GameExit.Crashed"/>); null while it runs and when no runner saw it end.</summary>
+    public bool? Crashed => ExitCode is { } code && ExitCause is { } cause ? GameExit.Crashed(code, cause) : null;
+
     /// <summary>The entry for a game just started. A Steam launch's game, opened by PID, already holds the handle the times need.</summary>
     public static RunGame Launched(string? peer, Process game) => new() { Peer = peer, Pid = game.Id, LaunchedUtc = game.StartTime.ToUniversalTime() };
 
-    /// <summary>The game's exit time in UTC once it has exited, else null.</summary>
-    public static DateTime? ExitTime(Process? game) => game is { HasExited: true } ? game.ExitTime.ToUniversalTime() : null;
+    /// <summary>
+    /// How the game ended once it has exited, else null. Every game the runner ends holds a process handle (a Steam launch's
+    /// and stop's, opened by PID, take one), so its exit code stays readable after it exits.
+    /// </summary>
+    public static GameEnd? Ended(Process? game, string cause) => game is { HasExited: true } ? new(game.ExitTime.ToUniversalTime(), game.ExitCode, cause) : null;
+
+    public void Stamp(GameEnd end) => (ExitedUtc, ExitCode, ExitCause) = (end.Utc, end.Code, end.Cause);
+
+    /// <summary>The story's Exit line: each game's end, by peer in a group; empty when the record lists no games.</summary>
+    public static string ExitLine(IReadOnlyList<RunGame> games) => games.Count == 0 ? ""
+        : "Exit: " + string.Join("; ", games.Select(g => (g.Peer is null ? "" : g.Peer + " ") + GameExit.Describe(g.ExitCode, g.ExitCause))) + ".";
 
     /// <summary>
-    /// Writes <paramref name="exits"/> (PID to UTC exit time) into the <c>games</c> of a run.json read back as JSON elements, for
+    /// Writes <paramref name="exits"/> (PID to how its game ended) into the <c>games</c> of a run.json read back as JSON elements, for
     /// <c>stop</c>, which ends a launch session's games in another process than the one that wrote the record. A game already
     /// given an exit time keeps it.
     /// </summary>
-    public static void StampExits(Dictionary<string, object?> record, IReadOnlyDictionary<int, DateTime> exits)
+    public static List<RunGame> StampExits(Dictionary<string, object?> record, IReadOnlyDictionary<int, GameEnd> exits)
     {
         if (record.GetValueOrDefault("games") is not JsonElement { ValueKind: JsonValueKind.Array } list)
         {
-            return;
+            return new();
         }
 
         var games = list.Deserialize<List<RunGame>>(Runs.Json)!;
         foreach (var game in games.Where(g => g.ExitedUtc is null && exits.ContainsKey(g.Pid)))
         {
-            game.ExitedUtc = exits[game.Pid];
+            game.Stamp(exits[game.Pid]);
         }
 
         record["games"] = games;
+        return games;
     }
+}
+
+/// <summary>When a game exited, in UTC, its exit code, and who ended it (a <see cref="GameExit"/> word).</summary>
+internal sealed record GameEnd(DateTime Utc, int Code, string Cause);
+
+/// <summary>
+/// Who ended a game, as run.json's <c>exit_cause</c> and the story's Exit line tell it, and whether its exit code is a crash.
+/// </summary>
+internal static class GameExit
+{
+    /// <summary>The game ended without the runner asking: a crash, the plugin's idle watchdog, a person.</summary>
+    public const string Itself = "itself";
+
+    /// <summary>The runner asked it to quit (the plugin's quit command, or a bare peer's window close) and it did.</summary>
+    public const string Quit = "quit";
+
+    /// <summary>
+    /// The runner killed it: a game that didn't quit within 30 s of being asked, a group peer with no plugin or one bound outside
+    /// loopback, a stopped session's clients, selftest's end of the game.
+    /// </summary>
+    public const string Killed = "killed";
+
+    /// <summary>
+    /// A crash: an NTSTATUS error code (0xC0000000 and up, such as 0xC0000005 or 0xC0000409) from a game the runner didn't kill.
+    /// The runner's own kill leaves 0xFFFFFFFF, in the same range, so the cause decides first.
+    /// </summary>
+    public static bool Crashed(int code, string cause) => cause != Killed && (uint)code >= 0xC0000000;
+
+    /// <summary>One game's end in words, with a crash's code in hex.</summary>
+    public static string Describe(int? code, string? cause) => (code, cause) switch
+    {
+        ({ } c, { } k) when Crashed(c, k) => $"crashed with 0x{(uint)c:X8}{(k == Quit ? " after the runner asked it to quit" : "")}",
+        (_, Killed) => "killed by the runner",
+        ({ } c, Quit) => $"quit when the runner asked, code {c}",
+        ({ } c, Itself) => $"exited by itself, code {c}",
+        _ => "not seen by the runner (the game was gone before stop or recovery looked)",
+    };
 }
