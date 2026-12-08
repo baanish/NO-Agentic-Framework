@@ -16,8 +16,8 @@ internal static class RunGameTests
         ("a run.json written before games existed is left without them", OlderRecord),
         ("a game that exited has its exit time, exit code and the cause the runner gives it", ExitRead),
         ("a game that exits with no quit delivered, or before its kill, ended by itself", EndedItself),
-        ("an NTSTATUS error code is a crash unless the runner killed the game, whose kill leaves 0xFFFFFFFF", CrashCodes),
-        ("the story's Exit line tells each game's end by peer and names a crash's code in hex", ExitLine),
+        ("an NTSTATUS error code is a crash only from a game that ended by itself, not one killed (0xFFFFFFFF) or asked to quit", CrashCodes),
+        ("the story's Exit line tells each game's end by peer and names a crash's or a shutdown fault's code in hex", ExitLine),
     };
 
     static void Launched()
@@ -98,7 +98,7 @@ internal static class RunGameTests
         int stackBuffer = unchecked((int)0xC0000409), access = unchecked((int)0xC0000005), below = unchecked((int)0xBFFFFFFF);
         ExpectText(string.Join(" ", new[] { (stackBuffer, GameExit.Itself), (access, GameExit.Quit), (-1, GameExit.Itself), (-1, GameExit.Killed), (stackBuffer, GameExit.Killed),
             (below, GameExit.Itself), (0, GameExit.Itself), (1, GameExit.Quit) }.Select(c => GameExit.Crashed(c.Item1, c.Item2) ? "crash" : "-")),
-            "crash crash crash - - - - -");
+            "crash - crash - - - - -");
         var killed = new RunGame { Pid = 42 };
         killed.Stamp(new GameEnd(DateTime.UtcNow, -1, GameExit.Killed));
         Expect(killed.Crashed == false && new RunGame().Crashed is null, "a killed game is no crash, and a running one is neither");
@@ -110,7 +110,7 @@ internal static class RunGameTests
         ExpectText(RunGame.ExitLine([Game(null, 0, GameExit.Quit)]), "Exit: quit when the runner asked, code 0.");
         ExpectText(RunGame.ExitLine([Game(null, unchecked((int)0xC0000409), GameExit.Itself)]), "Exit: crashed with 0xC0000409.");
         ExpectText(RunGame.ExitLine([Game("host", unchecked((int)0xC0000005), GameExit.Quit), Game("client", -1, GameExit.Killed), Game("bare", 1, GameExit.Itself), Game("late", null, null)]),
-            "Exit: host crashed with 0xC0000005 after the runner asked it to quit; client killed by the runner; bare exited by itself, code 1; "
+            "Exit: host quit when the runner asked, then faulted while shutting down with 0xC0000005; client killed by the runner; bare exited by itself, code 1; "
             + "late not seen by the runner (the game was gone before stop or recovery looked).");
         ExpectText(RunGame.ExitLine([]), "");
     }
