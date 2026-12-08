@@ -150,11 +150,13 @@ public static class RunQueue
     /// <summary>
     /// Runs the queue: before each run reads the file again (<paramref name="read"/>) and starts its first line not yet run, saving
     /// every run as it ends. Ends when every line has run, or before the next run on a stop file or Ctrl+C, with why it stopped.
+    /// A queue started again whose every line had already run ends with why too, so its exit code is 2 and not the earlier runs'.
     /// </summary>
     public static (List<QueueRun> Runs, string? Stopped) Drive(IEnumerable<QueueRun> done, Func<string> read, Func<bool> stopRequested, Func<bool> cancelled,
         Func<QueueLine, (string Folder, Verdict Verdict)> run, Action<List<QueueRun>> save, Func<string?>? pcBusy = null)
     {
         var runs = done.ToList();
+        int earlier = runs.Count;
         while (Next(Lines(read()), runs) is { } line)
         {
             if (stopRequested()) return (runs, $"Stopped before line {line.Number}: the queue folder holds a {StopFile} file.");
@@ -167,7 +169,9 @@ public static class RunQueue
             save(runs);
         }
 
-        return (runs, cancelled() ? "Stopped after the last line: Ctrl+C." : null);
+        if (cancelled()) return (runs, "Stopped after the last line: Ctrl+C.");
+        return (runs, earlier > 0 && runs.Count == earlier ? $"Ran nothing: every line had already run in an earlier start of this queue, as {StateFile} lists. "
+            + $"A line is matched by its path, never by its flags or the queue's, so to run them again, with these flags or others, delete {StateFile}." : null);
     }
 
     /// <summary>The runs a queue folder's state holds, none when it has no state yet; refused when the state is another queue file's.</summary>
@@ -208,7 +212,7 @@ public static class RunQueue
         return null;
     }
 
-    /// <summary>The exit code: 2 when the queue stopped or ran nothing, else the worst run's (0 PASS or MEASURED, 1 FAIL, 2 INCONCLUSIVE).</summary>
+    /// <summary>The exit code: 2 when the queue stopped or ran nothing (<see cref="Drive"/> reports a restart that ran nothing as a stop), else the worst run's (0 PASS or MEASURED, 1 FAIL, 2 INCONCLUSIVE).</summary>
     public static int ExitCode(IReadOnlyList<QueueRun> runs, bool stopped) =>
         stopped || runs.Count == 0 ? 2 : runs.Max(r => r.Verdict switch { "PASS" or "MEASURED" => 0, "FAIL" => 1, _ => 2 });
 

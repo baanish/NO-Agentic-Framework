@@ -120,7 +120,7 @@ internal static class Mcp
             + "reading the file again before each run, so a line appended while the queue runs is run too. .agentic/queues/<file name>/ keeps each line's run folder and verdict "
             + $"in {RunQueue.StateFile}, so a queue started again skips the lines already run, and {RunQueue.SummaryFile} with each run's line, run folder, verdict and duration. "
             + $"To end it before its next run, put a file named {RunQueue.StopFile} in that folder. Before each run it also stops when a Nuclear Option runs, "
-            + $"when Steam reports a running game, or when a process named in stop_if_running runs, with the reason in {RunQueue.SummaryFile}; started again, it resumes at that line. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE or a stop. {Still}",
+            + $"when Steam reports a running game, or when a process named in stop_if_running runs, with the reason in {RunQueue.SummaryFile}; started again, it resumes at that line. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE, a stop, or a start that ran nothing because every line had already run. {Still}",
             ["path", "game_dir", "show", "resolution", "monitor", "speed", "realtime", "uncapped", "steam", "game_arg", "activate", "no_activate", "sound", "potato", "headless", "stop_if_running", "digest"], ["path"], Verdict: true),
         new("digest", "Prints a finished run's digest from its folder: the verdict line, every step that did not pass with the values that decided it, the "
             + "steps never run. A launch session's folder has none; read its story.md.", ["folder"], ["folder"], Verdict: true),

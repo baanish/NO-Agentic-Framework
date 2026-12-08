@@ -19,6 +19,7 @@ internal static class QueueTests
         ("a line's run flags replace the queue's flags of the same group and keep the rest", RunFlags),
         ("a queue reads its file again before each run, so a line appended while it runs is run too", Appended),
         ("a queue started again skips the lines its state says ran, and refuses the state of another queue file of the same name", Restart),
+        ("a queue started again after every line ran runs nothing, says so in its summary and exits 2, not the earlier runs' 0", RestartAllRan),
         ("a queue folder's stop file ends the queue before its next run, keeping the runs so far in the summary", Stop),
         ("a queue checks the PC before each run and stops before the line it would start when a game runs, naming the check", PcBusy),
         ("the PC is busy while a Nuclear Option runs, while Steam's RunningAppID is not 0, or while a process --stop-if-running names runs", PcBusyChecks),
@@ -118,6 +119,17 @@ internal static class QueueTests
         {
             Expect(e.Message.Contains("another queue file of the same name"), e.Message);
         }
+    }
+
+    static void RestartAllRan()
+    {
+        var (done, _) = RunQueue.Drive(RunQueue.ParseState(Queue("queue.json"), StateFile), () => Queue("nightly.queue"), () => false, () => false, Pass, _ => { });
+        var started = new List<int>();
+        var (runs, stopped) = RunQueue.Drive(done, () => Queue("nightly.queue"), () => false, () => false, l => { started.Add(l.Number); return Pass(l); }, _ => { });
+        Expect(started.Count == 0, $"no line runs again, ran lines {string.Join(" ", started)}");
+        Expect(runs.All(r => r.Verdict == "PASS"), "every earlier run passed, so only the restart itself can make the exit code 2");
+        Expect(RunQueue.ExitCode(runs, stopped is not null) == 2, "a queue that ran nothing on this start exits 2");
+        Expect(RunQueue.Summary(StateFile, runs, stopped).Contains("Ran nothing: every line had already run"), "the summary says the queue ran nothing");
     }
 
     static void Stop()
