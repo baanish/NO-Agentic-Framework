@@ -6,14 +6,18 @@ namespace NoAgenticFramework.Runner;
 public sealed record ArtifactFile(string Path, string Sha256, string? Version, IReadOnlyList<PluginId> Plugins);
 public sealed record ArtifactEntry(string Source, IReadOnlyList<ArtifactFile> Files);
 
-/// <summary>Identities of the placed files, captured before launch, never re-read from mutable build folders at report time.</summary>
-public sealed record ArtifactManifest(ArtifactFile Runner, ArtifactFile Framework, IReadOnlyList<ArtifactEntry> Entries, IReadOnlyList<ArtifactEntry> Mirrored)
+/// <summary>
+/// Identities of the placed files, captured before launch, never re-read from mutable build folders at report time.
+/// <paramref name="RunnerCommit"/> is the commit <c>--version</c> prints, null for a runner built outside a git checkout and in a run folder from before it was recorded.
+/// </summary>
+public sealed record ArtifactManifest(ArtifactFile Runner, ArtifactFile Framework, IReadOnlyList<ArtifactEntry> Entries, IReadOnlyList<ArtifactEntry> Mirrored, string? RunnerCommit = null)
 {
     public static ArtifactManifest Capture(ProfileContents profile, string plugins) => new(
         Identify(typeof(ArtifactManifest).Assembly.Location),
         Identify(System.IO.Path.Combine(plugins, "NoAgenticFramework", "NoAgenticFramework.dll")),
         profile.Entries.Select(e => new ArtifactEntry(e.Source, Files(e.Folder, e.IsContent))).ToList(),
-        profile.Mirrored.Select(name => new ArtifactEntry(name, Files(System.IO.Path.Combine(plugins, name), false))).ToList());
+        profile.Mirrored.Select(name => new ArtifactEntry(name, Files(System.IO.Path.Combine(plugins, name), false))).ToList(),
+        RunnerDiagnostics.Commit);
 
     // A folder holds plugin DLLs and may hold content bundles beside them (a mixed package, a content-only mirrored addon).
     static List<ArtifactFile> Files(string path, bool content) => Directory.Exists(path)
@@ -36,7 +40,7 @@ public sealed record ArtifactManifest(ArtifactFile Runner, ArtifactFile Framewor
     public IEnumerable<string> Lines()
     {
         string Identity(ArtifactFile f) => $"{System.IO.Path.GetFileName(f.Path)} version {f.Version ?? "unknown"} SHA-256 {f.Sha256}";
-        yield return "Runner: " + Identity(Runner);
+        yield return $"Runner: {Identity(Runner)}, commit {RunnerCommit ?? "unknown"}";
         yield return "Framework: " + Identity(Framework);
         foreach (var entry in Entries)
         {

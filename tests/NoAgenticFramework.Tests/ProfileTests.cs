@@ -18,6 +18,7 @@ internal static class ProfileTests
         ("artifact manifest records placed builds, content and nested mirrored DLLs before sources change", ArtifactCopies),
         ("live artifact manifest survives restore and clean has no mirrored inventory", ArtifactLive),
         ("artifact identities survive serialization and appear in story and digest without expanding the mirrored stack", ArtifactReports),
+        ("the manifest records the commit the runner was built from in run.json and on the story's Runner line, unknown for an older run folder", ArtifactRunnerCommit),
         ("collect keeps each peer's log and removes its entire profile, also on retry and without a log", CollectProfiles),
         ("collect leaves a profile intact when its log cannot be copied", CollectLockedLog),
         ("mirror copies the enabled stack and configs, swaps each build in by GUID, and never touches the install", MirrorSwapsBuilds),
@@ -99,6 +100,25 @@ internal static class ProfileTests
         ExpectText($"{lines.Count}|{lines.All(story.Contains)}|{lines.All(digest.Contains)}|{lines.All(block.Contains)}|"
             + $"{lines.Last()}|{story.Contains(manifest.Entries[0].Files[0].Sha256)}|{story.Contains("NO_Tactitools")}",
             "4|True|True|True|Mirrored stack: 5 entries; folder names, versions and SHA-256 in run.json artifacts.|True|False");
+    }
+
+    static void ArtifactRunnerCommit()
+    {
+        using var fake = new Fake();
+        var built = Profile.Build(fake.P("run"), fake.Game, fake.Framework, Builds(fake.P("build")), Profile.Mirror, []);
+        var captured = ArtifactManifest.Capture(built, Path.Combine(Profile.BepInExDir(fake.P("run")), "plugins"));
+        string informational = typeof(ArtifactManifest).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+        ExpectText(captured.RunnerCommit ?? "none", informational.Split('+') is [_, var commit] ? commit : "none");
+
+        var runner = new ArtifactFile("no-agentic.dll", "ab12", "0.2.0", []);
+        var known = new ArtifactManifest(runner, runner, [], [], "2264b3799d1be251d3452453cf52d3bd64b8a3e2");
+        var saved = System.Text.Json.Nodes.JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(known, Runs.Json))!;
+        ExpectText(saved["runner_commit"]!.GetValue<string>(), "2264b3799d1be251d3452453cf52d3bd64b8a3e2");
+        ExpectText(System.Text.Json.JsonSerializer.Deserialize<ArtifactManifest>(saved.ToJsonString(), Runs.Json)!.Lines().First(),
+            "Runner: no-agentic.dll version 0.2.0 SHA-256 ab12, commit 2264b3799d1be251d3452453cf52d3bd64b8a3e2");
+        saved.AsObject().Remove("runner_commit");
+        ExpectText(System.Text.Json.JsonSerializer.Deserialize<ArtifactManifest>(saved.ToJsonString(), Runs.Json)!.Lines().First(),
+            "Runner: no-agentic.dll version 0.2.0 SHA-256 ab12, commit unknown");
     }
 
     static void CollectProfiles()
