@@ -74,6 +74,14 @@ public static class InputRules
         return whole.Count > 0 ? whole : named;
     }
 
+    /// <summary>
+    /// The frame a pointer move or pointer=off sent on <paramref name="frame"/> takes effect, given each mouse button's up frame
+    /// (int.MaxValue while held with no up due): the frame after the last up still to come, so the button lets go where it was
+    /// pressed, with the virtual mouse still there, and the UI sends its click; else the next frame.
+    /// </summary>
+    public static int PointerFrame(int frame, IEnumerable<int> mouseUps) =>
+        mouseUps.Where(up => up != int.MaxValue && up > frame).Select(up => up + 1).DefaultIfEmpty(frame + 1).Max();
+
     /// <summary>A place as screen pixels, or null for a UI graphic's name.</summary>
     public static (float X, float Y)? Pixels(string at)
     {

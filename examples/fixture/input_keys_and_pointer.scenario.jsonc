@@ -53,6 +53,13 @@
     { "check": { "log": "^Fixture input typed \"hello\" at frame ", "source": "NO Agentic Fixture", "since": "type" }, "within": 2,
       "label": "typed text reads through Input.inputString" },
 
+    { "mark": { "label": "tap and off" } },
+    { "input": { "pointer": "AgenticFixtureButton" } },
+    { "check": { "log": "^Fixture pointer enter at ", "source": "NO Agentic Fixture", "since": "tap and off" }, "within": 2,
+      "label": "the pointer is back on the button" },
+    { "input": { "button": "left", "press": "tap", "frames": 30 } },
     { "input": { "pointer": "off" } },
+    { "check": { "log": "^Fixture button clicked$", "source": "NO Agentic Fixture", "since": "tap and off" }, "within": 6,
+      "label": "pointer=off sent during a tap waits for the release, so the click lands" },
   ],
 }
