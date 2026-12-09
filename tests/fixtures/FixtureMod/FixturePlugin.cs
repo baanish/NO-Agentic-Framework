@@ -82,6 +82,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
     Canvas? canvas;
     Image? arrow;
     TextMeshProUGUI? text;
+    readonly List<(Transform Line, float Height)> splitLines = new();
     string state = "";
     float heldS;
 
@@ -288,6 +289,11 @@ public sealed class FixturePlugin : BaseUnityPlugin
         arrow!.transform.position = mode == HideMode.OffScreen ? Away : at;
         arrow.transform.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(across.y, across.x) * Mathf.Rad2Deg - 90f);
         text!.transform.position = mode == HideMode.OffScreen ? Away : new Vector3(halfW, Screen.height * 0.7f, 0f);
+        foreach (var (line, height) in splitLines)
+        {
+            line.position = new Vector3(halfW, Screen.height * height, 0f);
+        }
+
         text.text = label.Value;
         arrow.enabled = text.enabled = mode != HideMode.Enabled;
         arrow.color = WithAlpha(arrow.color, mode == HideMode.Alpha ? 0f : 1f);
@@ -371,6 +377,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
         text = Instantiate(TargetText(current), holder.transform);
         text.name = "AgenticFixtureLabel";
         text.raycastTarget = false;
+        splitLines.Clear();
         if (splitLabel.Value)
         {
             var hint = new GameObject("AgenticFixtureHint", typeof(RectTransform));
@@ -387,9 +394,9 @@ public sealed class FixturePlugin : BaseUnityPlugin
                 var line = Instantiate(text, hint.transform);
                 line.name = name;
                 line.text = content;
-                line.transform.position = new Vector3(Screen.width * 0.5f, Screen.height * height, 0f);
                 line.color = WithAlpha(line.color, 1f);
                 line.enabled = shown;
+                splitLines.Add((line.transform, height));
             }
         }
 
