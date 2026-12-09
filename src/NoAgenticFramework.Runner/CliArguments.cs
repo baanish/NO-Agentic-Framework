@@ -52,7 +52,7 @@ internal static class CliArguments
         --monitor <w>x<h> (the one monitor of that size and orientation, such as
         2560x1440) or --monitor primary moves the window onto that monitor, borderless at its full size unless --resolution
         names another, and keeps it shown there with focus handed back, as --show does. A group's windows tile the host's
-        monitor, or the --monitor one.
+        monitor, or the --monitor one; a group whose only windowed peer is the host takes --resolution for that window.
         run plays the scenario at 4x sim speed by default, switching after its first wait step and running perf brackets, screenshots,
         slices and restarts at 1x; --speed <n> (above 0, up to 4) or --realtime (1x) overrides the scenario's "speed". A scenario
         with fly mode=ai, a held act or peers plays at 1x unless its "speed" says otherwise; its own time steps are never overridden.

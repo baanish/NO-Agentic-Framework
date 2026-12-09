@@ -88,6 +88,9 @@ public static class WindowLayout
     /// <summary>Where <paramref name="window"/> is, null when Windows can't say (it has gone).</summary>
     public static Rect? Bounds(IntPtr window) => GetWindowRect(window, out Rect r) ? r : null;
 
+    /// <summary>The whole rectangle of the monitor <paramref name="window"/> is on, the primary's for none.</summary>
+    public static Rect MonitorBounds(IntPtr window) => Info(MonitorFromWindow(window, DefaultToPrimary)).Monitor;
+
     /// <summary>The work area (the monitor less its taskbar) of the monitor <paramref name="window"/> is on, the primary's for none.</summary>
     public static Rect WorkArea(IntPtr window) => Info(MonitorFromWindow(window, DefaultToPrimary)).Work;
 
