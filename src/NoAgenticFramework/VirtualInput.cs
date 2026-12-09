@@ -187,7 +187,7 @@ internal static class VirtualInput
             }
 
             var to = Vector3.zero;
-            if (at != CommandArgs.ModeOff && Place(CommandArgs.Pointer, at, out to) is { } unplaced)
+            if (at != CommandArgs.ModeOff && Place(args, CommandArgs.Pointer, CommandArgs.Anchor, out to) is { } unplaced)
             {
                 return Plugin.Refuse(unplaced);
             }
@@ -212,15 +212,15 @@ internal static class VirtualInput
 
         var (frames, seconds) = (args.TryGetValue(CommandArgs.Frames, out var f) ? int.Parse(f, CultureInfo.InvariantCulture) : 0,
             args.TryGetValue(CommandArgs.Seconds, out var s) ? float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture) : 0f);
-        if (args.TryGetValue(CommandArgs.Drag, out var target))
+        if (args.ContainsKey(CommandArgs.Drag))
         {
             var button = KeyCode.Mouse0 + Array.IndexOf(InputRules.Buttons, args.TryGetValue(CommandArgs.Button, out var b) ? b : InputRules.Buttons[0]);
-            if (Place(CommandArgs.From, args[CommandArgs.From], out var from) is { } noStart)
+            if (Place(args, CommandArgs.From, CommandArgs.FromAnchor, out var from) is { } noStart)
             {
                 return Plugin.Refuse(noStart);
             }
 
-            if (Place(CommandArgs.Drag, target, out var end) is { } noEnd)
+            if (Place(args, CommandArgs.Drag, CommandArgs.Anchor, out var end) is { } noEnd)
             {
                 return Plugin.Refuse(noEnd);
             }
@@ -277,11 +277,12 @@ internal static class VirtualInput
     static bool IsMouseButton(KeyCode key) => key is >= KeyCode.Mouse0 and <= KeyCode.Mouse6;
 
     /// <summary>
-    /// A place as screen pixels, a unit's icon on the open full map, or the centre of the active UI graphic it names; <paramref name="arg"/>
-    /// names it in a refusal. A unit's icon is where its image is now, since the full map's canvas draws in screen pixels.
+    /// A place as screen pixels, a unit's icon on the open full map, or a point on the active UI graphic it names. A unit's
+    /// icon is where its image is now, since the full map's canvas draws in screen pixels.
     /// </summary>
-    static string? Place(string arg, string at, out Vector3 to)
+    static string? Place(Dictionary<string, string> args, string arg, string anchorArg, out Vector3 to)
     {
+        string at = args[arg];
         to = default;
         if (InputRules.Pixels(at) is { } xy)
         {
@@ -317,7 +318,8 @@ internal static class VirtualInput
             return null;
         }
 
-        if (Act.Aim(arg, at, out var aimed, out _) is { } refused)
+        var anchor = args.TryGetValue(anchorArg, out var value) ? InputRules.AnchorFractions(value) : null;
+        if (Act.Aim(arg, at, out var aimed, out _, anchor) is { } refused)
         {
             return refused;
         }

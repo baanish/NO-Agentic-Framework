@@ -424,6 +424,7 @@ public static class CommandArgs
     public const string Scroll = "scroll";
     /// <summary>input's own: a mouse button, a drag's end and start, a tap's or drag's length, and text to type.</summary>
     public const string Button = "button", Drag = "drag", From = "from", Frames = "frames", Tap = "tap", Text = "text";
+    public const string Anchor = "anchor", FromAnchor = "from_anchor";
     public const string Plus = "+";
     public const string Minus = "-";
     public const float MaxHoldS = 30f;

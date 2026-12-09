@@ -457,8 +457,11 @@ public sealed class FixturePlugin : BaseUnityPlugin
     {
         public BepInEx.Logging.ManualLogSource Log = null!;
 
-        void Write(string what, PointerEventData e) =>
-            Log.LogInfo($"Fixture pointer {what} at {e.position.x:0},{e.position.y:0} frame {Time.frameCount} focused {Application.isFocused}");
+        void Write(string what, PointerEventData e)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform, e.position, null, out var local);
+            Log.LogInfo(FormattableString.Invariant($"Fixture pointer {what} at {e.position.x:0},{e.position.y:0} frame {Time.frameCount} focused {Application.isFocused} local {local.x:0},{local.y:0}"));
+        }
 
         public void OnPointerEnter(PointerEventData e) => Write("enter", e);
 
