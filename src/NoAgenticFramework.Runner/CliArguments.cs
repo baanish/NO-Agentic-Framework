@@ -244,6 +244,8 @@ internal static class CliArguments
 
     internal static string? InputFileError(string[] args)
     {
+        const int SharingViolation = unchecked((int)0x80070020);
+        const int LockViolation = unchecked((int)0x80070021);
         var paths = args switch
         {
             ["queue" or "run" or "launch", var path, ..] => [path],
@@ -260,14 +262,7 @@ internal static class CliArguments
                 if ((attributes & FileAttributes.Directory) != 0) return $"Expected a file: {file}";
                 if ((attributes & FileAttributes.ReparsePoint) != 0)
                 {
-                    try
-                    {
-                        using var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    }
-                    catch (IOException e) when (args[0] == "queue" && e is not (FileNotFoundException or DirectoryNotFoundException))
-                    {
-                        return null;
-                    }
+                    using var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 }
             }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
@@ -277,6 +272,10 @@ internal static class CliArguments
             catch (Exception e) when (e is ArgumentException or NotSupportedException)
             {
                 return $"Invalid file path: '{path}'";
+            }
+            catch (IOException e) when (args[0] == "queue" && e.HResult is SharingViolation or LockViolation)
+            {
+                return null;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

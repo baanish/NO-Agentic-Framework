@@ -16,7 +16,7 @@ internal static class CommandSurfaceTests
         ("launch reports the full path of a missing scenario file", () => MissingInputFile("launch", "missing.scenario.jsonc")),
         ("batch reports the full path of a missing later scenario file", () => MissingInputFile("batch", "missing.scenario.jsonc")),
         ("the CLI reports an empty scenario path without throwing", EmptyInputFile),
-        ("queue reports the input path of a dangling file link", MissingLinkTarget),
+        ("queue rejects both a dangling file link and a link cycle", UnreadableInputLinks),
         ("every launch CLI flag has an MCP parameter", Parity),
         ("the usage lists every flag each command accepts", UsageFlags),
         ("status distinguishes live, pending, complete and unknown restore", Status),
@@ -67,7 +67,7 @@ internal static class CommandSurfaceTests
         ExpectContains(CliArguments.InputFileError(["run", ""]) ?? "", "Invalid file path");
     }
 
-    static void MissingLinkTarget()
+    static void UnreadableInputLinks()
     {
         var folder = Directory.CreateTempSubdirectory();
         string link = Path.Combine(folder.FullName, "linked.queue");
@@ -82,6 +82,9 @@ internal static class CommandSurfaceTests
                 throw new SkipException("cannot create a symbolic link: " + e.Message);
             }
             ExpectText(CliArguments.InputFileError(["queue", link]) ?? "", $"File not found: {link}");
+            File.Delete(link);
+            File.CreateSymbolicLink(link, link);
+            Expect(CliArguments.InputFileError(["queue", link]) is not null, "a link cycle is a file error, not a reason to retry reading the queue");
         }
         finally
         {
