@@ -493,7 +493,12 @@ public static class ScenarioFile
 
             if (!stage && errors.Count == 0 && !measure && !steps.Any(s => s.Kind == StepKinds.Check))
             {
-                errors.Add("steps: no check step, so the run could never PASS (a measurement says \"measure\": true and records instead)");
+                int lastRequire = steps.FindLastIndex(s => s.Kind == StepKinds.Require);
+                errors.Add(lastRequire < 0
+                    ? "steps: no check step, so the run could never PASS (a measurement says \"measure\": true and records instead)"
+                    : "steps: no check step. A require step is a precondition and never counts toward PASS. "
+                        + "A failed require ends the run as INCONCLUSIVE (setup:). Use a check step for what the run is meant to prove. "
+                        + $"The last require is at steps[{lastRequire}]. For a measurement, set \"measure\": true and use record steps instead.");
             }
 
             if (!stage && errors.Count == 0 && measure && !steps.Any(s => s.Kind == StepKinds.Record))

@@ -1,0 +1,8 @@
+{
+  "mission": "airborne",
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "require": { "path": "own.hp_frac", "gt": 0.5 } },
+    { "record": { "path": "own.hp_frac" } }
+  ]
+}

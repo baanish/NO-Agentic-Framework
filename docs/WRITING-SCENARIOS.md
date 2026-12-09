@@ -90,6 +90,8 @@ A check on a reaction means something only when the thing it reacts to happened.
 
 ## A PASS covers only its checks
 
+A scenario needs at least one `check` to earn a PASS. Use a `check` for what the run is meant to prove. A `require` never counts toward PASS.
+
 A PASS says that the checks in that scenario held, nothing more. A circuit that passes says nothing about the HUD, the icons, an ejection or the art it never looked at.
 
 - Every behaviour a report or a scenario's header claims is an executed check or record in a run, named in the report with its run folder.

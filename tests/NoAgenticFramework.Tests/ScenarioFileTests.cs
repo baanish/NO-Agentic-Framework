@@ -21,6 +21,7 @@ internal static class ScenarioFileTests
         ("a run scenario needs a steps field", StepsRequired),
         ("the shared loader refuses a measurement without a record", MeasureWithoutRecord),
         ("the shared loader refuses a record-only scenario without measure", RecordWithoutMeasure),
+        ("lint points to the last require when no assertion is a check", RequireWithoutCheck),
         ("saved loadouts validate their shape offline and their count against the game's hardpoint sets", SavedLoadoutCounts),
         ("mods defaults to mirror; a tier this build doesn't run is refused", Tiers),
         ("a wait or log without a timeout is refused", WaitWithoutTimeout),
@@ -735,6 +736,10 @@ internal static class ScenarioFileTests
     static void RecordWithoutMeasure() =>
         ExpectText(Refused(() => ScenarioFile.Load(Fixture("record_without_measure.scenario.jsonc"), Templates)).Single(),
             "steps: no check step, so the run could never PASS (a measurement says \"measure\": true and records instead)");
+
+    static void RequireWithoutCheck() =>
+        ExpectText(Refused(() => ScenarioFile.Load(Fixture("require_without_check.scenario.jsonc"), Templates)).Single(),
+            "steps: no check step. A require step is a precondition and never counts toward PASS. A failed require ends the run as INCONCLUSIVE (setup:). Use a check step for what the run is meant to prove. The last require is at steps[1]. For a measurement, set \"measure\": true and use record steps instead.");
 
     static void SavedLoadoutCounts()
     {
