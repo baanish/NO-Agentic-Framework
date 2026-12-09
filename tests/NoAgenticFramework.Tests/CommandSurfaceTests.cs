@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using NoAgenticFramework.Runner;
 using static NoAgenticFramework.Tests.Program;
 
@@ -11,6 +12,7 @@ internal static class CommandSurfaceTests
     {
         ("CLI refuses ignored arguments before any launch", Arguments),
         ("every launch CLI flag has an MCP parameter", Parity),
+        ("the usage lists every flag each command accepts", UsageFlags),
         ("status distinguishes live, pending, complete and unknown restore", Status),
         ("status names the command, its folder and the runner behind a session, live or ended", StatusOwner),
         ("MCP reports its runner identity and a newer installed copy", Identity),
@@ -44,6 +46,25 @@ internal static class CommandSurfaceTests
             "launch scene.jsonc --stage --monitor 3840x2160 --mute");
         ExpectText(string.Join(' ', CliArguments.PositionalFirst(["launch", "--stage", "scene.jsonc"])), "launch scene.jsonc --stage");
         ExpectText(string.Join(' ', CliArguments.PositionalFirst(["lint", "--list"])), "lint --list");
+    }
+
+    static void UsageFlags()
+    {
+        var synopsis = new Dictionary<string, string>();
+        string? verb = null;
+        foreach (string line in CliArguments.Usage[..CliArguments.Usage.IndexOf("Exit code", StringComparison.Ordinal)].Split('\n'))
+        {
+            string text = line.Trim();
+            if (text.StartsWith("usage: ", StringComparison.Ordinal)) text = text["usage: ".Length..];
+            if (text.StartsWith("no-agentic ", StringComparison.Ordinal)) verb = text.Split(' ')[1];
+            if (verb is not null) synopsis[verb] = synopsis.GetValueOrDefault(verb, "") + " " + text;
+        }
+        foreach (var (command, flags) in CliArguments.Flags)
+        {
+            Expect(synopsis.ContainsKey(command), $"usage has no line for {command}");
+            foreach (string flag in flags)
+                Expect(Regex.IsMatch(synopsis.GetValueOrDefault(command, ""), $@"--{Regex.Escape(flag)}(?![a-z-])"), $"usage of {command} omits --{flag}");
+        }
     }
 
     static JsonObject Reply(string method) => (JsonObject)typeof(Mcp).GetMethod("Reply", BindingFlags.NonPublic | BindingFlags.Static)!
