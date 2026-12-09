@@ -8,7 +8,7 @@ internal static class SessionTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
-        ("with no session, run and launch start one while call and stop refuse", NoSession),
+        ("with no session, run and launch start one, call refuses, and stop proceeds", NoSession),
         ("a live launch session is call's and stop's, and refuses run and launch with the way out", LiveLaunch),
         ("a scripted run whose runner exited while its game runs is stop's alone", OrphanedRun),
         ("a session whose game is gone refuses no command, since Take recovers it first", GameGone),
@@ -35,7 +35,7 @@ internal static class SessionTests
 
     static void NoSession()
     {
-        ExpectText(Decisions(null, false), "run goes, launch goes, call refused, stop refused");
+        ExpectText(Decisions(null, false), "run goes, launch goes, call refused, stop goes");
         ExpectContains(Session.Refusal(Session.Call, null, false) ?? "", "no-agentic launch");
     }
 

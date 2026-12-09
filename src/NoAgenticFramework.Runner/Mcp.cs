@@ -137,8 +137,9 @@ internal static class Mcp
             + "and state args={tier: truth} adds the truth block beside it; "
             + "spawn args={kind: missile, type: AAM2, faction: Boscali, back_m: 3000, left_m: 1500, speed_mps: 450, name: m1} puts a missile behind the "
             + "player; ui args={filter: <part of a name>} finds a mod's UI element names.", ["command", "args"], ["command"]),
-        new("stop", "Ends the live launch session: quits the game, restores PlayerPrefs, the mission folder and in the live tier the install, and "
-            + "writes the session's story.md (every call in time order, no verdict) in its run folder.", [], []),
+        new("stop", "Ends the session: quits the game if still running, restores PlayerPrefs, the mission folder and in the live tier the install, and "
+            + "writes the launch session's story.md (every call in time order, no verdict) in its run folder. Exit 0 if the session ends or there is nothing to stop. "
+            + "A refusal to stop or a restore left for retry exits nonzero.", [], []),
         new("result", $"Returns the output of the latest run, smoke, selftest, sweep, queue, launch or stop once it ends, waiting up to {WaitS} s, even when its own "
             + "call already returned it; or says it is still running, so call it again.", [], []),
     };
