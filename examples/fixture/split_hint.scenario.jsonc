@@ -1,0 +1,25 @@
+// Two visible labels make up one hint. Watch their parent to match text across the line break.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "config": { "com.baanish.nuclearoption.agenticfixture": { "Fixture": { "SplitLabel": true } } },
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "watch": { "ui": "AgenticFixtureHintFirst, AgenticFixtureHintSecond" } },
+    { "watch": { "ui_container": "AgenticFixtureHint" } },
+    { "require": { "all": [
+      { "visible": "AgenticFixtureHintFirst", "with_text": "FIRST PART" },
+      { "visible": "AgenticFixtureHintSecond", "with_text": "SECOND PART" }
+    ] }, "within": 2, "label": "both child labels are on screen" },
+    { "check": { "visible": "AgenticFixtureHint", "with_text": "FIRST PART SECOND PART" },
+      "label": "the hint has both lines in order and excludes the hidden label" },
+    { "check": { "visible": "AgenticFixtureHint", "with_text_contains": "PART SECOND" },
+      "label": "a substring can cross the line break" },
+    { "check": { "not": { "visible": "AgenticFixtureHintFirst", "with_text_contains": "PART SECOND" } },
+      "label": "a normal watch still reads only its own label" },
+    { "check": { "path": "ui.AgenticFixtureHint.enabled_count", "eq": 1 },
+      "label": "an object of the same name outside the UI is not listed" },
+  ],
+}

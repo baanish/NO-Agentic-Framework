@@ -189,9 +189,8 @@ public static class CommandNames
     public const string Config = "config";
 
     /// <summary>
-    /// <c>watch ui=&lt;name&gt;[,&lt;name&gt;] [absent_ok=true]</c>: adds GameObject names to the UI readback, so a name can't hold a
-    /// comma, nor a dot (it is a path segment); a name no scene Graphic carries is refused with the closest ones that do, unless
-    /// <see cref="CommandArgs.AbsentOk"/> watches it as absent.
+    /// <c>watch</c>: adds GameObject names to the UI readback. <c>ui</c> watches Graphics; <c>ui_container</c> watches their
+    /// combined descendant text. A name can't hold a comma or a dot. <c>absent_ok</c> allows names not yet present.
     /// </summary>
     public const string Watch = "watch";
 
@@ -296,7 +295,7 @@ public static class CommandNames
             CommandArgs.SpeedMps, CommandArgs.Name, CommandArgs.HoldFire, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.Livery,
         },
         [Config] = new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key, CommandArgs.Value },
-        [Watch] = new[] { CommandArgs.Ui, CommandArgs.AbsentOk },
+        [Watch] = new[] { CommandArgs.Ui, CommandArgs.UiContainer, CommandArgs.AbsentOk },
         [Screenshot] = new[] { CommandArgs.Name },
         [Act] = new[]
         {
@@ -402,8 +401,9 @@ public static class CommandArgs
     public const string Show = "show", Search = "search";
     public const string Filter = "filter";
     public const string Ui = "ui";
+    public const string UiContainer = "ui_container";
 
-    /// <summary>watch's own: true watches a name no scene Graphic carries yet, listed with no instances until one appears, so a check can assert it never shows.</summary>
+    /// <summary>watch's own: true watches a name not yet present, so a check can assert it never shows.</summary>
     public const string AbsentOk = "absent_ok";
     public const string Label = "label";
     public const string Scale = "scale";
@@ -556,7 +556,7 @@ public static class ReplyFields
     public const string Value = "value";
     public const string Type = "type";
 
-    /// <summary>A watch reply: every name the readback watches now, with how many scene Graphics carry it, inactive ones included.</summary>
+    /// <summary>A watch reply: every watched name and its number of matching scene Graphics or containers, including inactive ones.</summary>
     public const string Ui = "ui";
 
     /// <summary>A ui reply: the graphics listed, each with its <see cref="Name"/>, <see cref="Path"/> and <see cref="SampleFields.Visible"/>.</summary>

@@ -34,6 +34,9 @@ internal sealed class UiReadback
     const float RenameGraceS = 1f;
 
     readonly Dictionary<string, List<Graphic>> watched = new();
+    readonly HashSet<string> watchedContainers = new();
+    readonly List<Graphic> descendants = new();
+    readonly List<string> textParts = new();
     readonly List<Canvas> canvases = new();
     readonly List<CanvasGroup> groups = new();
     readonly Vector3[] corners = new Vector3[4];
@@ -58,22 +61,44 @@ internal sealed class UiReadback
     /// ones included. A name none carries is refused and nothing is added (<see cref="Rules.WatchRefusal"/>), unless
     /// <paramref name="absentOk"/>: then it is listed with no instances until a Graphic carrying it appears.
     /// </summary>
-    public Dictionary<string, object?> Watch(IReadOnlyList<string> names, bool absentOk)
+    public Dictionary<string, object?> Watch(IReadOnlyList<string> names, bool absentOk, bool container)
     {
-        var all = UnityEngine.Object.FindObjectsOfType<Graphic>(includeInactive: true).Select(g => g.gameObject.name).ToList();
-        if (Rules.WatchRefusal(names, all, absentOk) is { } refused)
+        if (names.FirstOrDefault(n => container ? watched.ContainsKey(n) : watchedContainers.Contains(n)) is { } conflict)
         {
-            return Plugin.Refuse(refused);
+            return Plugin.Refuse($"\"{conflict}\" is already watched with {(container ? CommandArgs.Ui : CommandArgs.UiContainer)}");
         }
 
-        foreach (var name in names.Where(n => !watched.ContainsKey(n)))
+        var all = !container || watched.Count > 0
+            ? UnityEngine.Object.FindObjectsOfType<Graphic>(includeInactive: true).Select(g => g.gameObject.name).ToList()
+            : new List<string>();
+        var containerNames = container ? watchedContainers.Concat(names).ToHashSet() : watchedContainers;
+        var containers = FindContainers(containerNames, FindObjectsInactive.Include).Select(t => t.name).ToList();
+        if (container)
         {
-            watched[name] = new List<Graphic>();
+            if (!absentOk && names.FirstOrDefault(n => !containers.Contains(n)) is { } missing)
+            {
+                return Plugin.Refuse($"no GameObject under a Canvas is named {missing}. Use a parent name from call ui's path, or set {CommandArgs.AbsentOk}=true if it may appear later");
+            }
+
+            watchedContainers.UnionWith(names);
+        }
+        else
+        {
+            if (Rules.WatchRefusal(names, all, absentOk) is { } refused)
+            {
+                return Plugin.Refuse(refused);
+            }
+
+            foreach (var name in names.Where(n => !watched.ContainsKey(n)))
+            {
+                watched[name] = new List<Graphic>();
+            }
+
+            readAll = true;
         }
 
-        // The watch saw every name as it is now, so the next sample reads every name again too.
-        readAll = true;
-        return Plugin.Ok((ReplyFields.Ui, watched.Keys.ToDictionary(n => n, n => all.Count(a => a == n))));
+        return Plugin.Ok((ReplyFields.Ui, watched.Keys.Concat(watchedContainers)
+            .ToDictionary(n => n, n => (watchedContainers.Contains(n) ? containers : all).Count(a => a == n))));
     }
 
     /// <summary>
@@ -130,6 +155,46 @@ internal sealed class UiReadback
             w.WriteEndArray();
         }
 
+        if (watchedContainers.Count > 0)
+        {
+            var containers = FindContainers(watchedContainers, FindObjectsInactive.Exclude).ToLookup(t => t.name);
+            foreach (var name in watchedContainers)
+            {
+                w.WritePropertyName(name);
+                w.WriteStartArray();
+                foreach (var container in containers[name])
+                {
+                    WriteContainer(w, container, screenW, screenH);
+                }
+
+                w.WriteEndArray();
+            }
+        }
+
+        w.WriteEndObject();
+    }
+
+    static IEnumerable<Transform> FindContainers(HashSet<string> names, FindObjectsInactive inactive) =>
+        names.Count == 0 ? Array.Empty<Transform>()
+            : UnityEngine.Object.FindObjectsByType<Transform>(inactive, FindObjectsSortMode.None)
+                .Where(t => names.Contains(t.name) && t.GetComponentInParent<Canvas>(true) != null);
+
+    void WriteContainer(JsonTextWriter w, Transform container, double screenW, double screenH)
+    {
+        container.GetComponentsInChildren(false, descendants);
+        textParts.Clear();
+        foreach (var graphic in descendants)
+        {
+            if (graphic.transform != container && ReadText(graphic) is { Length: > 0 } text && Measure(graphic, screenW, screenH).Visible)
+            {
+                textParts.Add(text);
+            }
+        }
+
+        string combined = Rules.JoinUiText(textParts);
+        w.WriteStartObject();
+        Observation.Field(w, F.Visible, combined.Length > 0);
+        Observation.Field(w, F.Text, combined);
         w.WriteEndObject();
     }
 
@@ -245,13 +310,15 @@ internal sealed class UiReadback
         Observation.Field(w, F.Alpha, m.Alpha);
         Observation.Field(w, F.Canvas, m.Canvas);
         Observation.Field(w, F.Culled, m.Culled);
-        if (g switch { TMP_Text t => t.text ?? "", Text t => t.text ?? "", _ => null } is { } text)
+        if (ReadText(g) is { } text)
         {
             Observation.Field(w, F.Text, text);
         }
 
         w.WriteEndObject();
     }
+
+    static string? ReadText(Graphic g) => g switch { TMP_Text t => t.text ?? "", Text t => t.text ?? "", _ => null };
 
     /// <summary>
     /// What decides whether a graphic can be seen, read live from its parent chain (canvases and CanvasGroups, nearest first)
