@@ -10,12 +10,34 @@ internal static class InputRulesTests
     {
         ("input takes one action a step, each with only its own arguments: a press for a key or button, frames or seconds for a tap or drag, a start for a drag; lint names the step", Args),
         ("a place unit:<name> is that unit's icon on the full map, by UniqueName or own, and names a unit", UnitIcon),
+        ("input anchors take two fractions from 0 to 1 and apply only to named UI places", Anchors),
         ("a UI name with a slash is the end of a graphic's path in whole names; one without is its GameObject name, and a whole path picks its own graphic first", GraphicPath),
         ("a combo names Unity KeyCodes, Shift and a bare digit as the left shift and the number row; a by-name read maps Unity's key names onto them", Keys),
         ("a pointer move or pointer=off sent while a mouse button is due to go up takes effect the frame after it goes up, so the click lands; else the next frame", PointerFrame),
     };
 
     static string? Error(params (string Key, string Value)[] args) => InputRules.ArgsError(args.ToDictionary(a => a.Key, a => a.Value));
+
+    static void Anchors()
+    {
+        Expect(Error(("pointer", "Map/RangeRing"), ("anchor", "1,0.5")) is null, "a pointer can aim at the right edge of a named graphic");
+        Expect(Error(("drag", "Map/RangeRing"), ("anchor", "0.5,1"), ("from", "Map/RangeRing"), ("from_anchor", "0,0.5"), ("frames", "10")) is null,
+            "a drag can start and end at separate anchors on a named graphic");
+        foreach (string bad in new[] { "", "left", "0.5", "-0.01,0.5", "0.5,1.01", "NaN,0.5", "0.5,Infinity" })
+        {
+            ExpectText(Error(("pointer", "Map/RangeRing"), ("anchor", bad))!, $"anchor={bad}: two fractions from 0 to 1, as x,y");
+        }
+
+        foreach (string place in new[] { "off", "200,200", "unit:own" })
+        {
+            ExpectText(Error(("pointer", place), ("anchor", "0,0.5"))!, "anchor needs pointer to name a UI graphic");
+        }
+
+        ExpectText(Error(("drag", "200,200"), ("anchor", "0,0.5"), ("from", "Map/RangeRing"), ("frames", "10"))!, "anchor needs drag to name a UI graphic");
+        ExpectText(Error(("drag", "Map/RangeRing"), ("from", "200,200"), ("from_anchor", "0,0.5"), ("frames", "10"))!, "from_anchor needs from to name a UI graphic");
+        ExpectText(Error(("pointer", "Map/RangeRing"), ("from_anchor", "0,0.5"))!, "pointer does not take from_anchor");
+        ExpectText(Error(("scroll", "1"), ("anchor", "0,0.5"))!, "scroll does not take anchor");
+    }
 
     static void Args()
     {

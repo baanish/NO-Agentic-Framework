@@ -24,9 +24,9 @@
       "label": "Shift in a combo reads by name as left shift" },
 
     { "mark": { "label": "hover" } },
-    { "input": { "pointer": "AgenticFixtureButton" } },
-    { "check": { "log": "^Fixture pointer enter at ", "source": "NO Agentic Fixture", "since": "hover" }, "within": 2,
-      "label": "the pointer placed on the button hovers it" },
+    { "input": { "pointer": "AgenticFixtureButton", "anchor": "0.25,0.75" } },
+    { "check": { "log": "^Fixture pointer enter at .* local -40,15$", "source": "NO Agentic Fixture", "since": "hover" }, "within": 2,
+      "label": "the pointer enters at its anchor on the button" },
 
     { "mark": { "label": "scroll" } },
     { "input": { "scroll": -2 } },
@@ -40,6 +40,13 @@
     { "input": { "pointer": "200,200" } },
     { "check": { "log": "^Fixture button clicked$", "source": "NO Agentic Fixture", "since": "tap and move" }, "within": 6,
       "label": "a pointer move sent during a tap waits for the release, so the click lands" },
+
+    { "mark": { "label": "anchored drag" } },
+    { "input": { "drag": "AgenticFixtureButton", "anchor": "0.875,0.75", "from": "AgenticFixtureButton", "from_anchor": "0.125,0.25", "frames": 10 } },
+    { "check": { "log": "^Fixture pointer down Left at .* local -60,-15$", "source": "NO Agentic Fixture", "since": "anchored drag" }, "within": 2,
+      "label": "the drag presses at its start anchor" },
+    { "check": { "log": "^Fixture pointer drag end at .* local 60,15$", "source": "NO Agentic Fixture", "since": "anchored drag" }, "within": 2,
+      "label": "the drag releases at its end anchor" },
 
     { "mark": { "label": "drag" } },
     { "input": { "drag": "200,200", "from": "AgenticFixtureButton", "frames": 10 } },

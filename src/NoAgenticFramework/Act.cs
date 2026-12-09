@@ -79,10 +79,10 @@ internal static class Act
     }
 
     /// <summary>
-    /// A pointer at the centre of the active UI graphic named <paramref name="name"/> (a name, or a Parent/Name path suffix) and what a raycast there hits, for act click and
-    /// input's places; <paramref name="arg"/> names the argument in a refusal.
+    /// A pointer at the centre of the named active UI graphic, or at <paramref name="anchor"/> fractions of its rect, and what
+    /// a raycast there hits. <paramref name="arg"/> names the argument in a refusal.
     /// </summary>
-    internal static string? Aim(string arg, string name, out PointerEventData pointer, out List<RaycastResult> hits)
+    internal static string? Aim(string arg, string name, out PointerEventData pointer, out List<RaycastResult> hits, (float X, float Y)? anchor = null)
     {
         pointer = null!;
         hits = new List<RaycastResult>();
@@ -100,7 +100,7 @@ internal static class Act
             return $"{arg}={name}: no active UI graphic has that name (call ui lists them)";
         }
 
-        // Of several graphics with the name, the first that a raycast at its own centre reaches, so a hidden or covered one is
+        // Of several graphics with the name, the first that a raycast at the aim point reaches, so a hidden or covered one is
         // passed over for the one a person could click; with none, the first, clicking what covers it as a person's click would.
         foreach (var graphic in graphics)
         {
@@ -108,9 +108,11 @@ internal static class Act
             var camera = root.renderMode == RenderMode.WorldSpace && root.worldCamera == null ? Camera.main : root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera;
             var corners = new Vector3[4];
             graphic.rectTransform.GetWorldCorners(corners);
+            var point = anchor is { } xy ? corners[0] + (corners[3] - corners[0]) * xy.X + (corners[1] - corners[0]) * xy.Y
+                : (corners[0] + corners[2]) / 2f;
             var candidate = new PointerEventData(events)
             {
-                position = RectTransformUtility.WorldToScreenPoint(camera, (corners[0] + corners[2]) / 2f), button = PointerEventData.InputButton.Left, clickCount = 1,
+                position = RectTransformUtility.WorldToScreenPoint(camera, point), button = PointerEventData.InputButton.Left, clickCount = 1,
             };
             var candidateHits = new List<RaycastResult>();
             events.RaycastAll(candidate, candidateHits);

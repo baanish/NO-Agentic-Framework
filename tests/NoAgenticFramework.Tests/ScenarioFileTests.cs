@@ -37,6 +37,7 @@ internal static class ScenarioFileTests
         ("since must name an earlier mark step", SinceNeedsAnEarlierMark),
         ("a log regex that doesn't compile is refused", BadRegex),
         ("an unknown command argument is refused with that command's arguments", UnknownCommandArgument),
+        ("lint forwards both drag anchors, rejects a bad anchor, and lists both arguments", InputAnchors),
         ("a catalog step takes a known kind, and a type with hardpoints only", CatalogArgs),
         ("every name lint lists as valid appears in lint --list", ListIsComplete),
         ("lint reports repeated pose arguments in both fly and spawn steps", RepeatedPoseArguments),
@@ -905,6 +906,17 @@ internal static class ScenarioFileTests
 
     static void HandoffArguments() =>
         ExpectContains(ScenarioFile.List(Templates), "call-only handoff arguments: mute\n");
+
+    static void InputAnchors()
+    {
+        const string Drag = """{ "input": { "drag": "Map/RangeRing", "anchor": "1,0.5", "from": "Map/RangeRing", "from_anchor": "0,0.5", "frames": 10 } }, """;
+        var step = Parse(Drag + Check).Steps[0];
+        Expect(step.Args.Contains("anchor=1,0.5") && step.Args.Contains("from_anchor=0,0.5"), "both anchors reach input");
+        ExpectContains(Errors(Drag.Replace("0,0.5", "0,2") + Check)[0], "steps[0].input: from_anchor=0,2");
+        string list = ScenarioFile.List(Templates);
+        ExpectContains(list, "anchor=<x>,<y>");
+        ExpectContains(list, "from_anchor=<x>,<y>");
+    }
 
     static void ListIsComplete()
     {

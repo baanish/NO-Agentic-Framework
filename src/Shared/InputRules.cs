@@ -9,7 +9,9 @@ namespace NoAgenticFramework.Shared;
 /// or <c>button=left|right|middle</c> with <c>press=down|up|tap</c>, a tap lasting <c>frames=</c> or <c>seconds=</c>;
 /// <c>pointer=&lt;at&gt;|off</c>; <c>drag=&lt;at&gt; from=&lt;at&gt;</c> with an optional <c>button</c> and <c>frames=</c> or
 /// <c>seconds=</c>; <c>scroll=&lt;notches&gt;</c>; <c>text=&lt;characters&gt;</c>. A place is <c>&lt;x&gt;,&lt;y&gt;</c> in screen pixels
-/// from the bottom left or a UI graphic's name, as act click takes. The plugin applies it in game and lint before launch.
+/// from the bottom left or a UI graphic's name, as act click takes. For a named graphic, <c>anchor=&lt;x&gt;,&lt;y&gt;</c> aims the
+/// pointer or the drag's end at fractions of its rect; <c>from_anchor=&lt;x&gt;,&lt;y&gt;</c> aims the drag's start.
+/// The plugin applies it in game and lint before launch.
 /// </summary>
 public static class InputRules
 {
@@ -19,7 +21,8 @@ public static class InputRules
         CommandArgs.Key, CommandArgs.Button, CommandArgs.Pointer, CommandArgs.Drag, CommandArgs.Scroll, CommandArgs.Text,
     };
 
-    public static readonly string[] Args = Actions.Concat(new[] { CommandArgs.Press, CommandArgs.From, CommandArgs.Frames, CommandArgs.Seconds }).ToArray();
+    public static readonly string[] Args = Actions.Concat(new[] { CommandArgs.Press, CommandArgs.From, CommandArgs.Frames, CommandArgs.Seconds,
+        CommandArgs.Anchor, CommandArgs.FromAnchor }).ToArray();
 
     /// <summary>The mouse buttons by name, in Unity's order: Mouse0 is left.</summary>
     public static readonly string[] Buttons = { "left", "right", "middle" };
@@ -90,6 +93,9 @@ public static class InputRules
             && float.TryParse(xy[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float y) ? (x, y) : null;
     }
 
+    public static (float X, float Y)? AnchorFractions(string anchor) =>
+        Pixels(anchor) is { } xy && xy.X is >= 0 and <= 1 && xy.Y is >= 0 and <= 1 ? xy : null;
+
     public static string? ArgsError(IReadOnlyDictionary<string, string> args)
     {
         bool drag = args.ContainsKey(CommandArgs.Drag);
@@ -111,7 +117,12 @@ public static class InputRules
 
         if (drag)
         {
-            allowed.AddRange(new[] { CommandArgs.From, CommandArgs.Button });
+            allowed.AddRange(new[] { CommandArgs.From, CommandArgs.Button, CommandArgs.FromAnchor });
+        }
+
+        if (drag || action == CommandArgs.Pointer)
+        {
+            allowed.Add(CommandArgs.Anchor);
         }
 
         if (timed)
@@ -153,6 +164,25 @@ public static class InputRules
         if ((action == CommandArgs.Pointer || drag) && new[] { value, args.TryGetValue(CommandArgs.From, out var start) ? start : "" }.FirstOrDefault(at => at.Contains(',') && Pixels(at) is null) is { } bad)
         {
             return $"{bad}: <x>,<y> in screen pixels, or a UI graphic's name";
+        }
+
+        foreach (var (modifier, endpoint) in new[] { (CommandArgs.Anchor, action), (CommandArgs.FromAnchor, CommandArgs.From) })
+        {
+            if (!args.TryGetValue(modifier, out var anchor))
+            {
+                continue;
+            }
+
+            string at = args[endpoint];
+            if (Pixels(at) is not null || MapIconUnit(at) is not null || endpoint == CommandArgs.Pointer && at == CommandArgs.ModeOff)
+            {
+                return $"{modifier} needs {endpoint} to name a UI graphic";
+            }
+
+            if (AnchorFractions(anchor) is null)
+            {
+                return $"{modifier}={anchor}: two fractions from 0 to 1, as x,y";
+            }
         }
 
         if (action == CommandArgs.Scroll && !(double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double notches) && notches != 0 && !double.IsInfinity(notches)))
