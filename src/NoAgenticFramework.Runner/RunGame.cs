@@ -95,16 +95,20 @@ internal static class GameExit
     public const string Killed = "killed";
 
     /// <summary>
-    /// A crash: an NTSTATUS error code (0xC0000000 and up, such as 0xC0000005 or 0xC0000409) from a game the runner didn't kill.
-    /// The runner's own kill leaves 0xFFFFFFFF, in the same range, so the cause decides first.
+    /// A crash: an NTSTATUS error code (0xC0000000 and up, such as 0xC0000005 or 0xC0000409) from a game that ended by itself.
+    /// The runner's own kill leaves 0xFFFFFFFF, in the same range, and a game that faults while shutting down after the runner
+    /// asked it to quit (a headless client's 0xC000041D) did what it was asked, so neither is a crash; the code stays recorded.
     /// </summary>
-    public static bool Crashed(int code, string cause) => cause != Killed && (uint)code >= 0xC0000000;
+    public static bool Crashed(int code, string cause) => cause == Itself && Fault(code);
 
-    /// <summary>One game's end in words, with a crash's code in hex.</summary>
+    static bool Fault(int code) => (uint)code >= 0xC0000000;
+
+    /// <summary>One game's end in words, with a crash's or a shutdown fault's code in hex.</summary>
     public static string Describe(int? code, string? cause) => (code, cause) switch
     {
-        ({ } c, { } k) when Crashed(c, k) => $"crashed with 0x{(uint)c:X8}{(k == Quit ? " after the runner asked it to quit" : "")}",
+        ({ } c, { } k) when Crashed(c, k) => $"crashed with 0x{(uint)c:X8}",
         (_, Killed) => "killed by the runner",
+        ({ } c, Quit) when Fault(c) => $"quit when the runner asked, then faulted while shutting down with 0x{(uint)c:X8}",
         ({ } c, Quit) => $"quit when the runner asked, code {c}",
         ({ } c, Itself) => $"exited by itself, code {c}",
         _ => "not seen by the runner (the game was gone before stop or recovery looked)",
