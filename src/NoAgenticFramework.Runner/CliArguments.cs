@@ -242,12 +242,12 @@ internal static class CliArguments
         return null;
     }
 
-    internal static string? InputFileError(IReadOnlyList<string> args)
+    internal static string? InputFileError(string[] args)
     {
         var paths = args switch
         {
             ["queue" or "run" or "launch", var path, ..] => [path],
-            ["batch", ..] => args.Skip(1).TakeWhile(arg => !arg.StartsWith("--")),
+            ["batch", .. var rest] => rest.TakeWhile(arg => !arg.StartsWith("--")),
             _ => Array.Empty<string>(),
         };
         foreach (string path in paths)
@@ -260,7 +260,14 @@ internal static class CliArguments
                 if ((attributes & FileAttributes.Directory) != 0) return $"Expected a file: {file}";
                 if ((attributes & FileAttributes.ReparsePoint) != 0)
                 {
-                    using var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    try
+                    {
+                        using var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    }
+                    catch (IOException e) when (args[0] == "queue" && e is not (FileNotFoundException or DirectoryNotFoundException))
+                    {
+                        return null;
+                    }
                 }
             }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)

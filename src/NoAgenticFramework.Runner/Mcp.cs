@@ -267,15 +267,15 @@ internal static class Mcp
         // the session lock, and an ended one gives way, so it never answers for a newer one. A sweep or queue releases the lock between
         // its runs, so while one runs another outlasting job is refused here instead, and a sweep or queue waits for a running job.
         Job? job = null;
-        string? refused = CliArguments.InputFileError(cli);
+        string? refused = null;
         lock (Gate)
         {
             liveJobs.RemoveAll(j => j.Process.HasExited);
-            if (refused is null && tool.Name != "result" && Outlasting.Contains(tool.Name) && liveJobs.FirstOrDefault(j => Sequences.Contains(j.Tool.Name) || Sequences.Contains(tool.Name)) is { } running)
+            if (tool.Name != "result" && Outlasting.Contains(tool.Name) && liveJobs.FirstOrDefault(j => Sequences.Contains(j.Tool.Name) || Sequences.Contains(tool.Name)) is { } running)
             {
                 refused = $"{running.Tool.Name} is running (no-agentic pid {running.Process.Id}), so {tool.Name} did not start: call it again once {running.Tool.Name} ends";
             }
-            else if (refused is null)
+            else
             {
                 job = tool.Name == "result" ? pending : Job.Start(tool, cli);
                 if (Outlasting.Contains(tool.Name))
@@ -289,8 +289,8 @@ internal static class Mcp
             }
         }
 
-        var (text, exit) = refused is not null ? (refused, (int?)null)
-            : job is null ? ($"nothing is pending: {string.Join(", ", Outlasting)} answer here when they outlast a tool call", (int?)null) : Answer(job);
+        var (text, exit, isError) = refused is not null ? (refused, (int?)null, true)
+            : job is null ? ($"nothing is pending: {string.Join(", ", Outlasting)} answer here when they outlast a tool call", (int?)null, false) : Answer(job);
         var content = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text });
         var identity = RunnerDiagnostics.Identity();
         if (name == "status" || identity["installed_newer"]?.GetValue<bool>() == true)
@@ -300,8 +300,7 @@ internal static class Mcp
             content.Add(new JsonObject { ["type"] = "text", ["text"] = $"exit {exit}" });
         }
 
-        // A verdict (FAIL 1, INCONCLUSIVE 2) is the answer; any other exit from a verdict tool, such as a crash, is an error.
-        return new JsonObject { ["content"] = content, ["isError"] = refused is not null || exit is not (null or 0) && !(job!.Tool.Verdict && exit is 1 or 2) };
+        return new JsonObject { ["content"] = content, ["isError"] = isError };
     }
 
     internal static List<string> Arguments(string name, JsonObject given)
@@ -342,7 +341,7 @@ internal static class Mcp
     /// What the CLI printed and its exit code once the job ends within <see cref="WaitS"/>; else the job stays (or becomes) the
     /// pending one and the answer says it is still running. An ended job stays pending, so result can still return it.
     /// </summary>
-    static (string Text, int? Exit) Answer(Job job)
+    static (string Text, int? Exit, bool IsError) Answer(Job job)
     {
         bool ended = job.Process.WaitForExit(WaitS * 1000);
         lock (Gate)
@@ -353,8 +352,17 @@ internal static class Mcp
             }
         }
 
-        return ended ? (string.Join("\n", job.Output.Result.Select(o => o.Replace("\r\n", "\n").TrimEnd()).Where(o => o.Length > 0)), job.Process.ExitCode)
-            : ($"{job.Tool.Name} is still running (no-agentic pid {job.Process.Id}, started {job.Process.StartTime:HH:mm:ss}).{(Outlasting.Contains(job.Tool.Name) ? " " + Still : "")}", null);
+        if (!ended)
+        {
+            return ($"{job.Tool.Name} is still running (no-agentic pid {job.Process.Id}, started {job.Process.StartTime:HH:mm:ss}).{(Outlasting.Contains(job.Tool.Name) ? " " + Still : "")}", null, false);
+        }
+
+        string[] output = job.Output.Result;
+        int exit = job.Process.ExitCode;
+        bool inputRefusal = exit == 2 && (job.Tool.Name is "run" or "queue")
+            && !string.IsNullOrWhiteSpace(output[0]) && string.IsNullOrWhiteSpace(output[1]);
+        bool isError = exit != 0 && !(job.Tool.Verdict && exit is 1 or 2 && !inputRefusal);
+        return (string.Join("\n", output.Select(o => o.Replace("\r\n", "\n").TrimEnd()).Where(o => o.Length > 0)), exit, isError);
     }
 
     /// <summary>
