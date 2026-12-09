@@ -12,6 +12,7 @@ internal static class GameLaunchTests
     {
         ("a Steam launch hands steam.exe the game's arguments unchanged after -applaunch and the app id", SteamArguments),
         ("a direct and a Steam launch pass each argument whole, one with a space and a trailing backslash included", StartInfoArguments),
+        ("the launch flag for hiding the join notice goes only to the opted-in offline game", HideJoinNotice),
         ("a Steam launch's game is the first NuclearOption process not running before it, or a harness error after the bounded wait", NewGamePid),
         ("a run's end waits until Steam's RunningAppID stops naming the game, for at most 10 s", SteamCleared),
         ("--game-arg refuses an argument the runner sets, in any case", GameArgRefusals),
@@ -20,6 +21,14 @@ internal static class GameLaunchTests
         ("status reports how the game was started and its extra arguments", Status),
         ("the session rule refuses session 0, where ssh shells run, naming the desktop session to run from, and passes any other session id", DesktopSession),
     };
+
+    static void HideJoinNotice()
+    {
+        Expect(Game.SessionNetArgs(false, null, "airborne", hideJoinNotice: true).Contains(Protocol.HideJoinNoticeFlag), "the offline game gets the requested flag");
+        Expect(!Game.SessionNetArgs(false, null, "airborne").Contains(Protocol.HideJoinNoticeFlag), "the default omits the flag");
+        Expect(!Game.SessionNetArgs(true, null, "airborne", hideJoinNotice: true).Contains(Protocol.HideJoinNoticeFlag), "a multiplayer host never gets the flag");
+        Expect(!Game.SessionNetArgs(false, "192.0.2.10:7777", "", hideJoinNotice: true).Contains(Protocol.HideJoinNoticeFlag), "a multiplayer client never gets the flag");
+    }
 
     static void DesktopSession()
     {

@@ -13,7 +13,7 @@ no-agentic launch <scene>.scenario.jsonc --stage [--sound] [--monitor <w>x<h>|pr
 - After the hand-off `fly`, `act`, `camera`, `time` and `hangar` are refused, the takeover key is off and the idle watchdog never quits the game. `call state` and `call screenshot` still answer. `no-agentic stop` ends the session.
 - The game's photo mode (hold Switch View, default L) opens its camera controls: field of view, camera speed and the time slider. Its time stays at 0 until the person moves it.
 - `--monitor 3840x2160` puts a borderless window on the monitor of that size, so screenshots come out at that size.
-- Stage after mission time 34 s: the join notice shows the Steam name for about the first 30 s.
+- Set `"hide_join_notice": true` in an offline single-player scenario to stage before the join notice fades without showing the player's name in that notice.
 - Keep a script that writes the scene and launches it: a slip of the camera or the time slider can't be undone, and a script makes a retake one command.
 
 ## Pose the player

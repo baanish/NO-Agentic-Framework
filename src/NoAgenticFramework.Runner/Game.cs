@@ -589,10 +589,10 @@ public static partial class Game
     /// Steam game (no lobby is listed, so players join by the host's SteamID with the game's own -autoConnect &lt;SteamID64&gt;);
     /// <c>--join</c> loads no mission and hosts nothing, since the host sends its own once the plugin has joined it (RemoteJoin).
     /// </summary>
-    internal static string[] SessionNetArgs(bool steamMp, string? join, string missionArg) =>
+    internal static string[] SessionNetArgs(bool steamMp, string? join, string missionArg, bool hideJoinNotice = false) =>
         join is not null ? [Protocol.SteamMpFlag, Protocol.JoinFlag, join]
         : steamMp ? [Protocol.SteamMpFlag, "-autoHost", "-mission", missionArg, "-socket", "Steam"]
-        : ["-autoHost", "-mission", missionArg, "-state", "SinglePlayer", "-socket", "Offline"];
+        : ["-autoHost", "-mission", missionArg, "-state", "SinglePlayer", "-socket", "Offline", .. (hideJoinNotice ? new[] { Protocol.HideJoinNoticeFlag } : Array.Empty<string>())];
 
     /// <summary>The <c>--join</c> target as run.json's saved launch arguments and <c>status</c> show it: its kind only, never the host's address or SteamID64 or the address file's path.</summary>
     internal static string? RecordedJoin(string? join) => join is null ? null : $"<{JoinRules.RecordKind(join)}>";

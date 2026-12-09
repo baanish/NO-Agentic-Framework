@@ -360,7 +360,7 @@ Truth paths read what no player sees.
   - `search` goes into the window's search box, as if typed. The window then lists only the settings whose text holds every word, with every plugin expanded, so a plugin's GUID brings up its whole section. While the box holds text, the window greys out its filter toggles and lists every matching setting, advanced settings and keyboard shortcuts included, which its default toggles hide. The shot shows the text in the box. Leave `search` out to keep what the box holds, or pass `"search": ""` to clear it.
   - Configuration Manager has to be loaded: list it in the scenario's `"plugins"` in `clean` or `mirror`, or let `mirror` load an already enabled copy from the install. Without it the step is refused and the run ends INCONCLUSIVE `setup:`.
 - Freeze time before setting up a shot, so the aircraft holds still while the menu opens, the camera moves or the cursor is placed. See "Freeze time for a capture" below.
-- The game's "<name> joined the game" notice shows the player's Steam name for about the first 30 s of a run, so a screenshot taken then carries it. Take screenshots later than that; a `video` records no screen-space UI.
+- Set `"hide_join_notice": true` at the top level of an offline single-player scenario to hide the game's "<name> joined the game" message throughout the run or launch session. Other HUD elements and messages are unchanged. The notice is visible by default, so early screenshots can include the player's name. Groups, `--steam-mp` and `--join` do not accept this option. A `video` never records screen-space UI.
 
 ### Freeze time for a capture
 

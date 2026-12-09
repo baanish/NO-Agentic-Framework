@@ -394,7 +394,7 @@ Every menu action but `open` needs an `open` before it since the last `close` or
 
 ## Frame a screenshot with the camera
 
-A screenshot shows what the game's camera shows, the cockpit view unless a `camera` step moves it. The game's "<name> joined the game" notice shows the player's Steam name for about the first 30 s of a run, so take the first screenshot at least 40 s after the mission is ready, and look over any image for the name before it leaves the PC. A `video` records no screen-space UI, so it never carries the notice.
+A screenshot shows what the game's camera shows, the cockpit view unless a `camera` step moves it. Set `"hide_join_notice": true` in an offline single-player scenario to keep the game's "<name> joined the game" message out of early shots. Check every image for player names before sharing it. A `video` records no screen-space UI, so it never carries the notice.
 
 A list of shots is a scenario. Put each `camera` pose, `config` change, `act` input and `screenshot` in its steps and `run` it, with a `visible` check per shot or `"measure": true` with a record, since `run` refuses a scenario with nothing that decides a verdict. A `launch` without `--stage` ignores the steps: use it with `call` to find one pose, then copy that pose into a step.
 
