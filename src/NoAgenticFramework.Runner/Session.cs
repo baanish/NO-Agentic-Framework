@@ -128,7 +128,7 @@ public sealed class Session : IDisposable
         bool acts = command is Call or Stop;
         if (marker is null)
         {
-            return acts ? "no session is live; start one with no-agentic launch <check>.scenario.jsonc" : null;
+            return command == Call ? "no session is live; start one with no-agentic launch <check>.scenario.jsonc" : null;
         }
 
         if (!gameAlive)

@@ -199,6 +199,8 @@ internal static class Program
             cancelled = true;
         };
 
+        if (args[0] == "stop") return Interactive.Stop();
+
         // Lint looks installed: entries up in the install; without one it says so for each. A given folder that holds no game
         // is named once here, on stderr, which launch keeps clear of its hand-off object.
         string? install = null;
@@ -301,8 +303,6 @@ internal static class Program
                     ? Execute(session, options with { Launch = true, ComputerUse = computerUse, Window = options.Window ?? (computerUse is null ? null : ComputerUseWindow), Speed = NormalSpeed }).ExitCode : 2;
             case ["call", var command, .. var arguments]:
                 return Interactive.Call(command, arguments);
-            case ["stop", ..]:
-                return Interactive.Stop();
             case ["sweep", var path, ..]:
                 return RunSweep(path, options, install, CliArguments.Value(args, "presentmon"));
             case ["digest", var folder, ..]:

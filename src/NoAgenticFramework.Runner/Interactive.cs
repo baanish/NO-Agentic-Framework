@@ -72,14 +72,23 @@ internal static class Interactive
         }
     }
 
-    /// <summary>no-agentic stop: quits the live launch session's game, then ends the session. Exit 0 once the restore went through.</summary>
+    /// <summary>no-agentic stop: ends or recovers the session. Exit 0 when there is nothing to stop or the restore succeeds.</summary>
     public static int Stop()
     {
         try
         {
-            using var session = Session.Take(Session.Stop, m => Recover(m, Console.WriteLine));
+            bool recovered = false;
+            using var session = Session.Take(Session.Stop, m =>
+            {
+                Recover(m, Console.WriteLine);
+                recovered = true;
+            });
             if (session.Marker is not { } marker)
             {
+                if (!recovered)
+                {
+                    Console.WriteLine("no session is live; nothing to stop");
+                }
                 return 0;
             }
 
