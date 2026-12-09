@@ -267,15 +267,15 @@ internal static class Mcp
         // the session lock, and an ended one gives way, so it never answers for a newer one. A sweep or queue releases the lock between
         // its runs, so while one runs another outlasting job is refused here instead, and a sweep or queue waits for a running job.
         Job? job = null;
-        string? refused = null;
+        string? refused = CliArguments.InputFileError(cli);
         lock (Gate)
         {
             liveJobs.RemoveAll(j => j.Process.HasExited);
-            if (tool.Name != "result" && Outlasting.Contains(tool.Name) && liveJobs.FirstOrDefault(j => Sequences.Contains(j.Tool.Name) || Sequences.Contains(tool.Name)) is { } running)
+            if (refused is null && tool.Name != "result" && Outlasting.Contains(tool.Name) && liveJobs.FirstOrDefault(j => Sequences.Contains(j.Tool.Name) || Sequences.Contains(tool.Name)) is { } running)
             {
                 refused = $"{running.Tool.Name} is running (no-agentic pid {running.Process.Id}), so {tool.Name} did not start: call it again once {running.Tool.Name} ends";
             }
-            else
+            else if (refused is null)
             {
                 job = tool.Name == "result" ? pending : Job.Start(tool, cli);
                 if (Outlasting.Contains(tool.Name))

@@ -69,7 +69,7 @@ internal static class Program
             return args.Length == 0 ? 2 : 0;
         }
 
-        if ((CliArguments.Validate(args) ?? CliArguments.MissingInputError(args)) is { } argumentError)
+        if ((CliArguments.Validate(args) ?? CliArguments.InputFileError(args)) is { } argumentError)
         {
             Console.Error.WriteLine(argumentError);
             return 2;

@@ -15,6 +15,8 @@ internal static class CommandSurfaceTests
         ("run reports the full path of a missing scenario file", () => MissingInputFile("run", "missing.scenario.jsonc")),
         ("launch reports the full path of a missing scenario file", () => MissingInputFile("launch", "missing.scenario.jsonc")),
         ("batch reports the full path of a missing later scenario file", () => MissingInputFile("batch", "missing.scenario.jsonc")),
+        ("the CLI reports an empty scenario path without throwing", EmptyInputFile),
+        ("queue reports the input path of a dangling file link", MissingLinkTarget),
         ("every launch CLI flag has an MCP parameter", Parity),
         ("the usage lists every flag each command accepts", UsageFlags),
         ("status distinguishes live, pending, complete and unknown restore", Status),
@@ -57,7 +59,35 @@ internal static class CommandSurfaceTests
         string full = Fixture(file);
         string relative = Path.GetRelativePath(Directory.GetCurrentDirectory(), full);
         string[] args = command == "batch" ? [command, Fixture("measure_without_record.scenario.jsonc"), relative] : [command, relative];
-        ExpectText(CliArguments.MissingInputError(args) ?? "", $"File not found: {full}");
+        ExpectText(CliArguments.InputFileError(args) ?? "", $"File not found: {full}");
+    }
+
+    static void EmptyInputFile()
+    {
+        ExpectContains(CliArguments.InputFileError(["run", ""]) ?? "", "Invalid file path");
+    }
+
+    static void MissingLinkTarget()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        string link = Path.Combine(folder.FullName, "linked.queue");
+        try
+        {
+            try
+            {
+                File.CreateSymbolicLink(link, Path.Combine(folder.FullName, "missing.queue"));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                throw new SkipException("cannot create a symbolic link: " + e.Message);
+            }
+            ExpectText(CliArguments.InputFileError(["queue", link]) ?? "", $"File not found: {link}");
+        }
+        finally
+        {
+            File.Delete(link);
+            folder.Delete();
+        }
     }
 
     static void UsageFlags()

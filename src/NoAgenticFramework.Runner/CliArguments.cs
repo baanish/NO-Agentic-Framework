@@ -242,18 +242,39 @@ internal static class CliArguments
         return null;
     }
 
-    internal static string? MissingInputError(string[] args)
+    internal static string? InputFileError(IReadOnlyList<string> args)
     {
         var paths = args switch
         {
             ["queue" or "run" or "launch", var path, ..] => [path],
-            ["batch", .. var rest] => rest.TakeWhile(arg => !arg.StartsWith("--")),
+            ["batch", ..] => args.Skip(1).TakeWhile(arg => !arg.StartsWith("--")),
             _ => Array.Empty<string>(),
         };
         foreach (string path in paths)
         {
-            string file = Path.GetFullPath(path);
-            if (!File.Exists(file)) return $"File not found: {file}";
+            string file = path;
+            try
+            {
+                file = Path.GetFullPath(path);
+                FileAttributes attributes = File.GetAttributes(file);
+                if ((attributes & FileAttributes.Directory) != 0) return $"Expected a file: {file}";
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    using var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                }
+            }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return $"File not found: {file}";
+            }
+            catch (Exception e) when (e is ArgumentException or NotSupportedException)
+            {
+                return $"Invalid file path: '{path}'";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return e.Message;
+            }
         }
         return null;
     }
