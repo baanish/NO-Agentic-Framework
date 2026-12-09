@@ -376,7 +376,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
             var hint = new GameObject("AgenticFixtureHint", typeof(RectTransform));
             hint.layer = holder.layer;
             hint.transform.SetParent(holder.transform, false);
-            new GameObject(hint.name).transform.SetParent(current.aircraft.transform, false);
+            new GameObject(hint.name).transform.SetParent(transform, false);
             foreach (var (name, content, height, shown) in new[]
             {
                 ("AgenticFixtureHintFirst", "FIRST PART", 0.60f, true),
