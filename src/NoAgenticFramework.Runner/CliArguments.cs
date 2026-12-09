@@ -241,4 +241,20 @@ internal static class CliArguments
         }
         return null;
     }
+
+    internal static string? MissingInputError(string[] args)
+    {
+        var paths = args switch
+        {
+            ["queue" or "run" or "launch", var path, ..] => [path],
+            ["batch", .. var rest] => rest.TakeWhile(arg => !arg.StartsWith("--")),
+            _ => Array.Empty<string>(),
+        };
+        foreach (string path in paths)
+        {
+            string file = Path.GetFullPath(path);
+            if (!File.Exists(file)) return $"File not found: {file}";
+        }
+        return null;
+    }
 }

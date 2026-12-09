@@ -116,7 +116,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 - PlayerPrefs are exported once before the first launch and restored whole once, after every member's game has exited, since every game writes the same key. The batch also checks the Missions folder holds what it held before.
 - Every game runs at the 60 fps cap by default; `--uncapped` lifts it for every member.
 - The batch folder (`.agentic/runs/<time>-batch/`) holds each member's run folder (`m<n>-<scenario>`), its console output (`m<n>.log`), and `batch.json` with each member's exit code and the restore's result.
-- Exit code: the worst member's (0 PASS or MEASURED, 1 FAIL, 2 INCONCLUSIVE), or 2 when the restore did not check out.
+- Exit code: the worst member's (0 PASS or MEASURED, 1 FAIL, 2 INCONCLUSIVE), or 2 when the restore did not check out. If a scenario file is missing, the command exits 2, prints the full path it looked for, and starts no runs.
 - Before anything launches it refuses (exit 2, INCONCLUSIVE `setup:`) a group scenario, a `live` one (it writes the install every member shares), one with a `perf` or `slices` step (the other games would skew its frame times), and under `--headless` one with a `screenshot` or `video` step.
 - Exit code: a member that ended any other way (crashed or killed) counts as 2.
 - Ctrl+C on the batch ends every member's run as Ctrl+C ends a lone run (INCONCLUSIVE `harness: cancelled`), then the batch restores as usual.
@@ -134,7 +134,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 - To end a queue early without cutting a run short, put a file named `stop` in its folder, which the queue prints when it starts. Before each run the queue looks for it, and when it is there writes the summary from the runs so far, opens it with `Stopped before line <n>`, and exits 2. The queue never deletes the stop file, and refuses to start while one is there. Ctrl+C also ends the queue, but ends the run in progress as INCONCLUSIVE.
 - Before each run the queue also checks that the PC is free, for a queue on a PC a person uses. It stops when a Nuclear Option runs, when Steam reports a running game (`HKCU\Software\Valve\Steam` `RunningAppID` is not 0), or when a process named in `--stop-if-running` runs (MCP `stop_if_running`), such as a game started outside Steam. `--stop-if-running` takes process names, comma separated, with or without `.exe`. The queue stops as it does on a stop file: it writes the summary from the runs so far, opens it with `Stopped before line <n>:` and the check that failed, with the process and its PID or Steam's app id, and exits 2. It never waits for the PC to free up. Started again, it resumes at that line.
 - At the end or on a stop it prints and writes `summary.md`: each run's line, scenario, run folder, verdict and duration.
-- Exit code: 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE, a stop, or a queue that ran nothing, including one started again after every line ran or on a file emptied since, whatever the earlier runs' verdicts.
+- Exit code: 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE, a stop, or a queue that ran nothing, including one started again after every line ran or on a file emptied since, whatever the earlier runs' verdicts. If the queue file is missing, the command exits 2, prints the full path it looked for, and starts no runs.
 
 ## Self-test
 

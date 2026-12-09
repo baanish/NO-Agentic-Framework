@@ -69,7 +69,7 @@ internal static class Program
             return args.Length == 0 ? 2 : 0;
         }
 
-        if (CliArguments.Validate(args) is { } argumentError)
+        if ((CliArguments.Validate(args) ?? CliArguments.MissingInputError(args)) is { } argumentError)
         {
             Console.Error.WriteLine(argumentError);
             return 2;
@@ -694,12 +694,6 @@ internal static class Program
     static int RunQueueFile(string path, string? install, IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<string>, Verdict?> run)
     {
         string file = Path.GetFullPath(path);
-        if (!File.Exists(file))
-        {
-            Console.WriteLine($"INCONCLUSIVE setup: {file} does not exist");
-            return 2;
-        }
-
         string cwd = Directory.GetCurrentDirectory();
         if (install is null)
         {
