@@ -64,6 +64,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
 
     ConfigEntry<HideMode> hide = null!;
     ConfigEntry<string> label = null!;
+    ConfigEntry<bool> splitLabel = null!;
     ConfigEntry<HeldMode> heldReader = null!;
     ConfigEntry<float> busyMs = null!;
     ConfigEntry<bool> button = null!;
@@ -88,6 +89,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
     {
         hide = Config.Bind("Fixture", "Hide", HideMode.None, "How the arrow and label are hidden: None, Enabled, Alpha, Canvas, OffScreen or CrossFade");
         label = Config.Bind("Fixture", "Label", "AGENTIC FIXTURE", "The label's text");
+        splitLabel = Config.Bind("Fixture", "SplitLabel", false, "Build a hint with two visible labels when the HUD is created");
         heldReader = Config.Bind("Fixture", "HeldReader", HeldMode.Held, "How the held-input reader reads the Throttle action: Held (known good) or Taps (known bad)");
         busyMs = Config.Bind("Fixture", "BusyMs", 0f, "Milliseconds the mod busy-waits every frame: a known per-frame cost for frame-time checks");
         button = Config.Bind("Fixture", "Button", false, "Show a button at the screen's centre that logs each click, for act click");
@@ -369,6 +371,28 @@ public sealed class FixturePlugin : BaseUnityPlugin
         text = Instantiate(TargetText(current), holder.transform);
         text.name = "AgenticFixtureLabel";
         text.raycastTarget = false;
+        if (splitLabel.Value)
+        {
+            var hint = new GameObject("AgenticFixtureHint", typeof(RectTransform));
+            hint.layer = holder.layer;
+            hint.transform.SetParent(holder.transform, false);
+            new GameObject(hint.name).transform.SetParent(current.aircraft.transform, false);
+            foreach (var (name, content, height, shown) in new[]
+            {
+                ("AgenticFixtureHintFirst", "FIRST PART", 0.60f, true),
+                ("AgenticFixtureHintHidden", "HIDDEN", 0.60f, false),
+                ("AgenticFixtureHintSecond", "SECOND PART", 0.55f, true),
+            })
+            {
+                var line = Instantiate(text, hint.transform);
+                line.name = name;
+                line.text = content;
+                line.transform.position = new Vector3(Screen.width * 0.5f, Screen.height * height, 0f);
+                line.color = WithAlpha(line.color, 1f);
+                line.enabled = shown;
+            }
+        }
+
         state = "";
         Logger.LogInfo("Fixture built its arrow and label on the HUD");
     }

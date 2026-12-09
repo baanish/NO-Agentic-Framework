@@ -43,6 +43,7 @@ internal static class ScenarioFileTests
         ("the five mission rules, each with its own error", MissionRules),
         ("a contact path names a unit the mission places, never the player's own aircraft or scenery", ContactsByName),
         ("ui paths and named checks name a watched UI name, and each named check's fields are checked", UiNamesAndNamedChecks),
+        ("a container watch supplies combined text to ordinary visible checks", UiContainerWatch),
         ("config seeds and steps take their arguments; a seed is a string, a number or true/false", ConfigArguments),
         ("a config step needs a value, and in clean a config GUID must be a plugin the run loads", ConfigLint),
         ("config_menu takes show=true with an optional search, or show=false alone, and lint refuses the rest at its step", ConfigMenuArgs),
@@ -413,6 +414,20 @@ internal static class ScenarioFileTests
         ExpectContains(Errors("{ \"check\": { \"path\": \"contacts.Tree.live\", \"eq\": true } }", Units, FixturesDir)[0], "no unit in the mission or an earlier spawn is named \"Tree\"");
         ExpectContains(Errors("{ \"check\": { \"path\": \"contacts.SAM1.side\", \"eq\": \"enemy\" } }", Units, FixturesDir)[0], "contacts.SAM1.side is one of friendly, hostile, neutral");
         ExpectContains(Errors("{ \"check\": { \"path\": \"contacts.SAM1.speed\", \"gt\": 1 } }", Units, FixturesDir)[0], "unknown path \"contacts.SAM1.speed\"");
+    }
+
+    static void UiContainerWatch()
+    {
+        var s = Parse("""
+            { "watch": { "ui_container": "Hint, Later", "absent_ok": true } },
+            { "check": { "visible": "Hint", "with_text_contains": "first second" } }
+            """);
+        ExpectText(string.Join(" ", s.Steps[0].Args), "ui_container=Hint, Later absent_ok=true");
+        Expect(s.Steps[1].Condition is VisibleCondition { Ui: "Hint", WithTextContains: "first second" }, "container is watched for text checks");
+        ExpectContains(Errors("""{ "watch": { "ui": "Label", "ui_container": "Hint" } }, """ + Check)[0],
+            "takes ui or ui_container, not both");
+        ExpectContains(Errors("""{ "watch": { "ui_container": "Hint" } }, """ + Check, Top + """ "ui": ["Hint"], """)[0],
+            "\"Hint\" is already watched with ui");
     }
 
     static void UiNamesAndNamedChecks()

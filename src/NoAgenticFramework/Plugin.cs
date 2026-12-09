@@ -646,10 +646,17 @@ public sealed class Plugin : BaseUnityPlugin
     /// <summary>Adds GameObject names to the UI readback; the next sample lists their instances.</summary>
     Dictionary<string, object?> WatchCommand(Dictionary<string, string> args)
     {
-        var names = args.TryGetValue(CommandArgs.Ui, out var list) ? list.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList() : new List<string>();
+        bool graphic = args.TryGetValue(CommandArgs.Ui, out var uiNames);
+        bool container = args.TryGetValue(CommandArgs.UiContainer, out var containerNames);
+        if (graphic == container)
+        {
+            return Refuse($"watch takes {CommandArgs.Ui} or {CommandArgs.UiContainer}, not both");
+        }
+
+        var names = (uiNames ?? containerNames!).Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
         if (names.Count == 0 || names.Any(n => n.Contains('.')))
         {
-            return Refuse("watch needs ui=<name>[,<name>]: GameObject names, without dots");
+            return Refuse($"watch needs {(container ? CommandArgs.UiContainer : CommandArgs.Ui)}=<name>[,<name>]: GameObject names, without dots");
         }
 
         args.TryGetValue(CommandArgs.AbsentOk, out var absentOk);
@@ -658,7 +665,7 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse($"{CommandArgs.AbsentOk}={absentOk}: use true or false");
         }
 
-        return ui.Watch(names, absentOk == "true");
+        return ui.Watch(names, absentOk == "true", container);
     }
 
     /// <summary>A mark event to slice the trace by, also logged so LogOutput.log and player.log line up with it.</summary>

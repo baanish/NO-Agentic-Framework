@@ -118,9 +118,10 @@ public static class NamedChecks
     internal static string Where(Item i) => $"x_px {Fmt(i, SampleFields.XPx)}, y_px {Fmt(i, SampleFields.YPx)}";
 
     /// <summary>An instance as a detail names it: where it is, and what decides whether it can be seen.</summary>
-    internal static string Describe(Item i) =>
-        $"{Where(i)} ({Fmt(i, SampleFields.WPx)} by {Fmt(i, SampleFields.HPx)} px), alpha {Fmt(i, SampleFields.Alpha)}, canvas {Fmt(i, SampleFields.Canvas)}"
-        + $"{(i.TryGetValue(SampleFields.Culled, out var culled) && culled is true ? ", culled by a RectMask2D" : "")}{TextPart(i)}";
+    internal static string Describe(Item i) => !i.ContainsKey(SampleFields.XPx) && i.TryGetValue(SampleFields.Text, out var text)
+        ? $"text \"{text}\""
+        : $"{Where(i)} ({Fmt(i, SampleFields.WPx)} by {Fmt(i, SampleFields.HPx)} px), alpha {Fmt(i, SampleFields.Alpha)}, canvas {Fmt(i, SampleFields.Canvas)}"
+            + $"{(i.TryGetValue(SampleFields.Culled, out var culled) && culled is true ? ", culled by a RectMask2D" : "")}{TextPart(i)}";
 
     internal static string TextPart(Item i) => i.TryGetValue(SampleFields.Text, out var t) ? $", text \"{t}\"" : "";
 
@@ -190,14 +191,15 @@ public sealed class VisibleCondition : UiCheck
                     : WithText!.Length == 0 ? text.Length > 0 : text == WithText)));
         if (hit is not null)
         {
-            return new Reading(true, 0, $"{Ui} visible at {NamedChecks.Where(hit)}{NamedChecks.TextPart(hit)}");
+            string where = hit.ContainsKey(SampleFields.XPx) ? $" at {NamedChecks.Where(hit)}" : "";
+            return new Reading(true, 0, $"{Ui} visible{where}{NamedChecks.TextPart(hit)}");
         }
 
         string wanted = WithTextContains is not null ? $" with text containing \"{WithTextContains}\""
             : WithText is null ? "" : WithText.Length == 0 ? " with text" : $" with text \"{WithText}\"";
         return new Reading(false, -1, seen.Count > 0 ? $"no visible {Ui}{wanted}: {NamedChecks.Describe(seen[0])}"
-            : listed.Count == 0 ? $"no visible {Ui}: none listed (no Graphic named {Ui} is enabled and active)"
-            : $"no visible {Ui}: {listed.Count} listed, the first at {NamedChecks.Describe(listed[0])}");
+            : listed.Count == 0 ? $"no visible {Ui}: none listed (no matching instance is enabled and active)"
+            : $"no visible {Ui}: {listed.Count} listed, the first{(listed[0].ContainsKey(SampleFields.XPx) ? " at" : ":")} {NamedChecks.Describe(listed[0])}");
     }
 }
 

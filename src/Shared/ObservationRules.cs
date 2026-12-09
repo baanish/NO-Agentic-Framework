@@ -153,6 +153,9 @@ public static class ObservationRules
             + ". Watch the GameObject that holds the Image or text, once the mod has made it; call ui filter=<part of a name> lists them;"
             + $" {CommandArgs.AbsentOk}=true watches a name that may never appear";
 
+    public static string JoinUiText(IEnumerable<string> parts) =>
+        string.Join(" ", parts.Select(p => p.Trim()).Where(p => p.Length > 0));
+
     /// <summary>
     /// The scene's graphic names closest to a watched <paramref name="name"/> that none carries, for its refusal: those holding
     /// it first, then by edit distance, ignoring case; at most three.

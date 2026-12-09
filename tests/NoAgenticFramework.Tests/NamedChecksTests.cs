@@ -15,6 +15,7 @@ internal static class NamedChecksTests
         ("ui_points_at pairs instances with missiles one to one and reports the worst angle", PointsAtPairs),
         ("ui_points_at and ui_on_edge fail closed on a missing list, a missile without cam, or no missile", PointsAtFailsClosed),
         ("visible says why nothing is visible, and with_text needs the text", VisibleWithText),
+        ("a container's text preserves child order with one space between nonblank labels", UiContainerText),
         ("on recorded samples the arrow points at m1 within 1 deg, and sits on the bottom edge for a missile astern and below", RecordedArrow),
         ("ui_on_edge judges the arrow paired with its missile among every known missile, fails when none is, and names every edge the rect reaches", OnEdgePairsAmongAllMissiles),
         ("the ui listing filters by name in any case, orders by path and caps; a watch matching nothing names the closest", Discovery),
@@ -207,6 +208,16 @@ internal static class NamedChecksTests
         Expect(!new VisibleCondition { Ui = "Arrow", WithTextContains = "A" }.Read(Sample($"[{At(0)}]"), NoTrace).Ok, "an arrow has no text to contain it");
     }
 
+    static void UiContainerText()
+    {
+        ExpectText(Rules.JoinUiText(new[] { " FIRST \n", "\t", " SECOND  LINE " }), "FIRST SECOND  LINE");
+        var combined = Sample("""[{"visible":true,"text":"FIRST SECOND  LINE"}]""");
+        var match = new VisibleCondition { Ui = "Arrow", WithTextContains = "FIRST SECOND" };
+        ExpectText(match.Read(combined, NoTrace).Detail, "Arrow visible, text \"FIRST SECOND  LINE\"");
+        var separate = Sample("""[{"visible":true,"text":"FIRST"},{"visible":true,"text":"SECOND  LINE"}]""");
+        Expect(!match.Read(separate, NoTrace).Ok, "a match cannot span different instances");
+    }
+
     const string M2Named = """{"id":42,"name":"m2","marker":"live","cam":{"x":0.5,"y":-0.5,"z":-0.7}}""";
 
     /// <summary>
@@ -247,7 +258,7 @@ internal static class NamedChecksTests
         Expect(Rules.WatchRefusal(names, names, absentOk: false) is null, "names that exist are watched without absent_ok");
         var absent = new VisibleCondition { Ui = "Arrow" }.Read(Sample("[]"), NoTrace);
         Expect(!absent.Ok, "an absent name is not visible");
-        ExpectText(absent.Detail, "no visible Arrow: none listed (no Graphic named Arrow is enabled and active)");
+        ExpectText(absent.Detail, "no visible Arrow: none listed (no matching instance is enabled and active)");
     }
 
     const string M2Blind = """{"id":42,"name":"m2","marker":"none"}""";

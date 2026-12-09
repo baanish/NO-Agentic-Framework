@@ -770,6 +770,8 @@ public static class ScenarioFile
         /// <summary>Earlier video steps' names, each a file under videos/ used once.</summary>
         public List<string> Videos { get; } = new();
 
+        public HashSet<string> UiContainers { get; } = new();
+
         /// <summary>The scenario-local checks a custom condition may name, by name.</summary>
         public IReadOnlyDictionary<string, ScenarioCheck> Checks { get; init; } = new Dictionary<string, ScenarioCheck>();
 
@@ -979,13 +981,37 @@ public static class ScenarioFile
         // Watched names key ui paths (ui.<name>.count) and named checks; screenshot names are files, used once.
         if (kind == CommandNames.Watch)
         {
-            // A ui that isn't a string already has its error; an absent one reads as one empty name.
-            string? names = Str(body, CommandArgs.Ui, $"{at}.watch.ui", errors) ?? (body.TryGetProperty(CommandArgs.Ui, out _) ? null : "");
-            foreach (var watched in names?.Split(',').Select(n => n.Trim()) ?? Array.Empty<string>())
+            bool container = body.TryGetProperty(CommandArgs.UiContainer, out _);
+            bool graphic = body.TryGetProperty(CommandArgs.Ui, out _);
+            if (container == graphic)
             {
-                if (UiName(watched, $"{at}.watch.ui", errors) is { } ok && !earlier.Ui.Contains(ok))
+                errors.Add($"{at}.watch: takes {CommandArgs.Ui} or {CommandArgs.UiContainer}, not both");
+            }
+            else
+            {
+                string key = container ? CommandArgs.UiContainer : CommandArgs.Ui;
+                if (Str(body, key, $"{at}.watch.{key}", errors) is { } names)
                 {
-                    earlier.Ui.Add(ok);
+                    foreach (var watched in names.Split(',').Select(n => n.Trim()))
+                    {
+                        if (UiName(watched, $"{at}.watch.{key}", errors) is not { } ok)
+                        {
+                            continue;
+                        }
+
+                        if (!earlier.Ui.Contains(ok))
+                        {
+                            earlier.Ui.Add(ok);
+                            if (container)
+                            {
+                                earlier.UiContainers.Add(ok);
+                            }
+                        }
+                        else if (container != earlier.UiContainers.Contains(ok))
+                        {
+                            errors.Add($"{at}.watch.{key}: \"{ok}\" is already watched with {(container ? CommandArgs.Ui : CommandArgs.UiContainer)}");
+                        }
+                    }
                 }
             }
 
@@ -1416,6 +1442,10 @@ public static class ScenarioFile
         else
         {
             Known(Ref.Ui, ui, at, errors, earlier);
+            if (kind != NamedChecks.Visible && ui is not null && earlier.UiContainers.Contains(ui))
+            {
+                errors.Add($"{at}: \"{ui}\" is watched for child text, not position");
+            }
         }
 
         string? missile = Str(args, NamedChecks.Missile, $"{at}.{NamedChecks.Missile}", errors);
