@@ -29,6 +29,8 @@ public sealed record Scenario
     /// </summary>
     public bool Observe { get; init; }
 
+    public bool HideJoinNotice { get; init; }
+
     /// <summary>Run with <c>--join</c> (<see cref="ScenarioFile.Joined"/>): one client of a host on another PC, whose mission comes from that host.</summary>
     public bool Joined { get; init; }
 
@@ -136,7 +138,7 @@ public static class ScenarioFile
     const string Installed = "installed:", Content = "content:";
     const double DefaultTimeoutS = 150;
 
-    static readonly string[] TopFields = { "aircraft", "livery", "mission", "observe", "mods", "plugins", "config", "ui", "timeout", "measure", "sample_hz", "speed", "steps", "peers", "lag", "checks", "wind" };
+    static readonly string[] TopFields = { "aircraft", "livery", "mission", "observe", "mods", "plugins", "config", "ui", "hide_join_notice", "timeout", "measure", "sample_hz", "speed", "steps", "peers", "lag", "checks", "wind" };
     static readonly string[] Tiers = { Profile.Clean, DefaultTier, Profile.Live };
     static readonly string[] PeerFields = { "role", "mods", "plugins", "config", "headless", "spawn_at", "sortie" };
     static readonly string[] PeerTiers = { Profile.Clean, DefaultTier, GroupRules.Bare };
@@ -275,6 +277,20 @@ public static class ScenarioFile
             else if (observe && peers.Count > 0)
             {
                 errors.Add("observe: a group's peers each fly a slot of their own, so only a single-player run observes");
+            }
+        }
+
+        bool hideJoinNotice = false;
+        if (root.TryGetProperty("hide_join_notice", out var hideNotice))
+        {
+            hideJoinNotice = hideNotice.ValueKind == JsonValueKind.True;
+            if (hideNotice.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                errors.Add("hide_join_notice: true or false");
+            }
+            else if (hideJoinNotice && (peers.Count > 0 || steamHost || joined))
+            {
+                errors.Add("hide_join_notice: only offline single player can hide the join notice");
             }
         }
 
@@ -522,7 +538,7 @@ public static class ScenarioFile
         {
             Aircraft = playerAircraft, Livery = livery, Wind = wind, Name = name, MissionName = missionName, MissionFile = missionFile, BuiltIn = builtIn, Observe = observe, Tier =peers.Count > 0 ? string.Join("+", peers.Select(p => p.Tier)) : tier,
             Plugins = plugins, TimeoutS = timeout, Steps = steps, RepoDir = baseDir, Ui = ui, Config = config, Measure = measure, Peers = peers, Lag = lag,
-            SampleHz = sampleHz, Speed = speed,
+            SampleHz = sampleHz, Speed = speed, HideJoinNotice = hideJoinNotice,
         };
     }
 

@@ -17,6 +17,7 @@ internal static class ScenarioFileTests
         ("near takes a tol, and tol without near is refused", TolWithoutNear),
         ("launch ignores the steps but lints the rest", LaunchIgnoresSteps),
         ("stage reads and validates launch steps without requiring a verdict check", StageReadsSteps),
+        ("hide_join_notice is listed, defaults off and can only be enabled in offline single player", HideJoinNotice),
         ("a run scenario needs a steps field", StepsRequired),
         ("the shared loader refuses a measurement without a record", MeasureWithoutRecord),
         ("the shared loader refuses a record-only scenario without measure", RecordWithoutMeasure),
@@ -60,6 +61,22 @@ internal static class ScenarioFileTests
         ("speed is a number above 0 up to 4; a group takes only 1, and a speed beside the scenario's own time steps is refused", SpeedField),
         ("builtin:<name> runs one of the game's own missions as an observer, which reads faction counts and refuses every step on the player's aircraft", BuiltInObserver),
     };
+
+    static void HideJoinNotice()
+    {
+        const string optIn = " \"hide_join_notice\": true,";
+        const string offlineOnly = "hide_join_notice: only offline single player can hide the join notice";
+        ExpectContains(ScenarioFile.List(Templates), "hide_join_notice");
+        Expect(!Parse(Check).HideJoinNotice, "the notice stays visible by default");
+        Expect(!Parse(Check, Top + " \"hide_join_notice\": false,").HideJoinNotice, "false leaves the notice visible");
+        Expect(Parse(Check, Top + optIn).HideJoinNotice, "true hides the notice");
+        ExpectText(Errors(Check, Top + " \"hide_join_notice\": \"true\",")[0], "hide_join_notice: true or false");
+        const string group = "\"mission\": \"group_airborne\", \"peers\": { \"host\": { \"role\": \"host\", \"mods\": \"clean\" }, \"client\": { \"role\": \"client\", \"mods\": \"none\" } },";
+        ExpectText(Errors(Check, group + optIn)[0], offlineOnly);
+        string scenario = $"{{ {Top} {optIn} \"steps\": [ {Check} ] }}";
+        ExpectText(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, steamHost: true))[0], offlineOnly);
+        ExpectText(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, joined: true))[0], offlineOnly);
+    }
 
     static void SpeedField()
     {

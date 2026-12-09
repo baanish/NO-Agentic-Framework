@@ -142,6 +142,16 @@ public sealed class Plugin : BaseUnityPlugin
         Observation.Patch(harmony);
         FlightTelemetry.Patch(harmony);
         GameAi.Patch(harmony);
+        if (group is null && !steamMp && args.Contains(Protocol.HideJoinNoticeFlag))
+        {
+            var joinMessage = AccessTools.DeclaredMethod(typeof(MessageManager), nameof(MessageManager.JoinMessage), new[] { typeof(Player) });
+            if (joinMessage is null || PatchSite(harmony, "hiding the join notice",
+                    () => harmony.Patch(joinMessage, prefix: new HarmonyMethod(typeof(Plugin), nameof(JoinMessagePrefix))), joinMessage) != "")
+            {
+                RequestQuit("this game build cannot hide the join notice");
+            }
+        }
+
         if (AccessTools.DeclaredMethod(typeof(ScreenResolutionHelper), nameof(ScreenResolutionHelper.LoadPrefs)) is { } loadResolution)
         {
             PatchSite(harmony, "keeping the launch window size", () => harmony.Patch(loadResolution, prefix: new HarmonyMethod(typeof(Plugin), nameof(LoadResolutionPrefix))), loadResolution);
@@ -976,6 +986,8 @@ public sealed class Plugin : BaseUnityPlugin
     /// unless they chose windowed, over the size and windowed mode the runner launched the game with. Skipping it saves nothing.
     /// </summary>
     static bool LoadResolutionPrefix() => false;
+
+    static bool JoinMessagePrefix() => GameManager.gameState != GameState.SinglePlayer;
 
     /// <summary>
     /// What a stack frame in this assembly starts with: each namespace, and each top-level type outside any namespace, with

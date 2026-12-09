@@ -1058,7 +1058,8 @@ internal static class Program
                 !peer.Bare && options.NoActivate ? [Protocol.NoActivateFlag] : null, !peer.Bare && options.Potato ? [Protocol.PotatoFlag] : null, !peer.Bare && options.Headless ? [Protocol.HeadlessFlag] : null,
                 peer.Spec.SpawnAt is { } spawnAt ? [Protocol.SpawnAtFlag, spawnAt] : null,
                 peer.Channel is null ? null : ["-ServerRemoteCommands", $"{peer.Channel.Port}"],
-                group ? GroupRun.NetArgs(peer, missionArg, udp, token, scenario.Lag is not null) : Game.SessionNetArgs(options.SteamMp, recorded ? Game.RecordedJoin(options.Join) : options.Join, missionArg),
+                group ? GroupRun.NetArgs(peer, missionArg, udp, token, scenario.Lag is not null)
+                    : Game.SessionNetArgs(options.SteamMp, recorded ? Game.RecordedJoin(options.Join) : options.Join, missionArg, scenario.HideJoinNotice),
                 options.Launch ? null : ["-closeafter", $"{(int)scenario.TimeoutS + 60}"], ["-screen-fullscreen", "0"],
                 // The game keeps the menu's 60 fps cap into a mission unless told otherwise, so a launch measured from
                 // outside, such as by PresentMon, asks for --uncapped.

@@ -43,6 +43,8 @@ public static class Protocol
     /// <summary><c>run</c> or <c>launch --sound</c>: the plugin leaves the game's sound on. Without it every run and session is silent.</summary>
     public const string SoundFlag = "-agenticSound";
 
+    public const string HideJoinNoticeFlag = "-agenticHideJoinNotice";
+
     /// <summary>
     /// <c>--potato</c>: the plugin cuts the game's graphics to the lightest GPU load for this process alone (Potato), never in
     /// PlayerPrefs, so a PC with a weak GPU can run checks. Frame times and pictures then hold only against other potato runs.
