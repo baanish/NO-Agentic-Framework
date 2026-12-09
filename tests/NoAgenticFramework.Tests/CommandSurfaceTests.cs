@@ -11,6 +11,12 @@ internal static class CommandSurfaceTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("CLI refuses ignored arguments before any launch", Arguments),
+        ("queue reports the full path of a missing queue file", () => MissingInputFile("queue", "missing.queue")),
+        ("run reports the full path of a missing scenario file", () => MissingInputFile("run", "missing.scenario.jsonc")),
+        ("launch reports the full path of a missing scenario file", () => MissingInputFile("launch", "missing.scenario.jsonc")),
+        ("batch reports the full path of a missing later scenario file", () => MissingInputFile("batch", "missing.scenario.jsonc")),
+        ("the CLI reports an empty scenario path without throwing", EmptyInputFile),
+        ("queue rejects both a dangling file link and a link cycle", UnreadableInputLinks),
         ("every launch CLI flag has an MCP parameter", Parity),
         ("the usage lists every flag each command accepts", UsageFlags),
         ("status distinguishes live, pending, complete and unknown restore", Status),
@@ -46,6 +52,45 @@ internal static class CommandSurfaceTests
             "launch scene.jsonc --stage --monitor 3840x2160 --mute");
         ExpectText(string.Join(' ', CliArguments.PositionalFirst(["launch", "--stage", "scene.jsonc"])), "launch scene.jsonc --stage");
         ExpectText(string.Join(' ', CliArguments.PositionalFirst(["lint", "--list"])), "lint --list");
+    }
+
+    static void MissingInputFile(string command, string file)
+    {
+        string full = Fixture(file);
+        string relative = Path.GetRelativePath(Directory.GetCurrentDirectory(), full);
+        string[] args = command == "batch" ? [command, Fixture("measure_without_record.scenario.jsonc"), relative] : [command, relative];
+        ExpectText(CliArguments.InputFileError(args) ?? "", $"File not found: {full}");
+    }
+
+    static void EmptyInputFile()
+    {
+        ExpectContains(CliArguments.InputFileError(["run", ""]) ?? "", "Invalid file path");
+    }
+
+    static void UnreadableInputLinks()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        string link = Path.Combine(folder.FullName, "linked.queue");
+        try
+        {
+            try
+            {
+                File.CreateSymbolicLink(link, Path.Combine(folder.FullName, "missing.queue"));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                throw new SkipException("cannot create a symbolic link: " + e.Message);
+            }
+            ExpectText(CliArguments.InputFileError(["queue", link]) ?? "", $"File not found: {link}");
+            File.Delete(link);
+            File.CreateSymbolicLink(link, link);
+            Expect(CliArguments.InputFileError(["queue", link]) is not null, "a link cycle is a file error, not a reason to retry reading the queue");
+        }
+        finally
+        {
+            File.Delete(link);
+            folder.Delete();
+        }
     }
 
     static void UsageFlags()
