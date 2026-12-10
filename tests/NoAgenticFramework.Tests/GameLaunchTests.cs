@@ -13,6 +13,7 @@ internal static class GameLaunchTests
         ("a Steam launch hands steam.exe the game's arguments unchanged after -applaunch and the app id", SteamArguments),
         ("a direct and a Steam launch pass each argument whole, one with a space and a trailing backslash included", StartInfoArguments),
         ("the launch flag for hiding the join notice goes only to the opted-in offline game", HideJoinNotice),
+        ("each throttle setting a scenario names becomes its flag with 1 or 0, and one it leaves out adds nothing", ThrottleSettings),
         ("a Steam launch's game is the first NuclearOption process not running before it, or a harness error after the bounded wait", NewGamePid),
         ("a run's end waits until Steam's RunningAppID stops naming the game, for at most 10 s", SteamCleared),
         ("--game-arg refuses an argument the runner sets, in any case", GameArgRefusals),
@@ -28,6 +29,14 @@ internal static class GameLaunchTests
         Expect(!Game.SessionNetArgs(false, null, "airborne").Contains(Protocol.HideJoinNoticeFlag), "the default omits the flag");
         Expect(!Game.SessionNetArgs(true, null, "airborne", hideJoinNotice: true).Contains(Protocol.HideJoinNoticeFlag), "a multiplayer host never gets the flag");
         Expect(!Game.SessionNetArgs(false, "192.0.2.10:7777", "", hideJoinNotice: true).Contains(Protocol.HideJoinNoticeFlag), "a multiplayer client never gets the flag");
+    }
+
+    static void ThrottleSettings()
+    {
+        Expect(Game.ThrottleArgs(null, null).Length == 0, "no setting named, no flag");
+        ExpectText(string.Join(' ', Game.ThrottleArgs(true, null)), $"{Protocol.ThrottleRelativeFlag} 1");
+        ExpectText(string.Join(' ', Game.ThrottleArgs(false, false)), $"{Protocol.ThrottleRelativeFlag} 0 {Protocol.ThrottleNegativeFlag} 0");
+        ExpectText(string.Join(' ', Game.ThrottleArgs(null, true)), $"{Protocol.ThrottleNegativeFlag} 1");
     }
 
     static void DesktopSession()

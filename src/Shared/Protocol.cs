@@ -46,6 +46,15 @@ public static class Protocol
     public const string HideJoinNoticeFlag = "-agenticHideJoinNotice";
 
     /// <summary>
+    /// A scenario's <c>"throttle_settings"</c>: each flag, followed by 1 or 0, holds the game's ThrottleUseRelative or
+    /// ThrottleUseNegative setting on or off in this process alone, never in PlayerPrefs. Without the flag the player's own setting stands.
+    /// </summary>
+    public const string ThrottleRelativeFlag = "-agenticThrottleRelative";
+
+    /// <inheritdoc cref="ThrottleRelativeFlag"/>
+    public const string ThrottleNegativeFlag = "-agenticThrottleNegative";
+
+    /// <summary>
     /// <c>--potato</c>: the plugin cuts the game's graphics to the lightest GPU load for this process alone (Potato), never in
     /// PlayerPrefs, so a PC with a weak GPU can run checks. Frame times and pictures then hold only against other potato runs.
     /// </summary>
@@ -1189,6 +1198,14 @@ public static class SampleFields
     /// </summary>
     public const string Airbrake = "airbrake";
 
+    /// <summary>
+    /// How far the player's afterburner is lit, 0 to 1: the highest afterburnerAmount of the afterburner stages on its jet
+    /// nozzles (JetNozzle.cs:48), the share of each stage's thrust the engine adds (JetNozzle.cs:121), and from 0.01 the flame the
+    /// game draws (JetNozzle.cs:55-66). It eases toward its target (JetNozzle.cs:53), so it lags the throttle, and stays 0 below 85%
+    /// rpm or below the stage's throttle start (JetNozzle.cs:402). Absent for an aircraft with no afterburner.
+    /// </summary>
+    public const string Afterburner = "afterburner";
+
     public const string Inputs = "inputs";
     public const string Pitch = "pitch";
     public const string Roll = "roll";
@@ -1359,7 +1376,7 @@ public static class SampleFields
         P(Own, Id), P(Own, Pos, X), P(Own, Pos, Y), P(Own, Pos, Z), OwnAltMslM, OwnAltAglM, OwnTasMps, P(Own, GsMps), P(Own, Mach),
         OwnHdgDeg, P(Own, TrackDeg), P(Own, PitchDeg), OwnRollDeg, P(Own, VsMps), P(Own, VelMps, X), P(Own, VelMps, Y), P(Own, VelMps, Z),
         P(Own, GKin), P(Own, FuelFrac), P(Own, Inputs, Pitch), P(Own, Inputs, Roll), P(Own, Inputs, Yaw), P(Own, Inputs, Throttle),
-        P(Own, Inputs, Brake), P(Own, Airbrake), P(Own, Station, Ammo), P(Own, Target, Count), P(Own, HpFrac), P(Contacts, Count), P(ThreatsMissiles, Count), P(Threats, Rwr, Count),
+        P(Own, Inputs, Brake), P(Own, Airbrake), P(Own, Afterburner), P(Own, Station, Ammo), P(Own, Target, Count), P(Own, HpFrac), P(Contacts, Count), P(ThreatsMissiles, Count), P(Threats, Rwr, Count),
         P(Contacts, AnyKey, Id), P(Contacts, AnyKey, Pos, X), P(Contacts, AnyKey, Pos, Y), P(Contacts, AnyKey, Pos, Z), P(Contacts, AnyKey, RangeM),
         P(Contacts, AnyKey, BearingDeg), P(ThreatsMissiles, AnyKey, Id), P(ThreatsMissiles, AnyKey, RangeM), P(ThreatsMissiles, AnyKey, BearingDeg),
         P(ThreatsMissiles, AnyKey, Cam, X), P(ThreatsMissiles, AnyKey, Cam, Y), P(ThreatsMissiles, AnyKey, Cam, Z),

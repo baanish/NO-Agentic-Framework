@@ -1,0 +1,26 @@
+// The game's relative throttle setting, driven through the Throttle axis. In relative mode the game reads an axis past 0.1
+// either way as full speed in that direction and moves the throttle at its own rate, one full range a second, and the throttle
+// stays where it is when the axis comes back to 0. throttle_settings holds relative mode, with no negative range, for this run
+// only; the player's own settings stay in PlayerPrefs. own.afterburner shows the burner lighting and going out. The airborne
+// template's Multirole1 has an afterburner. The vanilla game alone: clean tier, no mod under test.
+// From the repo root: no-agentic run examples/actions/relative_throttle.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
+  "mods": "clean",
+  "throttle_settings": { "relative": true, "negative": false },
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "require": { "path": "own.type", "eq": "Multirole1" }, "label": "the jet with an afterburner" },
+    { "require": { "path": "own.afterburner", "lt": 0.01 }, "label": "the burner is out at the starting throttle" },
+    { "act": { "hold": "Throttle", "value": 0.3, "seconds": 2 } },
+    { "check": { "path": "own.inputs.throttle", "eq": 1 }, "within": 2,
+      "label": "the axis at 0.3 runs the throttle up to 1, where an absolute axis would set 0.3" },
+    { "wait": { "path": "own.alive", "eq": true }, "hold": 2, "timeout": 5, "label": "the hold has ended" },
+    { "check": { "all": [ { "path": "own.inputs.throttle", "eq": 1 }, { "path": "own.afterburner", "gt": 0.5 } ] }, "within": 10,
+      "label": "the throttle stays at 1 after the axis is let go, and the afterburner lights" },
+    { "act": { "hold": "Throttle", "value": -0.3, "seconds": 2 } },
+    { "check": { "all": [ { "path": "own.inputs.throttle", "eq": 0 }, { "path": "own.afterburner", "lt": 0.01 } ] }, "within": 8,
+      "label": "the axis below 0 runs the throttle down to 0, and the burner goes out" },
+  ],
+}

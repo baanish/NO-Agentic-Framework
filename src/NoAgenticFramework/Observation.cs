@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using HarmonyLib;
 using Newtonsoft.Json;
@@ -36,6 +37,11 @@ internal sealed class Observation
     static AccessTools.FieldRef<ControlSurface, float>? maxSplit, splitAmount;
     static AccessTools.FieldRef<ControlSurface, Aircraft>? surfaceAircraft;
 
+    // Private in the game (JetNozzle.cs:234,239, its nested Afterburner class at :7, whose afterburnerAmount is public at :48); null when
+    // this game build lacks one, which leaves own.afterburner out.
+    static AccessTools.FieldRef<JetNozzle, Aircraft>? nozzleAircraft;
+    static FieldInfo? nozzleStages, stageAmount;
+
     static readonly Dictionary<LandingGear.GearState, string> GearWords = Enum.GetValues(typeof(LandingGear.GearState)).Cast<LandingGear.GearState>()
         .ToDictionary(s => s, s => Rules.GearWord(s.ToString()));
 
@@ -49,6 +55,7 @@ internal sealed class Observation
     readonly List<LandingGear> gears = new();
     readonly List<Airbrake> airbrakes = new();
     readonly List<ControlSurface> splits = new();
+    readonly List<JetNozzle> afterburnerNozzles = new();
     readonly Dictionary<Unit, (float At, float Until, bool Detected, bool IsTarget)> pings = new();
     readonly List<Unit> expired = new();
     readonly List<Contact> contacts = new();
@@ -134,6 +141,27 @@ internal sealed class Observation
             }
         }
 
+        var stages = AccessTools.DeclaredField(typeof(JetNozzle), "afterburners");
+        var amount = stages?.FieldType.GetElementType() is { } stage ? AccessTools.DeclaredField(stage, "afterburnerAmount") : null;
+        var missingNozzle = Fly.MissingField(typeof(JetNozzle), "aircraft") ?? (amount?.FieldType == typeof(float) ? null : "JetNozzle.afterburners or its afterburnerAmount");
+        if (missingNozzle != null)
+        {
+            Plugin.Log.LogWarning($"own.afterburner is left out of the sample: {missingNozzle} is missing in this game build.");
+        }
+        else
+        {
+            try
+            {
+                nozzleAircraft = AccessTools.FieldRefAccess<JetNozzle, Aircraft>("aircraft");
+                nozzleStages = stages;
+                stageAmount = amount;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning($"own.afterburner is left out of the sample: {e.Message}");
+            }
+        }
+
         var takeDamage = AccessTools.DeclaredMethod(typeof(Missile), nameof(Missile.TakeDamage),
             new[] { typeof(float), typeof(float), typeof(float), typeof(float), typeof(float), typeof(PersistentID) });
         if (takeDamage == null)
@@ -177,7 +205,7 @@ internal sealed class Observation
         }
         else if (bound != null && parts.Count != bound.GetAllParts().Count)
         {
-            // Parts register over the first frames after spawn, so the damage subscriptions follow the list.
+            // Parts register over the first frames after spawn, so the damage subscriptions and the afterburner's nozzles follow the list.
             UnbindParts();
             BindParts(bound);
         }
@@ -238,6 +266,18 @@ internal sealed class Observation
 
     void BindParts(Aircraft ac)
     {
+        if (nozzleAircraft != null)
+        {
+            int before = afterburnerNozzles.Count;
+            afterburnerNozzles.Clear();
+            afterburnerNozzles.AddRange(UnityEngine.Object.FindObjectsOfType<JetNozzle>(includeInactive: true)
+                .Where(n => nozzleAircraft(n) == ac && nozzleStages!.GetValue(n) is Array { Length: > 0 }));
+            if (afterburnerNozzles.Count != before)
+            {
+                Plugin.Log.LogInfo($"own.afterburner reads {afterburnerNozzles.Count} jet nozzles with an afterburner on {ac.definition.jsonKey}.");
+            }
+        }
+
         parts.Clear();
         parts.AddRange(ac.GetAllParts());
         parts.ForEach(p => p.onApplyDamage += PartDamage);
@@ -276,6 +316,7 @@ internal sealed class Observation
         gears.Clear();
         airbrakes.Clear();
         splits.Clear();
+        afterburnerNozzles.Clear();
         bound = null;
         FlightTelemetry.Own = null;
         warning = null;
@@ -382,6 +423,23 @@ internal sealed class Observation
             }
 
             Field(w, F.Airbrake, Math.Round(open, 3));
+        }
+
+        if (ac == bound && afterburnerNozzles.Count > 0)
+        {
+            float lit = 0f;
+            foreach (var nozzle in afterburnerNozzles)
+            {
+                if (nozzle != null)
+                {
+                    foreach (var stage in (Array)nozzleStages!.GetValue(nozzle))
+                    {
+                        lit = Mathf.Max(lit, (float)stageAmount!.GetValue(stage));
+                    }
+                }
+            }
+
+            Field(w, F.Afterburner, Math.Round(lit, 3));
         }
 
         var inputs = ac.GetInputs();

@@ -31,6 +31,15 @@ public sealed record Scenario
 
     public bool HideJoinNotice { get; init; }
 
+    /// <summary>
+    /// <c>"throttle_settings"</c>: the game's ThrottleUseRelative and ThrottleUseNegative held for the run in the game's memory
+    /// alone (<see cref="Protocol.ThrottleRelativeFlag"/>); null leaves the player's own setting.
+    /// </summary>
+    public bool? ThrottleRelative { get; init; }
+
+    /// <inheritdoc cref="ThrottleRelative"/>
+    public bool? ThrottleNegative { get; init; }
+
     /// <summary>Run with <c>--join</c> (<see cref="ScenarioFile.Joined"/>): one client of a host on another PC, whose mission comes from that host.</summary>
     public bool Joined { get; init; }
 
@@ -138,12 +147,13 @@ public static class ScenarioFile
     const string Installed = "installed:", Content = "content:";
     const double DefaultTimeoutS = 150;
 
-    static readonly string[] TopFields = { "aircraft", "livery", "mission", "observe", "mods", "plugins", "config", "ui", "hide_join_notice", "timeout", "measure", "sample_hz", "speed", "steps", "peers", "lag", "checks", "wind" };
+    static readonly string[] TopFields = { "aircraft", "livery", "mission", "observe", "mods", "plugins", "config", "ui", "hide_join_notice", "throttle_settings", "timeout", "measure", "sample_hz", "speed", "steps", "peers", "lag", "checks", "wind" };
     static readonly string[] Tiers = { Profile.Clean, DefaultTier, Profile.Live };
     static readonly string[] PeerFields = { "role", "mods", "plugins", "config", "headless", "spawn_at", "sortie" };
     static readonly string[] PeerTiers = { Profile.Clean, DefaultTier, GroupRules.Bare };
     static readonly string[] LagFields = { GroupRules.LatencyMs, GroupRules.Drop };
     static readonly string[] WindFields = { "speed_mps", "from_deg" };
+    static readonly string[] ThrottleSettingFields = { "relative", "negative" };
     static readonly string[] Comparators = Enum.GetNames<Comparator>().Select(n => n.ToLowerInvariant()).ToArray();
     static readonly string[] FieldKeys = Comparators.Prepend("path").Append("tol").ToArray();
 
@@ -359,6 +369,18 @@ public static class ScenarioFile
             }
         }
 
+        bool? throttleRelative = null, throttleNegative = null;
+        if (root.TryGetProperty("throttle_settings", out var throttleJson))
+        {
+            bool isObject = throttleJson.ValueKind == JsonValueKind.Object;
+            bool? Setting(string field) => isObject && throttleJson.TryGetProperty(field, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : null;
+            if (isObject) Unknown(throttleJson, ThrottleSettingFields, "throttle_settings", errors);
+            throttleRelative = Setting("relative");
+            throttleNegative = Setting("negative");
+            if (!isObject || !throttleJson.EnumerateObject().Any() || throttleJson.EnumerateObject().Any(f => f.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)))
+                errors.Add("throttle_settings: { \"relative\": true or false, \"negative\": true or false }, either or both");
+        }
+
         MissionWind? wind = null;
         if (root.TryGetProperty("wind", out var windJson))
         {
@@ -549,6 +571,7 @@ public static class ScenarioFile
             Aircraft = playerAircraft, Livery = livery, Wind = wind, Name = name, MissionName = missionName, MissionFile = missionFile, BuiltIn = builtIn, Observe = observe, Tier =peers.Count > 0 ? string.Join("+", peers.Select(p => p.Tier)) : tier,
             Plugins = plugins, TimeoutS = timeout, Steps = steps, RepoDir = baseDir, Ui = ui, Config = config, Measure = measure, Peers = peers, Lag = lag,
             SampleHz = sampleHz, Speed = speed, HideJoinNotice = hideJoinNotice,
+            ThrottleRelative = throttleRelative, ThrottleNegative = throttleNegative,
         };
     }
 

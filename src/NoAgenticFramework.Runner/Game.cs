@@ -597,6 +597,13 @@ public static partial class Game
         : steamMp ? [Protocol.SteamMpFlag, "-autoHost", "-mission", missionArg, "-socket", "Steam"]
         : ["-autoHost", "-mission", missionArg, "-state", "SinglePlayer", "-socket", "Offline", .. (hideJoinNotice ? new[] { Protocol.HideJoinNoticeFlag } : Array.Empty<string>())];
 
+    /// <summary>The flags that hold the game's throttle settings a scenario's <c>"throttle_settings"</c> names; none for one it leaves to the player.</summary>
+    internal static string[] ThrottleArgs(bool? relative, bool? negative) =>
+    [
+        .. relative is { } r ? new[] { Protocol.ThrottleRelativeFlag, r ? "1" : "0" } : Array.Empty<string>(),
+        .. negative is { } n ? new[] { Protocol.ThrottleNegativeFlag, n ? "1" : "0" } : Array.Empty<string>(),
+    ];
+
     /// <summary>The <c>--join</c> target as run.json's saved launch arguments and <c>status</c> show it: its kind only, never the host's address or SteamID64 or the address file's path.</summary>
     internal static string? RecordedJoin(string? join) => join is null ? null : $"<{JoinRules.RecordKind(join)}>";
 
