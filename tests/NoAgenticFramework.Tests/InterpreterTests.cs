@@ -32,6 +32,7 @@ internal static class InterpreterTests
         ("a recording that holds the game's frame past the stall limit is no stall: the wait after it passes once sim time moves again", RecordingHoldsFrame),
         ("while frozen a hold counts wall seconds on samples at one sim time, the speed plan sends nothing, and unfreeze puts back the scale the freeze found", FrozenWallClock),
         ("a freeze a failed step leaves standing is ended after the steps", ThawAfterFailure),
+        ("a watch step starts at the sample after the previous one decided, so an excursion in the rest of that batch fails it, an event the previous one read is not read again but a touch is, and a bare peer's log is still read whole", WatchHandoff),
     };
 
     static void RecordingHoldsFrame()
@@ -344,6 +345,85 @@ internal static class InterpreterTests
         ExpectText(string.Join(", ", results.Where(r => StepKinds.IsScenarioStep(r.Kind)).Select(r => $"{r.Kind} {r.Outcome}")), "freeze Pass, require Inconclusive");
     }
 
+    static void WatchHandoff()
+    {
+        const string holds = """
+            { "check": { "path": "own.alive", "eq": true }, "for": 1 },
+            { "check": { "path": "own.roll_deg", "lt": 30 }, "for": 1 }
+            """;
+        var excursion = RunBatch(holds, (n, t) => [Record(RecordKinds.Sample, t, ("own.alive", true), ("own.roll_deg", n == 12 ? 45.0 : 0.0))]);
+        ExpectText(string.Join(", ", excursion.Select(r => r.Outcome)), "Pass, Fail");
+        ExpectContains(excursion[1].Detail, "at t=1.2");
+
+        const string events = """
+            { "check": { "event": "mark" }, "within": 1 },
+            { "check": { "not": { "event": "mark" } }, "for": 1 }
+            """;
+        var marked = RunBatch(events, (n, t) => n == 5
+            ? [Record(RecordKinds.Sample, t, ("own.alive", true)), Record(RecordKinds.Event, t, (RecordFields.Name, EventNames.Mark))]
+            : [Record(RecordKinds.Sample, t, ("own.alive", true))]);
+        ExpectText(string.Join(", ", marked.Select(r => r.Outcome)), "Pass, Pass");
+
+        const string record = """
+            { "check": { "path": "own.alive", "eq": true } },
+            { "record": { "path": "own.alive" }, "label": "alive" }
+            """;
+        var touched = RunBatch(record, (n, t) => n == 1
+            ? [Record(RecordKinds.Sample, t, ("own.alive", true)), Record(RecordKinds.Event, t, (RecordFields.Name, EventNames.HumanInput))]
+            : [Record(RecordKinds.Sample, t, ("own.alive", true))]);
+        Expect(touched[1].Contaminated, $"a touch after the sample the check decided on, at its time, taints the record: {touched[1].Detail}");
+
+        var vanilla = RunWindow(1, 1, 5, new[] { "host", "bare" }, bare: "bare", bareLog: "NullReferenceException while joining", steps: new[]
+        {
+            new Step { Kind = StepKinds.Check, On = "bare", HoldS = 5, Condition = new FieldCondition { Path = GroupRules.PeerAlive, Op = Comparator.Eq, Value = true } },
+            new Step { Kind = StepKinds.Check, On = "bare", Condition = new NotCondition(new LogCondition { Pattern = new("Exception") }) },
+        }).Results.Where(r => StepKinds.IsScenarioStep(r.Kind)).ToList();
+        ExpectText(string.Join(", ", vanilla.Select(r => r.Outcome)), "Pass, Fail");
+    }
+
+    /// <summary>
+    /// <paramref name="steps"/> against samples the game writes 0.1 s apart: the first 30, from <paramref name="sample"/> by
+    /// number and time since the first step began, land in one read inside the first step's window, then one a read.
+    /// </summary>
+    static List<StepResult> RunBatch(string steps, Func<int, double, TraceRecord[]> sample)
+    {
+        var clock = new TestClock();
+        using var process = Process.GetCurrentProcess();
+        var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", Array.Empty<PluginEntry>(), Array.Empty<ConfigSetting>()),
+            Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
+        var records = (List<TraceRecord>)peer.Trace.Records;
+        var scenario = new Scenario { MissionName = "long_run", TimeoutS = 30, Steps = ScenarioFileTests.Parse(steps).Steps };
+        var results = new List<StepResult>();
+        Interpreter? interpreter = null;
+        int readyTicks = 0, n = 0;
+        double t0 = 0;
+
+        // The tick right after the ready gate runs before the first step opens its window; the next is inside it.
+        void Tick()
+        {
+            if (interpreter is not { Ready: true } || ++readyTicks < 2)
+            {
+                return;
+            }
+
+            t0 = readyTicks == 2 ? records[^1].T : t0;
+            for (int i = 0; i < (readyTicks == 2 ? 30 : 1); i++)
+            {
+                n++;
+                records.AddRange(sample(n, t0 + Math.Round(n * 0.1, 3)));
+            }
+        }
+
+        interpreter = new Interpreter(scenario, new[] { peer }, clock.GetUtcNow().UtcDateTime.AddSeconds(scenario.TimeoutS), Tick, results.Add, () => false, clock, clock.Advance);
+        interpreter.Run(p =>
+        {
+            p.Game = process;
+            p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => p.Trace.Header is not null);
+            p.Trace.ReadNew();
+        });
+        return results.Where(r => StepKinds.IsScenarioStep(r.Kind)).ToList();
+    }
+
     /// <summary>The single-player scenario <paramref name="steps"/> run at <paramref name="speed"/> against a channel that answers time and screenshot as the plugin does.</summary>
     static void StagingCompletion()
     {
@@ -563,7 +643,7 @@ internal static class InterpreterTests
 
     static (List<StepResult> Results, List<(string Peer, string Command, double WallS)> Sent, TestClock Clock) RunWindow(
         int hz, double sampleEveryS, double holdS, string[] names, string? bare = null, double? takeoverS = null, bool delayedClient = false, double? dropPingS = null,
-        double scale = 1, bool truth = false, double? resumeAtS = null, double? handBackS = null)
+        double scale = 1, bool truth = false, double? resumeAtS = null, double? handBackS = null, IReadOnlyList<Step>? steps = null, string? bareLog = null)
     {
         var clock = new TestClock();
         var sent = new List<(string Peer, string Command, double WallS)>();
@@ -574,7 +654,7 @@ internal static class InterpreterTests
         var scenario = new Scenario
         {
             MissionName = "long_run", TimeoutS = holdS + (delayedClient ? 300 : 10), SampleHz = hz,
-            Steps = new[] { new Step { Kind = StepKinds.Check, On = bare ?? names[0], Label = "long window", HoldS = holdS,
+            Steps = steps ?? new[] { new Step { Kind = StepKinds.Check, On = bare ?? names[0], Label = "long window", HoldS = holdS,
                 Condition = new FieldCondition { Path = truth ? "truth.units.own.alive" : bare is null ? "own.alive" : GroupRules.PeerAlive, Op = Comparator.Eq, Value = true } } },
         };
         var results = new List<StepResult>();
@@ -597,6 +677,12 @@ internal static class InterpreterTests
                     {
                         ((List<TraceRecord>)peer.Trace.Records).Add(Record(RecordKinds.Event, resume * scale,
                             (RecordFields.Name, EventNames.TimeScale), (RecordFields.From, scale), (RecordFields.To, 1.0), (RecordFields.By, EventNames.ByAgentic)));
+                    }
+
+                    if (bareLog is not null && peer.Bare)
+                    {
+                        ((List<TraceRecord>)peer.Trace.Records).Add(Record(RecordKinds.Log, Math.Round(sampleT, 3), (RecordFields.Text, bareLog)));
+                        bareLog = null;
                     }
 
                     ((List<TraceRecord>)peer.Trace.Records).Add(Record(truth ? RecordKinds.Truth : RecordKinds.Sample, Math.Round(sampleT, 3),
