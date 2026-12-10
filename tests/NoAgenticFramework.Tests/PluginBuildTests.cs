@@ -36,7 +36,7 @@ internal static class PluginBuildTests
 
     /// <summary>
     /// NUCLEAR_OPTION_DIR, which Build.ps1 sets to the folder it built against, else the Steam library lookup on Windows.
-    /// The plugin compiles against that folder's game and BepInEx assemblies, so a folder without BepInEx skips.
+    /// The plugin compiles against that folder's game and BepInEx assemblies, so a folder without them skips.
     /// </summary>
     static string GameDir()
     {
@@ -53,6 +53,7 @@ internal static class PluginBuildTests
             catch (HarnessException e) { throw new SkipException(e.Message); }
         }
 
+        if (!File.Exists(Path.Combine(game, "NuclearOption_Data", "Managed", "Assembly-CSharp.dll"))) throw new SkipException($"no game assemblies in {game}");
         return File.Exists(Path.Combine(game, "BepInEx", "core", "BepInEx.dll")) ? game : throw new SkipException($"BepInEx 5 is not installed in {game}");
     }
 
