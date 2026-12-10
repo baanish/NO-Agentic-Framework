@@ -32,6 +32,7 @@ internal static class InterpreterTests
         ("a recording that holds the game's frame past the stall limit is no stall: the wait after it passes once sim time moves again", RecordingHoldsFrame),
         ("while frozen a hold counts wall seconds on samples at one sim time, the speed plan sends nothing, and unfreeze puts back the scale the freeze found", FrozenWallClock),
         ("a freeze a failed step leaves standing is ended after the steps", ThawAfterFailure),
+        ("a watch step starts at the sample after the previous one decided, so an excursion in the rest of that batch fails it, and an event the previous one read is not read again", WatchHandoff),
     };
 
     static void RecordingHoldsFrame()
@@ -342,6 +343,69 @@ internal static class InterpreterTests
         ExpectContains(require.Detail, $"at t={Format.Number(require.T!.Value)}");
         Expect(require.T < 1, $"the frozen require is told at the sim time it froze at, not t={require.T}");
         ExpectText(string.Join(", ", results.Where(r => StepKinds.IsScenarioStep(r.Kind)).Select(r => $"{r.Kind} {r.Outcome}")), "freeze Pass, require Inconclusive");
+    }
+
+    static void WatchHandoff()
+    {
+        const string holds = """
+            { "check": { "path": "own.alive", "eq": true }, "for": 1 },
+            { "check": { "path": "own.roll_deg", "lt": 30 }, "for": 1 }
+            """;
+        var excursion = RunBatch(holds, (n, t) => [Record(RecordKinds.Sample, t, ("own.alive", true), ("own.roll_deg", n == 12 ? 45.0 : 0.0))]);
+        ExpectText(string.Join(", ", excursion.Select(r => r.Outcome)), "Pass, Fail");
+        ExpectContains(excursion[1].Detail, "at t=1.2");
+
+        const string events = """
+            { "check": { "event": "mark" }, "within": 1 },
+            { "check": { "not": { "event": "mark" } }, "for": 1 }
+            """;
+        var marked = RunBatch(events, (n, t) => n == 5
+            ? [Record(RecordKinds.Sample, t, ("own.alive", true)), Record(RecordKinds.Event, t, (RecordFields.Name, EventNames.Mark))]
+            : [Record(RecordKinds.Sample, t, ("own.alive", true))]);
+        ExpectText(string.Join(", ", marked.Select(r => r.Outcome)), "Pass, Pass");
+    }
+
+    /// <summary>
+    /// <paramref name="steps"/> against samples the game writes 0.1 s apart: the first 30, from <paramref name="sample"/> by
+    /// number and time since the first step began, land in one read inside the first step's window, then one a read.
+    /// </summary>
+    static List<StepResult> RunBatch(string steps, Func<int, double, TraceRecord[]> sample)
+    {
+        var clock = new TestClock();
+        using var process = Process.GetCurrentProcess();
+        var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", Array.Empty<PluginEntry>(), Array.Empty<ConfigSetting>()),
+            Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
+        var records = (List<TraceRecord>)peer.Trace.Records;
+        var scenario = new Scenario { MissionName = "long_run", TimeoutS = 30, Steps = ScenarioFileTests.Parse(steps).Steps };
+        var results = new List<StepResult>();
+        Interpreter? interpreter = null;
+        int readyTicks = 0, n = 0;
+        double t0 = 0;
+
+        // The tick right after the ready gate runs before the first step opens its window; the next is inside it.
+        void Tick()
+        {
+            if (interpreter is not { Ready: true } || ++readyTicks < 2)
+            {
+                return;
+            }
+
+            t0 = readyTicks == 2 ? records[^1].T : t0;
+            for (int i = 0; i < (readyTicks == 2 ? 30 : 1); i++)
+            {
+                n++;
+                records.AddRange(sample(n, t0 + Math.Round(n * 0.1, 3)));
+            }
+        }
+
+        interpreter = new Interpreter(scenario, new[] { peer }, clock.GetUtcNow().UtcDateTime.AddSeconds(scenario.TimeoutS), Tick, results.Add, () => false, clock, clock.Advance);
+        interpreter.Run(p =>
+        {
+            p.Game = process;
+            p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => p.Trace.Header is not null);
+            p.Trace.ReadNew();
+        });
+        return results.Where(r => StepKinds.IsScenarioStep(r.Kind)).ToList();
     }
 
     /// <summary>The single-player scenario <paramref name="steps"/> run at <paramref name="speed"/> against a channel that answers time and screenshot as the plugin does.</summary>

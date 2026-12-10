@@ -255,6 +255,7 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 - Holds, waits and step deadlines remain sim seconds, except between a `freeze` and its `unfreeze` (below). The run timeout and the 5 wall-second stalled-sim check stay in wall seconds. A group refuses `time`.
 - `"sample_hz"` accepts whole numbers from 1 to 100 on wall time, default 10, capped by the game's physics rate. A run launches the plugin at `sample_hz` times its speed, so sim-time spacing stays as written.
 - Use 1 Hz for long observations when brief changes between samples do not matter (`examples/observation/long_run.scenario.jsonc`: a 700 s window at 1 Hz).
+- A `check`, `require`, `wait` or `record` step right after another of those on the same game starts at the sample after the one that decided the step before, so every sample between two consecutive steps is judged by one of them. Its events start after the last record at or before that sample's time, which the step before could read. After any other step, a step starts at the first record written after it begins.
 - Sample gaps over three periods at the requested rate, or over 0.3 s at rates above 10 Hz, end windows INCONCLUSIVE. Each sim-time gap segment is divided by its traced scale when above 1, so 10 Hz wall samples 0.4 sim seconds apart at 4x are valid. Scales below 1 keep the sim-time gap limit.
 
 ## Measurements

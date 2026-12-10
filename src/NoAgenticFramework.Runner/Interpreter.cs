@@ -65,8 +65,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
     /// <summary>
     /// Runs the steps in order until one ends INCONCLUSIVE. Each step reads only records written after it began, located by
-    /// position in the trace, since a pause gives every record the same t; after command steps an event or log condition
-    /// matches from where <see cref="CommandWindow"/> opens, since a command's records can land before the next step begins.
+    /// position in the trace, since a pause gives every record the same t, or after a watch step on the same peer, those its
+    /// <see cref="Handoff"/> leaves; after command steps an event or log condition matches from where <see cref="CommandWindow"/>
+    /// opens, since a command's records can land before the next step begins.
     /// </summary>
     public void Run(Action<RunPeer> launch)
     {
@@ -88,6 +89,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             Ready = true;
             tick();
             int? commandFrom = null;
+            Handoff? handoff = null;
             for (int index = 0; index < scenario.Steps.Count; index++)
             {
                 var step = scenario.Steps[index];
@@ -105,8 +107,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     return;
                 }
 
-                double start = trace.LatestT;
-                int from = trace.Records.Count;
+                bool watch = !step.IsCommand && step.Kind != StepKinds.Slices;
+                var carried = watch && handoff?.Peer == current ? handoff : null;
+                int from = carried?.Samples ?? trace.Records.Count;
                 FirstStepT ??= peers[0].Trace.LatestT;
                 if (Takeover() is { } owner)
                 {
@@ -115,7 +118,8 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     return;
                 }
 
-                var result = step.IsCommand ? Command(step) : step.Kind == StepKinds.Slices ? Slices(step, from) : Watch(step, start, from, commandFrom ?? from);
+                StepResult result;
+                (result, handoff) = !watch ? (step.IsCommand ? Command(step) : Slices(step, from), null) : Watch(step, from, carried?.Events ?? commandFrom ?? from);
                 Report(result);
                 if (result.Outcome == Outcome.Pass && step.Kind is CommandNames.Freeze or CommandNames.Unfreeze)
                 {
@@ -942,17 +946,24 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     }
 
     /// <summary>
+    /// Where a watch step leaves the trace for the next watch step on <paramref name="Peer"/>: its samples from the one after
+    /// the sample that decided, so the rest of the batch read with it is judged by the next step and not skipped; its events
+    /// from the first record past the decisive sample's time, since an event condition reads every event up to that time.
+    /// </summary>
+    sealed record Handoff(RunPeer Peer, int Samples, int Events);
+
+    /// <summary>
     /// Decides a wait, log, require or check on sim time. Met is PASS; a window with a hole is INCONCLUSIVE harness; not met
     /// is FAIL for a check and INCONCLUSIVE setup for the rest, which stops the run. A record reads once and is MEASURED, its
     /// value kept for verdict.json. A condition on truth paths is read on the truth records, any other on the samples
     /// (decision 5; lint keeps a condition to one tier).
     /// </summary>
-    StepResult Watch(Step step, double start, int cursor, int eventsFrom)
+    (StepResult, Handoff) Watch(Step step, int cursor, int eventsFrom)
     {
         var condition = step.Condition!;
         string kind = condition.Paths.Any(TruthFields.IsTruthPath) ? RecordKinds.Truth : RecordKinds.Sample;
         var scope = new ConditionScope(trace.Records, eventsFrom) { ExcludeContaminated = step.Kind == StepKinds.Record };
-        start = frozen ? LatestClock : start;
+        double start = cursor > 0 ? Clock(trace.Records[cursor - 1]) : 0;
         var window = new Window(start, step.DeadlineS, step.HoldS, Protocol.MaxGapPeriods / (double)Math.Min(SpeedPlan.SampleHz(scenario, speed), Protocol.TraceHz));
         var records = trace.Records;
         var scale = records.Take(cursor).LastOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == EventNames.TimeScale);
@@ -973,6 +984,13 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
                 if (sample.Kind == kind && window.Feed(Clock(sample), condition.Read(sample, scope)) is var state and not WindowState.Pending)
                 {
+                    int events = cursor + 1;
+                    while (events < end && records[events].T <= sample.T)
+                    {
+                        events++;
+                    }
+
+                    var next = new Handoff(current, cursor + 1, events);
                     if (state == WindowState.Met && condition is RecordCondition record)
                     {
                         int from = scope.Since(record.Named?.Since ?? record.Event?.Since, sample.T) ?? eventsFrom;
@@ -987,20 +1005,20 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                             { Touches = comparison && record.Value(sample, scope) is not null ? Array.Empty<MeasurementTouch>() : touches };
                         Records.Add(measured);
                         var result = Decided(step, window, state, sample, DecidedAt(window, sample));
-                        return result with
+                        return (result with
                         {
                             Detail = result.Detail + (comparison ? "" : MeasurementWindows.Detail(touches)),
                             Contaminated = measured.Contaminated || (comparison && measured.Value is null && touches.Count > 0),
-                        };
+                        }, next);
                     }
 
-                    return Decided(step, window, state, sample, DecidedAt(window, sample));
+                    return (Decided(step, window, state, sample, DecidedAt(window, sample)), next);
                 }
             }
 
             if (Halted(ref lastT, ref lastAdvance) is { } why)
             {
-                return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, frozen ? trace.LatestT : lastT, why);
+                return (new StepResult(step.Kind, step.Label, Outcome.Inconclusive, frozen ? trace.LatestT : lastT, why), new Handoff(current, cursor, cursor));
             }
 
             Pause();
