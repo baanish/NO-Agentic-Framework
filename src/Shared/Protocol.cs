@@ -12,7 +12,7 @@ public static class Protocol
 {
     public const string PluginGuid = "com.baanish.nuclearoption.agenticframework";
     public const string PluginName = "NO Agentic Framework";
-    public const string PluginVersion = "0.2.0";
+    public const string PluginVersion = "0.3.0";
 
     /// <summary>The root namespace of the plugin and this file alike, which the log check looks for in stack frames.</summary>
     public const string PluginNamespace = nameof(NoAgenticFramework);
