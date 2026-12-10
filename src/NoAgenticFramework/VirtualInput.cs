@@ -167,6 +167,11 @@ internal static class VirtualInput
         if (args.TryGetValue(CommandArgs.Scroll, out var notches))
         {
             float value = float.Parse(notches, NumberStyles.Float, CultureInfo.InvariantCulture);
+            if (scrollFrame >= Frame)
+            {
+                return Plugin.Refuse("the last scroll has not been read yet; wait for it, as a check with a within does");
+            }
+
             bool zoomView = false;
             if (InputController.Missing.Length == 0 && InputController.Scroll(value, out zoomView) is { } why)
             {
