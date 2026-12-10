@@ -24,7 +24,7 @@ internal static class CommandSurfaceTests
         ("MCP reports its runner identity and a newer installed copy", Identity),
         ("version prints the runner, the bundled plugin and the build's commit", Version),
         ("only a launch a person plays or --activate lets the game window activate", Activation),
-        ("doctor reads a game folder with no Steam manifest as ok and blocks on a manifest with no build id", DoctorBuildId),
+        ("doctor reads a game folder with no Steam manifest as ok and blocks on a manifest it can't read or with no build id", DoctorBuildId),
     };
 
     static void DoctorBuildId()
@@ -33,14 +33,17 @@ internal static class CommandSurfaceTests
         ExpectText(RunnerDiagnostics.BuildIdProbe(game("library")), $"20553317 (3f729f837227); hash file {Path.Combine(game("library"), "build-hash.txt")}");
         ExpectText(RunnerDiagnostics.BuildIdProbe(Fixture(Path.Combine("build_id", "copy", "game"))),
             "unknown (3f729f837227): no Steam manifest, as for a game folder outside a Steam library; runs record the build hash only");
-        ExpectText(RunnerDiagnostics.BuildIdProbe(Fixture(Path.Combine("build_id", "copy", "no_hash"))),
-            "unknown (unknown): no Steam manifest, as for a game folder outside a Steam library; runs record neither build id nor build hash");
-        try
-        {
-            RunnerDiagnostics.BuildIdProbe(game("no_buildid"));
-            throw new InvalidOperationException("a manifest with no build id passed");
-        }
-        catch (IOException e) { ExpectText(e.Message, "build id unavailable: unknown (3f729f837227)"); }
+        foreach (string folder in new[] { "no_hash", "empty_hash" })
+            ExpectText(RunnerDiagnostics.BuildIdProbe(Fixture(Path.Combine("build_id", "copy", folder))),
+                $"unknown ({(folder == "no_hash" ? "unknown" : "")}): no Steam manifest, as for a game folder outside a Steam library; runs record neither build id nor build hash");
+        ExpectText(Blocked(game("no_buildid")), "IOException: build id unavailable: unknown (3f729f837227)");
+        ExpectContains(Blocked(game("unreadable")), "UnauthorizedAccessException");
+    }
+
+    static string Blocked(string install)
+    {
+        try { return $"passed: {RunnerDiagnostics.BuildIdProbe(install)}"; }
+        catch (Exception e) { return $"{e.GetType().Name}: {e.Message}"; }
     }
 
     static void Activation()

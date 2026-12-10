@@ -99,16 +99,22 @@ internal static class RunnerDiagnostics
 
     /// <summary>
     /// Doctor's build id line. A game copy outside a Steam library has no manifest, and runs there record the build hash alone,
-    /// so a missing manifest is no launch blocker, nor is a missing hash file beside it; a manifest that is there but yields no build id still blocks.
+    /// so a missing manifest is no launch blocker, nor is a missing or empty hash file beside it. A manifest that is there but
+    /// can't be read or yields no build id still blocks: the read tells a missing file from a denied one, which File.Exists can't.
     /// </summary>
     internal static string BuildIdProbe(string install)
     {
+        string hashFile = Path.Combine(install, "build-hash.txt");
+        try { using var _ = File.OpenRead(Game.ManifestPath(install)); }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            bool hashed = File.Exists(hashFile) && File.ReadAllText(hashFile).Trim().Length > 0;
+            return $"{Game.Build(install)}: no Steam manifest, as for a game folder outside a Steam library; runs record "
+                + (hashed ? "the build hash only" : "neither build id nor build hash");
+        }
         string build = Game.Build(install);
-        if (!File.Exists(Game.ManifestPath(install)))
-            return $"{build}: no Steam manifest, as for a game folder outside a Steam library; runs record "
-                + (File.Exists(Path.Combine(install, "build-hash.txt")) ? "the build hash only" : "neither build id nor build hash");
         if (build.StartsWith("unknown", StringComparison.Ordinal)) throw new IOException($"build id unavailable: {build}");
-        return $"{build}; hash file {Path.Combine(install, "build-hash.txt")}";
+        return $"{build}; hash file {hashFile}";
     }
 
     internal static int Doctor(string? gameDir)
