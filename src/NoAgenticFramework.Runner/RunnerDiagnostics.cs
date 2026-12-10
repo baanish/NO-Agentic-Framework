@@ -97,6 +97,18 @@ internal static class RunnerDiagnostics
         return result;
     }
 
+    /// <summary>
+    /// Doctor's build id line. A game copy outside a Steam library has no manifest, and runs there record the build hash alone,
+    /// so a missing manifest is no launch blocker; a manifest that is there but yields no build id still blocks.
+    /// </summary>
+    internal static string BuildIdProbe(string install)
+    {
+        string build = Game.Build(install);
+        if (!File.Exists(Game.ManifestPath(install))) return $"{build}: no Steam manifest, as for a game folder outside a Steam library; runs record the build hash only";
+        if (build.StartsWith("unknown", StringComparison.Ordinal)) throw new IOException($"build id unavailable: {build}");
+        return $"{build}; hash file {Path.Combine(install, "build-hash.txt")}";
+    }
+
     internal static int Doctor(string? gameDir)
     {
         int blocked = 0;
@@ -154,13 +166,8 @@ internal static class RunnerDiagnostics
             try { return steam.Length > 0 ? string.Join(", ", steam.Select(p => $"pid {p.Id} ({p.MainModule?.FileName})")) : throw new IOException("Steam is not running"); }
             finally { Array.ForEach(steam, p => p.Dispose()); }
         });
-        Check(install is null ? "appmanifest_2168680.acf (game lookup blocked)" : Path.GetFullPath(Path.Combine(install, "..", "..", "appmanifest_2168680.acf")), () =>
-        {
-            if (install is null) throw new IOException("game folder not found");
-            string build = Game.Build(install);
-            if (build.StartsWith("unknown", StringComparison.Ordinal)) throw new IOException($"build id unavailable: {build}");
-            return $"{build}; hash file {Path.Combine(install, "build-hash.txt")}";
-        });
+        Check(install is null ? "appmanifest_2168680.acf (game lookup blocked)" : Game.ManifestPath(install), () =>
+            install is null ? throw new IOException("game folder not found") : BuildIdProbe(install));
         return blocked == 0 ? 0 : 2;
     }
 }
