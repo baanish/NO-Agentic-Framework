@@ -119,7 +119,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 }
 
                 StepResult result;
-                (result, handoff) = !watch ? (step.IsCommand ? Command(step) : Slices(step, from), null) : Watch(step, from, carried?.Events ?? commandFrom ?? from);
+                (result, handoff) = !watch ? (step.IsCommand ? Command(step) : Slices(step, from), null) : Watch(step, from, commandFrom ?? carried?.Events ?? from);
                 Report(result);
                 if (result.Outcome == Outcome.Pass && step.Kind is CommandNames.Freeze or CommandNames.Unfreeze)
                 {

@@ -32,7 +32,7 @@ internal static class InterpreterTests
         ("a recording that holds the game's frame past the stall limit is no stall: the wait after it passes once sim time moves again", RecordingHoldsFrame),
         ("while frozen a hold counts wall seconds on samples at one sim time, the speed plan sends nothing, and unfreeze puts back the scale the freeze found", FrozenWallClock),
         ("a freeze a failed step leaves standing is ended after the steps", ThawAfterFailure),
-        ("a watch step starts at the sample after the previous one decided, so an excursion in the rest of that batch fails it, and an event the previous one read is not read again", WatchHandoff),
+        ("a watch step starts at the sample after the previous one decided, so an excursion in the rest of that batch fails it, an event the previous one read is not read again, and a bare peer's log is still read whole", WatchHandoff),
     };
 
     static void RecordingHoldsFrame()
@@ -363,6 +363,13 @@ internal static class InterpreterTests
             ? [Record(RecordKinds.Sample, t, ("own.alive", true)), Record(RecordKinds.Event, t, (RecordFields.Name, EventNames.Mark))]
             : [Record(RecordKinds.Sample, t, ("own.alive", true))]);
         ExpectText(string.Join(", ", marked.Select(r => r.Outcome)), "Pass, Pass");
+
+        var vanilla = RunWindow(1, 1, 5, new[] { "host", "bare" }, bare: "bare", bareLog: "NullReferenceException while joining", steps: new[]
+        {
+            new Step { Kind = StepKinds.Check, On = "bare", HoldS = 5, Condition = new FieldCondition { Path = GroupRules.PeerAlive, Op = Comparator.Eq, Value = true } },
+            new Step { Kind = StepKinds.Check, On = "bare", Condition = new NotCondition(new LogCondition { Pattern = new("Exception") }) },
+        }).Results.Where(r => StepKinds.IsScenarioStep(r.Kind)).ToList();
+        ExpectText(string.Join(", ", vanilla.Select(r => r.Outcome)), "Pass, Fail");
     }
 
     /// <summary>
@@ -627,7 +634,7 @@ internal static class InterpreterTests
 
     static (List<StepResult> Results, List<(string Peer, string Command, double WallS)> Sent, TestClock Clock) RunWindow(
         int hz, double sampleEveryS, double holdS, string[] names, string? bare = null, double? takeoverS = null, bool delayedClient = false, double? dropPingS = null,
-        double scale = 1, bool truth = false, double? resumeAtS = null, double? handBackS = null)
+        double scale = 1, bool truth = false, double? resumeAtS = null, double? handBackS = null, IReadOnlyList<Step>? steps = null, string? bareLog = null)
     {
         var clock = new TestClock();
         var sent = new List<(string Peer, string Command, double WallS)>();
@@ -638,7 +645,7 @@ internal static class InterpreterTests
         var scenario = new Scenario
         {
             MissionName = "long_run", TimeoutS = holdS + (delayedClient ? 300 : 10), SampleHz = hz,
-            Steps = new[] { new Step { Kind = StepKinds.Check, On = bare ?? names[0], Label = "long window", HoldS = holdS,
+            Steps = steps ?? new[] { new Step { Kind = StepKinds.Check, On = bare ?? names[0], Label = "long window", HoldS = holdS,
                 Condition = new FieldCondition { Path = truth ? "truth.units.own.alive" : bare is null ? "own.alive" : GroupRules.PeerAlive, Op = Comparator.Eq, Value = true } } },
         };
         var results = new List<StepResult>();
@@ -661,6 +668,12 @@ internal static class InterpreterTests
                     {
                         ((List<TraceRecord>)peer.Trace.Records).Add(Record(RecordKinds.Event, resume * scale,
                             (RecordFields.Name, EventNames.TimeScale), (RecordFields.From, scale), (RecordFields.To, 1.0), (RecordFields.By, EventNames.ByAgentic)));
+                    }
+
+                    if (bareLog is not null && peer.Bare)
+                    {
+                        ((List<TraceRecord>)peer.Trace.Records).Add(Record(RecordKinds.Log, Math.Round(sampleT, 3), (RecordFields.Text, bareLog)));
+                        bareLog = null;
                     }
 
                     ((List<TraceRecord>)peer.Trace.Records).Add(Record(truth ? RecordKinds.Truth : RecordKinds.Sample, Math.Round(sampleT, 3),
