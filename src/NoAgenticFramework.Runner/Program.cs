@@ -236,9 +236,9 @@ internal static class Program
                 return null;
             }
 
-            if (options.Headless && scenario.Steps.FirstOrDefault(s => s.Kind is CommandNames.Screenshot or CommandNames.Video) is { } capture)
+            if (ScenarioFile.HeadlessRefusal(scenario, options.Headless) is { } headless)
             {
-                Console.Error.WriteLine($"--headless draws no scene, so the {capture.Kind} step {capture.Label} would capture an empty frame; run without --headless");
+                Console.Error.WriteLine(headless);
                 return null;
             }
 
@@ -250,6 +250,11 @@ internal static class Program
             case ["lint", "--list", ..]:
                 Console.Write(ScenarioFile.List(Templates));
                 return 0;
+            case ["lint", var path, ..] when RunQueue.IsQueuePath(path):
+                var errors = RunQueue.LintErrors(path, Templates, install);
+                foreach (string error in errors) Console.WriteLine($"  {error}");
+                Console.WriteLine(errors.Count == 0 ? $"OK {path}" : $"{errors.Count} lint error(s)");
+                return errors.Count == 0 ? 0 : 2;
             case ["lint", var path, ..]:
                 var linted = Load(() => LoadRunScenario(path), launching: false);
                 if (linted is null)
@@ -748,7 +753,7 @@ internal static class Program
                 }
 
                 var before = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).ToHashSet() : [];
-                var verdict = run(Path.GetFullPath(line.Text, Path.GetDirectoryName(file)!), line.Flags) ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
+                var verdict = run(RunQueue.ScenarioPath(file, line), line.Flags) ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
 
                 string? runDir = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).Where(d => !before.Contains(d)).OrderBy(d => d).LastOrDefault() : null;
                 return (runDir ?? "", verdict);
@@ -850,9 +855,9 @@ internal static class Program
 
         // Steam starts one copy of a game per account, so in a group only the host could go through it and its peers would
         // run under two launch kinds on one GPU.
-        if (group && options.Steam)
+        if (GroupRun.SteamRefusal(group, options.Steam) is { } steam)
         {
-            throw new HarnessException("--steam cannot be combined with scenario peers: Steam starts one copy of the game per account; run the group without it");
+            throw new HarnessException(steam);
         }
 
         if (group && options.Launch)
@@ -861,9 +866,9 @@ internal static class Program
         }
 
         var speed = SpeedPlan.Choose(scenario, options.Speed, joined: options.Join is not null);
-        if (group && speed.Speed > 1)
+        if (GroupRun.SpeedRefusal(group, speed) is { } groupSpeed)
         {
-            throw new HarnessException($"a group refuses time, so {speed.Why} cannot speed it up; drop it or run with --realtime");
+            throw new HarnessException(groupSpeed);
         }
 
         int sampleHz = SpeedPlan.SampleHz(scenario, speed.Speed);

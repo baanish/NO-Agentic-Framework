@@ -1,0 +1,10 @@
+{
+  "mission": "group_airborne",
+  "peers": {
+    "host": { "role": "host", "mods": "clean" },
+    "client": { "role": "client", "mods": "clean" }
+  },
+  "steps": [
+    { "check": { "path": "net.players", "eq": 2 } }
+  ]
+}

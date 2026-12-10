@@ -64,6 +64,64 @@ public static class RunQueue
         return lines;
     }
 
+    internal static bool IsQueuePath(string path) => path.EndsWith(".queue", StringComparison.OrdinalIgnoreCase);
+
+    internal static string ScenarioPath(string file, QueueLine line) => Path.GetFullPath(line.Text, Path.GetDirectoryName(file)!);
+
+    internal static List<string> LintErrors(string path, string templatesDir, string? gameDir)
+    {
+        string file;
+        List<QueueLine> lines;
+        try
+        {
+            file = Path.GetFullPath(path);
+            lines = Lines(File.ReadAllText(file));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return [e.Message];
+        }
+
+        if (lines.Count == 0) return ["the queue file lists no scenario"];
+
+        var errors = new List<string>();
+        foreach (var line in lines)
+        {
+            if (line.Error is { } error)
+            {
+                errors.Add($"line {line.Number}: {error}");
+                continue;
+            }
+
+            string at = $"line {line.Number} ({line.Text})";
+            Scenario scenario;
+            try
+            {
+                scenario = ScenarioFile.Load(ScenarioPath(file, line), templatesDir, gameDir: gameDir);
+            }
+            catch (ScenarioException e)
+            {
+                errors.AddRange(e.Errors.Select(error => $"{at}: {error}"));
+                continue;
+            }
+            catch (Exception e)
+            {
+                errors.Add($"{at}: could not lint the scenario: {e.Message}");
+                continue;
+            }
+
+            string[] args = ["run", .. line.Flags];
+            bool group = scenario.Peers.Count > 0;
+            var speed = SpeedPlan.Choose(scenario, SpeedPlan.ParseFlag(args).Flag);
+            string? refusal = ScenarioFile.HeadlessRefusal(scenario, CliArguments.Has(args, "headless"))
+                ?? GroupRun.SteamRefusal(group, CliArguments.Has(args, "steam"))
+                ?? GroupRun.SpeedRefusal(group, speed);
+            if (refusal is not null) errors.Add($"{at}: {refusal}");
+        }
+
+        return errors;
+    }
+
     static (List<string> Tokens, string? Error) Split(string line)
     {
         var tokens = new List<string>();

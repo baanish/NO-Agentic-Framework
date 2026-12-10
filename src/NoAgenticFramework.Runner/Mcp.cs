@@ -20,6 +20,7 @@ internal static class Mcp
     static readonly string RunsDir = Path.Combine(Cwd, ".agentic", "runs");
     static readonly object Gate = new();
     static Job? pending;
+    static long jobSequence;
     static readonly List<Job> liveJobs = new();
 
     /// <summary>
@@ -42,7 +43,7 @@ internal static class Mcp
 
     static readonly Dictionary<string, (string Type, string Description)> Params = new()
     {
-        ["path"] = ("string", $"The scenario file, <check>.scenario.jsonc, for sweep the sweep file, <name>.sweep.jsonc, or for queue the queue file, absolute or relative to {Cwd}."),
+        ["path"] = ("string", $"A scenario file (<check>.scenario.jsonc), a queue file (<file>.queue) for lint or queue, or a sweep file (<name>.sweep.jsonc) for sweep. Absolute or relative to {Cwd}."),
         ["presentmon"] = ("string", "PresentMon's executable, which records each run's frames from outside the game for the report's PresentMon columns (mean, p95, 1% low FPS, GPU busy)."),
         ["list"] = ("boolean", "Print every step kind, argument, condition, sample path and event a scenario may use, instead of linting a file."),
         ["entry"] = ("string", $"A mod's build folder (absolute or relative to {Cwd}), or installed:<id> for a plugin already in the game's BepInEx/plugins."),
@@ -98,7 +99,9 @@ internal static class Mcp
     static readonly Tool[] Tools =
     {
         new("lint", "Checks a <check>.scenario.jsonc and its mission without starting the game: OK with the step count, or every error with the valid "
-            + "choices (exit 2). With join, checks the scenario as a joined client. With list=true, prints every name a scenario may use instead.",
+            + "choices (exit 2). A <file>.queue checks each line's path, run flags and scenario and reports errors with queue line numbers. "
+            + "For a queue lint that outlasts its call, the reply says whether to get its output with result. "
+            + "With join, checks a single scenario as a joined client. With list=true, prints every name a scenario may use instead.",
             ["path", "list", "game_dir", "save_mission", "steam_mp", "join"], []),
         new("run", "Runs a scenario on the real game for a verdict: PASS (exit 0), FAIL (1) or INCONCLUSIVE (2), or MEASURED (0) for a measurement. It "
             + "lints, launches Nuclear Option minimized with physical input locked, runs the steps on sim time at 4x by default (realtime=true for 1x, in a final check), restores the PC and returns the digest: the "
@@ -140,8 +143,8 @@ internal static class Mcp
         new("stop", "Ends the session: quits the game if still running, restores PlayerPrefs, the mission folder and in the live tier the install, and "
             + "writes the launch session's story.md (every call in time order, no verdict) in its run folder. Exit 0 if the session ends or there is nothing to stop. "
             + "A refusal to stop or a restore left for retry exits nonzero.", [], []),
-        new("result", $"Returns the output of the latest run, smoke, selftest, sweep, queue, launch or stop once it ends, waiting up to {WaitS} s, even when its own "
-            + "call already returned it; or says it is still running, so call it again.", [], []),
+        new("result", $"Returns the output of the latest run, smoke, selftest, sweep, queue, launch or stop, or a queue lint that outlasted its call. "
+            + $"Waits up to {WaitS} s. If the command is still running, call result again.", [], []),
     };
 
     static readonly string Instructions = "no-agentic playtests Nuclear Option mods: it launches the game into a mission, runs a <check>.scenario.jsonc "
@@ -278,11 +281,11 @@ internal static class Mcp
             }
             else
             {
-                job = tool.Name == "result" ? pending : Job.Start(tool, cli);
+                job = tool.Name == "result" ? pending : Job.Start(tool, cli, ++jobSequence);
                 if (Outlasting.Contains(tool.Name))
                 {
                     liveJobs.Add(job!);
-                    if (Sequences.Contains(tool.Name) || pending is not { Process.HasExited: false })
+                    if (Sequences.Contains(tool.Name) || pending is not { Process.HasExited: false, QueueLint: false })
                     {
                         pending = job;
                     }
@@ -291,7 +294,7 @@ internal static class Mcp
         }
 
         var (text, exit, isError) = refused is not null ? (refused, (int?)null, true)
-            : job is null ? ($"nothing is pending: {string.Join(", ", Outlasting)} answer here when they outlast a tool call", (int?)null, false) : Answer(job);
+            : job is null ? ($"nothing is pending: {string.Join(", ", Outlasting)} and queue lint answer here when they outlast a tool call", (int?)null, false) : Answer(job);
         var content = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text });
         var identity = RunnerDiagnostics.Identity();
         if (name == "status" || identity["installed_newer"]?.GetValue<bool>() == true)
@@ -345,17 +348,26 @@ internal static class Mcp
     static (string Text, int? Exit, bool IsError) Answer(Job job)
     {
         bool ended = job.Process.WaitForExit(WaitS * 1000);
+        bool retrievable;
         lock (Gate)
         {
-            if (!ended && Outlasting.Contains(job.Tool.Name) && (pending == job || pending is not { Process.HasExited: false } running || !Sequences.Contains(running.Tool.Name)))
+            if (!ended && job.QueueLint && (pending is null || pending.Sequence < job.Sequence && pending.Process.HasExited))
             {
                 pending = job;
             }
+            else if (!ended && Outlasting.Contains(job.Tool.Name)
+                && (pending == job || pending is not { Process.HasExited: false } running || !Sequences.Contains(running.Tool.Name)))
+            {
+                pending = job;
+            }
+            retrievable = pending == job;
         }
 
         if (!ended)
         {
-            return ($"{job.Tool.Name} is still running (no-agentic pid {job.Process.Id}, started {job.Process.StartTime:HH:mm:ss}).{(Outlasting.Contains(job.Tool.Name) ? " " + Still : "")}", null, false);
+            string next = retrievable || Outlasting.Contains(job.Tool.Name) ? " " + Still
+                : job.QueueLint ? " Another command holds the result. Use no-agentic lint from the command line to get the diagnostics." : "";
+            return ($"{job.Tool.Name} is still running (no-agentic pid {job.Process.Id}, started {job.Process.StartTime:HH:mm:ss}).{next}", null, false);
         }
 
         string[] output = job.Output.Result;
@@ -370,19 +382,20 @@ internal static class Mcp
     /// One verb run as a child no-agentic process: its stderr, then its stdout, which is the order the CLI prints them in. The
     /// child writes both as UTF-8 (<see cref="ChildEnv"/>), the hand-off line launch writes itself included.
     /// </summary>
-    sealed record Job(Tool Tool, Process Process, Task<string[]> Output)
+    sealed record Job(Tool Tool, Process Process, Task<string[]> Output, bool QueueLint, long Sequence)
     {
-        public static Job Start(Tool tool, IEnumerable<string> args)
+        public static Job Start(Tool tool, List<string> args, long sequence)
         {
             var psi = new ProcessStartInfo(Environment.ProcessPath!)
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
                 StandardOutputEncoding = new UTF8Encoding(false), StandardErrorEncoding = new UTF8Encoding(false), Environment = { [ChildEnv] = "1" },
             };
-            args.ToList().ForEach(psi.ArgumentList.Add);
+            args.ForEach(psi.ArgumentList.Add);
             var process = Process.Start(psi)!;
             process.StandardInput.Close();
-            return new Job(tool, process, Task.WhenAll(process.StandardError.ReadToEndAsync(), process.StandardOutput.ReadToEndAsync()));
+            bool queueLint = tool.Name == "lint" && args.Count > 1 && RunQueue.IsQueuePath(args[1]);
+            return new Job(tool, process, Task.WhenAll(process.StandardError.ReadToEndAsync(), process.StandardOutput.ReadToEndAsync()), queueLint, sequence);
         }
     }
 }

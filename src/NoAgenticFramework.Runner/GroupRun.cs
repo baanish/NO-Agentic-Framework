@@ -69,6 +69,14 @@ public static class GroupRun
         ? $"--resolution sizes one game's window, but this group's {windowed} windowed peers tile the monitor's work area, one cell per peer; drop --resolution, or give every client \"headless\": true"
         : null;
 
+    internal static string? SteamRefusal(bool group, bool steam) => group && steam
+        ? "--steam cannot be combined with scenario peers: Steam starts one copy of the game per account; run the group without it"
+        : null;
+
+    internal static string? SpeedRefusal(bool group, SpeedChoice speed) => group && speed.Speed > 1
+        ? $"a group refuses time, so {speed.Why} cannot speed it up; drop it or run with --realtime"
+        : null;
+
     public static string[] NetArgs(RunPeer peer, string mission, int port, string token, bool lag) => peer.Spec.Role == GroupRules.Host
         ? ["-autoHost", "-mission", mission, "-state", "Multiplayer", "-socket", lag ? GroupRules.LagUdp : GroupRules.Udp, "-port", $"{port}"]
         : ["-autoConnect", GroupRules.BindAddress, token, "-port", $"{port}"];

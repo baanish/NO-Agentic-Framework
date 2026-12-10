@@ -15,6 +15,9 @@ internal static class QueueTests
         ("a queue file's scenario lines skip blanks and # comments, trimmed, and a line listed twice is its second occurrence", Lines),
         ("a queue line's run flags follow its path, a double-quoted path holding spaces whole", FlagLines),
         ("a queue line with a flag it may not take, a broken quote or a bad value is refused with why", RefusedLines),
+        ("queue lint takes --game-dir but not single-scenario lint options", LintArguments),
+        ("queue lint resolves quoted paths and checks per-line run flags and scenarios without an install", LintQueue),
+        ("queue lint refuses a missing queue file and a queue with only comments", LintMissingOrEmpty),
         ("a queue started again skips a line that ran though its flags changed since", RestartFlagsChanged),
         ("a line's run flags replace the queue's flags of the same group and keep the rest", RunFlags),
         ("a queue reads its file again before each run, so a line appended while it runs is run too", Appended),
@@ -72,6 +75,39 @@ internal static class QueueTests
             "12 own_aircraft.scenario.jsonc #8 [] --activate and --no-activate contradict each other; give one",
             "13 own_aircraft.scenario.jsonc #9 [] " + Game.GameArgError("-mission"),
             "14 \"\" --realtime #1 [] a queue line starts with its scenario path, then the run's flags"));
+    }
+
+    static void LintArguments()
+    {
+        Expect(RunQueue.IsQueuePath("checks.QUEUE") && !RunQueue.IsQueuePath("checks.scenario.jsonc"), "lint recognizes the queue extension");
+        Expect(CliArguments.Validate(["lint", "checks.QUEUE", "--game-dir", "game"]) is null, "queue lint takes --game-dir");
+        foreach (string[] option in new string[][] { ["--steam-mp"], ["--join", "123"], ["--save-mission", "title"], ["--list"] })
+            ExpectContains(CliArguments.Validate(["lint", "checks.queue", .. option]) ?? "", $"unknown or repeated argument '{option[0]}'");
+    }
+
+    static void LintQueue()
+    {
+        var errors = RunQueue.LintErrors(Fixture("queue/lint.queue"), Templates, gameDir: null);
+        Expect(errors.Count == 11, string.Join("\n", errors));
+        ExpectContains(errors[0], "line 4: a double quote");
+        ExpectContains(errors[1], "line 5: --monitor");
+        ExpectContains(errors[2], "line 6 (missing.scenario.jsonc):");
+        ExpectContains(errors[3], "line 7 (bad.scenario.jsonc): mission");
+        ExpectContains(errors[4], "line 7 (bad.scenario.jsonc): steps[0]");
+        ExpectContains(errors[5], "line 8 (lint capture.scenario.jsonc): --headless");
+        ExpectContains(errors[6], "line 9 (bad_mission.scenario.jsonc):");
+        ExpectContains(errors[7], "line 10 (bad_objective.scenario.jsonc):");
+        ExpectContains(errors[8], "line 11 (bad_video.scenario.jsonc):");
+        ExpectContains(errors[9], "line 12 (group.scenario.jsonc): --steam");
+        ExpectContains(errors[10], "line 13 (group.scenario.jsonc): a group refuses time");
+    }
+
+    static void LintMissingOrEmpty()
+    {
+        const string missing = "missing.queue";
+        var errors = RunQueue.LintErrors(Fixture($"queue/{missing}"), Templates, gameDir: null);
+        ExpectContains(errors.Single(), missing);
+        ExpectContains(RunQueue.LintErrors(Fixture("queue/empty.queue"), Templates, gameDir: null).Single(), "lists no scenario");
     }
 
     static void RestartFlagsChanged()

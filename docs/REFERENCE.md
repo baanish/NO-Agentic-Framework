@@ -39,6 +39,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 ## Lint
 
 - `no-agentic lint <check>.scenario.jsonc` checks the scenario and its mission without the game. Exit 0 clean, 2 on errors, each error with the valid set.
+- `no-agentic lint <file>.queue [--game-dir <dir>]` checks the queue's paths and per-line flags and lints the scenarios it lists. It reports errors with their queue line numbers and exits 0 when clean or 2 on errors. Like scenario lint, it can run without the game installed. An `installed:` plugin entry still needs an install to look it up in.
 - `no-agentic lint --list` prints every step kind, argument, condition, path and event it accepts.
 - `launch` takes a draft with no steps. `lint` and `run` refuse a scenario with nothing that decides a verdict: it needs a check, or `"measure": true` with a record.
 - A content bundle may be reachable through only one plugins entry. Building the profile refuses a bundle that a build folder and a `content:` entry both supply, or that two entries name, naming both sources.
@@ -127,6 +128,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 
 `no-agentic queue <queue file> [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--speed <n>|--realtime] [--uncapped] [--steam] [--game-arg <arg> ...] [--sound] [--activate] [--potato|--headless] [--stop-if-running <name>[,<name>...]]` runs the scenarios a queue file lists one after another, one game at a time, and takes new lines while it runs. Use it for a list of checks that grows while the first ones run.
 
+- Before starting the queue, run `no-agentic lint <file>.queue`. Lint checks the file as it stands, including lines that already ran. It never starts a run or reads or writes queue state.
 - A queue file holds one scenario path a line, relative to the file or absolute, optionally followed by that run's flags: `perf.scenario.jsonc --realtime`. Blank lines and lines starting with `#` are skipped. A path listed twice runs twice. A path that holds spaces goes in double quotes, as on the command line: `"my checks/perf.scenario.jsonc" --realtime`.
 - A line takes `--speed <n>` or `--realtime`, `--uncapped`, `--steam`, `--game-arg <arg>` (repeatable), `--activate` or `--no-activate`, `--sound`, and `--potato` or `--headless`. Each replaces the queue's flags of the same kind for that run only: a line's `--realtime` replaces the queue's `--speed 4`, its `--potato` the queue's `--headless`, and its `--game-arg` values all of the queue's. The queue's other flags still apply. `--game-dir`, `--show`, `--resolution`, `--monitor`, `--digest` and `--stop-if-running` hold for the whole queue and are refused on a line.
 - Each line is an ordinary `run` of its scenario with those flags, with its own run folder under `.agentic/runs/`. A line the queue cannot read (a flag a line does not take, an unknown or repeated flag, a bad value, an unclosed quote) counts as INCONCLUSIVE `setup:` with the reason, as does a scenario the run refuses before launch, and the queue goes on to the next line.
