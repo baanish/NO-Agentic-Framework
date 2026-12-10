@@ -1,0 +1,6 @@
+{
+  "mission": "array.mission.json",
+  "steps": [
+    { "check": { "path": "own.alive", "eq": true } }
+  ]
+}

@@ -42,7 +42,7 @@ internal static class Mcp
 
     static readonly Dictionary<string, (string Type, string Description)> Params = new()
     {
-        ["path"] = ("string", $"The scenario file, <check>.scenario.jsonc, for sweep the sweep file, <name>.sweep.jsonc, or for queue the queue file, absolute or relative to {Cwd}."),
+        ["path"] = ("string", $"A scenario file (<check>.scenario.jsonc), a queue file (<file>.queue) for lint or queue, or a sweep file (<name>.sweep.jsonc) for sweep. Absolute or relative to {Cwd}."),
         ["presentmon"] = ("string", "PresentMon's executable, which records each run's frames from outside the game for the report's PresentMon columns (mean, p95, 1% low FPS, GPU busy)."),
         ["list"] = ("boolean", "Print every step kind, argument, condition, sample path and event a scenario may use, instead of linting a file."),
         ["entry"] = ("string", $"A mod's build folder (absolute or relative to {Cwd}), or installed:<id> for a plugin already in the game's BepInEx/plugins."),
@@ -98,7 +98,8 @@ internal static class Mcp
     static readonly Tool[] Tools =
     {
         new("lint", "Checks a <check>.scenario.jsonc and its mission without starting the game: OK with the step count, or every error with the valid "
-            + "choices (exit 2). With join, checks the scenario as a joined client. With list=true, prints every name a scenario may use instead.",
+            + "choices (exit 2). A <file>.queue checks each line's path, run flags and scenario and reports errors with queue line numbers. "
+            + "With join, checks a single scenario as a joined client. With list=true, prints every name a scenario may use instead.",
             ["path", "list", "game_dir", "save_mission", "steam_mp", "join"], []),
         new("run", "Runs a scenario on the real game for a verdict: PASS (exit 0), FAIL (1) or INCONCLUSIVE (2), or MEASURED (0) for a measurement. It "
             + "lints, launches Nuclear Option minimized with physical input locked, runs the steps on sim time at 4x by default (realtime=true for 1x, in a final check), restores the PC and returns the digest: the "

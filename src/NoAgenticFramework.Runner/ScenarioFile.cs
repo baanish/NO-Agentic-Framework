@@ -198,6 +198,11 @@ public static class ScenarioFile
         return Parse(File.ReadAllText(full), Path.GetDirectoryName(full)!, name, templatesDir, launch, gameDir, steamHost, stage, joined);
     }
 
+    internal static string? HeadlessRefusal(Scenario scenario, bool headless) =>
+        headless && scenario.Steps.FirstOrDefault(s => s.Kind is CommandNames.Screenshot or CommandNames.Video) is { } capture
+            ? $"--headless draws no scene, so the {capture.Kind} step {capture.Label} would capture an empty frame; run without --headless"
+            : null;
+
     /// <summary>Checks a joined client's scenario for commands the client refuses (<see cref="JoinRules.Refusal"/>).</summary>
     public static Scenario Joined(Scenario scenario)
     {

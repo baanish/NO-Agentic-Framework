@@ -1,0 +1,6 @@
+{
+  "mission": "not_a_mission",
+  "steps": [
+    { "check": { "path": "not.a.path", "eq": true } }
+  ]
+}

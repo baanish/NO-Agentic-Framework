@@ -1,0 +1,6 @@
+{
+  "mission": "fractional_objective.mission.json",
+  "steps": [
+    { "check": { "path": "own.alive", "eq": true } }
+  ]
+}

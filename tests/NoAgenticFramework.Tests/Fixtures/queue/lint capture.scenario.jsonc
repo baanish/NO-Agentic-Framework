@@ -1,0 +1,8 @@
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "steps": [
+    { "screenshot": { "name": "airborne" } },
+    { "check": { "path": "own.alive", "eq": true } }
+  ]
+}

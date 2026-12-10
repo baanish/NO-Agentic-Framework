@@ -1,0 +1,6 @@
+{
+  "JsonVersion": 6,
+  "objectives": [
+    { "UniqueName": "Mission Start", "Type": 1.5 }
+  ]
+}
