@@ -34,14 +34,26 @@ internal static class PluginBuildTests
         }
     }
 
-    /// <summary>NUCLEAR_OPTION_DIR, else the Steam library lookup on Windows; the plugin compiles against the game's assemblies.</summary>
+    /// <summary>
+    /// NUCLEAR_OPTION_DIR, which Build.ps1 sets to the folder it built against, else the Steam library lookup on Windows.
+    /// The plugin compiles against that folder's game and BepInEx assemblies, so a folder without BepInEx skips.
+    /// </summary>
     static string GameDir()
     {
         string? given = Environment.GetEnvironmentVariable("NUCLEAR_OPTION_DIR");
-        if (given is not null) return given;
-        WindowsOnly("the plugin build needs a game folder, found through Steam or NUCLEAR_OPTION_DIR");
-        try { return Game.FindGameDir(null); }
-        catch (HarnessException e) { throw new SkipException(e.Message); }
+        string game;
+        if (given is not null)
+        {
+            game = Path.GetFullPath(given);
+        }
+        else
+        {
+            WindowsOnly("the plugin build needs a game folder, found through Steam or NUCLEAR_OPTION_DIR");
+            try { game = Game.FindGameDir(null); }
+            catch (HarnessException e) { throw new SkipException(e.Message); }
+        }
+
+        return File.Exists(Path.Combine(game, "BepInEx", "core", "BepInEx.dll")) ? game : throw new SkipException($"BepInEx 5 is not installed in {game}");
     }
 
     /// <summary>A copy of the plugin's sources, laid out as in the repo, with no bin, obj or git folder.</summary>

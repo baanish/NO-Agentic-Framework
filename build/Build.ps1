@@ -16,7 +16,11 @@ if ($LASTEXITCODE -ne 0) { throw 'Fixture mod build failed.' }
 
 # -AllowUncapturedSamplePaths lets a sample path no recorded fixture holds yet read as SKIP, for the run that captures it (docs/REFERENCE.md).
 $testArgs = $AllowUncapturedSamplePaths ? @('--', '--allow-uncaptured-sample-paths') : @()
-dotnet run --project (Join-Path $root 'tests\NoAgenticFramework.Tests') -c Release @testArgs
+# The plugin build test compiles against the same game folder as the builds above.
+$previousGameDir = $env:NUCLEAR_OPTION_DIR
+$env:NUCLEAR_OPTION_DIR = $game
+try { dotnet run --project (Join-Path $root 'tests\NoAgenticFramework.Tests') -c Release @testArgs }
+finally { $env:NUCLEAR_OPTION_DIR = $previousGameDir }
 if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
 
 # The runner ships the plugin DLL and the templates inside its tool package, so the plugin builds first.
