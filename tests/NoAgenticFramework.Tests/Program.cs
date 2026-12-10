@@ -9,8 +9,26 @@ namespace NoAgenticFramework.Tests;
 
 internal static class Program
 {
-    private static int Main()
+    /// <summary>
+    /// Set by --allow-uncaptured-sample-paths, which Build.ps1 and Install-Local.ps1 pass for -AllowUncapturedSamplePaths: a catalog path no
+    /// recorded sample fixture holds yet reads as SKIP, naming the paths, instead of FAIL, so a branch that adds a sample path can install
+    /// for the run that captures its fixture. Without it, the default, that test fails.
+    /// </summary>
+    internal static bool AllowUncapturedSamplePaths;
+
+    private static int Main(string[] args)
     {
+        foreach (var arg in args)
+        {
+            if (arg != "--allow-uncaptured-sample-paths")
+            {
+                Console.WriteLine($"unknown argument '{arg}' (valid: --allow-uncaptured-sample-paths)");
+                return 2;
+            }
+
+            AllowUncapturedSamplePaths = true;
+        }
+
         var tests = new List<(string Name, Action Test)>();
         tests.AddRange(ConditionsTests.All);
         tests.AddRange(MeasurementWindowsTests.All);
