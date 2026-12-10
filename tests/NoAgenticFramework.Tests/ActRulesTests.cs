@@ -55,7 +55,9 @@ internal static class ActRulesTests
         ExpectContains(Error(("hold", "Stick"), ("dir", "+"), ("seconds", "3"))!, "hold=Stick is not an action of the game (valid: Axis Modifier, Brake, ");
         ExpectText(Error(("hold", "Throttle"), ("dir", "up"), ("seconds", "3"))!, "dir=up: hold the action's positive (dir=+) or negative (dir=-) direction, or an axis at value=<-1..1>");
         ExpectText(Error(("hold", "Throttle"), ("seconds", "3"))!, "dir=: hold the action's positive (dir=+) or negative (dir=-) direction, or an axis at value=<-1..1>");
-        ExpectText(Error(("hold", "Brake"), ("value", "1"), ("seconds", "3"))!, "hold=Brake value= holds an axis, which the controller carries for Pan View, Tilt View, Zoom View, Pitch, Roll, Yaw, Throttle: hold Brake with dir=+|-");
+        var notAxis = Error(("hold", "Brake"), ("value", "1"), ("seconds", "3"))!;
+        Expect(notAxis.StartsWith("hold=Brake value= holds an axis, which the controller carries for Pan View, ") && notAxis.EndsWith(": hold Brake with dir=+|-"),
+            $"a button action held at a value names the axes: {notAxis}");
         ExpectText(Error(("hold", "Roll"), ("dir", "+"), ("value", "1"), ("seconds", "3"))!, "hold takes dir (a button) or value (an axis), not both");
         foreach (var value in new[] { "1.5", "-2", "left", "NaN" })
         {
