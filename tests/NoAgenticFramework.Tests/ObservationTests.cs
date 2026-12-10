@@ -69,7 +69,7 @@ internal static class ObservationTests
     /// </summary>
     static void RecordedSampleMatchesCatalog()
     {
-        var samples = new[] { "observe.sample.jsonl", "flight.sample.jsonl", "camera.sample.jsonl", "observer.sample.jsonl", "hangar.sample.jsonl", "airbrake.sample.jsonl", "landing.sample.jsonl", "open_map.sample.jsonl" }.Select(f => LoadTrace(f).Single(r => r.Kind == RecordKinds.Sample));
+        var samples = new[] { "observe.sample.jsonl", "flight.sample.jsonl", "camera.sample.jsonl", "observer.sample.jsonl", "hangar.sample.jsonl", "airbrake.sample.jsonl", "afterburner.sample.jsonl", "landing.sample.jsonl", "open_map.sample.jsonl" }.Select(f => LoadTrace(f).Single(r => r.Kind == RecordKinds.Sample));
         var keyed = new[]
             {
                 (SampleFields.ThreatsMissiles, "m1"), (SampleFields.Contacts, "m1"), (SampleFields.Ui, "AgenticFixtureArrow"), (SampleFields.Ui, "AgenticFixtureLabel"), (SampleFields.Ui, "compass"),

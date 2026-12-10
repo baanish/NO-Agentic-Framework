@@ -152,6 +152,25 @@ public sealed class Plugin : BaseUnityPlugin
             }
         }
 
+        throttleRelative = FlagSetting(args, Protocol.ThrottleRelativeFlag);
+        throttleNegative = FlagSetting(args, Protocol.ThrottleNegativeFlag);
+        if (throttleRelative is not null || throttleNegative is not null)
+        {
+            // The game reads both from PlayerPrefs at startup and when a settings menu opens (PlayerSettings.cs:342-349), so they
+            // are set again after each read, in memory only: PlayerPrefs keep the player's own.
+            var loadPrefs = AccessTools.DeclaredMethod(typeof(PlayerSettings), nameof(PlayerSettings.LoadPrefs));
+            if (loadPrefs is null || PatchSite(harmony, "holding the scenario's throttle settings",
+                    () => harmony.Patch(loadPrefs, postfix: new HarmonyMethod(typeof(Plugin), nameof(HoldThrottleSettings))), loadPrefs) != "")
+            {
+                RequestQuit("this game build cannot hold the scenario's throttle settings");
+            }
+            else
+            {
+                HoldThrottleSettings();
+                Logger.LogInfo($"Throttle settings held for this run: relative {PlayerSettings.throttleUseRelative}, negative {PlayerSettings.throttleUseNegative}");
+            }
+        }
+
         if (AccessTools.DeclaredMethod(typeof(ScreenResolutionHelper), nameof(ScreenResolutionHelper.LoadPrefs)) is { } loadResolution)
         {
             PatchSite(harmony, "keeping the launch window size", () => harmony.Patch(loadResolution, prefix: new HarmonyMethod(typeof(Plugin), nameof(LoadResolutionPrefix))), loadResolution);
@@ -995,6 +1014,17 @@ public sealed class Plugin : BaseUnityPlugin
     static bool LoadResolutionPrefix() => false;
 
     static bool JoinMessagePrefix() => GameManager.gameState != GameState.SinglePlayer;
+
+    static bool? throttleRelative, throttleNegative;
+
+    static bool? FlagSetting(string[] args, string flag) =>
+        Array.IndexOf(args, flag) is int i and >= 0 && i + 1 < args.Length ? args[i + 1] == "1" : null;
+
+    static void HoldThrottleSettings()
+    {
+        PlayerSettings.throttleUseRelative = throttleRelative ?? PlayerSettings.throttleUseRelative;
+        PlayerSettings.throttleUseNegative = throttleNegative ?? PlayerSettings.throttleUseNegative;
+    }
 
     /// <summary>
     /// What a stack frame in this assembly starts with: each namespace, and each top-level type outside any namespace, with

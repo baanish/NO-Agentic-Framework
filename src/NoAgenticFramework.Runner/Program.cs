@@ -1059,6 +1059,7 @@ internal static class Program
                 computerUse ? [Protocol.ComputerUseFlag] : null, !peer.Bare && options.Sound ? [Protocol.SoundFlag] : null,
                 !peer.Bare && options.NoActivate ? [Protocol.NoActivateFlag] : null, !peer.Bare && options.Potato ? [Protocol.PotatoFlag] : null, !peer.Bare && options.Headless ? [Protocol.HeadlessFlag] : null,
                 peer.Spec.SpawnAt is { } spawnAt ? [Protocol.SpawnAtFlag, spawnAt] : null,
+                peer.Bare ? null : Game.ThrottleArgs(scenario.ThrottleRelative, scenario.ThrottleNegative),
                 peer.Channel is null ? null : ["-ServerRemoteCommands", $"{peer.Channel.Port}"],
                 group ? GroupRun.NetArgs(peer, missionArg, udp, token, scenario.Lag is not null)
                     : Game.SessionNetArgs(options.SteamMp, recorded ? Game.RecordedJoin(options.Join) : options.Join, missionArg, scenario.HideJoinNotice),

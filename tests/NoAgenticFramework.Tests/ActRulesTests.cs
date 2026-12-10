@@ -43,6 +43,8 @@ internal static class ActRulesTests
             "any game action holds as a button");
         Expect(Error(("hold", "Roll"), ("value", "-0.5"), ("seconds", "2")) is null && Error(("hold", "Zoom View"), ("value", "1"), ("seconds", "1")) is null,
             "an axis action holds at a value");
+        Expect(Error(("hold", "Throttle"), ("value", "0.8"), ("seconds", "4.5")) is null && Error(("hold", "Throttle"), ("value", "-0.8"), ("seconds", "5.5")) is null,
+            "Throttle holds as an axis at a value");
         foreach (var notOne in new[] { Error(("gear", "up"), ("fire", "1")), Error(("dir", "+")), Error() })
         {
             Expect(notOne!.StartsWith("takes exactly one action (valid: station, ") && notOne.EndsWith("), or hold with dir or value, and seconds") && !notOne.Contains("hold, dir"),
@@ -53,7 +55,7 @@ internal static class ActRulesTests
         ExpectContains(Error(("hold", "Stick"), ("dir", "+"), ("seconds", "3"))!, "hold=Stick is not an action of the game (valid: Axis Modifier, Brake, ");
         ExpectText(Error(("hold", "Throttle"), ("dir", "up"), ("seconds", "3"))!, "dir=up: hold the action's positive (dir=+) or negative (dir=-) direction, or an axis at value=<-1..1>");
         ExpectText(Error(("hold", "Throttle"), ("seconds", "3"))!, "dir=: hold the action's positive (dir=+) or negative (dir=-) direction, or an axis at value=<-1..1>");
-        ExpectText(Error(("hold", "Throttle"), ("value", "1"), ("seconds", "3"))!, "hold=Throttle value= holds an axis, which the controller carries for Pan View, Tilt View, Zoom View, Pitch, Roll, Yaw: hold Throttle with dir=+|-");
+        ExpectText(Error(("hold", "Brake"), ("value", "1"), ("seconds", "3"))!, "hold=Brake value= holds an axis, which the controller carries for Pan View, Tilt View, Zoom View, Pitch, Roll, Yaw, Throttle: hold Brake with dir=+|-");
         ExpectText(Error(("hold", "Roll"), ("dir", "+"), ("value", "1"), ("seconds", "3"))!, "hold takes dir (a button) or value (an axis), not both");
         foreach (var value in new[] { "1.5", "-2", "left", "NaN" })
         {

@@ -1,0 +1,24 @@
+// The Throttle axis held at a value, as an analog throttle lever sets it, and own.afterburner, which reads the burner itself:
+// the throttle alone can't say whether it lit. throttle_settings holds the game's absolute throttle with no negative range for
+// this run only, so the axis value is the throttle; the player's own settings stay in PlayerPrefs. An absolute axis returns to
+// 0 when a hold ends, as a stick does when let go, and the game takes a small step at once but runs a large one up at its own
+// rate. The airborne template's Multirole1 has an afterburner. The vanilla game alone: clean tier, no mod under test.
+// From the repo root: no-agentic run examples/actions/throttle_axis.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
+  "mods": "clean",
+  "throttle_settings": { "relative": false, "negative": false },
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "require": { "path": "own.type", "eq": "Multirole1" }, "label": "the jet with an afterburner" },
+    { "require": { "path": "own.afterburner", "between": [0, 1] }, "label": "this game build's afterburner is read" },
+    { "act": { "hold": "Throttle", "value": 0.3, "seconds": 4 } },
+    { "check": { "all": [ { "path": "own.inputs.throttle", "between": [0.299, 0.301] }, { "path": "own.afterburner", "lt": 0.01 } ] }, "within": 1, "for": 2,
+      "label": "the axis at 0.3 sets a throttle of 0.3, which no button can, and the burner stays out" },
+    { "wait": { "path": "own.inputs.throttle", "eq": 0 }, "timeout": 5, "label": "the hold has ended and the axis is back at 0" },
+    { "act": { "hold": "Throttle", "value": 1, "seconds": 3 } },
+    { "check": { "path": "own.inputs.throttle", "eq": 1 }, "within": 2, "label": "the full axis runs the throttle up to 1" },
+    { "check": { "path": "own.afterburner", "gt": 0.5 }, "within": 10, "label": "the afterburner lights" },
+  ],
+}

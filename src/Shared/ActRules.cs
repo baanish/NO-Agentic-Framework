@@ -36,7 +36,7 @@ public static class ActRules
     };
 
     /// <summary>The actions the controller also carries as an axis, held at a value from -1 to 1 with <c>value=</c>.</summary>
-    public static readonly string[] AxisActions = { "Pan View", "Tilt View", "Zoom View", "Pitch", "Roll", "Yaw" };
+    public static readonly string[] AxisActions = { "Pan View", "Tilt View", "Zoom View", "Pitch", "Roll", "Yaw", "Throttle" };
 
     static readonly string[] Hold = { CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Value, CommandArgs.Seconds };
 

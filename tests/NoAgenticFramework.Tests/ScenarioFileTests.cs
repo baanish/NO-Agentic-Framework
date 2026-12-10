@@ -18,6 +18,8 @@ internal static class ScenarioFileTests
         ("launch ignores the steps but lints the rest", LaunchIgnoresSteps),
         ("stage reads and validates launch steps without requiring a verdict check", StageReadsSteps),
         ("hide_join_notice is listed, defaults off and can only be enabled in offline single player", HideJoinNotice),
+        ("throttle_settings is listed, leaves both settings to the player by default and takes relative and negative as true or false, either or both", ThrottleSettings),
+        ("own.afterburner is a number path a check can compare", AfterburnerPath),
         ("a run scenario needs a steps field", StepsRequired),
         ("the shared loader refuses a measurement without a record", MeasureWithoutRecord),
         ("the shared loader refuses a record-only scenario without measure", RecordWithoutMeasure),
@@ -79,6 +81,31 @@ internal static class ScenarioFileTests
         string scenario = $"{{ {Top} {optIn} \"steps\": [ {Check} ] }}";
         ExpectText(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, steamHost: true))[0], offlineOnly);
         ExpectText(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, joined: true))[0], offlineOnly);
+    }
+
+    static void ThrottleSettings()
+    {
+        const string shape = "throttle_settings: { \"relative\": true or false, \"negative\": true or false }, either or both";
+        ExpectContains(ScenarioFile.List(Templates), "throttle_settings");
+        var player = Parse(Check);
+        Expect(player.ThrottleRelative is null && player.ThrottleNegative is null, "without the field both settings stay the player's");
+        var relative = Parse(Check, Top + " \"throttle_settings\": { \"relative\": true },");
+        Expect(relative.ThrottleRelative == true && relative.ThrottleNegative is null, "relative alone leaves negative to the player");
+        var both = Parse(Check, Top + " \"throttle_settings\": { \"relative\": false, \"negative\": false },");
+        Expect(both.ThrottleRelative == false && both.ThrottleNegative == false, "false is a setting too, not the player's");
+        foreach (var bad in new[] { "{}", "true", "{ \"relative\": \"true\" }", "{ \"negative\": 1 }" })
+        {
+            ExpectText(Errors(Check, Top + $" \"throttle_settings\": {bad},")[0], shape);
+        }
+
+        ExpectText(Errors(Check, Top + " \"throttle_settings\": { \"relative\": true, \"sensitivity\": 2 },")[0],
+            "throttle_settings: unknown field \"sensitivity\" (valid: relative, negative)");
+    }
+
+    static void AfterburnerPath()
+    {
+        var s = Parse("{ \"check\": { \"path\": \"own.afterburner\", \"gt\": 0.01 } }");
+        ExpectText(string.Join(", ", s.Steps[0].Condition!.Paths), "own.afterburner");
     }
 
     static void SpeedField()
