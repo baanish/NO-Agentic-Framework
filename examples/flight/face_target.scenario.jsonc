@@ -1,0 +1,31 @@
+// Fly's face hold points a helicopter's nose at a ground unit, then at a ground point, from far off its nose each time. A
+// SAH-46 Chicane starts at rest 150 m over Sandrift Airbase's runway facing north, with a truck spawned on the ground about
+// 100 degrees to its right; the hold yaws the nose onto the truck and keeps it there, then turns it about 155 degrees onto a
+// ground point 2 km west of the start. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/flight/face_target.scenario.jsonc
+{
+  "mission": "face_target.mission.json",   // AttackHelo1, 150 m over the runway at x 27877, z -19300, heading 0, at rest
+  "mods": "clean",
+  "timeout": 150,
+  "steps": [
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "AttackHelo1" } ] },
+      "label": "the player flies a live Chicane" },
+    // An unarmed truck 1.5 km to the right and 260 m behind: about 100 degrees right of the nose
+    { "spawn": { "kind": "vehicle", "type": "Truck2-T", "faction": "Boscali", "left_m": -1500, "back_m": 260, "name": "T1" } },
+
+    { "fly": { "mode": "hold", "face": "T1", "alt_agl_m": 150 } },
+    { "require": { "path": "fly.boresight_err_deg", "gt": 60 }, "label": "the truck starts more than 60 degrees off the nose" },
+    { "wait": { "path": "fly.boresight_err_deg", "lt": 3 }, "timeout": 30, "hold": 2, "label": "the nose comes within 3 degrees of the truck" },
+    { "check": { "all": [ { "path": "fly.boresight_err_deg", "lt": 3 }, { "path": "own.alive", "eq": true } ] }, "for": 10,
+      "label": "the nose stays within 3 degrees of the truck for 10 s" },
+    { "record": { "path": "own.alt_agl_m" }, "label": "height above the ground while facing the truck" },
+    { "record": { "path": "own.gs_mps" }, "label": "ground speed while facing the truck" },
+
+    { "fly": { "mode": "hold", "x": 25877, "z": -19800, "alt_agl_m": 150 } },
+    { "require": { "path": "fly.boresight_err_deg", "gt": 60 }, "label": "the ground point starts more than 60 degrees off the nose" },
+    { "wait": { "path": "fly.boresight_err_deg", "lt": 3 }, "timeout": 30, "hold": 2, "label": "the nose comes within 3 degrees of the ground point" },
+    { "check": { "all": [ { "path": "fly.boresight_err_deg", "lt": 3 }, { "path": "own.alive", "eq": true } ] }, "for": 10,
+      "label": "the nose stays within 3 degrees of the ground point for 10 s" },
+    { "record": { "path": "own.alt_agl_m" }, "label": "height above the ground while facing the ground point" },
+  ],
+}
