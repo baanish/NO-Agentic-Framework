@@ -3,16 +3,18 @@ Builds the framework and installs the no-agentic tool into this repo's .cache/to
 registrations (.mcp.json for Claude Code, .codex/config.toml for Codex) run. Nothing is installed globally.
 Checks the installed plugin is the one just built: a same-version reinstall once left the previous plugin in the
 tool store.
-  pwsh -File tools/Install-Local.ps1 [-SkipBuild] [-GameDir '<game folder>']
+  pwsh -File tools/Install-Local.ps1 [-SkipBuild] [-GameDir '<game folder>'] [-AllowUncapturedSamplePaths]
+-AllowUncapturedSamplePaths installs a branch that adds a sample path before a run has captured its fixture: the catalog
+test reads SKIP for that path instead of FAIL (docs/REFERENCE.md, "A new sample path").
 Connected MCP servers may keep running: they keep the copy they started on, and new processes get the new build.
 #>
-param([switch]$SkipBuild, [string]$GameDir)
+param([switch]$SkipBuild, [string]$GameDir, [switch]$AllowUncapturedSamplePaths)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $tools = Join-Path $root '.cache/tools'
 if (Get-Process NuclearOption -ErrorAction SilentlyContinue) { throw 'Nuclear Option is running; close it first' }
 if (-not $SkipBuild) {
-    $buildArgs = @('-File', (Join-Path $root 'build/Build.ps1')) + ($GameDir ? @('-GameDir', $GameDir) : @())
+    $buildArgs = @('-File', (Join-Path $root 'build/Build.ps1')) + ($GameDir ? @('-GameDir', $GameDir) : @()) + ($AllowUncapturedSamplePaths ? @('-AllowUncapturedSamplePaths') : @())
     pwsh @buildArgs
     if ($LASTEXITCODE -ne 0) { throw 'build failed' }
 }

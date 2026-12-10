@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$GameDir)
+param([string]$GameDir, [switch]$AllowUncapturedSamplePaths)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -14,7 +14,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Plugin build failed.' }
 dotnet build (Join-Path $root 'tests\fixtures\FixtureMod\FixtureMod.csproj') -c Release "-p:GameDir=$game"
 if ($LASTEXITCODE -ne 0) { throw 'Fixture mod build failed.' }
 
-dotnet run --project (Join-Path $root 'tests\NoAgenticFramework.Tests') -c Release
+# -AllowUncapturedSamplePaths lets a sample path no recorded fixture holds yet read as SKIP, for the run that captures it (docs/REFERENCE.md).
+$testArgs = $AllowUncapturedSamplePaths ? @('--', '--allow-uncaptured-sample-paths') : @()
+dotnet run --project (Join-Path $root 'tests\NoAgenticFramework.Tests') -c Release @testArgs
 if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
 
 # The runner ships the plugin DLL and the templates inside its tool package, so the plugin builds first.

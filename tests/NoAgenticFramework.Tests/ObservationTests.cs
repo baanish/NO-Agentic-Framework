@@ -18,6 +18,7 @@ internal static class ObservationTests
         ("a part counts by its hit points as a fraction of new, and none once detached", PartHealth),
         ("a list of strings reads as one string and its count, a keyed list keys only the items with a name, and a watched name counts its visible instances", Flattening),
         ("every field a recorded sample holds is in the catalog", RecordedSampleMatchesCatalog),
+        ("a catalog path no recorded sample holds fails, and reads as SKIP only when uncaptured paths are allowed", UncapturedSamplePaths),
         ("body rates, attack and sideslip read in the attitude's signs, and every pilot state is a word lint knows", FlightSigns),
         ("a runway offset reads right of the centreline and short of the touchdown point as positive, whatever way the runway runs", RunwayOffsets),
         ("mass properties weigh each body's centre and move each body's rotated tensor to the common centre by the parallel axis theorem", MassOfBodies),
@@ -83,7 +84,49 @@ internal static class ObservationTests
         var written = samples.SelectMany(s => s.Fields.Where(f => !(f.Value is "" && s.Fields.ContainsKey(f.Key + "." + SampleFields.Count) && !SampleFields.All.Contains(f.Key))))
             .Select(f => f.Key).Where(k => k is not (RecordFields.Kind or RecordFields.SimTime or RecordFields.WallTime or RecordFields.Frame))
             .Select(Template).Distinct().Order().ToList();
-        ExpectText(string.Join(", ", written), string.Join(", ", SampleFields.All.Order()));
+        MatchCatalog(written, SampleFields.All, AllowUncapturedSamplePaths);
+    }
+
+    /// <summary>
+    /// Fails unless the recorded fields are exactly the catalog. With allowUncaptured, a catalog path no recorded sample holds reads as SKIP
+    /// naming it, for a branch that adds a sample path before a run captures it; a recorded field the catalog lacks still fails.
+    /// </summary>
+    static void MatchCatalog(IReadOnlyList<string> written, IReadOnlyList<string> catalog, bool allowUncaptured)
+    {
+        var uncaptured = catalog.Except(written).Order().ToList();
+        if (allowUncaptured && uncaptured.Count > 0 && !written.Except(catalog).Any())
+        {
+            throw new SkipException($"no recorded sample holds {string.Join(", ", uncaptured)}; capture one before merge (docs/REFERENCE.md, \"A new sample path\")");
+        }
+
+        ExpectText(string.Join(", ", written), string.Join(", ", catalog.Order()));
+    }
+
+    static void UncapturedSamplePaths()
+    {
+        var catalog = new[] { "a", "b", "c" };
+        string Outcome(string[] written, bool allowUncaptured)
+        {
+            try
+            {
+                MatchCatalog(written, catalog, allowUncaptured);
+                return "pass";
+            }
+            catch (SkipException skip)
+            {
+                return "skip: " + skip.Message;
+            }
+            catch (InvalidOperationException)
+            {
+                return "fail";
+            }
+        }
+
+        ExpectText(Outcome(new[] { "a", "b", "c" }, false), "pass");
+        ExpectText(Outcome(new[] { "a", "b", "c" }, true), "pass");
+        ExpectText(Outcome(new[] { "a" }, false), "fail");
+        ExpectContains(Outcome(new[] { "a" }, true), "skip: no recorded sample holds b, c;");
+        ExpectText(Outcome(new[] { "a", "x" }, true), "fail");
     }
 
     static void Compass()
