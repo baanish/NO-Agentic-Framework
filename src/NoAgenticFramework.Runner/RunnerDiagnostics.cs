@@ -99,12 +99,14 @@ internal static class RunnerDiagnostics
 
     /// <summary>
     /// Doctor's build id line. A game copy outside a Steam library has no manifest, and runs there record the build hash alone,
-    /// so a missing manifest is no launch blocker; a manifest that is there but yields no build id still blocks.
+    /// so a missing manifest is no launch blocker, nor is a missing hash file beside it; a manifest that is there but yields no build id still blocks.
     /// </summary>
     internal static string BuildIdProbe(string install)
     {
         string build = Game.Build(install);
-        if (!File.Exists(Game.ManifestPath(install))) return $"{build}: no Steam manifest, as for a game folder outside a Steam library; runs record the build hash only";
+        if (!File.Exists(Game.ManifestPath(install)))
+            return $"{build}: no Steam manifest, as for a game folder outside a Steam library; runs record "
+                + (File.Exists(Path.Combine(install, "build-hash.txt")) ? "the build hash only" : "neither build id nor build hash");
         if (build.StartsWith("unknown", StringComparison.Ordinal)) throw new IOException($"build id unavailable: {build}");
         return $"{build}; hash file {Path.Combine(install, "build-hash.txt")}";
     }

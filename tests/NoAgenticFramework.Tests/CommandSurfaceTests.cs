@@ -33,6 +33,8 @@ internal static class CommandSurfaceTests
         ExpectText(RunnerDiagnostics.BuildIdProbe(game("library")), $"20553317 (3f729f837227); hash file {Path.Combine(game("library"), "build-hash.txt")}");
         ExpectText(RunnerDiagnostics.BuildIdProbe(Fixture(Path.Combine("build_id", "copy", "game"))),
             "unknown (3f729f837227): no Steam manifest, as for a game folder outside a Steam library; runs record the build hash only");
+        ExpectText(RunnerDiagnostics.BuildIdProbe(Fixture(Path.Combine("build_id", "copy", "no_hash"))),
+            "unknown (unknown): no Steam manifest, as for a game folder outside a Steam library; runs record neither build id nor build hash");
         try
         {
             RunnerDiagnostics.BuildIdProbe(game("no_buildid"));
