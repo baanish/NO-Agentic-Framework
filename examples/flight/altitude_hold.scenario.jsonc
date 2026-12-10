@@ -1,0 +1,33 @@
+// Fly's altitude hold through large altitude changes with the wings level: the airborne template's Multirole1 settles level
+// at 3,000 m, descends to 1,000 m, climbs for 4,000 m and, 10 s into the climb, descends to 1,000 m again, each held on
+// heading 0. Each descent starts with the hold's aim, 5 km ahead at the altitude, far more than 7.6 degrees below the flight
+// path. Roll is checked on every sample from each command until its altitude holds. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/flight/altitude_hold.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL over land (about 400 m of ground below), heading 0, 220 m/s
+  "mods": "clean",
+  "timeout": 300,
+  "steps": [
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] },
+      "label": "the player flies a live Multirole1" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "require": { "all": [ { "path": "own.alt_msl_m", "near": 3000, "tol": 50 }, { "path": "own.roll_deg", "near": 0, "tol": 2 } ] },
+      "within": 30, "for": 2, "label": "level at 3,000 m, wings level" },
+
+    { "fly": { "mode": "hold", "alt_msl_m": 1000, "hdg_deg": 0, "throttle": 0.6 } },
+    { "check": { "path": "own.roll_deg", "near": 0, "tol": 5 }, "for": 40, "label": "the descent from level keeps the wings within 5 degrees of level" },
+    { "check": { "all": [ { "path": "own.alt_msl_m", "near": 1000, "tol": 50 }, { "path": "own.roll_deg", "near": 0, "tol": 5 } ] },
+      "within": 30, "for": 2, "label": "level at 1,000 m, wings level" },
+
+    { "fly": { "mode": "hold", "alt_msl_m": 4000, "hdg_deg": 0, "throttle": 1 } },
+    { "check": { "path": "own.roll_deg", "near": 0, "tol": 5 }, "for": 10, "label": "the pull into the climb keeps the wings within 5 degrees of level" },
+
+    { "fly": { "mode": "hold", "alt_msl_m": 1000, "hdg_deg": 0, "throttle": 0.6 } },
+    // The push from a 30 degree climb at 325 m/s holds -1.5 to -2 g for about 8 s. Under negative g, AutoAim's bank-to-turn
+    // heading correction turns the jet the other way, so a heading drift of under 2 degrees grows the bank to about 7 degrees
+    // until the load turns positive. Aimed at the altitude itself, the same push rolled inverted.
+    { "check": { "path": "own.roll_deg", "near": 0, "tol": 10 }, "for": 50, "label": "the descent from the climb keeps the wings within 10 degrees of level" },
+    { "check": { "all": [ { "path": "own.alt_msl_m", "near": 1000, "tol": 50 }, { "path": "own.roll_deg", "near": 0, "tol": 5 } ] },
+      "within": 30, "for": 2, "label": "level at 1,000 m again, wings level" },
+  ],
+}

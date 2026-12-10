@@ -39,14 +39,18 @@ public static class FlightRules
         return $"mode={mode} takes {takes}{(mode == CommandArgs.ModeHold ? " (alt_msl_m or pitch_deg, never both)" : "")}{(extra.Count > 0 ? $", not {string.Join(", ", extra)}" : "")}";
     }
 
-    /// <summary>How far below the flight path a <c>pitch_deg</c> hold aims at most.</summary>
+    /// <summary>How far ahead the hold aims, on its heading.</summary>
+    public const double HoldAimAheadM = 5000;
+
+    /// <summary>How far below the flight path the hold aims at most.</summary>
     public const double HoldDiveLeadDeg = 5;
 
-    /// <summary>How fast a <c>pitch_deg</c> hold lowers its aim, in degrees a second.</summary>
+    /// <summary>How fast the hold lowers its aim, in degrees a second.</summary>
     public const double HoldDiveRateDps = 4;
 
     /// <summary>
-    /// The climb angle a <c>pitch_deg</c> hold aims AutoAim at this step, from the one it aimed at last: the held angle, but
+    /// The climb angle the hold aims AutoAim at this step, from the one it aimed at last: the held angle, which for an altitude
+    /// hold is the angle to its altitude <see cref="HoldAimAheadM"/> ahead, but
     /// lowered toward it at no more than <see cref="HoldDiveRateDps"/> from the last aim or the flight path, whichever is lower,
     /// and never more than <see cref="HoldDiveLeadDeg"/> below the flight path. AutoAim banks to put the lift toward its aim after biasing the aim up by 1 / max(error, 5 deg)
     /// (AutopilotPlane.cs:79), so an aim more than about 7.6 degrees below the flight path asks for an inverted bank (clamped to
@@ -54,8 +58,10 @@ public static class FlightRules
     /// -25 degree hold from level flight rolled to 140 degrees one way and 80 the other before it pushed. Within the lead the
     /// bias keeps the wanted bank level and the push comes from pitch alone. An aim held at the lead's full depth pushed a
     /// Multirole1 at 300 m/s to -5.6 g, where it yawed off the heading and rolled 50 degrees to turn back, so the aim also
-    /// descends at a set rate (about -1 g at that speed). A climb aims at the held angle at once, since the bias only adds to it.
+    /// descends at a set rate (about -1 g at that speed). A climb aims at the held angle at once, since the bias only adds to it. An altitude hold 2,000 m above its
+    /// altitude asks for 22 degrees below level flight, so a large descent gets the same lead and rate.
     /// </summary>
-    public static double HoldAimClimbDeg(double pitchDeg, double lastAimDeg, double flightPathDeg, double dtS) =>
-        Math.Max(pitchDeg, Math.Max(Math.Min(lastAimDeg, flightPathDeg) - HoldDiveRateDps * dtS, flightPathDeg - HoldDiveLeadDeg));
+    public static double HoldAimClimbDeg(double? pitchDeg, double altToGoM, double lastAimDeg, double flightPathDeg, double dtS) =>
+        Math.Max(pitchDeg ?? Math.Atan2(altToGoM, HoldAimAheadM) * 180 / Math.PI,
+            Math.Max(Math.Min(lastAimDeg, flightPathDeg) - HoldDiveRateDps * dtS, flightPathDeg - HoldDiveLeadDeg));
 }

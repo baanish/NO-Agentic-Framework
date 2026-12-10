@@ -14,7 +14,7 @@ namespace NoAgenticFramework;
 /// </summary>
 internal static class Fly
 {
-    const float AimAheadM = 5000f;
+    const float AimAheadM = (float)FlightRules.HoldAimAheadM;
 
     internal static AccessTools.FieldRef<PilotPlayerState, GLOC>? gloc;
     static AccessTools.FieldRef<PilotPlayerState, float>? pilotStrength;
@@ -105,7 +105,8 @@ internal static class Fly
             var ac = pilot.aircraft;
             var ahead = Quaternion.Euler(0f, hdgDeg, 0f) * Vector3.forward;
             var aim = ac.GlobalPosition() + ahead * AimAheadM;
-            aim.y = pitchDeg is { } angle ? ac.GlobalPosition().y + Mathf.Tan(AimClimbDeg(ac, angle) * Mathf.Deg2Rad) * AimAheadM : altMslM;
+            aimClimbDeg = (float)FlightRules.HoldAimClimbDeg(pitchDeg, altMslM - ac.GlobalPosition().y, aimClimbDeg, FlightPathDeg(ac), Time.fixedDeltaTime);
+            aim.y += Mathf.Tan(aimClimbDeg * Mathf.Deg2Rad) * AimAheadM;
             aiming = true;
             ac.autopilot.AutoAim(aim, aimVelocity: true, ignoreCollisions: false, runwayAlign: false, 0.95f, 135f, followTerrain: false, 0f, Vector3.zero);
             return false;
@@ -121,9 +122,6 @@ internal static class Fly
             aiming = false;
         }
     }
-
-    static float AimClimbDeg(Aircraft ac, float pitch) =>
-        aimClimbDeg = (float)FlightRules.HoldAimClimbDeg(pitch, aimClimbDeg, FlightPathDeg(ac), Time.fixedDeltaTime);
 
     static float FlightPathDeg(Aircraft ac) => (float)ObservationRules.PitchDeg(ac.rb.velocity.normalized.y);
 
