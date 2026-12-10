@@ -9,6 +9,11 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The same source, game and BepInEx assemblies and SDK build the same Release DLL bytes in any checkout folder at any commit.
+         A PDB would stamp the DLL with the PDB's path and with an id that changes whenever a line moves. The tool never ships it.
+         The commit in the informational version would change the DLL at every commit. The runner records its own commit as runner_commit. -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <!-- Assembly-CSharp transitively references a newer compression facade that this plugin never uses. -->
     <NoWarn>$(NoWarn);MSB3277</NoWarn>
