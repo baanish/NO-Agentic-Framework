@@ -150,9 +150,16 @@ internal sealed class Observation
         }
         else
         {
-            nozzleAircraft = AccessTools.FieldRefAccess<JetNozzle, Aircraft>("aircraft");
-            nozzleStages = stages;
-            stageAmount = amount;
+            try
+            {
+                nozzleAircraft = AccessTools.FieldRefAccess<JetNozzle, Aircraft>("aircraft");
+                nozzleStages = stages;
+                stageAmount = amount;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning($"own.afterburner is left out of the sample: {e.Message}");
+            }
         }
 
         var takeDamage = AccessTools.DeclaredMethod(typeof(Missile), nameof(Missile.TakeDamage),
@@ -198,7 +205,7 @@ internal sealed class Observation
         }
         else if (bound != null && parts.Count != bound.GetAllParts().Count)
         {
-            // Parts register over the first frames after spawn, so the damage subscriptions follow the list.
+            // Parts register over the first frames after spawn, so the damage subscriptions and the afterburner's nozzles follow the list.
             UnbindParts();
             BindParts(bound);
         }
@@ -254,18 +261,23 @@ internal sealed class Observation
             Plugin.Log.LogInfo($"own.airbrake reads {airbrakes.Count} Airbrake components and {splits.Count} split surfaces on {ac.definition.jsonKey}.");
         }
 
-        if (nozzleAircraft != null)
-        {
-            afterburnerNozzles.AddRange(UnityEngine.Object.FindObjectsOfType<JetNozzle>(includeInactive: true)
-                .Where(n => nozzleAircraft(n) == ac && nozzleStages!.GetValue(n) is Array { Length: > 0 }));
-            Plugin.Log.LogInfo($"own.afterburner reads {afterburnerNozzles.Count} jet nozzles with an afterburner on {ac.definition.jsonKey}.");
-        }
-
         BindParts(ac);
     }
 
     void BindParts(Aircraft ac)
     {
+        if (nozzleAircraft != null)
+        {
+            int before = afterburnerNozzles.Count;
+            afterburnerNozzles.Clear();
+            afterburnerNozzles.AddRange(UnityEngine.Object.FindObjectsOfType<JetNozzle>(includeInactive: true)
+                .Where(n => nozzleAircraft(n) == ac && nozzleStages!.GetValue(n) is Array { Length: > 0 }));
+            if (afterburnerNozzles.Count != before)
+            {
+                Plugin.Log.LogInfo($"own.afterburner reads {afterburnerNozzles.Count} jet nozzles with an afterburner on {ac.definition.jsonKey}.");
+            }
+        }
+
         parts.Clear();
         parts.AddRange(ac.GetAllParts());
         parts.ForEach(p => p.onApplyDamage += PartDamage);
