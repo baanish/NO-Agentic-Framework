@@ -64,4 +64,13 @@ public static class FlightRules
     public static double HoldAimClimbDeg(double? pitchDeg, double altToGoM, double lastAimDeg, double flightPathDeg, double dtS) =>
         Math.Max(pitchDeg ?? Math.Atan2(altToGoM, HoldAimAheadM) * 180 / Math.PI,
             Math.Max(Math.Min(lastAimDeg, flightPathDeg) - HoldDiveRateDps * dtS, flightPathDeg - HoldDiveLeadDeg));
+
+
+    /// <summary>
+    /// The roll error the hold passes to AutoAim's controller, in degrees with positive rolling right: AutoAim's own, but the way
+    /// to wings level while the load is negative. AutoAim corrects the heading by banking the lift toward it, and under negative
+    /// g the banked lift turns the jet the other way, so a heading drift and the bank grow together until the load turns
+    /// positive: a Multirole1 pushing from a 30 degree climb at 325 m/s held -1.5 to -2 g for 8 s and banked 7.5 degrees.
+    /// </summary>
+    public static double HoldRollErrDeg(double autoAimRollErrDeg, double rollDeg, double loadG) => loadG < 0 ? -rollDeg : autoAimRollErrDeg;
 }

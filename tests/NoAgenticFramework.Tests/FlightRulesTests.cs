@@ -11,7 +11,16 @@ internal static class FlightRulesTests
         ("fly's arguments: hold and takeoff take the hold's three numbers, ai and land an optional target, taxi and off nothing", Args),
         ("a pitch_deg hold lowers its aim at a set rate, never below the depth under the flight path where AutoAim stays wings level", HoldAimLeadsDive),
         ("an altitude hold far above its altitude lowers its aim by the pitch_deg dive's rule, and climbs at once", HoldAltitudeAimLeadsDescent),
+        ("under negative g the hold rolls toward wings level, and otherwise keeps AutoAim's roll", HoldRollLevelUnderNegativeG),
     };
+
+    static void HoldRollLevelUnderNegativeG()
+    {
+        Expect(FlightRules.HoldRollErrDeg(0.2, 7, -1.5) == -7, "a push banked 7 degrees right rolls back left to level, not on to AutoAim's 7.2");
+        Expect(FlightRules.HoldRollErrDeg(0.2, -7, -0.1) == 7, "a push banked 7 degrees left rolls back right to level");
+        Expect(FlightRules.HoldRollErrDeg(0.2, 7, 0.5) == 0.2, "with the load positive the hold keeps AutoAim's roll");
+        Expect(FlightRules.HoldRollErrDeg(30, 0, 1) == 30, "a turn under positive g keeps AutoAim's bank");
+    }
 
     static bool WingsLevel(double aimDeg, double pathDeg)
     {

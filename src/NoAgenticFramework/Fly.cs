@@ -129,7 +129,8 @@ internal static class Fly
     /// AutoAim steers the ground track onto the heading with pitch and roll, but its yaw error turns the nose onto that same
     /// heading (AutopilotPlane.cs:82). In a crosswind both can't hold, so the jet flew wing low: rudder holding a sideslip and
     /// a steady bank against the drift. During the hold's AutoAim the yaw error is the sideslip against the air instead, so the
-    /// nose crabs into the wind with the wings level; in calm air the two agree.
+    /// nose crabs into the wind with the wings level; in calm air the two agree. Under negative g the roll error levels the
+    /// wings (<see cref="FlightRules.HoldRollErrDeg"/>).
     /// </summary>
     static void ApplyInputsPrefix(ref Vector3 error)
     {
@@ -140,6 +141,8 @@ internal static class Fly
 
         var cockpit = target!.cockpit.xform;
         error.y = TargetCalc.GetAngleOnAxis(cockpit.forward, target.rb.velocity - target.GetWindVelocity(), cockpit.up);
+        var t = target.transform;
+        error.z = (float)FlightRules.HoldRollErrDeg(error.z, ObservationRules.RollDeg(t.right.y, t.up.y), Vector3.Dot(target.accel + Vector3.up, t.up));
     }
 
     static void ThrottlePostfix(PilotPlayerState __instance)
