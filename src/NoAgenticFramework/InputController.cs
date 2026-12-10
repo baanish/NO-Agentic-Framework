@@ -12,7 +12,7 @@ namespace NoAgenticFramework;
 /// Decision 7's input path: a Rewired CustomController on the player whose buttons map to game actions, one per direction of
 /// each action in Rewired's list, and whose axes map to <see cref="ActRules.AxisActions"/>, so <c>act hold</c> is a real held
 /// input. The game and any mod read it through GetAxisRaw and GetCurrentInputSources as they read a physical button or stick
-/// bound to the action (its source's controller type Custom, its element a Button or an Axis). InputLock switches off only Keyboard, Mouse and Joystick maps, so this is the one Rewired
+/// bound to the action (its source's controller type Custom, its element a Button or an Axis). InputLock switches off only Keyboard and Joystick maps and the Mouse controller, so this is the one Rewired
 /// input left on, and Unity's Input never sees it, so it writes no human_input. Its definition goes into Rewired's user data
 /// when the first hold makes the controller: Rewired reads a custom controller's definition only then
 /// (UserData.GetCustomControllerById, a lookup in the list), so its boot needs no patch. This game's Rewired ignores every
@@ -83,14 +83,26 @@ internal static class InputController
 
     /// <summary>
     /// <paramref name="notches"/> on Zoom View, the action the game binds the mouse wheel to (DynamicMap.MapControls zooms the
-    /// full map by it), since InputLock keeps the physical mouse's map off; why not, or null. The axis holds at most one notch,
-    /// so the notches spread over one frame each, as a person rolls them.
+    /// full map by it), since InputLock keeps the physical mouse off; why not, or null. <paramref name="zoomView"/> says whether
+    /// they went to Zoom View: only while a Mouse map that binds it is on (<see cref="InputRules.WheelZoomsView"/>), so the
+    /// game's chat box or a mod that switches the player's Mouse maps off stops them, as it stops a person's wheel. The axis
+    /// holds at most one notch, so the notches spread over one frame each, as a person rolls them.
     /// </summary>
-    public static string? Scroll(float notches)
+    public static string? Scroll(float notches, out bool zoomView)
     {
+        zoomView = false;
         if (scrollFramesLeft > 0 || ReInput.isReady && ReInput.players.GetPlayer(0).GetAxis(ZoomView) != 0)
         {
             return "Zoom View is still rolling the last scroll; wait for it, as a check with a within does";
+        }
+
+        if (ReInput.isReady)
+        {
+            int action = ReInput.mapping.GetActionId(ZoomView);
+            if (!InputRules.WheelZoomsView(ReInput.players.GetPlayer(0).controllers.maps.GetAllMaps(ControllerType.Mouse).Select(m => (m.enabled, m.ContainsAction(action)))))
+            {
+                return null;
+            }
         }
 
         int frames = Math.Max(1, (int)Math.Ceiling(Math.Abs(notches)));
@@ -100,6 +112,7 @@ internal static class InputController
         }
 
         scrollFramesLeft = frames;
+        zoomView = true;
         return null;
     }
 

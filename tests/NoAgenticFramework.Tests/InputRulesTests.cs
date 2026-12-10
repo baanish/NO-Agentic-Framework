@@ -14,6 +14,7 @@ internal static class InputRulesTests
         ("a UI name with a slash is the end of a graphic's path in whole names; one without is its GameObject name, and a whole path picks its own graphic first", GraphicPath),
         ("a combo names Unity KeyCodes, Shift and a bare digit as the left shift and the number row; a by-name read maps Unity's key names onto them", Keys),
         ("a pointer move or pointer=off sent while a mouse button is due to go up takes effect the frame after it goes up, so the click lands; else the next frame", PointerFrame),
+        ("a scroll reaches Zoom View only while a Mouse map that binds it is on, so a mod or the chat box switching the Mouse maps off stops it", WheelZoomsView),
     };
 
     static string? Error(params (string Key, string Value)[] args) => InputRules.ArgsError(args.ToDictionary(a => a.Key, a => a.Value));
@@ -76,6 +77,14 @@ internal static class InputRulesTests
         Expect(InputRules.PointerFrame(100, new int[0]) == 101, "no mouse button: the next frame");
         Expect(InputRules.PointerFrame(100, new[] { 90, 100 }) == 101, "a button already up by this frame is not waited for");
         Expect(InputRules.PointerFrame(100, new[] { int.MaxValue }) == 101, "a button held with no up due is not waited for");
+    }
+
+    static void WheelZoomsView()
+    {
+        Expect(InputRules.WheelZoomsView(new[] { (true, false), (true, true) }), "an enabled Mouse map binds Zoom View");
+        Expect(!InputRules.WheelZoomsView(new[] { (false, true), (false, false) }), "every Mouse map switched off, as a mod or the chat box does");
+        Expect(!InputRules.WheelZoomsView(new[] { (false, true), (true, false) }), "the map that binds Zoom View is off while another is on");
+        Expect(!InputRules.WheelZoomsView(new (bool, bool)[0]), "the player has no Mouse map");
     }
 
     static void UnitIcon()

@@ -34,7 +34,8 @@ namespace NoAgenticFixture;
 /// mouse button, pointer move and scroll, a left shift read by name and typed text, for the input command. Its RepeatLine
 /// setting logs the same warning every frame, for the trace's collapsing of repeated log lines. Its LateName setting makes
 /// two graphics that take a watched name some seconds later, one by a rename and one by an Image added to its bare
-/// CanvasRenderer, for UI readback of a name taken late. In
+/// CanvasRenderer, for UI readback of a name taken late. Its SuspendMouseMaps setting switches the player's Rewired Mouse
+/// maps off as a mod that takes the wheel for its own UI does, for a scroll that honours it. In
 /// a multiplayer game (M1) a host sends each new Send setting to every client as a network message of its own, through the
 /// game's Mirage messaging, and a client with the mod logs the text it receives; a client without it has no handler for the
 /// message. It ships only in the framework repo and loads only when a scenario lists it.
@@ -78,6 +79,8 @@ public sealed class FixturePlugin : BaseUnityPlugin
     GameObject? buttonCanvas;
     ConfigEntry<bool> twin = null!;
     GameObject? twinCanvas;
+    ConfigEntry<bool> suspendMouseMaps = null!;
+    readonly HashSet<ControllerMap> suspendedMaps = new();
     CombatHUD? hud;
     Canvas? canvas;
     Image? arrow;
@@ -97,6 +100,14 @@ public sealed class FixturePlugin : BaseUnityPlugin
         twin = Config.Bind("Fixture", "Twin", false, "With Button on, show a second button of the same name left of it, on a canvas of its own, that logs its clicks apart");
         repeatLine = Config.Bind("Fixture", "RepeatLine", false, "Log the same warning every frame, for the trace's collapsing of repeated log lines");
         lateName = Config.Bind("Fixture", "LateName", 0f, "Seconds after this is set above 0 at which the fixture renames a graphic it made then, AgenticFixturePending, to AgenticFixtureLate and adds an Image to AgenticFixtureLateGraphic, a bare CanvasRenderer it made then, for UI readback of a name taken late");
+        suspendMouseMaps = Config.Bind("Fixture", "SuspendMouseMaps", false, "Switch off the player's Rewired Mouse maps that are on and keep them off, as a mod that takes the mouse wheel for its own UI does; off switches back on only the ones it switched off");
+        suspendMouseMaps.SettingChanged += (_, _) =>
+        {
+            if (!suspendMouseMaps.Value)
+            {
+                ResumeMouseMaps();
+            }
+        };
         inputReader = Config.Bind("Fixture", "InputReader", KeyCode.None, "A key whose down, hold and up the fixture logs, with every mouse button, pointer move and scroll, as UnityEngine.Input reads them; None reads nothing");
         busyMs.SettingChanged += (_, _) => Logger.LogInfo($"Fixture busy wait {busyMs.Value.ToString(CultureInfo.InvariantCulture)} ms per frame");
         var send = Config.Bind("Net", "Send", "", "Text a multiplayer host sends every client as the fixture's own network message, each time it changes");
@@ -210,6 +221,11 @@ public sealed class FixturePlugin : BaseUnityPlugin
         }
 
         var player = ReInput.players.GetPlayer(0);
+        if (suspendMouseMaps.Value)
+        {
+            SuspendMouseMaps(player);
+        }
+
         float raw = player.GetAxisRaw("Throttle");
         bool down = Mathf.Abs(raw) > 0.5f && (heldReader.Value == HeldMode.Held || raw != player.GetAxisRawPrev("Throttle"));
         if (down && heldS == 0f)
@@ -228,6 +244,39 @@ public sealed class FixturePlugin : BaseUnityPlugin
         {
             Logger.LogInfo("Fixture throttle held 1 s");
         }
+    }
+
+    /// <summary>
+    /// A mod's suspension of the mouse, as NO Map Overhaul does it: only the Mouse maps that are on go off, held off every frame
+    /// against the chat box turning them back on, and only those come back. Each new count is logged.
+    /// </summary>
+    void SuspendMouseMaps(Rewired.Player player)
+    {
+        int before = suspendedMaps.Count;
+        foreach (var map in player.controllers.maps.GetAllMaps(ControllerType.Mouse))
+        {
+            if (map.enabled)
+            {
+                map.enabled = false;
+                suspendedMaps.Add(map);
+            }
+        }
+
+        if (suspendedMaps.Count > before)
+        {
+            Logger.LogInfo($"Fixture mouse maps suspended: {suspendedMaps.Count}");
+        }
+    }
+
+    void ResumeMouseMaps()
+    {
+        foreach (var map in suspendedMaps)
+        {
+            map.enabled = true;
+        }
+
+        Logger.LogInfo($"Fixture mouse maps resumed: {suspendedMaps.Count}");
+        suspendedMaps.Clear();
     }
 
     void LateUpdate()

@@ -85,6 +85,13 @@ public static class InputRules
     public static int PointerFrame(int frame, IEnumerable<int> mouseUps) =>
         mouseUps.Where(up => up != int.MaxValue && up > frame).Select(up => up + 1).DefaultIfEmpty(frame + 1).Max();
 
+    /// <summary>
+    /// Whether a scroll reaches Zoom View, the game's wheel action: only while one of the player's Rewired Mouse maps is on and
+    /// binds it, as a person's wheel does. The game's chat box switches every Mouse map off while it is open
+    /// (ChatBox.OnEnable), and a mod that takes the wheel for its own UI does the same.
+    /// </summary>
+    public static bool WheelZoomsView(IEnumerable<(bool Enabled, bool BindsZoomView)> mouseMaps) => mouseMaps.Any(m => m.Enabled && m.BindsZoomView);
+
     /// <summary>A place as screen pixels, or null for a UI graphic's name.</summary>
     public static (float X, float Y)? Pixels(string at)
     {

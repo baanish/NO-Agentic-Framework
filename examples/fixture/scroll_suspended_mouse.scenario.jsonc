@@ -1,0 +1,39 @@
+// A scroll honours a mod that switches the player's Rewired Mouse maps off, as a mod does to take the mouse wheel for its
+// own UI: while they are off the notches reach UnityEngine.Input but not Zoom View, so the full map keeps its zoom. The
+// fixture mod's SuspendMouseMaps setting switches off the Mouse maps it finds on, and only those come back when it turns off.
+// Clean tier: the framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/scroll_suspended_mouse.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "config": { "com.baanish.nuclearoption.agenticfixture": { "Fixture": { "InputReader": "Space" } } },
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "act": { "map": "open" } },
+    { "require": { "path": "map_open", "eq": true }, "within": 2, "label": "the full map is open" },
+    { "require": { "path": "map_zoom", "eq": 2 }, "label": "the map opens at the game's default zoom, 2" },
+    { "input": { "pointer": "960,540" } },
+
+    { "input": { "scroll": 1 } },
+    { "check": { "path": "map_zoom", "near": 2.1, "tol": 0.001 }, "within": 2, "for": 0.5, "label": "with the Mouse maps on, a notch up zooms in 5%" },
+
+    { "mark": { "label": "suspend" } },
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "SuspendMouseMaps", "value": "true" } },
+    { "require": { "log": "^Fixture mouse maps suspended: [1-9]", "source": "NO Agentic Fixture", "since": "suspend" }, "within": 2,
+      "label": "the fixture found the Mouse maps on and switched them off" },
+    { "mark": { "label": "suspended scroll" } },
+    { "input": { "scroll": 1 } },
+    { "check": { "log": "^Fixture input scroll 1 at frame ", "source": "NO Agentic Fixture", "since": "suspended scroll" }, "within": 2,
+      "label": "the notch still reaches UnityEngine.Input" },
+    { "check": { "path": "map_zoom", "near": 2.1, "tol": 0.001 }, "for": 1, "label": "with the Mouse maps off, the notch leaves the map's zoom alone" },
+
+    { "mark": { "label": "resume" } },
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "SuspendMouseMaps", "value": "false" } },
+    { "require": { "log": "^Fixture mouse maps resumed: [1-9]", "source": "NO Agentic Fixture", "since": "resume" }, "within": 2,
+      "label": "the fixture switched its Mouse maps back on" },
+    { "input": { "scroll": 1 } },
+    { "check": { "path": "map_zoom", "near": 2.205, "tol": 0.001 }, "within": 2, "for": 0.5, "label": "with the Mouse maps back on, a notch up zooms in 5% again" },
+  ],
+}
