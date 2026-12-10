@@ -50,7 +50,7 @@ public static class FlightRules
 
     /// <summary>
     /// Why a face hold's numbers are out of range, or null: <c>alt_agl_m</c> above 0 and at most <see cref="FaceMaxAglM"/>, and a
-    /// ground point's <c>x</c> and <c>z</c> finite. Null for any other hold, whose shape <see cref="ArgsError"/> has already checked.
+    /// ground point's <c>x</c> and <c>z</c> finite, each as a float. Null for any other hold, whose shape <see cref="ArgsError"/> has already checked.
     /// </summary>
     public static string? FaceError(IReadOnlyDictionary<string, string> args)
     {
@@ -59,10 +59,11 @@ public static class FlightRules
             return null;
         }
 
-        static bool Finite(string text, out double n) =>
-            double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out n) && !double.IsNaN(n) && !double.IsInfinity(n);
+        // Read as the plugin reads them, as floats, so a number past a float's range or too small for one is refused here.
+        static bool Finite(string text, out float n) =>
+            float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out n) && !float.IsNaN(n) && !float.IsInfinity(n);
 
-        if (!Finite(agl, out double aglM) || aglM <= 0 || aglM > FaceMaxAglM)
+        if (!Finite(agl, out float aglM) || aglM <= 0 || aglM > FaceMaxAglM)
         {
             return $"{CommandArgs.AltAglM}={agl}: metres above the ground, above 0 and at most {FaceMaxAglM:0}";
         }

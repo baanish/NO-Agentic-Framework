@@ -9,7 +9,7 @@ internal static class FlightRulesTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("fly's arguments: hold and takeoff take the hold's three numbers, hold also a face or ground point with a height, ai and land an optional target, taxi and off nothing", Args),
-        ("a face hold's height is above 0 and at most the game AI's 1,000 m, and its ground point is finite", FaceNumbers),
+        ("a face hold's height is above 0 and at most the game AI's 1,000 m, and its ground point is finite, each as a float", FaceNumbers),
         ("a pitch_deg hold lowers its aim at a set rate, never below the depth under the flight path where AutoAim stays wings level", HoldAimLeadsDive),
         ("an altitude hold far above its altitude lowers its aim by the pitch_deg dive's rule, and climbs at once", HoldAltitudeAimLeadsDescent),
         ("under negative g the hold rolls toward wings level, and otherwise keeps AutoAim's roll", HoldRollLevelUnderNegativeG),
@@ -89,13 +89,14 @@ internal static class FlightRulesTests
         Expect(Error((CommandArgs.Face, "T1"), (CommandArgs.AltAglM, "150")) is null && Error((CommandArgs.Face, "T1"), (CommandArgs.AltAglM, "1000")) is null, "a unit at 150 m and at the 1,000 m limit");
         Expect(Error((CommandArgs.X, "27877"), (CommandArgs.Z, "-19300.5"), (CommandArgs.AltAglM, "0.5")) is null, "a ground point just off the ground");
         Expect(Error((CommandArgs.AltMslM, "nope"), (CommandArgs.HdgDeg, "0")) is null, "an altitude hold is not a face hold's to judge");
-        foreach (var agl in new[] { "0", "-5", "1000.1", "NaN", "high" })
+        foreach (var agl in new[] { "0", "-5", "1000.1", "NaN", "high", "1e-100" })
         {
             ExpectText(Error((CommandArgs.Face, "T1"), (CommandArgs.AltAglM, agl))!, $"alt_agl_m={agl}: metres above the ground, above 0 and at most 1000");
         }
 
         ExpectText(Error((CommandArgs.X, "Infinity"), (CommandArgs.Z, "0"), (CommandArgs.AltAglM, "150"))!, "x=Infinity: a global coordinate in metres");
         ExpectText(Error((CommandArgs.X, "0"), (CommandArgs.Z, "south"), (CommandArgs.AltAglM, "150"))!, "z=south: a global coordinate in metres");
+        ExpectText(Error((CommandArgs.X, "1e100"), (CommandArgs.Z, "0"), (CommandArgs.AltAglM, "150"))!, "x=1e100: a global coordinate in metres");
     }
 
     static void Args()

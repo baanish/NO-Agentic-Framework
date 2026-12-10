@@ -926,10 +926,15 @@ public sealed class Plugin : BaseUnityPlugin
         GlobalPosition point;
         if (args.TryGetValue(CommandArgs.Face, out var name))
         {
-            unit = UnitRegistry.allUnits.Find(u => u.UniqueName == name);
+            unit = string.IsNullOrEmpty(name) ? null : UnitRegistry.allUnits.Find(u => u.UniqueName == name);
             if (unit == null || unit.disabled)
             {
                 return Refuse($"{CommandArgs.Face}={name} is not a live unit's UniqueName");
+            }
+
+            if (unit == ac)
+            {
+                return Refuse($"{CommandArgs.Face}={name} is the player's own aircraft, which it can't face");
             }
 
             point = unit.GlobalPosition();
