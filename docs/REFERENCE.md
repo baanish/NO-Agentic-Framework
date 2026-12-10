@@ -414,7 +414,7 @@ A `camera` step frames a shot through the game's own camera.
 - `launch <scene> --stage [--sound]` (MCP `stage=true`, `sound=true`) runs every step with input locked, then hands over: the game's free camera at the last camera pose, time scale 0, input released, and the game's sound only with `--sound`. A failed step ends the session with no hand-off. After it, `fly`, `act`, `camera`, `time`, `freeze`, `unfreeze` and `hangar` are refused and the takeover key is off.
 - The header's `"aircraft": "<jsonKey>"` swaps the player's aircraft and `"livery": <i>` picks its built-in livery by index.
 - `spawn ... hdg_deg= pitch_deg=` points a spawned unit; `spawn kind=aircraft ... livery=<name>` paints it from its own livery list.
-- `fly mode=hold pitch_deg=<deg>` holds a flight-path angle, refused alongside `alt_msl_m`. It pushes into a dive with the wings level, aiming at most 5 degrees below the flight path until it reaches the angle, since the game's autopilot rolls toward inverted to reach an aim further below. `examples/flight/pitch_hold` holds a dive and a climb.
+- `fly mode=hold pitch_deg=<deg>` holds a flight-path angle, refused alongside `alt_msl_m`. It pushes into a dive with the wings level: its aim descends at 4 degrees a second and never more than 5 degrees below the flight path, since the game's autopilot rolls toward inverted to reach an aim further below and a deeper aim pushes past -5 g at speed. A climb aims at the angle at once. `examples/flight/pitch_hold` holds a dive and a climb.
 - `act damage=<part|all> amount=<0..1>` damages the player's parts.
 
 ## Video
