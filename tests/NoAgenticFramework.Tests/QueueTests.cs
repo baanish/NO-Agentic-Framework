@@ -88,7 +88,7 @@ internal static class QueueTests
     static void LintQueue()
     {
         var errors = RunQueue.LintErrors(Fixture("queue/lint.queue"), Templates, gameDir: null);
-        Expect(errors.Count == 10, string.Join("\n", errors));
+        Expect(errors.Count == 11, string.Join("\n", errors));
         ExpectContains(errors[0], "line 4: a double quote");
         ExpectContains(errors[1], "line 5: --monitor");
         ExpectContains(errors[2], "line 6 (missing.scenario.jsonc):");
@@ -97,8 +97,9 @@ internal static class QueueTests
         ExpectContains(errors[5], "line 8 (lint capture.scenario.jsonc): --headless");
         ExpectContains(errors[6], "line 9 (bad_mission.scenario.jsonc):");
         ExpectContains(errors[7], "line 10 (bad_objective.scenario.jsonc):");
-        ExpectContains(errors[8], "line 11 (group.scenario.jsonc): --steam");
-        ExpectContains(errors[9], "line 12 (group.scenario.jsonc): a group refuses time");
+        ExpectContains(errors[8], "line 11 (bad_video.scenario.jsonc):");
+        ExpectContains(errors[9], "line 12 (group.scenario.jsonc): --steam");
+        ExpectContains(errors[10], "line 13 (group.scenario.jsonc): a group refuses time");
     }
 
     static void LintMissingOrEmpty()

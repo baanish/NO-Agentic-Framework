@@ -8,6 +8,7 @@ bad.scenario.jsonc
 "lint capture.scenario.jsonc" --headless
 bad_mission.scenario.jsonc
 bad_objective.scenario.jsonc
+bad_video.scenario.jsonc
 group.scenario.jsonc --steam
 group.scenario.jsonc --speed 2
 group.scenario.jsonc --realtime

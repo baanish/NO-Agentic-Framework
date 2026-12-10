@@ -1,0 +1,8 @@
+{
+  "mission": "airborne",
+  "steps": [
+    { "video": { "name": 1, "seconds": 1, "fps": 30, "resolution": "1280x720" } },
+    { "video": { "name": "second", "seconds": 1, "fps": 30, "resolution": "1280x720" } },
+    { "check": { "path": "own.alive", "eq": true } }
+  ]
+}

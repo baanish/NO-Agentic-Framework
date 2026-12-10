@@ -94,25 +94,29 @@ public static class RunQueue
             }
 
             string at = $"line {line.Number} ({line.Text})";
+            Scenario scenario;
             try
             {
-                var scenario = ScenarioFile.Load(ScenarioPath(file, line), templatesDir, gameDir: gameDir);
-                string[] args = ["run", .. line.Flags];
-                bool group = scenario.Peers.Count > 0;
-                var speed = SpeedPlan.Choose(scenario, SpeedPlan.ParseFlag(args).Flag);
-                string? refusal = ScenarioFile.HeadlessRefusal(scenario, CliArguments.Has(args, "headless"))
-                    ?? GroupRun.SteamRefusal(group, CliArguments.Has(args, "steam"))
-                    ?? GroupRun.SpeedRefusal(group, speed);
-                if (refusal is not null) errors.Add($"{at}: {refusal}");
+                scenario = ScenarioFile.Load(ScenarioPath(file, line), templatesDir, gameDir: gameDir);
             }
             catch (ScenarioException e)
             {
                 errors.AddRange(e.Errors.Select(error => $"{at}: {error}"));
+                continue;
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException or FormatException)
+            catch (Exception e)
             {
-                errors.Add($"{at}: {e.Message}");
+                errors.Add($"{at}: could not lint the scenario: {e.Message}");
+                continue;
             }
+
+            string[] args = ["run", .. line.Flags];
+            bool group = scenario.Peers.Count > 0;
+            var speed = SpeedPlan.Choose(scenario, SpeedPlan.ParseFlag(args).Flag);
+            string? refusal = ScenarioFile.HeadlessRefusal(scenario, CliArguments.Has(args, "headless"))
+                ?? GroupRun.SteamRefusal(group, CliArguments.Has(args, "steam"))
+                ?? GroupRun.SpeedRefusal(group, speed);
+            if (refusal is not null) errors.Add($"{at}: {refusal}");
         }
 
         return errors;
