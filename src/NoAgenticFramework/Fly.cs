@@ -1,5 +1,6 @@
 using System;
 using HarmonyLib;
+using NoAgenticFramework.Shared;
 using UnityEngine;
 
 namespace NoAgenticFramework;
@@ -102,7 +103,7 @@ internal static class Fly
             var ac = pilot.aircraft;
             var ahead = Quaternion.Euler(0f, hdgDeg, 0f) * Vector3.forward;
             var aim = ac.GlobalPosition() + ahead * AimAheadM;
-            aim.y = pitchDeg is { } angle ? ac.GlobalPosition().y + Mathf.Tan(angle * Mathf.Deg2Rad) * AimAheadM : altMslM;
+            aim.y = pitchDeg is { } angle ? ac.GlobalPosition().y + Mathf.Tan(AimClimbDeg(ac, angle) * Mathf.Deg2Rad) * AimAheadM : altMslM;
             aiming = true;
             ac.autopilot.AutoAim(aim, aimVelocity: true, ignoreCollisions: false, runwayAlign: false, 0.95f, 135f, followTerrain: false, 0f, Vector3.zero);
             return false;
@@ -118,6 +119,9 @@ internal static class Fly
             aiming = false;
         }
     }
+
+    static float AimClimbDeg(Aircraft ac, float pitch) =>
+        (float)FlightRules.HoldAimClimbDeg(pitch, ObservationRules.PitchDeg(ac.rb.velocity.normalized.y));
 
     /// <summary>
     /// AutoAim steers the ground track onto the heading with pitch and roll, but its yaw error turns the nose onto that same

@@ -9,7 +9,29 @@ internal static class FlightRulesTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("fly's arguments: hold and takeoff take the hold's three numbers, ai and land an optional target, taxi and off nothing", Args),
+        ("a pitch_deg hold aims a dive no further below the flight path than AutoAim's up bias keeps wings level", HoldAimLeadsDive),
     };
+
+    static void HoldAimLeadsDive()
+    {
+        static bool WingsLevel(double aimDeg, double pathDeg)
+        {
+            double errDeg = pathDeg - aimDeg;
+            return errDeg <= 0 || Math.Sin(errDeg * Math.PI / 180) < 1 / Math.Max(errDeg, 5);
+        }
+
+        foreach (double path in new[] { -60.0, -25, -5, 0, 5, 30 })
+        {
+            foreach (double held in new[] { -89.0, -25, -20, -3, 0, 20, 89 })
+            {
+                double aim = FlightRules.HoldAimClimbDeg(held, path);
+                Expect(WingsLevel(aim, path), $"held {held} from a flight path of {path}: aim {aim} asks AutoAim for a bank");
+            }
+        }
+
+        Expect(FlightRules.HoldAimClimbDeg(-25, 0) == -FlightRules.HoldDiveLeadDeg, "a -25 dive from level leads by the lead");
+        Expect(FlightRules.HoldAimClimbDeg(-25, -22) == -25 && FlightRules.HoldAimClimbDeg(20, 0) == 20, "inside the lead, and any climb, aim at the held angle");
+    }
 
     static void Args()
     {
