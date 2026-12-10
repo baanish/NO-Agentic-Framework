@@ -159,15 +159,23 @@ public sealed class Plugin : BaseUnityPlugin
             // The game reads both from PlayerPrefs at startup and when a settings menu opens (PlayerSettings.cs:342-349), so they
             // are set again after each read, in memory only: PlayerPrefs keep the player's own.
             var loadPrefs = AccessTools.DeclaredMethod(typeof(PlayerSettings), nameof(PlayerSettings.LoadPrefs));
-            if (loadPrefs is null || PatchSite(harmony, "holding the scenario's throttle settings",
-                    () => harmony.Patch(loadPrefs, postfix: new HarmonyMethod(typeof(Plugin), nameof(HoldThrottleSettings))), loadPrefs) != "")
+            string? held = null;
+            try
+            {
+                held = HoldThrottleSettings();
+            }
+            catch (MissingFieldException)
+            {
+            }
+
+            if (held is null || loadPrefs is null || PatchSite(harmony, "holding the scenario's throttle settings",
+                    () => harmony.Patch(loadPrefs, postfix: new HarmonyMethod(typeof(Plugin), nameof(LoadPrefsPostfix))), loadPrefs) != "")
             {
                 RequestQuit("this game build cannot hold the scenario's throttle settings");
             }
             else
             {
-                HoldThrottleSettings();
-                Logger.LogInfo($"Throttle settings held for this run: relative {PlayerSettings.throttleUseRelative}, negative {PlayerSettings.throttleUseNegative}");
+                Logger.LogInfo("Throttle settings held for this run: " + held);
             }
         }
 
@@ -1020,10 +1028,14 @@ public sealed class Plugin : BaseUnityPlugin
     static bool? FlagSetting(string[] args, string flag) =>
         Array.IndexOf(args, flag) is int i and >= 0 && i + 1 < args.Length ? args[i + 1] == "1" : null;
 
-    static void HoldThrottleSettings()
+    static void LoadPrefsPostfix() => HoldThrottleSettings();
+
+    /// <summary>Sets the game's throttle settings the scenario names; a game build without them throws MissingFieldException here, not in Awake.</summary>
+    static string HoldThrottleSettings()
     {
         PlayerSettings.throttleUseRelative = throttleRelative ?? PlayerSettings.throttleUseRelative;
         PlayerSettings.throttleUseNegative = throttleNegative ?? PlayerSettings.throttleUseNegative;
+        return $"relative {PlayerSettings.throttleUseRelative}, negative {PlayerSettings.throttleUseNegative}";
     }
 
     /// <summary>
