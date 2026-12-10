@@ -97,6 +97,26 @@ internal static class RunnerDiagnostics
         return result;
     }
 
+    /// <summary>
+    /// Doctor's build id line. A game copy outside a Steam library has no manifest, and runs there record the build hash alone,
+    /// so a missing manifest is no launch blocker, nor is a missing or empty hash file beside it. A manifest that is there but
+    /// can't be read or yields no build id still blocks: the read tells a missing file from a denied one, which File.Exists can't.
+    /// </summary>
+    internal static string BuildIdProbe(string install)
+    {
+        string hashFile = Path.Combine(install, "build-hash.txt");
+        try { using var _ = File.OpenRead(Game.ManifestPath(install)); }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            bool hashed = File.Exists(hashFile) && File.ReadAllText(hashFile).Trim().Length > 0;
+            return $"{Game.Build(install)}: no Steam manifest, as for a game folder outside a Steam library; runs record "
+                + (hashed ? "the build hash only" : "neither build id nor build hash");
+        }
+        string build = Game.Build(install);
+        if (build.StartsWith("unknown", StringComparison.Ordinal)) throw new IOException($"build id unavailable: {build}");
+        return $"{build}; hash file {hashFile}";
+    }
+
     internal static int Doctor(string? gameDir)
     {
         int blocked = 0;
@@ -154,13 +174,8 @@ internal static class RunnerDiagnostics
             try { return steam.Length > 0 ? string.Join(", ", steam.Select(p => $"pid {p.Id} ({p.MainModule?.FileName})")) : throw new IOException("Steam is not running"); }
             finally { Array.ForEach(steam, p => p.Dispose()); }
         });
-        Check(install is null ? "appmanifest_2168680.acf (game lookup blocked)" : Path.GetFullPath(Path.Combine(install, "..", "..", "appmanifest_2168680.acf")), () =>
-        {
-            if (install is null) throw new IOException("game folder not found");
-            string build = Game.Build(install);
-            if (build.StartsWith("unknown", StringComparison.Ordinal)) throw new IOException($"build id unavailable: {build}");
-            return $"{build}; hash file {Path.Combine(install, "build-hash.txt")}";
-        });
+        Check(install is null ? "appmanifest_2168680.acf (game lookup blocked)" : Game.ManifestPath(install), () =>
+            install is null ? throw new IOException("game folder not found") : BuildIdProbe(install));
         return blocked == 0 ? 0 : 2;
     }
 }

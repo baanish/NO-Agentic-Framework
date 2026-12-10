@@ -62,10 +62,13 @@ public static partial class Game
     public static string Build(string gameDir)
     {
         string hash = File.Exists(Path.Combine(gameDir, "build-hash.txt")) ? File.ReadAllText(Path.Combine(gameDir, "build-hash.txt")).Trim() : "unknown";
-        string manifest = Path.Combine(gameDir, "..", "..", $"appmanifest_{SteamAppId}.acf");
+        string manifest = ManifestPath(gameDir);
         var id = File.Exists(manifest) ? Regex.Match(File.ReadAllText(manifest), "\"buildid\"\\s+\"(\\d+)\"").Groups[1].Value : "";
         return $"{(id.Length > 0 ? id : "unknown")} ({hash})";
     }
+
+    /// <summary>Steam's manifest for the game, two folders up in a Steam library; a copy of the game elsewhere has none.</summary>
+    public static string ManifestPath(string gameDir) => Path.GetFullPath(Path.Combine(gameDir, "..", "..", $"appmanifest_{SteamAppId}.acf"));
 
     public static bool AnyGameRunning() => RunningGamePids().Count > 0;
 
