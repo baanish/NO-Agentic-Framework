@@ -1,0 +1,32 @@
+// Fly's altitude hold through large altitude changes with the wings level: the airborne template's Multirole1 settles level
+// at 3,000 m, descends to 1,000 m, climbs for 4,000 m and, 10 s into the climb, descends to 1,000 m again, each held on
+// heading 0. Each descent starts with the hold's aim, 5 km ahead at the altitude, far more than 7.6 degrees below the flight
+// path, and the one from the climb pushes at -1.5 to -2 g for several seconds. Roll is checked on every sample from each
+// command until the jet levels off. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/flight/altitude_hold.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL over land (about 400 m of ground below), heading 0, 220 m/s
+  "mods": "clean",
+  "timeout": 360,
+  "steps": [
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] },
+      "label": "the player flies a live Multirole1" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "require": { "all": [ { "path": "own.alt_msl_m", "near": 3000, "tol": 50 }, { "path": "own.roll_deg", "near": 0, "tol": 2 } ] },
+      "within": 30, "for": 2, "label": "level at 3,000 m, wings level" },
+
+    { "fly": { "mode": "hold", "alt_msl_m": 1000, "hdg_deg": 0, "throttle": 0.6 } },
+    { "check": { "path": "own.roll_deg", "near": 0, "tol": 5 }, "for": 80, "label": "the descent from level keeps the wings within 5 degrees of level until it levels off" },
+    { "check": { "all": [ { "path": "own.alt_msl_m", "near": 1000, "tol": 50 }, { "path": "own.roll_deg", "near": 0, "tol": 5 } ] },
+      "for": 2, "label": "level at 1,000 m, wings level" },
+
+    { "fly": { "mode": "hold", "alt_msl_m": 4000, "hdg_deg": 0, "throttle": 1 } },
+    { "check": { "path": "own.roll_deg", "near": 0, "tol": 5 }, "for": 10, "label": "the pull into the climb keeps the wings within 5 degrees of level" },
+    { "check": { "all": [ { "path": "own.alt_msl_m", "gt": 1800 }, { "path": "own.vs_mps", "gt": 50 } ] }, "label": "climbing past 1,800 m" },
+
+    { "fly": { "mode": "hold", "alt_msl_m": 1000, "hdg_deg": 0, "throttle": 0.6 } },
+    { "check": { "path": "own.roll_deg", "near": 0, "tol": 5 }, "for": 75, "label": "the descent from the climb keeps the wings within 5 degrees of level until it levels off" },
+    { "check": { "all": [ { "path": "own.alt_msl_m", "near": 1000, "tol": 50 }, { "path": "own.roll_deg", "near": 0, "tol": 5 } ] },
+      "for": 2, "label": "level at 1,000 m again, wings level" },
+  ],
+}

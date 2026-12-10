@@ -14,7 +14,7 @@ namespace NoAgenticFramework;
 /// </summary>
 internal static class Fly
 {
-    const float AimAheadM = 5000f;
+    const float AimAheadM = (float)FlightRules.HoldAimAheadM;
 
     internal static AccessTools.FieldRef<PilotPlayerState, GLOC>? gloc;
     static AccessTools.FieldRef<PilotPlayerState, float>? pilotStrength;
@@ -105,7 +105,8 @@ internal static class Fly
             var ac = pilot.aircraft;
             var ahead = Quaternion.Euler(0f, hdgDeg, 0f) * Vector3.forward;
             var aim = ac.GlobalPosition() + ahead * AimAheadM;
-            aim.y = pitchDeg is { } angle ? ac.GlobalPosition().y + Mathf.Tan(AimClimbDeg(ac, angle) * Mathf.Deg2Rad) * AimAheadM : altMslM;
+            aimClimbDeg = (float)FlightRules.HoldAimClimbDeg(pitchDeg, altMslM - ac.GlobalPosition().y, aimClimbDeg, FlightPathDeg(ac), Time.fixedDeltaTime);
+            aim.y += Mathf.Tan(aimClimbDeg * Mathf.Deg2Rad) * AimAheadM;
             aiming = true;
             ac.autopilot.AutoAim(aim, aimVelocity: true, ignoreCollisions: false, runwayAlign: false, 0.95f, 135f, followTerrain: false, 0f, Vector3.zero);
             return false;
@@ -122,16 +123,14 @@ internal static class Fly
         }
     }
 
-    static float AimClimbDeg(Aircraft ac, float pitch) =>
-        aimClimbDeg = (float)FlightRules.HoldAimClimbDeg(pitch, aimClimbDeg, FlightPathDeg(ac), Time.fixedDeltaTime);
-
     static float FlightPathDeg(Aircraft ac) => (float)ObservationRules.PitchDeg(ac.rb.velocity.normalized.y);
 
     /// <summary>
     /// AutoAim steers the ground track onto the heading with pitch and roll, but its yaw error turns the nose onto that same
     /// heading (AutopilotPlane.cs:82). In a crosswind both can't hold, so the jet flew wing low: rudder holding a sideslip and
     /// a steady bank against the drift. During the hold's AutoAim the yaw error is the sideslip against the air instead, so the
-    /// nose crabs into the wind with the wings level; in calm air the two agree.
+    /// nose crabs into the wind with the wings level; in calm air the two agree. Under negative g the roll error levels the
+    /// wings (<see cref="FlightRules.HoldRollErrDeg"/>).
     /// </summary>
     static void ApplyInputsPrefix(ref Vector3 error)
     {
@@ -142,6 +141,8 @@ internal static class Fly
 
         var cockpit = target!.cockpit.xform;
         error.y = TargetCalc.GetAngleOnAxis(cockpit.forward, target.rb.velocity - target.GetWindVelocity(), cockpit.up);
+        var t = target.transform;
+        error.z = (float)FlightRules.HoldRollErrDeg(error.z, ObservationRules.RollDeg(t.right.y, t.up.y), Vector3.Dot(target.accel + Vector3.up, t.up));
     }
 
     static void ThrottlePostfix(PilotPlayerState __instance)
