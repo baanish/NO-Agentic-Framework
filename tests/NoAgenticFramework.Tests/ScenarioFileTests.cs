@@ -349,6 +349,12 @@ internal static class ScenarioFileTests
             "mode=takeoff alt_msl_m=1500 hdg_deg=90 throttle=1 | mode=ai target=Bandit1 | mode=ai | mode=land | mode=off");
         ExpectContains(Errors("{ \"fly\": { \"mode\": \"land\", \"throttle\": 1 } }, " + Check, Units, FixturesDir)[0], "steps[0].fly: mode=land takes an optional target, not throttle");
         ExpectContains(Errors("{ \"fly\": { \"mode\": \"ai\", \"target\": \"Bandit9\" } }, " + Check, Units, FixturesDir)[0], "steps[0].fly.target: no unit in the mission or an earlier spawn is named \"Bandit9\"");
+        var face = Parse("{ \"spawn\": { \"kind\": \"vehicle\", \"type\": \"Truck2-T\", \"name\": \"V1\" } }, { \"fly\": { \"mode\": \"hold\", \"face\": \"V1\", \"alt_agl_m\": 150 } }, "
+            + "{ \"fly\": { \"mode\": \"hold\", \"x\": 27877, \"z\": -19300, \"alt_agl_m\": 150 } }, " + Check, Units, FixturesDir);
+        ExpectText(string.Join(" | ", face.Steps.Where(x => x.IsCommand && x.Label.StartsWith("mode=hold", StringComparison.Ordinal)).Select(x => x.Label)),
+            "mode=hold face=V1 alt_agl_m=150 | mode=hold x=27877 z=-19300 alt_agl_m=150");
+        ExpectContains(Errors("{ \"fly\": { \"mode\": \"hold\", \"face\": \"V9\", \"alt_agl_m\": 150 } }, " + Check, Units, FixturesDir)[0], "steps[0].fly.face: no unit in the mission or an earlier spawn is named \"V9\"");
+        ExpectContains(Errors("{ \"fly\": { \"mode\": \"hold\", \"face\": \"Bandit1\", \"alt_agl_m\": 0 } }, " + Check, Units, FixturesDir)[0], "steps[0].fly: alt_agl_m=0:");
         var land = Parse("{ \"fly\": { \"mode\": \"land\", \"target\": \"Base1\" } }, { \"fly\": { \"mode\": \"land\", \"target\": \"First Base\" } }, "
             + "{ \"spawn\": { \"kind\": \"ship\", \"type\": \"Corvette1\", \"back_m\": -1000, \"name\": \"S1\" } }, { \"fly\": { \"mode\": \"land\", \"target\": \"S1\" } }, " + Check, Units, FixturesDir);
         ExpectText(string.Join(" | ", land.Steps.Where(x => x.IsCommand && x.Label.StartsWith("mode=land", StringComparison.Ordinal)).Select(x => x.Label)),

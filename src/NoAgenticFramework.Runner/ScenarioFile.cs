@@ -1157,15 +1157,21 @@ public static class ScenarioFile
             else
             {
                 UnitName(body, CommandArgs.Target, $"{at}.fly", errors, earlier);
+                UnitName(body, CommandArgs.Face, $"{at}.fly", errors, earlier);
             }
         }
 
         if (kind is CommandNames.Fly or CommandNames.Spawn)
         {
-            var fields = body.EnumerateObject().ToLookup(p => p.Name);
-            if (ActRules.PoseError(fields.ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } poseError)
+            var fields = body.EnumerateObject().ToLookup(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value));
+            if (ActRules.PoseError(fields) is { } poseError)
             {
                 errors.Add($"{at}.{kind}: {poseError}");
+            }
+
+            if (kind == CommandNames.Fly && FlightRules.FaceError(fields) is { } faceError)
+            {
+                errors.Add($"{at}.fly: {faceError}");
             }
         }
 

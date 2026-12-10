@@ -9,7 +9,8 @@ namespace NoAgenticFramework;
 /// Fly (decision 1): holds the player aircraft at an altitude and heading through the game's own AutoAim, the controller
 /// every AI pilot flies with. A prefix on <c>PilotPlayerState.FixedUpdateState</c> keeps the game's GLOC step, aims 5 km
 /// ahead on the target heading at the target altitude, and skips the original; AutoAim runs <c>FilterInputs</c> itself. The
-/// hold never leaves <c>PilotPlayerState</c>; <see cref="Handoff"/> hands the pilot to the game's own AI states for
+/// hold never leaves <c>PilotPlayerState</c>. A face hold flies a helicopter through <c>AutopilotHelo.BoresightAim</c> instead, the
+/// call the game's helicopter combat AI points its nose at a target with (AIHeloCombatState.cs:573). <see cref="Handoff"/> hands the pilot to the game's own AI states for
 /// <c>fly mode=ai|takeoff|land|taxi</c>, and <see cref="Release"/> gives it back.
 /// </summary>
 internal static class Fly
@@ -26,6 +27,9 @@ internal static class Fly
     static float? pitchDeg;
     static float aimClimbDeg;
     static bool aiming;
+    static Unit? faceUnit;
+    static GlobalPosition faceAt;
+    static float faceAglM, collective;
 
     /// <summary>The first game member Fly needs that this build lacks, or empty. A missing member disables only <c>fly</c>.</summary>
     public static string Missing { get; private set; } = "";
@@ -35,6 +39,12 @@ internal static class Fly
     public static float AltMslM => altMslM;
     public static float HdgDeg => hdgDeg;
     public static bool HoldsAltitude => pitchDeg is null;
+
+    /// <summary>A face hold: the nose on a unit or a ground point at a height above the ground, not an altitude and heading.</summary>
+    public static bool Faces { get; private set; }
+
+    /// <summary>Degrees between the nose and the line to what a face hold faces.</summary>
+    public static float BoresightErrDeg(Aircraft ac) => Vector3.Angle(ac.transform.forward, FaceAim() - ac.GlobalPosition());
 
     public static void Patch(Harmony harmony)
     {
@@ -78,6 +88,29 @@ internal static class Fly
         throttle = thr;
         pitchDeg = pitch;
         aimClimbDeg = FlightPathDeg(aircraft);
+        Faces = false;
+    }
+
+    /// <summary>Holds a helicopter's nose on <paramref name="unit"/>, or on <paramref name="point"/> when it is null, at <paramref name="aglM"/> above the ground.</summary>
+    public static void EngageFacing(Aircraft aircraft, Unit? unit, GlobalPosition point, float aglM)
+    {
+        target = aircraft;
+        faceUnit = unit;
+        faceAt = point;
+        faceAglM = aglM;
+        collective = aircraft.GetInputs().throttle;
+        Faces = true;
+    }
+
+    /// <summary>The faced unit's position while it lives, else the last one read, so a destroyed target leaves the nose where it was.</summary>
+    static GlobalPosition FaceAim()
+    {
+        if (faceUnit != null && !faceUnit.disabled)
+        {
+            faceAt = faceUnit.GlobalPosition();
+        }
+
+        return faceAt;
     }
 
     /// <summary>Lets go of the hold alone.</summary>
@@ -103,6 +136,13 @@ internal static class Fly
         {
             pilotStrength!(__instance) = gloc!(__instance).SimulateGLOC(pilot.gForce);
             var ac = pilot.aircraft;
+            if (Faces)
+            {
+                ac.autopilot.BoresightAim(FaceAim(), faceAglM);
+                collective = ac.GetInputs().throttle;
+                return false;
+            }
+
             var ahead = Quaternion.Euler(0f, hdgDeg, 0f) * Vector3.forward;
             var aim = ac.GlobalPosition() + ahead * AimAheadM;
             aimClimbDeg = (float)FlightRules.HoldAimClimbDeg(pitchDeg, altMslM - ac.GlobalPosition().y, aimClimbDeg, FlightPathDeg(ac), Time.fixedDeltaTime);
@@ -152,8 +192,10 @@ internal static class Fly
             return;
         }
 
-        controlInputs!(__instance).throttle = throttle;
-        simulatedThrottle!(__instance) = StickFor(target!, throttle);
+        // A face hold's collective is BoresightAim's, set each physics step; the player's throttle read between steps would replace it.
+        float held = Faces ? collective : throttle;
+        controlInputs!(__instance).throttle = held;
+        simulatedThrottle!(__instance) = StickFor(target!, held);
     }
 
     /// <summary>

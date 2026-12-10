@@ -852,11 +852,17 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         if (ActRules.PoseError(args) is { } poseError) return Refuse(poseError);
+        if (FlightRules.FaceError(args) is { } faceError) return Refuse(faceError);
 
         if (mode == CommandArgs.ModeOff)
         {
             Fly.Release("fly mode=off");
             return Ok();
+        }
+
+        if (args.ContainsKey(CommandArgs.AltAglM))
+        {
+            return FaceCommand(args);
         }
 
         // No default throttle: cruiseThrottle is 0.99 to 1.0, which is afterburner on the Fighter1. FlightRules.ArgsError has
@@ -894,6 +900,56 @@ public sealed class Plugin : BaseUnityPlugin
 
         Fly.Release("fly mode=hold");
         Fly.Engage(ac, alt, hdg, throttle, args.ContainsKey(CommandArgs.PitchDeg) ? pitch : null);
+        return Ok();
+    }
+
+    /// <summary>
+    /// <c>fly mode=hold face=|x= z= alt_agl_m=</c>: a helicopter only, since AutopilotHelo's BoresightAim flies it and the
+    /// fixed-wing's is an empty virtual (Autopilot.cs:288). A tiltwing has its own BoresightAim, so it is refused too.
+    /// </summary>
+    static Dictionary<string, object?> FaceCommand(Dictionary<string, string> args)
+    {
+        if (!GameManager.GetLocalAircraft(out var ac) || ac.disabled)
+        {
+            return Refuse("no player aircraft: wait for ready, or restart after an eject or a crash");
+        }
+
+        if (ac.autopilot is not AutopilotHelo)
+        {
+            return Refuse($"fly mode=hold {CommandArgs.AltAglM}= faces a helicopter only; this {ac.definition.jsonKey} flies with {(ac.autopilot != null ? ac.autopilot.GetType().Name : "no autopilot")}");
+        }
+
+        // FlightRules.FaceError has already required every number read here.
+        float agl = 0, x = 0, z = 0;
+        Act.Number(args, CommandArgs.AltAglM, ref agl);
+        Unit? unit = null;
+        GlobalPosition point;
+        if (args.TryGetValue(CommandArgs.Face, out var name))
+        {
+            unit = string.IsNullOrEmpty(name) ? null : UnitRegistry.allUnits.Find(u => u.UniqueName == name);
+            if (unit == null || unit.disabled)
+            {
+                return Refuse($"{CommandArgs.Face}={name} is not a live unit's UniqueName");
+            }
+
+            if (unit == ac)
+            {
+                return Refuse($"{CommandArgs.Face}={name} is the player's own aircraft, which it can't face");
+            }
+
+            point = unit.GlobalPosition();
+        }
+        else
+        {
+            Act.Number(args, CommandArgs.X, ref x);
+            Act.Number(args, CommandArgs.Z, ref z);
+            var local = new GlobalPosition(x, 0f, z).ToLocalPosition();
+            point = (Physics.Raycast(new Vector3(local.x, local.y + 10000f, local.z), Vector3.down, out var hit, 30000f, PhysicsLayers.StaticsMask) && hit.point.y > Datum.LocalSeaY
+                ? hit.point : new Vector3(local.x, Datum.LocalSeaY, local.z)).ToGlobalPosition();
+        }
+
+        Fly.Release("fly mode=hold");
+        Fly.EngageFacing(ac, unit, point, agl);
         return Ok();
     }
 

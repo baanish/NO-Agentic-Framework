@@ -156,7 +156,7 @@ public static class CommandNames
 
     /// <summary>
     /// <c>fly mode=</c>: <c>hold</c> flies the player's fixed-wing at an altitude, heading and throttle through AutoAim inside the
-    /// player's own state; <c>ai</c>, <c>takeoff</c>, <c>land</c> and <c>taxi</c> hand its pilot to the game's own combat, takeoff, landing and taxi AI states behind the hand-off guards (decision 1,
+    /// player's own state, or with <c>face</c> or <c>x</c> and <c>z</c> holds a helicopter's nose on a unit or a ground point; <c>ai</c>, <c>takeoff</c>, <c>land</c> and <c>taxi</c> hand its pilot to the game's own combat, takeoff, landing and taxi AI states behind the hand-off guards (decision 1,
     /// depth 3), <c>ai</c> with an optional <c>target</c> it holds, <c>land</c> with an optional <c>target</c> airbase or carrier to land at; <c>off</c> lets go. <see cref="FlightRules.ArgsError"/> says
     /// which arguments each mode takes.
     /// </summary>
@@ -294,7 +294,8 @@ public static class CommandNames
     /// <summary>The commands a scenario step may send and the arguments each takes; the plugin refuses any other argument.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> StepArgs = new Dictionary<string, string[]>
     {
-        [Fly] = new[] { CommandArgs.Mode, CommandArgs.AltMslM, CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle, CommandArgs.Target },
+        [Fly] = new[] { CommandArgs.Mode, CommandArgs.AltMslM, CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle, CommandArgs.Target,
+            CommandArgs.Face, CommandArgs.X, CommandArgs.Z, CommandArgs.AltAglM },
         [Mark] = new[] { CommandArgs.Label },
         [Time] = new[] { CommandArgs.Scale },
         [Catalog] = new[] { CommandArgs.Kind, CommandArgs.Type },
@@ -389,6 +390,10 @@ public static class CommandArgs
     public const string AltMslM = "alt_msl_m";
     public const string HdgDeg = "hdg_deg";
     public const string Throttle = "throttle";
+
+    /// <summary>A helicopter hold's nose target: a unit's UniqueName for <see cref="Face"/>, or a ground point by <c>x</c> and <c>z</c>; its height above the ground is <see cref="AltAglM"/>.</summary>
+    public const string Face = "face";
+    public const string AltAglM = "alt_agl_m";
 
     /// <summary><c>x,z,alt_m;...</c>, global metres, flown in order, each reached within <see cref="AiRules.PointReachedM"/> metres measured level, then round the last.</summary>
     public const string Points = "points";
@@ -1251,6 +1256,8 @@ public static class SampleFields
     public const string Mode = "mode";
     public const string AltErrM = "alt_err_m";
     public const string HdgErrDeg = "hdg_err_deg";
+    /// <summary>A face hold's degrees between the aircraft's nose and the line to what it faces.</summary>
+    public const string BoresightErrDeg = "boresight_err_deg";
 
     /// <summary>The game holds the Windows foreground, so a person's keys and clicks would reach it.</summary>
     public const string Focused = "focused";
@@ -1383,7 +1390,7 @@ public static class SampleFields
         P(Contacts, AnyKey, Id), P(Contacts, AnyKey, Pos, X), P(Contacts, AnyKey, Pos, Y), P(Contacts, AnyKey, Pos, Z), P(Contacts, AnyKey, RangeM),
         P(Contacts, AnyKey, BearingDeg), P(ThreatsMissiles, AnyKey, Id), P(ThreatsMissiles, AnyKey, RangeM), P(ThreatsMissiles, AnyKey, BearingDeg),
         P(ThreatsMissiles, AnyKey, Cam, X), P(ThreatsMissiles, AnyKey, Cam, Y), P(ThreatsMissiles, AnyKey, Cam, Z),
-        P(Ui, AnyKey, Count), P(Ui, AnyKey, EnabledCount), P(Screen, WPx), P(Screen, HPx), P(Fly, AltErrM), P(Fly, HdgErrDeg), MapZoom, SampleMs,
+        P(Ui, AnyKey, Count), P(Ui, AnyKey, EnabledCount), P(Screen, WPx), P(Screen, HPx), P(Fly, AltErrM), P(Fly, HdgErrDeg), P(Fly, BoresightErrDeg), MapZoom, SampleMs,
         P(Own, LoadG), P(Own, PitchRateDps), P(Own, RollRateDps), P(Own, YawRateDps), P(Own, AoaDeg), P(Own, SideslipDeg), P(Own, EasMps),
         P(Own, Ctl, In, Pitch), P(Own, Ctl, In, Roll), P(Own, Ctl, In, Yaw), P(Own, Ctl, Out, Pitch), P(Own, Ctl, Out, Roll), P(Own, Ctl, Out, Yaw),
         P(Own, Fbw, TargetPitchRateDps), P(Own, Fbw, LimitFactor),

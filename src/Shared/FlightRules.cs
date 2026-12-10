@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace NoAgenticFramework.Shared;
@@ -16,7 +17,11 @@ public static class FlightRules
         string[] hold = { CommandArgs.AltMslM, CommandArgs.HdgDeg, CommandArgs.Throttle };
         string[][]? shapes = mode switch
         {
-            CommandArgs.ModeHold => new[] { hold, new[] { CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle } },
+            CommandArgs.ModeHold => new[]
+            {
+                hold, new[] { CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle },
+                new[] { CommandArgs.Face, CommandArgs.AltAglM }, new[] { CommandArgs.X, CommandArgs.Z, CommandArgs.AltAglM },
+            },
             CommandArgs.ModeTakeoff => new[] { hold },
             CommandArgs.ModeAi or CommandArgs.ModeLand => new[] { new string[0], new[] { CommandArgs.Target } },
             CommandArgs.ModeTaxi or CommandArgs.ModeOff => new[] { new string[0] },
@@ -35,8 +40,43 @@ public static class FlightRules
 
         var known = shapes.SelectMany(s => s).Distinct().ToList();
         var extra = given.Where(g => !known.Contains(g)).ToList();
-        string takes = known.Count == 0 ? "no other argument" : shapes.Any(s => s.Length == 0) ? $"an optional {string.Join(", ", known)}" : string.Join(", ", known);
-        return $"mode={mode} takes {takes}{(mode == CommandArgs.ModeHold ? " (alt_msl_m or pitch_deg, never both)" : "")}{(extra.Count > 0 ? $", not {string.Join(", ", extra)}" : "")}";
+        string takes = mode == CommandArgs.ModeHold ? $"{CommandArgs.AltMslM} or {CommandArgs.PitchDeg} with {CommandArgs.HdgDeg} and {CommandArgs.Throttle}, or {CommandArgs.AltAglM} with {CommandArgs.Face} or with {CommandArgs.X} and {CommandArgs.Z}"
+            : known.Count == 0 ? "no other argument" : shapes.Any(s => s.Length == 0) ? $"an optional {string.Join(", ", known)}" : string.Join(", ", known);
+        return $"mode={mode} takes {takes}{(extra.Count > 0 ? $", not {string.Join(", ", extra)}" : "")}";
+    }
+
+    /// <summary>The highest <c>alt_agl_m</c> a face hold takes: the game's helicopter combat AI clamps its own desired height to it (AIHeloCombatState.cs:567).</summary>
+    public const double FaceMaxAglM = 1000;
+
+    /// <summary>
+    /// Why a face hold's numbers are out of range, or null: <c>alt_agl_m</c> above 0 and at most <see cref="FaceMaxAglM"/>, and a
+    /// ground point's <c>x</c> and <c>z</c> finite, each as a float. Null for any other hold, whose shape <see cref="ArgsError"/> has already checked.
+    /// </summary>
+    public static string? FaceError(IReadOnlyDictionary<string, string> args)
+    {
+        if (!args.TryGetValue(CommandArgs.AltAglM, out var agl))
+        {
+            return null;
+        }
+
+        // Read as the plugin reads them, as floats, so a number past a float's range or too small for one is refused here.
+        static bool Finite(string text, out float n) =>
+            float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out n) && !float.IsNaN(n) && !float.IsInfinity(n);
+
+        if (!Finite(agl, out float aglM) || aglM <= 0 || aglM > FaceMaxAglM)
+        {
+            return $"{CommandArgs.AltAglM}={agl}: metres above the ground, above 0 and at most {FaceMaxAglM:0}";
+        }
+
+        foreach (var key in new[] { CommandArgs.X, CommandArgs.Z })
+        {
+            if (args.TryGetValue(key, out var text) && !Finite(text, out _))
+            {
+                return $"{key}={text}: a global coordinate in metres";
+            }
+        }
+
+        return null;
     }
 
     /// <summary>How far ahead the hold aims, on its heading.</summary>
