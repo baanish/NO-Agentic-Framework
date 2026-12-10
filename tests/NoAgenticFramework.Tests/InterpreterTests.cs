@@ -32,7 +32,7 @@ internal static class InterpreterTests
         ("a recording that holds the game's frame past the stall limit is no stall: the wait after it passes once sim time moves again", RecordingHoldsFrame),
         ("while frozen a hold counts wall seconds on samples at one sim time, the speed plan sends nothing, and unfreeze puts back the scale the freeze found", FrozenWallClock),
         ("a freeze a failed step leaves standing is ended after the steps", ThawAfterFailure),
-        ("a watch step starts at the sample after the previous one decided, so an excursion in the rest of that batch fails it, an event the previous one read is not read again, and a bare peer's log is still read whole", WatchHandoff),
+        ("a watch step starts at the sample after the previous one decided, so an excursion in the rest of that batch fails it, an event the previous one read is not read again but a touch is, and a bare peer's log is still read whole", WatchHandoff),
     };
 
     static void RecordingHoldsFrame()
@@ -363,6 +363,15 @@ internal static class InterpreterTests
             ? [Record(RecordKinds.Sample, t, ("own.alive", true)), Record(RecordKinds.Event, t, (RecordFields.Name, EventNames.Mark))]
             : [Record(RecordKinds.Sample, t, ("own.alive", true))]);
         ExpectText(string.Join(", ", marked.Select(r => r.Outcome)), "Pass, Pass");
+
+        const string record = """
+            { "check": { "path": "own.alive", "eq": true } },
+            { "record": { "path": "own.alive" }, "label": "alive" }
+            """;
+        var touched = RunBatch(record, (n, t) => n == 1
+            ? [Record(RecordKinds.Sample, t, ("own.alive", true)), Record(RecordKinds.Event, t, (RecordFields.Name, EventNames.HumanInput))]
+            : [Record(RecordKinds.Sample, t, ("own.alive", true))]);
+        Expect(touched[1].Contaminated, $"a touch after the sample the check decided on, at its time, taints the record: {touched[1].Detail}");
 
         var vanilla = RunWindow(1, 1, 5, new[] { "host", "bare" }, bare: "bare", bareLog: "NullReferenceException while joining", steps: new[]
         {

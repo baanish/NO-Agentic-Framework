@@ -960,6 +960,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// </summary>
     (StepResult, Handoff) Watch(Step step, int cursor, int eventsFrom)
     {
+        int first = cursor;
         var condition = step.Condition!;
         string kind = condition.Paths.Any(TruthFields.IsTruthPath) ? RecordKinds.Truth : RecordKinds.Sample;
         var scope = new ConditionScope(trace.Records, eventsFrom) { ExcludeContaminated = step.Kind == StepKinds.Record };
@@ -993,7 +994,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     var next = new Handoff(current, cursor + 1, events);
                     if (state == WindowState.Met && condition is RecordCondition record)
                     {
-                        int from = scope.Since(record.Named?.Since ?? record.Event?.Since, sample.T) ?? eventsFrom;
+                        // With no mark a touch counts from the step's first sample, though a handoff starts its events later.
+                        string? mark = record.Named?.Since ?? record.Event?.Since;
+                        int from = mark is null ? Math.Min(eventsFrom, first) : scope.Since(mark, sample.T) ?? eventsFrom;
                         var touches = MeasurementWindows.Touches(records, from, cursor + 1);
                         if (record.Event?.Latest(sample, scope)?.Latest is { } hit && hit.Text(RecordFields.Name) == EventNames.Frames)
                         {
