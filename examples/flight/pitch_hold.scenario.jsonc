@@ -1,0 +1,33 @@
+// Fly's pitch_deg hold through a push and a pull with the wings level: the airborne template's Multirole1 settles level at
+// 3,000 m, dives at -20 degrees, climbs at 20 and dives at -20 again, each held on heading 0. Roll is checked on every sample
+// from each command until its angle holds. The hold holds a flight-path angle, which flight_path.cs, beside this file, reads
+// from the ground velocity. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/flight/pitch_hold.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
+  "mods": "clean",
+  "checks": ["flight_path.cs"],
+  "timeout": 180,
+  "steps": [
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] },
+      "label": "the player flies a live Multirole1" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "require": { "all": [ { "path": "own.alt_msl_m", "near": 3000, "tol": 50 }, { "path": "own.roll_deg", "near": 0, "tol": 2 } ] },
+      "within": 30, "for": 2, "label": "level at 3,000 m, wings level" },
+
+    { "fly": { "mode": "hold", "pitch_deg": -20, "hdg_deg": 0, "throttle": 0.6 } },
+    { "check": { "path": "own.roll_deg", "near": 0, "tol": 5 }, "for": 14, "label": "the push from level keeps the wings within 5 degrees of level" },
+    { "check": { "all": [ { "custom": { "name": "FlightPathNear", "args": { "deg": -20, "tol": 2 } } }, { "path": "own.roll_deg", "near": 0, "tol": 5 } ] },
+      "for": 2, "label": "the flight path holds 20 degrees down, wings level" },
+
+    { "fly": { "mode": "hold", "pitch_deg": 20, "hdg_deg": 0, "throttle": 1 } },
+    { "check": { "path": "own.roll_deg", "near": 0, "tol": 5 }, "for": 10, "label": "the pull into the climb keeps the wings within 5 degrees of level" },
+    { "check": { "all": [ { "custom": { "name": "FlightPathNear", "args": { "deg": 20, "tol": 2 } } }, { "path": "own.roll_deg", "near": 0, "tol": 5 } ] },
+      "for": 2, "label": "the flight path holds 20 degrees up, wings level" },
+
+    { "fly": { "mode": "hold", "pitch_deg": -20, "hdg_deg": 0, "throttle": 0.6 } },
+    { "check": { "path": "own.roll_deg", "near": 0, "tol": 5 }, "for": 16, "label": "the push from the climb keeps the wings within 5 degrees of level" },
+    { "check": { "all": [ { "custom": { "name": "FlightPathNear", "args": { "deg": -20, "tol": 2 } } }, { "path": "own.roll_deg", "near": 0, "tol": 5 } ] },
+      "for": 2, "label": "the flight path holds 20 degrees down again, wings level" },
+  ],
+}

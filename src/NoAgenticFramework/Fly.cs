@@ -1,5 +1,6 @@
 using System;
 using HarmonyLib;
+using NoAgenticFramework.Shared;
 using UnityEngine;
 
 namespace NoAgenticFramework;
@@ -23,6 +24,7 @@ internal static class Fly
     static Aircraft? target;
     static float altMslM, hdgDeg, throttle;
     static float? pitchDeg;
+    static float aimClimbDeg;
     static bool aiming;
 
     /// <summary>The first game member Fly needs that this build lacks, or empty. A missing member disables only <c>fly</c>.</summary>
@@ -75,6 +77,7 @@ internal static class Fly
         hdgDeg = hdg;
         throttle = thr;
         pitchDeg = pitch;
+        aimClimbDeg = FlightPathDeg(aircraft);
     }
 
     /// <summary>Lets go of the hold alone.</summary>
@@ -102,7 +105,7 @@ internal static class Fly
             var ac = pilot.aircraft;
             var ahead = Quaternion.Euler(0f, hdgDeg, 0f) * Vector3.forward;
             var aim = ac.GlobalPosition() + ahead * AimAheadM;
-            aim.y = pitchDeg is { } angle ? ac.GlobalPosition().y + Mathf.Tan(angle * Mathf.Deg2Rad) * AimAheadM : altMslM;
+            aim.y = pitchDeg is { } angle ? ac.GlobalPosition().y + Mathf.Tan(AimClimbDeg(ac, angle) * Mathf.Deg2Rad) * AimAheadM : altMslM;
             aiming = true;
             ac.autopilot.AutoAim(aim, aimVelocity: true, ignoreCollisions: false, runwayAlign: false, 0.95f, 135f, followTerrain: false, 0f, Vector3.zero);
             return false;
@@ -118,6 +121,11 @@ internal static class Fly
             aiming = false;
         }
     }
+
+    static float AimClimbDeg(Aircraft ac, float pitch) =>
+        aimClimbDeg = (float)FlightRules.HoldAimClimbDeg(pitch, aimClimbDeg, FlightPathDeg(ac), Time.fixedDeltaTime);
+
+    static float FlightPathDeg(Aircraft ac) => (float)ObservationRules.PitchDeg(ac.rb.velocity.normalized.y);
 
     /// <summary>
     /// AutoAim steers the ground track onto the heading with pitch and roll, but its yaw error turns the nose onto that same

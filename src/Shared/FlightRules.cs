@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -37,4 +38,24 @@ public static class FlightRules
         string takes = known.Count == 0 ? "no other argument" : shapes.Any(s => s.Length == 0) ? $"an optional {string.Join(", ", known)}" : string.Join(", ", known);
         return $"mode={mode} takes {takes}{(mode == CommandArgs.ModeHold ? " (alt_msl_m or pitch_deg, never both)" : "")}{(extra.Count > 0 ? $", not {string.Join(", ", extra)}" : "")}";
     }
+
+    /// <summary>How far below the flight path a <c>pitch_deg</c> hold aims at most.</summary>
+    public const double HoldDiveLeadDeg = 5;
+
+    /// <summary>How fast a <c>pitch_deg</c> hold lowers its aim, in degrees a second.</summary>
+    public const double HoldDiveRateDps = 4;
+
+    /// <summary>
+    /// The climb angle a <c>pitch_deg</c> hold aims AutoAim at this step, from the one it aimed at last: the held angle, but
+    /// lowered toward it at no more than <see cref="HoldDiveRateDps"/> from the last aim or the flight path, whichever is lower,
+    /// and never more than <see cref="HoldDiveLeadDeg"/> below the flight path. AutoAim banks to put the lift toward its aim after biasing the aim up by 1 / max(error, 5 deg)
+    /// (AutopilotPlane.cs:79), so an aim more than about 7.6 degrees below the flight path asks for an inverted bank (clamped to
+    /// its bank allowance, AutopilotPlane.cs:105-108) and cuts the pitch error to a tenth until the bank is reached (:116): a
+    /// -25 degree hold from level flight rolled to 140 degrees one way and 80 the other before it pushed. Within the lead the
+    /// bias keeps the wanted bank level and the push comes from pitch alone. An aim held at the lead's full depth pushed a
+    /// Multirole1 at 300 m/s to -5.6 g, where it yawed off the heading and rolled 50 degrees to turn back, so the aim also
+    /// descends at a set rate (about -1 g at that speed). A climb aims at the held angle at once, since the bias only adds to it.
+    /// </summary>
+    public static double HoldAimClimbDeg(double pitchDeg, double lastAimDeg, double flightPathDeg, double dtS) =>
+        Math.Max(pitchDeg, Math.Max(Math.Min(lastAimDeg, flightPathDeg) - HoldDiveRateDps * dtS, flightPathDeg - HoldDiveLeadDeg));
 }
