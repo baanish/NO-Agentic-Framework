@@ -7,19 +7,22 @@ using UnityEngine;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// Decision 7, for every run and launch session but <c>launch --input</c>: switches off every Keyboard, Mouse and Joystick
-/// map on the player's Rewired player (ChatBox's pattern, ChatBox.cs:54-61, widened to joysticks) and holds
+/// Decision 7, for every run and launch session but <c>launch --input</c>: switches off every Keyboard and Joystick map on
+/// the player's Rewired player (ChatBox's pattern, ChatBox.cs:54-61, widened to joysticks) and Rewired's Mouse controller
+/// itself, leaving the Mouse maps as the game and mods set them, since a scroll reads them to tell whether the wheel would
+/// reach Zoom View (<see cref="InputController.Scroll"/>); and holds
 /// GameplayUI.AllowPauseKeybind false for GameplayUI.Update alone, which keeps Escape from pausing (GameplayUI.cs:267, 286) and
 /// leaves the flag as the game and mods set it everywhere else, since a mod reads it false as chat owning the keyboard. The maps
-/// are re-asserted every frame, since the game turns them back on (ChatBox.cs:72-84). A key or mouse button that still goes down, which a mod's own hotkey could read
-/// through UnityEngine.Input, is written as human_input, unless it is the framework's own (VirtualInput). <see cref="Release"/> gives back only the maps it switched off.
+/// and the mouse are re-asserted every frame, since the game turns the maps back on (ChatBox.cs:72-84). A key or mouse button that still goes down, which a mod's own hotkey could read
+/// through UnityEngine.Input, is written as human_input, unless it is the framework's own (VirtualInput). <see cref="Release"/> gives back only the maps and mouse it switched off.
 /// Without <paramref name="locks"/>, in a computer-use session, it only writes human_input, which there is Codex's input (decision 15).
 /// </summary>
 internal sealed class InputLock(Trace trace, bool locks)
 {
-    static readonly ControllerType[] Locked = { ControllerType.Keyboard, ControllerType.Mouse, ControllerType.Joystick };
+    static readonly ControllerType[] Locked = { ControllerType.Keyboard, ControllerType.Joystick };
 
     readonly HashSet<ControllerMap> switchedOff = new();
+    bool mouseSwitchedOff;
 
     /// <summary>The owner's takeover holds the controls: the maps are given back and the lock waits for <see cref="Resume"/>.</summary>
     bool suspended;
@@ -77,7 +80,15 @@ internal sealed class InputLock(Trace trace, bool locks)
                 }
             }
 
-            if (switchedOff.Count > before)
+            bool mouseBefore = mouseSwitchedOff;
+            var mouse = ReInput.controllers.Mouse;
+            if (mouse.enabled)
+            {
+                mouse.enabled = false;
+                mouseSwitchedOff = true;
+            }
+
+            if (switchedOff.Count > before || mouseSwitchedOff != mouseBefore)
             {
                 trace.Event(EventNames.InputLocked, (EventFields.Maps, switchedOff.Count));
             }
@@ -95,6 +106,13 @@ internal sealed class InputLock(Trace trace, bool locks)
         {
             map.enabled = true;
         }
+
+        if (mouseSwitchedOff && ReInput.isReady)
+        {
+            ReInput.controllers.Mouse.enabled = true;
+        }
+
+        mouseSwitchedOff = false;
 
         holdingPause = false;
         trace.Event(EventNames.InputReleased, (EventFields.Maps, switchedOff.Count));
