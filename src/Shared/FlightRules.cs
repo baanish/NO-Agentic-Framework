@@ -47,8 +47,8 @@ public static class FlightRules
 
     /// <summary>
     /// The climb angle a <c>pitch_deg</c> hold aims AutoAim at this step, from the one it aimed at last: the held angle, but
-    /// lowered toward it at no more than <see cref="HoldDiveRateDps"/> and never more than <see cref="HoldDiveLeadDeg"/> below
-    /// the flight path. AutoAim banks to put the lift toward its aim after biasing the aim up by 1 / max(error, 5 deg)
+    /// lowered toward it at no more than <see cref="HoldDiveRateDps"/> from the last aim or the flight path, whichever is lower,
+    /// and never more than <see cref="HoldDiveLeadDeg"/> below the flight path. AutoAim banks to put the lift toward its aim after biasing the aim up by 1 / max(error, 5 deg)
     /// (AutopilotPlane.cs:79), so an aim more than about 7.6 degrees below the flight path asks for an inverted bank (clamped to
     /// its bank allowance, AutopilotPlane.cs:105-108) and cuts the pitch error to a tenth until the bank is reached (:116): a
     /// -25 degree hold from level flight rolled to 140 degrees one way and 80 the other before it pushed. Within the lead the
@@ -57,5 +57,5 @@ public static class FlightRules
     /// descends at a set rate (about -1 g at that speed). A climb aims at the held angle at once, since the bias only adds to it.
     /// </summary>
     public static double HoldAimClimbDeg(double pitchDeg, double lastAimDeg, double flightPathDeg, double dtS) =>
-        Math.Max(pitchDeg, Math.Max(lastAimDeg - HoldDiveRateDps * dtS, flightPathDeg - HoldDiveLeadDeg));
+        Math.Max(pitchDeg, Math.Max(Math.Min(lastAimDeg, flightPathDeg) - HoldDiveRateDps * dtS, flightPathDeg - HoldDiveLeadDeg));
 }

@@ -72,12 +72,16 @@ internal static class Fly
 
     public static void Engage(Aircraft aircraft, float alt, float hdg, float thr, float? pitch = null)
     {
+        if (target != aircraft || pitchDeg is null)
+        {
+            aimClimbDeg = FlightPathDeg(aircraft);
+        }
+
         target = aircraft;
         altMslM = alt;
         hdgDeg = hdg;
         throttle = thr;
         pitchDeg = pitch;
-        aimClimbDeg = FlightPathDeg(aircraft);
     }
 
     /// <summary>Lets go of the hold alone.</summary>

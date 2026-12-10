@@ -41,6 +41,8 @@ internal static class FlightRulesTests
         Expect(last == -FlightRules.HoldDiveLeadDeg, $"a -20 dive held from level settles at the lead, got {last}");
         Expect(FlightRules.HoldAimClimbDeg(-20, -20, -18, dt) == -20, "inside the lead the aim holds the angle");
         Expect(FlightRules.HoldAimClimbDeg(20, -20, -20, dt) == 20, "a climb aims at the held angle at once");
+        Expect(FlightRules.HoldAimClimbDeg(-20, -15, -22, dt) == -20, "a flight path past the held angle aims back at it, not at the last aim");
+        Expect(FlightRules.HoldAimClimbDeg(-20, -15, -18, dt) == -18 - FlightRules.HoldDiveRateDps * dt, "a flight path below the last aim ramps on from the flight path");
     }
 
     static void Args()
