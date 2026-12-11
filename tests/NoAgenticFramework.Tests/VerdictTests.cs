@@ -232,7 +232,7 @@ internal static class VerdictTests
         Expect(Verdict.JudgesExpectedErrors(Passing.Append(Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850")).ToList(), 4), "a run that ran every step, a failed check included");
 
         var unjudged = Verdict.ExpectedErrors(Log(), "NO Missile Indicators", Indicators, FaultExpected, judged: false).Single();
-        ExpectText($"{unjudged.Outcome} {unjudged.Detail}", "Inconclusive not judged, since a stop, a stall or a framework error decides the run: 0 lines, at least 1 expected");
+        ExpectText($"{unjudged.Outcome} {unjudged.Detail}", "Inconclusive not judged, as the run stopped, stalled or logged a framework error: 0 lines, at least 1 expected");
         ExpectText(Verdict.Decide(stopped.Append(unjudged).ToList(), 5, Array.Empty<string>()).Reason, "setup: own.alive false");
         ExpectText(Verdict.Decide(Passing.Append(unjudged).ToList(), 5, Array.Empty<string>()).Reason, "harness: only 3 of 5 steps ran");
         var failed = Verdict.Decide(Passing.Take(2).Append(Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850")).Append(unjudged).ToList(), 5, Array.Empty<string>());
@@ -246,7 +246,7 @@ internal static class VerdictTests
         var results = new List<StepResult>();
         RunEnding.JudgeLogs(Fixture("expected_errors/framework_error"), fixture, fixture, expected, judged: true, results.Add);
         ExpectText(string.Join(" | ", results.Select(r => $"{r.Kind} {r.Outcome} {r.Detail}")),
-            "builtin Pass 0 lines | expected Inconclusive not judged, since a stop, a stall or a framework error decides the run: 0 lines, at least 1 expected"
+            "builtin Pass 0 lines | expected Inconclusive not judged, as the run stopped, stalled or logged a framework error: 0 lines, at least 1 expected"
             + " | builtin Inconclusive harness: the framework logged 1 error line, first: [Error NO Agentic Framework] Fly released after an error: System.NullReferenceException");
 
         var missing = new List<StepResult>();

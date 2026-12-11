@@ -261,7 +261,7 @@ public sealed record Verdict(Outcome Outcome, string Reason)
             string seen = $"{n} line{(n == 1 ? "" : "s")}, at least {e.Min} expected";
             return n >= e.Min ? new StepResult(StepKinds.Expected, e.Label, Outcome.Pass, null, seen)
                 : judged ? new StepResult(StepKinds.Expected, e.Label, Outcome.Fail, null, seen)
-                : new StepResult(StepKinds.Expected, e.Label, Outcome.Inconclusive, null, "not judged, since a stop, a stall or a framework error decides the run: " + seen);
+                : new StepResult(StepKinds.Expected, e.Label, Outcome.Inconclusive, null, "not judged, as the run stopped, stalled or logged a framework error: " + seen);
         });
 
     /// <summary>
