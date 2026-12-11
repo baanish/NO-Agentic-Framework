@@ -94,7 +94,25 @@ public sealed class ConditionScope(IReadOnlyList<TraceRecord> records, int from)
             end--;
         }
 
-        return new ConditionScope(Records.Take(end).ToList(), From) { ExcludeContaminated = ExcludeContaminated };
+        return new ConditionScope(new Prefix(Records, end), From) { ExcludeContaminated = ExcludeContaminated };
+    }
+
+    /// <summary>The first <paramref name="count"/> records of <paramref name="all"/>, read in place: a check reads on every sample, so a copy would grow with the run.</summary>
+    sealed class Prefix(IReadOnlyList<TraceRecord> all, int count) : IReadOnlyList<TraceRecord>
+    {
+        public int Count => count;
+
+        public TraceRecord this[int index] => index >= 0 && index < count ? all[index] : throw new ArgumentOutOfRangeException(nameof(index));
+
+        public IEnumerator<TraceRecord> GetEnumerator()
+        {
+            for (int i = 0; i < count; i++)
+            {
+                yield return all[i];
+            }
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     /// <summary>The sim time of the record just before position <paramref name="from"/>, for "since t=" in a detail.</summary>
