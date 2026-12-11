@@ -965,7 +965,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// <summary>
     /// Where a watch step leaves the trace for the next watch step on <paramref name="Peer"/>: its samples from the one after
     /// the sample that decided, so the rest of the batch read with it is judged by the next step and not skipped; its events
-    /// from the first record past the decisive sample's time, since an event condition reads every event up to that time.
+    /// from the first record past the decisive sample's frame, since an event condition reads every event up to that frame.
     /// </summary>
     sealed record Handoff(RunPeer Peer, int Samples, int Events);
 
@@ -1003,7 +1003,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 if (sample.Kind == kind && window.Feed(Clock(sample), condition.Read(sample, scope)) is var state and not WindowState.Pending)
                 {
                     int events = cursor + 1;
-                    while (events < end && records[events].T <= sample.T)
+                    while (events < end && records[events].AtOrBefore(sample))
                     {
                         events++;
                     }
@@ -1013,7 +1013,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     {
                         // With no mark a touch counts from the step's first sample, though a handoff starts its events later.
                         string? mark = record.Named?.Since ?? record.Event?.Since;
-                        int from = mark is null ? Math.Min(eventsFrom, first) : scope.Since(mark, sample.T) ?? eventsFrom;
+                        int from = mark is null ? Math.Min(eventsFrom, first) : scope.Since(mark, sample) ?? eventsFrom;
                         var touches = MeasurementWindows.Touches(records, from, cursor + 1);
                         if (record.Event?.Latest(sample, scope)?.Latest is { } hit && hit.Text(RecordFields.Name) == EventNames.Frames)
                         {

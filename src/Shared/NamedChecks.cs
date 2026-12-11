@@ -261,7 +261,7 @@ public sealed class ShotValidCondition : Condition
     public override Reading Read(TraceRecord sample, ConditionScope scope)
     {
         string Reply(string field) => RecordFields.Reply + "." + field;
-        var analyzed = scope.Records.LastOrDefault(r => r.Kind == RecordKinds.Command && r.T <= sample.T && r.Text(RecordFields.Name) == CommandNames.Analyze
+        var analyzed = scope.Records.LastOrDefault(r => r.Kind == RecordKinds.Command && r.AtOrBefore(sample) && r.Text(RecordFields.Name) == CommandNames.Analyze
             && r.Text(Reply(ReplyFields.Target)) == Target && r.Fields.TryGetValue(Reply(ReplyFields.Ok), out var ok) && ok is true);
         double? Get(string field) => analyzed is not null && analyzed.Fields.TryGetValue(Reply(field), out var v) && v is double d ? d : null;
         if (analyzed is null || Get(ReplyFields.Opportunity) is not { } opportunity || Get(ReplyFields.RangeM) is not { } range || Get(ReplyFields.MinRangeM) is not { } min
@@ -335,7 +335,7 @@ public abstract class NamedValue : Condition
 
     /// <summary>The value, or null, and what it came from or why there is none.</summary>
     public (double? Value, string From) Value(TraceRecord sample, ConditionScope scope) =>
-        scope.Since(Since, sample.T) is { } from ? ValueFrom(sample, scope, from) : (null, $"no mark \"{Since}\" yet");
+        scope.Since(Since, sample) is { } from ? ValueFrom(sample, scope, from) : (null, $"no mark \"{Since}\" yet");
 
     /// <summary>The value from the records after position <paramref name="from"/>, up to the sample.</summary>
     protected abstract (double? Value, string From) ValueFrom(TraceRecord sample, ConditionScope scope, int from);
@@ -362,7 +362,7 @@ public sealed class LogValueCondition : NamedValue
 
     protected override (double? Value, string From) ValueFrom(TraceRecord sample, ConditionScope scope, int from)
     {
-        var (record, line) = LogCondition.Lines(scope, from, sample.T, Source).LastOrDefault(l => Pattern.IsMatch(l.Line));
+        var (record, line) = LogCondition.Lines(scope, from, sample, Source).LastOrDefault(l => Pattern.IsMatch(l.Line));
         if (record is null)
         {
             return (null, $"no matching log line{(Source.Length > 0 ? " from " + Source : "")} since t={Format.Number(scope.OpenedAt(from))}");
@@ -386,7 +386,7 @@ public sealed class OnMinusOffCondition : NamedValue
 
     protected override (double? Value, string From) ValueFrom(TraceRecord sample, ConditionScope scope, int from)
     {
-        var slices = scope.Records.Skip(from).Where(r => r.Kind == RecordKinds.Event && r.T <= sample.T && r.Text(RecordFields.Name) == EventNames.Frames).ToList();
+        var slices = scope.Records.Skip(from).Where(r => r.Kind == RecordKinds.Event && r.AtOrBefore(sample) && r.Text(RecordFields.Name) == EventNames.Frames).ToList();
         int dropped = scope.ExcludeContaminated ? slices.RemoveAll(r => MeasurementWindows.Frames(scope.Records, r).Contaminated) : 0;
         List<double> Side(string label) => slices.Where(r => r.Text(RecordFields.Label) == label && r.Fields.ContainsKey(Field)).Select(r => (double)r.Fields[Field]).ToList();
         static string Figures(List<double> v) => v.Count == 0 ? "no slices" : $"{Format.Number(v.Average())} over {v.Count} slices ({string.Join(", ", v.Select(Format.Number))})";

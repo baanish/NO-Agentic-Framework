@@ -25,6 +25,14 @@ public sealed class TraceRecord
 
     /// <summary>How many log lines this record stands for: its <see cref="RecordFields.Repeat"/> count, or 1.</summary>
     public int Occurrences => Fields.TryGetValue(RecordFields.Repeat, out var v) && v is double n ? (int)n : 1;
+
+    /// <summary>
+    /// Whether this record was written no later than the frame of <paramref name="other"/>: by sim time, and at one sim time
+    /// by frame, since every frame of a freeze or pause carries the same t. A record without a frame is bounded by t alone.
+    /// </summary>
+    public bool AtOrBefore(TraceRecord other) => T < other.T || (T == other.T && !(Frame > other.Frame));
+
+    double? Frame => Fields.TryGetValue(RecordFields.Frame, out var f) && f is double n ? n : null;
 }
 
 public enum Comparator { Eq, Lt, Gt, Between, Near }
@@ -45,9 +53,9 @@ public sealed class ConditionScope(IReadOnlyList<TraceRecord> records, int from)
 
     /// <summary>
     /// Where the window opens for a condition with an optional <c>"since"</c> mark: <see cref="From"/>, or right after the
-    /// latest <c>mark</c> event with that label at or before <paramref name="t"/>; null when that mark isn't in the trace yet.
+    /// latest <c>mark</c> event with that label at or before <paramref name="sample"/>; null when that mark isn't in the trace yet.
     /// </summary>
-    public int? Since(string? mark, double t)
+    public int? Since(string? mark, TraceRecord sample)
     {
         if (mark is null)
         {
@@ -57,7 +65,7 @@ public sealed class ConditionScope(IReadOnlyList<TraceRecord> records, int from)
         for (int i = Records.Count - 1; i >= 0; i--)
         {
             var r = Records[i];
-            if (r.Kind == RecordKinds.Event && r.T <= t && r.Text(RecordFields.Name) == EventNames.Mark && r.Text(RecordFields.Label) == mark)
+            if (r.Kind == RecordKinds.Event && r.AtOrBefore(sample) && r.Text(RecordFields.Name) == EventNames.Mark && r.Text(RecordFields.Label) == mark)
             {
                 return i + 1;
             }
@@ -183,7 +191,7 @@ public sealed class EventCondition : Condition
 
     public override Reading Read(TraceRecord sample, ConditionScope scope)
     {
-        if (scope.Since(Since, sample.T) is not { } from)
+        if (scope.Since(Since, sample) is not { } from)
         {
             return new Reading(false, -1, $"no mark \"{Since}\" yet");
         }
@@ -203,12 +211,12 @@ public sealed class EventCondition : Condition
     /// <summary>The latest matching event up to the sample, and how many matched, for a record step; null when none did or the mark isn't in the trace yet.</summary>
     public (TraceRecord Latest, int Count)? Latest(TraceRecord sample, ConditionScope scope)
     {
-        var matched = scope.Since(Since, sample.T) is { } from ? Named(sample, scope, from).Where(Holds).ToList() : new List<TraceRecord>();
+        var matched = scope.Since(Since, sample) is { } from ? Named(sample, scope, from).Where(Holds).ToList() : new List<TraceRecord>();
         return matched.Count > 0 ? (matched[^1], matched.Count) : null;
     }
 
     /// <summary>This event since <paramref name="from"/> up to the sample, every equality filter met.</summary>
-    IEnumerable<TraceRecord> Named(TraceRecord sample, ConditionScope scope, int from) => scope.Records.Skip(from).Where(r => r.Kind == RecordKinds.Event && r.T <= sample.T
+    IEnumerable<TraceRecord> Named(TraceRecord sample, ConditionScope scope, int from) => scope.Records.Skip(from).Where(r => r.Kind == RecordKinds.Event && r.AtOrBefore(sample)
         && r.Text(RecordFields.Name) == Name && Filters.All(f => f.Value is NumberBound || (r.Fields.TryGetValue(f.Key, out var v) && Equals(v, f.Value))));
 
     bool Holds(TraceRecord e) => Filters.All(f => f.Value is not NumberBound bound || (e.Fields.TryGetValue(f.Key, out var v) && bound.Holds(v)));
@@ -285,20 +293,20 @@ public sealed class LogCondition : Condition
     public override Reading Read(TraceRecord sample, ConditionScope scope)
     {
         string what = $"/{Pattern}/{(Source.Length > 0 ? " from " + Source : "")}";
-        if (scope.Since(Since, sample.T) is not { } from)
+        if (scope.Since(Since, sample) is not { } from)
         {
             return new Reading(false, -1, $"no mark \"{Since}\" yet");
         }
 
-        var hit = Lines(scope, from, sample.T, Source).FirstOrDefault(l => Pattern.IsMatch(l.Line)).Record;
+        var hit = Lines(scope, from, sample, Source).FirstOrDefault(l => Pattern.IsMatch(l.Line)).Record;
         return hit is null
             ? new Reading(false, -1, $"no log line {what} since t={Format.Number(scope.OpenedAt(from))}")
             : new Reading(true, 0, $"log [{hit.Text(RecordFields.Level)} {hit.Text(RecordFields.Source)}] {hit.Text(RecordFields.Text).Split('\n')[0]} at t={Format.Number(hit.T)}");
     }
 
-    /// <summary>Each line of the log records from <paramref name="from"/> up to sim time <paramref name="t"/>, from <paramref name="source"/> or any but the framework's own.</summary>
-    internal static IEnumerable<(TraceRecord Record, string Line)> Lines(ConditionScope scope, int from, double t, string source) =>
-        scope.Records.Skip(from).Where(r => r.Kind == RecordKinds.Log && r.T <= t
+    /// <summary>Each line of the log records from <paramref name="from"/> up to <paramref name="sample"/>, from <paramref name="source"/> or any but the framework's own.</summary>
+    internal static IEnumerable<(TraceRecord Record, string Line)> Lines(ConditionScope scope, int from, TraceRecord sample, string source) =>
+        scope.Records.Skip(from).Where(r => r.Kind == RecordKinds.Log && r.AtOrBefore(sample)
                 && (source.Length == 0 ? r.Text(RecordFields.Source) != Protocol.PluginName : r.Text(RecordFields.Source) == source))
             .SelectMany(r => r.Text(RecordFields.Text).Split('\n').Select(line => (r, line)));
 }
