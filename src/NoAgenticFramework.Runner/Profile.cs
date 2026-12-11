@@ -432,7 +432,7 @@ public static class LiveInstall
         string log = Path.Combine(bep, Runs.LogOutput), runLog = Path.Combine(runDir, Runs.LogOutput);
         if (takeLog && File.Exists(log) && !File.Exists(runLog))
         {
-            File.Copy(log, runLog);
+            KeepSessionLog(log, runLog, Path.Combine(snapshot, Runs.LogOutput), Path.Combine(bep, "config", "BepInEx.cfg"));
         }
 
         bool Ours(string file) => takeLog || !file.Equals(Runs.LogOutput, StringComparison.OrdinalIgnoreCase);
@@ -466,6 +466,35 @@ public static class LiveInstall
         var left = snapped.Where(Differs).Concat(created.Where(f => File.Exists(Path.Combine(bep, f)))).Append(Directory.Exists(framework) ? framework : null).OfType<string>().ToList();
         return left.Count == 0 ? lines : throw new HarnessException($"the install still differs from {snapshot} after the restore: {string.Join(", ", left)}");
     }
+
+    /// <summary>
+    /// Copies this session's part of the install's LogOutput.log to <paramref name="runLog"/>. With BepInEx's AppendLog on in
+    /// <paramref name="cfg"/>, the install's config as the session ran with it (read before the restore puts it back), the
+    /// game writes after the log the install already had, which <paramref name="before"/> holds, so the earlier sessions'
+    /// errors would be judged as the run's: a log that starts with those bytes is copied from after them. With AppendLog off,
+    /// or a log that doesn't start with them, BepInEx started the log fresh, and it is copied whole. Streamed, so a log of
+    /// any size can't stop the restore, and moved into place once whole, so a failed copy leaves the next recovery to retry it.
+    /// </summary>
+    static void KeepSessionLog(string log, string runLog, string before, string cfg)
+    {
+        bool appends = File.Exists(before) && File.Exists(cfg) && bool.TryParse(Cfg.Get(File.ReadAllText(cfg), "Logging.Disk", "AppendLog"), out bool on) && on;
+        using var from = File.OpenRead(log);
+        if (appends)
+        {
+            byte[] earlier = File.ReadAllBytes(before), head = new byte[earlier.Length];
+            if (from.ReadAtLeast(head, head.Length, throwOnEndOfStream: false) < head.Length || !head.AsSpan().SequenceEqual(earlier))
+            {
+                from.Position = 0;
+            }
+        }
+
+        using (var to = File.Create(runLog + ".part"))
+        {
+            from.CopyTo(to);
+        }
+
+        File.Move(runLog + ".part", runLog);
+    }
 }
 
 /// <summary>
@@ -495,6 +524,13 @@ public static class Cfg
         }
 
         return string.Join("\n", lines);
+    }
+
+    /// <summary>The value BepInEx reads for the key, the last line's when several set it, or null when none does.</summary>
+    public static string? Get(string text, string section, string key)
+    {
+        var lines = text.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+        return lines.Zip(Read(lines)).Where(l => l.Second.Section == section && l.Second.Key == key).Select(l => l.First.Split('=', 2)[1].Trim()).LastOrDefault();
     }
 
     /// <summary>Each line's section and key as Reload reads them; the key is null for a comment, a section header or a line without <c>=</c>.</summary>

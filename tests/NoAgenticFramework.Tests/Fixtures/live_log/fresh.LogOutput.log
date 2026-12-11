@@ -1,0 +1,9 @@
+[Message:   BepInEx] BepInEx 5.4.23.4 - NuclearOption (4/26/2026 11:53:18 PM)
+[Message:   BepInEx] Chainloader started
+[Info   :   BepInEx] 2 plugins to load
+[Info   :   BepInEx] Loading [NO Agentic Framework 0.1.0]
+[Info   :NO Agentic Framework] Active, run folder C:\runs\live
+[Info   :   BepInEx] Loading [NO Missile Indicators 0.1.0]
+[Info   :NO Missile Indicators] NO Missile Indicators 0.1.0 loaded.
+[Message:   BepInEx] Chainloader startup complete
+[Error  :NO Missile Indicators] Disabled after an error; the game is unaffected. System.NullReferenceException: Object reference not set to an instance of an object
