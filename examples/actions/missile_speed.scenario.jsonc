@@ -1,0 +1,31 @@
+// Missile speed: the player fires one IRM-S2 at a spawned hostile aircraft, and the run records the missile's launch speed
+// and Mach and their highest values over its flight, read with max once it has hit.
+// The vanilla game alone: clean tier, no mod under test.
+// From the repo root: no-agentic run examples/actions/missile_speed.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 at x 27342, 3,000 m MSL, heading north, 220 m/s: station 2 is IRM-S2 (AAM3, IR)
+  "mods": "clean",
+  "measure": true,
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] }, "label": "the player's KR-67 is alive" },
+    { "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "back_m": -2500, "speed_mps": 150, "name": "T1" } },
+    { "ai": { "path": "T1", "points": "27342,40000,3000" } },
+    { "wait": { "path": "contacts.T1.live", "eq": true }, "timeout": 10, "label": "the player's HQ tracks T1" },
+    { "act": { "station": 2 } },
+    { "act": { "target": "T1" } },
+    { "require": { "path": "own.missiles.count", "eq": 0 }, "label": "no missile of the player's is in flight" },
+    { "mark": { "label": "fire" } },
+    { "act": { "fire": 0.2 } },
+    { "wait": { "event": "own_launch", "type": "AAM3", "since": "fire" }, "timeout": 2, "label": "the player launched an AAM3" },
+    { "wait": { "path": "own.missiles.count", "eq": 1 }, "timeout": 1, "label": "the AAM3 is in own.missiles" },
+    { "record": { "path": "own.missiles.1.launch_speed_mps" }, "label": "launch speed (m/s)" },
+    { "record": { "path": "own.missiles.1.launch_mach" }, "label": "launch Mach" },
+    { "check": { "event": "missile_end", "type": "AAM3", "result": "hit", "since": "fire" }, "within": 30, "label": "the AAM3 hit T1" },
+    { "record": { "max": { "path": "own.missiles.1.speed_mps", "since": "fire" } }, "label": "highest speed in flight (m/s)" },
+    { "record": { "max": { "path": "own.missiles.1.mach", "since": "fire" } }, "label": "highest Mach in flight" },
+    { "check": { "path": "own.missiles.count", "eq": 0 }, "label": "the missile left the list as it hit" },
+  ],
+}
