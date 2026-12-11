@@ -143,6 +143,18 @@ A weapon a mod adds, such as a Blueprinter `.nobp` that adds a mount to an aircr
 
 `examples/actions/custom_loadout.scenario.jsonc` does this on the vanilla game: its mission is the airborne template with the loadout above, MMR-S3 x2 on the outer wing pylons where the default has none, and it fires one at a spawned aircraft.
 
+## Keep a target flying
+
+A target left on the game's combat AI doesn't stay put. With no target for 15 s, the combat AI switches to its landing state (`Joining Pattern`). An unarmed aircraft always does, since a mission objective resets that count only for an aircraft with ammo. The landing state ejects the crew of an intact jet when no runway of its side can take it, as over open sea. The aircraft's bravery plays no part.
+
+Put each target on `ai path` within 15 s of the spawn or the mission start instead:
+
+1. `spawn` the target with a `name`, or use a mission unit's UniqueName.
+2. `ai path=<name> points=x,z,alt_m` flies it to the point, then round it, for as long as the run lasts. Give more points for a route; it circles the last.
+3. `require` `truth.ai.<name>.state` `eq` `"agentic path"`, so a target that isn't on its path reads INCONCLUSIVE `setup:` and not FAIL against the weapon.
+
+A target on a path never lands, and it ejects only as the combat AI would for a crippled jet. It doesn't fight or evade either, so it suits a shot that should hit, not a test of a missile against a target that evades. `examples/actions/fire_at_target.scenario.jsonc`, `examples/actions/custom_loadout.scenario.jsonc` and `examples/ai/scripted_path.scenario.jsonc` use it.
+
 ## Start opponents just outside their reach
 
 Place an opponent just outside the range it first fires from, about 2 nm beyond it, and let the game's AI choose when to fire. Against a jet its sensors see from afar, that is its longest weapon's launch range; against the KR-67, whose radar return is small, it is where the opponent's radar first finds the jet, well short of its weapon's reach. Two things go wrong otherwise:
