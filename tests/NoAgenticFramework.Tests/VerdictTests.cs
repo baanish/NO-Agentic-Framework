@@ -19,7 +19,7 @@ internal static class VerdictTests
         ("a Unity exception with a frame in the plugin fails it: a global type, a sibling namespace, or a .NET-style frame", FramesOutsideThePluginNamespace),
         ("an expected error doesn't fail its plugin's log check, which counts it; any other error from the plugin still does", ExpectedErrorIsExcused),
         ("an expected error matched at least its min lines PASSes and one matched fewer FAILs the run, its Unity exceptions credited by frame", ExpectedErrorMissFails),
-        ("a missed expected error in a run that stopped or stalled before its end is not judged, and the stop decides the verdict", ExpectedErrorUnjudgedAfterStop),
+        ("a missed expected error in a run that stopped or stalled before its end, a launch refused at its gate included, is not judged, and the stop decides the verdict", ExpectedErrorUnjudgedAfterStop),
         ("an error the framework logs makes the run inconclusive", FrameworkErrorIsHarness),
         ("a framework error outranks a failed check", FrameworkErrorOutranksFail),
         ("other mods' errors are noise, collapsed with counts, never judged", OtherModErrorsAreNoise),
@@ -225,6 +225,8 @@ internal static class VerdictTests
         var stalled = Passing.Append(Step(StepKinds.Wait, Outcome.Inconclusive, "setup: not met within 30 s")).ToList();
         Expect(!Verdict.JudgesExpectedErrors(stalled, 4), "a last wait that stalled leaves the run undecided");
         Expect(!Verdict.JudgesExpectedErrors(Passing, 5), "a run that stopped with no step's result");
+        var refused = new[] { new StepResult(StepKinds.Gate, "ready", Outcome.Inconclusive, 1, "setup: expected_errors source \"My Mod\" is no plugin under test") };
+        Expect(!Verdict.JudgesExpectedErrors(refused, 0), "a launch, with no steps, whose ready gate refused it");
         Expect(Verdict.JudgesExpectedErrors(Passing.Append(Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850")).ToList(), 4), "a run that ran every step, a failed check included");
 
         var unjudged = Verdict.ExpectedErrors(Log(), "NO Missile Indicators", Indicators, FaultExpected, judged: false).Single();

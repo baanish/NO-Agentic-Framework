@@ -265,13 +265,13 @@ public sealed record Verdict(Outcome Outcome, string Reason)
         });
 
     /// <summary>
-    /// Whether a missed expected error counts against the run: only when every scenario step ran and none was left undecided,
-    /// so the steps that provoke the fault all happened. A run stopped by a failed require, a stalled wait or a harness error
-    /// is decided by that stop instead, never by a fault it never reached.
+    /// Whether a missed expected error counts against the run: only when every scenario step ran and nothing was left
+    /// undecided, a gate included, so the steps that provoke the fault all happened. A run stopped by a refused ready gate, a
+    /// failed require, a stalled wait or a harness error is decided by that stop instead, never by a fault it never reached;
+    /// a launch has no steps, so its gate is all that can stop it.
     /// </summary>
     public static bool JudgesExpectedErrors(IReadOnlyList<StepResult> results, int scenarioSteps) =>
-        results.Count(r => StepKinds.IsScenarioStep(r.Kind)) >= scenarioSteps
-        && !results.Any(r => StepKinds.IsScenarioStep(r.Kind) && r.Outcome == Outcome.Inconclusive);
+        results.Count(r => StepKinds.IsScenarioStep(r.Kind)) >= scenarioSteps && !results.Any(r => r.Outcome == Outcome.Inconclusive);
 
     static IEnumerable<(string Level, string Source, string Text)> Errors(IReadOnlyList<(string Level, string Source, string Text)> log, string source,
         IReadOnlyList<string> framePrefixes) => log.Where(r => r.Level is "Error" or "Fatal" && IsFrom(r.Source, r.Text, source, framePrefixes));
