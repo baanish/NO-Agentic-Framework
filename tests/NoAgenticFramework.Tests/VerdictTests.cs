@@ -1,3 +1,4 @@
+using NoAgenticFramework.Runner;
 using NoAgenticFramework.Shared;
 using static NoAgenticFramework.Tests.Program;
 
@@ -20,6 +21,7 @@ internal static class VerdictTests
         ("an expected error doesn't fail its plugin's log check, which counts it; any other error from the plugin still does", ExpectedErrorIsExcused),
         ("an expected error matched at least its min lines PASSes and one matched fewer FAILs the run, its Unity exceptions credited by frame", ExpectedErrorMissFails),
         ("a missed expected error in a run that stopped or stalled before its end, a launch refused at its gate included, is not judged, and the stop decides the verdict", ExpectedErrorUnjudgedAfterStop),
+        ("a framework error leaves a missed expected error unjudged, and a run with no log to count it in is a harness stop a failed check still outranks", ExpectedErrorLogJudging),
         ("an error the framework logs makes the run inconclusive", FrameworkErrorIsHarness),
         ("a framework error outranks a failed check", FrameworkErrorOutranksFail),
         ("other mods' errors are noise, collapsed with counts, never judged", OtherModErrorsAreNoise),
@@ -235,6 +237,27 @@ internal static class VerdictTests
         ExpectText(Verdict.Decide(Passing.Append(unjudged).ToList(), 5, Array.Empty<string>()).Reason, "harness: only 3 of 5 steps ran");
         var failed = Verdict.Decide(Passing.Take(2).Append(Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850")).Append(unjudged).ToList(), 5, Array.Empty<string>());
         Expect(failed.Outcome == Outcome.Fail, $"a failed check still decides the run, got {failed}");
+    }
+
+    static void ExpectedErrorLogJudging()
+    {
+        var fixture = new[] { ("NO Agentic Fixture", new[] { "NoAgenticFixture." }) };
+        var expected = new[] { new ExpectedError("NO Agentic Fixture", "Fixture injected fault", 1) };
+        var results = new List<StepResult>();
+        RunEnding.JudgeLogs(Fixture("expected_errors/framework_error"), fixture, fixture, expected, judged: true, results.Add);
+        ExpectText(string.Join(" | ", results.Select(r => $"{r.Kind} {r.Outcome} {r.Detail}")),
+            "builtin Pass 0 lines | expected Inconclusive not judged, since the run stopped or stalled before its last step: 0 lines, at least 1 expected"
+            + " | builtin Inconclusive harness: the framework logged 1 error line, first: [Error NO Agentic Framework] Fly released after an error: System.NullReferenceException");
+
+        var missing = new List<StepResult>();
+        RunEnding.JudgeLogs(Fixture("queue"), fixture, fixture, expected, judged: true, missing.Add);
+        ExpectText(string.Join(" | ", missing.Select(r => $"{r.Kind} {r.Outcome} {r.Detail}")), "gate Inconclusive harness: the run has no LogOutput.log to count its expected errors in");
+        ExpectText(Verdict.Decide(Passing.Concat(missing).ToList(), 3, Array.Empty<string>()).Reason, "harness: the run has no LogOutput.log to count its expected errors in");
+        Expect(Verdict.Decide(Passing.Append(Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850")).Concat(missing).ToList(), 4, Array.Empty<string>()).Outcome == Outcome.Fail,
+            "a failed check still decides the run");
+        var untested = new List<StepResult>();
+        RunEnding.JudgeLogs(Fixture("queue"), fixture, fixture, new[] { new ExpectedError("Other Mod", "boom", 1) }, judged: true, untested.Add);
+        Expect(untested.Count == 0, "no log is no stop when no expected error's plugin is under test");
     }
 
     static void FrameworkErrorIsHarness()
