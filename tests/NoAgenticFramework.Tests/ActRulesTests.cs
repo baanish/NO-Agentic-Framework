@@ -19,7 +19,7 @@ internal static class ActRulesTests
         ExpectText(ActRules.NoTargetError("AAM-29"),
             "AAM-29 is guided and the target list is empty, so the game would launch it unguided: act target=<UniqueName> first. "
             + "For a target to shoot at, spawn one ahead with spawn kind=aircraft|vehicle|ship type=<jsonKey> faction=<an opposing faction> back_m=-3000 name=T1 "
-            + "(a negative back_m is ahead), wait for contacts.T1.live, then act target=T1, as examples/actions/fire_at_target.scenario.jsonc does");
+            + "(a negative back_m is ahead; an aircraft also needs speed_mps=<m/s>), wait for contacts.T1.live, then act target=T1, as examples/actions/fire_at_target.scenario.jsonc does");
 
     static void Targets()
     {
