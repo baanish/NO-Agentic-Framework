@@ -331,7 +331,7 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 
 `no-agentic lint --list` prints every sample path with its type and every event with its fields.
 
-The list writes a keyed list's key as `*`, as in `own.missiles.*.mach`. A run reads each item under its own key and never under `*`, so a step writes the key (`own.missiles.1.mach`) and lint refuses a path with `*` for a key, naming the key a run reads and the list's count where it has one. A path under `mods` is the mod's own to shape, so a `*` there is read as written.
+The list writes a keyed list's key as `*`, as in `own.missiles.*.mach`. A run reads each item under its own key and never under `*`, so a step writes the key (`own.missiles.1.mach`) and lint refuses a path with `*` for a key, naming the key a run reads and the list's count where it has one. A `*` that names a real item, such as a UI name a `watch` step listed as `*`, reads as written. A path under `mods` is the mod's own to shape, so a `*` there is read as written.
 
 - A spawn's name keys its missile: `threats.missiles.m1.range_m`, and `"missile": "m1"` in a `warning_on` or `missile_end` filter.
 - A mission unit's UniqueName keys its contact, and so does an aircraft, vehicle or ship spawn's name: `contacts.SAM1.live`. Lint lists the names the mission and earlier spawns have.

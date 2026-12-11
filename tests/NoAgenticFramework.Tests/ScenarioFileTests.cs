@@ -63,7 +63,7 @@ internal static class ScenarioFileTests
         ("a named value takes its fields and in a condition one comparator; a record of one, or on_minus_off or change anywhere, needs since; log_value needs a group; change reads a number path", NamedValues),
         ("sample_hz is a whole number from 1 to 100, and an engine path keys an engine by its index", SampleRateAndEngines),
         ("an own missile path keys a missile by its launch number from 1, and max reads its peak as a record", OwnMissiles),
-        ("a catalog path written with * for its key is refused in every step that reads a path, naming the key a run reads and the list's count", KeyPlaceholderPaths),
+        ("a catalog path written with * for its key is refused in every step that reads a path, naming the key a run reads and the list's count, unless a step declared * as the key", KeyPlaceholderPaths),
         ("time accepts numeric scales from 0 to 4 and refuses missing, nonnumeric or out-of-range scales", TimeScaleRange),
         ("the minimum wall-time budget follows requested acceleration, resume and restart", AcceleratedTimeoutBudget),
         ("speed is a number above 0 up to 4; a group takes only 1, and a speed beside the scenario's own time steps is refused", SpeedField),
@@ -260,6 +260,10 @@ internal static class ScenarioFileTests
         ExpectText(Errors("{ \"check\": { \"path\": \"ui.*.count\", \"gt\": 0 } }")[0],
             "steps[0].check.path: \"ui.*.count\" reads no item: * stands for a key in the catalog, and a run reads ui.<watched name>.count");
         ExpectContains(Errors("{ \"check\": { \"path\": \"truth.factions.*.supply.*\", \"eq\": 8 } }", Observer)[0], "a run reads truth.factions.<faction>.supply.<unit type>");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"truth.factions.Primeva.alive.*\", \"eq\": 0 } }", Observer)[0], "a run reads truth.factions.Primeva.alive.<unit type>");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"truth.factions.*.supply.COIN\", \"eq\": 8 } }", Observer)[0], "a run reads truth.factions.<faction>.supply.COIN");
+        var watched = Parse("{ \"watch\": { \"ui\": \"*\" } }, { \"check\": { \"path\": \"ui.*.count\", \"eq\": 0 } }");
+        ExpectText(string.Join(", ", watched.Steps[1].Condition!.Paths), "ui.*.count");
     }
 
     const string Slicing = "{ \"slices\": { \"guid\": \"g\", \"section\": \"S\", \"key\": \"BusyMs\", \"on\": 2, \"off\": 0, \"count\": 8, \"slice_s\": 3, \"settle_s\": 1 } }, ";
