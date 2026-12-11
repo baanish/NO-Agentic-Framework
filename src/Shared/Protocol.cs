@@ -319,7 +319,8 @@ public static class CommandNames
         [Analyze] = new[] { CommandArgs.Target },
         [Perf] = new[] { CommandArgs.Label },
         [Mass] = new[] { CommandArgs.Label },
-        [Camera] = new[] { CommandArgs.Mode, CommandArgs.Target, CommandArgs.DistanceM, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.X, CommandArgs.Z, CommandArgs.AltMslM },
+        [Camera] = new[] { CommandArgs.Mode, CommandArgs.Target, CommandArgs.DistanceM, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.X, CommandArgs.Z, CommandArgs.AltMslM,
+            CommandArgs.LookAt, CommandArgs.BlendS, CommandArgs.FovDeg },
         [Video] = new[] { CommandArgs.Name, CommandArgs.Seconds, CommandArgs.Fps, CommandArgs.Resolution, CommandArgs.Crf },
         [Hangar] = HangarRules.Args,
         [Input] = InputRules.Args,
@@ -510,6 +511,15 @@ public static class CommandArgs
 
     /// <summary>The cockpit view with the pilot's head turned, held every frame through the game's own cockpit look.</summary>
     public const string ModeCockpit = "cockpit";
+
+    /// <summary>A free camera's unit, which it turns to every frame to keep centred, in place of a fixed hdg_deg and pitch_deg.</summary>
+    public const string LookAt = "look_at";
+
+    /// <summary>Sim seconds over which a camera moves from the pose it holds to the step's new one.</summary>
+    public const string BlendS = "blend_s";
+
+    /// <summary>The camera's vertical field of view in degrees, held until another camera step.</summary>
+    public const string FovDeg = "fov_deg";
 }
 
 /// <summary>Fields of a command's JSON reply.</summary>
@@ -1034,7 +1044,8 @@ public static class SampleFields
 
     /// <summary>
     /// While a camera step's attached camera holds: where the camera sits in its unit's own frame, measured from the two
-    /// transforms as the step's terms put it (hdg_deg clockwise from the nose, pitch_deg above the wing plane), absent otherwise.
+    /// transforms as the step's terms put it (hdg_deg clockwise from the nose, pitch_deg above the wing plane), absent otherwise;
+    /// with <see cref="FovDeg"/> while the step's fov_deg holds.
     /// </summary>
     public const string Camera = "camera";
 
@@ -1044,6 +1055,7 @@ public static class SampleFields
     public const string TimeS = "time_s";
 
     public const string DistanceM = "distance_m";
+    public const string FovDeg = "fov_deg";
     public const string Count = "count";
     public const string Id = "id";
     public const string Name = "name";
@@ -1412,7 +1424,7 @@ public static class SampleFields
         P(OwnEngines, Count), P(OwnEngines, AnyKey, ThrustN), P(OwnEngines, AnyKey, MaxThrustN), P(OwnEngines, AnyKey, RpmFrac), P(OwnEngines, AnyKey, Throttle),
         P(OwnMissiles, Count), P(OwnMissiles, AnyKey, Id), P(OwnMissiles, AnyKey, SpeedMps), P(OwnMissiles, AnyKey, Mach), P(OwnMissiles, AnyKey, AltMslM),
         P(OwnMissiles, AnyKey, LaunchSpeedMps), P(OwnMissiles, AnyKey, LaunchMach),
-        P(Camera, DistanceM), P(Camera, HdgDeg), P(Camera, PitchDeg), MissionTimeS,
+        P(Camera, DistanceM), P(Camera, HdgDeg), P(Camera, PitchDeg), P(Camera, FovDeg), MissionTimeS,
     }.Concat(HangarRules.Numbers).ToArray();
 
     /// <summary>Every path a condition may read; a keyed list's item paths with <see cref="AnyKey"/> for the key.</summary>

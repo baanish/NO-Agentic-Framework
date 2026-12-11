@@ -10,6 +10,7 @@ internal static class CameraRulesTests
     {
         ("camera's arguments: orbit, attached, free and cockpit take all of theirs, game none; numbers finite, distance above 0, pitch inside 90 either way, a cockpit look inside the game's head limits; lint names the target", Args),
         ("a camera target type@faction picks a unit by its type and faction, which lint takes without a mission name", TypeAtFaction),
+        ("blend_s and fov_deg on an orbit, an attached or a free camera, look_at in place of a free camera's angles; lint names the look_at unit", BlendLookAtFov),
     };
 
     static string? Error(params (string Key, string Value)[] args) => CameraRules.ArgsError(args.ToDictionary(a => a.Key, a => a.Value));
@@ -23,10 +24,10 @@ internal static class CameraRulesTests
         ExpectText(Error(("mode", "pan"))!, "mode=pan is not a camera mode: use mode=orbit|attached|free|game|cockpit|map");
         (string, string)[] attached = [("mode", "attached"), .. Orbit[1..]];
         Expect(Error(attached) is null, "a whole attached camera");
-        ExpectText(Error(attached[..4])!, "mode=attached takes target, distance_m, hdg_deg, pitch_deg");
+        ExpectText(Error(attached[..4])!, "mode=attached takes target, distance_m, hdg_deg, pitch_deg, and optionally blend_s, fov_deg");
         ExpectText(Error([.. attached[..2], ("distance_m", "-5"), .. attached[3..]])!, "distance_m=-5: the camera's distance from the unit in metres, above 0");
         ExpectText(Error([.. attached[..4], ("pitch_deg", "-90")])!, "pitch_deg=-90: the camera's degrees above the unit's wing plane, inside -90 to 90");
-        ExpectText(Error(Orbit[..4])!, "mode=orbit takes target, distance_m, hdg_deg, pitch_deg");
+        ExpectText(Error(Orbit[..4])!, "mode=orbit takes target, distance_m, hdg_deg, pitch_deg, and optionally blend_s, fov_deg");
         ExpectText(Error(("mode", "game"), ("target", "own"))!, "mode=game takes no other argument");
         ExpectText(Error([.. Orbit[..3], ("hdg_deg", "east"), Orbit[4]])!, "hdg_deg=east is not a number");
         ExpectText(Error([.. Orbit[..3], ("hdg_deg", "Infinity"), Orbit[4]])!, "hdg_deg=Infinity is not a number");
@@ -42,6 +43,28 @@ internal static class CameraRulesTests
         ScenarioFileTests.Parse(Step.Replace("TARGET", "own") + ScenarioFileTests.Check);
         ExpectContains(ScenarioFileTests.Errors(Step.Replace("TARGET", "Nobody") + ScenarioFileTests.Check)[0], "steps[0].camera.target: no unit in the mission or an earlier spawn is named \"Nobody\"");
         ExpectText(ScenarioFileTests.Errors("{ \"camera\": { \"mode\": \"game\", \"distance_m\": 40 } }, " + ScenarioFileTests.Check)[0], "steps[0].camera: mode=game takes no other argument");
+    }
+
+    static void BlendLookAtFov()
+    {
+        (string, string)[] free = [("mode", "free"), ("x", "1"), ("z", "2"), ("alt_msl_m", "30")];
+        Expect(Error([.. Orbit, ("blend_s", "4"), ("fov_deg", "30")]) is null && Error([("mode", "attached"), .. Orbit[1..], ("blend_s", "0.5")]) is null
+            && Error([.. free, ("look_at", "own"), ("fov_deg", "120")]) is null && Error([.. free, ("hdg_deg", "90"), ("pitch_deg", "0"), ("blend_s", "2"), ("fov_deg", "1")]) is null,
+            "an orbit and an attached camera blend, a free camera looks at a unit or holds its angles, each with a field of view");
+        ExpectText(Error([.. Orbit, ("blend_s", "0")])!, "blend_s=0: the sim seconds the camera takes to move to this pose, above 0");
+        ExpectText(Error([.. Orbit, ("blend_s", "soon")])!, "blend_s=soon is not a number");
+        ExpectText(Error([.. Orbit, ("fov_deg", "150")])!, "fov_deg=150: the vertical field of view in degrees, 1 to 120 as the game's camera takes it");
+        ExpectText(Error([.. Orbit, ("fov_deg", "0.5")])!, "fov_deg=0.5: the vertical field of view in degrees, 1 to 120 as the game's camera takes it");
+        ExpectText(Error([.. free, ("look_at", "own"), ("hdg_deg", "90")])!, "mode=free takes x, z, alt_msl_m, look_at, and optionally blend_s, fov_deg");
+        ExpectText(Error([.. free, ("hdg_deg", "90")])!, "mode=free takes x, z, alt_msl_m, hdg_deg, pitch_deg, or look_at in place of hdg_deg and pitch_deg, and optionally blend_s, fov_deg");
+        ExpectText(Error([.. Orbit, ("look_at", "own")])!, "mode=orbit takes target, distance_m, hdg_deg, pitch_deg, and optionally blend_s, fov_deg");
+        ExpectText(Error(("mode", "cockpit"), ("hdg_deg", "0"), ("pitch_deg", "0"), ("fov_deg", "30"))!, "mode=cockpit takes hdg_deg, pitch_deg");
+        ExpectText(Error(("mode", "game"), ("blend_s", "2"))!, "mode=game takes no other argument");
+
+        const string Step = "{ \"camera\": { \"mode\": \"free\", \"x\": 1, \"z\": 2, \"alt_msl_m\": 30, \"look_at\": \"TARGET\", \"blend_s\": 3, \"fov_deg\": 25 } }, ";
+        ExpectText(ScenarioFileTests.Parse(Step.Replace("TARGET", "own") + ScenarioFileTests.Check).Steps[0].Label, "mode=free x=1 z=2 alt_msl_m=30 look_at=own blend_s=3 fov_deg=25");
+        ScenarioFileTests.Parse(Step.Replace("TARGET", "FleetCarrier1@Primeva") + ScenarioFileTests.Check);
+        ExpectContains(ScenarioFileTests.Errors(Step.Replace("TARGET", "Nobody") + ScenarioFileTests.Check)[0], "steps[0].camera.look_at: no unit in the mission or an earlier spawn is named \"Nobody\"");
     }
 
     static void TypeAtFaction()

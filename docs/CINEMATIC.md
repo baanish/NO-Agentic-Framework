@@ -23,6 +23,12 @@ no-agentic launch <scene>.scenario.jsonc --stage [--sound] [--monitor <w>x<h>|pr
 - `throttle=1` is full afterburner.
 - `act damage=<part|all> amount=<0..1>` damages the player's parts through the game's own damage; fuel tanks catch fire past a threshold. Fire grows for seconds and soon reads as the aircraft blowing up, so damage late and lightly.
 
+## Move the camera in a video
+
+- A `camera` step during a `video` step is recorded, and `blend_s=<s>` makes it a move instead of a cut: `{ "camera": { "mode": "attached", "target": "own", "distance_m": 30, "hdg_deg": 225, "pitch_deg": 5, "blend_s": 4 } }` swings a chase camera from dead astern round to the left rear quarter over 4 s with the aircraft centred. A second step with `hdg_deg` 135 swings it across the tail to the right rear quarter. `examples/camera/chase_sweep_video` does both in one 14 s clip.
+- `fov_deg=<deg>` sets the lens: 20 to 30 degrees pulls a distant aircraft up close, as in the composition below.
+- `mode=free x= z= alt_msl_m= look_at=<name>` is a fixed camera that pans to follow a unit past it, for a flyby from a spot on the ground or in the air (`examples/camera/look_at_flyby`).
+
 ## Place and steer the others
 
 - `spawn kind=aircraft ... hdg_deg= pitch_deg= speed_mps= livery=<name> hold_fire=true` places an AI aircraft relative to the player's level heading (`back_m` negative is ahead, `down_m` negative is above, `left_m`). `livery` takes a name from that aircraft's own list; a wrong name is refused with the list.

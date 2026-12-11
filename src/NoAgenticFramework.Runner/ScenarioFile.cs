@@ -821,7 +821,9 @@ public static class ScenarioFile
         Line($"  {CommandNames.ConfigMenu} {CommandArgs.Show} (Configuration Manager's window)", new[] { $"true, with an optional {CommandArgs.Search}", "false" });
         Line($"  {CommandNames.Freeze} and {CommandNames.Unfreeze} (single player)", new[] { "a pair around a capture: time stands still between them and the scale before the freeze comes back at the unfreeze",
             "hold, for, within and timeout between them count wall seconds", $"{CommandNames.Time}, {CommandNames.Restart} and {StepKinds.Slices} between them are refused" });
-        Line($"  {CommandNames.Camera} modes, each with all of its arguments", CameraRules.Shapes.Select(m => m.Value.Length > 0 ? $"{m.Key} ({string.Join(" ", m.Value)})" : m.Key));
+        Line($"  {CommandNames.Camera} modes, each with all of its arguments", CameraRules.Shapes.Select(m => m.Value.Length > 0 ? $"{m.Key} ({string.Join(" ", m.Value)}"
+            + (m.Key == CommandArgs.ModeFree ? $", or {CommandArgs.LookAt} in place of {CommandArgs.HdgDeg} {CommandArgs.PitchDeg}" : "")
+            + (CameraRules.Optional.TryGetValue(m.Key, out var o) ? $", optionally {string.Join(" ", o)}" : "") + ")" : m.Key));
 
         foreach (var (watch, modifiers) in WatchModifiers)
         {
@@ -1295,6 +1297,12 @@ public static class ScenarioFile
                 && !(subject.ValueKind == JsonValueKind.String && (subject.GetString() == CommandArgs.Own || CameraRules.TypeAtFaction(subject.GetString()!) is not null)))
             {
                 UnitName(body, CommandArgs.Target, $"{at}.camera", errors, earlier);
+            }
+
+            if (body.TryGetProperty(CommandArgs.LookAt, out var looked)
+                && !(looked.ValueKind == JsonValueKind.String && (looked.GetString() == CommandArgs.Own || CameraRules.TypeAtFaction(looked.GetString()!) is not null)))
+            {
+                UnitName(body, CommandArgs.LookAt, $"{at}.camera", errors, earlier);
             }
         }
 
