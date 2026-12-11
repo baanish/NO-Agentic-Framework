@@ -79,7 +79,7 @@ internal static class SweepTests
         string Types(Scenario s) => string.Join(" ", s.Steps.Where(st => st.Kind == StepKinds.Require).SelectMany(st => Fields(st.Condition)).Where(f => f.Path == "own.type").Select(f => f.Value));
         ExpectText(Types(flown), "PB22Trident PB22Trident PB22Trident Fighter1 PB22Trident Multirole1 PB22Trident");
         ExpectText(Types(Sweep.Scenario(plan, plan.Conditions[0], Templates, null)), "Multirole1 Multirole1 Multirole1 Fighter1 Multirole1 Multirole1 Multirole1");
-        var custom = flown.Steps.Single(s => s.Kind == StepKinds.Require && s.Condition is CustomCondition).Condition!.Read(null!, null!);
+        var custom = flown.Steps.Single(s => s.Kind == StepKinds.Require && s.Condition is CustomCondition).Condition!.Read(Record(RecordKinds.Sample, 0), NoTrace);
         Expect(custom.Ok, $"a custom check's args are its own and keep Multirole1, got {custom.Detail}");
     }
 

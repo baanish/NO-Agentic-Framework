@@ -34,6 +34,7 @@ internal static class InterpreterTests
         ("while frozen a hold counts wall seconds on samples at one sim time, the speed plan sends nothing, and unfreeze puts back the scale the freeze found", FrozenWallClock),
         ("a freeze a failed step leaves standing is ended after the steps", ThawAfterFailure),
         ("a watch step starts at the sample after the previous one decided, so an excursion in the rest of that batch fails it, an event the previous one read is not read again but a touch is, and a bare peer's log is still read whole", WatchHandoff),
+        ("at one frozen sim time a watch step reads events only up to its sample's frame, and the next step reads those of the frames after it", FrozenFrameHandoff),
     };
 
     static void RecordingHoldsFrame()
@@ -380,6 +381,22 @@ internal static class InterpreterTests
             new Step { Kind = StepKinds.Check, On = "bare", Condition = new NotCondition(new LogCondition { Pattern = new("Exception") }) },
         }).Results.Where(r => StepKinds.IsScenarioStep(r.Kind)).ToList();
         ExpectText(string.Join(", ", vanilla.Select(r => r.Outcome)), "Pass, Fail");
+    }
+
+    static void FrozenFrameHandoff()
+    {
+        const string steps = """
+            { "check": { "not": { "event": "mark" } } },
+            { "check": { "event": "mark" }, "within": 1 }
+            """;
+        double frozenT = 0;
+        var results = RunBatch(steps, (n, t) =>
+        {
+            frozenT = n == 1 ? t : frozenT;
+            var sample = Record(RecordKinds.Sample, n == 2 ? frozenT : t, ("own.alive", true), (RecordFields.Frame, (double)n));
+            return n == 2 ? [sample, Record(RecordKinds.Event, frozenT, (RecordFields.Name, EventNames.Mark), (RecordFields.Frame, 2.0))] : [sample];
+        });
+        ExpectText(string.Join(", ", results.Select(r => r.Outcome)), "Pass, Pass");
     }
 
     /// <summary>
