@@ -852,7 +852,7 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         if (ActRules.PoseError(args) is { } poseError) return Refuse(poseError);
-        if (FlightRules.FaceError(args) is { } faceError) return Refuse(faceError);
+        if ((FlightRules.FaceError(args) ?? FlightRules.ThrottleRampError(args)) is { } numbersError) return Refuse(numbersError);
 
         if (mode == CommandArgs.ModeOff)
         {
@@ -899,7 +899,9 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         Fly.Release("fly mode=hold");
-        Fly.Engage(ac, alt, hdg, throttle, args.ContainsKey(CommandArgs.PitchDeg) ? pitch : null);
+        float rampS = 0;
+        Act.Number(args, CommandArgs.ThrottleRampS, ref rampS);
+        Fly.Engage(ac, alt, hdg, throttle, args.ContainsKey(CommandArgs.PitchDeg) ? pitch : null, rampS);
         return Ok();
     }
 
