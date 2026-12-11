@@ -9,10 +9,17 @@ internal static class ActRulesTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("act's arguments: one action, or hold with a game action and dir + or -, or an axis action and a value from -1 to 1, and seconds above 0 up to 30; fire and the countermeasures take the same seconds", Args),
+        ("act fire's refusal of a guided missile with no target names the spawn, contact and target steps that give it one", NoTarget),
         ("act targets preserve exact names and order, accept each all-kind, and refuse empty names, duplicates and unknown kinds", Targets),
     };
 
     static string? Error(params (string Key, string Value)[] args) => ActRules.ArgsError(args.ToDictionary(a => a.Key, a => a.Value));
+
+    static void NoTarget() =>
+        ExpectText(ActRules.NoTargetError("AAM-29"),
+            "AAM-29 is guided and the target list is empty, so the game would launch it unguided: act target=<UniqueName> first. "
+            + "For a target to shoot at, spawn one ahead with spawn kind=aircraft|vehicle|ship type=<jsonKey> faction=<an opposing faction> back_m=-3000 name=T1 "
+            + "(a negative back_m is ahead), wait for contacts.T1.live, then act target=T1, as examples/actions/fire_at_target.scenario.jsonc does");
 
     static void Targets()
     {
