@@ -80,6 +80,7 @@ Install into the real game folder only for a release install. A `launch --input`
   - a held-input reader that logs how it reads the Throttle action, as held (`HeldReader` `Held`, known good) or as taps (`Taps`, known bad);
   - a busy wait of `BusyMs` milliseconds every frame, each change logged with its size;
   - with its `RepeatLine` setting, the same warning logged every frame, for the trace's collapsing of repeated log lines;
+  - with its `ErrorLine` setting, its text logged once as an error each time it is set, for a scenario's expected errors;
   - with its `LateName` setting, a graphic renamed to a watched name and an Image added to a bare renderer of a watched name, that many seconds after the setting turns on, for UI readback of a name taken late;
   - with its `Button` setting, a Unity UI Button at the screen's centre that logs each click, for `act click`, and with `Twin` too, a second Button of the same name beside it that logs its clicks apart, for a `<Parent>/<name>` UI name;
   - with its `SuspendMouseMaps` setting, the player's Rewired Mouse maps switched off and held off, as a mod that takes the mouse wheel for its own UI does, for a scroll that honours it;

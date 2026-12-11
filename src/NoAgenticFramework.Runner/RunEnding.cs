@@ -172,25 +172,38 @@ internal static class RunEnding
     }
 
     /// <summary>
-    /// The built-in log checks over the run's LogOutput.log: one result per plugin under test and one for any error the
-    /// framework logged about itself. Returns everyone else's errors as noise, never judged.
+    /// The built-in log checks over the run's LogOutput.log: one result per plugin under test, which the scenario's
+    /// <paramref name="expected"/> errors don't fail, one per expected error, and one for any error the framework logged about
+    /// itself. A miss is judged only when <paramref name="judged"/> and the framework logged no error, since a framework error
+    /// means the run can't be judged; a log that is missing while an expected error is due is a harness stop, since nothing
+    /// shows the fault fired. Returns everyone else's errors as noise, never judged.
     /// </summary>
     internal static List<NoiseLine> JudgeLogs(string runDir, IReadOnlyList<(string Source, string[] FramePrefixes)> underTest,
-        IReadOnlyList<(string Source, string[] FramePrefixes)> loaded, Action<StepResult> report)
+        IReadOnlyList<(string Source, string[] FramePrefixes)> loaded, IReadOnlyList<ExpectedError> expected, bool judged, Action<StepResult> report)
     {
         string logPath = Path.Combine(runDir, Runs.LogOutput);
         if (!File.Exists(logPath))
         {
+            if (expected.Any(e => underTest.Any(u => u.Source == e.Source)))
+            {
+                report(new StepResult(StepKinds.Gate, "expected errors", Outcome.Inconclusive, null, $"harness: the run has no {Runs.LogOutput} to count its expected errors in"));
+            }
+
             return new();
         }
 
         var log = Verdict.ParseBepInExLog(File.ReadAllText(logPath));
+        var frameworkError = Verdict.FrameworkErrors(log);
         foreach (var (source, framePrefixes) in underTest)
         {
-            report(Verdict.LogCheck(log, source, framePrefixes));
+            report(Verdict.LogCheck(log, source, framePrefixes, expected));
+            foreach (var result in Verdict.ExpectedErrors(log, source, framePrefixes, expected, judged && frameworkError is null))
+            {
+                report(result);
+            }
         }
 
-        if (Verdict.FrameworkErrors(log) is { } frameworkError)
+        if (frameworkError is not null)
         {
             report(frameworkError);
         }

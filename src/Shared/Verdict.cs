@@ -24,9 +24,24 @@ public static class StepKinds
     /// <summary>Interleaved on and off slices of a mod's setting, each slice's frames summarised as a frames event (decision 4).</summary>
     public const string Slices = "slices";
 
+    /// <summary>The runner's result for one of the scenario's expected errors (<see cref="Verdict.ExpectedErrors"/>).</summary>
+    public const string Expected = "expected";
+
     public static bool IsCommand(string kind) => CommandNames.StepArgs.ContainsKey(kind);
 
-    public static bool IsScenarioStep(string kind) => kind is not (Gate or Builtin);
+    public static bool IsScenarioStep(string kind) => kind is not (Gate or Builtin or Expected);
+}
+
+/// <summary>
+/// A scenario's <c>"expected_errors"</c> entry: the Error or Fatal lines of the plugin under test whose log source is
+/// <see cref="Source"/> (its Unity exceptions included, credited by stack frame as the log check credits them) that contain
+/// <see cref="Contains"/>, at least <see cref="Min"/> of them. A line that matches never fails the log check.
+/// </summary>
+public sealed record ExpectedError(string Source, string Contains, int Min)
+{
+    public bool Matches(string text) => text.Contains(Contains, StringComparison.Ordinal);
+
+    public string Label => $"error from {Source} containing \"{Contains}\"";
 }
 
 /// <summary>Error and Fatal lines from a source nobody judged, collapsed: <see cref="Count"/> repeats of the same first line.</summary>
@@ -89,7 +104,8 @@ public sealed record Verdict(Outcome Outcome, string Reason)
             return new Verdict(Outcome.Fail, $"{fail.Kind} {fail.Label}: {fail.Detail}");
         }
 
-        if (results.FirstOrDefault(r => r.Outcome == Outcome.Inconclusive) is { } stop)
+        // An expected error a run never reached is unjudged, so the run's own stop says why it can't decide (ExpectedErrors).
+        if (results.FirstOrDefault(r => r.Outcome == Outcome.Inconclusive && r.Kind != StepKinds.Expected) is { } stop)
         {
             return new Verdict(Outcome.Inconclusive, stop.Detail);
         }
@@ -219,15 +235,46 @@ public sealed record Verdict(Outcome Outcome, string Reason)
     /// The built-in log check for one plugin under test: no Error or Fatal line from its log source, and no Unity exception
     /// with a stack frame in its assembly, which <paramref name="framePrefixes"/> stand for.
     /// </summary>
-    public static StepResult LogCheck(IReadOnlyList<(string Level, string Source, string Text)> log, string source, IReadOnlyList<string> framePrefixes)
+    public static StepResult LogCheck(IReadOnlyList<(string Level, string Source, string Text)> log, string source, IReadOnlyList<string> framePrefixes,
+        IReadOnlyList<ExpectedError>? expected = null)
     {
-        var bad = log.Where(r => r.Level is "Error" or "Fatal" && IsFrom(r.Source, r.Text, source, framePrefixes)).ToList();
-        string label = $"no errors from {source}";
+        var errors = Errors(log, source, framePrefixes).ToList();
+        var bad = errors.Where(r => expected?.Any(e => e.Source == source && e.Matches(r.Text)) != true).ToList();
+        string label = $"no errors from {source}", besides = bad.Count < errors.Count ? $" besides {errors.Count - bad.Count} expected" : "";
         return bad.Count == 0
-            ? new StepResult(StepKinds.Builtin, label, Outcome.Pass, null, "0 lines")
+            ? new StepResult(StepKinds.Builtin, label, Outcome.Pass, null, "0 lines" + besides)
             : new StepResult(StepKinds.Builtin, label, Outcome.Fail, null,
-                $"{bad.Count} error line{(bad.Count == 1 ? "" : "s")}, first: [{bad[0].Level} {bad[0].Source}] {FirstLine(bad[0].Text)}");
+                $"{bad.Count} error line{(bad.Count == 1 ? "" : "s")}{besides}, first: [{bad[0].Level} {bad[0].Source}] {FirstLine(bad[0].Text)}");
     }
+
+    /// <summary>
+    /// One result for each of <paramref name="expected"/> from <paramref name="source"/>: PASS once it matched at least its min
+    /// lines, else FAIL, since a fault-injection run whose fault never logged proved nothing about the mod's handling of it. A
+    /// miss is judged only when <paramref name="judged"/> (<see cref="JudgesExpectedErrors"/>); in a run that stopped or stalled
+    /// before its end it reads INCONCLUSIVE, which never decides the verdict, as the step that stopped the run does.
+    /// </summary>
+    public static IEnumerable<StepResult> ExpectedErrors(IReadOnlyList<(string Level, string Source, string Text)> log, string source,
+        IReadOnlyList<string> framePrefixes, IReadOnlyList<ExpectedError> expected, bool judged) =>
+        expected.Where(e => e.Source == source).Select(e =>
+        {
+            int n = Errors(log, source, framePrefixes).Count(r => e.Matches(r.Text));
+            string seen = $"{n} line{(n == 1 ? "" : "s")}, at least {e.Min} expected";
+            return n >= e.Min ? new StepResult(StepKinds.Expected, e.Label, Outcome.Pass, null, seen)
+                : judged ? new StepResult(StepKinds.Expected, e.Label, Outcome.Fail, null, seen)
+                : new StepResult(StepKinds.Expected, e.Label, Outcome.Inconclusive, null, "not judged, as the run stopped, stalled or logged a framework error: " + seen);
+        });
+
+    /// <summary>
+    /// Whether a missed expected error counts against the run: only when every scenario step ran and nothing was left
+    /// undecided, a gate included, so the steps that provoke the fault all happened. A run stopped by a refused ready gate, a
+    /// failed require, a stalled wait or a harness error is decided by that stop instead, never by a fault it never reached;
+    /// a launch has no steps, so its gate is all that can stop it.
+    /// </summary>
+    public static bool JudgesExpectedErrors(IReadOnlyList<StepResult> results, int scenarioSteps) =>
+        results.Count(r => StepKinds.IsScenarioStep(r.Kind)) >= scenarioSteps && !results.Any(r => r.Outcome == Outcome.Inconclusive);
+
+    static IEnumerable<(string Level, string Source, string Text)> Errors(IReadOnlyList<(string Level, string Source, string Text)> log, string source,
+        IReadOnlyList<string> framePrefixes) => log.Where(r => r.Level is "Error" or "Fatal" && IsFrom(r.Source, r.Text, source, framePrefixes));
 
     /// <summary>
     /// The same check on the framework itself. Its errors (Fly dropping out, a broken trace, a throw in its Update) mean

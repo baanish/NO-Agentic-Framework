@@ -18,6 +18,7 @@ internal static class ScenarioFileTests
         ("launch ignores the steps but lints the rest", LaunchIgnoresSteps),
         ("stage reads and validates launch steps without requiring a verdict check", StageReadsSteps),
         ("hide_join_notice is listed, defaults off and can only be enabled in offline single player", HideJoinNotice),
+        ("expected_errors is listed with its fields, reads source, contains and min (1 by default), and refuses a bad entry, a repeat, no plugins entry, a group, the framework and Unity Log", ExpectedErrors),
         ("throttle_settings is listed, leaves both settings to the player by default and takes relative and negative as true or false, either or both", ThrottleSettings),
         ("own.afterburner is a number path a check can compare", AfterburnerPath),
         ("a run scenario needs a steps field", StepsRequired),
@@ -81,6 +82,36 @@ internal static class ScenarioFileTests
         string scenario = $"{{ {Top} {optIn} \"steps\": [ {Check} ] }}";
         ExpectText(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, steamHost: true))[0], offlineOnly);
         ExpectText(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, joined: true))[0], offlineOnly);
+    }
+
+    static void ExpectedErrors()
+    {
+        string folder = AppContext.BaseDirectory.Replace('\\', '/').TrimEnd('/');
+        string top = $"{Top} \"plugins\": [\"{folder}\"],";
+        string Field(string entries) => $"{top} \"expected_errors\": [ {entries} ],";
+        ExpectContains(ScenarioFile.List(Templates), "Expected errors (\"expected_errors\": [ { fields } ], each an error a plugin under test must log, which its log check excuses; min defaults to 1): source, contains, min");
+        Expect(Parse(Check, top).ExpectedErrors.Count == 0, "no field expects no error");
+        var expected = Parse(Check, Field("{ \"source\": \"My Mod\", \"contains\": \"boom\" }, { \"source\": \"My Mod\", \"contains\": \"bang\", \"min\": 3 }")).ExpectedErrors;
+        Expect(expected.SequenceEqual(new[] { new ExpectedError("My Mod", "boom", 1), new ExpectedError("My Mod", "bang", 3) }), "two entries, min 1 by default: " + string.Join(", ", expected));
+        ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"text\": \"boom\" }"))[0], "expected_errors[0]: unknown field \"text\" (valid: source, contains, min)");
+        ExpectText(Errors(Check, Field("{ \"contains\": \"boom\" }"))[0], "expected_errors[0].source: the log source of a plugin under test, as in its BepInPlugin attribute");
+        ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"contains\": \"\" }"))[0],
+            "expected_errors[0].contains: the text the error line holds, matched case-sensitively anywhere in it, its stack trace included");
+        ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"contains\": \"boom\", \"min\": 0 }"))[0], "expected_errors[0].min: a whole number of lines, 1 or more");
+        ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"contains\": \"boom\", \"min\": 1.5 }"))[0], "expected_errors[0].min: a whole number of lines, 1 or more");
+        ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"contains\": \"boom\" }, { \"source\": \"My Mod\", \"contains\": \"boom\", \"min\": 2 }"))[0],
+            "expected_errors[1]: My Mod containing \"boom\" is already expected");
+        ExpectText(Errors(Check, Field("\"boom\""))[0], "expected_errors[0]: needs an object (valid: source, contains, min)");
+        ExpectText(Errors(Check, $"{top} \"expected_errors\": {{ }},")[0], "expected_errors: needs a list");
+        ExpectText(Errors(Check, Field("{ \"source\": \"NO Agentic Framework\", \"contains\": \"boom\" }"))[0],
+            "expected_errors[0].source: \"NO Agentic Framework\" is no plugin under test (the framework's own errors mean the run can't be judged, so none is expected)");
+        ExpectText(Errors(Check, Field("{ \"source\": \"Unity Log\", \"contains\": \"boom\" }"))[0],
+            "expected_errors[0].source: \"Unity Log\" is no plugin under test (a Unity exception counts as the plugin's whose stack frame it has, so name that plugin)");
+        ExpectText(Errors(Check, Top + " \"expected_errors\": [ { \"source\": \"My Mod\", \"contains\": \"boom\" } ],")[0],
+            "expected_errors: an expected error comes from a plugin under test, so list that plugin as a plugins entry");
+        const string group = "\"mission\": \"group_airborne\", \"peers\": { \"host\": { \"role\": \"host\", \"mods\": \"clean\" }, \"client\": { \"role\": \"client\", \"mods\": \"none\" } },";
+        ExpectText(Errors(Check, group + " \"expected_errors\": [ { \"source\": \"My Mod\", \"contains\": \"boom\" } ],")[0],
+            "expected_errors: a group judges each peer's log on its own, so only a single-player run takes expected errors");
     }
 
     static void ThrottleSettings()
