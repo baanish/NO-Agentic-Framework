@@ -178,6 +178,7 @@ public static class ScenarioFile
         [NamedChecks.LogValue] = new[] { NamedChecks.Match, "source", "since" },
         [NamedChecks.OnMinusOff] = new[] { NamedChecks.Field, "since" },
         [NamedChecks.Change] = new[] { "path", "since" },
+        [NamedChecks.Max] = new[] { "path", "since" },
     };
 
     /// <summary>The frames figures on_minus_off compares.</summary>
@@ -851,7 +852,8 @@ public static class ScenarioFile
         Line($"  {ScenarioChecks.Custom} fields (name: a public static Reading <name>(TraceRecord sample, ConditionScope scope, JsonElement args) of a \"checks\" file)", ScenarioChecks.Fields);
         Line($"Mod state paths (what a loaded plugin's public {SampleFields.AgenticState}() returns, of any type)", new[] { $"{SampleFields.Mods}.<guid>.<key>" });
         Line($"Paths ({SampleFields.AnyKey} is a spawn step's name under {SampleFields.ThreatsMissiles}, a mission unit's UniqueName under {SampleFields.Contacts},"
-            + $" a watched UI name under {SampleFields.Ui}, an engine's index from 0 under {SampleFields.OwnEngines})", SampleFields.All.Select(p => p + Kind(p)));
+            + $" a watched UI name under {SampleFields.Ui}, an engine's index from 0 under {SampleFields.OwnEngines},"
+            + $" a launch number from 1 under {SampleFields.OwnMissiles})", SampleFields.All.Select(p => p + Kind(p)));
         Line($"Truth paths ({SampleFields.AnyKey} is an AI aircraft's UniqueName or {TruthFields.Own} for the player's own pilot under {TruthFields.AiList}, a mission unit's UniqueName"
             + $" under {TruthFields.UnitList}, a missile spawn step's name under {TruthFields.MissileList}, a faction's name then a unit type under {TruthFields.FactionList}; a condition reads player paths or truth paths, never both, and a run records"
             + $" truth, the {EventNames.AiLaunch} event included, only when a step reads a truth path or waits on {EventNames.AiLaunch})", TruthFields.All.Select(p => p + Kind(p)));
@@ -1657,7 +1659,7 @@ public static class ScenarioFile
         Unknown(body, record ? fields : fields.Concat(FieldKeys.Skip(1)).ToArray(), at, errors);
         var bound = record ? null : Bound(body, kind, "", at, errors, errors.Count);
         string? since = Since(body, at, errors, earlier), source = Str(body, "source", $"{at}.source", errors);
-        if ((record || kind is NamedChecks.OnMinusOff or NamedChecks.Change) && !body.TryGetProperty("since", out _))
+        if ((record || kind is NamedChecks.OnMinusOff or NamedChecks.Change or NamedChecks.Max) && !body.TryGetProperty("since", out _))
         {
             errors.Add($"{at}: needs \"since\", the mark it counts from");
         }
@@ -1673,7 +1675,7 @@ public static class ScenarioFile
             return errors.Count > before ? null : new OnMinusOffCondition { Field = field!, Since = since, Bound = bound };
         }
 
-        if (kind == NamedChecks.Change)
+        if (kind is NamedChecks.Change or NamedChecks.Max)
         {
             string? path = Str(body, "path", $"{at}.path", errors);
             string catalogPath = path is null ? "" : CatalogPath(path, at, errors, earlier);
@@ -1684,10 +1686,11 @@ public static class ScenarioFile
             else if (SampleFields.Bools.Contains(catalogPath) || TruthFields.Bools.Contains(catalogPath) || SampleFields.Strings.Contains(catalogPath) || TruthFields.Strings.Contains(catalogPath)
                 || GroupRules.NetStrings.Contains(catalogPath) || catalogPath == GroupRules.PeerAlive)
             {
-                errors.Add($"{at}.path: {path} is not a number, so it has no change");
+                errors.Add($"{at}.path: {path} is not a number, so it has no {kind}");
             }
 
-            return errors.Count > before ? null : new ChangeCondition { Path = path!, Since = since, Bound = bound };
+            return errors.Count > before ? null
+                : kind == NamedChecks.Max ? new MaxCondition { Path = path!, Since = since, Bound = bound } : new ChangeCondition { Path = path!, Since = since, Bound = bound };
         }
 
         var pattern = body.TryGetProperty(NamedChecks.Match, out var match) ? LogPattern(match, $"{at}.{NamedChecks.Match}", errors) : null;
@@ -1775,7 +1778,8 @@ public static class ScenarioFile
     /// <summary>
     /// The catalog path <paramref name="path"/> reads: itself, or for a keyed item its path with <see cref="SampleFields.AnyKey"/>
     /// for the key, which must be an earlier spawn's name under threats.missiles, a mission unit's UniqueName under contacts,
-    /// an aircraft's or own under truth.ai (the truth block lists aircraft only), or a watched name under ui. A truth path is checked
+    /// an aircraft's or own under truth.ai (the truth block lists aircraft only), a watched name under ui, or a launch number
+    /// under own.missiles. A truth path is checked
     /// against the truth catalog. Empty, with an error, when unknown.
     /// </summary>
     static string CatalogPath(string path, string at, List<string> errors, Earlier earlier)
@@ -1799,10 +1803,10 @@ public static class ScenarioFile
             return SampleFields.Mods;
         }
 
-        var keyed = new (string List, Ref Names)[]
+        var keyed = new (string List, Ref? Names)[]
         {
             (SampleFields.ThreatsMissiles, Ref.Spawn), (SampleFields.Contacts, Ref.Unit), (SampleFields.Ui, Ref.Ui), (SampleFields.OwnEngines, Ref.Engine),
-            (TruthFields.AiList, Ref.Aircraft), (TruthFields.UnitList, Ref.Unit), (TruthFields.MissileList, Ref.Spawn),
+            (SampleFields.OwnMissiles, null), (TruthFields.AiList, Ref.Aircraft), (TruthFields.UnitList, Ref.Unit), (TruthFields.MissileList, Ref.Spawn),
         };
         var (list, names) = keyed.FirstOrDefault(k => path.StartsWith(k.List + ".", StringComparison.Ordinal));
         if (list is null)
@@ -1812,7 +1816,7 @@ public static class ScenarioFile
         }
 
         // The key may hold dots (a UniqueName can), so a known key is matched whole before the path is split at a dot.
-        var keys = Refs[names].Names(earlier);
+        var keys = names is { } kind ? Refs[kind].Names(earlier) : Array.Empty<string>();
         string rest = path[(list.Length + 1)..];
         string key = keys.FirstOrDefault(k => rest.StartsWith(k + ".", StringComparison.Ordinal)) ?? rest.Split('.')[0];
         string template = rest.Length <= key.Length ? "" : $"{list}.{SampleFields.AnyKey}.{rest[(key.Length + 1)..]}";
@@ -1822,7 +1826,15 @@ public static class ScenarioFile
             return "";
         }
 
-        Known(names, key, $"{at}.path", errors, earlier);
+        if (names is { } known)
+        {
+            Known(known, key, $"{at}.path", errors, earlier);
+        }
+        else if (!int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out int launch) || launch < 1 || key != launch.ToString(CultureInfo.InvariantCulture))
+        {
+            errors.Add($"{at}.path: an own missile is keyed by its launch number, 1 for the player's first in the mission, never \"{key}\"");
+        }
+
         return template;
     }
 

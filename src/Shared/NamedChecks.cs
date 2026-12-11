@@ -23,7 +23,7 @@ public static class NamedChecks
     public const string ShotValid = "shot_valid";
 
     /// <summary>The named values (<see cref="NamedValue"/>).</summary>
-    public const string LogValue = "log_value", OnMinusOff = "on_minus_off", Change = "change";
+    public const string LogValue = "log_value", OnMinusOff = "on_minus_off", Change = "change", Max = "max";
 
     // Their arguments.
     public const string WithText = "with_text", WithTextContains = "with_text_contains";
@@ -420,5 +420,39 @@ public sealed class ChangeCondition : NamedValue
 
         double change = Path.EndsWith("_deg", StringComparison.Ordinal) ? FieldCondition.AngleDelta(now, was) : now - was;
         return (change, $"{Path} {Format.Number(was)} at t={Format.Number(first.T)}, {Format.Number(now)} at t={Format.Number(sample.T)}");
+    }
+}
+
+/// <summary>
+/// <c>{ "max": { "path": "own.missiles.1.speed_mps", "since": "fire" } }</c>: a number path's highest value on the records
+/// after the mark up to the sample, so a value gone by the sample (a missile that has hit) still reads. The records are the
+/// samples, so a peak between two of them reads as the higher of the two.
+/// </summary>
+public sealed class MaxCondition : NamedValue
+{
+    public string Path { get; init; } = "";
+
+    public override string Of => $"{NamedChecks.Max} {Path}";
+
+    public override IEnumerable<string> Paths => new[] { Path };
+
+    protected override (double? Value, string From) ValueFrom(TraceRecord sample, ConditionScope scope, int from)
+    {
+        TraceRecord? at = null;
+        int count = 0;
+        foreach (var record in scope.Records.Skip(from).TakeWhile(r => !ReferenceEquals(r, sample)).Append(sample))
+        {
+            if (record.Fields.GetValueOrDefault(Path) is double value)
+            {
+                count++;
+                if (at is null || value > (double)at.Fields[Path])
+                {
+                    at = record;
+                }
+            }
+        }
+
+        return at is null ? (null, $"{Path} is no number on any record since t={Format.Number(scope.OpenedAt(from))}")
+            : ((double)at.Fields[Path], $"{Path} at t={Format.Number(at.T)}, the highest of {count} records since t={Format.Number(scope.OpenedAt(from))}");
     }
 }

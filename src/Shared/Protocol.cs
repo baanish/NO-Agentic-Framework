@@ -1067,6 +1067,9 @@ public static class SampleFields
     /// <summary>As the HUD reads it: Unit.speed over the speed of sound at that altitude (MachIndicator.cs).</summary>
     public const string Mach = "mach";
 
+    /// <summary>An own missile's Unit.speed, its rigidbody's speed on its latest physics step, which its supersonic drag divides by the speed of sound (Missile.cs:1256, 1558).</summary>
+    public const string SpeedMps = "speed_mps";
+
     /// <summary>Where the nose points, compass degrees.</summary>
     public const string HdgDeg = "hdg_deg";
 
@@ -1355,6 +1358,13 @@ public static class SampleFields
     public const string ThreatsMissiles = Threats + "." + Missiles;
     public const string OwnPilot = Own + "." + Pilot;
     public const string OwnEngines = Own + "." + Engines;
+
+    /// <summary>
+    /// The player's missiles in flight, keyed by launch number: <c>own.missiles.1</c> is the first the player launched in the
+    /// mission. Each is listed from its first physics step, so its first speed is its launch speed, until it detonates or is
+    /// destroyed (its missile_end).
+    /// </summary>
+    public const string OwnMissiles = Own + "." + Missiles;
     public const string MissionTimeS = Mission + "." + TimeS;
 
     /// <summary>Stands for an item's key in a catalog path.</summary>
@@ -1366,7 +1376,7 @@ public static class SampleFields
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> KeyedLists = new Dictionary<string, string>
     {
-        [ThreatsMissiles] = Name, [Contacts] = Name, [OwnEngines] = Name, [TruthFields.AiList] = Name, [TruthFields.UnitList] = Name, [TruthFields.MissileList] = Name,
+        [ThreatsMissiles] = Name, [Contacts] = Name, [OwnEngines] = Name, [OwnMissiles] = Name, [TruthFields.AiList] = Name, [TruthFields.UnitList] = Name, [TruthFields.MissileList] = Name,
     };
 
     /// <summary>Paths written as true/false.</summary>
@@ -1377,7 +1387,7 @@ public static class SampleFields
     {
         OwnName, OwnType, OwnGear, P(Own, Station, Name), P(Own, Target), P(Contacts, AnyKey, Name), P(Contacts, AnyKey, Type), P(Contacts, AnyKey, Side),
         P(ThreatsMissiles, AnyKey, Name), P(ThreatsMissiles, AnyKey, Type), P(ThreatsMissiles, AnyKey, Marker), FlyMode,
-        OwnPilot, P(OwnEngines, AnyKey, Name), P(OwnEngines, AnyKey, Type), P(OwnEngines, AnyKey, Part), P(Camera, Mode), P(Camera, Target),
+        OwnPilot, P(OwnEngines, AnyKey, Name), P(OwnEngines, AnyKey, Type), P(OwnEngines, AnyKey, Part), P(OwnMissiles, AnyKey, Name), P(OwnMissiles, AnyKey, Type), P(Camera, Mode), P(Camera, Target),
     }.Concat(HangarRules.Strings).ToArray();
 
     /// <summary>Paths written as numbers.</summary>
@@ -1397,6 +1407,7 @@ public static class SampleFields
         P(Own, Ap, AimAltMslM), P(Own, Ap, AimRangeM), P(Own, Ap, SteerClimbDeg), P(Own, Ap, PitchErrDeg), P(Own, Ap, YawErrDeg), P(Own, Ap, RollErrDeg),
         P(Own, Land, LateralM), P(Own, Land, GlideslopeM), P(Own, Land, ToTouchdownM),
         P(OwnEngines, Count), P(OwnEngines, AnyKey, ThrustN), P(OwnEngines, AnyKey, MaxThrustN), P(OwnEngines, AnyKey, RpmFrac), P(OwnEngines, AnyKey, Throttle),
+        P(OwnMissiles, Count), P(OwnMissiles, AnyKey, Id), P(OwnMissiles, AnyKey, SpeedMps), P(OwnMissiles, AnyKey, Mach), P(OwnMissiles, AnyKey, AltMslM),
         P(Camera, DistanceM), P(Camera, HdgDeg), P(Camera, PitchDeg), MissionTimeS,
     }.Concat(HangarRules.Numbers).ToArray();
 

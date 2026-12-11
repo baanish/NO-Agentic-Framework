@@ -66,6 +66,11 @@ internal sealed class Observation
     /// <summary>The names spawns gave their missiles, kept past missile_end for the warning_off that follows it.</summary>
     readonly Dictionary<Missile, string> names = new();
 
+    /// <summary>The player's launches in this mission, each with its launch number, for <see cref="SampleFields.OwnMissiles"/>.</summary>
+    readonly List<(Missile Missile, string Key)> ownMissiles = new();
+
+    int ownLaunches;
+
     Aircraft? bound;
     MissileWarning? warning;
     float damage;
@@ -106,6 +111,8 @@ internal sealed class Observation
 
         watched.Clear();
         names.Clear();
+        ownMissiles.Clear();
+        ownLaunches = 0;
         Unbind();
         damage = 0;
         damagedParts = 0;
@@ -486,8 +493,41 @@ internal sealed class Observation
             Field(w, F.HpFrac, HpFrac(ac));
         }
 
+        WriteOwnMissiles(w);
         FlightTelemetry.Write(w, ac, rb, v);
         w.WriteEndObject();
+    }
+
+    /// <summary>
+    /// Each of the player's missiles from its first physics step, which sets Missile.speed from the launch velocity (Missile.cs:841,
+    /// 1558-1559): the launch event comes before it (Missile.cs:798), while speed is still 0. Mach is the speed over
+    /// LevelInfo.GetSpeedOfSound, as the missile's own supersonic drag reads it (Missile.cs:1256). A detonated missile is disabled
+    /// at once and destroyed 2 s later (Missile.cs:1458-1467), so it leaves the list at the disable, with its missile_end.
+    /// </summary>
+    void WriteOwnMissiles(JsonTextWriter w)
+    {
+        ownMissiles.RemoveAll(m => m.Missile == null || m.Missile.disabled);
+        w.WritePropertyName(F.Missiles);
+        w.WriteStartArray();
+        foreach (var (missile, key) in ownMissiles)
+        {
+            if (missile.timeSinceSpawn <= 0f)
+            {
+                continue;
+            }
+
+            float alt = missile.GlobalPosition().y;
+            w.WriteStartObject();
+            Field(w, F.Name, key);
+            Field(w, F.Id, missile.persistentID.Id);
+            Field(w, F.Type, missile.definition.jsonKey);
+            Field(w, F.SpeedMps, Round(missile.speed));
+            Field(w, F.Mach, Math.Round(missile.speed / LevelInfo.GetSpeedOfSound(alt), 3));
+            Field(w, F.AltMslM, Round(alt));
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
     }
 
     /// <summary>
@@ -697,6 +737,7 @@ internal sealed class Observation
     void OwnLaunch(Missile missile)
     {
         Watch(missile, "");
+        ownMissiles.Add((missile, (++ownLaunches).ToString(System.Globalization.CultureInfo.InvariantCulture)));
         string target = UnitRegistry.TryGetUnit(missile.targetID, out var unit) && unit != null ? unit.UniqueName ?? "" : "";
         trace.Event(EventNames.OwnLaunch, (E.MissileId, missile.persistentID.Id), (E.Type, missile.definition.jsonKey), (E.Target, target));
     }

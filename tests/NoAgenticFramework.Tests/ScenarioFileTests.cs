@@ -62,6 +62,7 @@ internal static class ScenarioFileTests
         ("a slices step names a setting, its on and off values and its timing, count a multiple of 4, and holds for the time it takes", Slices),
         ("a named value takes its fields and in a condition one comparator; a record of one, or on_minus_off or change anywhere, needs since; log_value needs a group; change reads a number path", NamedValues),
         ("sample_hz is a whole number from 1 to 100, and an engine path keys an engine by its index", SampleRateAndEngines),
+        ("an own missile path keys a missile by its launch number from 1, and max reads its peak as a record", OwnMissiles),
         ("time accepts numeric scales from 0 to 4 and refuses missing, nonnumeric or out-of-range scales", TimeScaleRange),
         ("the minimum wall-time budget follows requested acceleration, resume and restart", AcceleratedTimeoutBudget),
         ("speed is a number above 0 up to 4; a group takes only 1, and a speed beside the scenario's own time steps is refused", SpeedField),
@@ -226,6 +227,24 @@ internal static class ScenarioFileTests
         ExpectText(string.Join(", ", s.Steps[0].Condition!.Paths), "own.engines.0.thrust_n, own.engines.15.type");
         ExpectContains(Errors("{ \"check\": { \"path\": \"own.engines.fan_1.thrust_n\", \"gt\": 0 } }")[0], "an engine is keyed by its index, never \"fan_1\" (keys: 0, 1, 2");
         ExpectContains(Errors("{ \"check\": { \"path\": \"own.engines.16.thrust_n\", \"gt\": 0 } }")[0], "never \"16\"");
+    }
+
+    static void OwnMissiles()
+    {
+        var s = Parse("{ \"check\": { \"all\": [ { \"path\": \"own.missiles.1.mach\", \"gt\": 1 }, { \"path\": \"own.missiles.12.type\", \"eq\": \"AAM3\" },"
+            + " { \"path\": \"own.missiles.count\", \"eq\": 1 } ] } }");
+        ExpectText(string.Join(", ", s.Steps[0].Condition!.Paths), "own.missiles.1.mach, own.missiles.12.type, own.missiles.count");
+        foreach (var bad in new[] { "0", "01", "-1", "m1" })
+        {
+            ExpectContains(Errors($"{{ \"check\": {{ \"path\": \"own.missiles.{bad}.speed_mps\", \"gt\": 0 }} }}")[0],
+                $"steps[0].check.path: an own missile is keyed by its launch number, 1 for the player's first in the mission, never \"{bad}\"");
+        }
+
+        var record = Parse("{ \"mark\": { \"label\": \"fire\" } }, { \"record\": { \"max\": { \"path\": \"own.missiles.1.speed_mps\", \"since\": \"fire\" } } }", Top + " \"measure\": true,");
+        Expect(record.Steps[1].Condition is RecordCondition { Named: MaxCondition { Path: "own.missiles.1.speed_mps", Since: "fire" } }, "max as a record, with its path and mark");
+        ExpectContains(Errors("{ \"mark\": { \"label\": \"fire\" } }, { \"check\": { \"max\": { \"path\": \"own.missiles.1.type\", \"since\": \"fire\", \"gt\": 1 } } }")[0],
+            "steps[1].check.max.path: own.missiles.1.type is not a number, so it has no max");
+        ExpectContains(Errors("{ \"check\": { \"max\": { \"path\": \"own.missiles.1.mach\", \"gt\": 1 } } }")[0], "steps[0].check.max: needs \"since\", the mark it counts from");
     }
 
     const string Slicing = "{ \"slices\": { \"guid\": \"g\", \"section\": \"S\", \"key\": \"BusyMs\", \"on\": 2, \"off\": 0, \"count\": 8, \"slice_s\": 3, \"settle_s\": 1 } }, ";

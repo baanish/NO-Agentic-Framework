@@ -24,7 +24,30 @@ internal static class NamedChecksTests
         ("log_value reads the latest matching line's first group as a number, compared like a field; no line or no number is unreadable", LogValue),
         ("a frames event's mean, 95th and 99th percentile, by nearest rank", FrameStats),
         ("change is a path's value on the sample less its value on the first record after the mark, an angle wrapped, and 0 on that first record", Change),
+        ("max is a path's highest value on the records after the mark, still read once the path is gone, and unreadable when no record holds it", Max),
     };
+
+    /// <summary>Samples 0.1 s apart of a missile launched at 220 m/s that speeds up to 690 m/s and hits, with a mark before the launch and a faster sample before it.</summary>
+    static void Max()
+    {
+        const string Speed = "own.missiles.1.speed_mps";
+        var trace = new List<TraceRecord>
+        {
+            Record(RecordKinds.Sample, 0, (Speed, 900.0)),
+            Record(RecordKinds.Event, 0, (RecordFields.Name, EventNames.Mark), (RecordFields.Label, "fire")),
+            Record(RecordKinds.Sample, 0.1, ("own.missiles.count", 0.0)),
+            Record(RecordKinds.Sample, 0.2, (Speed, 220.0)),
+            Record(RecordKinds.Sample, 0.3, (Speed, 690.0)),
+            Record(RecordKinds.Sample, 0.4, (Speed, 640.0)),
+            Record(RecordKinds.Sample, 0.5, ("own.missiles.count", 0.0)),
+        };
+        var scope = new ConditionScope(trace, 0);
+        var peak = new MaxCondition { Path = Speed, Since = "fire", Bound = new FieldCondition { Op = Comparator.Eq, Value = 690.0 } }.Read(trace[6], scope);
+        Expect(peak.Ok, peak.Detail);
+        ExpectText(peak.Detail, "max own.missiles.1.speed_mps 690 (= 690): own.missiles.1.speed_mps at t=0.3, the highest of 3 records since t=0");
+        ExpectText(new MaxCondition { Path = Speed, Since = "fire" }.Value(trace[3], scope).Value?.ToString() ?? "none", "220");
+        ExpectText(new MaxCondition { Path = Speed, Since = "fire" }.Value(trace[2], scope).From, "own.missiles.1.speed_mps is no number on any record since t=0");
+    }
 
     /// <summary>Samples 0.1 s apart of an aircraft flying north at 200 m/s, turning from heading 358 to 2, with a mark after the first.</summary>
     static void Change()

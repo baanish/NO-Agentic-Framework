@@ -75,7 +75,7 @@ internal static class ObservationTests
         var keyed = new[]
             {
                 (SampleFields.ThreatsMissiles, "m1"), (SampleFields.Contacts, "m1"), (SampleFields.Ui, "AgenticFixtureArrow"), (SampleFields.Ui, "AgenticFixtureLabel"), (SampleFields.Ui, "compass"),
-                (SampleFields.OwnEngines, "0"), (SampleFields.OwnEngines, "1"), (SampleFields.OwnEngines, "2"), (SampleFields.OwnEngines, "3"),
+                (SampleFields.OwnEngines, "0"), (SampleFields.OwnEngines, "1"), (SampleFields.OwnEngines, "2"), (SampleFields.OwnEngines, "3"), (SampleFields.OwnMissiles, "1"),
             }
             .Select(k => (List: k.Item1, Prefix: $"{k.Item1}.{k.Item2}.")).ToList();
         string Template(string path) => keyed.FirstOrDefault(k => path.StartsWith(k.Prefix, StringComparison.Ordinal)) is { List: not null } k
