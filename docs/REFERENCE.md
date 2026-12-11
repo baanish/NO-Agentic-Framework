@@ -207,7 +207,7 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 - `ai unit=<UniqueName> hold_fire=true|false` stops or restores the pilot's own firing (`spawn ... hold_fire=true` sets it at the spawn). It holds the pilot only: turrets and point defence still fire.
 - `ai unit=<UniqueName> fire=<s> target=<UniqueName>[,...] station=<i>` fires that station at those targets on order, hold fire or not; `flares=<s>`, `chaff=<s>` and `jammer=<s>` hold those buttons.
 - `ai unit=<UniqueName> damage=<part|all> amount=<0..1>` damages an AI aircraft's parts through the game's own damage, as `act damage=` does the player's.
-- Back on its combat AI, an aircraft that finds no target for 15 s heads home (`Joining Pattern`). A pin is refused there, and on a path, since nothing would read it.
+- Back on its combat AI, an aircraft that finds no target for 15 s heads home (`Joining Pattern`). A pin is refused there, and on a path, since nothing would read it. An unarmed aircraft always heads home, and with no runway of its side in reach, as over open sea, its crew ejects. A target meant to keep flying goes on `ai path` (`docs/WRITING-SCENARIOS.md`, "Keep a target flying").
 - `analyze target=<UniqueName>` judges a shot from the selected station with the game's CombatAI: opportunity, threat, intercept, range, angle, `valid` and `why`. It is refused like `act fire` for a safety or no ammo, and for a target the player's HQ has no accurate track on. The named check `{ "shot_valid": "<UniqueName>" }` reads the latest analyze of that target.
 - `call suggest` answers what the game's AI would pick for the player.
 - `examples/ai/` holds scenarios to copy from.
