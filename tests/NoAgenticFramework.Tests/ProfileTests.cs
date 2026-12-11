@@ -33,7 +33,7 @@ internal static class ProfileTests
         ("live snapshots the install before writing, and its restore puts back every file the run changed and deletes what it created", LiveRestoresTheInstall),
         ("live refuses a framework folder it did not make and an install whose BepInEx never ran, and a restore with no live.json changes nothing and names the folder", LiveTouchesOnlyItsOwn),
         ("a restore after hand play leaves that play's LogOutput.log, whether or not the install had one before the run", LiveLeavesAHandPlayLog),
-        ("a live run keeps and judges only its own session of an install log BepInEx appended to, and the whole of one it started fresh", LiveRunLogIsThisSessions),
+        ("a live run keeps and judges only its own session of an install log BepInEx appended to under AppendLog, and the whole of one it started fresh", LiveRunLogIsThisSessions),
         ("a Build.ps1 -Install waiter is a command line holding both, in any case", InstallWaiter),
         ("the PlayerPrefs snapshot round-trips through reg import every value after a name past 255 characters", PrefsSnapshotKeepsLongNames),
         ("a PlayerPrefs value name is the key and its hash, as the game's own window width value is named", PrefNameMatchesTheGame),
@@ -413,23 +413,26 @@ internal static class ProfileTests
 
     /// <summary>
     /// With BepInEx's AppendLog on, the game writes this session's lines after the install's earlier log, whose error the run
-    /// never logged; a log BepInEx started fresh is the run's whole, its own error included.
+    /// never logged. With it off, a log is the run's whole even when it starts with the earlier one's bytes, and so is a log
+    /// that doesn't start with them, its own error included.
     /// </summary>
     static void LiveRunLogIsThisSessions()
     {
         var indicators = new[] { ("NO Missile Indicators", new[] { "NoMissileIndicators." }) };
-        foreach (var (after, judged) in new[] { ("appended", "Pass 0 lines"), ("fresh", "Fail 1 error line, first: [Error NO Missile Indicators] Disabled after an error; "
-            + "the game is unaffected. System.NullReferenceException: Object reference not set to an instance of an object") })
+        const string Earlier = "Fail 1 error line, first: [Error NO Missile Indicators] Disabled after an error; the game is unaffected. System.IO.IOException: Sharing violation on path indicators.cfg";
+        foreach (var (append, after, judged) in new[] { ("true", "appended", "Pass 0 lines"), ("false", "appended", Earlier), ("True", "fresh", "Fail 1 error line, first: "
+            + "[Error NO Missile Indicators] Disabled after an error; the game is unaffected. System.NullReferenceException: Object reference not set to an instance of an object") })
         {
             using var fake = new Fake();
-            string run = Directory.CreateDirectory(fake.P("run")).FullName, log = Path.Combine(fake.Game, "BepInEx", "LogOutput.log");
+            string run = Directory.CreateDirectory(fake.P("run")).FullName, log = Path.Combine(fake.Game, "BepInEx", "LogOutput.log"), cfg = Path.Combine(fake.Game, "BepInEx", "config", "BepInEx.cfg");
             File.Copy(Fixture(Path.Combine("live_log", "before.LogOutput.log")), log, overwrite: true);
+            File.WriteAllText(cfg, Cfg.Set(File.ReadAllText(cfg), "Logging.Disk", "AppendLog", append));
             LiveInstall.Prepare(run, fake.Game, fake.Framework, [], [], []);
             File.Copy(Fixture(Path.Combine("live_log", after + ".LogOutput.log")), log, overwrite: true);
             LiveInstall.Restore(run, fake.Game);
             var results = new List<StepResult>();
             RunEnding.JudgeLogs(run, indicators, indicators, [], judged: true, results.Add);
-            ExpectText($"{after}: {string.Join(" | ", results.Select(r => $"{r.Outcome} {r.Detail}"))}", $"{after}: {judged}");
+            ExpectText($"{append} {after}: {string.Join(" | ", results.Select(r => $"{r.Outcome} {r.Detail}"))}", $"{append} {after}: {judged}");
         }
     }
 
