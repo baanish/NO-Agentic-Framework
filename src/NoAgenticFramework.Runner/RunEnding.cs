@@ -172,11 +172,12 @@ internal static class RunEnding
     }
 
     /// <summary>
-    /// The built-in log checks over the run's LogOutput.log: one result per plugin under test and one for any error the
-    /// framework logged about itself. Returns everyone else's errors as noise, never judged.
+    /// The built-in log checks over the run's LogOutput.log: one result per plugin under test, which the scenario's
+    /// <paramref name="expected"/> errors don't fail, one per expected error (a miss judged only when <paramref name="judged"/>),
+    /// and one for any error the framework logged about itself. Returns everyone else's errors as noise, never judged.
     /// </summary>
     internal static List<NoiseLine> JudgeLogs(string runDir, IReadOnlyList<(string Source, string[] FramePrefixes)> underTest,
-        IReadOnlyList<(string Source, string[] FramePrefixes)> loaded, Action<StepResult> report)
+        IReadOnlyList<(string Source, string[] FramePrefixes)> loaded, IReadOnlyList<ExpectedError> expected, bool judged, Action<StepResult> report)
     {
         string logPath = Path.Combine(runDir, Runs.LogOutput);
         if (!File.Exists(logPath))
@@ -187,7 +188,11 @@ internal static class RunEnding
         var log = Verdict.ParseBepInExLog(File.ReadAllText(logPath));
         foreach (var (source, framePrefixes) in underTest)
         {
-            report(Verdict.LogCheck(log, source, framePrefixes));
+            report(Verdict.LogCheck(log, source, framePrefixes, expected));
+            foreach (var result in Verdict.ExpectedErrors(log, source, framePrefixes, expected, judged))
+            {
+                report(result);
+            }
         }
 
         if (Verdict.FrameworkErrors(log) is { } frameworkError)

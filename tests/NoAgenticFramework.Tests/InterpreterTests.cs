@@ -12,6 +12,7 @@ internal static class InterpreterTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("the ready gate refuses a seed, config step or slices value the plugin doesn't bind or can't convert, and a seed the game doesn't hold, and never sets", ConfigGate),
+        ("the ready gate refuses an expected error whose source is no plugin under test, naming the ones that are", UntestedExpectedError),
         ("the ready gate refuses a log or log_value source that is no loaded plugin's name, a source the game logged from or Unity Log, under not, all and a record too", UnknownLogSource),
         ("consecutive command steps share an event window from the first, and a restart opens a fresh one at its own command", CommandWindows),
         ("long windows keep every framework peer alive at 240 s intervals, including while a bare peer's window runs", LongWindows),
@@ -814,6 +815,19 @@ internal static class InterpreterTests
     static Scenario WithConfig(string seeds, string stepHide = "Alpha") => ScenarioFile.Parse(
         $"{{ \"mission\": \"airborne\", \"config\": {{ {seeds} }}, \"steps\": [ {{ \"config\": {{ \"guid\": \"{Fixture}\", \"section\": \"Fixture\", \"key\": \"Hide\", \"value\": \"{stepHide}\" }} }},"
         + " { \"check\": { \"path\": \"own.alt_msl_m\", \"gt\": 100 } } ] }", Templates, "config", Templates);
+
+    static void UntestedExpectedError()
+    {
+        var scenario = ScenarioFileTests.Parse("{ \"check\": { \"path\": \"own.alive\", \"eq\": true } }") with
+        {
+            ExpectedErrors = new[] { new ExpectedError("My Mod", "boom", 1), new ExpectedError("Other Mod", "bang", 1) },
+        };
+        Expect(Interpreter.UntestedExpectedError(scenario, new[] { "My Mod", "Other Mod" }) is null, "both sources are under test");
+        ExpectText(Interpreter.UntestedExpectedError(scenario, new[] { "My Mod" }) ?? "",
+            "setup: expected_errors source \"Other Mod\" is no plugin under test (a plugin's name, as in its BepInPlugin attribute; under test: My Mod)");
+        ExpectText(Interpreter.UntestedExpectedError(scenario, Array.Empty<string>()) ?? "",
+            "setup: expected_errors source \"My Mod\" is no plugin under test (a plugin's name, as in its BepInPlugin attribute; under test: none)");
+    }
 
     static void UnknownLogSource()
     {

@@ -110,6 +110,14 @@ public sealed class FixturePlugin : BaseUnityPlugin
         };
         inputReader = Config.Bind("Fixture", "InputReader", KeyCode.None, "A key whose down, hold and up the fixture logs, with every mouse button, pointer move and scroll, as UnityEngine.Input reads them; None reads nothing");
         busyMs.SettingChanged += (_, _) => Logger.LogInfo($"Fixture busy wait {busyMs.Value.ToString(CultureInfo.InvariantCulture)} ms per frame");
+        var errorLine = Config.Bind("Fixture", "ErrorLine", "", "Text the fixture logs once as an error each time it is set to a new value other than empty, a known error for a scenario's expected_errors");
+        errorLine.SettingChanged += (_, _) =>
+        {
+            if (errorLine.Value.Length > 0)
+            {
+                Logger.LogError(errorLine.Value);
+            }
+        };
         var send = Config.Bind("Net", "Send", "", "Text a multiplayer host sends every client as the fixture's own network message, each time it changes");
         Writer<FixtureNetMessage>.Write = (w, m) => w.WriteString(m.Text);
         Reader<FixtureNetMessage>.Read = r => new FixtureNetMessage { Text = r.ReadString() };

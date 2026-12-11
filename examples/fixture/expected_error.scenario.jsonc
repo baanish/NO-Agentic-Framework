@@ -1,0 +1,21 @@
+// Expected errors: the fixture mod's ErrorLine setting logs its text once as an error each time it is set, standing in for a
+// fault a test injects into a mod. The scenario expects that error, so the mod's log check excuses it and the run can PASS,
+// and the expected error's own result proves the fault fired: with the config step removed, the run FAILs on the missing
+// line. Any other error from the fixture still fails the log check as usual.
+// Clean tier: the framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/expected_error.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "expected_errors": [
+    { "source": "NO Agentic Fixture", "contains": "Fixture injected fault", "min": 1 },
+  ],
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "ErrorLine", "value": "Fixture injected fault" } },
+    { "check": { "log": "^Fixture injected fault$", "source": "NO Agentic Fixture" }, "within": 5, "label": "the fault is logged as an error" },
+    { "check": { "path": "own.alive", "eq": true }, "for": 3, "label": "the aircraft flies on after the fault" },
+  ],
+}

@@ -17,6 +17,9 @@ internal static class VerdictTests
         ("the game's own errors don't fail the plugin under test", GameNoiseIsClean),
         ("an error from the plugin's log source fails it", SourceErrorFails),
         ("a Unity exception with a frame in the plugin fails it: a global type, a sibling namespace, or a .NET-style frame", FramesOutsideThePluginNamespace),
+        ("an expected error doesn't fail its plugin's log check, which counts it; any other error from the plugin still does", ExpectedErrorIsExcused),
+        ("an expected error matched at least its min lines PASSes and one matched fewer FAILs the run, its Unity exceptions credited by frame", ExpectedErrorMissFails),
+        ("a missed expected error in a run that stopped or stalled before its end is not judged, and the stop decides the verdict", ExpectedErrorUnjudgedAfterStop),
         ("an error the framework logs makes the run inconclusive", FrameworkErrorIsHarness),
         ("a framework error outranks a failed check", FrameworkErrorOutranksFail),
         ("other mods' errors are noise, collapsed with counts, never judged", OtherModErrorsAreNoise),
@@ -175,6 +178,61 @@ internal static class VerdictTests
         Expect(Verdict.LogCheck(Log(Thrown("ArrowLayer.LateUpdate ()")), "My Mod", prefixes).Outcome == Outcome.Pass, "a game type whose name starts the same");
         Expect(Verdict.LogCheck(Log("[Error  : Unity Log] NullReferenceException in SlowUpdate\n  at MyMod.Hud.Marker.Draw () [0x00101] in <0a1b2c3d>:0\n"), "My Mod", prefixes)
             .Outcome == Outcome.Fail, "a caught exception the game logs, its frames .NET-style");
+    }
+
+    const string Fault = "[Error  :NO Missile Indicators] Injected fault: guidance threw\n";
+
+    static readonly ExpectedError[] FaultExpected = { new("NO Missile Indicators", "Injected fault", 1) };
+
+    static void ExpectedErrorIsExcused()
+    {
+        var excused = Verdict.LogCheck(Log(Fault), "NO Missile Indicators", Indicators, FaultExpected);
+        Expect(excused.Outcome == Outcome.Pass, $"expected PASS, got {excused}");
+        ExpectText(excused.Detail, "0 lines besides 1 expected");
+        var other = Verdict.LogCheck(Log(Fault + "[Error  :NO Missile Indicators] Disabled after an error\n"), "NO Missile Indicators", Indicators, FaultExpected);
+        Expect(other.Outcome == Outcome.Fail, $"expected FAIL, got {other}");
+        ExpectText(other.Detail, "1 error line besides 1 expected, first: [Error NO Missile Indicators] Disabled after an error");
+        Expect(Verdict.LogCheck(Log(Fault), "NO Missile Indicators", Indicators, new[] { new ExpectedError("Other Mod", "Injected fault", 1) }).Outcome == Outcome.Fail,
+            "an expected error from another plugin excuses nothing here");
+    }
+
+    static void ExpectedErrorMissFails()
+    {
+        var seen = Verdict.ExpectedErrors(Log(Fault + Fault), "NO Missile Indicators", Indicators, FaultExpected, judged: true).Single();
+        Expect(seen is { Kind: StepKinds.Expected, Outcome: Outcome.Pass }, $"expected PASS, got {seen}");
+        ExpectText($"{seen.Label}  {seen.Detail}", "error from NO Missile Indicators containing \"Injected fault\"  2 lines, at least 1 expected");
+
+        var missed = Verdict.ExpectedErrors(Log(Fault), "NO Missile Indicators", Indicators, new[] { new ExpectedError("NO Missile Indicators", "Injected fault", 2) }, judged: true).Single();
+        Expect(missed.Outcome == Outcome.Fail, $"expected FAIL, got {missed}");
+        ExpectText(missed.Detail, "1 line, at least 2 expected");
+        var verdict = Verdict.Decide(Passing.Append(Verdict.LogCheck(Log(Fault), "NO Missile Indicators", Indicators, FaultExpected)).Append(missed).ToList(), 3, Array.Empty<string>());
+        Expect(verdict.Outcome == Outcome.Fail, $"expected FAIL, got {verdict}");
+        ExpectText(verdict.Reason, "expected error from NO Missile Indicators containing \"Injected fault\": 1 line, at least 2 expected");
+
+        var none = Verdict.ExpectedErrors(Log(), "NO Missile Indicators", Indicators, FaultExpected, judged: true).Single();
+        ExpectText($"{none.Outcome} {none.Detail}", "Fail 0 lines, at least 1 expected");
+        var prefixes = new[] { "MyMod." };
+        var thrown = Verdict.ExpectedErrors(Log("[Error  : Unity Log] NullReferenceException: injected\nStack trace:\nMyMod.Guidance.Seek () (at <0>:0)\n"), "My Mod", prefixes,
+            new[] { new ExpectedError("My Mod", "MyMod.Guidance.Seek", 1) }, judged: true).Single();
+        Expect(thrown.Outcome == Outcome.Pass, $"a Unity exception with the plugin's frame matches by its stack trace, got {thrown}");
+        Expect(!Verdict.ExpectedErrors(Log(Fault), "Other Mod", prefixes, FaultExpected, judged: true).Any(), "another source's log check reports none of them");
+    }
+
+    static void ExpectedErrorUnjudgedAfterStop()
+    {
+        var stopped = Passing.Take(2).Append(Step(StepKinds.Require, Outcome.Inconclusive, "setup: own.alive false")).ToList();
+        Expect(!Verdict.JudgesExpectedErrors(stopped, 5), "a failed require stops the run before the fault");
+        var stalled = Passing.Append(Step(StepKinds.Wait, Outcome.Inconclusive, "setup: not met within 30 s")).ToList();
+        Expect(!Verdict.JudgesExpectedErrors(stalled, 4), "a last wait that stalled leaves the run undecided");
+        Expect(!Verdict.JudgesExpectedErrors(Passing, 5), "a run that stopped with no step's result");
+        Expect(Verdict.JudgesExpectedErrors(Passing.Append(Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850")).ToList(), 4), "a run that ran every step, a failed check included");
+
+        var unjudged = Verdict.ExpectedErrors(Log(), "NO Missile Indicators", Indicators, FaultExpected, judged: false).Single();
+        ExpectText($"{unjudged.Outcome} {unjudged.Detail}", "Inconclusive not judged, since the run stopped or stalled before its last step: 0 lines, at least 1 expected");
+        ExpectText(Verdict.Decide(stopped.Append(unjudged).ToList(), 5, Array.Empty<string>()).Reason, "setup: own.alive false");
+        ExpectText(Verdict.Decide(Passing.Append(unjudged).ToList(), 5, Array.Empty<string>()).Reason, "harness: only 3 of 5 steps ran");
+        var failed = Verdict.Decide(Passing.Take(2).Append(Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850")).Append(unjudged).ToList(), 5, Array.Empty<string>());
+        Expect(failed.Outcome == Outcome.Fail, $"a failed check still decides the run, got {failed}");
     }
 
     static void FrameworkErrorIsHarness()

@@ -171,8 +171,9 @@ internal static class Interactive
     /// <summary>
     /// The end of a session once its game is gone, for stop and recovery alike: restore and collect as a scripted run does,
     /// leaving PlayerPrefs and the install's LogOutput.log alone when the game was <paramref name="playedSince"/> by hand. A
-    /// launch session that reached ready also gets its built-in log checks, from the plugins its ready gate found, and
-    /// story.md told from its trace with no verdict, since a session checks nothing. Returns whether the restore went through.
+    /// launch session that reached ready also gets its built-in log checks, from the plugins its ready gate found, with every
+    /// expected error's miss judged, since the calls made to a session are what provoke it, and story.md told from its trace
+    /// with no verdict, since a session checks nothing. Returns whether the restore went through.
     /// </summary>
     static bool End(SessionMarker marker, string ended, bool playedSince, Action<string> say, IReadOnlyDictionary<int, GameEnd>? exits = null)
     {
@@ -215,7 +216,8 @@ internal static class Interactive
         var trace = new TraceFile(Path.Combine(runDir, Protocol.TraceFileName));
         trace.ReadNew();
         var underTest = Sources(Field("under_test"));
-        var noise = RunEnding.JudgeLogs(runDir, underTest, Sources(Field("loaded")), results.Add);
+        var expected = Field("expected_errors") is { ValueKind: JsonValueKind.Array } e ? e.Deserialize<List<ExpectedError>>(Runs.Json)! : new();
+        var noise = RunEnding.JudgeLogs(runDir, underTest, Sources(Field("loaded")), expected, judged: true, results.Add);
         results.ForEach(r => say(RunEnding.StepLine(r)));
 
         // The game's own clock: a recovered session's game may have died long before the command that found it.

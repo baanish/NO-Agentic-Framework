@@ -496,6 +496,11 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             return Gate(Outcome.Inconclusive, unknown);
         }
 
+        if (UntestedExpectedError(scenario, current.UnderTest.Select(u => u.Source)) is { } untested)
+        {
+            return Gate(Outcome.Inconclusive, untested);
+        }
+
         string plugins = current.UnderTest.Count > 0 ? "; loaded " + string.Join(", ", current.UnderTest.Select(u => u.Source)) : "";
         string seat = scenario.Observe ? $"observing at mission time {Format.Number(MissionClock(reply) ?? 0)} s" : reply.GetProperty(ReplyFields.Aircraft).ToString();
         return Gate(Outcome.Pass, $"{mission}, {seat}{plugins}{string.Concat(registered)}");
@@ -599,6 +604,18 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         return scenario.Steps.Where(s => s.On == peer && s.Condition is not null).SelectMany(s => s.Condition!.Sources)
             .FirstOrDefault(s => !known.Contains(s)) is { } source
             ? $"setup: log source \"{source}\" is none the game logs from (a plugin's name, as in its BepInPlugin attribute, or \"Unity Log\"; known: {string.Join(", ", known)})" : null;
+    }
+
+    /// <summary>
+    /// The first expected error whose source is no plugin under test, as a setup reason, or null: no log check reads that
+    /// source, so its lines could neither be excused nor counted.
+    /// </summary>
+    internal static string? UntestedExpectedError(Scenario scenario, IEnumerable<string> underTest)
+    {
+        var tested = underTest.Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
+        return scenario.ExpectedErrors.FirstOrDefault(e => !tested.Contains(e.Source)) is { } untested
+            ? $"setup: expected_errors source \"{untested.Source}\" is no plugin under test (a plugin's name, as in its BepInPlugin attribute; under test: {(tested.Count > 0 ? string.Join(", ", tested) : "none")})"
+            : null;
     }
 
     static (string Source, string[] FramePrefixes) Identity(JsonElement plugin) =>

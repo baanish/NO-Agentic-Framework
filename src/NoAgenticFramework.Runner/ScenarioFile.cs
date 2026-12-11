@@ -67,6 +67,12 @@ public sealed record Scenario
     /// </summary>
     public bool Measure { get; init; }
 
+    /// <summary>
+    /// <c>"expected_errors"</c>: errors the scenario provokes from a plugin under test, which its log check excuses and which
+    /// must each appear at least their min times (<see cref="Verdict.ExpectedErrors"/>).
+    /// </summary>
+    public IReadOnlyList<ExpectedError> ExpectedErrors { get; init; } = new List<ExpectedError>();
+
     /// <summary>Samples a second (<c>"sample_hz"</c>), <see cref="Protocol.TraceHz"/> unless the scenario sets another rate (<see cref="Protocol.SampleHzFlag"/>).</summary>
     public int SampleHz { get; init; } = Protocol.TraceHz;
 
@@ -147,12 +153,13 @@ public static class ScenarioFile
     const string Installed = "installed:", Content = "content:";
     const double DefaultTimeoutS = 150;
 
-    static readonly string[] TopFields = { "aircraft", "livery", "mission", "observe", "mods", "plugins", "config", "ui", "hide_join_notice", "throttle_settings", "timeout", "measure", "sample_hz", "speed", "steps", "peers", "lag", "checks", "wind" };
+    static readonly string[] TopFields = { "aircraft", "livery", "mission", "observe", "mods", "plugins", "config", "ui", "hide_join_notice", "throttle_settings", "timeout", "measure", "sample_hz", "speed", "steps", "peers", "lag", "checks", "wind", "expected_errors" };
     static readonly string[] Tiers = { Profile.Clean, DefaultTier, Profile.Live };
     static readonly string[] PeerFields = { "role", "mods", "plugins", "config", "headless", "spawn_at", "sortie" };
     static readonly string[] PeerTiers = { Profile.Clean, DefaultTier, GroupRules.Bare };
     static readonly string[] LagFields = { GroupRules.LatencyMs, GroupRules.Drop };
     static readonly string[] WindFields = { "speed_mps", "from_deg" };
+    static readonly string[] ExpectedErrorFields = { "source", "contains", "min" };
     static readonly string[] ThrottleSettingFields = { "relative", "negative" };
     static readonly string[] Comparators = Enum.GetNames<Comparator>().Select(n => n.ToLowerInvariant()).ToArray();
     static readonly string[] FieldKeys = Comparators.Prepend("path").Append("tol").ToArray();
@@ -406,6 +413,7 @@ public static class ScenarioFile
 
         var guids = Guids(tier, plugins, "", errors);
         var config = ParseConfig(root, "", guids, errors);
+        var expectedErrors = root.TryGetProperty("expected_errors", out var expectedJson) ? ParseExpectedErrors(expectedJson, plugins.Count > 0, peers.Count > 0, errors) : new();
 
         // GameObject names are case-sensitive, so ui entries repeat only exactly.
         var ui = UniqueEntries(root, "ui", "a UI name is a string", (raw, at) => UiName(raw, at, errors), n => n, StringComparer.Ordinal, n => $"\"{n}\" is already listed", errors);
@@ -570,9 +578,75 @@ public static class ScenarioFile
         {
             Aircraft = playerAircraft, Livery = livery, Wind = wind, Name = name, MissionName = missionName, MissionFile = missionFile, BuiltIn = builtIn, Observe = observe, Tier =peers.Count > 0 ? string.Join("+", peers.Select(p => p.Tier)) : tier,
             Plugins = plugins, TimeoutS = timeout, Steps = steps, RepoDir = baseDir, Ui = ui, Config = config, Measure = measure, Peers = peers, Lag = lag,
-            SampleHz = sampleHz, Speed = speed, HideJoinNotice = hideJoinNotice,
+            SampleHz = sampleHz, Speed = speed, HideJoinNotice = hideJoinNotice, ExpectedErrors = expectedErrors,
             ThrottleRelative = throttleRelative, ThrottleNegative = throttleNegative,
         };
+    }
+
+    /// <summary>
+    /// <c>"expected_errors"</c>: <c>[ { "source": "&lt;plugin's log source&gt;", "contains": "&lt;text&gt;", "min": 1 } ]</c>. The
+    /// source is a plugin under test, so it needs a plugins entry, and the ready gate checks it loaded (<see
+    /// cref="Interpreter.UntestedExpectedError"/>); never the framework, whose errors mean the run can't be judged, nor Unity Log,
+    /// whose exceptions the log check credits to the plugin by stack frame. A group judges each peer's log apart, so it takes none.
+    /// </summary>
+    static List<ExpectedError> ParseExpectedErrors(JsonElement json, bool hasPlugins, bool group, List<string> errors)
+    {
+        var expected = new List<ExpectedError>();
+        if (group)
+        {
+            errors.Add("expected_errors: a group judges each peer's log on its own, so only a single-player run takes expected errors");
+        }
+        else if (!hasPlugins && json.ValueKind == JsonValueKind.Array && json.GetArrayLength() > 0)
+        {
+            errors.Add("expected_errors: an expected error comes from a plugin under test, so list that plugin as a plugins entry");
+        }
+
+        int i = 0;
+        foreach (var entry in Items(json, "expected_errors", errors))
+        {
+            string at = $"expected_errors[{i++}]";
+            if (entry.ValueKind != JsonValueKind.Object)
+            {
+                errors.Add($"{at}: needs an object (valid: {string.Join(", ", ExpectedErrorFields)})");
+                continue;
+            }
+
+            Unknown(entry, ExpectedErrorFields, at, errors);
+            string? source = entry.TryGetProperty("source", out var sourceJson) && sourceJson.ValueKind == JsonValueKind.String ? sourceJson.GetString() : null;
+            string? contains = entry.TryGetProperty("contains", out var containsJson) && containsJson.ValueKind == JsonValueKind.String ? containsJson.GetString() : null;
+            int min = 1;
+            if (string.IsNullOrEmpty(source))
+            {
+                errors.Add($"{at}.source: the log source of a plugin under test, as in its BepInPlugin attribute");
+            }
+            else if (source is "Unity Log" or Protocol.PluginName)
+            {
+                errors.Add($"{at}.source: \"{source}\" is no plugin under test ({(source == Protocol.PluginName
+                    ? "the framework's own errors mean the run can't be judged, so none is expected"
+                    : "a Unity exception counts as the plugin's whose stack frame it has, so name that plugin")})");
+            }
+
+            if (string.IsNullOrEmpty(contains))
+            {
+                errors.Add($"{at}.contains: the text the error line holds, matched case-sensitively anywhere in it, its stack trace included");
+            }
+
+            if (entry.TryGetProperty("min", out var minJson) && (minJson.ValueKind != JsonValueKind.Number || !minJson.TryGetInt32(out min) || min < 1))
+            {
+                errors.Add($"{at}.min: a whole number of lines, 1 or more");
+            }
+
+            if (source is not null && contains is not null && expected.Any(e => e.Source == source && e.Contains == contains))
+            {
+                errors.Add($"{at}: {source} containing \"{contains}\" is already expected");
+            }
+            else if (!string.IsNullOrEmpty(source) && !string.IsNullOrEmpty(contains))
+            {
+                expected.Add(new ExpectedError(source, contains, min));
+            }
+        }
+
+        return expected;
     }
 
     /// <summary>
@@ -723,6 +797,7 @@ public static class ScenarioFile
         Line("Launch staging (runs steps before handing the frozen scene to a person)", new[] { "--stage", "MCP launch stage=true" });
         Line($"  call-only {CommandNames.Handoff} arguments", CommandNames.CallArgs[CommandNames.Handoff]);
         Line($"Tiers (\"mods\", default {DefaultTier})", Tiers);
+        Line("Expected errors (\"expected_errors\": [ { fields } ], each an error a plugin under test must log, which its log check excuses; min defaults to 1)", ExpectedErrorFields);
         Line("Plugins entries", new[] { "a build folder", Installed + "<id>", Content + "<file> host=<guid> keys=<jsonKey>[,...]" });
         Line("Group (\"peers\": { \"<name>\": { fields } }, one host and at least one client; a step's \"on\" names its peer, the host by default; \"lag\": true or fields)",
             PeerFields.Append("on").Concat(LagFields));

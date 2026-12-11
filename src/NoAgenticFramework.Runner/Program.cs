@@ -1354,6 +1354,7 @@ internal static class Program
                 record["under_test"] = host.UnderTest.Select(u => new { u.Source, u.FramePrefixes });
                 record["loaded"] = host.Loaded.Select(u => new { u.Source, u.FramePrefixes });
                 record["plugin_lines"] = host.PluginLines;
+                record["expected_errors"] = scenario.ExpectedErrors;
                 File.WriteAllText(Path.Combine(runDir, Runs.Record), JsonSerializer.Serialize(record, Runs.Json));
                 artifactLines.ForEach(Console.Error.WriteLine);
                 if (options.ComputerUse is { } allowed)
@@ -1430,7 +1431,8 @@ internal static class Program
 
         trace.ReadNew();
         var underTest = peers.SelectMany(p => p.UnderTest).ToList();
-        var noise = peers.Where(p => !p.Bare).SelectMany(p => RunEnding.JudgeLogs(p.Dir, p.UnderTest, p.Loaded, r => Report(group ? r with { Label = $"{p.Name}: {r.Label}" } : r))).ToList();
+        bool judged = Verdict.JudgesExpectedErrors(results, scenario.Steps.Count);
+        var noise = peers.Where(p => !p.Bare).SelectMany(p => RunEnding.JudgeLogs(p.Dir, p.UnderTest, p.Loaded, scenario.ExpectedErrors, judged, r => Report(group ? r with { Label = $"{p.Name}: {r.Label}" } : r))).ToList();
         var verdict = Verdict.Decide(results, scenario.Steps.Count, interpreter?.OutsideTouches() ?? new(), scenario.Measure);
         double focused = RunEnding.FocusedSeconds(trace.Records);
         RunEnding.CompressTraces(peers.Select(p => p.Dir), results, verdict.Reason);
