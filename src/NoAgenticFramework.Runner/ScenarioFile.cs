@@ -1248,9 +1248,9 @@ public static class ScenarioFile
                 errors.Add($"{at}.{kind}: {poseError}");
             }
 
-            if (kind == CommandNames.Fly && FlightRules.FaceError(fields) is { } faceError)
+            if (kind == CommandNames.Fly && (FlightRules.FaceError(fields) ?? FlightRules.ThrottleRampError(fields)) is { } numbersError)
             {
-                errors.Add($"{at}.fly: {faceError}");
+                errors.Add($"{at}.fly: {numbersError}");
             }
         }
 

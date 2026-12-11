@@ -15,11 +15,12 @@ public static class FlightRules
     public static string? ArgsError(string? mode, IEnumerable<string> args)
     {
         string[] hold = { CommandArgs.AltMslM, CommandArgs.HdgDeg, CommandArgs.Throttle };
+        string[] pitchHold = { CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle };
         string[][]? shapes = mode switch
         {
             CommandArgs.ModeHold => new[]
             {
-                hold, new[] { CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle },
+                hold, pitchHold, hold.Append(CommandArgs.ThrottleRampS).ToArray(), pitchHold.Append(CommandArgs.ThrottleRampS).ToArray(),
                 new[] { CommandArgs.Face, CommandArgs.AltAglM }, new[] { CommandArgs.X, CommandArgs.Z, CommandArgs.AltAglM },
             },
             CommandArgs.ModeTakeoff => new[] { hold },
@@ -40,7 +41,7 @@ public static class FlightRules
 
         var known = shapes.SelectMany(s => s).Distinct().ToList();
         var extra = given.Where(g => !known.Contains(g)).ToList();
-        string takes = mode == CommandArgs.ModeHold ? $"{CommandArgs.AltMslM} or {CommandArgs.PitchDeg} with {CommandArgs.HdgDeg} and {CommandArgs.Throttle}, or {CommandArgs.AltAglM} with {CommandArgs.Face} or with {CommandArgs.X} and {CommandArgs.Z}"
+        string takes = mode == CommandArgs.ModeHold ? $"{CommandArgs.AltMslM} or {CommandArgs.PitchDeg} with {CommandArgs.HdgDeg} and {CommandArgs.Throttle} (and an optional {CommandArgs.ThrottleRampS}), or {CommandArgs.AltAglM} with {CommandArgs.Face} or with {CommandArgs.X} and {CommandArgs.Z}"
             : known.Count == 0 ? "no other argument" : shapes.Any(s => s.Length == 0) ? $"an optional {string.Join(", ", known)}" : string.Join(", ", known);
         return $"mode={mode} takes {takes}{(extra.Count > 0 ? $", not {string.Join(", ", extra)}" : "")}";
     }
@@ -78,6 +79,24 @@ public static class FlightRules
 
         return null;
     }
+
+    /// <summary>
+    /// Why a hold's <c>throttle_ramp_s</c> is out of range, or null: sim seconds above 0 and at most <see cref="CommandArgs.MaxHoldS"/>,
+    /// as a float. Null when the hold has none.
+    /// </summary>
+    public static string? ThrottleRampError(IReadOnlyDictionary<string, string> args) =>
+        !args.TryGetValue(CommandArgs.ThrottleRampS, out var text)
+        || float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float s) && s > 0 && s <= CommandArgs.MaxHoldS ? null
+            : $"{CommandArgs.ThrottleRampS}={text}: sim seconds above 0, at most {CommandArgs.MaxHoldS}";
+
+    /// <summary>
+    /// The throttle a ramped hold holds <paramref name="elapsedS"/> sim seconds after it was set: a straight line from the
+    /// throttle the inputs held then to the hold's, over <paramref name="rampS"/> seconds, then the hold's. The hold itself
+    /// writes the input each frame, so without a ramp a new throttle is a step the engine spools after, and a nozzle or
+    /// afterburner drawn from the input jumps with it (JetNozzle.cs:402).
+    /// </summary>
+    public static double RampedThrottle(double from, double to, double elapsedS, double rampS) =>
+        elapsedS >= rampS ? to : from + (to - from) * Math.Max(elapsedS, 0) / rampS;
 
     /// <summary>How far ahead the hold aims, on its heading.</summary>
     public const double HoldAimAheadM = 5000;

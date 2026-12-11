@@ -24,6 +24,7 @@ internal static class Fly
 
     static Aircraft? target;
     static float altMslM, hdgDeg, throttle;
+    static float rampFrom, rampStart, rampS;
     static float? pitchDeg;
     static float aimClimbDeg;
     static bool aiming;
@@ -80,12 +81,15 @@ internal static class Fly
         }, fixedUpdate, throttleControls, applyInputs);
     }
 
-    public static void Engage(Aircraft aircraft, float alt, float hdg, float thr, float? pitch = null)
+    public static void Engage(Aircraft aircraft, float alt, float hdg, float thr, float? pitch = null, float throttleRampS = 0)
     {
         target = aircraft;
         altMslM = alt;
         hdgDeg = hdg;
         throttle = thr;
+        rampFrom = aircraft.GetInputs().throttle;
+        rampStart = Time.time;
+        rampS = throttleRampS;
         pitchDeg = pitch;
         aimClimbDeg = FlightPathDeg(aircraft);
         Faces = false;
@@ -193,7 +197,7 @@ internal static class Fly
         }
 
         // A face hold's collective is BoresightAim's, set each physics step; the player's throttle read between steps would replace it.
-        float held = Faces ? collective : throttle;
+        float held = Faces ? collective : (float)FlightRules.RampedThrottle(rampFrom, throttle, Time.time - rampStart, rampS);
         controlInputs!(__instance).throttle = held;
         simulatedThrottle!(__instance) = StickFor(target!, held);
     }

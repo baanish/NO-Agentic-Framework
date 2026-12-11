@@ -13,7 +13,29 @@ internal static class FlightRulesTests
         ("a pitch_deg hold lowers its aim at a set rate, never below the depth under the flight path where AutoAim stays wings level", HoldAimLeadsDive),
         ("an altitude hold far above its altitude lowers its aim by the pitch_deg dive's rule, and climbs at once", HoldAltitudeAimLeadsDescent),
         ("under negative g the hold rolls toward wings level, and otherwise keeps AutoAim's roll", HoldRollLevelUnderNegativeG),
+        ("a hold's throttle_ramp_s moves the throttle in a straight line over its sim seconds, above 0 and at most 30", ThrottleRamp),
     };
+
+    static void ThrottleRamp()
+    {
+        Expect(FlightRules.RampedThrottle(0, 1, 0, 3) == 0, "a ramp starts at the throttle held when it was set");
+        Expect(Math.Abs(FlightRules.RampedThrottle(0, 1, 1.5, 3) - 0.5) < 1e-9, "halfway through a 3 s ramp from idle the throttle is 0.5");
+        Expect(Math.Abs(FlightRules.RampedThrottle(1, 0.2, 2, 4) - 0.6) < 1e-9, "a ramp down moves the same way");
+        Expect(FlightRules.RampedThrottle(0, 1, 3, 3) == 1 && FlightRules.RampedThrottle(0, 1, 10, 3) == 1, "past its seconds the ramp holds the hold's throttle");
+        Expect(FlightRules.RampedThrottle(0.3, 1, 0, 0) == 1, "with no ramp the hold's throttle is set at once");
+
+        string? Error(string value) => FlightRules.ThrottleRampError(new Dictionary<string, string> { [CommandArgs.ThrottleRampS] = value });
+        Expect(Error("3") is null && Error("30") is null, "3 and 30 seconds ramp");
+        Expect(FlightRules.ThrottleRampError(new Dictionary<string, string>()) is null, "a hold with no ramp");
+        ExpectText(Error("0")!, "throttle_ramp_s=0: sim seconds above 0, at most 30");
+        ExpectText(Error("31")!, "throttle_ramp_s=31: sim seconds above 0, at most 30");
+        ExpectText(Error("NaN")!, "throttle_ramp_s=NaN: sim seconds above 0, at most 30");
+
+        string[] ramped = { CommandArgs.Mode, CommandArgs.AltMslM, CommandArgs.HdgDeg, CommandArgs.Throttle, CommandArgs.ThrottleRampS };
+        Expect(FlightRules.ArgsError(CommandArgs.ModeHold, ramped) is null
+            && FlightRules.ArgsError(CommandArgs.ModeHold, new[] { CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle, CommandArgs.ThrottleRampS }) is null, "an altitude or pitch hold with a ramp");
+        ExpectText(FlightRules.ArgsError(CommandArgs.ModeTakeoff, ramped)!, "mode=takeoff takes alt_msl_m, hdg_deg, throttle, not throttle_ramp_s");
+    }
 
     static void HoldRollLevelUnderNegativeG()
     {
@@ -110,7 +132,7 @@ internal static class FlightRulesTests
         Expect(FlightRules.ArgsError(CommandArgs.ModeTaxi, new[] { CommandArgs.Mode }) is null && FlightRules.ArgsError(CommandArgs.ModeOff, new string[0]) is null, "taxi and off alone");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeTakeoff, new[] { CommandArgs.Mode, CommandArgs.AltMslM })!, "mode=takeoff takes alt_msl_m, hdg_deg, throttle");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeTakeoff, new[] { CommandArgs.Points, CommandArgs.Throttle })!, "mode=takeoff takes alt_msl_m, hdg_deg, throttle, not points");
-        const string holdTakes = "mode=hold takes alt_msl_m or pitch_deg with hdg_deg and throttle, or alt_agl_m with face or with x and z";
+        const string holdTakes = "mode=hold takes alt_msl_m or pitch_deg with hdg_deg and throttle (and an optional throttle_ramp_s), or alt_agl_m with face or with x and z";
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeHold, hold.Append(CommandArgs.Target))!, holdTakes + ", not target");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeHold, new[] { CommandArgs.Mode, CommandArgs.Points, CommandArgs.Throttle })!, holdTakes + ", not points");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeHold, new[] { CommandArgs.Face, CommandArgs.AltAglM, CommandArgs.HdgDeg })!, holdTakes);
