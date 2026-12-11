@@ -178,8 +178,8 @@ internal static class RunEnding
     /// means the run can't be judged; a log that is missing while an expected error is due is a harness stop, since nothing
     /// shows the fault fired. Returns everyone else's errors as noise, never judged.
     /// </summary>
-    internal static List<NoiseLine> JudgeLogs(string runDir, IReadOnlyList<(string Source, string[] FramePrefixes)> underTest,
-        IReadOnlyList<(string Source, string[] FramePrefixes)> loaded, IReadOnlyList<ExpectedError> expected, bool judged, Action<StepResult> report)
+    internal static List<NoiseLine> JudgeLogs(string runDir, IReadOnlyList<(string Source, string Guid, string[] FramePrefixes)> underTest,
+        IReadOnlyList<(string Source, string Guid, string[] FramePrefixes)> loaded, IReadOnlyList<ExpectedError> expected, bool judged, Action<StepResult> report)
     {
         string logPath = Path.Combine(runDir, Runs.LogOutput);
         if (!File.Exists(logPath))
@@ -194,9 +194,9 @@ internal static class RunEnding
 
         var log = Verdict.ParseBepInExLog(File.ReadAllText(logPath));
         var frameworkError = Verdict.FrameworkErrors(log);
-        foreach (var (source, framePrefixes) in underTest)
+        foreach (var (source, guid, framePrefixes) in underTest)
         {
-            report(Verdict.LogCheck(log, source, framePrefixes, expected));
+            report(Verdict.LogCheck(log, source, framePrefixes, expected, guid, Verdict.Namesakes(loaded, source)));
             foreach (var result in Verdict.ExpectedErrors(log, source, framePrefixes, expected, judged && frameworkError is null))
             {
                 report(result);
@@ -208,7 +208,7 @@ internal static class RunEnding
             report(frameworkError);
         }
 
-        return Verdict.Noise(log, underTest, loaded);
+        return Verdict.Noise(log, underTest.Select(u => (u.Source, u.FramePrefixes)).ToList(), loaded.Select(l => (l.Source, l.FramePrefixes)).ToList());
     }
 
     /// <summary>

@@ -12,7 +12,7 @@ internal static class InterpreterTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("the ready gate refuses a seed, config step or slices value the plugin doesn't bind or can't convert, and a seed the game doesn't hold, and never sets", ConfigGate),
-        ("the ready gate refuses an expected error whose source is no plugin under test, naming the ones that are", UntestedExpectedError),
+        ("the ready gate refuses an expected error whose source is no plugin under test, naming the ones that are, or a name more than one loaded plugin has", UntestedExpectedError),
         ("the ready gate refuses a log or log_value source that is no loaded plugin's name, a source the game logged from or Unity Log, under not, all and a record too", UnknownLogSource),
         ("consecutive command steps share an event window from the first, and a restart opens a fresh one at its own command", CommandWindows),
         ("long windows keep every framework peer alive at 240 s intervals, including while a bare peer's window runs", LongWindows),
@@ -839,11 +839,14 @@ internal static class InterpreterTests
         {
             ExpectedErrors = new[] { new ExpectedError("My Mod", "boom", 1), new ExpectedError("Other Mod", "bang", 1) },
         };
-        Expect(Interpreter.UntestedExpectedError(scenario, new[] { "My Mod", "Other Mod" }) is null, "both sources are under test");
-        ExpectText(Interpreter.UntestedExpectedError(scenario, new[] { "My Mod" }) ?? "",
+        var loaded = new[] { ("My Mod", "com.example.mymod", new[] { "MyMod." }), ("Other Mod", "com.example.othermod", new[] { "OtherMod." }) };
+        Expect(Interpreter.UntestedExpectedError(scenario, new[] { "My Mod", "Other Mod" }, loaded) is null, "both sources are under test");
+        ExpectText(Interpreter.UntestedExpectedError(scenario, new[] { "My Mod" }, loaded) ?? "",
             "setup: expected_errors source \"Other Mod\" is no plugin under test (a plugin's name, as in its BepInPlugin attribute; under test: My Mod)");
-        ExpectText(Interpreter.UntestedExpectedError(scenario, Array.Empty<string>()) ?? "",
+        ExpectText(Interpreter.UntestedExpectedError(scenario, Array.Empty<string>(), loaded) ?? "",
             "setup: expected_errors source \"My Mod\" is no plugin under test (a plugin's name, as in its BepInPlugin attribute; under test: none)");
+        ExpectText(Interpreter.UntestedExpectedError(scenario, new[] { "My Mod", "Other Mod" }, loaded.Append(("My Mod", "com.fork.mymod", new[] { "MyModFork." }))) ?? "",
+            "setup: expected_errors source \"My Mod\" is the name of more than one loaded plugin (com.example.mymod, com.fork.mymod), and its lines carry only the name, so they can't be counted for either");
     }
 
     static void UnknownLogSource()

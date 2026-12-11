@@ -1,0 +1,11 @@
+[Message:   BepInEx] BepInEx 5.4.23.4 - NuclearOption (4/26/2026 11:53:18 PM)
+[Message:   BepInEx] Chainloader started
+[Info   :   BepInEx] 3 plugins to load
+[Info   :   BepInEx] Loading [NO Agentic Framework 0.1.0]
+[Info   :NO Agentic Framework] Active, run folder C:\runs\shared
+[Info   :   BepInEx] Loading [Radar Tweaks 1.0.0]
+[Info   :Radar Tweaks] Radar Tweaks 1.0.0 loaded.
+[Info   :   BepInEx] Loading [Radar Tweaks 2.3.0]
+[Error  :Radar Tweaks] Could not read radar_presets.json
+[Message:   BepInEx] Chainloader startup complete
+[Warning: Unity Log] UnitRegistry.Reinitialize Called
