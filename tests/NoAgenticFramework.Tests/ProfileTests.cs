@@ -413,8 +413,9 @@ internal static class ProfileTests
 
     /// <summary>
     /// With BepInEx's AppendLog on, the game writes this session's lines after the install's earlier log, whose error the run
-    /// never logged. With it off, a log is the run's whole even when it starts with the earlier one's bytes, and so is a log
-    /// that doesn't start with them, its own error included.
+    /// never logged. The setting is read as the session ran with it, after the framework's config went in. With it off, a log
+    /// is the run's whole even when it starts with the earlier one's bytes, and so is a log that doesn't start with them, its
+    /// own error included.
     /// </summary>
     static void LiveRunLogIsThisSessions()
     {
@@ -426,8 +427,8 @@ internal static class ProfileTests
             using var fake = new Fake();
             string run = Directory.CreateDirectory(fake.P("run")).FullName, log = Path.Combine(fake.Game, "BepInEx", "LogOutput.log"), cfg = Path.Combine(fake.Game, "BepInEx", "config", "BepInEx.cfg");
             File.Copy(Fixture(Path.Combine("live_log", "before.LogOutput.log")), log, overwrite: true);
-            File.WriteAllText(cfg, Cfg.Set(File.ReadAllText(cfg), "Logging.Disk", "AppendLog", append));
             LiveInstall.Prepare(run, fake.Game, fake.Framework, [], [], []);
+            File.WriteAllText(cfg, Cfg.Set(File.ReadAllText(cfg), "Logging.Disk", "AppendLog", append));
             File.Copy(Fixture(Path.Combine("live_log", after + ".LogOutput.log")), log, overwrite: true);
             LiveInstall.Restore(run, fake.Game);
             var results = new List<StepResult>();

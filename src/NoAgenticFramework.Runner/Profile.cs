@@ -432,7 +432,7 @@ public static class LiveInstall
         string log = Path.Combine(bep, Runs.LogOutput), runLog = Path.Combine(runDir, Runs.LogOutput);
         if (takeLog && File.Exists(log) && !File.Exists(runLog))
         {
-            KeepSessionLog(log, runLog, snapshot);
+            KeepSessionLog(log, runLog, Path.Combine(snapshot, Runs.LogOutput), Path.Combine(bep, "config", "BepInEx.cfg"));
         }
 
         bool Ours(string file) => takeLog || !file.Equals(Runs.LogOutput, StringComparison.OrdinalIgnoreCase);
@@ -469,14 +469,14 @@ public static class LiveInstall
 
     /// <summary>
     /// Copies this session's part of the install's LogOutput.log to <paramref name="runLog"/>. With BepInEx's AppendLog on in
-    /// the install's config (the framework never sets it), the game writes after the log the install already had, which the
-    /// snapshot holds, so the earlier sessions' errors would be judged as the run's: a log that starts with those bytes is
-    /// copied from after them. With AppendLog off, or a log that doesn't start with them, BepInEx started the log fresh, and
-    /// it is copied whole. Streamed, so a log of any size can't stop the restore.
+    /// <paramref name="cfg"/>, the install's config as the session ran with it (read before the restore puts it back), the
+    /// game writes after the log the install already had, which <paramref name="before"/> holds, so the earlier sessions'
+    /// errors would be judged as the run's: a log that starts with those bytes is copied from after them. With AppendLog off,
+    /// or a log that doesn't start with them, BepInEx started the log fresh, and it is copied whole. Streamed, so a log of
+    /// any size can't stop the restore, and moved into place once whole, so a failed copy leaves the next recovery to retry it.
     /// </summary>
-    static void KeepSessionLog(string log, string runLog, string snapshot)
+    static void KeepSessionLog(string log, string runLog, string before, string cfg)
     {
-        string before = Path.Combine(snapshot, Runs.LogOutput), cfg = Path.Combine(snapshot, "config", "BepInEx.cfg");
         bool appends = File.Exists(before) && File.Exists(cfg) && bool.TryParse(Cfg.Get(File.ReadAllText(cfg), "Logging.Disk", "AppendLog"), out bool on) && on;
         using var from = File.OpenRead(log);
         if (appends)
@@ -488,8 +488,12 @@ public static class LiveInstall
             }
         }
 
-        using var to = File.Create(runLog);
-        from.CopyTo(to);
+        using (var to = File.Create(runLog + ".part"))
+        {
+            from.CopyTo(to);
+        }
+
+        File.Move(runLog + ".part", runLog);
     }
 }
 
