@@ -22,6 +22,7 @@ internal static class VerdictTests
         ("an expected error matched at least its min lines PASSes and one matched fewer FAILs the run, its Unity exceptions credited by frame", ExpectedErrorMissFails),
         ("a missed expected error in a run that stopped or stalled before its end, a launch refused at its gate included, is not judged, and the stop decides the verdict", ExpectedErrorUnjudgedAfterStop),
         ("a framework error leaves a missed expected error unjudged, and a run with no log to count it in is a harness stop a failed check still outranks", ExpectedErrorLogJudging),
+        ("a line under a log name two loaded plugins share is credited to neither, the check INCONCLUSIVE naming both, which a failed check outranks", SharedLogNameIsUncredited),
         ("an error the framework logs makes the run inconclusive", FrameworkErrorIsHarness),
         ("a framework error outranks a failed check", FrameworkErrorOutranksFail),
         ("other mods' errors are noise, collapsed with counts, never judged", OtherModErrorsAreNoise),
@@ -241,7 +242,7 @@ internal static class VerdictTests
 
     static void ExpectedErrorLogJudging()
     {
-        var fixture = new[] { ("NO Agentic Fixture", new[] { "NoAgenticFixture." }) };
+        var fixture = new[] { ("NO Agentic Fixture", "com.baanish.nuclearoption.agenticfixture", new[] { "NoAgenticFixture." }) };
         var expected = new[] { new ExpectedError("NO Agentic Fixture", "Fixture injected fault", 1) };
         var results = new List<StepResult>();
         RunEnding.JudgeLogs(Fixture("expected_errors/framework_error"), fixture, fixture, expected, judged: true, results.Add);
@@ -258,6 +259,42 @@ internal static class VerdictTests
         var untested = new List<StepResult>();
         RunEnding.JudgeLogs(Fixture("queue"), fixture, fixture, new[] { new ExpectedError("Other Mod", "boom", 1) }, judged: true, untested.Add);
         Expect(untested.Count == 0, "no log is no stop when no expected error's plugin is under test");
+    }
+
+    /// <summary>
+    /// Two plugins named Radar Tweaks, one under test: BepInEx logs both under that name, so the error the other one logged
+    /// is the under-test plugin's only when the name is its alone. A Unity exception is still credited by stack frame.
+    /// </summary>
+    static void SharedLogNameIsUncredited()
+    {
+        var tested = ("Radar Tweaks", "com.example.radartweaks", new[] { "RadarTweaks." });
+        var loaded = new[] { tested, ("Radar Tweaks", "com.other.radartweaks", new[] { "OtherRadar." }), (Protocol.PluginName, Protocol.PluginGuid, Verdict.FrameworkPrefixes) };
+        var shared = new List<StepResult>();
+        var noise = RunEnding.JudgeLogs(Fixture("shared_name"), new[] { tested }, loaded, Array.Empty<ExpectedError>(), judged: true, shared.Add);
+        var check = shared.Single();
+        ExpectText($"{check.Label} | {check.Outcome} {check.Detail}", "no errors from Radar Tweaks (com.example.radartweaks) | Inconclusive setup: 1 error line under \"Radar Tweaks\", "
+            + "the name of loaded plugins com.example.radartweaks, com.other.radartweaks, so none is credited to com.example.radartweaks; first: [Error Radar Tweaks] Could not read radar_presets.json");
+        Expect(noise.Count == 0, "the uncredited line is told by the log check, not again as noise");
+        ExpectText(Verdict.Decide(Passing.Append(check).ToList(), 3, Array.Empty<string>()).Reason, check.Detail);
+        Expect(Verdict.Decide(Passing.Append(Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850")).Append(check).ToList(), 4, Array.Empty<string>()).Outcome == Outcome.Fail,
+            "a failed check still decides the run");
+
+        var alone = new List<StepResult>();
+        RunEnding.JudgeLogs(Fixture("shared_name"), new[] { tested }, new[] { tested }, Array.Empty<ExpectedError>(), judged: true, alone.Add);
+        ExpectText(string.Join(" | ", alone.Select(r => $"{r.Label} {r.Outcome}")), "no errors from Radar Tweaks Fail");
+
+        string log = File.ReadAllText(Path.Combine(Fixture("shared_name"), Runs.LogOutput)) + "[Error  : Unity Log] NullReferenceException\nStack trace:\nRadarTweaks.Sweep.Update () (at <0>:0)\n";
+        var thrown = Verdict.LogCheck(Verdict.ParseBepInExLog(log), tested.Item1, tested.Item3, null, tested.Item2, Verdict.Namesakes(loaded, tested.Item1));
+        ExpectText($"{thrown.Outcome} {thrown.Detail}", "Fail 1 error line, first: [Error Unity Log] NullReferenceException");
+        var unityNamed = Verdict.LogCheck(Verdict.ParseBepInExLog(log), "Unity Log", tested.Item3, null, tested.Item2, new[] { "com.a", "com.b" });
+        ExpectText($"{unityNamed.Outcome} {unityNamed.Detail}", "Fail 1 error line, first: [Error Unity Log] NullReferenceException");
+
+        var counted = new List<StepResult>();
+        RunEnding.JudgeLogs(Fixture("shared_name"), new[] { tested }, loaded, new[] { new ExpectedError("Radar Tweaks", "Could not read", 1) }, judged: false, counted.Add);
+        ExpectText(string.Join(" | ", counted.Where(r => r.Kind == StepKinds.Expected).Select(r => $"{r.Outcome} {r.Detail}")),
+            "Inconclusive not judged, as the run stopped, stalled or logged a framework error: 0 lines, at least 1 expected");
+        ExpectText(string.Join(", ", Verdict.Namesakes(loaded.Append(("Radar Tweaks ", "com.third.radartweaks", new[] { "Third." })), "Radar Tweaks")),
+            "com.example.radartweaks, com.other.radartweaks, com.third.radartweaks");
     }
 
     static void FrameworkErrorIsHarness()
@@ -278,6 +315,8 @@ internal static class VerdictTests
         ExpectContains(failed.Reason, "harness: the framework logged");
         var stalled = Verdict.Decide(new[] { Step(StepKinds.Wait, Outcome.Inconclusive, "setup: not met within 30 s"), framework }, 3, Array.Empty<string>());
         ExpectContains(stalled.Reason, "harness: the framework logged");
+        var peer = Verdict.Decide(Passing.Append(Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850")).Append(framework with { Label = "host: " + framework.Label }).ToList(), 4, Array.Empty<string>());
+        ExpectContains(peer.Reason, "harness: the framework logged");
     }
 
     /// <summary>

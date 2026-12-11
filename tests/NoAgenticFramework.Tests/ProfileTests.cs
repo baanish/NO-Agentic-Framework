@@ -419,7 +419,7 @@ internal static class ProfileTests
     /// </summary>
     static void LiveRunLogIsThisSessions()
     {
-        var indicators = new[] { ("NO Missile Indicators", new[] { "NoMissileIndicators." }) };
+        var indicators = new[] { ("NO Missile Indicators", "com.baanish.nuclearoption.missileindicators", new[] { "NoMissileIndicators." }) };
         const string Earlier = "Fail 1 error line, first: [Error NO Missile Indicators] Disabled after an error; the game is unaffected. System.IO.IOException: Sharing violation on path indicators.cfg";
         foreach (var (append, after, judged) in new[] { ("true", "appended", "Pass 0 lines"), ("false", "appended", Earlier), ("True", "fresh", "Fail 1 error line, first: "
             + "[Error NO Missile Indicators] Disabled after an error; the game is unaffected. System.NullReferenceException: Object reference not set to an instance of an object") })

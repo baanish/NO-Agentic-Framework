@@ -243,7 +243,7 @@ internal static class Interactive
             Repo = Field("repo").GetString()!, Plugins = Field("plugin_lines").EnumerateArray().Select(p => p.GetString()!).ToList(),
             LaunchedBy = Field("launched_by") is { ValueKind: JsonValueKind.String } by ? by.GetString()! : "", Exit = RunGame.ExitLine(games),
             GameArgs = Field("game_args") is { ValueKind: JsonValueKind.Array } ga ? ga.EnumerateArray().Select(a => a.GetString()!).ToList() : new(),
-            TestedSources = underTest, Files = files, Noise = noise, Ended = ended,
+            TestedSources = underTest.Select(u => (u.Source, u.FramePrefixes)).ToList(), Files = files, Noise = noise, Ended = ended,
             Artifacts = Field("artifact_lines") is { ValueKind: JsonValueKind.Array } a ? a.EnumerateArray().Select(l => l.GetString()!).ToList() : new(),
             Notes = new[] { Field("steam_mp") is { ValueKind: JsonValueKind.True } ? "Multiplayer allowed under --steam-mp." : null,
                 Field("headless") is { ValueKind: JsonValueKind.True } ? Story.HeadlessNote : Field("potato") is { ValueKind: JsonValueKind.True } ? Story.PotatoNote : null }.OfType<string>().ToList(),
@@ -263,7 +263,11 @@ internal static class Interactive
         return restored;
     }
 
-    /// <summary>run.json's under_test and loaded lists back into the (source, frame prefixes) pairs the log checks take.</summary>
-    static List<(string Source, string[] FramePrefixes)> Sources(JsonElement list) => list.ValueKind != JsonValueKind.Array ? new()
-        : list.EnumerateArray().Select(s => (s.GetProperty("source").GetString()!, s.GetProperty("frame_prefixes").EnumerateArray().Select(p => p.GetString()!).ToArray())).ToList();
+    /// <summary>
+    /// run.json's under_test and loaded lists back into the (source, GUID, frame prefixes) the log checks take. A record from
+    /// before the GUID was saved reads every GUID as empty, so its names count as unshared, as that runner judged them.
+    /// </summary>
+    static List<(string Source, string Guid, string[] FramePrefixes)> Sources(JsonElement list) => list.ValueKind != JsonValueKind.Array ? new()
+        : list.EnumerateArray().Select(s => (s.GetProperty("source").GetString()!, s.TryGetProperty("guid", out var guid) ? guid.GetString()! : "",
+            s.GetProperty("frame_prefixes").EnumerateArray().Select(p => p.GetString()!).ToArray())).ToList();
 }

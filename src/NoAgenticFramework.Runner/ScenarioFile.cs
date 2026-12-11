@@ -1786,7 +1786,7 @@ public static class ScenarioFile
     {
         var catalog = earlier.Bare ? new[] { GroupRules.PeerAlive } : TruthFields.IsTruthPath(path) ? TruthFields.All
             : earlier.Peer is not null || earlier.Networked ? SampleFields.All.Concat(GroupRules.NetPaths).ToList() : SampleFields.All;
-        if (catalog.Contains(path))
+        if (catalog.Contains(path) && !path.Split('.').Contains(SampleFields.AnyKey))
         {
             return path;
         }
@@ -1794,7 +1794,14 @@ public static class ScenarioFile
         // A faction's name and a unit type's jsonKey key the faction block; a built-in mission's are unknown to lint, so neither is checked.
         if (TruthFields.IsTruthPath(path) && path.Split('.') is [_, TruthFields.Factions, { Length: > 0 }, TruthFields.Supply or SampleFields.Alive, { Length: > 0 }] parts)
         {
-            return $"{TruthFields.FactionList}.{SampleFields.AnyKey}.{parts[3]}.{SampleFields.AnyKey}";
+            string factionTemplate = $"{TruthFields.FactionList}.{SampleFields.AnyKey}.{parts[3]}.{SampleFields.AnyKey}";
+            if (parts[2] == SampleFields.AnyKey || parts[4] == SampleFields.AnyKey)
+            {
+                errors.Add($"{at}.path: {KeyPlaceholderError(path, factionTemplate, catalog)}");
+                return "";
+            }
+
+            return factionTemplate;
         }
 
         // A mod's AgenticState() is the mod's to shape, so any path under mods reads; the ready gate asks which plugins have one.
@@ -1826,6 +1833,12 @@ public static class ScenarioFile
             return "";
         }
 
+        if (key == SampleFields.AnyKey && !keys.Contains(key))
+        {
+            errors.Add($"{at}.path: {KeyPlaceholderError(path, template, catalog)}");
+            return "";
+        }
+
         if (names is { } known)
         {
             Known(known, key, $"{at}.path", errors, earlier);
@@ -1836,6 +1849,30 @@ public static class ScenarioFile
         }
 
         return template;
+    }
+
+    /// <summary>What a run reads in place of each <see cref="SampleFields.AnyKey"/> in a catalog path, by the path up to it.</summary>
+    static readonly Dictionary<string, string> KeyNames = new()
+    {
+        [SampleFields.ThreatsMissiles] = "<spawn name>", [SampleFields.Contacts] = "<unit name>", [SampleFields.Ui] = "<watched name>",
+        [SampleFields.OwnEngines] = "<engine index>", [SampleFields.OwnMissiles] = "<launch number>", [TruthFields.AiList] = "<aircraft name>",
+        [TruthFields.UnitList] = "<unit name>", [TruthFields.MissileList] = "<spawn name>", [TruthFields.FactionList] = "<faction>",
+        [$"{TruthFields.FactionList}.{SampleFields.AnyKey}.{TruthFields.Supply}"] = "<unit type>",
+        [$"{TruthFields.FactionList}.{SampleFields.AnyKey}.{SampleFields.Alive}"] = "<unit type>",
+    };
+
+    /// <summary>
+    /// A path written as the catalog lists it, with <see cref="SampleFields.AnyKey"/> for a key no step declared: a run reads each
+    /// item under its own key and never a key named *, so the error names the key to write and the list's count where it has one.
+    /// </summary>
+    static string KeyPlaceholderError(string path, string template, IReadOnlyList<string> catalog)
+    {
+        var parts = path.Split('.');
+        var listed = template.Split('.');
+        var keyed = parts.Select((part, i) => part == SampleFields.AnyKey && listed[i] == SampleFields.AnyKey ? KeyNames[string.Join(".", listed[..i])] : part);
+        string count = $"{string.Join(".", listed.TakeWhile(part => part != SampleFields.AnyKey))}.{SampleFields.Count}";
+        return $"\"{path}\" reads no item: * stands for a key in the catalog, and a run reads {string.Join(".", keyed)}"
+            + (catalog.Contains(count) ? $" (or {count} for how many there are)" : "");
     }
 
     /// <summary>
