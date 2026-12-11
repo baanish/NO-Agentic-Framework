@@ -12,6 +12,7 @@
     { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
     { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
     { "camera": { "mode": "free", "x": 27402, "z": -24192, "alt_msl_m": 3000, "look_at": "own", "fov_deg": 25 } },
+    { "require": { "path": "own.pos.z", "lt": -24800 }, "label": "the jet is still well short of the camera" },
     { "wait": { "path": "own.pos.z", "gt": -24700 }, "timeout": 20, "label": "the jet is 500 m short of the camera" },
     { "screenshot": { "name": "closing" } },
     { "wait": { "path": "own.pos.z", "gt": -23700 }, "timeout": 20, "label": "the jet is 500 m past the camera" },

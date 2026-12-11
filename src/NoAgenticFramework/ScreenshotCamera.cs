@@ -54,6 +54,9 @@ internal static class ScreenshotCamera
         public GlobalPosition FromAt;
         public float Start, BlendS;
 
+        /// <summary>Whether a blend has set its last pose, which it does once before handing an orbit or a fixed free camera back to the game.</summary>
+        public bool Landed;
+
         public float? FovDeg;
         public float FromFovDeg;
     }
@@ -183,6 +186,12 @@ internal static class ScreenshotCamera
             var frame = Frame(next);
             var local = Quaternion.Inverse(frame) * fromRot;
             (next.FromPos, next.FromUp) = (Quaternion.Inverse(frame) * (fromPos - unit.transform.position), local * Vector3.up);
+            if (next.FromPos.sqrMagnitude < 0.01f)
+            {
+                // A start on the unit's origin has no direction to look back along: start a hair out toward the end pose instead.
+                next.FromPos = Quaternion.Inverse(frame) * End(next) * new Vector3(0f, 0f, -0.1f);
+            }
+
             next.FromTurn = Quaternion.Inverse(Centred(next.FromPos, next.FromUp)) * local;
             Keep(next);
         }
@@ -252,7 +261,7 @@ internal static class ScreenshotCamera
         var cam = SceneSingleton<CameraStateManager>.i;
         bool onUnit = shot?.Mode is A.ModeOrbit or A.ModeAttached;
         if (shot == null || cam == null
-            || (onUnit ? cam.currentState != cam.controlledState || cam.followingUnit != shot.Unit || (shot.Mode == A.ModeAttached && cam.cameraPivot.parent != shot.Unit!.transform)
+            || (onUnit ? shot.Unit == null || cam.currentState != cam.controlledState || cam.followingUnit != shot.Unit || (shot.Mode == A.ModeAttached && cam.cameraPivot.parent != shot.Unit!.transform)
                 : cam.currentState != cam.freeState || (shot.LookAt is { } looked && (looked == null || looked.disabled))))
         {
             shot = null;
@@ -272,7 +281,7 @@ internal static class ScreenshotCamera
             cam.transform.localPosition = new Vector3(0f, 0f, -shot.DistanceM);
             cam.transform.localRotation = Quaternion.identity;
         }
-        else if (onUnit && f < 1f)
+        else if (onUnit && shot.BlendS > 0f && !shot.Landed)
         {
             // Slerped in the unit's frame round the unit, centred on it, with any turn off centre the camera started with let go
             // over the blend.
@@ -283,13 +292,14 @@ internal static class ScreenshotCamera
             var up = Vector3.Slerp(shot.FromUp, to * Vector3.up, f);
             cam.transform.SetPositionAndRotation(unit.transform.position + frame * at, frame * Centred(at, up) * Quaternion.Slerp(shot.FromTurn, Quaternion.identity, f));
         }
-        else if (shot.Mode == A.ModeFree && (shot.LookAt != null || f < 1f))
+        else if (shot.Mode == A.ModeFree && (shot.LookAt != null || (shot.BlendS > 0f && !shot.Landed)))
         {
             var at = Vector3.Lerp(shot.FromAt.ToLocalPosition(), shot.At.ToLocalPosition(), f);
             var look = shot.LookAt != null ? Quaternion.LookRotation(shot.LookAt.transform.position - at) : shot.Look;
             cam.transform.SetPositionAndRotation(at, Quaternion.Slerp(shot.FromRot, look, f));
         }
 
+        shot.Landed = f >= 1f;
         if (f >= 1f && shot.Mode != A.ModeAttached && shot.LookAt == null && shot.FovDeg == null)
         {
             shot = null;
