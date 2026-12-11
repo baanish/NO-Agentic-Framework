@@ -23,6 +23,24 @@ public static class CameraRules
         [CommandArgs.ModeMap] = new string[0],
     };
 
+    /// <summary>A free camera that keeps a unit centred: look_at in place of hdg_deg and pitch_deg.</summary>
+    public static readonly string[] FreeLookAt = { CommandArgs.X, CommandArgs.Z, CommandArgs.AltMslM, CommandArgs.LookAt };
+
+    /// <summary>
+    /// The arguments a mode may add to its own: blend_s and fov_deg for the modes that frame a shot from outside the aircraft. The
+    /// cockpit is left out, since its interior draws through a second camera of its own, which a blend or a field of view on the
+    /// main camera would split from the world.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string[]> Optional = new Dictionary<string, string[]>
+    {
+        [CommandArgs.ModeOrbit] = new[] { CommandArgs.BlendS, CommandArgs.FovDeg },
+        [CommandArgs.ModeAttached] = new[] { CommandArgs.BlendS, CommandArgs.FovDeg },
+        [CommandArgs.ModeFree] = new[] { CommandArgs.BlendS, CommandArgs.FovDeg },
+    };
+
+    /// <summary>The field of view the game's own camera takes, in degrees (CameraFreeState and CameraControlledState clamp to it).</summary>
+    public const double MinFovDeg = 1, MaxFovDeg = 120;
+
     /// <summary>How far the game turns the pilot's head in the cockpit, either way (CameraCockpitState.UpdateState clamps panView and tiltView).</summary>
     public const double CockpitHdgDeg = 165, CockpitPitchDeg = 65;
 
@@ -46,13 +64,24 @@ public static class CameraRules
             return $"mode={mode} is not a camera mode: use mode={string.Join("|", Shapes.Keys)}";
         }
 
-        if (args.Count - 1 != shape.Length || !shape.All(args.ContainsKey))
+        if (mode == CommandArgs.ModeFree && args.ContainsKey(CommandArgs.LookAt))
         {
-            return $"mode={mode} takes {(shape.Length > 0 ? string.Join(", ", shape) : "no other argument")}";
+            shape = FreeLookAt;
+        }
+
+        var optional = Optional.TryGetValue(mode, out var extra) ? extra : new string[0];
+        var given = shape.Concat(optional.Where(args.ContainsKey)).ToArray();
+        if (args.Count - 1 != given.Length || !shape.All(args.ContainsKey))
+        {
+            return $"mode={mode} takes {(shape.Length > 0 ? string.Join(", ", shape) : "no other argument")}"
+                + (mode == CommandArgs.ModeFree && shape != FreeLookAt ? $", or {CommandArgs.LookAt} in place of {CommandArgs.HdgDeg} and {CommandArgs.PitchDeg}" : "")
+                + (optional.Length > 0 ? $", and optionally {string.Join(", ", optional)}" : "");
         }
 
         double Number(string key) => double.TryParse(args[key], NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && !double.IsInfinity(v) ? v : double.NaN;
-        return shape.Where(k => k != CommandArgs.Target).FirstOrDefault(k => double.IsNaN(Number(k))) is { } text ? $"{text}={args[text]} is not a number"
+        return given.Where(k => k is not (CommandArgs.Target or CommandArgs.LookAt)).FirstOrDefault(k => double.IsNaN(Number(k))) is { } text ? $"{text}={args[text]} is not a number"
+            : given.Contains(CommandArgs.BlendS) && !(Number(CommandArgs.BlendS) > 0) ? $"{CommandArgs.BlendS}={args[CommandArgs.BlendS]}: the sim seconds the camera takes to move to this pose, above 0"
+            : given.Contains(CommandArgs.FovDeg) && !(Number(CommandArgs.FovDeg) >= MinFovDeg && Number(CommandArgs.FovDeg) <= MaxFovDeg) ? $"{CommandArgs.FovDeg}={args[CommandArgs.FovDeg]}: the vertical field of view in degrees, {MinFovDeg} to {MaxFovDeg} as the game's camera takes it"
             : shape.Contains(CommandArgs.DistanceM) && !(Number(CommandArgs.DistanceM) > 0) ? $"{CommandArgs.DistanceM}={args[CommandArgs.DistanceM]}: the camera's distance from the unit in metres, above 0"
             : mode == CommandArgs.ModeCockpit && Math.Abs(Number(CommandArgs.HdgDeg)) > CockpitHdgDeg ? $"{CommandArgs.HdgDeg}={args[CommandArgs.HdgDeg]}: degrees right of the nose, negative left, inside -{CockpitHdgDeg} to {CockpitHdgDeg} as the game turns the pilot's head"
             : mode == CommandArgs.ModeCockpit && Math.Abs(Number(CommandArgs.PitchDeg)) > CockpitPitchDeg ? $"{CommandArgs.PitchDeg}={args[CommandArgs.PitchDeg]}: degrees up from the nose, negative looking down, inside -{CockpitPitchDeg} to {CockpitPitchDeg} as the game turns the pilot's head"

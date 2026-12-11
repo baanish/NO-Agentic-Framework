@@ -1,0 +1,32 @@
+// A chase camera that sweeps round the player's KR-67 (Multirole1) inside one 14 s video at 60 fps in 4K. The jet holds north
+// at 3,000 m; the camera attaches 30 m dead astern and 5 degrees above its wing plane with a 40 degree field of view, then
+// blends over 4 s to the left rear quarter (hdg_deg 225) and over 6 s across the tail to the right rear quarter (hdg_deg 135).
+// A blend runs on sim time, eased in and out, and slerps round the jet in its own frame with the jet centred, so the video,
+// whose game time is locked to its frame rate, shows each sweep at real speed. Every sample while the camera is attached
+// carries camera.hdg_deg, so the checks follow the sweep as it records.
+// The vanilla game alone: clean tier. From the repo root: no-agentic run examples/camera/chase_sweep_video.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 for Primeva at 3,000 m MSL, heading 0
+  "mods": "clean",
+  "timeout": 600,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "camera": { "mode": "attached", "target": "own", "distance_m": 30, "hdg_deg": 180, "pitch_deg": 5, "fov_deg": 40 } },
+    { "wait": { "path": "camera.mode", "eq": "attached" }, "timeout": 3, "hold": 1, "label": "the camera holds dead astern" },
+    { "video": { "name": "chase_sweep", "seconds": 14, "fps": 60, "resolution": "3840x2160" } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 4, "hold": 2, "label": "2 s dead astern" },
+    { "camera": { "mode": "attached", "target": "own", "distance_m": 30, "hdg_deg": 225, "pitch_deg": 5, "blend_s": 4, "fov_deg": 40 } },
+    { "check": { "path": "camera.hdg_deg", "gt": 190 }, "within": 3, "label": "the sweep left is on its way" },
+    { "wait": { "path": "camera.hdg_deg", "near": 225, "tol": 0.5 }, "timeout": 6, "hold": 0.5, "label": "the left rear quarter" },
+    { "camera": { "mode": "attached", "target": "own", "distance_m": 30, "hdg_deg": 135, "pitch_deg": 5, "blend_s": 6, "fov_deg": 40 } },
+    { "check": { "path": "camera.hdg_deg", "near": 180, "tol": 10 }, "within": 5, "label": "the sweep right crosses dead astern" },
+    { "wait": { "path": "camera.hdg_deg", "near": 135, "tol": 0.5 }, "timeout": 6, "label": "the right rear quarter" },
+    { "check": { "all": [
+        { "path": "camera.pitch_deg", "near": 5, "tol": 0.5 },
+        { "path": "camera.distance_m", "near": 30, "tol": 0.5 },
+        { "path": "camera.fov_deg", "near": 40, "tol": 0.1 } ] },
+      "label": "after both sweeps the camera sits 30 m out, 5 degrees up, at a 40 degree field of view" },
+  ],
+}

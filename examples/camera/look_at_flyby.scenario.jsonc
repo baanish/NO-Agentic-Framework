@@ -1,0 +1,26 @@
+// A fixed camera that turns to keep the player's KR-67 (Multirole1) centred as it flies past, through a 25 degree field of
+// view. The jet holds north at 3,000 m from the mission's start (x 27,342, z -25,992) at about 230 m/s; a free camera 60 m east
+// of its track and 1,800 m ahead looks at it with look_at=own and turns with it every frame. Two shots, as it closes and once it
+// has passed, read in their sidecars where the camera looks, both on the jet. Then the camera blends over 3 s to a fixed look
+// north from the same point, with the field of view eased back out to 60 degrees.
+// The vanilla game alone: clean tier. From the repo root: no-agentic run examples/camera/look_at_flyby.scenario.jsonc
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 120,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "camera": { "mode": "free", "x": 27402, "z": -24192, "alt_msl_m": 3000, "look_at": "own", "fov_deg": 25 } },
+    { "require": { "path": "own.pos.z", "lt": -24800 }, "label": "the jet is still well short of the camera" },
+    { "wait": { "path": "own.pos.z", "gt": -24700 }, "timeout": 20, "label": "the jet is 500 m short of the camera" },
+    { "screenshot": { "name": "closing" } },
+    { "wait": { "path": "own.pos.z", "gt": -23700 }, "timeout": 20, "label": "the jet is 500 m past the camera" },
+    { "screenshot": { "name": "passed" } },
+    { "camera": { "mode": "free", "x": 27402, "z": -24192, "alt_msl_m": 3000, "hdg_deg": 0, "pitch_deg": 0, "blend_s": 3, "fov_deg": 60 } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 6, "hold": 4, "label": "the blend to a fixed look north has ended" },
+    { "screenshot": { "name": "north" } },
+    { "camera": { "mode": "game" } },
+    { "check": { "path": "own.alive", "eq": true }, "label": "the jet flew through the shots" },
+  ],
+}
