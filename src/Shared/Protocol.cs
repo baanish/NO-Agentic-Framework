@@ -294,7 +294,7 @@ public static class CommandNames
     /// <summary>The commands a scenario step may send and the arguments each takes; the plugin refuses any other argument.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> StepArgs = new Dictionary<string, string[]>
     {
-        [Fly] = new[] { CommandArgs.Mode, CommandArgs.AltMslM, CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle, CommandArgs.Target,
+        [Fly] = new[] { CommandArgs.Mode, CommandArgs.AltMslM, CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle, CommandArgs.ThrottleRampS, CommandArgs.Target,
             CommandArgs.Face, CommandArgs.X, CommandArgs.Z, CommandArgs.AltAglM },
         [Mark] = new[] { CommandArgs.Label },
         [Time] = new[] { CommandArgs.Scale },
@@ -390,6 +390,9 @@ public static class CommandArgs
     public const string AltMslM = "alt_msl_m";
     public const string HdgDeg = "hdg_deg";
     public const string Throttle = "throttle";
+
+    /// <summary>A hold's sim seconds to move its throttle from the one held now to <see cref="Throttle"/> in a straight line.</summary>
+    public const string ThrottleRampS = "throttle_ramp_s";
 
     /// <summary>A helicopter hold's nose target: a unit's UniqueName for <see cref="Face"/>, or a ground point by <c>x</c> and <c>z</c>; its height above the ground is <see cref="AltAglM"/>.</summary>
     public const string Face = "face";
