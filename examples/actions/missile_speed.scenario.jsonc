@@ -1,5 +1,5 @@
-// Missile speed: the player fires one IRM-S2 at a spawned hostile aircraft, and the run records the missile's speed and
-// Mach just after launch and their highest values over its flight, read with max once it has hit.
+// Missile speed: the player fires one IRM-S2 at a spawned hostile aircraft, and the run records the missile's launch speed
+// and Mach and their highest values over its flight, read with max once it has hit.
 // The vanilla game alone: clean tier, no mod under test.
 // From the repo root: no-agentic run examples/actions/missile_speed.scenario.jsonc
 {
@@ -20,8 +20,9 @@
     { "mark": { "label": "fire" } },
     { "act": { "fire": 0.2 } },
     { "wait": { "event": "own_launch", "type": "AAM3", "since": "fire" }, "timeout": 2, "label": "the player launched an AAM3" },
-    { "record": { "path": "own.missiles.1.speed_mps" }, "label": "speed just after launch (m/s)" },
-    { "record": { "path": "own.missiles.1.mach" }, "label": "Mach just after launch" },
+    { "wait": { "path": "own.missiles.count", "eq": 1 }, "timeout": 1, "label": "the AAM3 is in own.missiles" },
+    { "record": { "path": "own.missiles.1.launch_speed_mps" }, "label": "launch speed (m/s)" },
+    { "record": { "path": "own.missiles.1.launch_mach" }, "label": "launch Mach" },
     { "check": { "event": "missile_end", "type": "AAM3", "result": "hit", "since": "fire" }, "within": 30, "label": "the AAM3 hit T1" },
     { "record": { "max": { "path": "own.missiles.1.speed_mps", "since": "fire" } }, "label": "highest speed in flight (m/s)" },
     { "record": { "max": { "path": "own.missiles.1.mach", "since": "fire" } }, "label": "highest Mach in flight" },

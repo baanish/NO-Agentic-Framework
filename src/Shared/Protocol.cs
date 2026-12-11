@@ -1070,6 +1070,9 @@ public static class SampleFields
     /// <summary>An own missile's Unit.speed, its rigidbody's speed on its latest physics step, which its supersonic drag divides by the speed of sound (Missile.cs:1256, 1558).</summary>
     public const string SpeedMps = "speed_mps";
 
+    /// <summary>An own missile's speed and Mach at launch: Missile.startingVelocity, which its first physics step reads as its speed, at its launch altitude.</summary>
+    public const string LaunchSpeedMps = "launch_speed_mps", LaunchMach = "launch_mach";
+
     /// <summary>Where the nose points, compass degrees.</summary>
     public const string HdgDeg = "hdg_deg";
 
@@ -1361,8 +1364,8 @@ public static class SampleFields
 
     /// <summary>
     /// The player's missiles in flight, keyed by launch number: <c>own.missiles.1</c> is the first the player launched in the
-    /// mission. Each is listed from its first physics step, so its first speed is its launch speed, until it detonates or is
-    /// destroyed (its missile_end).
+    /// mission. Each is listed from its first physics step, when its speed is set, until it detonates or is destroyed (its
+    /// missile_end).
     /// </summary>
     public const string OwnMissiles = Own + "." + Missiles;
     public const string MissionTimeS = Mission + "." + TimeS;
@@ -1408,6 +1411,7 @@ public static class SampleFields
         P(Own, Land, LateralM), P(Own, Land, GlideslopeM), P(Own, Land, ToTouchdownM),
         P(OwnEngines, Count), P(OwnEngines, AnyKey, ThrustN), P(OwnEngines, AnyKey, MaxThrustN), P(OwnEngines, AnyKey, RpmFrac), P(OwnEngines, AnyKey, Throttle),
         P(OwnMissiles, Count), P(OwnMissiles, AnyKey, Id), P(OwnMissiles, AnyKey, SpeedMps), P(OwnMissiles, AnyKey, Mach), P(OwnMissiles, AnyKey, AltMslM),
+        P(OwnMissiles, AnyKey, LaunchSpeedMps), P(OwnMissiles, AnyKey, LaunchMach),
         P(Camera, DistanceM), P(Camera, HdgDeg), P(Camera, PitchDeg), MissionTimeS,
     }.Concat(HangarRules.Numbers).ToArray();
 

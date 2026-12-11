@@ -66,8 +66,11 @@ internal sealed class Observation
     /// <summary>The names spawns gave their missiles, kept past missile_end for the warning_off that follows it.</summary>
     readonly Dictionary<Missile, string> names = new();
 
-    /// <summary>The player's launches in this mission, each with its launch number, for <see cref="SampleFields.OwnMissiles"/>.</summary>
-    readonly List<(Missile Missile, string Key)> ownMissiles = new();
+    /// <summary>The player's launches in this mission, each with its launch number and launch speed and Mach, for <see cref="SampleFields.OwnMissiles"/>.</summary>
+    readonly List<(Missile Missile, string Key, double LaunchSpeed, double LaunchMach)> ownMissiles = new();
+
+    /// <summary>The mission <see cref="ownLaunches"/> counts in: a reload from the game's own menu bypasses <see cref="Forget"/>, but makes a new MissionManager.</summary>
+    MissionManager? launchMission;
 
     int ownLaunches;
 
@@ -111,8 +114,6 @@ internal sealed class Observation
 
         watched.Clear();
         names.Clear();
-        ownMissiles.Clear();
-        ownLaunches = 0;
         Unbind();
         damage = 0;
         damagedParts = 0;
@@ -509,7 +510,7 @@ internal sealed class Observation
         ownMissiles.RemoveAll(m => m.Missile == null || m.Missile.disabled);
         w.WritePropertyName(F.Missiles);
         w.WriteStartArray();
-        foreach (var (missile, key) in ownMissiles)
+        foreach (var (missile, key, launchSpeed, launchMach) in ownMissiles)
         {
             if (missile.timeSinceSpawn <= 0f)
             {
@@ -524,6 +525,8 @@ internal sealed class Observation
             Field(w, F.SpeedMps, Round(missile.speed));
             Field(w, F.Mach, Math.Round(missile.speed / LevelInfo.GetSpeedOfSound(alt), 3));
             Field(w, F.AltMslM, Round(alt));
+            Field(w, F.LaunchSpeedMps, launchSpeed);
+            Field(w, F.LaunchMach, launchMach);
             w.WriteEndObject();
         }
 
@@ -737,7 +740,18 @@ internal sealed class Observation
     void OwnLaunch(Missile missile)
     {
         Watch(missile, "");
-        ownMissiles.Add((missile, (++ownLaunches).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var mission = NetworkSceneSingleton<MissionManager>.i;
+        if (mission != launchMission)
+        {
+            launchMission = mission;
+            ownLaunches = 0;
+        }
+
+        // The launch event comes before StartMissile sets the rigidbody to startingVelocity (Missile.cs:798, 841), which the
+        // spawn gave it with startPosition (Spawner.cs:577-579); the first physics step reads that velocity as its speed.
+        float speed = missile.startingVelocity.magnitude, alt = missile.startPosition.y;
+        ownMissiles.Add((missile, (++ownLaunches).ToString(System.Globalization.CultureInfo.InvariantCulture), Round(speed),
+            Math.Round(speed / LevelInfo.GetSpeedOfSound(alt), 3)));
         string target = UnitRegistry.TryGetUnit(missile.targetID, out var unit) && unit != null ? unit.UniqueName ?? "" : "";
         trace.Event(EventNames.OwnLaunch, (E.MissileId, missile.persistentID.Id), (E.Type, missile.definition.jsonKey), (E.Target, target));
     }
