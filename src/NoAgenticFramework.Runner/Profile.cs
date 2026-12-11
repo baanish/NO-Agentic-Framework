@@ -432,7 +432,7 @@ public static class LiveInstall
         string log = Path.Combine(bep, Runs.LogOutput), runLog = Path.Combine(runDir, Runs.LogOutput);
         if (takeLog && File.Exists(log) && !File.Exists(runLog))
         {
-            File.Copy(log, runLog);
+            File.WriteAllBytes(runLog, SessionLog(File.ReadAllBytes(log), Path.Combine(snapshot, Runs.LogOutput)));
         }
 
         bool Ours(string file) => takeLog || !file.Equals(Runs.LogOutput, StringComparison.OrdinalIgnoreCase);
@@ -465,6 +465,17 @@ public static class LiveInstall
 
         var left = snapped.Where(Differs).Concat(created.Where(f => File.Exists(Path.Combine(bep, f)))).Append(Directory.Exists(framework) ? framework : null).OfType<string>().ToList();
         return left.Count == 0 ? lines : throw new HarnessException($"the install still differs from {snapshot} after the restore: {string.Join(", ", left)}");
+    }
+
+    /// <summary>
+    /// This session's part of the install's LogOutput.log. With BepInEx's AppendLog on, the game writes after the log the
+    /// install already had, which <paramref name="before"/> holds, so the earlier sessions' errors would be judged as the run's.
+    /// A log that starts with those bytes is cut after them; any other log, one BepInEx started fresh, is the session's whole.
+    /// </summary>
+    internal static byte[] SessionLog(byte[] log, string before)
+    {
+        byte[] earlier = File.Exists(before) ? File.ReadAllBytes(before) : Array.Empty<byte>();
+        return log.AsSpan().StartsWith(earlier) ? log[earlier.Length..] : log;
     }
 }
 
