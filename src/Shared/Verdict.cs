@@ -253,7 +253,7 @@ public sealed record Verdict(Outcome Outcome, string Reason)
         var errors = Errors(log, source, framePrefixes, shared).ToList();
         var bad = errors.Where(r => expected?.Any(e => e.Source == source && e.Matches(r.Text)) != true).ToList();
         string label = $"no errors from {source}{(shared ? $" ({guid})" : "")}", besides = bad.Count < errors.Count ? $" besides {errors.Count - bad.Count} expected" : "";
-        var uncredited = shared ? log.Where(r => r.Level is "Error" or "Fatal" && r.Source == source && !errors.Contains(r)).ToList() : new();
+        var uncredited = shared ? log.Where(r => r.Level is "Error" or "Fatal" && r.Source == source && !(r.Source == "Unity Log" && HasFrameIn(r.Text, framePrefixes))).ToList() : new();
         return bad.Count > 0
             ? new StepResult(StepKinds.Builtin, label, Outcome.Fail, null,
                 $"{bad.Count} error line{(bad.Count == 1 ? "" : "s")}{besides}, first: [{bad[0].Level} {bad[0].Source}] {FirstLine(bad[0].Text)}")
