@@ -65,16 +65,17 @@ internal static class ObservationTests
     /// Fighter1 with its air brake open (airbrake.sample.jsonl, run 20261201-231115-airbrake_fighter1), and one from a stock jet the game's
     /// landing AI flies 6 km short of Sandrift's runway (landing.sample.jsonl, run 20261201-222106-landing), and one from a stock jet
     /// with the full map closed (open_map.sample.jsonl, run 20261203-020611-open_map), and one from a stock helicopter in a face hold
-    /// (face.sample.jsonl, run 20261210-024913-face_target). Every path they hold is in the catalog, a keyed item's paths (the missile
-    /// m1, the contact m1, the watched UI names, the compass among them, the twin-engine jet's engines 0 and 1, the helicopter's rotor and tail rotor 2 and 3) as their catalog template, and every catalog path is in one of them,
+    /// (face.sample.jsonl, run 20261210-024913-face_target), and one from a stock jet just after it launched an IRM-S2
+    /// (own_missiles.sample.jsonl, run 20261210-215838-missile_speed). Every path they hold is in the catalog, a keyed item's paths (the missile
+    /// m1, the contacts m1 and T1, the watched UI names, the compass among them, the twin-engine jet's engines 0 and 1, the helicopter's rotor and tail rotor 2 and 3, the player's missile 1) as their catalog template, and every catalog path is in one of them,
     /// so the plugin and the catalog lint reads can't drift apart.
     /// </summary>
     static void RecordedSampleMatchesCatalog()
     {
-        var samples = new[] { "observe.sample.jsonl", "flight.sample.jsonl", "camera.sample.jsonl", "observer.sample.jsonl", "hangar.sample.jsonl", "airbrake.sample.jsonl", "afterburner.sample.jsonl", "landing.sample.jsonl", "open_map.sample.jsonl", "face.sample.jsonl" }.Select(f => LoadTrace(f).Single(r => r.Kind == RecordKinds.Sample));
+        var samples = new[] { "observe.sample.jsonl", "flight.sample.jsonl", "camera.sample.jsonl", "observer.sample.jsonl", "hangar.sample.jsonl", "airbrake.sample.jsonl", "afterburner.sample.jsonl", "landing.sample.jsonl", "open_map.sample.jsonl", "face.sample.jsonl", "own_missiles.sample.jsonl" }.Select(f => LoadTrace(f).Single(r => r.Kind == RecordKinds.Sample));
         var keyed = new[]
             {
-                (SampleFields.ThreatsMissiles, "m1"), (SampleFields.Contacts, "m1"), (SampleFields.Ui, "AgenticFixtureArrow"), (SampleFields.Ui, "AgenticFixtureLabel"), (SampleFields.Ui, "compass"),
+                (SampleFields.ThreatsMissiles, "m1"), (SampleFields.Contacts, "m1"), (SampleFields.Contacts, "T1"), (SampleFields.Ui, "AgenticFixtureArrow"), (SampleFields.Ui, "AgenticFixtureLabel"), (SampleFields.Ui, "compass"),
                 (SampleFields.OwnEngines, "0"), (SampleFields.OwnEngines, "1"), (SampleFields.OwnEngines, "2"), (SampleFields.OwnEngines, "3"), (SampleFields.OwnMissiles, "1"),
             }
             .Select(k => (List: k.Item1, Prefix: $"{k.Item1}.{k.Item2}.")).ToList();
