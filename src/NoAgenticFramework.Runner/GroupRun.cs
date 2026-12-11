@@ -29,8 +29,8 @@ public sealed class RunPeer(PeerSpec spec, string dir)
     public IReadOnlyList<PluginEntry> Entries { get; set; } = new List<PluginEntry>();
 
     /// <summary>What its ready gate found: log source and stack-frame prefixes of each plugin under test and of every loaded plugin, and the story's line per plugin under test.</summary>
-    public List<(string Source, string[] FramePrefixes)> UnderTest { get; } = new();
-    public List<(string Source, string[] FramePrefixes)> Loaded { get; } = new();
+    public List<(string Source, string Guid, string[] FramePrefixes)> UnderTest { get; } = new();
+    public List<(string Source, string Guid, string[] FramePrefixes)> Loaded { get; } = new();
     public List<string> PluginLines { get; } = new();
 
     /// <summary>Its trace's time when its ready gate passed, from which a key press in its window counts against the run.</summary>

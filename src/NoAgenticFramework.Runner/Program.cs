@@ -1351,8 +1351,8 @@ internal static class Program
                     record["input"] = "on";
                 }
                 // The game stays up for call. What stop needs to judge the session later, in another process, goes into run.json.
-                record["under_test"] = host.UnderTest.Select(u => new { u.Source, u.FramePrefixes });
-                record["loaded"] = host.Loaded.Select(u => new { u.Source, u.FramePrefixes });
+                record["under_test"] = host.UnderTest.Select(u => new { u.Source, u.Guid, u.FramePrefixes });
+                record["loaded"] = host.Loaded.Select(u => new { u.Source, u.Guid, u.FramePrefixes });
                 record["plugin_lines"] = host.PluginLines;
                 record["expected_errors"] = scenario.ExpectedErrors;
                 File.WriteAllText(Path.Combine(runDir, Runs.Record), JsonSerializer.Serialize(record, Runs.Json));
@@ -1455,7 +1455,7 @@ internal static class Program
         {
             Scenario = scenario.Name, Tier = scenario.Tier, GameBuild = (string)record["game_build"]!, Folder = runDir,
             DurationS = (double)record["duration_s"]!, FocusedS = focused, Window = (string)focus["window"]!, Repo = repo,
-            Plugins = peers.SelectMany(p => p.PluginLines.Select(line => group ? $"{p.Name}: {line}" : line)).ToList(), TestedSources = underTest, Files = files, Noise = noise,
+            Plugins = peers.SelectMany(p => p.PluginLines.Select(line => group ? $"{p.Name}: {line}" : line)).ToList(), TestedSources = underTest.Select(u => (u.Source, u.FramePrefixes)).ToList(), Files = files, Noise = noise,
             Artifacts = artifactLines,
             NotRun = summary.NotRun, Notes = summary.Notes, Speed = SpeedPlan.Line(speedReport),
             Locked = lockChanges.Count > 0 ? string.Join(", ", lockChanges) + " after launch" : "",

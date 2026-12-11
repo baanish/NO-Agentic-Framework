@@ -469,7 +469,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 return Gate(Outcome.Inconclusive, $"setup: {addon.Source} needs its host {addon.Host}, which did not load; list the host as a plugins entry");
             }
 
-            if (current.UnderTest.All(u => u.Source != Identity(host).Source))
+            if (current.UnderTest.All(u => u.Guid != addon.Host))
             {
                 current.UnderTest.Add(Identity(host));
                 current.PluginLines.Add($"{Identity(host).Source} {host.GetProperty(ReplyFields.Version)} ({addon.Host}), the host of {addon.Source}");
@@ -496,7 +496,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             return Gate(Outcome.Inconclusive, unknown);
         }
 
-        if (UntestedExpectedError(scenario, current.UnderTest.Select(u => u.Source)) is { } untested)
+        if (UntestedExpectedError(scenario, current.UnderTest.Select(u => u.Source), current.Loaded) is { } untested)
         {
             return Gate(Outcome.Inconclusive, untested);
         }
@@ -607,19 +607,25 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     }
 
     /// <summary>
-    /// The first expected error whose source is no plugin under test, as a setup reason, or null: no log check reads that
-    /// source, so its lines could neither be excused nor counted.
+    /// The first expected error whose source is no plugin under test, or the name of more than one loaded plugin, as a setup
+    /// reason, or null: no log check reads an untested source, and a shared name's lines can't be credited to either plugin
+    /// (<see cref="Verdict.Namesakes"/>), so in both its lines could neither be excused nor counted.
     /// </summary>
-    internal static string? UntestedExpectedError(Scenario scenario, IEnumerable<string> underTest)
+    internal static string? UntestedExpectedError(Scenario scenario, IEnumerable<string> underTest, IEnumerable<(string Source, string Guid, string[] FramePrefixes)> loaded)
     {
         var tested = underTest.Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
-        return scenario.ExpectedErrors.FirstOrDefault(e => !tested.Contains(e.Source)) is { } untested
-            ? $"setup: expected_errors source \"{untested.Source}\" is no plugin under test (a plugin's name, as in its BepInPlugin attribute; under test: {(tested.Count > 0 ? string.Join(", ", tested) : "none")})"
+        if (scenario.ExpectedErrors.FirstOrDefault(e => !tested.Contains(e.Source)) is { } untested)
+        {
+            return $"setup: expected_errors source \"{untested.Source}\" is no plugin under test (a plugin's name, as in its BepInPlugin attribute; under test: {(tested.Count > 0 ? string.Join(", ", tested) : "none")})";
+        }
+
+        return scenario.ExpectedErrors.Select(e => (e.Source, Guids: Verdict.Namesakes(loaded, e.Source))).FirstOrDefault(s => s.Guids.Count > 1) is { Source: not null } shared
+            ? $"setup: expected_errors source \"{shared.Source}\" is the name of more than one loaded plugin ({string.Join(", ", shared.Guids)}), and its lines carry only the name, so they can't be counted for either"
             : null;
     }
 
-    static (string Source, string[] FramePrefixes) Identity(JsonElement plugin) =>
-        (plugin.GetProperty(ReplyFields.Name).GetString()!, plugin.GetProperty(ReplyFields.FramePrefixes).EnumerateArray().Select(f => f.GetString()!).ToArray());
+    static (string Source, string Guid, string[] FramePrefixes) Identity(JsonElement plugin) =>
+        (plugin.GetProperty(ReplyFields.Name).GetString()!, plugin.GetProperty(ReplyFields.Guid).GetString()!, plugin.GetProperty(ReplyFields.FramePrefixes).EnumerateArray().Select(f => f.GetString()!).ToArray());
 
     bool Gate(Outcome outcome, string detail)
     {

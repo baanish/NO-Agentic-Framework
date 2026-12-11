@@ -93,8 +93,10 @@ public sealed record Verdict(Outcome Outcome, string Reason)
             return new Verdict(Outcome.Inconclusive, "harness: " + outsideTouches[0]);
         }
 
-        // Only FrameworkErrors gives a builtin result that is INCONCLUSIVE; a broken framework can fake a failure or a stall.
-        if (results.FirstOrDefault(r => r.Kind == StepKinds.Builtin && r.Outcome == Outcome.Inconclusive) is { } framework)
+        // A framework error (FrameworkErrors, the only builtin harness: result) outranks a failure, since a broken framework can
+        // fake a failure or a stall. A log check's setup: INCONCLUSIVE over a shared log name does not: it only says some lines
+        // went uncredited.
+        if (results.FirstOrDefault(r => r.Kind == StepKinds.Builtin && r.Outcome == Outcome.Inconclusive && r.Detail.StartsWith("harness:", StringComparison.Ordinal)) is { } framework)
         {
             return new Verdict(Outcome.Inconclusive, framework.Detail);
         }
@@ -232,32 +234,48 @@ public sealed record Verdict(Outcome Outcome, string Reason)
     }
 
     /// <summary>
+    /// The GUIDs of the loaded plugins whose log source is <paramref name="name"/>. BepInEx names a plugin's log source after
+    /// its name, not its GUID, so a line under a name more than one of them has carries nothing that says whose it is.
+    /// </summary>
+    public static List<string> Namesakes(IEnumerable<(string Source, string Guid, string[] FramePrefixes)> loaded, string name) =>
+        loaded.Where(p => p.Source.Trim() == name.Trim()).Select(p => p.Guid).Distinct().Order(StringComparer.Ordinal).ToList();
+
+    /// <summary>
     /// The built-in log check for one plugin under test: no Error or Fatal line from its log source, and no Unity exception
-    /// with a stack frame in its assembly, which <paramref name="framePrefixes"/> stand for.
+    /// with a stack frame in its assembly, which <paramref name="framePrefixes"/> stand for. When <paramref name="namesakes"/>
+    /// holds more than one GUID the source's lines are credited to none of them: the check reads INCONCLUSIVE `setup:`,
+    /// naming them, when such a line is all it found, and is labelled with its <paramref name="guid"/> to tell it apart.
     /// </summary>
     public static StepResult LogCheck(IReadOnlyList<(string Level, string Source, string Text)> log, string source, IReadOnlyList<string> framePrefixes,
-        IReadOnlyList<ExpectedError>? expected = null)
+        IReadOnlyList<ExpectedError>? expected = null, string guid = "", IReadOnlyList<string>? namesakes = null)
     {
-        var errors = Errors(log, source, framePrefixes).ToList();
+        bool shared = namesakes is { Count: > 1 };
+        var errors = Errors(log, source, framePrefixes, shared).ToList();
         var bad = errors.Where(r => expected?.Any(e => e.Source == source && e.Matches(r.Text)) != true).ToList();
-        string label = $"no errors from {source}", besides = bad.Count < errors.Count ? $" besides {errors.Count - bad.Count} expected" : "";
-        return bad.Count == 0
-            ? new StepResult(StepKinds.Builtin, label, Outcome.Pass, null, "0 lines" + besides)
-            : new StepResult(StepKinds.Builtin, label, Outcome.Fail, null,
-                $"{bad.Count} error line{(bad.Count == 1 ? "" : "s")}{besides}, first: [{bad[0].Level} {bad[0].Source}] {FirstLine(bad[0].Text)}");
+        string label = $"no errors from {source}{(shared ? $" ({guid})" : "")}", besides = bad.Count < errors.Count ? $" besides {errors.Count - bad.Count} expected" : "";
+        var uncredited = shared ? log.Where(r => r.Level is "Error" or "Fatal" && r.Source == source && !(r.Source == "Unity Log" && HasFrameIn(r.Text, framePrefixes))).ToList() : new();
+        return bad.Count > 0
+            ? new StepResult(StepKinds.Builtin, label, Outcome.Fail, null,
+                $"{bad.Count} error line{(bad.Count == 1 ? "" : "s")}{besides}, first: [{bad[0].Level} {bad[0].Source}] {FirstLine(bad[0].Text)}")
+            : uncredited.Count > 0
+            ? new StepResult(StepKinds.Builtin, label, Outcome.Inconclusive, null,
+                $"setup: {uncredited.Count} error line{(uncredited.Count == 1 ? "" : "s")} under \"{source}\", the name of loaded plugins {string.Join(", ", namesakes!)}, "
+                + $"so none is credited to {guid}; first: [{uncredited[0].Level} {uncredited[0].Source}] {FirstLine(uncredited[0].Text)}")
+            : new StepResult(StepKinds.Builtin, label, Outcome.Pass, null, "0 lines" + besides);
     }
 
     /// <summary>
     /// One result for each of <paramref name="expected"/> from <paramref name="source"/>: PASS once it matched at least its min
     /// lines, else FAIL, since a fault-injection run whose fault never logged proved nothing about the mod's handling of it. A
     /// miss is judged only when <paramref name="judged"/> (<see cref="JudgesExpectedErrors"/>); in a run that stopped or stalled
-    /// before its end it reads INCONCLUSIVE, which never decides the verdict, as the step that stopped the run does.
+    /// before its end it reads INCONCLUSIVE, which never decides the verdict, as the step that stopped the run does. A line under
+    /// a name more than one of <paramref name="namesakes"/> has is never counted, as <see cref="LogCheck"/> credits none.
     /// </summary>
     public static IEnumerable<StepResult> ExpectedErrors(IReadOnlyList<(string Level, string Source, string Text)> log, string source,
-        IReadOnlyList<string> framePrefixes, IReadOnlyList<ExpectedError> expected, bool judged) =>
+        IReadOnlyList<string> framePrefixes, IReadOnlyList<ExpectedError> expected, bool judged, IReadOnlyList<string>? namesakes = null) =>
         expected.Where(e => e.Source == source).Select(e =>
         {
-            int n = Errors(log, source, framePrefixes).Count(r => e.Matches(r.Text));
+            int n = Errors(log, source, framePrefixes, namesakes is { Count: > 1 }).Count(r => e.Matches(r.Text));
             string seen = $"{n} line{(n == 1 ? "" : "s")}, at least {e.Min} expected";
             return n >= e.Min ? new StepResult(StepKinds.Expected, e.Label, Outcome.Pass, null, seen)
                 : judged ? new StepResult(StepKinds.Expected, e.Label, Outcome.Fail, null, seen)
@@ -274,7 +292,8 @@ public sealed record Verdict(Outcome Outcome, string Reason)
         results.Count(r => StepKinds.IsScenarioStep(r.Kind)) >= scenarioSteps && !results.Any(r => r.Outcome == Outcome.Inconclusive);
 
     static IEnumerable<(string Level, string Source, string Text)> Errors(IReadOnlyList<(string Level, string Source, string Text)> log, string source,
-        IReadOnlyList<string> framePrefixes) => log.Where(r => r.Level is "Error" or "Fatal" && IsFrom(r.Source, r.Text, source, framePrefixes));
+        IReadOnlyList<string> framePrefixes, bool shared = false) =>
+        log.Where(r => r.Level is "Error" or "Fatal" && ((!shared && r.Source == source) || (r.Source == "Unity Log" && HasFrameIn(r.Text, framePrefixes))));
 
     /// <summary>
     /// The same check on the framework itself. Its errors (Fly dropping out, a broken trace, a throw in its Update) mean
