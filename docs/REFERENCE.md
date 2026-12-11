@@ -534,7 +534,7 @@ A test that injects a fault into a mod expects the mod to log an error. The head
 - Each expected error gets its own result, kind `expected`, in `verdict.json` and the story: PASS once it matched `min` lines, FAIL when it matched fewer, so a fault that never fired can't pass. Each result's line gives its count. The digest lists it when it did not pass, as it lists any step.
 - A miss counts only in a run that ran every step with nothing INCONCLUSIVE, its gates included, and whose framework logged no error. In a run that stopped or stalled first, such as at a refused ready gate, on a failed `require` or at a `wait` that timed out, the expected error reads INCONCLUSIVE `not judged` and the step that stopped the run decides the verdict.
 - Lint refuses an entry with a field it doesn't know, an empty `source` or `contains`, a `min` below 1, the same `source` and `contains` twice, a scenario with no plugins entry, a group (each peer's log is judged on its own), and the sources `Unity Log` and `NO Agentic Framework`. The ready gate ends INCONCLUSIVE `setup:` when a `source` is no plugin that loaded under test, and lists the ones that did.
-- A run with no `LogOutput.log` to count an expected error in ends INCONCLUSIVE `harness:`.
+- A run with no `LogOutput.log` to count an expected error in ends INCONCLUSIVE `harness:`, unless a failed step decides it.
 - A `launch` session judges its expected errors when it ends, with every miss counted, since the calls made to the session provoke them.
 - `examples/fixture/expected_error.scenario.jsonc` provokes a known error through the fixture mod's `ErrorLine` setting.
 
