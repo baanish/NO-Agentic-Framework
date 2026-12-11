@@ -149,7 +149,7 @@ A target left on the game's combat AI doesn't stay put. With no target for 15 s,
 
 Put each target on `ai path` within 15 s of the spawn or the mission start instead:
 
-1. `spawn` the target with a `name`, or use a mission unit's UniqueName.
+1. `spawn` the target with a `name` and a `faction`, or use a mission unit's UniqueName. `ai path` flies an airborne fixed-wing aircraft of a faction only: it refuses a helicopter or a tiltwing.
 2. `ai path=<name> points=x,z,alt_m` flies it to the point, then round it, for as long as the run lasts. Give more points for a route; it circles the last.
 3. `require` `truth.ai.<name>.state` `eq` `"agentic path"`, so a target that isn't on its path reads INCONCLUSIVE `setup:` and not FAIL against the weapon.
 
