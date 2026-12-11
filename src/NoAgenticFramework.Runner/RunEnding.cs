@@ -196,8 +196,9 @@ internal static class RunEnding
         var frameworkError = Verdict.FrameworkErrors(log);
         foreach (var (source, guid, framePrefixes) in underTest)
         {
-            report(Verdict.LogCheck(log, source, framePrefixes, expected, guid, Verdict.Namesakes(loaded, source)));
-            foreach (var result in Verdict.ExpectedErrors(log, source, framePrefixes, expected, judged && frameworkError is null))
+            var namesakes = Verdict.Namesakes(loaded, source);
+            report(Verdict.LogCheck(log, source, framePrefixes, expected, guid, namesakes));
+            foreach (var result in Verdict.ExpectedErrors(log, source, framePrefixes, expected, judged && frameworkError is null, namesakes))
             {
                 report(result);
             }

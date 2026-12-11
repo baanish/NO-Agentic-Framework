@@ -286,6 +286,15 @@ internal static class VerdictTests
         string log = File.ReadAllText(Path.Combine(Fixture("shared_name"), Runs.LogOutput)) + "[Error  : Unity Log] NullReferenceException\nStack trace:\nRadarTweaks.Sweep.Update () (at <0>:0)\n";
         var thrown = Verdict.LogCheck(Verdict.ParseBepInExLog(log), tested.Item1, tested.Item3, null, tested.Item2, Verdict.Namesakes(loaded, tested.Item1));
         ExpectText($"{thrown.Outcome} {thrown.Detail}", "Fail 1 error line, first: [Error Unity Log] NullReferenceException");
+        var unityNamed = Verdict.LogCheck(Verdict.ParseBepInExLog(log), "Unity Log", tested.Item3, null, tested.Item2, new[] { "com.a", "com.b" });
+        ExpectText($"{unityNamed.Outcome} {unityNamed.Detail}", "Fail 1 error line, first: [Error Unity Log] NullReferenceException");
+
+        var counted = new List<StepResult>();
+        RunEnding.JudgeLogs(Fixture("shared_name"), new[] { tested }, loaded, new[] { new ExpectedError("Radar Tweaks", "Could not read", 1) }, judged: false, counted.Add);
+        ExpectText(string.Join(" | ", counted.Where(r => r.Kind == StepKinds.Expected).Select(r => $"{r.Outcome} {r.Detail}")),
+            "Inconclusive not judged, as the run stopped, stalled or logged a framework error: 0 lines, at least 1 expected");
+        ExpectText(string.Join(", ", Verdict.Namesakes(loaded.Append(("Radar Tweaks ", "com.third.radartweaks", new[] { "Third." })), "Radar Tweaks")),
+            "com.example.radartweaks, com.other.radartweaks, com.third.radartweaks");
     }
 
     static void FrameworkErrorIsHarness()
@@ -306,6 +315,8 @@ internal static class VerdictTests
         ExpectContains(failed.Reason, "harness: the framework logged");
         var stalled = Verdict.Decide(new[] { Step(StepKinds.Wait, Outcome.Inconclusive, "setup: not met within 30 s"), framework }, 3, Array.Empty<string>());
         ExpectContains(stalled.Reason, "harness: the framework logged");
+        var peer = Verdict.Decide(Passing.Append(Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850")).Append(framework with { Label = "host: " + framework.Label }).ToList(), 4, Array.Empty<string>());
+        ExpectContains(peer.Reason, "harness: the framework logged");
     }
 
     /// <summary>
