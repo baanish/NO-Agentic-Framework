@@ -87,7 +87,7 @@ public static class ScenarioChecks
 
 /// <summary>
 /// <c>{ "custom": { "name": "&lt;check&gt;", "args": ... } }</c>: a scenario-local check, read like a named check on each sample,
-/// with the whole trace so far in its scope. A throw is the scenario's fault, so it ends the run INCONCLUSIVE setup.
+/// with the trace up to the sample's frame in its scope. A throw is the scenario's fault, so it ends the run INCONCLUSIVE setup.
 /// </summary>
 public sealed class CustomCondition(string name, ScenarioCheck check, JsonElement args) : Condition
 {
@@ -95,7 +95,7 @@ public sealed class CustomCondition(string name, ScenarioCheck check, JsonElemen
     {
         try
         {
-            return check(sample, scope, args);
+            return check(sample, scope.Through(sample), args);
         }
         catch (Exception e)
         {

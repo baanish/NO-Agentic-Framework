@@ -53,9 +53,17 @@ public sealed class ConditionScope(IReadOnlyList<TraceRecord> records, int from)
 
     /// <summary>
     /// Where the window opens for a condition with an optional <c>"since"</c> mark: <see cref="From"/>, or right after the
-    /// latest <c>mark</c> event with that label at or before <paramref name="sample"/>; null when that mark isn't in the trace yet.
+    /// latest <c>mark</c> event with that label at or before <paramref name="sample"/>'s frame; null when that mark isn't in the trace yet.
     /// </summary>
-    public int? Since(string? mark, TraceRecord sample)
+    public int? Since(string? mark, TraceRecord sample) => Since(mark, r => r.AtOrBefore(sample));
+
+    /// <summary>
+    /// <see cref="Since(string?, TraceRecord)"/> bounded by sim time alone, for a scenario-local check, whose scope
+    /// <see cref="Through"/> already ends at its sample's frame.
+    /// </summary>
+    public int? Since(string? mark, double t) => Since(mark, r => r.T <= t);
+
+    int? Since(string? mark, Func<TraceRecord, bool> upTo)
     {
         if (mark is null)
         {
@@ -65,13 +73,28 @@ public sealed class ConditionScope(IReadOnlyList<TraceRecord> records, int from)
         for (int i = Records.Count - 1; i >= 0; i--)
         {
             var r = Records[i];
-            if (r.Kind == RecordKinds.Event && r.AtOrBefore(sample) && r.Text(RecordFields.Name) == EventNames.Mark && r.Text(RecordFields.Label) == mark)
+            if (r.Kind == RecordKinds.Event && upTo(r) && r.Text(RecordFields.Name) == EventNames.Mark && r.Text(RecordFields.Label) == mark)
             {
                 return i + 1;
             }
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// This scope with only the records up to <paramref name="sample"/>'s frame, for a scenario-local check: it may bound its
+    /// reads by sim time alone, which while frozen would reach the later frames of the batch read with the sample.
+    /// </summary>
+    public ConditionScope Through(TraceRecord sample)
+    {
+        int end = Records.Count;
+        while (end > 0 && !Records[end - 1].AtOrBefore(sample))
+        {
+            end--;
+        }
+
+        return new ConditionScope(Records.Take(end).ToList(), From) { ExcludeContaminated = ExcludeContaminated };
     }
 
     /// <summary>The sim time of the record just before position <paramref name="from"/>, for "since t=" in a detail.</summary>

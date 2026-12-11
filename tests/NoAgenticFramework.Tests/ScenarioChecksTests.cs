@@ -11,6 +11,7 @@ internal static class ScenarioChecksTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("a scenario-local check compiles at lint and reads through a custom condition with its args, under not like a named check; a throw is the scenario's", CompiledAndCalled),
+        ("a scenario-local check's scope ends at its sample's frame, so at one frozen sim time it reads no record of a later frame", ScopeThroughFrame),
         ("a missing checks file, a compile error, a public static method of another shape and a custom name no check has are lint errors", CheckLintErrors),
         ("a mods.<guid>.<key> path takes any key and bound, reads under a dotted GUID, and the ready gate wants a plugin with an AgenticState() for it", ModStatePaths),
     };
@@ -35,6 +36,16 @@ internal static class ScenarioChecksTests
             ExpectContains(e.Message, "the scenario-local check Throws threw InvalidOperationException: no luck at AltChecks.Throws(");
             ExpectContains(e.Message, "alt_checks.cs:line 15");
         }
+    }
+
+    static void ScopeThroughFrame()
+    {
+        var first = Record(RecordKinds.Sample, 1, (RecordFields.Frame, 1.0));
+        var last = Record(RecordKinds.Sample, 1, (RecordFields.Frame, 2.0));
+        var scope = new ConditionScope([first, Record(RecordKinds.Event, 1, (RecordFields.Name, EventNames.Mark), (RecordFields.Label, "later"), (RecordFields.Frame, 2.0)), last], 0);
+        var seen = new CustomCondition("Seen", (sample, s, _) => new Reading(true, 0, $"{s.Records.Count} records, mark {s.Since("later", sample.T)?.ToString() ?? "none"}"), default);
+        ExpectText(seen.Read(first, scope).Detail, "1 records, mark none");
+        ExpectText(seen.Read(last, scope).Detail, "3 records, mark 2");
     }
 
     static void CheckLintErrors()
