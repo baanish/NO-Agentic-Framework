@@ -63,6 +63,7 @@ internal static class ScenarioFileTests
         ("a named value takes its fields and in a condition one comparator; a record of one, or on_minus_off or change anywhere, needs since; log_value needs a group; change reads a number path", NamedValues),
         ("sample_hz is a whole number from 1 to 100, and an engine path keys an engine by its index", SampleRateAndEngines),
         ("an own missile path keys a missile by its launch number from 1, and max reads its peak as a record", OwnMissiles),
+        ("a catalog path written with * for its key is refused in every step that reads a path, naming the key a run reads and the list's count", KeyPlaceholderPaths),
         ("time accepts numeric scales from 0 to 4 and refuses missing, nonnumeric or out-of-range scales", TimeScaleRange),
         ("the minimum wall-time budget follows requested acceleration, resume and restart", AcceleratedTimeoutBudget),
         ("speed is a number above 0 up to 4; a group takes only 1, and a speed beside the scenario's own time steps is refused", SpeedField),
@@ -245,6 +246,20 @@ internal static class ScenarioFileTests
         ExpectContains(Errors("{ \"mark\": { \"label\": \"fire\" } }, { \"check\": { \"max\": { \"path\": \"own.missiles.1.type\", \"since\": \"fire\", \"gt\": 1 } } }")[0],
             "steps[1].check.max.path: own.missiles.1.type is not a number, so it has no max");
         ExpectContains(Errors("{ \"check\": { \"max\": { \"path\": \"own.missiles.1.mach\", \"gt\": 1 } } }")[0], "steps[0].check.max: needs \"since\", the mark it counts from");
+    }
+
+    static void KeyPlaceholderPaths()
+    {
+        ExpectText(Errors("{ \"check\": { \"path\": \"own.missiles.*.mach\", \"gt\": 1 } }")[0],
+            "steps[0].check.path: \"own.missiles.*.mach\" reads no item: * stands for a key in the catalog, and a run reads own.missiles.<launch number>.mach (or own.missiles.count for how many there are)");
+        ExpectContains(Errors("{ \"require\": { \"path\": \"contacts.*.live\", \"eq\": true } }")[0], "a run reads contacts.<unit name>.live (or contacts.count for how many there are)");
+        ExpectContains(Errors("{ \"wait\": { \"path\": \"threats.missiles.*.range_m\", \"lt\": 500 }, \"timeout\": 30 }")[0], "a run reads threats.missiles.<spawn name>.range_m (or threats.missiles.count");
+        ExpectContains(Errors("{ \"record\": { \"path\": \"own.engines.*.thrust_n\" } }", Top + " \"measure\": true,")[0], "a run reads own.engines.<engine index>.thrust_n (or own.engines.count");
+        ExpectContains(Errors("{ \"mark\": { \"label\": \"fire\" } }, { \"record\": { \"max\": { \"path\": \"own.missiles.*.speed_mps\", \"since\": \"fire\" } } }", Top + " \"measure\": true,")[0],
+            "steps[1].record.max.path: \"own.missiles.*.speed_mps\" reads no item");
+        ExpectText(Errors("{ \"check\": { \"path\": \"ui.*.count\", \"gt\": 0 } }")[0],
+            "steps[0].check.path: \"ui.*.count\" reads no item: * stands for a key in the catalog, and a run reads ui.<watched name>.count");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"truth.factions.*.supply.*\", \"eq\": 8 } }", Observer)[0], "a run reads truth.factions.<faction>.supply.<unit type>");
     }
 
     const string Slicing = "{ \"slices\": { \"guid\": \"g\", \"section\": \"S\", \"key\": \"BusyMs\", \"on\": 2, \"off\": 0, \"count\": 8, \"slice_s\": 3, \"settle_s\": 1 } }, ";

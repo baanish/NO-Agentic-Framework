@@ -1786,6 +1786,12 @@ public static class ScenarioFile
     {
         var catalog = earlier.Bare ? new[] { GroupRules.PeerAlive } : TruthFields.IsTruthPath(path) ? TruthFields.All
             : earlier.Peer is not null || earlier.Networked ? SampleFields.All.Concat(GroupRules.NetPaths).ToList() : SampleFields.All;
+        if (KeyPlaceholderError(path, catalog) is { } placeholder)
+        {
+            errors.Add($"{at}.path: {placeholder}");
+            return "";
+        }
+
         if (catalog.Contains(path))
         {
             return path;
@@ -1836,6 +1842,36 @@ public static class ScenarioFile
         }
 
         return template;
+    }
+
+    /// <summary>What a run reads in place of each <see cref="SampleFields.AnyKey"/> in a catalog path, by the path up to it.</summary>
+    static readonly Dictionary<string, string> KeyNames = new()
+    {
+        [SampleFields.ThreatsMissiles] = "<spawn name>", [SampleFields.Contacts] = "<unit name>", [SampleFields.Ui] = "<watched name>",
+        [SampleFields.OwnEngines] = "<engine index>", [SampleFields.OwnMissiles] = "<launch number>", [TruthFields.AiList] = "<aircraft name>",
+        [TruthFields.UnitList] = "<unit name>", [TruthFields.MissileList] = "<spawn name>", [TruthFields.FactionList] = "<faction>",
+        [$"{TruthFields.FactionList}.{SampleFields.AnyKey}.{TruthFields.Supply}"] = "<unit type>",
+        [$"{TruthFields.FactionList}.{SampleFields.AnyKey}.{SampleFields.Alive}"] = "<unit type>",
+    };
+
+    /// <summary>
+    /// A catalog path written as it is listed, with <see cref="SampleFields.AnyKey"/> for a key: a run reads each item under its
+    /// own key and never a key named *, so the error names the key to write and the list's count where it has one. Null when
+    /// no * stands where a catalog key does.
+    /// </summary>
+    static string? KeyPlaceholderError(string path, IReadOnlyList<string> catalog)
+    {
+        var parts = path.Split('.');
+        var keyed = parts.Select((part, i) => part == SampleFields.AnyKey && KeyNames.TryGetValue(string.Join(".", parts[..i]), out var name) ? name : part).ToArray();
+        if (!parts.Contains(SampleFields.AnyKey) || keyed.Contains(SampleFields.AnyKey))
+        {
+            return null;
+        }
+
+        string list = string.Join(".", parts.TakeWhile(part => part != SampleFields.AnyKey));
+        string count = $"{list}.{SampleFields.Count}";
+        return $"\"{path}\" reads no item: * stands for a key in the catalog, and a run reads {string.Join(".", keyed)}"
+            + (catalog.Contains(count) ? $" (or {count} for how many there are)" : "");
     }
 
     /// <summary>
