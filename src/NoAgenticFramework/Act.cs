@@ -376,7 +376,7 @@ internal static class Act
         var info = station.WeaponInfo;
         if (LaunchesUnguided(info, ac.weaponManager))
         {
-            return Plugin.Refuse($"{info.weaponName} is guided and the target list is empty, so the game would launch it unguided: act target=<UniqueName> first");
+            return Plugin.Refuse(ActRules.NoTargetError(info.weaponName));
         }
 
         foreach (var target in ac.weaponManager.GetTargetList())

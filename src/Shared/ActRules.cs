@@ -83,6 +83,15 @@ public static class ActRules
             || !float.TryParse(amount, NumberStyles.Float, CultureInfo.InvariantCulture, out float n) || float.IsNaN(n) || n < 0 || n > 1
             ? "damage takes damage=<part name or all> amount=<0..1>, the fraction of 100 hit points to remove" : null;
 
+    /// <summary>
+    /// The refusal of <c>act fire</c> on a guided missile with an empty target list, which the game would launch unguided. It
+    /// names the steps that give it a target, since a scenario often has nothing to shoot at until it spawns one.
+    /// </summary>
+    public static string NoTargetError(string weapon) =>
+        $"{weapon} is guided and the target list is empty, so the game would launch it unguided: act target=<UniqueName> first. "
+        + "For a target to shoot at, spawn one ahead with spawn kind=aircraft|vehicle|ship type=<jsonKey> faction=<an opposing faction> back_m=-3000 name=T1 "
+        + "(a negative back_m is ahead; an aircraft also needs speed_mps=<m/s>), wait for contacts.T1.live, then act target=T1, as examples/actions/fire_at_target.scenario.jsonc does";
+
     static string? SecondsError(string name, string? value) =>
         float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float s) && s > 0 && s <= CommandArgs.MaxHoldS ? null
             : $"{name}={value}: hold it for a number of sim seconds above 0, at most {CommandArgs.MaxHoldS}";
