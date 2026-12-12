@@ -202,8 +202,11 @@ internal static class VerdictTests
         Expect(Verdict.LogCheck(disposal, "One", owners["One"]).Outcome == Outcome.Fail, "an explicit interface implementation");
         var colon = Log("[Error  : Unity Log] Exception\nNoAgenticFramework.Tests.VerdictTests+NestedPatch:Run ()\n");
         Expect(Verdict.LogCheck(colon, "One", owners["One"]).Outcome == Outcome.Fail, "a colon-separated Unity frame");
-        var message = Log("[Error  : Unity Log] \nNoAgenticFramework.Tests.Program: invalid value (1)\nStack trace:\nGame.Other.Update ()\n");
-        Expect(Verdict.LogCheck(message, "One", ["NoAgenticFramework.Tests.Program"]).Outcome == Outcome.Pass, "a message is not a colon-separated frame");
+        foreach (string detail in new[] { " invalid value (1)", "invalid value (1)", "Failure(1)" })
+        {
+            var message = Log($"[Error  : Unity Log] \nNoAgenticFramework.Tests.Program:{detail}\nStack trace:\nGame.Other.Update ()\n");
+            Expect(Verdict.LogCheck(message, "One", ["NoAgenticFramework.Tests.Program"]).Outcome == Outcome.Pass, $"a message is not a frame: {detail}");
+        }
         var arrayHandler = Log("[Error  : Unity Log] Exception\n  at NoAgenticFramework.Tests.VerdictTests+NestedPatch.NoAgenticFramework.Tests.VerdictTests.IHandler<System.Int32[]>.Handle ()\n");
         Expect(Verdict.LogCheck(arrayHandler, "One", owners["One"]).Outcome == Outcome.Fail, "an explicit interface with an array argument");
         Expect(Verdict.LogCheck(Log(Thrown("VerdictTests.Child")), "One", owners["One"]).Outcome == Outcome.Pass, "a namespace named like a type");
