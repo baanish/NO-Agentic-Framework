@@ -648,7 +648,7 @@ public static class GateStates
     public const string NotReady = "not_ready";
     public const string Violation = "violation";
 
-    /// <summary>A non-group session stays offline unless steamMp explicitly allows multiplayer; menus and loading still wait.</summary>
+    /// <summary>A non-group session runs in multiplayer if steamMp was requested, otherwise offline. Menus and loading still wait.</summary>
     public static (string State, string Why) SessionGate(string gameState, bool missionRunning, bool listening = false, bool restarting = false, bool steamMp = false)
     {
         if (!steamMp && gameState is "Multiplayer" or "ServerWaiting")
@@ -659,6 +659,11 @@ public static class GateStates
         if (restarting)
         {
             return (NotReady, "restarting the mission");
+        }
+
+        if (steamMp && gameState == "SinglePlayer" && missionRunning)
+        {
+            return (Violation, "multiplayer was requested but the mission is running in single player");
         }
 
         if (gameState != "SinglePlayer" && !(steamMp && gameState is "Multiplayer" or "ServerWaiting"))

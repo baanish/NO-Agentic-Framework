@@ -14,6 +14,7 @@ internal static class GroupTests
     {
         ("a group peer is active only in its multiplayer game on UDP or LagUdp, the host bound on loopback and within its head count, the client's host proven", GateConditions),
         ("a non-group session allows multiplayer only with steam-mp and still waits for its mission", SessionGate),
+        ("a Steam host refuses restart before the game can drop its clients", SteamHostRestart),
         ("the peer proof is the token's HMAC of the nonce, and a group refuses time, freeze, unfreeze and restart on every peer and spawn on a client", ProofAndRefusals),
         ("the outside check passes the game port on 127.0.0.1 alone, a dual-stack socket on ::ffff:127.0.0.1 among them, and names any other bind", OutsideBind),
         ("peers name one host and its clients; on names a step's peer; a bare peer reads only its log and peer.alive", PeersAndOn),
@@ -126,7 +127,18 @@ internal static class GroupTests
             }
         }
 
-        ExpectText(Gate(listening: true, steamMp: true), "active: ");
+        foreach (bool listening in new[] { false, true })
+        {
+            ExpectText(Gate(listening: listening, steamMp: true), "violation: multiplayer was requested but the mission is running in single player");
+        }
+    }
+
+    static void SteamHostRestart()
+    {
+        const string steps = "{ \"restart\": {} }, { \"check\": { \"path\": \"own.alive\", \"eq\": true } }";
+        string scenario = $"{{ {Top} \"steps\": [ {steps} ] }}";
+        ExpectText(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, steamHost: true)).Single(),
+            "steps[0].restart: restart is refused on a --steam-mp host: the game restarts in offline single player and drops every client");
     }
 
     static void ProofAndRefusals()
