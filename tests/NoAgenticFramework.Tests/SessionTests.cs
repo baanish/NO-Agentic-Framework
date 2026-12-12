@@ -18,6 +18,7 @@ internal static class SessionTests
         ("batch recovery removes a crashed member's mission but not a replacement at a sibling's path", BatchRecovery),
         ("batch recovery waits for surviving members even before their games launch", BatchLock),
         ("batch recovery cleans interrupted staging and retries a locked mission", InterruptedBatch),
+        ("batch staging fits a mission whose published file uses the full filename limit", LongBatchName),
     };
 
     /// <summary>
@@ -116,6 +117,22 @@ internal static class SessionTests
         }
     }
 
+    static void LongBatchName()
+    {
+        string dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            string folder = Path.Combine(dir, "_agentic " + new string('x', 238) + " m1");
+            Game.InstallMission(Fixture("staged.mission.json"), folder, batchDir: dir);
+            Game.RestoreBatchMissions(dir, [folder]);
+            Expect(!Directory.Exists(folder), "a 255-character filename fits both installation and recovery");
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
     static void InterruptedBatch()
     {
         string dir = Directory.CreateTempSubdirectory().FullName;
@@ -128,10 +145,19 @@ internal static class SessionTests
             File.Move(meta, meta + ".part");
             File.Copy(Fixture("not_json.mission.json"), meta + ".part", overwrite: true);
             Game.RestoreBatchMissions(dir, [folder]);
+            Expect(File.Exists(meta + ".part"), "an unrelated partial file must survive recovery");
+            File.Delete(meta + ".part");
+            Game.RestoreBatchMissions(dir, [folder]);
+            Game.InstallMission(Fixture("staged.mission.json"), folder, batchDir: dir);
+            Directory.Move(folder, staging);
+            File.Move(meta, meta + ".part");
+            using (var partial = File.OpenWrite(meta + ".part")) { partial.SetLength(4); }
+            Game.RestoreBatchMissions(dir, [folder]);
             Expect(!Directory.Exists(staging), "an interrupted install must not leave a partial mission");
             Directory.CreateDirectory(staging);
             Game.RestoreBatchMissions(dir, [folder]);
-            Expect(!Directory.Exists(staging), "the last empty staging directory can be removed on retry");
+            Expect(Directory.Exists(staging), "an empty unmarked replacement is not the batch's to remove");
+            Directory.Delete(staging);
             Game.InstallMission(Fixture("staged.mission.json"), folder, batchDir: dir);
             using (File.Open(Path.Combine(folder, "meta.json"), FileMode.Open, FileAccess.Read, FileShare.None))
             {

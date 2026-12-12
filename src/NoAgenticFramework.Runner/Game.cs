@@ -189,9 +189,30 @@ public static partial class Game
             return false;
         }
 
-        string[] hashes = File.ReadAllLines(owner);
-        bool Unchanged(string path, int index) => !File.Exists(path) || (hashes.Length > index && hashes[index] == Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
-        return Unchanged(Path.Combine(folder, (missionName ?? Path.GetFileName(folder)) + ".json"), 0) && Unchanged(Path.Combine(folder, "meta.json"), 1);
+        string name = missionName ?? Path.GetFileName(folder);
+        if (File.Exists(Path.Combine(folder, "mission.part")) && (File.Exists(Path.Combine(folder, "meta.json")) || File.Exists(Path.Combine(folder, "meta.json.part"))))
+        {
+            return false;
+        }
+
+        if (File.Exists(Path.Combine(folder, "meta.json.part")) && !File.Exists(Path.Combine(folder, name + ".json")))
+        {
+            return false;
+        }
+
+        bool Unchanged(string file, string partial, byte[] expected)
+        {
+            string path = Path.Combine(folder, file), part = Path.Combine(folder, partial);
+            if (File.Exists(part))
+            {
+                return missionName is not null && !File.Exists(path) && expected.AsSpan().StartsWith(File.ReadAllBytes(part));
+            }
+
+            return !File.Exists(path) || expected.AsSpan().SequenceEqual(File.ReadAllBytes(path));
+        }
+
+        return Unchanged(name + ".json", "mission.part", File.ReadAllBytes(owner))
+            && Unchanged("meta.json", "meta.json.part", JsonSerializer.SerializeToUtf8Bytes(new { FileName = name }));
     }
 
     /// <summary>Copies the mission in as <c>Missions/_agentic &lt;name&gt;/</c>, the user-mission route <c>-mission</c> loads.</summary>
@@ -214,11 +235,10 @@ public static partial class Game
         Directory.CreateDirectory(target);
         if (batchDir is not null)
         {
-            static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-            File.WriteAllLines(BatchOwner(target, batchDir), [Hash(json), Hash(meta)]);
+            File.WriteAllText(BatchOwner(target, batchDir), json);
         }
 
-        void Write(string file, string text)
+        void Write(string file, string partial, string text)
         {
             string path = Path.Combine(target, file);
             if (batchDir is null)
@@ -227,12 +247,13 @@ public static partial class Game
                 return;
             }
 
-            File.WriteAllText(path + ".part", text);
-            File.Move(path + ".part", path);
+            string part = Path.Combine(target, partial);
+            File.WriteAllText(part, text);
+            File.Move(part, path);
         }
 
-        Write(name + ".json", json);
-        Write("meta.json", meta);
+        Write(name + ".json", "mission.part", json);
+        Write("meta.json", "meta.json.part", meta);
         if (batchDir is not null)
         {
             Directory.Move(target, folder);
@@ -396,27 +417,27 @@ public static partial class Game
         foreach (string folder in missions)
         {
             string staging = BatchStaging(folder, batchDir), name = Path.GetFileName(folder);
-            if (OwnsBatchMission(folder, batchDir))
-            {
-                string[] files = [BatchOwner(folder, batchDir), Path.Combine(folder, name + ".json"), Path.Combine(folder, "meta.json")];
-                if (Directory.EnumerateFileSystemEntries(folder).Except(files).Any())
-                {
-                    throw new IOException($"{folder} contains files the batch did not create; move them before retrying the restore");
-                }
-
-                Directory.Move(folder, staging);
-                removed.Add(folder);
-            }
-            else if (Directory.Exists(staging) && (OwnsBatchMission(staging, batchDir, name) || !Directory.EnumerateFileSystemEntries(staging).Any()))
-            {
-                removed.Add(staging);
-            }
-            else
+            bool published = OwnsBatchMission(folder, batchDir);
+            if (!published && !OwnsBatchMission(staging, batchDir, name))
             {
                 continue;
             }
 
-            File.Delete(Path.Combine(staging, name + ".json.part"));
+            string source = published ? folder : staging;
+            string[] files = [BatchOwner(source, batchDir), Path.Combine(source, name + ".json"), Path.Combine(source, "meta.json"),
+                Path.Combine(source, "mission.part"), Path.Combine(source, "meta.json.part")];
+            if (Directory.EnumerateFileSystemEntries(source).Except(files).Any())
+            {
+                throw new IOException($"{source} contains files the batch did not create; move them before retrying the restore");
+            }
+
+            if (published)
+            {
+                Directory.Move(folder, staging);
+            }
+
+            removed.Add(source);
+            File.Delete(Path.Combine(staging, "mission.part"));
             File.Delete(Path.Combine(staging, "meta.json.part"));
             File.Delete(Path.Combine(staging, name + ".json"));
             File.Delete(Path.Combine(staging, "meta.json"));
