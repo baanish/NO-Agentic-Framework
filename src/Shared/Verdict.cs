@@ -382,11 +382,12 @@ public sealed record Verdict(Outcome Outcome, string Reason)
         var lines = text.Split('\n');
         int header = Array.FindIndex(lines, line => line.Trim() == "Stack trace:");
         int message = Array.FindIndex(lines, line => !string.IsNullOrWhiteSpace(line));
+        bool exception = message >= 0 && Regex.IsMatch(lines[message], @"^\s*[\w.+]*Exception(?:\s*:|\s*$)");
         for (int line = 0; line < lines.Length; line++)
         {
             var frame = lines[line].TrimStart();
             if (frame.StartsWith("at ", StringComparison.Ordinal)) frame = frame[3..];
-            else if (line <= message || ((header < 0 || line < header) && !frame.Contains(" ("))) continue;
+            else if (line <= message || ((header < 0 || line < header) && !exception && !frame.Contains(" (at "))) continue;
             int args = frame.IndexOf('(');
             if (args < 0) continue;
             var method = frame[..args].TrimEnd();
