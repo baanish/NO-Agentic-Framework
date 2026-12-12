@@ -215,6 +215,8 @@ internal static class Fly
                     else
                     {
                         // Hover adds altitudeHold to destination.y - current.y (Autopilot.cs:260-282).
+                        if (ac.radarAlt >= 1f && !ac.IsAutoHoverEnabled() && ac.GetControlsFilter().HasAutoHover())
+                            ac.GetControlsFilter().SetAutoHover(true);
                         hoverPoint.y = here.y - ac.radarAlt;
                         ac.autopilot.Hover(hoverPoint, AltAglM, direction);
                     }
