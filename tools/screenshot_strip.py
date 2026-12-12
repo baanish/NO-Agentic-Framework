@@ -19,7 +19,7 @@ def prepare(output, sources, crop):
         raise ValueError("Use nonnegative coordinates and positive dimensions")
     box = x, y, x + width, y + height
     for path in sources:
-        with Image.open(path) as image:
+        with Image.open(path, formats=["PNG"]) as image:
             if box[2] > image.width or box[3] > image.height:
                 raise ValueError(f"Crop exceeds {path} ({image.width}x{image.height})")
 
@@ -31,10 +31,11 @@ def prepare(output, sources, crop):
         label = f"Frame {number}"
         top = (number - 1) * 300
         draw.text((8, top + 6), label, fill="white")
-        with Image.open(path) as image:
+        with Image.open(path, formats=["PNG"]) as image:
             detail = save(image.crop(box), output / f"crop-{number}.png")
-            image.thumbnail((480, 270))
-            strip.paste(image, (0, top + 30), image if image.mode == "RGBA" else None)
+            preview = image.convert("RGBA")
+            preview.thumbnail((480, 270))
+            strip.paste(preview, (0, top + 30), preview)
         frames.append(dict(label=label, original=str(path.absolute()), crop=detail))
     return dict(strip=save(strip, output / "strip.png"), frames=frames)
 

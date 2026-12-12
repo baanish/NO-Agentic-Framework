@@ -8,15 +8,16 @@ from pathlib import Path
 from PIL import Image
 
 
+def fixture(name):
+    return Path(__file__).resolve().parents[1] / "tests/NoAgenticFramework.Tests/Fixtures/screenshot_strip" / name
+
+
 class ScreenshotStripTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
-        self.source = self.root / "strip.png"
-        image = Image.new("RGB", (960, 540), "red")
-        image.putpixel((11, 21), (0, 255, 0))
-        image.save(self.source)
+        self.source = fixture("strip.png")
 
     def invoke(self, output, *sources):
         tool = Path(__file__).with_name("screenshot_strip.py")
@@ -25,8 +26,7 @@ class ScreenshotStripTests(unittest.TestCase):
             capture_output=True, text=True)
 
     def test_order_labels_and_native_pixels(self):
-        second = self.root / "another frame.png"
-        Image.new("RGB", (13, 22), "blue").save(second)
+        second = fixture("color key.png")
         originals = [self.source.read_bytes(), second.read_bytes()]
         output = self.root / "review"
         result = self.invoke(output, self.source, second)
@@ -42,6 +42,7 @@ class ScreenshotStripTests(unittest.TestCase):
             self.assertTrue(strip.crop((0, 300, 480, 330)).getbbox())
             self.assertEqual(strip.getpixel((479, 299)), (255, 0, 0))
             self.assertEqual(strip.getpixel((0, 330)), (0, 0, 255))
+            self.assertEqual(strip.getpixel((1, 330)), (0, 0, 0))
         with Image.open(first["crop"]) as detail:
             self.assertEqual(detail.size, (3, 2))
             self.assertEqual(detail.getpixel((1, 1)), (0, 255, 0))
@@ -51,14 +52,14 @@ class ScreenshotStripTests(unittest.TestCase):
 
     def test_output_containing_original_is_refused(self):
         before = self.source.read_bytes()
-        result = self.invoke(self.root, self.source)
+        files = set(self.source.parent.iterdir())
+        result = self.invoke(self.source.parent, self.source)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.source.read_bytes(), before)
-        self.assertEqual(list(self.root.iterdir()), [self.source])
+        self.assertEqual(set(self.source.parent.iterdir()), files)
 
     def test_crop_outside_second_image(self):
-        small = self.root / "small.png"
-        Image.new("RGB", (12, 22)).save(small)
+        small = fixture("narrow.png")
         output = self.root / "review"
         result = self.invoke(output, self.source, small)
         self.assertNotEqual(result.returncode, 0)
