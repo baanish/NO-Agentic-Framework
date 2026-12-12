@@ -13,9 +13,15 @@ namespace NoAgenticFramework.Runner;
 /// above 1 it switches the game's time scale between steps as <see cref="SpeedPlan.ScaleDuring"/> says, through the <c>time</c> command.
 /// </summary>
 public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers, DateTime deadline, Action tick, Action<StepResult> report, Func<bool> cancelled,
-    TimeProvider? timeProvider = null, Action<int>? sleep = null, double speed = 1, bool stage = false, double? readyTimeoutS = null)
+    TimeProvider? timeProvider = null, Action<int>? sleep = null, double speed = 1, bool stage = false, double? readyTimeoutS = null,
+    Func<StepResult?>? operatorStop = null)
 {
     const double StallS = 5, HeaderTimeoutS = 60, ScreenshotTimeoutS = 10, RestartTimeoutS = 60;
+
+    void CheckStop()
+    {
+        if (operatorStop?.Invoke() is not null) throw new OperationCanceledException();
+    }
 
     /// <summary>
     /// How long an observer's <c>hangar fly=true</c> waits for ready to report the aircraft before its events are checked. An
@@ -92,6 +98,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             Handoff? handoff = null;
             for (int index = 0; index < scenario.Steps.Count; index++)
             {
+                CheckStop();
                 var step = scenario.Steps[index];
 
                 // A group's command window is the same peer's, so a step on another peer closes it. A bare peer runs no command and
@@ -100,7 +107,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 commandFrom = peer.Bare ? 0 : peer == current ? commandFrom : null;
                 current = peer;
                 trace.ReadNew();
-                if (SwitchSpeed(index) is { } refused)
+                var refused = SwitchSpeed(index);
+                CheckStop();
+                if (refused is not null)
                 {
                     Report(refused);
                     AwaitOwner();
@@ -121,6 +130,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 StepResult result;
                 (result, handoff) = !watch ? (step.IsCommand ? Command(step) : Slices(step, from), null) : Watch(step, from, commandFrom ?? carried?.Events ?? from);
                 Report(result);
+                CheckStop();
                 if (result.Outcome == Outcome.Pass && step.Kind is CommandNames.Freeze or CommandNames.Unfreeze)
                 {
                     frozen = step.Kind == CommandNames.Freeze;
@@ -148,7 +158,14 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 }
             }
 
-            Completed = FinishVideos(wait: true);
+            bool finished = FinishVideos(wait: true);
+            CheckStop();
+            Completed = finished;
+        }
+        catch (OperationCanceledException) when (operatorStop?.Invoke() is { } stop)
+        {
+            frozen = false;
+            Report(stop);
         }
         catch (Exception e)
         {
@@ -630,6 +647,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     bool Gate(Outcome outcome, string detail)
     {
         // The commands that decided it are in the trace by now, and the story places the result after them.
+        CheckStop();
         trace.ReadNew();
         Report(new StepResult(StepKinds.Gate, current.Name.Length > 0 ? "ready " + current.Name : "ready", outcome, trace.LatestT, detail));
         return outcome == Outcome.Pass;
@@ -640,7 +658,11 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     {
         try
         {
-            return ConfigProblem(scenario, args => channel.Send(CommandNames.Config, args), current.Name) is not { } why || Gate(Outcome.Inconclusive, why);
+            return ConfigProblem(scenario, args =>
+            {
+                CheckStop();
+                return channel.Send(CommandNames.Config, args);
+            }, current.Name) is not { } why || Gate(Outcome.Inconclusive, why);
         }
         catch (IOException e)
         {
@@ -935,11 +957,12 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             var stderr = process.StandardError.ReadToEndAsync();
             while (!process.HasExited)
             {
-                if (cancelled() || Now > deadline)
+                if (operatorStop?.Invoke() is not null || cancelled() || Now > deadline)
                 {
-                    string why = cancelled() ? "cancelled" : "the scenario's timeout ran out";
                     process.Kill(entireProcessTree: true);
                     process.WaitForExit();
+                    CheckStop();
+                    string why = cancelled() ? "cancelled" : "the scenario's timeout ran out";
                     return (null, "", $"{tool} was stopped: {why}");
                 }
 
@@ -1162,6 +1185,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
     string? Interrupted()
     {
+        CheckStop();
         if (cancelled())
         {
             return "harness: cancelled";
@@ -1209,6 +1233,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         int scan = takeoverAt;
         while (takeover is not null && !cancelled() && Now <= deadline && !peers.Any(p => !p.Bare && p.Game is { HasExited: true }))
         {
+            CheckStop();
             for (; scan < records.Count; scan++)
             {
                 if (records[scan].Kind == RecordKinds.Event && records[scan].Text(RecordFields.Name) == EventNames.OwnerReturn)

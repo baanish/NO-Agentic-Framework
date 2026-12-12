@@ -885,19 +885,6 @@ internal static class Program
 
         // A batch member: the batch holds the session, ran the preflight and restores PlayerPrefs once every member has exited.
         string member = Environment.GetEnvironmentVariable(BatchRun.MemberVariable) ?? "";
-        if (batchDir is not null)
-        {
-            new Thread(() =>
-            {
-                while (!File.Exists(Path.Combine(batchDir, BatchRun.CancelFile)))
-                {
-                    Thread.Sleep(250);
-                }
-
-                cancelled = true;
-            }) { IsBackground = true }.Start();
-        }
-
         if (batchDir is not null && !scenario.BuiltIn)
         {
             scenario = scenario with { MissionName = $"{scenario.MissionName} {member}" };
@@ -934,8 +921,11 @@ internal static class Program
             throw new HarnessException($"{missionFolder} already exists and no session owns it; remove it by hand");
         }
 
-        session?.Write(new SessionMarker(kind, runDir, missionFolder, LiveGameDir: live ? gameDir : null));
         Directory.CreateDirectory(runDir);
+        session?.Write(new SessionMarker(kind, runDir, missionFolder, LiveGameDir: live ? gameDir : null));
+        StepResult? OperatorStop() => options.Launch ? null : Session.OperatorStop(runDir, batchDir);
+        bool Cancelled() => cancelled || batchDir is not null && File.Exists(Path.Combine(batchDir, BatchRun.CancelFile));
+
         var peers = GroupRun.Peers(scenario, runDir);
         var host = peers[0];
         string repo = Repo(scenario.RepoDir);
@@ -1108,7 +1098,7 @@ internal static class Program
                 focus["previous_window"] = previousWindow != IntPtr.Zero;
             }
 
-            if (cancelled)
+            if (Cancelled())
             {
                 throw new HarnessException("cancelled before launch");
             }
@@ -1126,8 +1116,12 @@ internal static class Program
 
                 var args = Args(peer);
                 var ours = peers.Where(p => p.Game is not null).Select(p => p.Game!.Id).ToList();
-                peer.Game = batchDir is null ? Game.Launch(gameDir, args, ours, options.Steam, () => options.OnLaunch?.Invoke(runDir))
-                    : BatchRun.LaunchMember(batchDir, siblings => Game.Launch(gameDir, args, [.. ours, .. siblings], options.Steam));
+                Process Start(IReadOnlyCollection<int> siblings)
+                {
+                    if (OperatorStop() is not null) throw new OperationCanceledException();
+                    return Game.Launch(gameDir, args, [.. ours, .. siblings], options.Steam, () => options.OnLaunch?.Invoke(runDir));
+                }
+                peer.Game = batchDir is null ? Start([]) : BatchRun.LaunchMember(batchDir, Start);
                 if (peer == host)
                 {
                     game = peer.Game;
@@ -1343,7 +1337,8 @@ internal static class Program
                         }
                     }
                 },
-                Report, () => cancelled, speed: speed.Speed, stage: options.Stage, readyTimeoutS: options.Join is not null ? scenario.TimeoutS : null);
+                Report, Cancelled, speed: speed.Speed, stage: options.Stage, readyTimeoutS: options.Join is not null ? scenario.TimeoutS : null,
+                operatorStop: OperatorStop);
             interpreter.Run(Launch);
             // Before a staged hand-off brings the game to the front, which would read as a grab to undo.
             foregroundWatch.Dispose();
@@ -1496,7 +1491,11 @@ internal static class Program
     /// The path of <c>.agentic/runs/&lt;stamp&gt;-&lt;scenario&gt;/</c> under the current directory, created once the session is
     /// taken. <c>.agentic</c> ignores itself in git, so a mod repo needs no edit.
     /// </summary>
-    internal static string RunFolder(string scenario) => Path.Combine(AgenticRoot(), "runs", $"{DateTime.Now:yyyyMMdd-HHmmss}-{scenario}");
+    internal static string RunFolder(string scenario)
+    {
+        string folder = Path.Combine(AgenticRoot(), "runs", $"{DateTime.Now:yyyyMMdd-HHmmss}-{scenario}");
+        return Directory.Exists(folder) ? $"{folder}-{Guid.NewGuid():N}" : folder;
+    }
 
     /// <summary><c>.agentic/</c> under the current directory, created with a <c>.gitignore</c> that ignores the whole folder.</summary>
     static string AgenticRoot()

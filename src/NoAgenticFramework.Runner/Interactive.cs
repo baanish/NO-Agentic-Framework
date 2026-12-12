@@ -78,11 +78,18 @@ internal static class Interactive
         try
         {
             bool recovered = false;
-            using var session = Session.Take(Session.Stop, m =>
+            using var session = Session.TryTake(Session.Stop, m =>
             {
                 Recover(m, Console.WriteLine);
                 recovered = true;
             });
+            if (session is null)
+            {
+                string run = Session.RequestStop(Session.ReadMarker());
+                Console.WriteLine($"the runner finished and verified the restore for {run}");
+                return 0;
+            }
+
             if (session.Marker is not { } marker)
             {
                 if (!recovered)
@@ -120,7 +127,7 @@ internal static class Interactive
             session.Release();
             return 0;
         }
-        catch (HarnessException e)
+        catch (Exception e) when (e is HarnessException or IOException or UnauthorizedAccessException or JsonException)
         {
             Console.WriteLine("stop: " + e.Message);
             return 2;

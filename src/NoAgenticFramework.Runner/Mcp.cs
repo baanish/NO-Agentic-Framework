@@ -140,7 +140,9 @@ internal static class Mcp
             + "and state args={tier: truth} adds the truth block beside it; "
             + "spawn args={kind: missile, type: AAM2, faction: Boscali, back_m: 3000, left_m: 1500, speed_mps: 450, name: m1} puts a missile behind the "
             + "player; ui args={filter: <part of a name>} finds a mod's UI element names.", ["command", "args"], ["command"]),
-        new("stop", "Ends the session: quits the game if still running, restores PlayerPrefs, the mission folder and in the live tier the install, and "
+        new("stop", "For run or batch, asks the runner to stop all active games as INCONCLUSIVE owner: and waits up to 120 s for restore. "
+            + "While this server runs a queue or sweep, use no-agentic stop in another shell to interrupt the current run. "
+            + "For a launch, quits the game if still running, restores PlayerPrefs, the mission folder and in the live tier the install, and "
             + "writes the launch session's story.md (every call in time order, no verdict) in its run folder. Exit 0 if the session ends or there is nothing to stop. "
             + "A refusal to stop or a restore left for retry exits nonzero.", [], []),
         new("result", $"Returns the output of the latest run, smoke, selftest, sweep, queue, launch or stop, or a queue lint that outlasted its call. "
@@ -355,7 +357,7 @@ internal static class Mcp
             {
                 pending = job;
             }
-            else if (!ended && Outlasting.Contains(job.Tool.Name)
+            else if (!ended && Outlasting.Contains(job.Tool.Name) && job.Tool.Name != "stop"
                 && (pending == job || pending is not { Process.HasExited: false } running || !Sequences.Contains(running.Tool.Name)))
             {
                 pending = job;
@@ -365,7 +367,8 @@ internal static class Mcp
 
         if (!ended)
         {
-            string next = retrievable || Outlasting.Contains(job.Tool.Name) ? " " + Still
+            string next = !retrievable && job.Tool.Name == "stop" ? " Use status to check the restore. The interrupted run keeps its result."
+                : retrievable || Outlasting.Contains(job.Tool.Name) ? " " + Still
                 : job.QueueLint ? " Another command holds the result. Use no-agentic lint from the command line to get the diagnostics." : "";
             return ($"{job.Tool.Name} is still running (no-agentic pid {job.Process.Id}, started {job.Process.StartTime:HH:mm:ss}).{next}", null, false);
         }
