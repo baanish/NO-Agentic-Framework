@@ -222,7 +222,7 @@ public sealed class Plugin : BaseUnityPlugin
             Command(CommandNames.Screenshot, a => Act.Screenshot(a, this, runDir, trace!, w => writeSample!(w, null))),
             Command(CommandNames.Camera, ScreenshotCamera.Command),
             Command(CommandNames.Video, a => video!.Command(a, runDir, trace!)),
-            Command(CommandNames.Act, a => Act.Controls(a, held)),
+            Command(CommandNames.Act, a => Act.Controls(a, held, Logger.LogInfo)),
             Command(CommandNames.Restart, RestartCommand),
             Command(CommandNames.Ai, GameAi.Command),
             Command(CommandNames.Analyze, GameAi.Analyze),

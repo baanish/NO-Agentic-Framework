@@ -304,7 +304,7 @@ internal static class Program
                 // stdout carries the hand-off object alone (Run writes it to the standard output stream itself); every line of
                 // text, scenario errors and the verdict of a failed launch included, goes to stderr.
                 Console.SetOut(Console.Error);
-                return Load(() => ScenarioFile.Load(path, Templates, launch: true, gameDir: install, steamHost: options.SteamMp, stage: options.Stage), launching: true) is { } session && SaveMission(session, saveTitle, launching: true)
+                return Load(() => ScenarioFile.Load(path, Templates, launch: true, gameDir: install, steamHost: options.SteamMp, stage: options.Stage, speedFlag: NormalSpeed), launching: true) is { } session && SaveMission(session, saveTitle, launching: true)
                     ? Execute(session, options with { Launch = true, ComputerUse = computerUse, Window = options.Window ?? (computerUse is null ? null : ComputerUseWindow), Speed = NormalSpeed }).ExitCode : 2;
             case ["call", var command, .. var arguments]:
                 return Interactive.Call(command, arguments);
