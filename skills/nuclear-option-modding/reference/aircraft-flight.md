@@ -69,6 +69,39 @@ Citations and markers follow [aircraft.md](aircraft.md).
   (`FuelTank.cs:140-156`; `Aircraft.cs:941-948`).
 - The nozzle's `thrustTransform` also creates the IR source (`JetNozzle.cs:287-290`).
 
+## Helicopters (0.34.6)
+
+**Rotor startup.** If the rotor stays still, check
+[initialisation](aircraft.md#a-clone-that-spawns-broken) before changing power. On a ground spawn,
+`onInitialize` starts unfolding even without hinges. An airborne spawn above the unfolding
+threshold sets `unfolded` immediately. Engine torque stays zero while the shaft is disengaged or
+`unfolded` is false
+(`RotorShaft.cs:254,382-405,428-465,586-605`, Assembly-CSharp build 26327221).
+
+**Hover sizing (inferred).** At the heaviest required load and required altitude, hold the body
+stationary in still air out of ground effect. Sweep collective and let RPM and downdraft settle at
+each setting. Sum the upward components of all rotor forces at each point. Estimate hover margin
+as the largest sustained sum divided by loaded weight, minus one.
+
+- Sample blade lift and drag at local speed and angle of attack, including stall
+  (`SwashRotor.cs:301-366`). Average the forces, feed downdraft back into the next calculation and
+  apply the resulting force (`RotorShaft.cs:519-562,569-574`).
+- Share actual transmission power according to shaft requests (`Transmission.cs:41-66`). Account
+  for the torque cap, rotor load and friction as RPM settles (`RotorShaft.cs:586-617`).
+- Verify sustained hover, then climb in flight. Track `thrust_n` and `rpm_frac` on the
+  `RotorShaft` rows of `own.engines` (`FlightTelemetry.cs:173-196`). `GetThrust` reports only axial
+  thrust and `GetMaxThrust` returns zero (`RotorShaft.cs:296-304`).
+
+**Handling at speed.** Match donor and clone speed, altitude, load and `physics` mode before each
+run. Use `fly mode=off`, then a short `act hold=Pitch value=-1 seconds=<s>` for a snap pull and
+release. Run sustained full back (`value=-1`) and full forward (`value=1`) separately. A face hold
+can drift and overrides manual pitch
+(`PilotPlayerState.cs:60-68,128-133`, `docs/REFERENCE.md:187-192,233`).
+
+Verify demand and return to zero in `own.ctl.in.pitch`. Compare `own.ctl.out.pitch`,
+`own.pitch_rate_dps` and `own.pitch_deg` with the donor through recovery. Watch for flips and
+growing oscillations (`docs/WRITING-SCENARIOS.md:273-287`).
+
 ## High-lift devices and flaps (0.34.2)
 
 - There is no slat or leading-edge-flap type. `HighLiftDevice` adds `deployedArea` to one AeroPart

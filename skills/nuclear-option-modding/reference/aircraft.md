@@ -22,8 +22,9 @@ code paths but not yet proven in game.
 
 1. Settle the vision and the donor with the user
    ([working-with-the-user.md](working-with-the-user.md#establish-the-vision-with-the-user)).
-2. Size the flight model offline before any art
-   ([aircraft-flight.md](aircraft-flight.md#sizing-offline)).
+2. Size the flight model offline before any art. See
+   [fixed wings](aircraft-flight.md#sizing-offline) or
+   [helicopters](aircraft-flight.md#helicopters-0346).
 3. Settle what later work consumes before building on it: the default stores' mass, drag and fuel in
    the blockout; the damage part split and which part owns each tank before any internals; body
    masses and joint topology, benched with real stores, before the geometry.
@@ -110,12 +111,18 @@ code paths but not yet proven in game.
 - Rescue engines, nozzles, lights and vortices from doomed parents, clear every serialized reference
   to a doomed object, then delete. Delete by hierarchy, never by name: the Revoker has two
   `canard_R_lod1` objects, one under the canopy (`Fighter1.prefab:662,1495`).
-- When the airframe's mass, g limit, cruise altitude or drag differs from the donor's, list every
-  inherited autopilot and fly-by-wire gain, every `AircraftParameters` field and every donor
+- When mass, mass distribution, g limit, cruise altitude or drag differs from the donor's, list
+  every inherited autopilot and fly-by-wire gain, every `AircraftParameters` field and every donor
   component value (springs, damping, radar power). Report the donor value, the chosen multiplier,
   the unit and its meaning read from the game code, and the predicted effect, then re-derive each.
   Run a disturbance-and-recovery hold at each flight condition before comparing performance. The
   multiplier is the user's balance call.
+- Run `call mass` on clone and donor with matching fuel, payload and `physics` mode. Divide clone
+  by donor separately for `mass_kg`, pitch `ixx_kgm2`, yaw `iyy_kgm2` and roll `izz_kgm2`
+  (`docs/REFERENCE.md:300-306`, `Plugin.cs:651-662`, `ObservationRules.cs:177-207`). Retest each
+  axis after each gain change. One helicopter clone measured 4.3 times its donor's pitch inertia
+  at 1.8 times its mass and flipped on a fast pull. Neither ratio gives a gain multiplier or
+  tuning target, and that case does not establish inertia as the sole cause.
 - Before each game build, check that every part has a collider on its own GameObject with real
   volume and inertia, every control surface has a nonzero game-computed area and force, every
   detachable stage has a collider, and any clearance collider has geometry. Author aero values,
@@ -252,8 +259,18 @@ them. Two causes are known:
 - Inferred: fixed wingtip AeroParts with stock `FuelTank` need no code, at the cost of jettison and
   weapon swaps.
 
+## Cargo ramp (0.34.6)
+
+`CargoRamp` hinges `rampPart` on `attachedPart` and latches to `latchPart.rb`. `IsOpen` compares
+`rampSurfaceNormal.forward` with `attachedPart.transform.up`. Closing checks the position of
+`rampLatch` relative to `fuselageLatch` along `fuselageLatch.forward`. Verify that the latch
+engages, since `IsOpen` can read false before it does (`CargoRamp.cs:125-136,160-170,238-252`).
+
 ## Landing gear
 
+- After moving gear, rebind `aircraft` and `attachedPart`. At the new stance, check the cast from
+  `castPoint` along `-castPoint.up` over `suspensionTravel`. If `castPoint` is unset, check
+  `bumpStop.transform` instead (0.34.6, `LandingGear.cs:272-282,560,656`).
 - `LandingGear` pushes its spring, damper and tyre forces on `attachedPart.rb` alone
   (`LandingGear.cs:656`), from a linecast down from its `castPoint`. Hang the whole rig (hinge, bump
   stop, cast point, wheel) on that same heavy part, as the stock aircraft do (mains on a wing root
