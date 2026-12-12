@@ -189,6 +189,14 @@ internal static class GroupTests
         ExpectText(string.Join(" | ", s.Steps.Select(step => $"{step.On} {step.Label}")), "client client: label=m | vanilla vanilla: up | host on the host");
 
         string Error(string steps, string top = Group) => Errors(steps, top)[0];
+        const string damage = """{ "on": "client", "act": { "damage": "engine_L", "amount": 0.2 } }, """;
+        var hit = Parse(damage + Check, Group).Steps[0];
+        ExpectText($"{hit.On} {hit.Kind} {string.Join(" ", hit.Args)}", "client act damage=engine_L amount=0.2");
+        ExpectContains(Error(damage.Replace("client", "stranger") + Check), "no peer is named \"stranger\"");
+        ExpectContains(Error(damage.Replace("client", "vanilla") + Check), "a bare peer runs no command");
+        ExpectContains(Error(damage.Replace("0.2", "2") + Check), "damage takes");
+        ExpectContains(Error("""{ "ai": { "unit": "Agentic_Peer4", "damage": "engine_L", "amount": 0.2 } }, """ + Check),
+            "use act damage on the client");
         ExpectContains(Error(Check, "\"mission\": \"group_airborne\", \"peers\": { \"a\": { \"role\": \"client\" } },"), "peers: a group is one host and at least one client");
         ExpectContains(Error(Check, "\"mission\": \"group_airborne\", \"peers\": { \"h\": { \"role\": \"host\", \"mods\": \"none\" }, \"c\": { \"role\": \"client\", \"mods\": \"live\" } },"),
             "peers.h.mods: \"none\" is not a tier this peer runs (valid: clean, mirror, none; none only for a client");
@@ -198,6 +206,8 @@ internal static class GroupTests
             "peers.c.headless: only a framework client runs headless");
         const string SpawnAt = "\"mission\": \"airborne\", \"peers\": { \"h\": { \"role\": \"host\" }, \"c\": { \"role\": \"client\", \"sortie\": true, \"spawn_at\": { \"faction\": \"Boscali\", \"airbase\": ";
         ExpectText(Parse(Check, SpawnAt + "\"Maris Airport\", \"aircraft\": \"COIN\" } } },").Peers[1].SpawnAt ?? "", "Boscali|Maris Airport|COIN|sortie");
+        ExpectContains(Error(damage.Replace("\"client\"", "\"c\"") + Check, SpawnAt + "\"Maris Airport\", \"aircraft\": \"COIN\" } } },"),
+            "client damage needs a named mission slot");
         ExpectContains(Errors(Check, SpawnAt + "\"Sandrift Airbase\", \"aircraft\": \"COIN\" } } },")[0], "peer c: Sandrift Airbase starts with Primeva, not Boscali");
         ExpectContains(Errors(Check, SpawnAt + "\"Nowhere\", \"aircraft\": \"COIN\" } } },")[0], "peer c: no airbase \"Nowhere\" (airbases: ");
         ExpectContains(Errors(Check, "\"mission\": \"group_airborne\", \"peers\": { \"h\": { \"role\": \"host\" }, \"c\": { \"role\": \"client\", \"sortie\": true } },")[0],

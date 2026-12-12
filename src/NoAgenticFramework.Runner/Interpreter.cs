@@ -717,7 +717,20 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         int from = trace.Records.Count;
         try
         {
-            var reply = channel.Send(step.Kind, step.Args);
+            JsonElement reply;
+            if (current.Spec.Role == GroupRules.Client && step.Kind == CommandNames.Act && step.Args.Any(a => a.StartsWith(CommandArgs.Damage + "=", StringComparison.Ordinal)))
+            {
+                var sample = trace.Records.LastOrDefault(r => r.Kind == RecordKinds.Sample);
+                string? unit = sample?.Text(SampleFields.OwnName);
+                if (string.IsNullOrWhiteSpace(unit) || sample!.Fields.GetValueOrDefault(SampleFields.OwnAlive) is not true)
+                    return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, $"setup: {current.Name} has no live named aircraft to damage");
+
+                reply = peers[0].Channel!.Send(CommandNames.Ai, [.. step.Args, $"{CommandArgs.Unit}={unit}"]);
+            }
+            else
+            {
+                reply = channel.Send(step.Kind, step.Args);
+            }
             trace.ReadNew();
 
             // The plugin refuses a name no Graphic carries yet, and a clone a mod makes in the frame the runner reacted in can

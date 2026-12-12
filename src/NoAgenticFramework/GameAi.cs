@@ -126,7 +126,9 @@ internal static class GameAi
         {
             var damageArgs = args.Where(a => a.Key != CommandArgs.Unit).ToDictionary(a => a.Key, a => a.Value);
             if (ActRules.DamageError(damageArgs) is { } badDamage) return Plugin.Refuse(badDamage);
-            return LiveUnit(damaged) is Aircraft ac && !ac.disabled ? Act.Damage(ac, damageArgs[CommandArgs.Damage], damageArgs[CommandArgs.Amount])
+            var matches = UnitRegistry.allUnits.FindAll(u => u.UniqueName == damaged && !u.disabled);
+            if (matches.Count > 1) return Plugin.Refuse($"unit={damaged} names more than one live unit");
+            return matches.FirstOrDefault() is Aircraft ac ? Act.Damage(ac, damageArgs[CommandArgs.Damage], damageArgs[CommandArgs.Amount])
                 : Plugin.Refuse($"unit={damaged} is not a live aircraft: use its UniqueName");
         }
 

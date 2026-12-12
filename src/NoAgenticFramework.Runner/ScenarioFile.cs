@@ -803,6 +803,7 @@ public static class ScenarioFile
         Line("Group (\"peers\": { \"<name>\": { fields } }, one host and at least one client; a step's \"on\" names its peer, the host by default; \"lag\": true or fields)",
             PeerFields.Append("on").Concat(LagFields));
         Line("  peer roles and tiers", new[] { GroupRules.Host, GroupRules.Client }.Concat(PeerTiers));
+        Line("  group act damage=<part|all> amount=<0..1>", new[] { "on=<framework client> asks the host to damage that client's named mission aircraft" });
         Line($"  group paths ({GroupRules.Net}.* on a framework peer, {GroupRules.PeerAlive} on a bare one)", GroupRules.NetPaths.Append(GroupRules.PeerAlive));
         Line("Mission templates", Names(templatesDir, MissionExtension).Split(", "));
         Line("Step kinds", StepKindNames);
@@ -1210,6 +1211,8 @@ public static class ScenarioFile
         if (kind == CommandNames.Act)
         {
             ActTarget(body, at, errors, earlier);
+            if (earlier.Peer is { Role: GroupRules.Client, SpawnAt: not null } && body.TryGetProperty(CommandArgs.Damage, out _))
+                errors.Add($"{at}.act: client damage needs a named mission slot, not spawn_at");
         }
 
         if (kind == CommandNames.Ai)
@@ -1460,7 +1463,9 @@ public static class ScenarioFile
 
         foreach (var key in new[] { CommandArgs.Pin, CommandArgs.Path, CommandArgs.Release, CommandArgs.Unit })
         {
-            UnitName(body, key, $"{at}.ai", errors, earlier);
+            if (UnitName(body, key, $"{at}.ai", errors, earlier) is { } unit && key == CommandArgs.Unit
+                && earlier.Peer is not null && body.TryGetProperty(CommandArgs.Damage, out _) && !earlier.AllAircraft.Contains(unit))
+                errors.Add($"{at}.ai.unit: damage needs an AI aircraft; for a player's aircraft use act damage on the client or host that flies it");
         }
 
         if (body.TryGetProperty(CommandArgs.Target, out var target) && body.TryGetProperty(CommandArgs.Fire, out _))

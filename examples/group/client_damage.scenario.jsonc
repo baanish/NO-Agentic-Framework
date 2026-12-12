@@ -1,0 +1,20 @@
+{
+  "mission": "group_airborne",
+  "peers": {
+    "host": { "role": "host", "mods": "clean" },
+    "client": { "role": "client", "mods": "clean" }
+  },
+  "steps": [
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.hp_frac", "eq": 1 } ] } },
+    { "on": "client", "require": { "all": [
+      { "path": "own.alive", "eq": true },
+      { "path": "own.name", "eq": "Agentic_Peer2" },
+      { "path": "own.type", "eq": "Multirole1" },
+      { "path": "own.hp_frac", "eq": 1 }
+    ] } },
+    { "on": "client", "act": { "damage": "engine_L", "amount": 0.2 } },
+    { "on": "client", "check": { "event": "damage" }, "within": 5 },
+    { "on": "client", "check": { "path": "own.hp_frac", "lt": 1 }, "within": 5 },
+    { "check": { "path": "own.hp_frac", "eq": 1 }, "label": "the host's aircraft is untouched" }
+  ]
+}

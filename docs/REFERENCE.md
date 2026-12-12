@@ -439,7 +439,7 @@ A `camera` step frames a shot through the game's own camera.
 - The header's `"aircraft": "<jsonKey>"` swaps the player's aircraft and `"livery": <i>` picks its built-in livery by index.
 - `spawn ... hdg_deg= pitch_deg=` points a spawned unit; `spawn kind=aircraft ... livery=<name>` paints it from its own livery list.
 - `fly mode=hold pitch_deg=<deg>` holds a flight-path angle, refused alongside `alt_msl_m`. It pushes into a dive with the wings level: its aim descends at 4 degrees a second and never more than 5 degrees below the flight path, since the game's autopilot rolls toward inverted to reach an aim further below and a deeper aim pushes past -5 g at speed. A climb aims at the angle at once. `examples/flight/pitch_hold` holds a dive and a climb.
-- `act damage=<part|all> amount=<0..1>` damages the player's parts.
+- `act damage=<part|all> amount=<0..1>` removes that fraction of 100 hit points from each selected part on the player's aircraft. In a loopback group, `{ "on": "client", "act": { "damage": "engine_L", "amount": 0.2 } }` asks the host to damage the aircraft the named client flies. The runner reads `own.name` from that client's sample, so the client needs the framework and a named mission slot, not `spawn_at`. Use `on` for the client, not `ai unit=` with a player slot. Check `own.hp_frac` on the client after the host's damage arrives (see `examples/group/client_damage.scenario.jsonc`). A separate `--join` client has no command channel to the host and cannot script damage.
 
 ## Video
 
