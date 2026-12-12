@@ -15,13 +15,14 @@ QUEUE = Path(__file__).resolve().parents[2] / "tests/NoAgenticFramework.Tests/Fi
 
 
 def fake_cli(mode, command, queue, flag):
+    if mode == "missing" and not Path(queue).exists():
+        return 2
     assert (command, Path(queue), flag) == ("queue", QUEUE, "--digest")
     assert os.environ.get("NO_AGENTIC_MCP") == "1"
     print("x" * 100000, flush=True)
     if mode.isdecimal():
         return int(mode)
     if mode == "blocked":
-        Path(".agentic").touch()
         time.sleep(1.5)
         return 17
     Path("ready").touch()
@@ -39,6 +40,8 @@ class WaitTests(unittest.TestCase):
     def run_client(self, mode):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
+            if mode == "blocked":
+                (root / ".agentic").touch()
             timeout = "1" if mode in ("timeout", "blocked") else "30"
             cmd = [sys.executable, "-B", __file__, mode, "--timeout", timeout, QUEUE]
             with subprocess.Popen(cmd, cwd=root, stdout=subprocess.PIPE,
@@ -48,7 +51,12 @@ class WaitTests(unittest.TestCase):
                     while not (root / "ready").exists() and time.monotonic() < deadline:
                         time.sleep(0.05)
                     os.killpg(client.pid, signal.SIGINT)
-                output, _ = client.communicate(timeout=10)
+                try:
+                    output, _ = client.communicate(timeout=10)
+                except subprocess.TimeoutExpired:
+                    client.kill()
+                    client.communicate()
+                    raise
                 reply = json.loads(output)
                 self.assertEqual(reply["exit_code"], client.returncode)
                 return reply
@@ -73,6 +81,12 @@ class WaitTests(unittest.TestCase):
         reply = self.run_client("blocked")
         self.assertTrue(reply["stop_error"])
         self.assertEqual(reply["exit_code"], 17)
+
+    def test_missing_queue_returns_receipt(self):
+        cmd = [sys.executable, "-B", __file__, "missing", "--timeout", "1", QUEUE.with_suffix(".absent")]
+        result = subprocess.run(cmd, capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(json.loads(result.stdout)["exit_code"], 2)
 
     def test_timeout_waits_for_cleanup(self):
         self.check_stop("timeout")

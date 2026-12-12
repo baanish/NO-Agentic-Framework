@@ -39,12 +39,14 @@ The framework tests mods. It never plays for the user, and never flies in a publ
 7. Record each in-game check in the mod's `docs/TESTING.md`
    ([release.md](release.md#install-and-test-loop)).
 
-For several prepared checks, list their paths one per line in `checks.queue`. From the framework
+For several prepared checks, list their paths one per line in `checks.queue`. Give each new build
+a fresh queue name: reusing a name resumes the old queue and skips checks already run. From the framework
 checkout, run `.cache/tools/no-agentic lint checks.queue`. Once it passes, run
 `python examples/queue-wait/wait_queue.py --timeout 1800 checks.queue` in one call instead of
 polling MCP `result`. Read the JSON receipt and, if it was truncated, the full list of verdicts
 in `.agentic/queues/checks.queue/summary.md`. The timeout or Ctrl+C requests a stop between runs.
-Let the current run finish and restore before ending the call.
+Let the current run finish and restore before ending the call. If the shell can't wait that long,
+use MCP `queue` and `result` from the start. MCP can't retrieve a queue started in the shell.
 
 One game at a time: the framework refuses while any Nuclear Option process runs. When a run is
 refused over an earlier session, read `no-agentic status`: a live game is someone playing, so wait

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -15,8 +16,8 @@ def main(cli=None):
     parser.add_argument("--timeout", required=True, type=int, help="seconds until stop request")
     parser.add_argument("queue", type=Path)
     args = parser.parse_args()
-    if args.timeout <= 0 or not args.queue.is_file():
-        parser.error("provide a positive timeout and an existing queue file")
+    if args.timeout <= 0:
+        parser.error("provide a positive timeout")
 
     if cli is None:
         cli = (Path(__file__).resolve().parents[2] / ".cache/tools/no-agentic.exe",)
@@ -45,16 +46,18 @@ def main(cli=None):
         deadline = time.monotonic() + args.timeout
         while child.poll() is None:
             if cancelled or time.monotonic() >= deadline:
-                reason = "cancel" if cancelled else "timeout"
+                reason = reason or ("cancel" if cancelled else "timeout")
                 try:
                     stop.parent.mkdir(parents=True, exist_ok=True)
-                    stop.touch(exist_ok=False)
-                except FileExistsError:
                     if not stop.is_file():
-                        error = f"{stop} is not a file"
+                        stop.touch(exist_ok=False)
                 except OSError as exc:
+                    if error is None:
+                        print(f"Cannot stop queue, retrying: {exc}", file=sys.stderr)
                     error = str(exc)
-                break
+                else:
+                    error = None
+                    break
             time.sleep(0.1)
 
         code = child.wait()

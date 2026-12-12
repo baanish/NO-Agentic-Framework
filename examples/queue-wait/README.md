@@ -21,7 +21,8 @@ If `no-agentic` can't start, it prints `exit_code` null with `error` and exits 1
 
 When `--timeout` seconds pass, or on Ctrl+C (also SIGTERM on Unix), the script writes the queue's stop file, `.agentic/queues/<queue file name>/stop` under the current folder. The queue finishes the run in progress, restores the game, writes its summary and exits with code 2 if another line remains. Ctrl+C goes to the script rather than interrupting the current run.
 
-- The script waits for the queue to exit however long cleanup takes, so keep it running until it prints. Killing it can still interrupt the queue.
+- The script waits for the queue to exit however long cleanup takes. If the stop file can't be written, it warns on stderr and retries while the queue runs. More runs can start until the write succeeds.
+- Use MCP `queue` and `result` instead if the shell can cut the call short. MCP can't retrieve a queue started by this script.
 - A stop can arrive as the last run ends, and the queue then exits normally.
 - The queue refuses to start while a stop file is there. Check the queue's state and delete the file before running it again.
 - The stop file is named after the queue file, so give each queue a distinct file name and run each from one caller at a time.
