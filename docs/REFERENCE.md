@@ -331,6 +331,8 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 
 `no-agentic lint --list` prints every sample path with its type and every event with its fields.
 
+Use `{ "event": "focus_changed", "focused": false }` for a loss of focus and `true` for a return. The `focused` filter takes a Boolean, not a quoted string.
+
 The list writes a keyed list's key as `*`, as in `own.missiles.*.mach`. A run reads each item under its own key and never under `*`, so a step writes the key (`own.missiles.1.mach`) and lint refuses a path with `*` for a key, naming the key a run reads and the list's count where it has one. A `*` that names a real item, such as a UI name a `watch` step listed as `*`, reads as written. A path under `mods` is the mod's own to shape, so a `*` there is read as written.
 
 - A spawn's name keys its missile: `threats.missiles.m1.range_m`, and `"missile": "m1"` in a `warning_on` or `missile_end` filter.

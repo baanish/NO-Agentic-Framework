@@ -891,7 +891,9 @@ public static class EventNames
     /// </summary>
     public static readonly IReadOnlyList<string> Subscribed = new[] { WarningOn, WarningOff, OwnLaunch, MissileEnd, Damage, Destroyed, Eject, Returned, Touchdown, Gear, PartDetached };
 
-    /// <summary>Event fields written as numbers; every other is a string. Lint checks each filter against this.</summary>
+    public static readonly IReadOnlyList<string> BoolFields = new[] { SampleFields.Focused };
+
+    /// <summary>Event fields outside BoolFields and NumberFields are strings.</summary>
     public static readonly IReadOnlyList<string> NumberFields = new[]
     {
         RecordFields.From, RecordFields.To, EventFields.MissileId, EventFields.RangeM, EventFields.BearingDeg, EventFields.FlightS,
