@@ -667,6 +667,12 @@ public static class ScenarioFile
                 continue;
             }
 
+            if (peers.FirstOrDefault(peer => peer.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase)) is { } other)
+            {
+                errors.Add($"{at}: shares a Windows folder with peer \"{other.Name}\"; choose a different name");
+                continue;
+            }
+
             Unknown(p.Value, PeerFields, at, errors);
             string role = Str(p.Value, "role", at + ".role", errors) ?? "", tier = Str(p.Value, "mods", at + ".mods", errors) ?? DefaultTier;
             if (role is not (GroupRules.Host or GroupRules.Client))
