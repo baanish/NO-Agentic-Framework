@@ -1041,8 +1041,11 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     var decision = Decided(step, window, state, sample, DecidedAt(window, sample));
                     if (decision.Outcome == Outcome.Fail && !scenario.Measure)
                     {
-                        int lossFrom = Math.Max(first, eventsFrom);
-                        var during = records.Skip(lossFrom).Take(events - lossFrom);
+                        var during = records.Skip(first).Take(cursor - first);
+                        if (first > 0)
+                        {
+                            during = during.SkipWhile(r => r.AtOrBefore(records[first - 1]));
+                        }
                         if (window.MissedDeadline is { } deadline)
                         {
                             during = during.Where(r => Clock(r) <= deadline + 1e-6);

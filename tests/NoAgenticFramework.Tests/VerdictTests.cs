@@ -399,6 +399,19 @@ internal static class VerdictTests
             return n == 1 ? [sample, Event(t, EventNames.Destroyed)] : [sample];
         });
         ExpectText(string.Join(", ", afterLoss.Select(r => r.Outcome)), "Pass, Fail");
+        var lateEvent = InterpreterTests.RunBatch("""
+            { "check": { "path": "map_open", "eq": true }, "within": 4 },
+            { "check": { "path": "map_open", "eq": true } }
+            """, (n, t) =>
+        {
+            var sample = Record(RecordKinds.Sample, t, ("map_open", n == 30));
+            return n == 31 ? [Event(3, EventNames.Eject), sample] : [sample];
+        });
+        ExpectText(string.Join(", ", lateEvent.Select(r => r.Outcome)), "Pass, Fail");
+        var afterSample = InterpreterTests.RunBatch("""
+            { "check": { "path": "map_open", "eq": true } }
+            """, (_, t) => [Record(RecordKinds.Sample, t, ("map_open", false)), Event(t, EventNames.Eject)]);
+        Expect(afterSample.Single().Outcome == Outcome.Fail, "an eject after the deciding sample cannot excuse the failure");
         foreach (string name in new[] { EventNames.Destroyed, EventNames.Eject })
         {
             var survival = new NotCondition(new EventCondition { Name = name });
