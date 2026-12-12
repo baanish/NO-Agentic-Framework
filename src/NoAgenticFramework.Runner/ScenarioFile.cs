@@ -332,7 +332,7 @@ public static class ScenarioFile
 
         string missionName = "", missionFile = "";
         bool builtIn = false;
-        string? missionPlayer = null;
+        (int Count, string? SingleType) slots = default;
         string? playerAircraft = Str(root, "aircraft", "aircraft", errors);
         int? livery = null;
         if (root.TryGetProperty("livery", out var paint))
@@ -384,7 +384,7 @@ public static class ScenarioFile
                 errors.AddRange(MissionLint.Errors(missionJson, peers.Count, peers.Where(p => p.SpawnAt is not null).Select(p => (p.Name, p.SpawnAt!)).ToList(), steamHost, observe, joined)
                     .Select(e => $"mission {mission}: {e}"));
                 units = MissionLint.ContactNames(missionJson, group: peers.Count > 0);
-                if (!observe && !joined && peers.Count == 0) missionPlayer = MissionLint.PlayerType(missionJson);
+                if (!observe && !joined) slots = MissionLint.PlayerSlots(missionJson);
                 aircraft = MissionLint.AircraftNames(missionJson);
                 landings = MissionLint.LandingNames(missionJson);
                 if (root.TryGetProperty("wind", out _) && !MissionLint.HasEnvironment(missionJson))
@@ -498,7 +498,8 @@ public static class ScenarioFile
         {
             // Each peer of a group refers to what was made or watched on it; the mission's names are every peer's.
             int i = 0;
-            string? StartingType(PeerSpec? peer) => peer?.SpawnAt?.Split('|')[2] ?? playerAircraft ?? missionPlayer;
+            string? StartingType(PeerSpec? peer) => peer is null ? playerAircraft ?? slots.SingleType
+                : peers.IndexOf(peer) < slots.Count ? null : peer.SpawnAt?.Split('|')[2];
             Earlier New(IReadOnlyList<string>? loaded, PeerSpec? peer) =>
                 new(new List<string>(), new List<string>(), new List<string>(ui), units, new List<string>(), new List<string>(), loaded, new List<string>(), aircraft, new List<string>()) { Peer = peer, Checks = checks, Networked = steamHost || joined, Landings = landings, PlayerType = StartingType(peer) };
             var earliers = peers.Count == 0 ? new Dictionary<string, Earlier> { [""] = New(guids, null) }
@@ -1404,6 +1405,7 @@ public static class ScenarioFile
             }
             else if (body.TryGetProperty(CommandArgs.Open, out _) || body.TryGetProperty(CommandArgs.Close, out _))
             {
+                earlier.PlayerType = null;
                 earlier.SelectedType = null;
             }
         }

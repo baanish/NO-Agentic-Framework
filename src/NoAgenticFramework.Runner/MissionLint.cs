@@ -179,18 +179,18 @@ public static class MissionLint
         }
     }
 
-    public static string? PlayerType(string json)
+    public static (int Count, string? SingleType) PlayerSlots(string json)
     {
         try
         {
             using var doc = JsonDocument.Parse(json);
             var players = List(doc.RootElement, "aircraft")
                 .Where(a => a.ValueKind == JsonValueKind.Object && a.TryGetProperty("playerControlled", out var p) && p.ValueKind == JsonValueKind.True).ToList();
-            return players.Count == 1 ? Text(players[0], "type") : null;
+            return (players.Count, players.Count == 1 ? Text(players[0], "type") : null);
         }
         catch (JsonException)
         {
-            return null;
+            return default;
         }
     }
 

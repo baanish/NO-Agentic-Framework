@@ -9,6 +9,9 @@ public static class HelicopterPitch
     {
         if (scope.Since("pulse", sample) is not int start)
             return new Reading(false, -1, "missing pulse mark");
+        var touches = MeasurementWindows.Touches(scope.Records, start, scope.Records.Count);
+        if (touches.Count > 0)
+            return new Reading(false, -1, "stick response" + MeasurementWindows.Detail(touches));
         var samples = scope.Records.Skip(start).Where(r => r.Kind == RecordKinds.Sample).ToArray();
         string[] fields = { "own.ctl.in.pitch", "own.ctl.out.pitch", "own.pitch_rate_dps", "own.pitch_deg", "sample_ms" };
         foreach (var field in fields)
