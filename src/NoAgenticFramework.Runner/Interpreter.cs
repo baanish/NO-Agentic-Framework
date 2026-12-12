@@ -107,6 +107,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     return;
                 }
 
+                FirstStepT ??= peers[0].Trace.LatestT;
                 bool clientDamage = current.Spec.Role == GroupRules.Client && step.Kind == CommandNames.Act
                     && step.Args.Any(a => a.StartsWith(CommandArgs.Damage + "=", StringComparison.Ordinal));
                 if (clientDamage && AwaitSample(trace.Records.Count) is { } missing)
@@ -119,7 +120,6 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 bool watch = !step.IsCommand && step.Kind != StepKinds.Slices;
                 var carried = watch && handoff?.Peer == current ? handoff : null;
                 int from = carried?.Samples ?? trace.Records.Count;
-                FirstStepT ??= peers[0].Trace.LatestT;
                 if (Takeover() is { } owner)
                 {
                     Report(new StepResult(StepKinds.Gate, "owner", Outcome.Inconclusive, owner.T, Interrupted()!));
