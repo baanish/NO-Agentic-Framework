@@ -43,7 +43,11 @@ Once each new or changed scenario has run alone and you have checked its `story.
 ready offline single-player checks together by default:
 `no-agentic batch <scenario> <scenario> ... --realtime`. Before each batch, check that no Nuclear
 Option process or other game is running, including games Steam reports. Keep `selftest` and multiplayer
-groups separate as usual. Run `live` scenarios and checks with `perf` or `slices` steps one at a time.
+groups separate as usual.
+
+Run `live` scenarios and checks with `perf`, `slices`, `time` or `freeze` steps one at a time.
+Do the same for checks that need another speed or can't finish within their timeout at 1x.
+Keep their intended speed: `--realtime` overrides a scenario's `speed` but not its `time` steps.
 
 To size a batch, start with one game and repeat the MEASURED scenario at 1x (`--realtime`, no
 `time` or `freeze` steps), adding one game at a time. Stop when any game's sim time falls behind

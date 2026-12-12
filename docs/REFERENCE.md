@@ -118,7 +118,9 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 
 `no-agentic batch <check>.scenario.jsonc <check>.scenario.jsonc ... [--game-dir <dir>] [--speed <n>|--realtime] [--uncapped] [--potato|--headless]` runs two or more offline single-player scenarios at once on one PC, each in its own game with its own run folder and verdict.
 
-By default, run several eligible checks against one build in one batch rather than queuing them one at a time. Lint each scenario, run each new or changed one alone first and check its `story.md`. Pass `--realtime` to match the 1x sizing procedure below. Split the checks into smaller batches if they exceed the safe number of games. Run `selftest` and multiplayer groups separately as usual.
+By default, run several eligible checks against one build in one batch rather than queuing them one at a time. Lint each scenario, run each new or changed one alone first and check its `story.md`. Pass `--realtime` to match the 1x sizing procedure below. Split the checks into smaller batches if they exceed the safe number of games.
+
+Run checks separately at their intended speed if they need another speed, use `time` or `freeze` steps, or can't finish within their timeout at 1x. `--realtime` overrides a scenario's `speed` but not its `time` steps. Run `selftest` and multiplayer groups separately as usual.
 
 Before each batch, check that no Nuclear Option process or other game is running, including games Steam reports. Unlike `queue`, `batch` does not check for other games. If you can't confirm the PC is free, wait.
 
