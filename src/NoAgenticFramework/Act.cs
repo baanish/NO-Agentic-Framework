@@ -751,6 +751,7 @@ internal static class Act
         var messages = hideChat ? SceneSingleton<MessageUI>.i : null;
         var mask = messages != null ? messages.gameObject.AddComponent<CanvasGroup>() : null;
         Texture2D texture;
+        string sidecar;
         try
         {
             if (mask != null)
@@ -758,6 +759,7 @@ internal static class Act
                 mask.alpha = 0;
             }
             yield return new WaitForEndOfFrame();
+            sidecar = Trace.Render(RecordKinds.Sample, ScreenshotCamera.Attached ? sample : sample + ScreenshotCamera.Write);
             texture = ScreenCapture.CaptureScreenshotAsTexture();
         }
         finally
@@ -773,7 +775,7 @@ internal static class Act
         {
             Directory.CreateDirectory(folder);
             File.WriteAllBytes(Path.Combine(folder, name + ".png"), texture.EncodeToPNG());
-            File.WriteAllText(Path.Combine(folder, name + ".json"), Trace.Render(RecordKinds.Sample, ScreenshotCamera.Attached ? sample : sample + ScreenshotCamera.Write));
+            File.WriteAllText(Path.Combine(folder, name + ".json"), sidecar);
             trace.Event(EventNames.Screenshot, (EventFields.File, file), (EventFields.WPx, texture.width), (EventFields.HPx, texture.height));
         }
         finally
