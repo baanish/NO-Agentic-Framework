@@ -45,7 +45,9 @@ A check means something only while its preconditions hold. Write each one as a `
 { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
 ```
 
-A failed `require` ends the run INCONCLUSIVE `setup:`; a failed `check` is a FAIL against the mod. When an opponent shoots the player down, every check after it fails for a reason that has nothing to do with the mod, and a FAIL would send someone to fix code that is fine. The verdict output, the digest and `story.md` say first when the player's aircraft was destroyed or its pilot ejected before a step that did not pass, but a `require` keeps the verdict itself honest.
+A failed `require` ends the run INCONCLUSIVE `setup:`. Keep it before the check to catch a loss that already happened. If the player gets shot down or ejects during the check and the check fails, the result is INCONCLUSIVE `setup:` with the time of the loss.
+
+To test survival itself, `check` `own.alive` or use `not` on the `destroyed` or `eject` event. A check that names any of those, even as part of a larger condition, still gives a FAIL if it fails. For a `custom` check, put the survival condition beside it in `all`. The runner cannot tell what the C# body reads. Checks in `"measure": true` scenarios also keep their verdicts.
 
 Put a survival `require` before each phase that needs a living aircraft: after a fight, before a SAM, before a landing. Do the same for anything else a phase assumes, such as a contact being live (`contacts.<name>.live`) or a station being selected (`own.station.name`).
 

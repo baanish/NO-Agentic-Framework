@@ -189,8 +189,31 @@ public sealed record Verdict(Outcome Outcome, string Reason)
             return null;
         }
 
+        if (Loss(trace.TakeWhile(r => r.T <= step.T)) is not { } loss)
+        {
+            return null;
+        }
+
+        double began = list.Take(at).LastOrDefault(r => r.T is not null)?.T ?? 0;
+        return loss.T <= began
+            ? $"{loss.Text}, before the step that began at t={Format.Number(began)} and did not pass"
+            : $"{loss.Text}, during the step from t={Format.Number(began)} to t={Format.Number(step.T.Value)} that did not pass";
+    }
+
+    public static string? InterruptedCheck(Condition condition, string label, IEnumerable<TraceRecord> window)
+    {
+        if (condition.Paths.Contains(SampleFields.OwnAlive) || condition.Events.Any(e => e is EventNames.Destroyed or EventNames.Eject))
+        {
+            return null;
+        }
+
+        return Loss(window) is { } loss ? $"setup: {loss.Text} during check {label}" : null;
+    }
+
+    static (double T, string Text)? Loss(IEnumerable<TraceRecord> records)
+    {
         TraceRecord? loss = null;
-        foreach (var r in trace.TakeWhile(r => r.T <= step.T).Where(r => r.Kind == RecordKinds.Event))
+        foreach (var r in records.Where(r => r.Kind == RecordKinds.Event))
         {
             string name = r.Text(RecordFields.Name);
             loss = name == EventNames.MissionReady ? null : name is EventNames.Destroyed or EventNames.Eject ? loss ?? r : loss;
@@ -202,10 +225,7 @@ public sealed record Verdict(Outcome Outcome, string Reason)
         }
 
         string what = loss.Text(RecordFields.Name) == EventNames.Destroyed ? "player aircraft destroyed" : "player ejected";
-        double began = list.Take(at).LastOrDefault(r => r.T is not null)?.T ?? 0;
-        return loss.T <= began
-            ? $"{what} at t={Format.Number(loss.T)}, before the step that began at t={Format.Number(began)} and did not pass"
-            : $"{what} at t={Format.Number(loss.T)}, during the step from t={Format.Number(began)} to t={Format.Number(step.T.Value)} that did not pass";
+        return (loss.T, $"{what} at t={Format.Number(loss.T)}");
     }
 
     static readonly Regex RecordStart = new(@"^\[(Fatal|Error|Warning|Message|Info|Debug)\s*:\s*([^\]]*?)\] ?(.*)$");

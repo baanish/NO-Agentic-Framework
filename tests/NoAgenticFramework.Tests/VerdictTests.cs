@@ -40,6 +40,7 @@ internal static class VerdictTests
         ("a measurement whose steps all held is MEASURED, exit 0, its reason listing what each record read", MeasuredRun),
         ("in a measurement a failed check is FAIL, a failed require or wait INCONCLUSIVE, and no record or an early stop never MEASURED", MeasuredFailsClosed),
         ("a player loss before a step that did not pass is told as before it began or during its window, and a restart in between clears it", PlayerLoss),
+        ("a shoot-down during a failed check is inconclusive unless checking survival or measuring", ShotDownDuringCheck),
         ("the owner's takeover ends the run INCONCLUSIVE owner:, naming its mission time and key or button, never harness:", OwnerTakeover),
         ("a takeover taints the run: it outranks a failed check before it, a failed log check after it and an outside touch", TakeoverTaints),
     };
@@ -400,6 +401,55 @@ internal static class VerdictTests
 
         var pressed = new[] { Event(0.5, EventNames.HumanInput, (EventFields.Device, EventFields.Mouse)), Event(5, EventNames.HumanInput, (EventFields.Device, EventFields.Key)) };
         Expect(Verdict.OutsideTouches(pressed, 3, 10).Count == 0, "a press inside the steps' window is the owner's, held off the aircraft by the input lock");
+    }
+
+    static void ShotDownDuringCheck()
+    {
+        Verdict Run(string path, int loss = 3, bool measure = false, double within = 1)
+        {
+            var results = InterpreterTests.RunBatch($$"""
+                { "check": { "path": "{{path}}", "eq": true }, "within": {{Format.Number(within)}}, "label": "indicator" }
+                """, (n, t) =>
+            {
+                var sample = Record(RecordKinds.Sample, t, (path, false));
+                return n == loss ? [Event(t, EventNames.Destroyed), sample] : [sample];
+            }, measure);
+            return Verdict.Decide(results, 1, [], measure);
+        }
+
+        var interrupted = Run("map_open");
+        ExpectText($"{interrupted.Outcome} {interrupted.Reason}", "Inconclusive setup: player aircraft destroyed at t=0.3 during check indicator");
+        Expect(Run("own.alive").Outcome == Outcome.Fail, "an explicit survival check still fails");
+        Expect(Run("map_open", measure: true).Outcome == Outcome.Fail, "checks in measurements still fail");
+        Expect(Run("map_open", loss: 20).Outcome == Outcome.Fail, "a later loss in the same trace read cannot excuse a failure");
+        Expect(Run("map_open", loss: 10, within: 0.95).Outcome == Outcome.Fail, "a loss after the deadline but at the deciding sample cannot excuse a failure");
+        var afterLoss = InterpreterTests.RunBatch("""
+            { "check": { "path": "map_open", "eq": false } },
+            { "check": { "path": "map_open", "eq": true } }
+            """, (n, t) =>
+        {
+            var sample = Record(RecordKinds.Sample, t, ("map_open", false));
+            return n == 1 ? [sample, Event(t, EventNames.Destroyed)] : [sample];
+        });
+        ExpectText(string.Join(", ", afterLoss.Select(r => r.Outcome)), "Pass, Fail");
+        var lateEvent = InterpreterTests.RunBatch("""
+            { "check": { "path": "map_open", "eq": true }, "within": 4 },
+            { "check": { "path": "map_open", "eq": true } }
+            """, (n, t) =>
+        {
+            var sample = Record(RecordKinds.Sample, t, ("map_open", n == 30));
+            return n == 31 ? [Event(3, EventNames.Eject), sample] : [sample];
+        });
+        ExpectText(string.Join(", ", lateEvent.Select(r => r.Outcome)), "Pass, Fail");
+        var afterSample = InterpreterTests.RunBatch("""
+            { "check": { "path": "map_open", "eq": true } }
+            """, (_, t) => [Record(RecordKinds.Sample, t, ("map_open", false)), Event(t, EventNames.Eject)]);
+        Expect(afterSample.Single().Outcome == Outcome.Fail, "an eject after the deciding sample cannot excuse the failure");
+        foreach (string name in new[] { EventNames.Destroyed, EventNames.Eject })
+        {
+            var survival = new NotCondition(new EventCondition { Name = name });
+            Expect(Verdict.InterruptedCheck(survival, "survival", [Event(1, name)]) is null, $"not {name} explicitly checks survival");
+        }
     }
 
     static void PlayerLoss()

@@ -1061,7 +1061,24 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                         }, next);
                     }
 
-                    return (Decided(step, window, state, sample, DecidedAt(window, sample)), next);
+                    var decision = Decided(step, window, state, sample, DecidedAt(window, sample));
+                    if (decision.Outcome == Outcome.Fail && !scenario.Measure)
+                    {
+                        var during = records.Skip(first).Take(cursor - first);
+                        if (first > 0)
+                        {
+                            during = during.SkipWhile(r => r.AtOrBefore(records[first - 1]));
+                        }
+                        if (window.MissedDeadline is { } deadline)
+                        {
+                            during = during.Where(r => Clock(r) <= deadline + 1e-6);
+                        }
+                        if (Verdict.InterruptedCheck(condition, step.Label, during) is { } reason)
+                        {
+                            decision = decision with { Outcome = Outcome.Inconclusive, Detail = reason };
+                        }
+                    }
+                    return (decision, next);
                 }
             }
 
