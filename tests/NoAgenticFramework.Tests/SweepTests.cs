@@ -26,11 +26,19 @@ internal static class SweepTests
         ("a frame time change reads as baseline, mod and change in FPS, its FPS band leaving exactly when the frame time band does", Fps),
         ("the war sweep's report leads each mod with FPS, ranks the biggest drop first and reads a change inside the band as no measurable cost", Report),
         ("a war run's perf windows come from its trace, and PresentMon's frames line up with their frame counts or give no figures", PresentMonWindows),
+        ("a crash during the last slices step keeps the finished window out of sweep figures", InterruptedSlices),
         ("a sweep run keeps each record from its verdict.json by label, the first reading of a repeated label, null when it read nothing, and skips a reading of no number such as a perf window's figures", RunRecords),
         ("the report lists each record per condition after the cost table: the mean over counted runs, the lowest and highest when several read it, and what is missing", ReportRecords),
     };
 
     static SweepPlan War => Sweep.Load(Fixture(Path.Combine("sweep", "war.sweep.jsonc")), Templates);
+
+    static void InterruptedSlices()
+    {
+        var run = Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, Fixture("sweep/interrupted"), new Verdict(Outcome.Fail, "the game crashed"), null);
+        Expect(run.Windows.Count == 1 && run.NotRun == 0 && !run.Contaminated, "the last step started and finished one window");
+        Expect(!run.Measured, "the interrupted step did not finish all its windows");
+    }
 
     static List<SweepRun> WarRuns => JsonSerializer.Deserialize<List<SweepRun>>(File.ReadAllText(Fixture(Path.Combine("sweep", "war.sweep.json"))), Runs.Json)!;
 

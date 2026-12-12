@@ -12,6 +12,8 @@ internal static class VerdictTests
         ("every step passing with a check is PASS, exit 0", AllPassIsPass),
         ("a crash before quit fails a run whose last check passed", CrashBeforeQuit),
         ("a clean exit before quit leaves a passing run inconclusive", ClosedBeforeQuit),
+        ("a clean close cannot hide a framework error or another peer's nonzero exit", ExplainedExit),
+        ("a bare client that exits normally on disconnect leaves its peer.alive check to decide", BareExit),
         ("a peer's crash dump decides the run even when another peer closed cleanly", PeerCrashDump),
         ("a shutdown fault and a runner kill do not count as unexpected exits", RequestedExit),
         ("an outside touch outranks a failed check", OutsideTouchOutranksFail),
@@ -149,6 +151,26 @@ internal static class VerdictTests
         var verdict = Verdict.Decide([Step(StepKinds.Wait, Outcome.Inconclusive, "harness: the game exited")], 2, [], gameExit: exit);
         ExpectText($"{verdict.Outcome} {verdict.Reason}", "Fail peer client crashed (Unity dump, exit code 0) before the runner asked it to quit");
         ExpectContains(RunGame.ExitLine([host, client]), "client crashed (Unity dump");
+    }
+
+    static void BareExit()
+    {
+        var bare = new PeerSpec("client", GroupRules.Client, GroupRules.Bare, [], []);
+        var closed = RunGame.UnexpectedExit([Exited(0, peer: "client")], Fixture("queue"), [bare]);
+        Expect(closed is null, "a normal disconnect is not an owner close");
+        var crash = RunGame.UnexpectedExit([Exited(0, peer: "client")], Fixture("early_exit"), [bare]);
+        Expect(crash?.Outcome == Outcome.Fail, "a bare peer's crash still fails the run");
+    }
+
+    static void ExplainedExit()
+    {
+        var client = Exited(0, peer: "client");
+        var clean = RunGame.UnexpectedExit([client], Fixture("queue"));
+        var framework = Verdict.FrameworkErrors(Log("[Error  :NO Agentic Framework] Quitting: the host disconnected\n"))!;
+        var verdict = Verdict.Decide([Step(StepKinds.Check, Outcome.Pass), framework], 1, [], gameExit: clean);
+        Expect(verdict.Reason == framework.Detail, "the framework explained why it quit");
+        var group = RunGame.UnexpectedExit([client, Exited(3, peer: "host")], Fixture("queue"));
+        ExpectContains(group!.Reason, "harness: peer host exited with code 3");
     }
 
     static void RequestedExit()

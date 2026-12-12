@@ -13,6 +13,7 @@ internal static class RunGameTests
         ("a started game is written with its pid and its process start time in UTC, and no exit time while it runs", Launched),
         ("a single-player game's entry has no peer name, a group peer's names its peer, both in snake_case", Written),
         ("stop writes each exit it saw by pid into run.json's games, keeps an exit already written and ignores a pid no game has", StampExits),
+        ("stop credits a new dump to the game it saw exit without a quit acknowledgement", StopDump),
         ("a run.json written before games existed is left without them", OlderRecord),
         ("a game that exited has its exit time, exit code and the cause the runner gives it", ExitRead),
         ("a game that exits with no quit delivered, or before its kill, ended by itself", EndedItself),
@@ -54,6 +55,15 @@ internal static class RunGameTests
         ExpectText(string.Join(" ", written.RootElement.GetProperty("games").EnumerateArray().Select(g => $"{g.GetProperty("pid")}:{g.GetProperty("exited_utc")}:{g.GetProperty("exit_code")}:{g.GetProperty("exit_cause")}")),
             "42:2026-12-06T14:40:00Z:0:quit 43:2026-12-06T14:31:00Z::");
         Expect(ReferenceEquals(games, record["games"]), "stop tells its story from the games it wrote");
+    }
+
+    static void StopDump()
+    {
+        var record = JsonSerializer.Deserialize<Dictionary<string, object?>>("""{"games":[{"pid":42,"peer":"client"}]}""")!;
+        var exits = new Dictionary<int, GameEnd> { [42] = new(DateTime.UtcNow, 0, GameExit.Itself) };
+        var game = RunGame.StampExits(record, exits, Fixture("early_exit")).Single();
+        Expect(game.Crashed == true, "stop uses dump evidence even on exit code zero");
+        ExpectContains(JsonSerializer.Serialize(record, Compact), "\"crashed\":true");
     }
 
     static void OlderRecord()

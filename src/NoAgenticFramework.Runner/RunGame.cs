@@ -51,10 +51,9 @@ internal sealed class RunGame
 
     public void Stamp(GameEnd end) => (ExitedUtc, ExitCode, ExitCause) = (end.Utc, end.Code, end.Cause);
 
-    public static Verdict? UnexpectedExit(IReadOnlyList<RunGame> games, string runDir)
+    static void CheckDumps(IReadOnlyList<RunGame> games, string runDir)
     {
-        var early = games.Where(g => g.ExitCause == GameExit.Itself).ToList();
-        foreach (var game in early.Where(g => g.Crashed == false))
+        foreach (var game in games.Where(g => g.ExitCause == GameExit.Itself && g.Crashed == false))
         {
             string dir = game.Peer is null ? runDir : Path.Combine(runDir, "peers", game.Peer);
             string folder = Path.Combine(dir, Runs.Crashes);
@@ -62,8 +61,14 @@ internal sealed class RunGame
                 new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
                 .Any(path => File.GetLastWriteTimeUtc(path) >= game.LaunchedUtc);
         }
+    }
 
-        var exited = early.FirstOrDefault(g => g.Crashed == true) ?? early.FirstOrDefault(g => g.ExitCode == 0) ?? early.FirstOrDefault();
+    public static Verdict? UnexpectedExit(IReadOnlyList<RunGame> games, string runDir, IReadOnlyList<PeerSpec>? peers = null)
+    {
+        CheckDumps(games, runDir);
+        var early = games.Where(g => g.ExitCause == GameExit.Itself).ToList();
+        var exited = early.FirstOrDefault(g => g.Crashed == true) ?? early.FirstOrDefault(g => g.ExitCode != 0)
+            ?? early.FirstOrDefault(g => peers?.Any(p => p.Name == g.Peer && p.Bare) != true);
         if (exited is null) return null;
 
         string who = exited.Peer is null ? "the game" : $"peer {exited.Peer}";
@@ -82,7 +87,7 @@ internal sealed class RunGame
     /// <c>stop</c>, which ends a launch session's games in another process than the one that wrote the record. A game already
     /// given an exit time keeps it.
     /// </summary>
-    public static List<RunGame> StampExits(Dictionary<string, object?> record, IReadOnlyDictionary<int, GameEnd> exits)
+    public static List<RunGame> StampExits(Dictionary<string, object?> record, IReadOnlyDictionary<int, GameEnd> exits, string? runDir = null)
     {
         if (record.GetValueOrDefault("games") is not JsonElement { ValueKind: JsonValueKind.Array } list)
         {
@@ -95,6 +100,7 @@ internal sealed class RunGame
             game.Stamp(exits[game.Pid]);
         }
 
+        if (runDir is not null) CheckDumps(games, runDir);
         record["games"] = games;
         return games;
     }

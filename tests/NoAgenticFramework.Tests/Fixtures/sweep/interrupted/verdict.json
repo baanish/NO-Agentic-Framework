@@ -1,0 +1,9 @@
+{
+  "verdict": "FAIL",
+  "reason": "the game crashed",
+  "exit_code": 1,
+  "steps": [
+    { "kind": "slices", "label": "compare", "outcome": "inconclusive", "t": 46, "detail": "harness: the game exited (code -1073741819) at t=46" }
+  ],
+  "not_run": []
+}

@@ -1432,7 +1432,7 @@ internal static class Program
 
         trace.ReadNew();
         var underTest = peers.SelectMany(p => p.UnderTest).ToList();
-        var gameExit = RunGame.UnexpectedExit(games, runDir);
+        var gameExit = RunGame.UnexpectedExit(games, runDir, scenario.Peers);
         bool judged = gameExit is null && Verdict.JudgesExpectedErrors(results, scenario.Steps.Count);
         var noise = peers.Where(p => p.NeedsLog).SelectMany(p => RunEnding.JudgeLogs(p.Dir, p.UnderTest, p.Loaded, scenario.ExpectedErrors, judged, r => Report(group ? r with { Label = $"{p.Name}: {r.Label}" } : r))).ToList();
         var verdict = Verdict.Decide(results, scenario.Steps.Count, interpreter?.OutsideTouches() ?? new(), scenario.Measure, gameExit);
