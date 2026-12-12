@@ -421,25 +421,26 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 broken.Add(entry.Source);
             }
 
-            foreach (var id in entry.Plugins.Where(id => !mine.Any(p => p.GetProperty(ReplyFields.Guid).GetString() == id.Guid)))
+            var loadedHere = mine.Select(p => p.GetProperty(ReplyFields.Guid).GetString()!);
+            foreach (string guid in entry.Plugins.Select(p => p.Guid).Except(loadedHere))
             {
-                if (entry.ShadowedBy(loadedIds.Where(l => l.Guid == id.Guid)) is { } shadowed)
+                if (entry.ShadowedBy(loadedIds.Where(l => l.Guid == guid)) is { } shadowed)
                 {
                     setup.Add(shadowed);
                     continue;
                 }
 
-                var reasons = discovered.Where(d => InEntry(d) && d.GetProperty(ReplyFields.Guid).GetString() == id.Guid)
+                var reason = discovered.Where(d => InEntry(d) && d.GetProperty(ReplyFields.Guid).GetString() == guid)
                     .Select(d => d.GetProperty(ReplyFields.Plugin).GetString()!)
                     .Select(p => dependencyErrors.FirstOrDefault(e => e.StartsWith($"Could not load [{p}] because it has missing dependencies", StringComparison.Ordinal)
-                        || e.StartsWith($"Skipping [{p}] because it has a dependency that was not loaded", StringComparison.Ordinal))).ToList();
-                if (reasons.Count > 0 && reasons.All(r => r is not null))
+                        || e.StartsWith($"Skipping [{p}] because it has a dependency that was not loaded", StringComparison.Ordinal))).FirstOrDefault(r => r is not null);
+                if (reason is not null)
                 {
-                    setup.Add($"{entry.Source} ({id.Guid}): BepInEx reports a missing dependency: {string.Join("; ", reasons)}");
+                    setup.Add($"{entry.Source} ({guid}): BepInEx reports a missing dependency: {reason}");
                 }
                 else
                 {
-                    broken.Add($"{entry.Source} ({id.Guid})");
+                    broken.Add($"{entry.Source} ({guid})");
                 }
             }
 

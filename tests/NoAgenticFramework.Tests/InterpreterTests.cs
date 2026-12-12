@@ -280,12 +280,19 @@ internal static class InterpreterTests
         string folder = Path.GetFullPath("build"), other = Path.GetFullPath("build-fork");
         string Dll(string guid) => Path.Combine(folder, guid + ".dll");
         const string dependency = "Could not load [Two 1.0] because it has missing dependencies: absent";
-        Verdict Run(string? secondFolder, params string[] errors)
+        Verdict Run(string? secondFolder, string? error = null, bool olderCopy = false)
         {
             var clock = new TestClock();
             using var process = Process.GetCurrentProcess();
             var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", [], []), Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
             peer.Entries = [new PluginEntry("build", folder) { Folder = folder, Plugins = [new("one", "1.0"), new("two", "1.0")] }];
+            var discovered = new List<object> { new { guid = "one", path = Dll("one"), plugin = "One 1.0" }, new { guid = "two", path = Dll("two"), plugin = "Two 1.0" } };
+            if (olderCopy)
+            {
+                var entry = peer.Entries.Single();
+                peer.Entries = [entry with { Plugins = [.. entry.Plugins, new("two", "0.9")] }];
+                discovered.Add(new { guid = "two", path = Dll("old"), plugin = "Two 0.9" });
+            }
             var scenario = new Scenario { MissionName = "long_run", Steps = ScenarioFileTests.Parse("""{ "check": { "path": "own.alive", "eq": true } }""").Steps };
             var results = new List<StepResult>();
             var plugins = new List<object> { new { guid = "one", name = "One", path = Dll("one"), version = "1.0", frame_prefixes = Array.Empty<string>() } };
@@ -296,8 +303,7 @@ internal static class InterpreterTests
             var ready = JsonSerializer.SerializeToElement(new
             {
                 ok = true, ready = true, mission = "_agentic long_run", aircraft = "Multirole1", disabled = Array.Empty<string>(), bound = Array.Empty<string>(), plugins,
-                discovered = new[] { new { guid = "one", path = Dll("one"), plugin = "One 1.0" }, new { guid = "two", path = Dll("two"), plugin = "Two 1.0" } },
-                dependency_errors = errors, mods = Array.Empty<string>(),
+                discovered, dependency_errors = error is null ? Array.Empty<string>() : new[] { error }, mods = Array.Empty<string>(),
             });
             double t = 0;
             void Tick() => ((List<TraceRecord>)peer.Trace.Records).Add(Record(RecordKinds.Sample, t += 0.1, ("own.alive", true)));
@@ -313,6 +319,7 @@ internal static class InterpreterTests
 
         var missing = Run(null, dependency);
         Expect(missing.Outcome == Outcome.Inconclusive && missing.Reason.Contains("setup:") && missing.Reason.Contains(dependency), missing.ToString());
+        ExpectText(Run(null, dependency, olderCopy: true).Reason, $"setup: build (two): BepInEx reports a missing dependency: {dependency}");
         var shadowed = Run(other);
         Expect(shadowed.Outcome == Outcome.Inconclusive && shadowed.Reason.Contains($"shadowed by {Path.Combine(other, "two.dll")}"), shadowed.ToString());
         var broken = Run(null, "Skipping [One 1.0] because it has a dependency that was not loaded");
