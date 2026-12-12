@@ -84,6 +84,16 @@ class AssetNames(unittest.TestCase):
             errors = nobp_manifest.check_names({"Patches": [binding("Panel_0")]}, ASSETS)
         self.assertEqual(errors, ["Display 'Panel_0': indeterminate, possible match in a skipped asset"])
 
+    def test_unrelated_type_in_skipped_file_does_not_hide_mismatch(self):
+        export = export_query.Export(ASSETS)
+        export.by_guid["3" * 32] = Path("UI/Window.cs")
+        window = ("Label_0\n--- !u!114 &2\nMonoBehaviour:\n"
+                  f"  m_Script: {{fileID: 11500000, guid: {'3' * 32}, type: 3}}\n  m_Name: Panel_0")
+        with (change_label("Label_0", window), patch("export_query.Export", return_value=export),
+              patch("sys.stderr", io.StringIO())):
+            errors = nobp_manifest.check_names({"Patches": [binding("Panel_0")]}, ASSETS)
+        self.assertEqual(errors, ["Display 'Panel_0': MonoBehaviour/Panel_0.asset has m_Name 'Panel'"])
+
 
 def change_label(old, new):
     original = export_query.Export.read

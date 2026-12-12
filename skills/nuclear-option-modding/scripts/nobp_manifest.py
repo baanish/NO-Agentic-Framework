@@ -130,10 +130,6 @@ def short_type(full):
 def check_names(doc, assets):
     from export_query import Export, UnityFile, scalar
 
-    def asset_name(obj):
-        match = re.search(r"^  m_Name: *(.*)$", obj.body, re.MULTILINE)
-        return scalar(match[1]) if match else None
-
     export = Export(assets.resolve())
     scripts = collections.Counter(path.stem for path in export.by_guid.values()
                                   if path.suffix.lower() == ".cs")
@@ -146,21 +142,25 @@ def check_names(doc, assets):
         main_id = export.metadata.get(path, (None, None))[1]
         obj = next(iter(objects.values())) if len(objects) == 1 else objects.get(main_id)
         if obj is None:
-            uncertain.update(str(name).casefold() for candidate in objects.values()
-                             if (name := asset_name(candidate)) is not None)
             print(f"warning: skipped {path}: cannot identify main object", file=sys.stderr)
-            continue
-        kind = obj.component_type(export) if obj.kind == "MonoBehaviour" else None
-        name = asset_name(obj)
-        if name is None or name == "":
-            skipped += 1
-            continue
-        if not kind or kind == "MonoBehaviour" or kind.startswith("Script<"):
-            uncertain.add(str(name).casefold())
-            skipped += 1
-            continue
-        names.add((kind, str(name).casefold()))
-        stems[kind, path.stem.casefold()] = (path, name)
+        for candidate in objects.values() if obj is None else (obj,):
+            if candidate.kind != "MonoBehaviour":
+                continue
+            kind = candidate.component_type(export)
+            if kind == "MonoBehaviour" or kind.startswith("Script<"):
+                kind = None
+            match = re.search(r"^  m_Name: *(.*)$", candidate.body, re.MULTILINE)
+            name = scalar(match[1]) if match else None
+            if obj is not None and (kind is None or name in (None, "")):
+                skipped += 1
+            if name in (None, ""):
+                continue
+            key = kind, str(name).casefold()
+            if obj is None or kind is None:
+                uncertain.add(key)
+                continue
+            names.add(key)
+            stems[kind, path.stem.casefold()] = (path, name)
 
     if not names:
         raise ValueError(f"{assets}: no typed MonoBehaviour assets with m_Name")
@@ -184,7 +184,7 @@ def check_names(doc, assets):
             continue
         key = kind, name.casefold()
         if key in stems and key not in names:
-            if name.casefold() in uncertain:
+            if key in uncertain or (None, name.casefold()) in uncertain:
                 errors.append(f"{kind} {name!r}: indeterminate, possible match in a skipped asset")
                 continue
             path, actual = stems[key]
