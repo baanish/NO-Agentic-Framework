@@ -20,6 +20,7 @@ internal static class SweepTests
         ("a sweep stops before its next run once its folder holds a stop file, and goes on without one", Stop),
         ("a flown entry's aircraft replaces the header aircraft in each own.type require that named it, except between a hangar step that presses Fly and a restart", FlownRequire),
         ("a sweep refuses a scenario with no labelled perf after another perf, and no slices step, before launching, and names a scenario file of any name without its extension", NoMeasurement),
+        ("a sweep rejects duplicate scenario fields before replacing plugins", DuplicateFields),
         ("a run's baseline is interpolated between the baselines around it, and is the nearest one outside them", Interpolation),
         ("the war sweep's noise is the population SD of each baseline against the others' interpolation", Noise),
         ("the war sweep's mods change over their dependency sets, with bands scaled by both run counts", Deltas),
@@ -81,6 +82,13 @@ internal static class SweepTests
         ExpectText(Types(Sweep.Scenario(plan, plan.Conditions[0], Templates, null)), "Multirole1 Multirole1 Multirole1 Fighter1 Multirole1 Multirole1 Multirole1");
         var custom = flown.Steps.Single(s => s.Kind == StepKinds.Require && s.Condition is CustomCondition).Condition!.Read(Record(RecordKinds.Sample, 0), NoTrace);
         Expect(custom.Ok, $"a custom check's args are its own and keep Multirole1, got {custom.Detail}");
+    }
+
+    static void DuplicateFields()
+    {
+        var plan = War with { Scenario = Fixture(Path.Combine("sweep", "duplicate.jsonc")) };
+        ExpectContains(ScenarioFileTests.Refused(() => Sweep.Scenario(plan, plan.Conditions[0], Templates, null))[0],
+            "plugins[0]: duplicate field \"path\"");
     }
 
     static void NoMeasurement()

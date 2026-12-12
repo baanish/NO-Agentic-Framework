@@ -30,6 +30,7 @@ internal static class ScenarioFileTests
         ("a wait or log without a timeout is refused", WaitWithoutTimeout),
         ("every error is reported, not only the first", AllErrors),
         ("a plugins entry listed twice is refused", PluginsEntryTwice),
+        ("duplicate scenario fields cannot override the tier or reverse a check", DuplicateScenarioFields),
         ("a bound of the wrong type for its path is refused", BoundOfTheWrongType),
         ("a timeout shorter than the hold and for windows is refused", TimeoutTooShort),
         ("runs accept a five-hour timeout and refuse anything longer", TimeoutCap),
@@ -875,6 +876,12 @@ internal static class ScenarioFileTests
             "steps[1].check.path: unknown path \"own.nope\"", "steps[1].within: needs a number above zero",
         };
         Expect(e.Count == starts.Length && starts.All(s => e.Any(x => x.StartsWith(s, StringComparison.Ordinal))), "the six errors, in any order: " + string.Join(" | ", e));
+    }
+
+    static void DuplicateScenarioFields()
+    {
+        var errors = Errors("""{ "check": { "path": "own.alive", "eq": false, "eq": true } }""", Top + " \"mods\": \"live\",");
+        ExpectText(string.Join(" | ", errors), "scenario: duplicate field \"mods\" | steps[0].check: duplicate field \"eq\"");
     }
 
     static void PluginsEntryTwice()

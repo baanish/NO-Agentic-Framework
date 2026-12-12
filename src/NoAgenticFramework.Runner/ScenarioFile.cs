@@ -247,7 +247,7 @@ public static class ScenarioFile
             : Load(Path.Combine(templatesDir, "smoke" + Extension), templatesDir) with { Plugins = new[] { plugin! }, RepoDir = plugin!.Location, Tier = tier };
     }
 
-    public static Scenario Parse(string json, string baseDir, string name, string templatesDir, bool launch = false, string? gameDir = null, bool steamHost = false, bool stage = false, bool joined = false)
+    internal static JsonElement ParseRoot(string json)
     {
         var errors = new List<string>();
         JsonElement root;
@@ -265,6 +265,19 @@ public static class ScenarioFile
             throw new ScenarioException(new[] { "the scenario must be one JSON object" });
         }
 
+        DuplicateFields(root, "", errors);
+        if (errors.Count > 0)
+        {
+            throw new ScenarioException(errors);
+        }
+
+        return root;
+    }
+
+    public static Scenario Parse(string json, string baseDir, string name, string templatesDir, bool launch = false, string? gameDir = null, bool steamHost = false, bool stage = false, bool joined = false)
+    {
+        var root = ParseRoot(json);
+        var errors = new List<string>();
         Unknown(root, TopFields, "", errors);
         var peers = root.TryGetProperty("peers", out var peersJson) ? ParsePeers(peersJson, baseDir, gameDir, errors) : new List<PeerSpec>();
         foreach (var field in new[] { "mods", "plugins", "config", "ui" }.Where(f => peers.Count > 0 && root.TryGetProperty(f, out _)))
@@ -1066,12 +1079,6 @@ public static class ScenarioFile
         }
 
         Unknown(body, valid, $"{at}.{kind}", errors);
-        // Lint reads a repeated argument's first value and the plugin keeps its last, so lint could pass what the plugin never does.
-        foreach (var duplicate in body.EnumerateObject().GroupBy(p => p.Name).Where(g => g.Skip(1).Any()))
-        {
-            errors.Add($"{at}.{kind}: duplicate field \"{duplicate.Key}\"");
-        }
-
         var args = body.EnumerateObject().Select(p => p.Name + "=" + ArgText(p.Value)).ToList();
         if (kind == CommandNames.Time && (!body.TryGetProperty(CommandArgs.Scale, out var scale) || scale.ValueKind != JsonValueKind.Number
             || !CommandArgs.TryTimeScale(scale.GetRawText(), out _)))
@@ -2181,6 +2188,31 @@ public static class ScenarioFile
 
         errors.Add($"{at}: needs an object (config is {{ \"<guid>\": {{ \"<section>\": {{ \"<key>\": value }} }} }})");
         return Enumerable.Empty<JsonProperty>();
+    }
+
+    static void DuplicateFields(JsonElement value, string at, List<string> errors)
+    {
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>();
+            foreach (var field in value.EnumerateObject())
+            {
+                if (!names.Add(field.Name))
+                {
+                    errors.Add($"{(at == "" ? "scenario" : at)}: duplicate field \"{field.Name}\"");
+                }
+
+                DuplicateFields(field.Value, at == "" ? field.Name : $"{at}.{field.Name}", errors);
+            }
+        }
+        else if (value.ValueKind == JsonValueKind.Array)
+        {
+            int i = 0;
+            foreach (var item in value.EnumerateArray())
+            {
+                DuplicateFields(item, $"{at}[{i++}]", errors);
+            }
+        }
     }
 
     static void Unknown(JsonElement obj, string[] valid, string at, List<string> errors)

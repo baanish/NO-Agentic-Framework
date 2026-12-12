@@ -226,12 +226,11 @@ public static class Sweep
         JsonObject header;
         try
         {
-            header = JsonNode.Parse(File.ReadAllText(plan.Scenario), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject
-                ?? throw new ScenarioException(new[] { $"{plan.Scenario}: the scenario must be one JSON object" });
+            header = JsonObject.Create(ScenarioFile.ParseRoot(File.ReadAllText(plan.Scenario)))!;
         }
-        catch (JsonException e)
+        catch (ScenarioException e)
         {
-            throw new ScenarioException(new[] { $"{plan.Scenario}: not valid JSONC: {e.Message}" });
+            throw new ScenarioException(e.Errors.Select(error => $"{plan.Scenario}: {error}").ToList());
         }
 
         header["mods"] = plan.Tier;
