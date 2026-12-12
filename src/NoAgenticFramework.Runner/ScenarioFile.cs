@@ -2240,14 +2240,23 @@ public static class ScenarioFile
         if (value.ValueKind == JsonValueKind.Object)
         {
             var names = new HashSet<string>();
+            string owner = at == "" ? "scenario" : at;
             foreach (var field in value.EnumerateObject())
             {
-                if (!names.Add(field.Name))
+                string name;
+                try { name = field.Name; }
+                catch (InvalidOperationException)
                 {
-                    errors.Add($"{(at == "" ? "scenario" : at)}: duplicate field \"{field.Name}\"");
+                    errors.Add($"{owner}: invalid Unicode in field name");
+                    continue;
                 }
 
-                DuplicateFields(field.Value, at == "" ? field.Name : $"{at}.{field.Name}", errors);
+                if (!names.Add(name))
+                {
+                    errors.Add($"{owner}: duplicate field \"{name}\"");
+                }
+
+                DuplicateFields(field.Value, at == "" ? name : $"{at}.{name}", errors);
             }
         }
         else if (value.ValueKind == JsonValueKind.Array)

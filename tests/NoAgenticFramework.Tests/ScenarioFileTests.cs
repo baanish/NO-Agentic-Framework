@@ -32,6 +32,7 @@ internal static class ScenarioFileTests
         ("every error is reported, not only the first", AllErrors),
         ("a plugins entry listed twice is refused", PluginsEntryTwice),
         ("duplicate scenario fields cannot override the tier or reverse a check", DuplicateScenarioFields),
+        ("an invalid Unicode field name reports its containing object", InvalidFieldName),
         ("a bound of the wrong type for its path is refused", BoundOfTheWrongType),
         ("a timeout shorter than the hold and for windows is refused", TimeoutTooShort),
         ("runs accept a five-hour timeout and refuse anything longer", TimeoutCap),
@@ -930,6 +931,9 @@ internal static class ScenarioFileTests
         };
         Expect(e.Count == starts.Length && starts.All(s => e.Any(x => x.StartsWith(s, StringComparison.Ordinal))), "the six errors, in any order: " + string.Join(" | ", e));
     }
+
+    static void InvalidFieldName() =>
+        ExpectContains(Errors("""{ "sleep": { "\uD800": 1 } }""")[0], "steps[0].sleep: invalid Unicode in field name");
 
     static void DuplicateScenarioFields()
     {
