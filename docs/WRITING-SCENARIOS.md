@@ -39,6 +39,16 @@ Sampling stays on wall time. Gap checks divide each sim-time segment by its trac
 
 Hand flying and fighting to the game's own AI wherever the check doesn't need a behaviour done one exact way: `fly mode=taxi`, `takeoff`, `land` and `ai` for the player's jet, the opponents' own combat AI (with `ai pin` or `ai path` only to set up the encounter), the game's guidance and release logic for weapons. The game's AI is tuned to the game, so it takes realistic shots and survives where a script would not. Script a behaviour (`fly mode=hold`, `act fire=`, a fixed geometry) only when the check depends on it: a precise angle for a UI check, a timed input for an input-path check, a line-up a later phase needs, or a value the check compares against.
 
+## Guide an idle AI aircraft
+
+Spawn a friendly aircraft with a name and a faction. Start its route once it is airborne, before its idle pilot tries to land after 15 seconds.
+
+```jsonc
+{ "ai": { "unit": "Tour", "route": true, "points": "23342,-18000,3000;18000,-6000,3000" } }
+```
+
+The pilot stays in its stock state and follows the points while idle. Read `truth.ai.Tour.points_reached` for progress, and check altitude separately. With a single point, the pilot keeps steering toward it. End guidance with `{ "ai": { "unit": "Tour", "route": false } }`. See [the three-minute flight](../examples/ai/idle_route.scenario.jsonc) for the full check.
+
 ## State preconditions as require
 
 A check means something only while its preconditions hold. Write each one as a `require` before the steps that depend on it, never as a `check`:

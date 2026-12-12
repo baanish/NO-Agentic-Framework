@@ -234,7 +234,8 @@ public static class CommandNames
     /// holds a game AI fighter's target (its combat AI weighs only that one, through a prefix on
     /// AIPilotCombatModes.AssessHQTargets); <c>path=&lt;UniqueName&gt; points=x,z,alt_m;...</c> flies it through those global
     /// points in order, then round the last (<see cref="AiRules.ParsePoints"/>); <c>release=&lt;UniqueName&gt;</c> lets go of
-    /// both, a path's aircraft going back to a fresh combat AI.
+    /// both, a path's aircraft going back to a fresh combat AI. <c>unit=&lt;UniqueName&gt; route=true points=x,z,alt_m;...</c>
+    /// guides the stock pilot while idle. <c>route=false</c> cancels guidance.
     /// </summary>
     public const string Ai = "ai";
 
@@ -315,7 +316,7 @@ public static class CommandNames
         },
         [Restart] = new string[0],
         [Ai] = new[] { CommandArgs.Pin, CommandArgs.Target, CommandArgs.Path, CommandArgs.Points, CommandArgs.Release,
-            CommandArgs.Unit, CommandArgs.HoldFire, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Fire, CommandArgs.Station,
+            CommandArgs.Unit, CommandArgs.Route, CommandArgs.HoldFire, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Fire, CommandArgs.Station,
             CommandArgs.Damage, CommandArgs.Amount },
         [Analyze] = new[] { CommandArgs.Target },
         [Perf] = new[] { CommandArgs.Label },
@@ -401,6 +402,7 @@ public static class CommandArgs
     public const string Face = "face";
     public const string AltAglM = "alt_agl_m";
 
+    public const string Route = "route";
     /// <summary><c>x,z,alt_m;...</c>, global metres, flown in order, each reached within <see cref="AiRules.PointReachedM"/> metres measured level, then round the last.</summary>
     public const string Points = "points";
     public const string Pin = "pin";

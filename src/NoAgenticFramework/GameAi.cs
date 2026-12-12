@@ -5,6 +5,7 @@ using System.Reflection;
 using HarmonyLib;
 using Newtonsoft.Json;
 using NoAgenticFramework.Shared;
+using NuclearOption.SavedMission;
 using UnityEngine;
 using E = NoAgenticFramework.Shared.EventFields;
 using T = NoAgenticFramework.Shared.TruthFields;
@@ -29,6 +30,8 @@ internal static class GameAi
 
     static AccessTools.FieldRef<AIPilotCombatModes, Unit>? currentTarget;
     static MethodInfo? assess;
+    static readonly AiRules.Route<Pilot> route = new();
+    static string routeMissing = "AIPilotCombatModes.NoTarget";
 
     /// <summary>The first game member the pin needs that this build lacks, or empty. A missing member disables only <c>ai</c>.</summary>
     public static string Missing { get; private set; } = "";
@@ -51,6 +54,15 @@ internal static class GameAi
         else
         {
             Plugin.Log.LogWarning($"ai is disabled: {Missing} is missing in this game build.");
+        }
+
+        var idle = AccessTools.DeclaredMethod(typeof(AIPilotCombatModes), "NoTarget", new[] { typeof(bool), typeof(bool) });
+        if (idle != null)
+        {
+            routeMissing = Plugin.PatchSite(harmony, "ai route", () => harmony.Patch(idle,
+                prefix: new HarmonyMethod(typeof(GameAi), nameof(IdlePrefix)),
+                postfix: new HarmonyMethod(typeof(GameAi), nameof(IdlePostfix)),
+                finalizer: new HarmonyMethod(typeof(GameAi), nameof(IdleFinalizer))), idle);
         }
 
         if (AccessTools.DeclaredMethod(typeof(FactionHQ), nameof(FactionHQ.GetAircraftThreat)) is { } threat)
@@ -79,12 +91,46 @@ internal static class GameAi
     /// <summary>For a restart: the pins and the launchers are the old mission's units.</summary>
     public static void Forget()
     {
+        route.Clear();
         pins.Clear();
         launchers.Clear();
         foreach (var held in orders.Values) held.Clear();
         orders.Clear();
         holdFire.Clear();
     }
+
+    static bool CanGuide(Pilot pilot)
+    {
+        var ac = pilot.aircraft;
+        if (ac == null || ac.disabled || ac.remoteSim || ac.Player != null || ac.SavedUnit is SavedAircraft { playerControlled: true }
+            || ac.NetworkHQ == null || pilot.dead || pilot.ejected
+            || GameManager.GetLocalAircraft(out var own) && own == ac
+            || pilot.currentState is not AIPilotCombatModes || pilot.pilotType != Pilot.PilotType.Plane
+            || ac.autopilot is not AutopilotPlane || ac.IsLanded() || ac.radarAlt < 10f) return false;
+        var parts = ac.GetAllParts();
+        foreach (var part in parts)
+            if (part == null || ObservationRules.PartHealth(part.hitPoints, part.IsDetached()) != 1) return false;
+        return parts.Count > 0;
+    }
+
+    // Limit the landing veto to the synchronous idle decision. A low fuel return stays with the game.
+    static void IdlePrefix(Pilot ___pilot, object ___fuelChecker, out Pilot? __state)
+    {
+        __state = route.BeginIdle(___pilot, route.Owns(___pilot) && CanGuide(___pilot)
+            && AgenticPathState.HasEnoughFuel(___fuelChecker));
+    }
+
+    internal static bool Guiding(Pilot pilot) => route.Guiding(pilot);
+
+    static void IdlePostfix(Pilot ___pilot, ref GlobalPosition ___destination)
+    {
+        if (!Guiding(___pilot)) return;
+        var at = ___pilot.aircraft.GlobalPosition();
+        var point = route.Next(at.x, at.z);
+        ___destination = new GlobalPosition((float)point.X, (float)point.AltM, (float)point.Z);
+    }
+
+    static void IdleFinalizer(Pilot? __state) => route.EndIdle(__state);
 
     static bool FirePrefix(Pilot __instance) => !holdFire.Contains(__instance.aircraft);
 
@@ -147,7 +193,19 @@ internal static class GameAi
 
     static Dictionary<string, object?> Order(string name, Dictionary<string, string> args)
     {
-        if (AiAircraft(name, out var ac, fixedWing: false) is { } refused) return refused;
+        bool routing = args.TryGetValue(CommandArgs.Route, out var enabled);
+        if (AiAircraft(name, out var ac, fixedWing: routing) is { } refused) return refused;
+        if (routing)
+        {
+            var pilot = ac.pilots[0];
+            if (enabled == "false")
+                return route.Stop(pilot) ? Plugin.Ok() : Plugin.Refuse($"{name} has no route");
+            if (routeMissing.Length > 0 || Handoff.Missing.Length > 0)
+                return Plugin.Refuse($"ai route unavailable: {routeMissing}{Handoff.Missing}");
+            if (!CanGuide(pilot)) return Plugin.Refuse($"{name} needs an intact airborne AI pilot in normal flight");
+            route.Start(pilot, args[CommandArgs.Points]);
+            return Plugin.Ok();
+        }
         if (args.TryGetValue(CommandArgs.HoldFire, out var value))
         {
             if (value == "true" && ac.weaponStations.Any(s => s.SalvoInProgress))
@@ -258,6 +316,7 @@ internal static class GameAi
             return Plugin.Refuse(why);
         }
 
+        route.Stop(ac.pilots[0]);
         ac.pilots[0].SwitchState(new AgenticPathState(points.Select(p => new GlobalPosition((float)p.X, (float)p.AltM, (float)p.Z)).ToList(),
             points.Select(p => p.SpeedMps).ToList()));
         return Plugin.Ok();
@@ -282,6 +341,7 @@ internal static class GameAi
         }
 
         var pilot = ac.pilots[0];
+        if (route.Stop(pilot)) released.Add("route");
         if (pilot.currentState is AgenticPathState)
         {
             pilot.AICombatState = new AIPilotCombatModes(ac);
@@ -291,7 +351,7 @@ internal static class GameAi
 
         if (released.Count == 0)
         {
-            return Plugin.Refuse($"{name} has no pin or path to release");
+            return Plugin.Refuse($"{name} has no pin, path or route to release");
         }
 
         return Plugin.Ok((ReplyFields.Released, string.Join(" ", released)));
@@ -556,6 +616,10 @@ internal static class GameAi
         {
             Observation.Field(w, T.PointsReached, path.Reached);
         }
+        else if (route.Owns(pilot))
+        {
+            Observation.Field(w, T.PointsReached, route.Reached);
+        }
 
         w.WriteEndObject();
     }
@@ -615,6 +679,9 @@ internal static class GameAi
 /// </summary>
 internal sealed class AgenticPathState : PilotBaseState
 {
+    // FuelChecker is protected inside PilotBaseState. Use the stock check on the active state.
+    internal static bool HasEnoughFuel(object checker) => checker is FuelChecker fuel && fuel.HasEnoughFuel();
+
     readonly List<GlobalPosition> points;
     readonly List<double?> speeds;
 

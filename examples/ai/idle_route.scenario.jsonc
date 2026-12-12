@@ -1,0 +1,19 @@
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 210,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.7 } },
+    { "spawn": { "kind": "aircraft", "type": "Multirole1", "faction": "Primeva", "name": "Tour",
+                 "left_m": 4000, "speed_mps": 220, "hdg_deg": 0 } },
+    { "require": { "path": "truth.ai.Tour.type", "eq": "Multirole1" } },
+    { "ai": { "unit": "Tour", "route": true, "points": "23342,-18000,3000;18000,-6000,3000" } },
+    { "check": { "all": [ { "path": "truth.units.Tour.alive", "eq": true },
+                          { "path": "truth.ai.Tour.pos.y", "gt": 1000 },
+                          { "path": "truth.ai.Tour.points_reached", "gt": -1 } ] },
+      "for": 180, "label": "Tour stays airborne with the route active for three minutes" },
+    { "check": { "path": "truth.ai.Tour.points_reached", "eq": 2 }, "label": "Tour reached both points in order" },
+    { "ai": { "unit": "Tour", "route": false } }
+  ]
+}
