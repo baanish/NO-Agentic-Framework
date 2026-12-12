@@ -1432,7 +1432,7 @@ internal static class Program
         trace.ReadNew();
         var underTest = peers.SelectMany(p => p.UnderTest).ToList();
         bool judged = Verdict.JudgesExpectedErrors(results, scenario.Steps.Count);
-        var noise = peers.Where(p => !p.Bare).SelectMany(p => RunEnding.JudgeLogs(p.Dir, p.UnderTest, p.Loaded, scenario.ExpectedErrors, judged, r => Report(group ? r with { Label = $"{p.Name}: {r.Label}" } : r))).ToList();
+        var noise = peers.Where(p => p.NeedsLog).SelectMany(p => RunEnding.JudgeLogs(p.Dir, p.UnderTest, p.Loaded, scenario.ExpectedErrors, judged, r => Report(group ? r with { Label = $"{p.Name}: {r.Label}" } : r))).ToList();
         var verdict = Verdict.Decide(results, scenario.Steps.Count, interpreter?.OutsideTouches() ?? new(), scenario.Measure);
         double focused = RunEnding.FocusedSeconds(trace.Records);
         RunEnding.CompressTraces(peers.Select(p => p.Dir), results, verdict.Reason);

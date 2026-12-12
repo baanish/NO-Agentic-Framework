@@ -17,6 +17,7 @@ public sealed class RunPeer(PeerSpec spec, string dir)
     public PeerSpec Spec { get; } = spec;
     public string Name => Spec.Name;
     public bool Bare => Spec.Bare;
+    public bool NeedsLog => Game is not null && !Bare;
     public string Dir { get; } = dir;
     public TraceFile Trace { get; } = new(Path.Combine(dir, Protocol.TraceFileName));
     public Channel? Channel { get; set; }
