@@ -644,7 +644,7 @@ Verify every game member against a decompile of the game's `Assembly-CSharp.dll`
 
 - Export `HKCU\Software\Shockfront\NuclearOption` before launch; after exit, delete the values the run added and `reg import` the export.
 - Never restore value by value: Unity's 8-byte `REG_DWORD` floats can't be written back that way.
-- The session file (`%LOCALAPPDATA%\no-agentic\session.json`) lets the next call recover a crashed run or an abandoned launch session once its game is gone. Once a session's restore succeeds, or its recovery ends, its marker moves to `last.json` beside it, which only `status` reads. If the game has been played by hand since (a newer LocalLow `Player.log`), recovery prints the `reg import` instead of rolling the player's settings back.
+- The session file (`%LOCALAPPDATA%\no-agentic\session.json`) lets the next call recover a crashed run or an abandoned launch session once its game is gone. The runner replaces it only after writing the complete update beside it, so a crash during the write leaves the previous marker readable. Once a session's restore succeeds, or its recovery ends, its marker moves to `last.json` beside it, which only `status` reads. If the game has been played by hand since (a newer LocalLow `Player.log`), recovery prints the `reg import` instead of rolling the player's settings back.
 
 ### The framework captures only the game
 
