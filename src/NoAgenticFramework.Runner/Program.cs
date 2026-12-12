@@ -1434,7 +1434,7 @@ internal static class Program
         var underTest = peers.SelectMany(p => p.UnderTest).ToList();
         var gameExit = RunGame.UnexpectedExit(games, runDir);
         bool judged = gameExit is null && Verdict.JudgesExpectedErrors(results, scenario.Steps.Count);
-        var noise = peers.Where(p => !p.Bare).SelectMany(p => RunEnding.JudgeLogs(p.Dir, p.UnderTest, p.Loaded, scenario.ExpectedErrors, judged, r => Report(group ? r with { Label = $"{p.Name}: {r.Label}" } : r))).ToList();
+        var noise = peers.Where(p => p.NeedsLog).SelectMany(p => RunEnding.JudgeLogs(p.Dir, p.UnderTest, p.Loaded, scenario.ExpectedErrors, judged, r => Report(group ? r with { Label = $"{p.Name}: {r.Label}" } : r))).ToList();
         var verdict = Verdict.Decide(results, scenario.Steps.Count, interpreter?.OutsideTouches() ?? new(), scenario.Measure, gameExit);
         double focused = RunEnding.FocusedSeconds(trace.Records);
         RunEnding.CompressTraces(peers.Select(p => p.Dir), results, verdict.Reason);
