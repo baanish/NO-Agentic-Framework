@@ -242,6 +242,16 @@ internal static class CliArguments
             if (!flags.Contains(flag) || !seen.Add(flag) && flag != GameArg) return $"unknown or repeated argument '{args[i]}'; {valid}";
             if (Values.Contains(flag) && (++i == args.Length || args[i].StartsWith("--") && flag != GameArg)) return $"--{flag} needs a value; {valid}";
         }
+        if (args is ["call", CommandNames.Ai, ..] && args.Skip(2).Any(a => a.StartsWith(CommandArgs.Route + "=", StringComparison.Ordinal)))
+        {
+            var order = new Dictionary<string, string>();
+            foreach (var arg in args.Skip(2))
+            {
+                int split = arg.IndexOf('=');
+                if (!order.TryAdd(arg[..split], arg[(split + 1)..])) return $"repeated ai argument '{arg[..split]}'";
+            }
+            return AiRules.ArgsError(order);
+        }
         return null;
     }
 

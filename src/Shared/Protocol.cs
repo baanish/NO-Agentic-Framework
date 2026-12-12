@@ -234,7 +234,8 @@ public static class CommandNames
     /// holds a game AI fighter's target (its combat AI weighs only that one, through a prefix on
     /// AIPilotCombatModes.AssessHQTargets); <c>path=&lt;UniqueName&gt; points=x,z,alt_m;...</c> flies it through those global
     /// points in order, then round the last (<see cref="AiRules.ParsePoints"/>); <c>release=&lt;UniqueName&gt;</c> lets go of
-    /// both, a path's aircraft going back to a fresh combat AI.
+    /// pin, path and idle route, a path's aircraft going back to a fresh combat AI.
+    /// Use unit with route=true and points to guide only idle flight, or route=false to clear that guidance.
     /// </summary>
     public const string Ai = "ai";
 
@@ -315,7 +316,7 @@ public static class CommandNames
         },
         [Restart] = new string[0],
         [Ai] = new[] { CommandArgs.Pin, CommandArgs.Target, CommandArgs.Path, CommandArgs.Points, CommandArgs.Release,
-            CommandArgs.Unit, CommandArgs.HoldFire, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Fire, CommandArgs.Station,
+            CommandArgs.Unit, CommandArgs.Route, CommandArgs.HoldFire, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Fire, CommandArgs.Station,
             CommandArgs.Damage, CommandArgs.Amount },
         [Analyze] = new[] { CommandArgs.Target },
         [Perf] = new[] { CommandArgs.Label },
@@ -406,6 +407,7 @@ public static class CommandArgs
     public const string Pin = "pin";
     public const string Path = "path";
     public const string Release = "release";
+    public const string Route = "route";
     public const string HoldFire = "hold_fire";
     /// <summary>A spawned aircraft's livery, by the name the aircraft menu shows; a built-in livery of that aircraft.</summary>
     public const string Livery = "livery";
@@ -632,7 +634,7 @@ public static class ReplyFields
     public const string Why = "why";
     public const string OutOfAmmo = "out_of_ammo";
 
-    /// <summary>An ai release reply: what was let go, pin and path.</summary>
+    /// <summary>An ai release reply: what was let go, pin, path and route.</summary>
     public const string Released = "released";
 
     /// <summary>A state tier=truth reply: the truth block (<see cref="TruthFields"/>).</summary>

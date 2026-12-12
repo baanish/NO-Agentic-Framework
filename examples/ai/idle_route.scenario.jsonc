@@ -1,0 +1,18 @@
+// A friendly AI aircraft with no opposition, starting northbound about 2 km west of the player.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 300,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "spawn": { "kind": "aircraft", "type": "Multirole1", "faction": "Primeva", "left_m": 2000, "hdg_deg": 0, "speed_mps": 220, "name": "Wing1" } },
+    { "ai": { "unit": "Wing1", "route": true, "points": "25342,-19000,3000,220;19342,-9000,3000,220" } },
+    { "check": { "all": [
+      { "path": "truth.ai.Wing1.state", "eq": "No Target" },
+      { "path": "truth.ai.Wing1.pos.y", "gt": 1000 }
+    ] }, "within": 200, "for": 180, "label": "Wing1 stays airborne under its idle pilot for 180 simulation seconds" },
+    { "check": { "path": "truth.ai.Wing1.points_reached", "eq": 2 }, "label": "Wing1 reached both points in order" },
+    { "ai": { "unit": "Wing1", "route": false } },
+    { "check": { "path": "truth.ai.Wing1.state", "eq": "Joining Pattern" }, "within": 40, "label": "Wing1 heads home after release" }
+  ]
+}

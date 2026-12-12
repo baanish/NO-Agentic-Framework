@@ -873,6 +873,7 @@ public static class ScenarioFile
             Line($"  {command} arguments", args);
         }
 
+        Line("  ai idle route", new[] { "unit=<UniqueName> route=true points=x,z,alt_m[,speed_mps];...", "unit=<UniqueName> route=false" });
         Line($"  {CommandNames.Time} {CommandArgs.Scale}", new[] { CommandArgs.TimeScaleRange });
         Line($"  {CommandNames.Hangar} actions, exactly one a step ({CommandArgs.Weapon} with {CommandArgs.Station}), for a player with no aircraft", HangarRules.Actions);
         Line($"  {CommandNames.Input} actions, exactly one a step (a place is <x>,<y> in screen pixels, unit:<UniqueName>|unit:own for that unit's icon on the open full map, or a UI graphic's name or <Parent>/<name>)", new[] {
@@ -1542,7 +1543,7 @@ public static class ScenarioFile
     }
 
     /// <summary>
-    /// An ai step: pin with target, path with points, or release, each naming a mission unit or an earlier unit spawn (the
+    /// An ai step: pin with target, path with points, an idle route, or release, each naming a mission unit or an earlier unit spawn (the
     /// game refuses one that isn't a fixed-wing AI aircraft), a target that is also <c>own</c>, and points that read as points.
     /// </summary>
     static void AiStep(JsonElement body, string at, List<string> errors, Earlier earlier)
@@ -1550,6 +1551,12 @@ public static class ScenarioFile
         if (AiRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrong)
         {
             errors.Add($"{at}.ai: {wrong}");
+            return;
+        }
+
+        if (body.TryGetProperty(CommandArgs.Route, out _))
+        {
+            Known(Ref.Aircraft, Str(body, CommandArgs.Unit, $"{at}.ai.unit", errors), $"{at}.ai.unit", errors, earlier);
             return;
         }
 

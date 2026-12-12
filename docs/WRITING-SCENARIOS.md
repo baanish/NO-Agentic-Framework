@@ -151,7 +151,9 @@ A weapon a mod adds, such as a Blueprinter `.nobp` that adds a mount to an aircr
 
 A target left on the game's combat AI doesn't stay put. With no target for 15 s, the combat AI switches to its landing state (`Joining Pattern`). An unarmed aircraft always does, since a mission objective resets that count only for an aircraft with ammo. The landing state ejects the crew of an intact jet when no runway of its side can take it, as over open sea. The aircraft's bravery plays no part.
 
-Put each target on `ai path` within 15 s of the spawn or the mission start instead:
+To keep the stock pilot, with its own reactions, send `ai unit=Wing1 route=true points=25342,-19000,3000;19342,-9000,3000` within those 15 s. It takes an undamaged airborne fixed-wing AI aircraft, and the route holds off even a low fuel landing, so give it enough fuel. While idle, the aircraft flies the points in order, then round the last. Check `truth.ai.Wing1.points_reached` alongside its altitude and the stock `No Target` state, as `examples/ai/idle_route.scenario.jsonc` does for 180 simulation seconds. `ai unit=Wing1 route=false` clears the route, and the pilot may head home at once.
+
+For a target that should ignore everything around it, put it on `ai path` within 15 s of the spawn or the mission start instead:
 
 1. `spawn` the target with a `name` and a `faction`, or use a mission unit's UniqueName. `ai path` flies an airborne fixed-wing aircraft of a faction only: it refuses a helicopter or a tiltwing.
 2. `ai path=<name> points=x,z,alt_m` flies it to the point, then round it, for as long as the run lasts. Give more points for a route; it circles the last.

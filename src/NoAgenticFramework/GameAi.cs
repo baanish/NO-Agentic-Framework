@@ -30,11 +30,74 @@ internal static class GameAi
     static AccessTools.FieldRef<AIPilotCombatModes, Unit>? currentTarget;
     static MethodInfo? assess;
 
+    static readonly Dictionary<Aircraft, FlightPath> routes = new();
+    static string routeMissing = "NoTarget hook";
+    static AIPilotCombatModes? idle;
+    static AccessTools.FieldRef<PilotBaseState, ControlInputs>? inputs;
+    static FieldInfo? attackMode, evadeMode;
+    static object? noTarget, noEvade;
+
+    static void PatchRoute(Harmony harmony)
+    {
+        var type = typeof(AIPilotCombatModes);
+        var update = AccessTools.DeclaredMethod(type, nameof(AIPilotCombatModes.FixedUpdateState), new[] { typeof(Pilot) });
+        var mode = AccessTools.DeclaredMethod(type, "NoTarget", new[] { typeof(bool), typeof(bool) });
+        attackMode = AccessTools.DeclaredField(type, "attackMode");
+        evadeMode = AccessTools.DeclaredField(type, "evadeMode");
+        routeMissing = Handoff.Missing;
+        if (routeMissing.Length != 0) return;
+        if (mode == null || mode.ReturnType != typeof(void) || update == null || attackMode == null || evadeMode == null)
+        {
+            routeMissing = "AIPilotCombatModes.NoTarget, FixedUpdateState or mode fields";
+            return;
+        }
+        routeMissing = Plugin.PatchSite(harmony, "ai route", () =>
+        {
+            inputs = AccessTools.FieldRefAccess<PilotBaseState, ControlInputs>("controlInputs");
+            noTarget = Enum.Parse(attackMode.FieldType, "NoTarget");
+            noEvade = Enum.Parse(evadeMode.FieldType, "None");
+            harmony.Patch(mode, prefix: new HarmonyMethod(typeof(GameAi), nameof(IdlePrefix)),
+                finalizer: new HarmonyMethod(typeof(GameAi), nameof(IdleFinalizer)));
+            harmony.Patch(update, postfix: new HarmonyMethod(typeof(GameAi), nameof(RoutePostfix)));
+        }, mode, update);
+    }
+
+    // Scope the landing veto to the game's own NoTarget call, even on exceptions or nested calls.
+    static void IdlePrefix(AIPilotCombatModes __instance, out AIPilotCombatModes? __state)
+    {
+        __state = idle;
+        idle = __instance;
+    }
+
+    static void IdleFinalizer(AIPilotCombatModes? __state) => idle = __state;
+
+    static bool Eligible(Pilot pilot, Aircraft ac) =>
+        !ac.disabled && !ac.remoteSim && ac.Player == null && !pilot.playerControlled && !pilot.dead && !pilot.ejected
+        && ac.pilots.Length > 0 && ac.pilots[0] == pilot && ac.NetworkHQ != null && pilot.pilotType == Pilot.PilotType.Plane && ac.autopilot is AutopilotPlane
+        && (!GameManager.GetLocalAircraft(out var own) || own != ac) && !ac.IsLanded() && ac.radarAlt >= 10f
+        && ac.partDamageTracker != null && ac.partDamageTracker.GetDetachedRatio() == 0
+        && ac.GetAllParts() is { Count: > 0 } parts && parts.All(p => p != null && !p.IsDetached() && p.hitPoints >= 100f);
+
+    static FlightPath? IdleRoute(Pilot pilot, AIPilotCombatModes combat)
+    {
+        if (routes.Count == 0 || pilot == null || pilot.aircraft == null || pilot.currentState != combat || !routes.TryGetValue(pilot.aircraft, out var path)) return null;
+        return path.Owner == combat && currentTarget!(combat) == null && Equals(attackMode!.GetValue(combat), noTarget)
+            && Equals(evadeMode!.GetValue(combat), noEvade) && Eligible(pilot, pilot.aircraft) ? path : null;
+    }
+
+    internal static bool HoldLanding(Pilot pilot) => idle != null && IdleRoute(pilot, idle) != null;
+
+    static void RoutePostfix(AIPilotCombatModes __instance, Pilot __0)
+    {
+        IdleRoute(__0, __instance)?.Fly(__0.aircraft, inputs!(__instance));
+    }
+
     /// <summary>The first game member the pin needs that this build lacks, or empty. A missing member disables only <c>ai</c>.</summary>
     public static string Missing { get; private set; } = "";
 
     public static void Patch(Harmony harmony)
     {
+        PatchRoute(harmony);
         assess = AccessTools.DeclaredMethod(typeof(AIPilotCombatModes), "AssessHQTargets");
         Missing = assess == null ? "AIPilotCombatModes.AssessHQTargets"
             : new[] { "currentTarget", "currentTargetTracking", "currentWeaponInfo", "targetSearchResults", "allowTargetAssessment" }
@@ -79,6 +142,8 @@ internal static class GameAi
     /// <summary>For a restart: the pins and the launchers are the old mission's units.</summary>
     public static void Forget()
     {
+        routes.Clear();
+        idle = null;
         pins.Clear();
         launchers.Clear();
         foreach (var held in orders.Values) held.Clear();
@@ -96,6 +161,12 @@ internal static class GameAi
 
     public static void Tick()
     {
+        if (routes.Count != 0)
+        {
+            foreach (var ac in routes.Keys.ToArray())
+                if (ac == null || ac.disabled || ac.pilots.Length == 0 || ac.pilots[0] == null || ac.pilots[0].currentState != routes[ac].Owner)
+                    routes.Remove(ac!);
+        }
         foreach (var pair in orders.ToArray())
         {
             pair.Value.Tick();
@@ -119,10 +190,10 @@ internal static class GameAi
 
     internal static void Unpin(Aircraft aircraft) => pins.Remove(aircraft);
 
-    /// <summary><c>ai</c>: exactly one of pin with target, path with points, or release (<see cref="CommandNames.Ai"/>).</summary>
+    /// <summary>Dispatch a single AI order (<see cref="CommandNames.Ai"/>).</summary>
     public static Dictionary<string, object?> Command(Dictionary<string, string> args)
     {
-        if (args.ContainsKey(CommandArgs.Damage) && args.TryGetValue(CommandArgs.Unit, out var damaged))
+        if (!args.ContainsKey(CommandArgs.Route) && args.ContainsKey(CommandArgs.Damage) && args.TryGetValue(CommandArgs.Unit, out var damaged))
         {
             var damageArgs = args.Where(a => a.Key != CommandArgs.Unit).ToDictionary(a => a.Key, a => a.Value);
             if (ActRules.DamageError(damageArgs) is { } badDamage) return Plugin.Refuse(badDamage);
@@ -147,7 +218,24 @@ internal static class GameAi
 
     static Dictionary<string, object?> Order(string name, Dictionary<string, string> args)
     {
-        if (AiAircraft(name, out var ac, fixedWing: false) is { } refused) return refused;
+        bool routing = args.TryGetValue(CommandArgs.Route, out var route);
+        if (AiAircraft(name, out var ac, fixedWing: routing) is { } refused) return refused;
+        if (routing)
+        {
+            if (UnitRegistry.allUnits.Count(u => !u.disabled && u.UniqueName == name) != 1)
+                return Plugin.Refuse($"unit={name} names more than one live unit");
+            if (route == "false")
+            {
+                routes.Remove(ac);
+                return Plugin.Ok();
+            }
+            if (routeMissing.Length > 0) return Plugin.Refuse($"ai route needs {routeMissing}");
+            var pilot = ac.pilots[0];
+            if (pilot.currentState is not AIPilotCombatModes combat || !Eligible(pilot, ac))
+                return Plugin.Refuse($"{name} needs an intact airborne fixed-wing AI in combat state; release any ai path first");
+            routes[ac] = new FlightPath(AiRules.ParsePoints(args[CommandArgs.Points], out _)!, combat);
+            return Plugin.Ok();
+        }
         if (args.TryGetValue(CommandArgs.HoldFire, out var value))
         {
             if (value == "true" && ac.weaponStations.Any(s => s.SalvoInProgress))
@@ -258,8 +346,8 @@ internal static class GameAi
             return Plugin.Refuse(why);
         }
 
-        ac.pilots[0].SwitchState(new AgenticPathState(points.Select(p => new GlobalPosition((float)p.X, (float)p.AltM, (float)p.Z)).ToList(),
-            points.Select(p => p.SpeedMps).ToList()));
+        ac.pilots[0].SwitchState(new AgenticPathState(new FlightPath(points)));
+        routes.Remove(ac);
         return Plugin.Ok();
     }
 
@@ -276,6 +364,7 @@ internal static class GameAi
         }
 
         var released = new List<string>();
+        if (routes.Remove(ac)) released.Add("route");
         if (pins.Remove(ac))
         {
             released.Add("pin");
@@ -291,7 +380,7 @@ internal static class GameAi
 
         if (released.Count == 0)
         {
-            return Plugin.Refuse($"{name} has no pin or path to release");
+            return Plugin.Refuse($"{name} has no pin, path or route to release");
         }
 
         return Plugin.Ok((ReplyFields.Released, string.Join(" ", released)));
@@ -556,6 +645,10 @@ internal static class GameAi
         {
             Observation.Field(w, T.PointsReached, path.Reached);
         }
+        else if (routes.TryGetValue(ac, out var route) && route.Owner == pilot.currentState)
+        {
+            Observation.Field(w, T.PointsReached, route.Reached);
+        }
 
         w.WriteEndObject();
     }
@@ -615,18 +708,15 @@ internal static class GameAi
 /// </summary>
 internal sealed class AgenticPathState : PilotBaseState
 {
-    readonly List<GlobalPosition> points;
-    readonly List<double?> speeds;
+    readonly FlightPath path;
 
-    public AgenticPathState(List<GlobalPosition> points, List<double?> speeds)
+    public AgenticPathState(FlightPath path)
     {
-        this.points = points;
-        this.speeds = speeds;
+        this.path = path;
         stateDisplayName = TruthFields.PathState;
     }
 
-    /// <summary>How many of the points the aircraft has reached, in order.</summary>
-    public int Reached { get; private set; }
+    public int Reached => path.Reached;
 
     /// <summary>
     /// The state before it may leave the countermeasure trigger on (its evasion turns it on and LeaveState doesn't turn it
@@ -667,7 +757,28 @@ internal sealed class AgenticPathState : PilotBaseState
     {
     }
 
-    public override void FixedUpdateState(Pilot pilot)
+    public override void FixedUpdateState(Pilot pilot) => path.Fly(aircraft, controlInputs);
+
+    /// <summary>The ejection sequence and the pilot's death switch to a null state through here too, so the handler never outlives the state.</summary>
+    public override void LeaveState() => pilot.On5sCheck -= EjectionCheck;
+}
+
+/// <summary>Shared waypoint guidance. An idle route belongs to one particular stock combat state.</summary>
+internal sealed class FlightPath
+{
+    readonly List<GlobalPosition> points;
+    readonly List<double?> speeds;
+    public AIPilotCombatModes? Owner { get; }
+    public int Reached { get; private set; }
+
+    public FlightPath(List<(double X, double Z, double AltM, double? SpeedMps)> legs, AIPilotCombatModes? owner = null)
+    {
+        Owner = owner;
+        points = legs.Select(p => new GlobalPosition((float)p.X, (float)p.AltM, (float)p.Z)).ToList();
+        speeds = legs.Select(p => p.SpeedMps).ToList();
+    }
+
+    public void Fly(Aircraft aircraft, ControlInputs controlInputs)
     {
         var at = aircraft.GlobalPosition();
         if (Reached < points.Count && AiRules.Reached(points[Reached].x - at.x, points[Reached].z - at.z))
@@ -683,7 +794,4 @@ internal sealed class AgenticPathState : PilotBaseState
         aircraft.autopilot.AutoAim(points[Math.Min(Reached, points.Count - 1)], aimVelocity: true, ignoreCollisions: false, runwayAlign: false, 0.5f, 180f,
             followTerrain: false, 0f, Vector3.zero);
     }
-
-    /// <summary>The ejection sequence and the pilot's death switch to a null state through here too, so the handler never outlives the state.</summary>
-    public override void LeaveState() => pilot.On5sCheck -= EjectionCheck;
 }

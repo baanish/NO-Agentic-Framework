@@ -564,7 +564,7 @@ internal static class Handoff
     {
         if (pilot == null || __instance != pilot)
         {
-            return true;
+            return state is not AIPilotLandingState || !GameAi.HoldLanding(__instance);
         }
 
         string from = __instance.GetCurrentState(), to = state?.GetType().Name ?? "no state";

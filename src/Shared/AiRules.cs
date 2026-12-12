@@ -84,6 +84,16 @@ public static class AiRules
     public static string? ArgsError(IReadOnlyDictionary<string, string> args)
     {
         bool Shape(params string[] keys) => args.Count == keys.Length && keys.All(args.ContainsKey);
+        if (args.TryGetValue(CommandArgs.Route, out var route))
+        {
+            if (!args.TryGetValue(CommandArgs.Unit, out var name) || string.IsNullOrWhiteSpace(name) || name != name.Trim()
+                || name is CommandArgs.Own or "all" || name.StartsWith("all:", StringComparison.OrdinalIgnoreCase) || name.Contains(',') || name.Contains('*'))
+                return "route needs unit=<one exact AI aircraft UniqueName>";
+            if (route == "false" && Shape(CommandArgs.Unit, CommandArgs.Route)) return null;
+            if (route == "true" && Shape(CommandArgs.Unit, CommandArgs.Route, CommandArgs.Points))
+                return ParsePoints(args[CommandArgs.Points], out string why) == null ? why : null;
+            return "use unit=<UniqueName> route=true points=x,z,alt_m;... or unit=<UniqueName> route=false";
+        }
         if (Shape(CommandArgs.Pin, CommandArgs.Target) || Shape(CommandArgs.Path, CommandArgs.Points) || Shape(CommandArgs.Release)) return null;
         if (Shape(CommandArgs.Unit, CommandArgs.HoldFire)) return HoldFireError(args[CommandArgs.HoldFire]);
         if (Shape(CommandArgs.Unit, CommandArgs.Damage, CommandArgs.Amount))
@@ -101,7 +111,7 @@ public static class AiRules
                 return ActRules.ArgsError(new Dictionary<string, string> { [action] = args[action] });
             }
         }
-        return "takes pin with target, path with points, or release alone; or unit with hold_fire=true|false, flares/chaff/jammer=<s>, fire=<s> target=<UniqueName>[,...] station=<i>, or damage=<part|all> amount=<0..1>";
+        return "takes pin with target, path with points, or release alone; or unit with route=true and points, route=false, hold_fire=true|false, flares/chaff/jammer=<s>, fire=<s> target=<UniqueName>[,...] station=<i>, or damage=<part|all> amount=<0..1>";
     }
 
     public static string? HoldFireError(string value) => value is "true" or "false" ? null : "hold_fire takes true or false; use false to restore combat AI firing";

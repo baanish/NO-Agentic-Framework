@@ -10,6 +10,7 @@ internal static class GameAiTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("an ai path's points read as x,z,alt_m triples in order, and anything else is refused with why", PathPoints),
+        ("idle routes need one named aircraft and enable points or explicit disable", IdleRoutes),
         ("a path point is reached within 1,000 m measured level", PointReached),
         ("AI orders validate duration, station, target lists and hold-fire switches", AircraftOrders),
         ("the shot verdict names the first limit a planned shot breaks, and only an intercept the weapon has counts", ShotVerdict),
@@ -32,6 +33,19 @@ internal static class GameAiTests
             Expect(AiRules.ParsePoints(text, out why) is null, $"\"{text}\" is refused");
             ExpectContains(why, part);
         }
+    }
+
+    static void IdleRoutes()
+    {
+        string? Call(params string[] args) => CliArguments.Validate(["call", "ai", .. args]);
+        const string points = "points=1,2,3000;4,5,3000,220";
+        Expect(Call("unit=Wing 1", "route=true", points) == null && Call("unit=B", "route=false") == null, "set and clear");
+        foreach (string name in new[] { "", " ", "own", "all:aircraft", "*", "B,C", "B " })
+            Expect(AiRules.ArgsError(new Dictionary<string, string> { ["unit"] = name, ["route"] = "false" }) != null, name);
+        Expect(Call("route=true", points) != null && Call("unit=B", "route=true") != null
+            && Call("unit=B", "route=false", points) != null && Call("unit=B", "route=yes", points) != null
+            && Call("unit=B", "route=true", "points=1,2,NaN") != null && Call("unit=B", "route=false", "unit=C") != null
+            && Call("unit=B", "route=false", "damage=all", "amount=1") != null, "invalid route orders");
     }
 
     static void AircraftOrders()
