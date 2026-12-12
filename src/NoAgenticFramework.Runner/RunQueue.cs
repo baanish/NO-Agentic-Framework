@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using NoAgenticFramework.Shared;
 
 namespace NoAgenticFramework.Runner;
@@ -15,7 +16,11 @@ namespace NoAgenticFramework.Runner;
 public sealed record QueueLine(int Number, string Text, int Occurrence, IReadOnlyList<string> Flags, string? Error = null);
 
 /// <summary>One run of a queue as <c>queue.json</c> lists it: the line as it stood when the run started, its run folder ("" when the run was refused before launch), its verdict and reason, and how long it took.</summary>
-public sealed record QueueRun(int Line, string Text, int Occurrence, string Folder, string Verdict, string Reason, DateTime StartedUtc, double Seconds);
+public sealed record QueueRun(int Line, string Text, int Occurrence, string Folder, string Verdict, string Reason, DateTime StartedUtc, double Seconds)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RefusedFolder { get; init; }
+}
 
 /// <summary>
 /// <c>no-agentic queue &lt;file&gt;</c>: ordinary runs one after another, the queue file read again before each, so a line appended
@@ -214,7 +219,7 @@ public static class RunQueue
     /// A queue started again that runs nothing, every line already run or none listed, ends with why too, so its exit code is 2 and not the earlier runs'.
     /// </summary>
     public static (List<QueueRun> Runs, string? Stopped) Drive(IEnumerable<QueueRun> done, Func<string> read, Func<bool> stopRequested, Func<bool> cancelled,
-        Func<QueueLine, (string Folder, Verdict Verdict)> run, Action<List<QueueRun>> save, Func<string?>? pcBusy = null)
+        Func<QueueLine, (string Folder, Verdict Verdict)> run, Action<List<QueueRun>> save, Func<string?>? pcBusy = null, Func<string?>? prepared = null)
     {
         var runs = done.Where(r => r.Folder.Length > 0).ToList();
         var pending = done.Where(r => r.Folder.Length == 0).ToList();
@@ -228,7 +233,8 @@ public static class RunQueue
 
             var started = DateTime.UtcNow;
             var (folder, verdict) = run(line);
-            runs.Add(new QueueRun(line.Number, line.Text, line.Occurrence, folder, Verdict.Word(verdict.Outcome), verdict.Reason, started, (DateTime.UtcNow - started).TotalSeconds));
+            runs.Add(new QueueRun(line.Number, line.Text, line.Occurrence, folder, Verdict.Word(verdict.Outcome), verdict.Reason, started, (DateTime.UtcNow - started).TotalSeconds)
+                { RefusedFolder = folder.Length == 0 ? prepared?.Invoke() : null });
             pending.RemoveAll(r => r.Text == line.Text && r.Occurrence == line.Occurrence);
             save([.. runs, .. pending]);
         }
@@ -301,16 +307,12 @@ public static class RunQueue
         }
     }
 
-    static bool? Restore(string folder)
+    static T? Evidence<T>(Func<T?> read)
     {
-        try
-        {
-            var record = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, Runs.Record)));
-            return record?["restore"]?["completed"]?.GetValue<bool>();
-        }
+        try { return read(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or ArgumentException)
         {
-            return null;
+            return default;
         }
     }
 
@@ -318,28 +320,33 @@ public static class RunQueue
     {
         // Budget each field separately so a long reason cannot crowd out the reading or paths.
         static string Clip(string value, int limit) => value.Length <= limit ? value : value[..(limit - 3)] + "...";
+        static string Location(string path) => path.Length <= 360 ? path : Path.GetRelativePath(Directory.GetCurrentDirectory(), path);
 
         var launched = runs.Where(r => r.Folder.Length > 0).ToList();
         int Count(string verdict) => launched.Count(r => r.Verdict == verdict);
         var text = new StringBuilder();
         text.AppendLine($"{launched.Count} runs: {Count("PASS")} PASS, {Count("MEASURED")} MEASURED, {Count("FAIL")} FAIL, {Count("INCONCLUSIVE")} INCONCLUSIVE, {runs.Count - launched.Count} refused");
         if (stopped is not null) text.AppendLine(Clip(stopped, 180));
-        var restores = launched.Select(r => Restore(r.Folder)).ToList();
+        var restores = runs.Select(r => r.RefusedFolder ?? r.Folder).Where(dir => dir.Length > 0).Select(dir =>
+            Evidence<bool?>(() => JsonNode.Parse(File.ReadAllText(Path.Combine(dir, Runs.Record)))?["restore"]?["completed"]?.GetValue<bool>())).ToList();
         text.AppendLine($"Restore: {restores.Count(x => x == true)} complete, {restores.Count(x => x == false)} incomplete, {restores.Count(x => x is null)} unknown");
-        if (runs.Count > launched.Count) text.AppendLine($"Restore excludes refused lines. Check {OutputFile} for their diagnostics.");
         var first = runs.FirstOrDefault(r => r.Verdict == "FAIL") ?? runs.FirstOrDefault(r => r.Verdict == "INCONCLUSIVE");
         if (first is not null)
         {
             text.AppendLine($"{first.Verdict} line {first.Line}: {Clip(first.Text, 140)}");
             string reason = first.Reason;
-            int separator = reason.IndexOf(": ", StringComparison.Ordinal);
-            if (first.Verdict == "FAIL" && reason.Length > 500 && separator > 100)
-                reason = Clip(reason[..separator], 100) + reason[separator..];
+            string dir = first.RefusedFolder ?? first.Folder;
+            string path = Path.Combine(dir, Runs.Verdict);
+            if (first.Verdict == "FAIL" && reason.Length > 500 && dir.Length > 0)
+            {
+                var run = Evidence(() => JsonSerializer.Deserialize<RunSummary>(File.ReadAllText(path), Runs.Json));
+                var step = run?.Steps?.FirstOrDefault(s => s?.Outcome == Outcome.Fail && $"{s.Kind} {s.Label}: {s.Detail}" == reason);
+                if (step is not null) reason = $"{step.Kind} {Clip(step.Label ?? "", 100)}: {step.Detail}";
+            }
             text.AppendLine(Clip(reason, 500));
-            if (first.Folder.Length > 0)
-                text.AppendLine(Clip(Path.Combine(first.Folder, Runs.Verdict), 360));
+            if (dir.Length > 0) text.AppendLine(Location(path));
         }
-        text.AppendLine(Clip(Path.Combine(folder, SummaryFile), 360));
+        text.AppendLine(Location(Path.Combine(folder, SummaryFile)));
         text.AppendLine($"Also in that folder: {StateFile}, {OutputFile}");
         return Clip(text.ToString(), 2000);
     }

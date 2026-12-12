@@ -11,6 +11,8 @@ internal static class QueueReceiptTests
         ("receipt logs both streams and restores them on error", Logging),
         ("receipt is a queue option only", Flags),
         ("receipt keeps counts, first failed reading and paths under the limit", Failure),
+        ("receipt keeps the failed part of a long composite and a peer label", Composite),
+        ("receipt uses relative paths for a long working directory", LongPaths),
         ("receipt distinguishes refusals, stops and missing evidence", Stopped)
     };
 
@@ -48,7 +50,7 @@ internal static class QueueReceiptTests
     {
         string folder = Fixture("queue/failure");
         string large = new('x', 5000);
-        var steps = new[] { new StepResult(StepKinds.Check, large, Outcome.Fail, 1, "count 7 (expected 3)") };
+        var steps = new[] { new StepResult(StepKinds.Check, "limit", Outcome.Fail, 1, "count 7 (expected 3)") };
         var (runs, _) = RunQueue.Drive([], () => large + "\nlater", () => false, () => false,
             _ => (folder, Verdict.Decide(steps, 1, [])), _ => { });
         string receipt = RunQueue.Receipt("checks", runs, large);
@@ -66,16 +68,42 @@ internal static class QueueReceiptTests
         ExpectContains(crash, "game crashed");
     }
 
+    static void LongPaths()
+    {
+        string suffix = Path.Combine(new string('x', 190), new string('y', 160), "checks.queue");
+        string folder = Path.Combine(Directory.GetCurrentDirectory(), suffix);
+        string receipt = RunQueue.Receipt(folder, [], null);
+        ExpectContains(receipt, Path.Combine(suffix, "summary.md"));
+    }
+
+    static void Composite()
+    {
+        string folder = Fixture("queue/failure");
+        var step = System.Text.Json.JsonSerializer.Deserialize<RunSummary>(File.ReadAllText(Path.Combine(folder, "verdict.json")), Runs.Json)!.Steps.Last();
+        var reason = Verdict.Decide([step], 1, []).Reason;
+        QueueRun first = new(1, "group", 1, folder, "FAIL", reason, default, 1);
+        ExpectContains(RunQueue.Receipt("checks", [first], null), "count 9");
+        string large = new('x', 600);
+        var all = new AllCondition([new FieldCondition { Path = "name", Op = Comparator.Eq, Value = large },
+            new FieldCondition { Path = "count", Op = Comparator.Eq, Value = 3d }]);
+        var reading = all.Read(Record("sample", 1, ("name", large), ("count", 7d)), NoTrace);
+        var composite = step with { Label = "both", Detail = reading.Detail };
+        ExpectContains(RunQueue.Receipt("checks", [first with { Reason = Verdict.Decide([composite], 1, []).Reason }], null), "count 7");
+    }
+
     static void Stopped()
     {
         QueueRun refused = new(1, "bad", 1, "", "INCONCLUSIVE", "invalid flag", default, 0);
         var passed = refused with { Line = 2, Folder = Fixture("queue/missing"), Verdict = "PASS" };
-        var incomplete = refused with { Line = 3, Folder = Fixture("queue/incomplete") };
+        List<QueueRun> saved = [];
+        RunQueue.Drive([refused], () => "attempt\nbad", () => saved.Count > 0, () => false,
+            _ => ("", new Verdict(Outcome.Inconclusive, "launch refused")), rows => saved = rows,
+            prepared: () => Fixture("queue/incomplete"));
         var legacy = passed with { Line = 4, Folder = Fixture("queue/legacy"), Verdict = "MEASURED" };
-        string receipt = RunQueue.Receipt("checks", [refused, passed, incomplete, legacy], "Stopped before line 5");
+        string receipt = RunQueue.Receipt("checks", [.. saved, passed, legacy], "Stopped before line 5");
         ExpectContains(receipt, "1 PASS");
-        ExpectContains(receipt, "1 refused");
-        ExpectContains(receipt, "invalid flag");
+        ExpectContains(receipt, "2 refused");
+        ExpectContains(receipt, "launch refused");
         ExpectContains(receipt, "Restore: 0 complete, 1 incomplete, 2 unknown");
         ExpectContains(receipt, "Stopped before line 5");
     }

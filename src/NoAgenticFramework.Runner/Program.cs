@@ -36,7 +36,7 @@ internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAft
     (int Width, int Height)? Window = null, IReadOnlyList<string>? ComputerUse = null, bool SteamMp = false, Display? Monitor = null,
     bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Mute = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
     string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false, (int Width, int Height)? Resolution = null,
-    Action<string>? OnLaunch = null);
+    Action<string, bool>? OnAttempt = null);
 
 internal static class Program
 {
@@ -271,7 +271,7 @@ internal static class Program
                 return RunScenario(path, options)?.ExitCode ?? 2;
             case ["queue", var path, ..]:
                 return RunQueueFile(path, install, CliArguments.Has(args, "receipt"), RunQueue.ProcessNames(CliArguments.Value(args, "stop-if-running")),
-                    (scenario, flags, launched) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags)) with { OnLaunch = launched }));
+                    (scenario, flags, attempt) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags)) with { OnAttempt = attempt }));
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
                 var members = new List<Scenario>();
@@ -698,7 +698,7 @@ internal static class Program
     /// queue cut short keeps what ran. Before each run it checks the PC is free (<see cref="RunQueue.PcBusy"/>) and stops if not.
     /// Prints and writes the summary at the end or on a stop.
     /// </summary>
-    static int RunQueueFile(string path, string? install, bool receipt, IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<string>, Action<string>, Verdict?> run)
+    static int RunQueueFile(string path, string? install, bool receipt, IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<string>, Action<string, bool>, Verdict?> run)
     {
         string file = Path.GetFullPath(path);
         string cwd = Directory.GetCurrentDirectory();
@@ -745,9 +745,11 @@ internal static class Program
         int skipped = done.Count(r => r.Folder.Length > 0);
         if (!receipt) Console.WriteLine($"queue folder {folder}: a {RunQueue.StopFile} file there ends the queue before its next run"
             + (skipped > 0 ? $"; {skipped} line(s) already ran and are skipped" : ""));
+        string? prepared = null;
         (List<QueueRun>, string?) Drive() => RunQueue.Drive(done, () => ReadQueueFile(file), () => RunQueue.StopRequested(folder), () => cancelled,
             line =>
             {
+                prepared = null;
                 Console.WriteLine($"[line {line.Number}] {line.Text}{string.Concat(line.Flags.Select(f => " " + f))}");
                 if (line.Error is { } error)
                 {
@@ -756,7 +758,11 @@ internal static class Program
                 }
 
                 string runDir = "";
-                var verdict = run(RunQueue.ScenarioPath(file, line), line.Flags, dir => runDir = dir)
+                var verdict = run(RunQueue.ScenarioPath(file, line), line.Flags, (dir, launched) =>
+                    {
+                        if (launched) runDir = dir;
+                        else prepared = dir;
+                    })
                     ?? new Verdict(Outcome.Inconclusive, receipt ? $"setup: refused before launch; see {RunQueue.OutputFile}"
                         : "setup: refused before launch; the queue's output above says why");
                 return (runDir, verdict);
@@ -765,13 +771,14 @@ internal static class Program
             {
                 File.WriteAllText(state + ".tmp", RunQueue.StateJson(file, runs));
                 File.Move(state + ".tmp", state, overwrite: true);
+                done = runs;
             },
-            () => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId));
+            () => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId), () => prepared);
 
         var (runs, stopped) = receipt ? RunQueue.LogOutput(folder, Drive) : Drive();
         string summary = RunQueue.Summary(file, runs, stopped);
         File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);
-        if (receipt) Console.Write(RunQueue.Receipt(folder, runs, stopped));
+        if (receipt) Console.Write(RunQueue.Receipt(folder, done, stopped));
         else
         {
             Console.WriteLine(summary);
@@ -935,6 +942,7 @@ internal static class Program
 
         Directory.CreateDirectory(runDir);
         session?.Write(new SessionMarker(kind, runDir, missionFolder, LiveGameDir: live ? gameDir : null));
+        options.OnAttempt?.Invoke(runDir, false);
         StepResult? OperatorStop() => options.Launch ? null : Session.OperatorStop(runDir, batchDir);
         bool Cancelled() => cancelled || batchDir is not null && File.Exists(Path.Combine(batchDir, BatchRun.CancelFile));
 
@@ -1132,7 +1140,7 @@ internal static class Program
                 Process Start(IReadOnlyCollection<int> siblings)
                 {
                     if (OperatorStop() is not null) throw new OperationCanceledException();
-                    return Game.Launch(gameDir, args, [.. ours, .. siblings], options.Steam, () => options.OnLaunch?.Invoke(runDir));
+                    return Game.Launch(gameDir, args, [.. ours, .. siblings], options.Steam, () => options.OnAttempt?.Invoke(runDir, true));
                 }
                 peer.Game = batchDir is null ? Start([]) : BatchRun.LaunchMember(batchDir, Start);
                 if (peer == host)

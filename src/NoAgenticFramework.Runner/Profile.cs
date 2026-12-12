@@ -353,7 +353,7 @@ public static class Profile
 /// </summary>
 public static class LiveInstall
 {
-    const string Created = "live.json";
+    internal const string Created = "live.json";
     static readonly string[] Snapshotted = { Runs.LogOutput, "config", "cache" };
     static readonly string FrameworkFolder = Path.Combine("plugins", "NoAgenticFramework"), Framework = Path.Combine(FrameworkFolder, "NoAgenticFramework.dll");
 
