@@ -736,15 +736,39 @@ internal static class Act
             return Plugin.Refuse($"name={name} names a file: letters, digits, _ and - only");
         }
 
+        if (args.TryGetValue(CommandArgs.HideChat, out var hideChat) && hideChat is not ("true" or "false"))
+        {
+            return Plugin.Refuse($"{CommandArgs.HideChat} takes true or false");
+        }
+
         string file = Protocol.ShotsFolder + "/" + name + ".png";
-        host.StartCoroutine(Capture(Path.Combine(runDir, Protocol.ShotsFolder), name, file, trace, sample));
+        host.StartCoroutine(Capture(Path.Combine(runDir, Protocol.ShotsFolder), name, file, trace, sample, hideChat == "true"));
         return Plugin.Ok((ReplyFields.Accepted, true), (ReplyFields.File, file));
     }
 
-    static IEnumerator Capture(string folder, string name, string file, Trace trace, Action<JsonTextWriter> sample)
+    static IEnumerator Capture(string folder, string name, string file, Trace trace, Action<JsonTextWriter> sample, bool hideChat)
     {
-        yield return new WaitForEndOfFrame();
-        var texture = ScreenCapture.CaptureScreenshotAsTexture();
+        var messages = hideChat ? SceneSingleton<MessageUI>.i : null;
+        var mask = messages != null ? messages.gameObject.AddComponent<CanvasGroup>() : null;
+        Texture2D texture;
+        try
+        {
+            if (mask != null)
+            {
+                mask.alpha = 0;
+            }
+            yield return new WaitForEndOfFrame();
+            texture = ScreenCapture.CaptureScreenshotAsTexture();
+        }
+        finally
+        {
+            if (mask != null)
+            {
+                mask.alpha = 1;
+                UnityEngine.Object.Destroy(mask);
+            }
+        }
+
         try
         {
             Directory.CreateDirectory(folder);

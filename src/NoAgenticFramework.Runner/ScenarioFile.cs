@@ -1152,6 +1152,10 @@ public static class ScenarioFile
 
         if (kind == CommandNames.Screenshot)
         {
+            if (body.TryGetProperty(CommandArgs.HideChat, out var hideChat) && hideChat.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                errors.Add($"{at}.screenshot.{CommandArgs.HideChat}: takes true or false");
+            }
             if (Str(body, CommandArgs.Name, $"{at}.screenshot.name", errors) is not { } shot || !Regex.IsMatch(shot, "^[A-Za-z0-9_-]+$"))
             {
                 errors.Add($"{at}.screenshot: needs a \"name\" of letters, digits, _ and - (it names shots/<name>.png)");
