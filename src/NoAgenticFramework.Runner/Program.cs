@@ -270,7 +270,7 @@ internal static class Program
             case ["run", var path, ..]:
                 return RunScenario(path, options)?.ExitCode ?? 2;
             case ["queue", var path, ..]:
-                return RunQueueFile(path, install, RunQueue.ProcessNames(CliArguments.Value(args, "stop-if-running")),
+                return RunQueueFile(path, install, CliArguments.Has(args, "receipt"), RunQueue.ProcessNames(CliArguments.Value(args, "stop-if-running")),
                     (scenario, flags, launched) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags)) with { OnLaunch = launched }));
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
@@ -698,7 +698,7 @@ internal static class Program
     /// queue cut short keeps what ran. Before each run it checks the PC is free (<see cref="RunQueue.PcBusy"/>) and stops if not.
     /// Prints and writes the summary at the end or on a stop.
     /// </summary>
-    static int RunQueueFile(string path, string? install, IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<string>, Action<string>, Verdict?> run)
+    static int RunQueueFile(string path, string? install, bool receipt, IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<string>, Action<string>, Verdict?> run)
     {
         string file = Path.GetFullPath(path);
         string cwd = Directory.GetCurrentDirectory();
@@ -743,9 +743,9 @@ internal static class Program
 
         Session.CommandFolder = folder;
         int skipped = done.Count(r => r.Folder.Length > 0);
-        Console.WriteLine($"queue folder {folder}: a {RunQueue.StopFile} file there ends the queue before its next run"
+        if (!receipt) Console.WriteLine($"queue folder {folder}: a {RunQueue.StopFile} file there ends the queue before its next run"
             + (skipped > 0 ? $"; {skipped} line(s) already ran and are skipped" : ""));
-        var (runs, stopped) = RunQueue.Drive(done, () => ReadQueueFile(file), () => RunQueue.StopRequested(folder), () => cancelled,
+        (List<QueueRun>, string?) Drive() => RunQueue.Drive(done, () => ReadQueueFile(file), () => RunQueue.StopRequested(folder), () => cancelled,
             line =>
             {
                 Console.WriteLine($"[line {line.Number}] {line.Text}{string.Concat(line.Flags.Select(f => " " + f))}");
@@ -757,7 +757,8 @@ internal static class Program
 
                 string runDir = "";
                 var verdict = run(RunQueue.ScenarioPath(file, line), line.Flags, dir => runDir = dir)
-                    ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
+                    ?? new Verdict(Outcome.Inconclusive, receipt ? $"setup: refused before launch; see {RunQueue.OutputFile}"
+                        : "setup: refused before launch; the queue's output above says why");
                 return (runDir, verdict);
             },
             runs =>
@@ -767,10 +768,15 @@ internal static class Program
             },
             () => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId));
 
+        var (runs, stopped) = receipt ? RunQueue.LogOutput(folder, Drive) : Drive();
         string summary = RunQueue.Summary(file, runs, stopped);
         File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);
-        Console.WriteLine(summary);
-        Console.WriteLine(Path.Combine(folder, RunQueue.SummaryFile));
+        if (receipt) Console.Write(RunQueue.Receipt(folder, runs, stopped));
+        else
+        {
+            Console.WriteLine(summary);
+            Console.WriteLine(Path.Combine(folder, RunQueue.SummaryFile));
+        }
         return RunQueue.ExitCode(runs, stopped is not null);
     }
 

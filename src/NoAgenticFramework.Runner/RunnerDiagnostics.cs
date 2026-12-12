@@ -45,6 +45,9 @@ internal static class RunnerDiagnostics
         return result;
     }
 
+    internal static bool? RestoreCompleted(JsonObject? restore, bool pending) => restore is null ? null : !pending && restore["skipped"] is null
+            && restore["prefs_differ"] is JsonArray { Count: 0 } && restore["missions_match"]?.GetValue<bool>() == true;
+
     internal static JsonObject Status(string? folder = null)
     {
         var marker = Session.ReadMarker();
@@ -73,8 +76,7 @@ internal static class RunnerDiagnostics
         var owner = own ?? (last is not null && SameFolder(last.Run, folder) ? last : null);
         bool ownLive = own is not null && live;
         var restore = record?["restore"] as JsonObject;
-        bool? complete = restore is null ? null : own is null && restore["skipped"] is null
-            && restore["prefs_differ"] is JsonArray { Count: 0 } && restore["missions_match"]?.GetValue<bool>() == true;
+        bool? complete = RestoreCompleted(restore, own is not null);
         var result = new JsonObject
         {
             ["live"] = ownLive, ["pid"] = own is null ? record?["pid"]?.DeepClone() : JsonValue.Create(own.GamePid), ["run"] = folder, ["kind"] = own?.Kind ?? record?["launch_kind"]?.GetValue<string>(),

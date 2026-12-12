@@ -53,6 +53,18 @@ the signed-in user with an interactive logon. Drive the runs through the framewo
 which run outside the sandbox
 ([AGENTS.md](https://github.com/baanish/NO-Agentic-Framework/blob/main/AGENTS.md)).
 
+## Report a queue
+
+Run a queue with `--receipt` (`no-agentic queue checks.queue --receipt`, MCP `receipt=true`)
+to get its result as one short report: counts by verdict, restore counts, any stop reason, and
+the first failure with its actual value. The full summary and each run's verdict stay on disk.
+Decide the pass criteria before the queue runs, then judge the receipt against them. When a
+decision needs more evidence, follow its paths to `summary.md` or to the failing step in
+`verdict.json`.
+
+Whoever runs the queue can judge it too. Or hand the routine running to a less expensive runner,
+ask it for only the receipt, and judge that against the criteria you set beforehand.
+
 ## Test what the change touches
 
 - Run the builds, checks and game runs the diff can affect, and no others.

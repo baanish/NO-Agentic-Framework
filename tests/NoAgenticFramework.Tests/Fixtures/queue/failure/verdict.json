@@ -1,0 +1,4 @@
+{"verdict":"FAIL","steps":[
+  {"kind":"check","label":"limit","outcome":"fail","detail":"count 7 (expected 3)"},
+  {"kind":"check","label":"later","outcome":"fail","detail":"count 9 (expected 4)"}
+]}

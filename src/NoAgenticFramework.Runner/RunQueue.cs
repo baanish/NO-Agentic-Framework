@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using NoAgenticFramework.Shared;
 
 namespace NoAgenticFramework.Runner;
@@ -27,6 +28,7 @@ public static class RunQueue
 
     public const string StateFile = "queue.json";
     public const string SummaryFile = "summary.md";
+    internal const string OutputFile = "output.log";
 
     sealed record State(string File, List<QueueRun> Runs);
 
@@ -279,6 +281,74 @@ public static class RunQueue
     /// <summary>The exit code: 2 when the queue stopped or ran nothing (<see cref="Drive"/> reports a restart that ran nothing as a stop), else the worst run's (0 PASS or MEASURED, 1 FAIL, 2 INCONCLUSIVE).</summary>
     public static int ExitCode(IReadOnlyList<QueueRun> runs, bool stopped) =>
         stopped || runs.Count == 0 ? 2 : runs.Max(r => r.Verdict switch { "PASS" or "MEASURED" => 0, "FAIL" => 1, _ => 2 });
+
+    // Preserve diagnostics even for lines refused before a run folder exists.
+    internal static (List<QueueRun>, string?) LogOutput(string folder, Func<(List<QueueRun>, string?)> drive)
+    {
+        using var log = new StreamWriter(Path.Combine(folder, OutputFile), append: true) { AutoFlush = true };
+        var stdout = Console.Out;
+        var stderr = Console.Error;
+        try
+        {
+            Console.SetOut(log);
+            Console.SetError(Console.Out);
+            return drive();
+        }
+        finally
+        {
+            Console.SetOut(stdout);
+            Console.SetError(stderr);
+        }
+    }
+
+    static bool? Restore(string folder)
+    {
+        var record = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, Runs.Record))) as JsonObject;
+        return RunnerDiagnostics.RestoreCompleted(record?["restore"] as JsonObject, pending: false);
+    }
+
+    // Old queue entries can outlive their evidence. A read error must not change the queue exit code.
+    static T? Evidence<T>(Func<T?> read)
+    {
+        try { return read(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or ArgumentException)
+        {
+            return default;
+        }
+    }
+
+    internal static string Receipt(string folder, IReadOnlyList<QueueRun> runs, string? stopped)
+    {
+        // Budget each field separately so a long reason cannot crowd out the reading or paths.
+        static string Clip(string value, int limit) => value.Length <= limit ? value : value[..(limit - 3)] + "...";
+
+        var launched = runs.Where(r => r.Folder.Length > 0).ToList();
+        int Count(string verdict) => launched.Count(r => r.Verdict == verdict);
+        var text = new StringBuilder();
+        text.AppendLine($"{launched.Count} runs: {Count("PASS")} PASS, {Count("MEASURED")} MEASURED, {Count("FAIL")} FAIL, {Count("INCONCLUSIVE")} INCONCLUSIVE, {runs.Count - launched.Count} refused");
+        if (stopped is not null) text.AppendLine(Clip(stopped, 180));
+        var restores = launched.Select(r => Evidence<bool?>(() => Restore(r.Folder))).ToList();
+        text.AppendLine($"Restore: {restores.Count(x => x == true)} complete, {restores.Count(x => x == false)} incomplete, {restores.Count(x => x is null)} unknown");
+        var first = runs.FirstOrDefault(r => r.Verdict == "FAIL") ?? runs.FirstOrDefault(r => r.Verdict == "INCONCLUSIVE");
+        if (first is not null)
+        {
+            text.AppendLine($"{first.Verdict} line {first.Line}: {Clip(first.Text, 140)}");
+            text.AppendLine(Clip(first.Reason, 240));
+            if (first.Folder.Length > 0)
+            {
+                var outcome = first.Verdict == "FAIL" ? Outcome.Fail : Outcome.Inconclusive;
+                string path = Path.Combine(first.Folder, Runs.Verdict);
+                var run = Evidence(() => JsonSerializer.Deserialize<RunSummary>(File.ReadAllText(path), Runs.Json));
+                var step = run?.Steps?.FirstOrDefault(s => s?.Outcome == outcome);
+                if (step is not null) text.AppendLine($"Step: {Clip(step.Label ?? "", 80)}");
+                text.AppendLine($"Actual: {Clip(step?.Detail ?? "unavailable", 340)}");
+                text.AppendLine(Clip(path, 360));
+            }
+        }
+        text.AppendLine(Clip(Path.Combine(folder, SummaryFile), 360));
+        text.AppendLine($"Also in that folder: {StateFile}, {OutputFile}");
+        return Clip(text.ToString(), 2000);
+    }
 
     /// <summary>The summary: why it stopped, when it did, then one row per run: line, scenario, run folder, verdict and duration.</summary>
     public static string Summary(string file, IReadOnlyList<QueueRun> runs, string? stopped)
