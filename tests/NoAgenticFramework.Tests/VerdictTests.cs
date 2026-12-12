@@ -20,6 +20,15 @@ internal static class VerdictTests
         ("a Unity exception with a frame in the plugin fails it: a global type, a sibling namespace, or a .NET-style frame", FramesOutsideThePluginNamespace),
         ("an expected error doesn't fail its plugin's log check, which counts it; any other error from the plugin still does", ExpectedErrorIsExcused),
         ("an expected error matched at least its min lines PASSes and one matched fewer FAILs the run, its Unity exceptions credited by frame", ExpectedErrorMissFails),
+        ("a clean startup needs no retraction", () => Startup("", Outcome.Pass)),
+        ("one startup error followed by its retraction passes", () => Startup(Inert + Retracted, Outcome.Pass)),
+        ("an unretracted startup error fails", () => Startup(Inert, Outcome.Fail)),
+        ("a retraction before the startup error fails", () => Startup(Retracted + Inert, Outcome.Fail)),
+        ("another plugin cannot retract the startup error", () => Startup(Inert + "[Info :Other] RETRACTED\n", Outcome.Fail)),
+        ("a retraction without an error fails", () => Startup(Retracted, Outcome.Fail)),
+        ("a second startup error fails even if both are retracted", () => Startup(Inert + Retracted + Inert + Retracted, Outcome.Fail)),
+        ("a retracted startup error does not excuse another error", () => Startup(Inert + Retracted + Fault, Outcome.Fail)),
+        ("a retracted startup error does not waive a required fault", () => Startup(Inert + Retracted, Outcome.Fail, requireFault: true)),
         ("a missed expected error in a run that stopped or stalled before its end, a launch refused at its gate included, is not judged, and the stop decides the verdict", ExpectedErrorUnjudgedAfterStop),
         ("a framework error leaves a missed expected error unjudged, and a run with no log to count it in is a harness stop a failed check still outranks", ExpectedErrorLogJudging),
         ("a line under a log name two loaded plugins share is credited to neither, the check INCONCLUSIVE naming both, which a failed check outranks", SharedLogNameIsUncredited),
@@ -187,6 +196,25 @@ internal static class VerdictTests
 
     static readonly ExpectedError[] FaultExpected = { new("NO Missile Indicators", "Injected fault", 1) };
 
+    const string Inert = "[Error :NO Missile Indicators] INERT\n";
+    const string Retracted = "[Info :NO Missile Indicators] RETRACTED\n";
+
+    static void Startup(string lines, Outcome outcome, bool requireFault = false)
+    {
+        var log = Log(lines);
+        const string source = "NO Missile Indicators";
+        var expected = new List<ExpectedError> { new(source, "INERT", 0, "RETRACTED") };
+        if (requireFault)
+        {
+            expected.AddRange(FaultExpected);
+        }
+
+        var results = Passing.Append(Verdict.LogCheck(log, source, Indicators, expected))
+            .Concat(Verdict.ExpectedErrors(log, source, Indicators, expected, judged: true)).ToList();
+        var verdict = Verdict.Decide(results, 3, Array.Empty<string>());
+        Expect(verdict.Outcome == outcome, $"expected {outcome}, got {verdict}");
+    }
+
     static void ExpectedErrorIsExcused()
     {
         var excused = Verdict.LogCheck(Log(Fault), "NO Missile Indicators", Indicators, FaultExpected);
@@ -235,6 +263,11 @@ internal static class VerdictTests
         var unjudged = Verdict.ExpectedErrors(Log(), "NO Missile Indicators", Indicators, FaultExpected, judged: false).Single();
         ExpectText($"{unjudged.Outcome} {unjudged.Detail}", "Inconclusive not judged, as the run stopped, stalled or logged a framework error: 0 lines, at least 1 expected");
         ExpectText(Verdict.Decide(stopped.Append(unjudged).ToList(), 5, Array.Empty<string>()).Reason, "setup: own.alive false");
+        var startup = new[] { new ExpectedError("NO Missile Indicators", "INERT", 0, "RETRACTED") };
+        var pending = Verdict.ExpectedErrors(Log(Inert), "NO Missile Indicators", Indicators, startup, judged: false).Single();
+        Expect(pending.Outcome == Outcome.Inconclusive, $"a stop before retraction leaves the pair unjudged, got {pending}");
+        var duplicate = Verdict.ExpectedErrors(Log(Inert + Inert), "NO Missile Indicators", Indicators, startup, judged: false).Single();
+        Expect(duplicate.Outcome == Outcome.Fail, $"a later retraction cannot excuse two errors, got {duplicate}");
         ExpectText(Verdict.Decide(Passing.Append(unjudged).ToList(), 5, Array.Empty<string>()).Reason, "harness: only 3 of 5 steps ran");
         var failed = Verdict.Decide(Passing.Take(2).Append(Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850")).Append(unjudged).ToList(), 5, Array.Empty<string>());
         Expect(failed.Outcome == Outcome.Fail, $"a failed check still decides the run, got {failed}");
