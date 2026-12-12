@@ -22,6 +22,7 @@ internal static class QueueTests
         ("a line's run flags replace the queue's flags of the same group and keep the rest", RunFlags),
         ("a queue reads its file again before each run, so a line appended while it runs is run too", Appended),
         ("a queue started again skips the lines its state says ran, and refuses the state of another queue file of the same name", Restart),
+        ("a queue retries only the refused occurrence, not a launched INCONCLUSIVE run of the same scenario", RetryRefused),
         ("a queue started again after every line ran, or on a file emptied since, runs nothing, says why in its summary and exits 2, not the earlier runs' 0", RestartAllRan),
         ("a queue folder's stop file ends the queue before its next run, keeping the runs so far in the summary", Stop),
         ("a queue checks the PC before each run and stops before the line it would start when a game runs, naming the check", PcBusy),
@@ -155,6 +156,32 @@ internal static class QueueTests
         {
             Expect(e.Message.Contains("another queue file of the same name"), e.Message);
         }
+    }
+
+    static void RetryRefused()
+    {
+        string? state = null;
+        var attempted = new List<int>();
+        var (runs, stopped) = RunQueue.Drive([], () => Queue("nightly.queue"), () => false, () => false, line =>
+        {
+            attempted.Add(line.Number);
+            return line.Number switch
+            {
+                2 => ("", new Verdict(Outcome.Inconclusive, "setup: bad flags")),
+                6 => ("runs/6", new Verdict(Outcome.Inconclusive, "setup: timed out")),
+                _ => Pass(line)
+            };
+        }, rows => state = RunQueue.StateJson(StateFile, rows));
+        ExpectText(string.Join(" ", attempted), "2 4 6");
+        attempted.Clear();
+        var (resumed, _) = RunQueue.Drive(RunQueue.ParseState(state, StateFile), () => Queue("nightly.queue"), () => false, () => false,
+            line => { attempted.Add(line.Number); return Pass(line); }, _ => { });
+        ExpectText(string.Join(" ", attempted), "2");
+        ExpectText(string.Join(" ", resumed.Select(r => r.Verdict)), "PASS INCONCLUSIVE PASS");
+        Expect(RunQueue.ExitCode([runs[0], runs[1]], false) == 2, "a refusal and a pass exit 2");
+        string summary = RunQueue.Summary(StateFile, runs, stopped);
+        ExpectContains(summary, "2 runs, 1 PASS, 1 INCONCLUSIVE.");
+        ExpectContains(summary, "Refused line 2 (own_aircraft.scenario.jsonc): setup: bad flags");
     }
 
     static void RestartAllRan()

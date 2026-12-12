@@ -35,7 +35,8 @@ namespace NoAgenticFramework.Runner;
 internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAfterMark = null, bool Launch = false, bool Input = false, bool Digest = false,
     (int Width, int Height)? Window = null, IReadOnlyList<string>? ComputerUse = null, bool SteamMp = false, Display? Monitor = null,
     bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Mute = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
-    string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false, (int Width, int Height)? Resolution = null);
+    string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false, (int Width, int Height)? Resolution = null,
+    Action<string>? OnLaunch = null);
 
 internal static class Program
 {
@@ -269,7 +270,8 @@ internal static class Program
             case ["run", var path, ..]:
                 return RunScenario(path, options)?.ExitCode ?? 2;
             case ["queue", var path, ..]:
-                return RunQueueFile(path, install, RunQueue.ProcessNames(CliArguments.Value(args, "stop-if-running")), (scenario, flags) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags))));
+                return RunQueueFile(path, install, RunQueue.ProcessNames(CliArguments.Value(args, "stop-if-running")),
+                    (scenario, flags, launched) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags)) with { OnLaunch = launched }));
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
                 var members = new List<Scenario>();
@@ -696,7 +698,7 @@ internal static class Program
     /// queue cut short keeps what ran. Before each run it checks the PC is free (<see cref="RunQueue.PcBusy"/>) and stops if not.
     /// Prints and writes the summary at the end or on a stop.
     /// </summary>
-    static int RunQueueFile(string path, string? install, IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<string>, Verdict?> run)
+    static int RunQueueFile(string path, string? install, IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<string>, Action<string>, Verdict?> run)
     {
         string file = Path.GetFullPath(path);
         string cwd = Directory.GetCurrentDirectory();
@@ -712,7 +714,7 @@ internal static class Program
             return 2;
         }
 
-        string folder = RunQueue.Folder(cwd, file), state = Path.Combine(folder, RunQueue.StateFile), runsDir = Path.Combine(cwd, ".agentic", "runs");
+        string folder = RunQueue.Folder(cwd, file), state = Path.Combine(folder, RunQueue.StateFile);
         List<QueueRun> done;
         try
         {
@@ -752,11 +754,10 @@ internal static class Program
                     return ("", new Verdict(Outcome.Inconclusive, $"setup: line {line.Number}: {error}"));
                 }
 
-                var before = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).ToHashSet() : [];
-                var verdict = run(RunQueue.ScenarioPath(file, line), line.Flags) ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
-
-                string? runDir = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).Where(d => !before.Contains(d)).OrderBy(d => d).LastOrDefault() : null;
-                return (runDir ?? "", verdict);
+                string runDir = "";
+                var verdict = run(RunQueue.ScenarioPath(file, line), line.Flags, dir => runDir = dir)
+                    ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
+                return (runDir, verdict);
             },
             runs =>
             {
@@ -1122,6 +1123,7 @@ internal static class Program
                 if (peer == host)
                 {
                     game = peer.Game;
+                    options.OnLaunch?.Invoke(runDir);
                     session?.SetGame(game.Id, peer.Channel!.Port);
                     record["pid"] = game.Id;
                 }

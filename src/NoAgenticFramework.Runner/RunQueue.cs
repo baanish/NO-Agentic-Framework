@@ -235,14 +235,14 @@ public static class RunQueue
             + $"A line is matched by its path, never by its flags or the queue's, so to run them again, with these flags or others, delete {StateFile}.");
     }
 
-    /// <summary>The runs a queue folder's state holds, none when it has no state yet; refused when the state is another queue file's.</summary>
+    /// <summary>Only launched runs count on restart. A refusal stays in this start's list so the queue advances past it.</summary>
     public static List<QueueRun> ParseState(string? json, string file)
     {
         if (json is null) return [];
         var state = JsonSerializer.Deserialize<State>(json, Runs.Json) ?? throw new InvalidDataException("the queue state is empty");
         if (!string.Equals(Path.GetFullPath(state.File), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"the queue folder holds the state of {state.File}, another queue file of the same name; rename this one");
-        return state.Runs;
+        return state.Runs.Where(r => r.Folder.Length > 0).ToList();
     }
 
     public static string StateJson(string file, List<QueueRun> runs) => JsonSerializer.Serialize(new State(Path.GetFullPath(file), runs), Runs.Json);
@@ -281,15 +281,18 @@ public static class RunQueue
     public static string Summary(string file, IReadOnlyList<QueueRun> runs, string? stopped)
     {
         var text = new StringBuilder();
-        text.AppendLine($"Queue {file}: {runs.Count} run{(runs.Count == 1 ? "" : "s")}"
-            + string.Concat(runs.GroupBy(r => r.Verdict).Select(g => $", {g.Count()} {g.Key}")) + ".");
+        var launched = runs.Where(r => r.Folder.Length > 0).ToList();
+        text.AppendLine($"Queue {file}: {launched.Count} run{(launched.Count == 1 ? "" : "s")}"
+            + string.Concat(launched.GroupBy(r => r.Verdict).Select(g => $", {g.Count()} {g.Key}")) + ".");
         if (stopped is not null) text.AppendLine(stopped);
+        foreach (var refused in runs.Where(r => r.Folder.Length == 0))
+            text.AppendLine($"Refused line {refused.Line} ({refused.Text}): {refused.Reason}");
         text.AppendLine();
         text.AppendLine("| line | scenario | run folder | verdict | duration |");
         text.AppendLine("| --- | --- | --- | --- | --- |");
-        foreach (var r in runs)
+        foreach (var r in launched)
         {
-            text.AppendLine($"| {r.Line} | {r.Text} | {(r.Folder.Length > 0 ? r.Folder : "none")} | {r.Verdict} | {r.Seconds.ToString("0", CultureInfo.InvariantCulture)} s |");
+            text.AppendLine($"| {r.Line} | {r.Text} | {r.Folder} | {r.Verdict} | {r.Seconds.ToString("0", CultureInfo.InvariantCulture)} s |");
         }
 
         return text.ToString();
