@@ -1,0 +1,24 @@
+// One friendly AI aircraft in the airborne template, on a route while its stock pilot stays in No Target.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 420,
+  "steps": [
+    { "fly": { "mode": "hold", "hdg_deg": 0, "alt_msl_m": 3000, "throttle": 0.8 } },
+    { "spawn": { "kind": "aircraft", "type": "COIN", "name": "Scout", "faction": "Primeva", "left_m": 4000, "speed_mps": 150 } },
+    { "ai": { "unit": "Scout", "route": true, "points": "23342,-18000,3000,150;17342,-6000,3000,150;17342,12000,3000,150" } },
+    { "check": { "path": "truth.ai.Scout.points_reached", "eq": 1 }, "within": 90, "label": "Scout reaches the first point" },
+    { "check": { "all": [
+      { "path": "truth.ai.Scout.state", "eq": "No Target" },
+      { "path": "truth.ai.Scout.pos.y", "gt": 1500 }
+    ] }, "for": 180, "within": 185, "label": "Scout stays airborne on its stock pilot for three simulation minutes" },
+    { "check": { "path": "truth.ai.Scout.points_reached", "gt": 1 }, "label": "Scout advanced along the route" },
+    { "check": { "path": "truth.ai.Scout.pos.x", "lt": 19500 }, "label": "Scout turned west off its original track" },
+    { "ai": { "release": "Scout" } },
+    // With no runway of its side in reach, the stock pilot can eject at once.
+    { "check": { "any": [
+      { "path": "truth.ai.Scout.state", "eq": "Joining Pattern" },
+      { "all": [ { "path": "truth.ai.count", "eq": 1 }, { "path": "truth.ai.own.pos.y", "gt": 0 } ] }
+    ] }, "within": 30, "label": "Scout resumes normal landing or leaves only the player flying" }
+  ]
+}

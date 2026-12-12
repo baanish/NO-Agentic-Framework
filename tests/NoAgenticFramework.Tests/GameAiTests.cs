@@ -11,6 +11,8 @@ internal static class GameAiTests
     {
         ("an ai path's points read as x,z,alt_m triples in order, and anything else is refused with why", PathPoints),
         ("a path point is reached within 1,000 m measured level", PointReached),
+        ("routes advance in order and stay at the last point", RouteProgress),
+        ("idle routes need one named unit and points only when enabled", IdleRoutes),
         ("AI orders validate duration, station, target lists and hold-fire switches", AircraftOrders),
         ("the shot verdict names the first limit a planned shot breaks, and only an intercept the weapon has counts", ShotVerdict),
         ("shot_valid judges the latest analyze reply for its target, and with none it is unreadable, so not stays false", ShotValidCheck),
@@ -32,6 +34,31 @@ internal static class GameAiTests
             Expect(AiRules.ParsePoints(text, out why) is null, $"\"{text}\" is refused");
             ExpectContains(why, part);
         }
+    }
+
+    static void RouteProgress()
+    {
+        var points = AiRules.ParsePoints("0,0,3000;5000,0,3500,150", out _)!;
+        int reached = AiRules.Advance(0, points, 5000, 0);
+        Expect(reached == 0, "cannot skip the first point");
+        reached = AiRules.Advance(reached, points, 999, 0);
+        Expect(reached == 1, "first point reached");
+        reached = AiRules.Advance(reached, points, 5000, 0);
+        Expect(reached == 2 && AiRules.Advance(reached, points, 5000, 0) == 2, "last arrival counted once");
+    }
+
+    static void IdleRoutes()
+    {
+        string? Error(params string[] args) => CliArguments.Validate(["call", "ai", .. args]);
+        Expect(Error("unit=Blue 1", "route=true", "points=1,2,3000,150;4,5,2000") == null
+            && Error("unit=B", "route=false") == null, "set and clear a named route");
+        foreach (string unit in new[] { "", " ", "own", "B,C", "all:aircraft", "*" })
+            Expect(Error("unit=" + unit, "route=true", "points=1,2,3") != null, "exact aircraft required");
+        Expect(Error("route=false") != null && Error("unit=B", "route=true") != null
+            && Error("unit=B", "route=false", "points=1,2,3") != null && Error("unit=B", "route=yes") != null
+            && Error("unit=B", "route=true", "points=1,2,NaN") != null
+            && Error("unit=B", "route=false", "unit=C") != null && Error("unit=B", "route=false", "hold_fire=true") != null
+            && Error("unit=B", "route=true", "points=1,2,3", "path=B") != null, "bad or mixed route orders refused");
     }
 
     static void AircraftOrders()

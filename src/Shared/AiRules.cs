@@ -53,6 +53,10 @@ public static class AiRules
     /// <summary>Whether an aircraft <paramref name="dx"/> east and <paramref name="dz"/> north of a point has reached it.</summary>
     public static bool Reached(double dx, double dz) => dx * dx + dz * dz < PointReachedM * PointReachedM;
 
+    /// <summary>Advance once per tick, in order. After the last arrival keep aiming at that point.</summary>
+    public static int Advance(int reached, IReadOnlyList<(double X, double Z, double AltM, double? SpeedMps)> points, double x, double z) =>
+        reached < points.Count && Reached((float)points[reached].X - x, (float)points[reached].Z - z) ? reached + 1 : reached;
+
     /// <summary>A nautical mile, for ai_launch's range_nm.</summary>
     public const double MetresPerNm = 1852;
 
@@ -84,6 +88,16 @@ public static class AiRules
     public static string? ArgsError(IReadOnlyDictionary<string, string> args)
     {
         bool Shape(params string[] keys) => args.Count == keys.Length && keys.All(args.ContainsKey);
+        if (args.TryGetValue(CommandArgs.Route, out var route))
+        {
+            if (!args.TryGetValue(CommandArgs.Unit, out var unit) || string.IsNullOrWhiteSpace(unit) || unit != unit.Trim()
+                || unit == CommandArgs.Own || unit.IndexOfAny(new[] { ',', ':', '*' }) >= 0)
+                return "route needs unit=<one exact AI aircraft UniqueName>";
+            if (route == "false" && Shape(CommandArgs.Unit, CommandArgs.Route)) return null;
+            if (route == "true" && Shape(CommandArgs.Unit, CommandArgs.Route, CommandArgs.Points))
+                return ParsePoints(args[CommandArgs.Points], out var why) == null ? why : null;
+            return "use unit=<UniqueName> route=true with points, or route=false without points";
+        }
         if (Shape(CommandArgs.Pin, CommandArgs.Target) || Shape(CommandArgs.Path, CommandArgs.Points) || Shape(CommandArgs.Release)) return null;
         if (Shape(CommandArgs.Unit, CommandArgs.HoldFire)) return HoldFireError(args[CommandArgs.HoldFire]);
         if (Shape(CommandArgs.Unit, CommandArgs.Damage, CommandArgs.Amount))
@@ -101,7 +115,7 @@ public static class AiRules
                 return ActRules.ArgsError(new Dictionary<string, string> { [action] = args[action] });
             }
         }
-        return "takes pin with target, path with points, or release alone; or unit with hold_fire=true|false, flares/chaff/jammer=<s>, fire=<s> target=<UniqueName>[,...] station=<i>, or damage=<part|all> amount=<0..1>";
+        return "takes pin with target, path with points, or release alone; or unit with route=true points=..., route=false, hold_fire=true|false, flares/chaff/jammer=<s>, fire=<s> target=<UniqueName>[,...] station=<i>, or damage=<part|all> amount=<0..1>";
     }
 
     public static string? HoldFireError(string value) => value is "true" or "false" ? null : "hold_fire takes true or false; use false to restore combat AI firing";
