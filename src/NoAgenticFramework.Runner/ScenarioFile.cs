@@ -208,12 +208,12 @@ public static class ScenarioFile
     /// With <paramref name="launch"/>, for <c>no-agentic launch</c>: the steps are neither read nor required, since a launch runs
     /// none, unless <paramref name="stage"/> retains and validates them for staging. <paramref name="gameDir"/> is the install <c>installed:</c> entries are looked up in, null when none was found.
     /// </summary>
-    public static Scenario Load(string path, string templatesDir, bool launch = false, string? gameDir = null, bool steamHost = false, bool stage = false, bool joined = false)
+    public static Scenario Load(string path, string templatesDir, bool launch = false, string? gameDir = null, bool steamHost = false, bool stage = false, bool joined = false, SpeedFlag? speedFlag = null)
     {
         string full = Path.GetFullPath(path);
         string name = Path.GetFileName(full);
         name = name.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) ? name[..^Extension.Length] : Path.GetFileNameWithoutExtension(name);
-        return Parse(File.ReadAllText(full), Path.GetDirectoryName(full)!, name, templatesDir, launch, gameDir, steamHost, stage, joined);
+        return Parse(File.ReadAllText(full), Path.GetDirectoryName(full)!, name, templatesDir, launch, gameDir, steamHost, stage, joined, speedFlag);
     }
 
     internal static string? HeadlessRefusal(Scenario scenario, bool headless) =>
@@ -247,7 +247,7 @@ public static class ScenarioFile
             : Load(Path.Combine(templatesDir, "smoke" + Extension), templatesDir) with { Plugins = new[] { plugin! }, RepoDir = plugin!.Location, Tier = tier };
     }
 
-    public static Scenario Parse(string json, string baseDir, string name, string templatesDir, bool launch = false, string? gameDir = null, bool steamHost = false, bool stage = false, bool joined = false)
+    public static Scenario Parse(string json, string baseDir, string name, string templatesDir, bool launch = false, string? gameDir = null, bool steamHost = false, bool stage = false, bool joined = false, SpeedFlag? speedFlag = null)
     {
         var errors = new List<string>();
         JsonElement root;
@@ -547,11 +547,13 @@ public static class ScenarioFile
                 errors.Add("speed: the scenario's own time steps set its timing, so drop the speed or the time steps");
             }
 
-            // This is a lower bound at requested speed, not a boot or throughput estimate. Pause and slow motion retain the 1x bound.
+            // Explicit time steps keep the 1x lower bound for pause and slow motion.
+            double plannedSpeed = stage ? 1 : SpeedPlan.Choose(new Scenario { Steps = steps, Peers = peers, Speed = speed }, speedFlag, joined).Speed;
             double mandatory = 0, requestedScale = 1;
             bool frozenBudget = false;
-            foreach (var step in steps)
+            for (int index = 0; index < steps.Count; index++)
             {
+                var step = steps[index];
                 frozenBudget = step.Kind == CommandNames.Freeze || frozenBudget && step.Kind != CommandNames.Unfreeze;
                 if (step.Kind == CommandNames.Time && CommandArgs.TryTimeScale(step.Args.FirstOrDefault(a => a.StartsWith(CommandArgs.Scale + "=", StringComparison.Ordinal))?[(CommandArgs.Scale.Length + 1)..], out float scale))
                 {
@@ -562,7 +564,11 @@ public static class ScenarioFile
                     requestedScale = 1;
                 }
 
-                mandatory += step.HoldS / (frozenBudget ? 1 : requestedScale);
+                if (step.HoldS > 0)
+                {
+                    double planned = SpeedPlan.ScaleDuring(steps, index, plannedSpeed) ?? requestedScale;
+                    mandatory += step.HoldS / (frozenBudget ? 1 : planned);
+                }
             }
             if (errors.Count == 0 && mandatory >= timeout)
             {

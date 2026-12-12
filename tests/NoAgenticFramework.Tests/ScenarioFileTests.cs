@@ -32,6 +32,9 @@ internal static class ScenarioFileTests
         ("a plugins entry listed twice is refused", PluginsEntryTwice),
         ("a bound of the wrong type for its path is refused", BoundOfTheWrongType),
         ("a timeout shorter than the hold and for windows is refused", TimeoutTooShort),
+        ("the timeout budget follows the speed plan and its 1x windows", PlannedHoldBudget),
+        ("staging plays at 1x despite a faster scenario speed", StagedHoldBudget),
+        ("automatic slow motion lengthens a hold", SlowHoldBudget),
         ("runs accept a five-hour timeout and refuse anything longer", TimeoutCap),
         ("conditions nest: all, any and not over fields, events and logs", ConditionsNest),
         ("an unknown event or event field is refused with the valid set", UnknownEvent),
@@ -894,10 +897,37 @@ internal static class ScenarioFileTests
         Expect(Parse("{ \"check\": { \"path\": \"own.alive\", \"eq\": true } }").Steps[0].Condition is FieldCondition { Value: true }, "own.alive eq true is valid");
     }
 
-    /// <summary>The smoke template's steps with "timeout": 60: every run would end harness: at the timeout.</summary>
+    static void StagedHoldBudget()
+    {
+        const string scenario = """
+            { "mission": "airborne", "timeout": 180, "speed": 4, "steps": [
+              { "check": { "path": "own.alive", "eq": true }, "for": 300 }
+            ] }
+            """;
+        ExpectContains(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, launch: true, stage: true))[0], "300 s of hold");
+    }
+
+    static void SlowHoldBudget() =>
+        ExpectContains(Errors("""{ "check": { "path": "own.alive", "eq": true }, "for": 100 }""", Top + " \"speed\": 0.5, \"timeout\": 150,")[0], "200 s of hold");
+
+    static void PlannedHoldBudget()
+    {
+        const string hold = """{ "check": { "path": "own.alive", "eq": true }, "for": 300 }""";
+        const string fast = Top + " \"speed\": 4,";
+        Parse(hold, fast + " \"timeout\": 180,");
+        string scenario = $"{{ {fast} \"timeout\": 180, \"steps\": [{hold}] }}";
+        ExpectContains(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, speedFlag: new SpeedFlag(1, "--realtime")))[0], "300 s of hold");
+        ExpectContains(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, joined: true))[0], "300 s of hold");
+        ExpectContains(Errors(hold, fast + " \"timeout\": 75,")[0], "75 s of hold");
+        ExpectContains(Errors("{ \"perf\": {} }, " + hold, fast + " \"timeout\": 180,")[0], "300 s of hold");
+        const string wait = """{ "wait": { "path": "own.alive", "eq": true }, "hold": 10, "timeout": 20 }""";
+        ExpectContains(Errors(wait + ", " + hold, Top + " \"timeout\": 85,")[0], "85 s of hold");
+    }
+
+    /// <summary>The smoke template's steps at 1x with "timeout": 60: every run would end harness: at the timeout.</summary>
     static void TimeoutTooShort() =>
         ExpectContains(Errors("{ \"wait\": { \"path\": \"own.alt_msl_m\", \"near\": 3000, \"tol\": 100 }, \"timeout\": 30, \"hold\": 3 }, "
-                + "{ \"check\": { \"path\": \"own.alt_msl_m\", \"near\": 3000, \"tol\": 100 }, \"for\": 60 }", "\"mission\": \"airborne\", \"mods\": \"clean\", \"timeout\": 60,")[0],
+                + "{ \"check\": { \"path\": \"own.alt_msl_m\", \"near\": 3000, \"tol\": 100 }, \"for\": 60 }", Top + " \"speed\": 1, \"timeout\": 60,")[0],
             "timeout: 60 s can't fit the steps' 63 s of hold and for windows");
 
     static void TimeoutCap()

@@ -216,16 +216,16 @@ internal static class Program
             }
         }
 
-        Scenario LoadRunScenario(string path)
+        Scenario LoadRunScenario(string path, RunOptions options)
         {
-            var scenario = ScenarioFile.Load(path, Templates, gameDir: install, steamHost: options.SteamMp || options.Join is not null, joined: options.Join is not null);
+            var scenario = ScenarioFile.Load(path, Templates, gameDir: install, steamHost: options.SteamMp || options.Join is not null, joined: options.Join is not null, speedFlag: options.Speed);
             return options.Join is null ? scenario : ScenarioFile.Joined(scenario);
         }
 
         // A run's verdict, or null when it was refused before launch, with the reason printed.
         Verdict? RunScenario(string path, RunOptions options)
         {
-            if (Load(() => LoadRunScenario(path), launching: true) is not { } scenario)
+            if (Load(() => LoadRunScenario(path, options), launching: true) is not { } scenario)
             {
                 return null;
             }
@@ -256,7 +256,7 @@ internal static class Program
                 Console.WriteLine(errors.Count == 0 ? $"OK {path}" : $"{errors.Count} lint error(s)");
                 return errors.Count == 0 ? 0 : 2;
             case ["lint", var path, ..]:
-                var linted = Load(() => LoadRunScenario(path), launching: false);
+                var linted = Load(() => LoadRunScenario(path, options), launching: false);
                 if (linted is null)
                 {
                     return 2;
@@ -275,7 +275,7 @@ internal static class Program
                 var members = new List<Scenario>();
                 foreach (string path in paths)
                 {
-                    if (Load(() => LoadRunScenario(path), launching: true) is not { } member)
+                    if (Load(() => LoadRunScenario(path, options), launching: true) is not { } member)
                     {
                         return 2;
                     }
