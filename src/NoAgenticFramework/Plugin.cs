@@ -484,6 +484,7 @@ public sealed class Plugin : BaseUnityPlugin
     // what flushes those to LogOutput.log.
     void OnDestroy()
     {
+        noActivate?.Dispose();
         trace?.Dispose();
     }
 
