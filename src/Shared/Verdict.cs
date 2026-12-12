@@ -386,7 +386,7 @@ public sealed record Verdict(Outcome Outcome, string Reason)
         {
             var frame = lines[line].TrimStart();
             if (frame.StartsWith("at ", StringComparison.Ordinal)) frame = frame[3..];
-            else if (line <= header || line <= message) continue;
+            else if (line <= message || ((header < 0 || line < header) && !frame.Contains(" ("))) continue;
             int args = frame.IndexOf('(');
             if (args < 0) continue;
             var method = frame[..args].TrimEnd();

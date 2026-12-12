@@ -206,6 +206,10 @@ internal static class VerdictTests
         Expect(Verdict.LogCheck(caught, "One", owners["One"]).Outcome == Outcome.Fail, "a caught exception before the logging stack");
         var description = Log("[Error  : Unity Log] Could not load patch:\nNoAgenticFramework.Tests.VerdictTests+NestedPatch:Run()\nStack trace:\nGame.Loader.Load ()\n");
         Expect(Verdict.LogCheck(description, "One", owners["One"]).Outcome == Outcome.Pass, "a method named in a multiline message is not a stack frame");
+        var captured = Log("[Error  : Unity Log] Exception\nNoAgenticFramework.Tests.VerdictTests+NestedPatch:Run ()\nStack trace:\nGame.Logger:Log ()\n");
+        Expect(Verdict.LogCheck(captured, "One", owners["One"]).Outcome == Outcome.Fail, "a captured Unity frame before the logging stack");
+        var headerless = Log("[Error  : Unity Log] Could not load patch:\nNoAgenticFramework.Tests.VerdictTests+NestedPatch:Run()\n");
+        Expect(Verdict.LogCheck(headerless, "One", owners["One"]).Outcome == Outcome.Pass, "a method named in a headerless message");
         foreach (string detail in new[] { " invalid value (1)", "invalid value (1)", "Failure(1)" })
         {
             foreach (string stack in new[] { "", "Stack trace:\nGame.Other.Update ()\n" })
