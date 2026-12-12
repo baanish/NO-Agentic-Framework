@@ -237,6 +237,22 @@ and when it refreshes.
 - The AI ejects once 12% of the aircraft's parts have detached (reported). When part counts change,
   recompute what share one lost section represents.
 
+## Helicopter checks in the game
+
+- On an `AutopilotHelo` aircraft, `fly mode=hold hdg_deg=30 alt_agl_m=150` holds heading and radar
+  height (above 0, at most 1,000 m). The game controls the collective. The hold keeps no map
+  position, so expect drift. Add `pitch_deg=5` for a nose attitude. A face hold still needs a unit
+  or a ground point.
+- `fly mode=takeoff` takes a heading and `alt_agl_m` and enters the hold above 20 m.
+  `fly mode=land` takes no target and lands at the nearest suitable vertical point. The framework
+  refuses `fly mode=ai` and `taxi` on a helicopter, since there is no helicopter taxi state and the
+  helicopter AI leaves an event callback attached when it exits. On a tiltwing it refuses every
+  mode but `off`, since tiltwing guidance steers to a waypoint and changes flight assist.
+- Measure manual response separately at 1x. Use `fly mode=off`, then
+  `act hold=Pitch value=-0.25 seconds=1`. Confirm the demand and its release in `own.ctl.in.pitch`
+  before reading `own.ctl.out.pitch`, `own.pitch_rate_dps` (positive nose up) and `own.pitch_deg`.
+  See `examples/flight/helicopter_pitch.scenario.jsonc`.
+
 ## Handling checks
 
 - A positive static margin or a stable automatic hold does not prove manual flight or a safe

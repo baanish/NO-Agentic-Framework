@@ -305,6 +305,7 @@ public sealed class Plugin : BaseUnityPlugin
         if (gate == GateStates.Active)
         {
             observation!.Update();
+            Fly.CheckPilot();
             Handoff.Tick();
             airbaseSpawn?.Tick();
             MissionReady();
@@ -858,9 +859,21 @@ public sealed class Plugin : BaseUnityPlugin
             return Ok();
         }
 
-        if (args.ContainsKey(CommandArgs.AltAglM))
+        if (!GameManager.GetLocalAircraft(out var ac) || ac.disabled)
         {
-            return FaceCommand(args);
+            return Refuse("no player aircraft: wait for ready, or restart after an eject or a crash");
+        }
+
+        bool agl = args.ContainsKey(CommandArgs.AltAglM);
+        if (ac.autopilot is AutopilotTiltwing) return Refuse(FlightRules.TiltwingError);
+        if (ac.autopilot is AutopilotHelo)
+        {
+            if (FlightRules.HelicopterError(mode, agl, args.ContainsKey(CommandArgs.Target)) is { } refusal) return Refuse(refusal);
+            if (agl && !args.ContainsKey(CommandArgs.HdgDeg)) return FaceCommand(ac, args);
+        }
+        else if (agl || ac.autopilot is not AutopilotPlane)
+        {
+            return Refuse($"fly mode={mode} needs {(agl ? "AutopilotHelo" : "AutopilotPlane")}, this {ac.definition.jsonKey} flies with {ac.autopilot?.GetType().Name ?? "no autopilot"}");
         }
 
         // No default throttle: cruiseThrottle is 0.99 to 1.0, which is afterburner on the Fighter1. FlightRules.ArgsError has
@@ -868,7 +881,7 @@ public sealed class Plugin : BaseUnityPlugin
         float alt = 0, hdg = 0, throttle = 0, pitch = 0;
         bool holds = mode is CommandArgs.ModeHold or CommandArgs.ModeTakeoff;
         if (holds && (!Act.Number(args, CommandArgs.Throttle, ref throttle)
-                || !Act.Number(args, CommandArgs.AltMslM, ref alt) || !Act.Number(args, CommandArgs.HdgDeg, ref hdg)
+                || !Act.Number(args, agl ? CommandArgs.AltAglM : CommandArgs.AltMslM, ref alt) || !Act.Number(args, CommandArgs.HdgDeg, ref hdg)
                 || !Act.Number(args, CommandArgs.PitchDeg, ref pitch)))
         {
             return Refuse($"{CommandArgs.AltMslM}, {CommandArgs.HdgDeg} and {CommandArgs.Throttle} are numbers");
@@ -877,18 +890,6 @@ public sealed class Plugin : BaseUnityPlugin
         if (throttle < 0f || throttle > 1f)
         {
             return Refuse($"{CommandArgs.Throttle}={throttle} is outside 0 to 1");
-        }
-
-        if (!GameManager.GetLocalAircraft(out var ac) || ac.disabled)
-        {
-            return Refuse("no player aircraft: wait for ready, or restart after an eject or a crash");
-        }
-
-        // A hold flies a fixed-wing's 9-argument AutoAim, an empty virtual on a helicopter's or tiltwing's autopilot
-        // (Autopilot.cs:284-294), and the game's takeoff, landing and combat states hand off fixed-wing jets only.
-        if (ac.autopilot is not AutopilotPlane)
-        {
-            return Refuse($"fly mode={mode} flies a fixed-wing only; this {ac.definition.jsonKey} flies with {(ac.autopilot != null ? ac.autopilot.GetType().Name : "no autopilot")}");
         }
 
         if (mode != CommandArgs.ModeHold)
@@ -907,18 +908,8 @@ public sealed class Plugin : BaseUnityPlugin
     /// <c>fly mode=hold face=|x= z= alt_agl_m=</c>: a helicopter only, since AutopilotHelo's BoresightAim flies it and the
     /// fixed-wing's is an empty virtual (Autopilot.cs:288). A tiltwing has its own BoresightAim, so it is refused too.
     /// </summary>
-    static Dictionary<string, object?> FaceCommand(Dictionary<string, string> args)
+    static Dictionary<string, object?> FaceCommand(Aircraft ac, Dictionary<string, string> args)
     {
-        if (!GameManager.GetLocalAircraft(out var ac) || ac.disabled)
-        {
-            return Refuse("no player aircraft: wait for ready, or restart after an eject or a crash");
-        }
-
-        if (ac.autopilot is not AutopilotHelo)
-        {
-            return Refuse($"fly mode=hold {CommandArgs.AltAglM}= faces a helicopter only; this {ac.definition.jsonKey} flies with {(ac.autopilot != null ? ac.autopilot.GetType().Name : "no autopilot")}");
-        }
-
         // FlightRules.FaceError has already required every number read here.
         float agl = 0, x = 0, z = 0;
         Act.Number(args, CommandArgs.AltAglM, ref agl);

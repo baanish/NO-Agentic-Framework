@@ -8,6 +8,8 @@ internal static class FlightRulesTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
+        ("vertical landing cleanup keeps earlier entries and other aircraft in order", LandingQueue),
+        ("helicopter heading holds and takeoff use AGL without throttle, pitch only during hold", Helicopter),
         ("fly's arguments: hold and takeoff take the hold's three numbers, hold also a face or ground point with a height, ai and land an optional target, taxi and off nothing", Args),
         ("a face hold's height is above 0 and at most the game AI's 1,000 m, and its ground point is finite, each as a float", FaceNumbers),
         ("a pitch_deg hold lowers its aim at a set rate, never below the depth under the flight path where AutoAim stays wings level", HoldAimLeadsDive),
@@ -119,6 +121,33 @@ internal static class FlightRulesTests
         ExpectText(Error((CommandArgs.X, "Infinity"), (CommandArgs.Z, "0"), (CommandArgs.AltAglM, "150"))!, "x=Infinity: a global coordinate in metres");
         ExpectText(Error((CommandArgs.X, "0"), (CommandArgs.Z, "south"), (CommandArgs.AltAglM, "150"))!, "z=south: a global coordinate in metres");
         ExpectText(Error((CommandArgs.X, "1e100"), (CommandArgs.Z, "0"), (CommandArgs.AltAglM, "150"))!, "x=1e100: a global coordinate in metres");
+    }
+
+    static void LandingQueue()
+    {
+        var own = new object();
+        var first = new object();
+        var last = new object();
+        var queue = new Queue<object>(new[] { first, own, own, last });
+        FlightRules.LeaveLandingQueue(queue, own, 1);
+        Expect(queue.SequenceEqual(new[] { first, own, last }), "only the added entry leaves");
+        FlightRules.LeaveLandingQueue(queue, own, 0);
+        Expect(queue.SequenceEqual(new[] { first, last }), "the other aircraft keep their order");
+    }
+
+    static void Helicopter()
+    {
+        string[] heading = { "alt_agl_m", "hdg_deg" };
+        foreach (string mode in new[] { "hold", "takeoff" })
+        {
+            Expect(FlightRules.ArgsError(mode, heading) is null, mode);
+            Expect(FlightRules.ArgsError(mode, heading.Append("throttle")) != null, mode + " with throttle");
+            Expect((FlightRules.ArgsError(mode, heading.Append("pitch_deg")) is null) == (mode == "hold"), mode + " with pitch");
+        }
+
+        Expect(FlightRules.HeightError(170, 150) == 20 && FlightRules.HeightError(120, 150) == -30, "positive above, negative below");
+        ExpectText(ObservationRules.PilotWord("AIHeloTakeoffState", false), "takeoff");
+        ExpectText(ObservationRules.PilotWord("AIHeloLandingState", false), "landing");
     }
 
     static void Args()

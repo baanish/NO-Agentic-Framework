@@ -105,8 +105,9 @@ internal sealed class Panel : MonoBehaviour
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("Hold here")) TakeOver("Hold here", () => Flight(A.ModeHold));
         if (GUILayout.Button("Takeoff")) TakeOver("Takeoff", () => Flight(A.ModeTakeoff));
-        if (GUILayout.Button("Land")) TakeOver("Land", () => Send(CommandNames.Fly, landAt is null ? new[] { "mode=land" } : new[] { "mode=land", "target=" + landAt }));
-        if (GUILayout.Button("at " + landLabel)) NextLandTarget();
+        bool helicopter = GameManager.GetLocalAircraft(out var aircraft) && aircraft != null && aircraft.autopilot is AutopilotHelo;
+        if (GUILayout.Button("Land")) TakeOver("Land", () => Send(CommandNames.Fly, helicopter || landAt is null ? new[] { "mode=land" } : new[] { "mode=land", "target=" + landAt }));
+        if (!helicopter && GUILayout.Button("at " + landLabel)) NextLandTarget();
         GUILayout.EndHorizontal();
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("Taxi")) TakeOver("Taxi", () => Send(CommandNames.Fly, "mode=taxi"));
@@ -149,6 +150,14 @@ internal sealed class Panel : MonoBehaviour
         GameManager.GetLocalAircraft(out var ac);
         double altitude = ac != null ? ac.GlobalPosition().y : 0;
         double heading = ac != null ? ObservationRules.CompassDeg(ac.transform.forward.x, ac.transform.forward.z) : 0;
+        if (ac != null && ac.autopilot is AutopilotHelo)
+        {
+            float height = mode == A.ModeTakeoff ? 150f : Mathf.Clamp(ac.radarAlt, 1f, (float)FlightRules.FaceMaxAglM);
+            Send(CommandNames.Fly, "mode=" + mode, "alt_agl_m=" + height.ToString(CultureInfo.InvariantCulture),
+                "hdg_deg=" + heading.ToString(CultureInfo.InvariantCulture));
+            return;
+        }
+
         float throttle = mode == A.ModeTakeoff ? 1f : ac != null ? Mathf.Clamp01(ac.GetInputs().throttle) : 0;
         Send(CommandNames.Fly, "mode=" + mode,
             "alt_msl_m=" + (altitude + (mode == A.ModeTakeoff ? 500 : 0)).ToString(CultureInfo.InvariantCulture),

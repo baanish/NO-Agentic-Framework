@@ -332,6 +332,7 @@ public static class ScenarioFile
 
         string missionName = "", missionFile = "";
         bool builtIn = false;
+        string? missionPlayer = null;
         string? playerAircraft = Str(root, "aircraft", "aircraft", errors);
         int? livery = null;
         if (root.TryGetProperty("livery", out var paint))
@@ -383,6 +384,7 @@ public static class ScenarioFile
                 errors.AddRange(MissionLint.Errors(missionJson, peers.Count, peers.Where(p => p.SpawnAt is not null).Select(p => (p.Name, p.SpawnAt!)).ToList(), steamHost, observe, joined)
                     .Select(e => $"mission {mission}: {e}"));
                 units = MissionLint.ContactNames(missionJson, group: peers.Count > 0);
+                if (!observe && peers.Count == 0) missionPlayer = MissionLint.PlayerType(missionJson);
                 aircraft = MissionLint.AircraftNames(missionJson);
                 landings = MissionLint.LandingNames(missionJson);
                 if (root.TryGetProperty("wind", out _) && !MissionLint.HasEnvironment(missionJson))
@@ -497,7 +499,7 @@ public static class ScenarioFile
             // Each peer of a group refers to what was made or watched on it; the mission's names are every peer's.
             int i = 0;
             Earlier New(IReadOnlyList<string>? loaded, PeerSpec? peer) =>
-                new(new List<string>(), new List<string>(), new List<string>(ui), units, new List<string>(), new List<string>(), loaded, new List<string>(), aircraft, new List<string>()) { Peer = peer, Checks = checks, Networked = steamHost || joined, Landings = landings };
+                new(new List<string>(), new List<string>(), new List<string>(ui), units, new List<string>(), new List<string>(), loaded, new List<string>(), aircraft, new List<string>()) { Peer = peer, Checks = checks, Networked = steamHost || joined, Landings = landings, PlayerType = playerAircraft ?? missionPlayer };
             var earliers = peers.Count == 0 ? new Dictionary<string, Earlier> { [""] = New(guids, null) }
                 : peers.ToDictionary(p => p.Name, p => New(Guids(p.Tier, p.Plugins, "", new List<string>()), p));
             string host = peers.Count == 0 ? "" : peers[0].Name;
@@ -949,6 +951,7 @@ public static class ScenarioFile
     {
         /// <summary>The group peer the steps run against; null in a single-player run.</summary>
         public PeerSpec? Peer { get; init; }
+        public string? PlayerType { get; init; }
 
         /// <summary>A two-PC half (run --steam-mp or --join, lint --steam-mp): its sample carries the net group too.</summary>
         public bool Networked { get; init; }
@@ -1314,6 +1317,22 @@ public static class ScenarioFile
             if (FlightRules.ArgsError(mode, body.EnumerateObject().Select(p => p.Name)) is { } wrong)
             {
                 errors.Add($"{at}.fly: {wrong}");
+            }
+            else if (earlier.PlayerType == "QuadVTOL1" && mode != CommandArgs.ModeOff)
+            {
+                errors.Add($"{at}.fly: {FlightRules.TiltwingError}");
+            }
+            else if (earlier.PlayerType is "Fighter1" or "Multirole1" or "CAS1" or "SmallFighter1" or "trainer"
+                or "VTOLTrainer1" or "COIN" or "FastBomber1" or "Darkreach" or "EW1"
+                && body.TryGetProperty(CommandArgs.AltAglM, out _) && body.TryGetProperty(CommandArgs.HdgDeg, out _))
+            {
+                errors.Add($"{at}.fly: heading with alt_agl_m requires a helicopter");
+            }
+            else if (earlier.PlayerType is "AttackHelo1" or "UtilityHelo1"
+                && FlightRules.HelicopterError(mode, body.TryGetProperty(CommandArgs.AltAglM, out _),
+                    body.TryGetProperty(CommandArgs.Target, out _)) is { } refusal)
+            {
+                errors.Add($"{at}.fly: {refusal}");
             }
 
             if (mode == CommandArgs.ModeLand)
