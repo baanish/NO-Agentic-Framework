@@ -64,7 +64,7 @@ def execute(cli, queue, stop_if_running=None):
         raise
     finally:
         signal.signal(signal.SIGINT, previous)
-    if re.search(rb"(?m)^queue folder .*; \d+ line\(s\) already ran and are skipped\r?$", output):
+    if re.match(rb"queue folder .*; \d+ line\(s\) already ran and are skipped\r?$", output.partition(b"\n")[0]):
         raise ValueError("Queue skipped earlier runs")
 
     result = json.loads(state.read_text(encoding="utf-8-sig"))

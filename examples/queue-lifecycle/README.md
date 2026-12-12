@@ -22,6 +22,8 @@ python examples/queue-lifecycle/lifecycle.py "checks/ready.queue"
 4. On exit 0, checks `queue.json`: every line in the file ran, each in its own run folder, each PASS or MEASURED, and `status` reports each run restored.
 5. Prints the queue's `summary.md` to stdout.
 
+If the previous session has no complete restore record, the script refuses to start. This includes a batch interrupted before it wrote `batch.json`, even after recovery. Check the recovery output before running a scenario separately. A later run with verified restoration gives the script a new record to check.
+
 Successful checks stay quiet. A failed command prints its output to stderr and keeps its exit code. A failed check in the script itself exits 1. The script sets `NO_AGENTIC_UTF8=1` for its child commands to capture stdout as UTF-8 without changing the console code page.
 
 ## Tests

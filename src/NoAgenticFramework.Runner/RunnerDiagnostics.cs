@@ -57,8 +57,12 @@ internal static class RunnerDiagnostics
         if (folder is not null)
         {
             string path = Path.Combine(folder, Runs.Record);
-            if (!File.Exists(path)) path = Path.Combine(folder, BatchRun.Summary);
             if (File.Exists(path)) record = JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
+            else if (File.Exists(path = Path.Combine(folder, BatchRun.Summary)))
+            {
+                try { record = JsonNode.Parse(File.ReadAllText(path)) as JsonObject; }
+                catch (System.Text.Json.JsonException) { record = null; }
+            }
         }
         return Describe(marker, live, folder, record, last);
     }

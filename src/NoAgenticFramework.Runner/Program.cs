@@ -57,13 +57,13 @@ internal static class Program
     static int Main(string[] args)
     {
         args = CliArguments.PositionalFirst(args);
-        if (Environment.GetEnvironmentVariable("NO_AGENTIC_UTF8") == "1" && Console.IsOutputRedirected)
-        {
-            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
-        }
-        else if (Environment.GetEnvironmentVariable(Mcp.ChildEnv) is not null)
+        if (Environment.GetEnvironmentVariable(Mcp.ChildEnv) is not null)
         {
             Console.OutputEncoding = new UTF8Encoding(false);
+        }
+        else if (Environment.GetEnvironmentVariable("NO_AGENTIC_UTF8") == "1" && Console.IsOutputRedirected)
+        {
+            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
         }
 
         // What a newcomer tries first answers with the usage, not "unknown command".

@@ -106,7 +106,8 @@ class Lifecycle(unittest.TestCase):
             self.run_queue()
 
     def test_skip_text_in_path(self):
-        self.output = b"queue folder 1 line(s) already ran and are skipped.queue: a stop file there ends the queue before its next run\n"
+        self.output = (b"queue folder 1 line(s) already ran and are skipped.queue: a stop file there ends the queue before its next run\n"
+                       b"[line 3] a b\nqueue folder label; 1 line(s) already ran and are skipped\n")
         self.assertEqual(self.run_queue(), "summary")
 
     def test_incomplete_or_failed(self):
