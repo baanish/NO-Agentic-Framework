@@ -27,11 +27,22 @@ internal static class SweepTests
         ("the war sweep's report leads each mod with FPS, ranks the biggest drop first and reads a change inside the band as no measurable cost", Report),
         ("a war run's perf windows come from its trace, and PresentMon's frames line up with their frame counts or give no figures", PresentMonWindows),
         ("a crash during the last slices step keeps the finished window out of sweep figures", InterruptedSlices),
+        ("a crash after the last perf window cannot turn an invalidated run into a measurement", CrashedSweep),
         ("a sweep run keeps each record from its verdict.json by label, the first reading of a repeated label, null when it read nothing, and skips a reading of no number such as a perf window's figures", RunRecords),
         ("the report lists each record per condition after the cost table: the mean over counted runs, the lowest and highest when several read it, and what is missing", ReportRecords),
     };
 
     static SweepPlan War => Sweep.Load(Fixture(Path.Combine("sweep", "war.sweep.jsonc")), Templates);
+
+    static void CrashedSweep()
+    {
+        var game = new RunGame { ExitCause = GameExit.Itself, ExitCode = unchecked((int)0xC0000005) };
+        string folder = Fixture("sweep/20261130-111701-baseline");
+        var verdict = Verdict.Decide([], 0, ["the game changed the time scale"], gameExit: RunGame.UnexpectedExit([game], folder));
+        var run = Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, verdict, null);
+        Expect(run.Windows.Count > 0 && run.Verdict == "FAIL", "the crash remains the reason for failure after the windows finished");
+        Expect(!run.Measured, "a crash must not make the affected frames count");
+    }
 
     static void InterruptedSlices()
     {

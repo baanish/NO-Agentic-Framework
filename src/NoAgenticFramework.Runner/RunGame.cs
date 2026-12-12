@@ -73,7 +73,7 @@ internal sealed class RunGame
 
         string who = exited.Peer is null ? "the game" : $"peer {exited.Peer}";
         const string when = "before the runner asked it to quit";
-        return exited.Crashed == true ? new Verdict(Outcome.Fail, $"{who} {GameExit.Describe(exited)} {when}")
+        return exited.Crashed == true ? new Verdict(Outcome.Fail, $"{who} {GameExit.Describe(exited)} {when}") { GameCrashed = true }
             : exited.ExitCode == 0 ? new Verdict(Outcome.Inconclusive, $"{Verdict.OwnerPrefix} {who} closed {when}")
             : new Verdict(Outcome.Inconclusive, $"harness: {who} exited with code {exited.ExitCode} {when}");
     }

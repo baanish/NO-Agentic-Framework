@@ -297,7 +297,7 @@ public static class Sweep
 
         var summary = Digest.Read(folder);
         var run = new SweepRun(condition, startedUtc, folder, Verdict.Word(verdict.Outcome), verdict.Reason, contaminated, windows,
-            Interrupted: summary?.Steps.Any(s => StepKinds.IsScenarioStep(s.Kind) && s.Outcome == Outcome.Inconclusive) == true,
+            Interrupted: verdict.GameCrashed || summary?.Steps.Any(s => StepKinds.IsScenarioStep(s.Kind) && s.Outcome == Outcome.Inconclusive) == true,
             NotRun: summary?.NotRun.Count ?? 0, Records: summary?.Records.Where(r => r.Value is null or JsonElement { ValueKind: JsonValueKind.Number or JsonValueKind.Null })
                 .GroupBy(r => r.Label).Select(g => g.First()).ToDictionary(r => r.Label, r => r.Value is JsonElement { ValueKind: JsonValueKind.Number } n ? n.GetDouble() : (double?)null));
         if (presentMonCsv is null)

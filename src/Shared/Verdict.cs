@@ -70,6 +70,8 @@ public sealed record RecordedValue(string Label, string Of, double T, object? Va
 
 public sealed record Verdict(Outcome Outcome, string Reason)
 {
+    public bool GameCrashed { get; init; }
+
     public int ExitCode => Outcome switch { Outcome.Pass or Outcome.Measured => 0, Outcome.Fail => 1, _ => 2 };
 
     public static string Word(Outcome o) => o switch { Outcome.Pass => "PASS", Outcome.Fail => "FAIL", Outcome.Measured => "MEASURED", _ => "INCONCLUSIVE" };
@@ -89,7 +91,7 @@ public sealed record Verdict(Outcome Outcome, string Reason)
             return new Verdict(Outcome.Inconclusive, owner.Detail);
         }
 
-        if (gameExit?.Outcome == Outcome.Fail)
+        if (gameExit?.GameCrashed == true)
         {
             return gameExit;
         }

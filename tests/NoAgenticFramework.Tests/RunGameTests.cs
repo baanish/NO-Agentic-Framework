@@ -17,6 +17,7 @@ internal static class RunGameTests
         ("a run.json written before games existed is left without them", OlderRecord),
         ("a game that exited has its exit time, exit code and the cause the runner gives it", ExitRead),
         ("a game that exits with no quit delivered, or before its kill, ended by itself", EndedItself),
+        ("a quit accepted in the trace still counts when the reply is lost", LostQuitReply),
         ("an NTSTATUS error code is a crash only from a game that ended by itself, not one killed (0xFFFFFFFF) or asked to quit", CrashCodes),
         ("the story's Exit line tells each game's end by peer and names a crash's or a shutdown fault's code in hex", ExitLine),
     };
@@ -101,6 +102,13 @@ internal static class RunGameTests
 
         using var running = Child("30", 0);
         ExpectText(RunEnding.Kill(running), GameExit.Killed);
+    }
+
+    static void LostQuitReply()
+    {
+        using var game = Child("1", 0);
+        var trace = new TraceFile(Fixture("early_exit/quit.jsonl"));
+        ExpectText(RunEnding.Stop(game, new Channel(Channel.FreePort()), trace).Cause, GameExit.Quit);
     }
 
     static void CrashCodes()

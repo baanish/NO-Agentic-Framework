@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using NoAgenticFramework.Shared;
 
 namespace NoAgenticFramework.Runner;
@@ -13,7 +14,7 @@ internal static class RunEnding
     /// Asks the plugin to quit, then kills the game by PID if it hasn't exited 30 s later. Returns how it went, for run.json's
     /// exit, and who ended the game, a <see cref="GameExit"/> word.
     /// </summary>
-    internal static (string How, string Cause) Stop(Process? game, Channel? channel)
+    internal static (string How, string Cause) Stop(Process? game, Channel? channel, TraceFile? trace = null)
     {
         if (game is null)
         {
@@ -38,8 +39,8 @@ internal static class RunEnding
             }
             else
             {
-                channel.Send(CommandNames.Quit, Array.Empty<string>(), timeoutMs: 5000);
-                asked = true;
+                var reply = channel.Send(CommandNames.Quit, Array.Empty<string>(), timeoutMs: 5000);
+                asked = reply.ValueKind == JsonValueKind.Object && reply.TryGetProperty(ReplyFields.Ok, out var ok) && ok.ValueKind == JsonValueKind.True;
             }
         }
         catch (IOException)
@@ -49,6 +50,20 @@ internal static class RunEnding
 
         if (game.WaitForExit(30_000))
         {
+            if (!asked && channel is not null && trace is not null)
+            {
+                try
+                {
+                    trace.ReadNew();
+                    asked = trace.Records.Any(r => r.Kind == RecordKinds.Command && r.Text(RecordFields.Name) == CommandNames.Quit
+                        && r.Fields.GetValueOrDefault(RecordFields.Reply + "." + ReplyFields.Ok) is true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
+                {
+                    asked = false;
+                }
+            }
+
             return asked ? ("quit", GameExit.Quit) : ($"exited by itself, code {game.ExitCode}", GameExit.Itself);
         }
 
