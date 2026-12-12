@@ -357,7 +357,7 @@ internal static class Mcp
             {
                 pending = job;
             }
-            else if (!ended && Outlasting.Contains(job.Tool.Name)
+            else if (!ended && Outlasting.Contains(job.Tool.Name) && job.Tool.Name != "stop"
                 && (pending == job || pending is not { Process.HasExited: false } running || !Sequences.Contains(running.Tool.Name)))
             {
                 pending = job;
@@ -367,7 +367,8 @@ internal static class Mcp
 
         if (!ended)
         {
-            string next = retrievable || Outlasting.Contains(job.Tool.Name) ? " " + Still
+            string next = !retrievable && job.Tool.Name == "stop" ? " Use status to check the restore. The interrupted run keeps its result."
+                : retrievable || Outlasting.Contains(job.Tool.Name) ? " " + Still
                 : job.QueueLint ? " Another command holds the result. Use no-agentic lint from the command line to get the diagnostics." : "";
             return ($"{job.Tool.Name} is still running (no-agentic pid {job.Process.Id}, started {job.Process.StartTime:HH:mm:ss}).{next}", null, false);
         }

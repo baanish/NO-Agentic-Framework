@@ -914,12 +914,8 @@ internal static class Program
 
         Directory.CreateDirectory(runDir);
         session?.Write(new SessionMarker(kind, runDir, missionFolder, LiveGameDir: live ? gameDir : null));
-        StepResult? operatorStop = null;
-        bool Cancelled()
-        {
-            if (!options.Launch) operatorStop ??= Session.OperatorStop(runDir, batchDir);
-            return cancelled || operatorStop is not null || batchDir is not null && File.Exists(Path.Combine(batchDir, BatchRun.CancelFile));
-        }
+        StepResult? OperatorStop() => options.Launch ? null : Session.OperatorStop(runDir, batchDir);
+        bool Cancelled() => cancelled || batchDir is not null && File.Exists(Path.Combine(batchDir, BatchRun.CancelFile));
 
         var peers = GroupRun.Peers(scenario, runDir);
         var host = peers[0];
@@ -1111,8 +1107,12 @@ internal static class Program
 
                 var args = Args(peer);
                 var ours = peers.Where(p => p.Game is not null).Select(p => p.Game!.Id).ToList();
-                peer.Game = batchDir is null ? Game.Launch(gameDir, args, ours, options.Steam)
-                    : BatchRun.LaunchMember(batchDir, siblings => Game.Launch(gameDir, args, [.. ours, .. siblings], options.Steam));
+                Process Start(IReadOnlyCollection<int> siblings)
+                {
+                    if (OperatorStop() is not null) throw new OperationCanceledException();
+                    return Game.Launch(gameDir, args, [.. ours, .. siblings], options.Steam);
+                }
+                peer.Game = batchDir is null ? Start([]) : BatchRun.LaunchMember(batchDir, Start);
                 if (peer == host)
                 {
                     game = peer.Game;
@@ -1328,7 +1328,8 @@ internal static class Program
                         }
                     }
                 },
-                Report, Cancelled, speed: speed.Speed, stage: options.Stage, readyTimeoutS: options.Join is not null ? scenario.TimeoutS : null);
+                Report, Cancelled, speed: speed.Speed, stage: options.Stage, readyTimeoutS: options.Join is not null ? scenario.TimeoutS : null,
+                operatorStop: OperatorStop);
             interpreter.Run(Launch);
             // Before a staged hand-off brings the game to the front, which would read as a grab to undo.
             foregroundWatch.Dispose();
@@ -1424,7 +1425,6 @@ internal static class Program
         }
 
         trace.ReadNew();
-        if (operatorStop is not null) Report(operatorStop);
         var underTest = peers.SelectMany(p => p.UnderTest).ToList();
         bool judged = Verdict.JudgesExpectedErrors(results, scenario.Steps.Count);
         var noise = peers.Where(p => !p.Bare).SelectMany(p => RunEnding.JudgeLogs(p.Dir, p.UnderTest, p.Loaded, scenario.ExpectedErrors, judged, r => Report(group ? r with { Label = $"{p.Name}: {r.Label}" } : r))).ToList();
@@ -1482,7 +1482,11 @@ internal static class Program
     /// The path of <c>.agentic/runs/&lt;stamp&gt;-&lt;scenario&gt;/</c> under the current directory, created once the session is
     /// taken. <c>.agentic</c> ignores itself in git, so a mod repo needs no edit.
     /// </summary>
-    internal static string RunFolder(string scenario) => Path.Combine(AgenticRoot(), "runs", $"{DateTime.Now:yyyyMMdd-HHmmss}-{scenario}");
+    internal static string RunFolder(string scenario)
+    {
+        string folder = Path.Combine(AgenticRoot(), "runs", $"{DateTime.Now:yyyyMMdd-HHmmss}-{scenario}");
+        return Directory.Exists(folder) ? $"{folder}-{Guid.NewGuid():N}" : folder;
+    }
 
     /// <summary><c>.agentic/</c> under the current directory, created with a <c>.gitignore</c> that ignores the whole folder.</summary>
     static string AgenticRoot()
