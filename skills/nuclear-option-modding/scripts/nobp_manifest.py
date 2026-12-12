@@ -130,10 +130,14 @@ def short_type(full):
 def check_names(doc, assets):
     from export_query import Export, UnityFile, scalar
 
+    def asset_name(obj):
+        match = re.search(r"^  m_Name: *(.*)$", obj.body, re.MULTILINE)
+        return scalar(match[1]) if match else None
+
     export = Export(assets.resolve())
     scripts = collections.Counter(path.stem for path in export.by_guid.values()
                                   if path.suffix.lower() == ".cs")
-    names, stems = set(), {}
+    names, stems, uncertain = set(), {}, set()
     skipped = 0
     for path in export.files:
         if len(path.parts) != 2 or not path.match("MonoBehaviour/*.asset"):
@@ -142,15 +146,17 @@ def check_names(doc, assets):
         main_id = export.metadata.get(path, (None, None))[1]
         obj = next(iter(objects.values())) if len(objects) == 1 else objects.get(main_id)
         if obj is None:
+            uncertain.update(str(name).casefold() for candidate in objects.values()
+                             if (name := asset_name(candidate)) is not None)
             print(f"warning: skipped {path}: cannot identify main object", file=sys.stderr)
             continue
         kind = obj.component_type(export) if obj.kind == "MonoBehaviour" else None
-        if not kind or kind == "MonoBehaviour" or kind.startswith("Script<"):
+        name = asset_name(obj)
+        if name is None or name == "":
             skipped += 1
             continue
-        match = re.search(r"^  m_Name: *(.*)$", obj.body, re.MULTILINE)
-        name = scalar(match[1]) if match else None
-        if name is None or name == "":
+        if not kind or kind == "MonoBehaviour" or kind.startswith("Script<"):
+            uncertain.add(str(name).casefold())
             skipped += 1
             continue
         names.add((kind, str(name).casefold()))
@@ -174,9 +180,13 @@ def check_names(doc, assets):
             continue
         kind = short_type(asset["type"])
         if scripts[kind] > 1:
-            raise ValueError(f"ambiguous script type {kind}: multiple exported scripts share this name")
+            errors.append(f"ambiguous script type {kind}: multiple exported scripts share this name")
+            continue
         key = kind, name.casefold()
         if key in stems and key not in names:
+            if name.casefold() in uncertain:
+                errors.append(f"{kind} {name!r}: indeterminate, possible match in a skipped asset")
+                continue
             path, actual = stems[key]
             errors.append(f"{kind} {name!r}: {path.as_posix()} has m_Name {actual!r}")
     return errors

@@ -63,8 +63,26 @@ class AssetNames(unittest.TestCase):
         export = export_query.Export(ASSETS)
         export.by_guid["3" * 32] = Path("Other/Display.cs")
         with patch("export_query.Export", return_value=export):
-            with self.assertRaisesRegex(ValueError, "ambiguous.*Display"):
-                nobp_manifest.check_names({"Patches": [binding("Panel_0")]}, ASSETS)
+            errors = nobp_manifest.check_names({"Patches": [binding("Panel_0")]}, ASSETS)
+            self.assertEqual(errors, ["ambiguous script type Display: multiple exported scripts share this name"])
+
+    def test_ambiguous_type_does_not_hide_other_mismatches(self):
+        export = export_query.Export(ASSETS)
+        export.by_guid["3" * 32] = Path("Other/Window.cs")
+        export.by_guid["4" * 32] = Path("UI/Window.cs")
+        patches = [binding("Panel_0"), binding("Frame", kind="Window")]
+        with patch("export_query.Export", return_value=export):
+            errors = nobp_manifest.check_names({"Patches": patches}, ASSETS)
+        self.assertEqual(errors, [
+            "Display 'Panel_0': MonoBehaviour/Panel_0.asset has m_Name 'Panel'",
+            "ambiguous script type Window: multiple exported scripts share this name",
+        ])
+
+    def test_unresolved_main_object_can_supply_the_lookup_name(self):
+        with change_label("Label_0", "Panel_0\n--- !u!114 &2\nMonoBehaviour:\n  m_Name: Other"), \
+                patch("sys.stderr", io.StringIO()):
+            errors = nobp_manifest.check_names({"Patches": [binding("Panel_0")]}, ASSETS)
+        self.assertEqual(errors, ["Display 'Panel_0': indeterminate, possible match in a skipped asset"])
 
 
 def change_label(old, new):
