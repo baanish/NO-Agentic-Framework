@@ -44,6 +44,10 @@ internal static class GameAiTests
         args["route"] = "false";
         args["unit"] = " ";
         Expect(AiRules.ArgsError(args) != null, "no blank name");
+        args["unit"] = "own";
+        Expect(AiRules.ArgsError(args) != null, "the player is not an AI aircraft");
+        Expect(CliArguments.Validate(["call", "ai", "unit=Tour", "route=true", "points=1,2,3000"]) == null, "route call");
+        Expect(CliArguments.Validate(["call", "ai", "unit=Tour", "route=false", "unit=Other"]) != null, "two units in one route call");
     }
 
     static void IdleGuard()
@@ -72,6 +76,7 @@ internal static class GameAiTests
         var other = new object();
         var route = new AiRules.Route<object>();
         route.Start(pilot, "2000,0,3000;6000,0,2500");
+        Expect(!route.Start(other, "0,0,1000") && route.Owns(pilot), "a different pilot cannot replace the route");
         Expect(!route.Stop(other) && !route.Owns(other), "another pilot cannot use or cancel the route");
         for (int second = 0; second <= 180; second++)
         {

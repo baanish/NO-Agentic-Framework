@@ -56,11 +56,11 @@ public static class AiRules
     /// <summary>One pilot by identity. Keep steering toward the last point after reaching it.</summary>
     public sealed class Route<T> where T : class
     {
-        T? owner;
+        public T? Owner { get; private set; }
         T? guiding;
         List<(double X, double Z, double AltM, double? SpeedMps)> points = new();
         public int Reached { get; private set; }
-        public bool Owns(T pilot) => owner != null && ReferenceEquals(owner, pilot);
+        public bool Owns(T pilot) => Owner != null && ReferenceEquals(Owner, pilot);
 
         // Nested idle calls must never inherit another pilot's landing guard.
         public T? BeginIdle(T pilot, bool eligible)
@@ -78,11 +78,13 @@ public static class AiRules
         public bool Guiding(T pilot) => Owns(pilot) && ReferenceEquals(guiding, pilot);
         public void EndIdle(T? previous) => guiding = previous;
 
-        public void Start(T pilot, string text)
+        public bool Start(T pilot, string text)
         {
+            if (Owner != null && !Owns(pilot)) return false;
             points = ParsePoints(text, out string why) ?? throw new ArgumentException(why);
-            owner = pilot;
+            Owner = pilot;
             Reached = 0;
+            return true;
         }
 
         public (double X, double Z, double AltM) Next(double x, double z)
@@ -102,7 +104,7 @@ public static class AiRules
 
         public void Clear()
         {
-            owner = guiding = null;
+            Owner = guiding = null;
             points.Clear();
             Reached = 0;
         }
@@ -141,8 +143,8 @@ public static class AiRules
         bool Shape(params string[] keys) => args.Count == keys.Length && keys.All(args.ContainsKey);
         if (args.TryGetValue(CommandArgs.Route, out var route))
         {
-            if (!args.TryGetValue(CommandArgs.Unit, out var name) || string.IsNullOrWhiteSpace(name))
-                return "route requires a named unit";
+            if (!args.TryGetValue(CommandArgs.Unit, out var name) || string.IsNullOrWhiteSpace(name) || name == CommandArgs.Own)
+                return "route requires a named AI aircraft";
             if (route == "false" && Shape(CommandArgs.Unit, CommandArgs.Route)) return null;
             if (route != "true" || !Shape(CommandArgs.Unit, CommandArgs.Route, CommandArgs.Points))
                 return "use unit with route=true and points, or route=false alone";

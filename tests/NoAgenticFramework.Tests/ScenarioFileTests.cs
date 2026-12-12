@@ -415,6 +415,10 @@ internal static class ScenarioFileTests
     /// <summary>The game-AI layer's steps and the truth tier, against a mission that places an AI fighter and a SAM.</summary>
     static void AiStepsAndTruthTier()
     {
+        const string Route = """{ "ai": { "unit": "Bandit1", "route": true, "points": "1,2,3000" } }, """;
+        Parse(Route + """{ "ai": { "unit": "Bandit1", "route": false } }, """ + Check, Units, FixturesDir);
+        ExpectContains(Errors(Route.Replace("Bandit1", "SAM1") + Check, Units, FixturesDir)[0], "no AI aircraft");
+        ExpectContains(ScenarioFile.List(FixturesDir), "route=true points=x,z,alt_m;...");
         Parse("{ \"ai\": { \"unit\": \"Bandit1\", \"hold_fire\": true } }, { \"ai\": { \"unit\": \"Bandit1\", \"fire\": 1, \"station\": 1, \"target\": \"own,SAM1\" } }, " + Check, Units, FixturesDir);
         ExpectContains(Errors("{ \"ai\": { \"unit\": \"Bandit1\", \"fire\": 1, \"station\": 1, \"target\": \"own,SAM9\" } }, " + Check, Units, FixturesDir)[0], "no unit in the mission or an earlier spawn is named \"SAM9\"");
         ExpectContains(Errors("{ \"ai\": { \"unit\": \"Bandit9\", \"flares\": 1 } }, " + Check, Units, FixturesDir)[0], "no unit in the mission or an earlier spawn is named \"Bandit9\"");

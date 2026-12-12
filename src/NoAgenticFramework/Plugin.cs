@@ -554,7 +554,7 @@ public sealed class Plugin : BaseUnityPlugin
         reply[ReplyFields.Disabled] = new[]
             {
                 (CommandNames.Fly, Fly.Missing), ("fly mode=ai", Handoff.Missing), ("fly mode=takeoff", Handoff.Missing), ("fly mode=land", Handoff.Missing), ("fly mode=taxi", Handoff.Missing),
-                (CommandNames.Ai, GameAi.Missing), ("fly mode=ai target=", GameAi.Missing), ("act hold=", InputController.Missing),
+                (CommandNames.Ai, GameAi.Missing), ("ai route=", GameAi.RouteMissing), ("fly mode=ai target=", GameAi.Missing), ("act hold=", InputController.Missing),
                 ("camera mode=cockpit", ScreenshotCamera.CockpitMissing), (CommandNames.Hangar, HangarMenu.Missing), (CommandNames.Input, VirtualInput.Missing),
             }.Where(d => d.Item2.Length > 0)
             .Select(d => new Dictionary<string, string> { [ReplyFields.Command] = d.Item1, [ReplyFields.Member] = d.Item2 }).ToList();

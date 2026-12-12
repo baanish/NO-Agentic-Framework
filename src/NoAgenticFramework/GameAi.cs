@@ -31,7 +31,7 @@ internal static class GameAi
     static AccessTools.FieldRef<AIPilotCombatModes, Unit>? currentTarget;
     static MethodInfo? assess;
     static readonly AiRules.Route<Pilot> route = new();
-    static string routeMissing = "AIPilotCombatModes.NoTarget";
+    public static string RouteMissing { get; private set; } = "AIPilotCombatModes.NoTarget";
 
     /// <summary>The first game member the pin needs that this build lacks, or empty. A missing member disables only <c>ai</c>.</summary>
     public static string Missing { get; private set; } = "";
@@ -57,9 +57,10 @@ internal static class GameAi
         }
 
         var idle = AccessTools.DeclaredMethod(typeof(AIPilotCombatModes), "NoTarget", new[] { typeof(bool), typeof(bool) });
-        if (idle != null)
+        if (Handoff.Missing.Length > 0) RouteMissing = Handoff.Missing;
+        else if (idle != null)
         {
-            routeMissing = Plugin.PatchSite(harmony, "ai route", () => harmony.Patch(idle,
+            RouteMissing = Plugin.PatchSite(harmony, "ai route", () => harmony.Patch(idle,
                 prefix: new HarmonyMethod(typeof(GameAi), nameof(IdlePrefix)),
                 postfix: new HarmonyMethod(typeof(GameAi), nameof(IdlePostfix)),
                 finalizer: new HarmonyMethod(typeof(GameAi), nameof(IdleFinalizer))), idle);
@@ -101,12 +102,12 @@ internal static class GameAi
 
     static bool CanGuide(Pilot pilot)
     {
+        if (pilot == null || pilot.dead || pilot.ejected || pilot.playerControlled || pilot.currentState is not AIPilotCombatModes)
+            return false;
         var ac = pilot.aircraft;
         if (ac == null || ac.disabled || ac.remoteSim || ac.Player != null || ac.SavedUnit is SavedAircraft { playerControlled: true }
-            || ac.NetworkHQ == null || pilot.dead || pilot.ejected
-            || GameManager.GetLocalAircraft(out var own) && own == ac
-            || pilot.currentState is not AIPilotCombatModes || pilot.pilotType != Pilot.PilotType.Plane
-            || ac.autopilot is not AutopilotPlane || ac.IsLanded() || ac.radarAlt < 10f) return false;
+            || ac.NetworkHQ == null || GameManager.GetLocalAircraft(out var own) && own == ac
+            || ac.IsLanded() || ac.GetFuelLevel() <= 0.2f) return false;
         var parts = ac.GetAllParts();
         foreach (var part in parts)
             if (part == null || ObservationRules.PartHealth(part.hitPoints, part.IsDetached()) != 1) return false;
@@ -114,17 +115,17 @@ internal static class GameAi
     }
 
     // Limit the landing veto to the synchronous idle decision. A low fuel return stays with the game.
-    static void IdlePrefix(Pilot ___pilot, object ___fuelChecker, out Pilot? __state)
+    static void IdlePrefix(Pilot ___pilot, bool checkMode, object ___fuelChecker, out Pilot? __state)
     {
-        __state = route.BeginIdle(___pilot, route.Owns(___pilot) && CanGuide(___pilot)
+        __state = route.BeginIdle(___pilot, !checkMode || route.Owns(___pilot) && CanGuide(___pilot)
             && AgenticPathState.HasEnoughFuel(___fuelChecker));
     }
 
     internal static bool Guiding(Pilot pilot) => route.Guiding(pilot);
 
-    static void IdlePostfix(Pilot ___pilot, ref GlobalPosition ___destination)
+    static void IdlePostfix(Pilot ___pilot, bool enterMode, bool checkMode, ref GlobalPosition ___destination)
     {
-        if (!Guiding(___pilot)) return;
+        if (!(enterMode || checkMode) || !Guiding(___pilot) || ___pilot.GetCurrentState() != "No Target") return;
         var at = ___pilot.aircraft.GlobalPosition();
         var point = route.Next(at.x, at.z);
         ___destination = new GlobalPosition((float)point.X, (float)point.AltM, (float)point.Z);
@@ -142,6 +143,7 @@ internal static class GameAi
 
     public static void Tick()
     {
+        if (route.Owner is { } pilot && !CanGuide(pilot)) route.Clear();
         foreach (var pair in orders.ToArray())
         {
             pair.Value.Tick();
@@ -197,14 +199,15 @@ internal static class GameAi
         if (AiAircraft(name, out var ac, fixedWing: routing) is { } refused) return refused;
         if (routing)
         {
+            if (UnitRegistry.allUnits.Count(u => !u.disabled && u.UniqueName == name) != 1)
+                return Plugin.Refuse($"unit={name} names more than one live unit");
             var pilot = ac.pilots[0];
             if (enabled == "false")
                 return route.Stop(pilot) ? Plugin.Ok() : Plugin.Refuse($"{name} has no route");
-            if (routeMissing.Length > 0 || Handoff.Missing.Length > 0)
-                return Plugin.Refuse($"ai route unavailable: {routeMissing}{Handoff.Missing}");
-            if (!CanGuide(pilot)) return Plugin.Refuse($"{name} needs an intact airborne AI pilot in normal flight");
-            route.Start(pilot, args[CommandArgs.Points]);
-            return Plugin.Ok();
+            if (RouteMissing.Length > 0) return Plugin.Refuse($"ai route unavailable: {RouteMissing}");
+            if (!CanGuide(pilot)) return Plugin.Refuse($"{name} needs an intact airborne aircraft on its combat AI with more than 20% fuel");
+            return route.Start(pilot, args[CommandArgs.Points]) ? Plugin.Ok()
+                : Plugin.Refuse("another aircraft has a route; clear it with route=false first");
         }
         if (args.TryGetValue(CommandArgs.HoldFire, out var value))
         {

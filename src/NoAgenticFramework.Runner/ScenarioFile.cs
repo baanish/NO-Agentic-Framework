@@ -873,6 +873,7 @@ public static class ScenarioFile
             Line($"  {command} arguments", args);
         }
 
+        Line("  ai unit=<UniqueName> idle route", new[] { "route=true points=x,z,alt_m;...", "route=false" });
         Line($"  {CommandNames.Time} {CommandArgs.Scale}", new[] { CommandArgs.TimeScaleRange });
         Line($"  {CommandNames.Hangar} actions, exactly one a step ({CommandArgs.Weapon} with {CommandArgs.Station}), for a player with no aircraft", HangarRules.Actions);
         Line($"  {CommandNames.Input} actions, exactly one a step (a place is <x>,<y> in screen pixels, unit:<UniqueName>|unit:own for that unit's icon on the open full map, or a UI graphic's name or <Parent>/<name>)", new[] {
@@ -1550,6 +1551,12 @@ public static class ScenarioFile
         if (AiRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrong)
         {
             errors.Add($"{at}.ai: {wrong}");
+            return;
+        }
+
+        if (body.TryGetProperty(CommandArgs.Route, out _))
+        {
+            Known(Ref.Aircraft, Str(body, CommandArgs.Unit, $"{at}.ai.unit", errors), $"{at}.ai.unit", errors, earlier);
             return;
         }
 
