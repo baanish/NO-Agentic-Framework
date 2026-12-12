@@ -667,6 +667,10 @@ internal static class InterpreterTests
         Expect(run.Results.Last().Outcome == Outcome.Pass, run.Results.Last().Detail);
         var sent = run.Sent.Single(s => s.Command.StartsWith("ai "));
         ExpectText($"{sent.Peer} {sent.Command}", "host ai damage=engine_L amount=0.2 unit=client_jet");
+
+        var interrupted = RunWindow(1, 1, 5, ["host", "client"], steps: [hit], takeoverS: 1, handBackS: 2);
+        Expect(interrupted.Results.Last().Outcome == Outcome.Inconclusive && !interrupted.Sent.Any(s => s.Command.StartsWith("ai ")),
+            "a takeover on the client's first sample must stop the host damage command");
     }
 
     static (List<StepResult> Results, List<(string Peer, string Command, double WallS)> Sent, TestClock Clock) RunWindow(

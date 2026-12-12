@@ -107,6 +107,15 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     return;
                 }
 
+                bool clientDamage = current.Spec.Role == GroupRules.Client && step.Kind == CommandNames.Act
+                    && step.Args.Any(a => a.StartsWith(CommandArgs.Damage + "=", StringComparison.Ordinal));
+                if (clientDamage && AwaitSample(trace.Records.Count) is { } missing)
+                {
+                    Report(new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, missing));
+                    AwaitOwner();
+                    return;
+                }
+
                 bool watch = !step.IsCommand && step.Kind != StepKinds.Slices;
                 var carried = watch && handoff?.Peer == current ? handoff : null;
                 int from = carried?.Samples ?? trace.Records.Count;
@@ -119,7 +128,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 }
 
                 StepResult result;
-                (result, handoff) = !watch ? (step.IsCommand ? Command(step) : Slices(step, from), null) : Watch(step, from, commandFrom ?? carried?.Events ?? from);
+                (result, handoff) = !watch ? (step.IsCommand ? Command(step, clientDamage) : Slices(step, from), null) : Watch(step, from, commandFrom ?? carried?.Events ?? from);
                 Report(result);
                 if (result.Outcome == Outcome.Pass && step.Kind is CommandNames.Freeze or CommandNames.Unfreeze)
                 {
@@ -707,7 +716,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         return result.Outcome == Outcome.Pass || Gate(Outcome.Inconclusive, result.Detail);
     }
 
-    StepResult Command(Step step)
+    StepResult Command(Step step, bool clientDamage = false)
     {
         if (Takeover() is not null)
         {
@@ -718,11 +727,8 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         try
         {
             JsonElement reply;
-            if (current.Spec.Role == GroupRules.Client && step.Kind == CommandNames.Act && step.Args.Any(a => a.StartsWith(CommandArgs.Damage + "=", StringComparison.Ordinal)))
+            if (clientDamage)
             {
-                if (AwaitSample(from) is { } missing)
-                    return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, missing);
-
                 var sample = trace.Records.Last(r => r.Kind == RecordKinds.Sample);
                 string unit = sample.Text(SampleFields.OwnName);
                 if (string.IsNullOrWhiteSpace(unit) || sample.Fields.GetValueOrDefault(SampleFields.OwnAlive) is not true)
@@ -970,10 +976,12 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// <summary>Waits for a sample at or after position <paramref name="from"/> in the trace; the reason instead when none comes.</summary>
     string? AwaitSample(int from)
     {
-        var until = Now.AddSeconds(StallS);
+        var lastAdvance = Now;
         while (!trace.Records.Skip(from).Any(r => r.Kind == RecordKinds.Sample))
         {
-            if ((Interrupted() ?? (Now > until ? $"harness: no sample for {StallS} s (see LogOutput.log)" : null)) is { } why)
+            if (Recording)
+                lastAdvance = Now;
+            if ((Interrupted() ?? ((Now - lastAdvance).TotalSeconds > StallS ? $"harness: no sample for {StallS} s (see LogOutput.log)" : null)) is { } why)
             {
                 return why;
             }
@@ -981,7 +989,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             Pause();
         }
 
-        return null;
+        return Interrupted();
     }
 
     /// <summary>
@@ -1070,6 +1078,8 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// <summary>The sim time a step is told at: the window's, or while frozen the sample's, since the window ran on wall time.</summary>
     double DecidedAt(Window window, TraceRecord sample) => frozen ? sample.T : window.DecidedAt;
 
+    bool Recording => videos.Any(v => v.Peer == current && Now < v.Until && VideoEvent(v) is null);
+
     /// <summary>
     /// Why the steps can't go on (<see cref="Interrupted"/>), or that sim time has stood still for <see cref="StallS"/> since it
     /// last advanced past <paramref name="lastT"/>. A recording in progress on this peer holds its game's frame whenever the
@@ -1078,7 +1088,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// </summary>
     string? Halted(ref double lastT, ref DateTime lastAdvance)
     {
-        if (LatestClock > lastT || videos.Any(v => v.Peer == current && Now < v.Until && VideoEvent(v) is null))
+        if (LatestClock > lastT || Recording)
         {
             lastT = LatestClock;
             lastAdvance = Now;
