@@ -879,7 +879,7 @@ public static class ScenarioFile
         Line($"Truth paths ({SampleFields.AnyKey} is an AI aircraft's UniqueName or {TruthFields.Own} for the player's own pilot under {TruthFields.AiList}, a mission unit's UniqueName"
             + $" under {TruthFields.UnitList}, a missile spawn step's name under {TruthFields.MissileList}, a faction's name then a unit type under {TruthFields.FactionList}; a condition reads player paths or truth paths, never both, and a run records"
             + $" truth, the {EventNames.AiLaunch} event included, only when a step reads a truth path or waits on {EventNames.AiLaunch})", TruthFields.All.Select(p => p + Kind(p)));
-        Line("Events", EventNames.Fields.Select(e => $"{e.Key} ({string.Join(", ", e.Value.Select(f => f + (EventNames.NumberFields.Contains(f) ? " (number)" : "")
+        Line("Events", EventNames.Fields.Select(e => $"{e.Key} ({string.Join(", ", e.Value.Select(f => f + (EventNames.NumberFields.Contains(f) ? " (number)" : EventNames.BoolFields.Contains(f) ? " (boolean)" : "")
             + (EventNames.Choices.TryGetValue(f, out var values) ? $" (one of {string.Join(" ", values)})" : "")))})"));
         Line("Spawn kinds", CommandArgs.SpawnKinds);
         Line($"Catalog kinds ({CommandArgs.KindHardpoints} takes {CommandArgs.Type}=<aircraft jsonKey>)", CommandArgs.CatalogKinds);
@@ -2013,9 +2013,10 @@ public static class ScenarioFile
 
             // A filter of the wrong type, a string outside the field's values, or a missile no spawn named can never equal the
             // trace's value, so the check would FAIL after the boot.
-            if (TraceFile.Scalar(c.GetProperty(field)) is not { } value || (number ? value is not double : value is not string))
+            bool boolean = EventNames.BoolFields.Contains(field);
+            if (TraceFile.Scalar(c.GetProperty(field)) is not { } value || (number ? value is not double : boolean ? value is not bool : value is not string))
             {
-                errors.Add($"{at}.{field}: {field} is {(number ? "a number" : "a string")}");
+                errors.Add($"{at}.{field}: {field} is {(number ? "a number" : boolean ? "a boolean" : "a string")}");
             }
             else if (EventNames.Choices.TryGetValue(field, out var values) && !values.Contains((string)value))
             {
