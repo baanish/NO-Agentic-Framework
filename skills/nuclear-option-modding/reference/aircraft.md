@@ -119,8 +119,8 @@ code paths but not yet proven in game.
   multiplier is the user's balance call.
 - Run `call mass` on clone and donor with matching fuel, payload and `physics` mode. Divide clone
   by donor separately for `mass_kg`, pitch `ixx_kgm2`, yaw `iyy_kgm2` and roll `izz_kgm2`
-  (`docs/REFERENCE.md:300-306`, `Plugin.cs:651-662`, `ObservationRules.cs:177-207`). Retest each
-  axis after each gain change. One helicopter clone measured 4.3 times its donor's pitch inertia
+  (`Plugin.cs:651-662`, `ObservationRules.cs:177-207`). Retest each axis after each gain change.
+  One helicopter clone measured 4.3 times its donor's pitch inertia
   at 1.8 times its mass and flipped on a fast pull. Neither ratio gives a gain multiplier or
   tuning target, and that case does not establish inertia as the sole cause.
 - Before each game build, check that every part has a collider on its own GameObject with real

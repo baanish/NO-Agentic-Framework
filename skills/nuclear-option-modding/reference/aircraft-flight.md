@@ -95,12 +95,12 @@ as the largest sustained sum divided by loaded weight, minus one.
 **Handling at speed.** Match donor and clone speed, altitude, load and `physics` mode before each
 run. Use `fly mode=off`, then a short `act hold=Pitch value=-1 seconds=<s>` for a snap pull and
 release. Run sustained full back (`value=-1`) and full forward (`value=1`) separately. A face hold
-can drift and overrides manual pitch
-(`PilotPlayerState.cs:60-68,128-133`, `docs/REFERENCE.md:187-192,233`).
+can drift and overrides manual pitch (`PilotPlayerState.cs:60-68,128-133`; see "Act, spawn and
+restart" and "Flight" in `docs/REFERENCE.md`).
 
 Verify demand and return to zero in `own.ctl.in.pitch`. Compare `own.ctl.out.pitch`,
 `own.pitch_rate_dps` and `own.pitch_deg` with the donor through recovery. Watch for flips and
-growing oscillations (`docs/WRITING-SCENARIOS.md:273-287`).
+growing oscillations (see "Debug an aircraft's handling" in `docs/WRITING-SCENARIOS.md`).
 
 ## High-lift devices and flaps (0.34.2)
 
