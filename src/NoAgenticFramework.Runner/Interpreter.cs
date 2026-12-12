@@ -1038,7 +1038,14 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                         }, next);
                     }
 
-                    return (Decided(step, window, state, sample, DecidedAt(window, sample)), next);
+                    var decision = Decided(step, window, state, sample, DecidedAt(window, sample));
+                    int lossFrom = Math.Max(first, eventsFrom);
+                    if (decision.Outcome == Outcome.Fail && !scenario.Measure
+                        && Verdict.InterruptedCheck(condition, step.Label, records.Skip(lossFrom).Take(events - lossFrom)) is { } reason)
+                    {
+                        decision = decision with { Outcome = Outcome.Inconclusive, Detail = reason };
+                    }
+                    return (decision, next);
                 }
             }
 

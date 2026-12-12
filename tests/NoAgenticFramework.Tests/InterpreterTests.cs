@@ -403,14 +403,14 @@ internal static class InterpreterTests
     /// <paramref name="steps"/> against samples the game writes 0.1 s apart: the first 30, from <paramref name="sample"/> by
     /// number and time since the first step began, land in one read inside the first step's window, then one a read.
     /// </summary>
-    static List<StepResult> RunBatch(string steps, Func<int, double, TraceRecord[]> sample)
+    internal static List<StepResult> RunBatch(string steps, Func<int, double, TraceRecord[]> sample, bool measure = false)
     {
         var clock = new TestClock();
         using var process = Process.GetCurrentProcess();
         var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", Array.Empty<PluginEntry>(), Array.Empty<ConfigSetting>()),
             Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
         var records = (List<TraceRecord>)peer.Trace.Records;
-        var scenario = new Scenario { MissionName = "long_run", TimeoutS = 30, Steps = ScenarioFileTests.Parse(steps).Steps };
+        var scenario = new Scenario { MissionName = "long_run", TimeoutS = 30, Steps = ScenarioFileTests.Parse(steps).Steps, Measure = measure };
         var results = new List<StepResult>();
         Interpreter? interpreter = null;
         int readyTicks = 0, n = 0;
