@@ -47,6 +47,7 @@ internal static class GameAiTests
         args["unit"] = "own";
         Expect(AiRules.ArgsError(args) != null, "the player is not an AI aircraft");
         Expect(CliArguments.Validate(["call", "ai", "unit=Tour", "route=true", "points=1,2,3000"]) == null, "route call");
+        Expect(CliArguments.Validate(["call", "ai", "unit=Tour", "route=true", "points=1,2,0"]) == null, "the game refuses bad points in its JSON reply");
         Expect(CliArguments.Validate(["call", "ai", "unit=Tour", "route=false", "unit=Other"]) != null, "two units in one route call");
     }
 

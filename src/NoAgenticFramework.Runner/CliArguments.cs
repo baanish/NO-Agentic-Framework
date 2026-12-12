@@ -244,13 +244,11 @@ internal static class CliArguments
         }
         if (args is ["call", CommandNames.Ai, ..] && args.Skip(2).Any(a => a.StartsWith(CommandArgs.Route + "=", StringComparison.Ordinal)))
         {
-            var order = new Dictionary<string, string>();
             foreach (string pair in args.Skip(2))
             {
-                int split = pair.IndexOf('=');
-                if (!order.TryAdd(pair[..split], pair[(split + 1)..])) return $"repeated ai argument {pair[..split]}";
+                string key = pair[..pair.IndexOf('=')];
+                if (!seen.Add(key)) return $"repeated ai argument {key}";
             }
-            return AiRules.ArgsError(order);
         }
         return null;
     }
