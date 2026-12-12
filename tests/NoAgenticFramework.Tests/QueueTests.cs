@@ -23,6 +23,7 @@ internal static class QueueTests
         ("a queue reads its file again before each run, so a line appended while it runs is run too", Appended),
         ("a queue started again skips the lines its state says ran, and refuses the state of another queue file of the same name", Restart),
         ("a queue retries only the refused occurrence, not a launched INCONCLUSIVE run of the same scenario", RetryRefused),
+        ("a partial retry preserves the later refusal until its own retry", PartialRetry),
         ("a queue started again after every line ran, or on a file emptied since, runs nothing, says why in its summary and exits 2, not the earlier runs' 0", RestartAllRan),
         ("a queue folder's stop file ends the queue before its next run, keeping the runs so far in the summary", Stop),
         ("a queue checks the PC before each run and stops before the line it would start when a game runs, naming the check", PcBusy),
@@ -182,6 +183,21 @@ internal static class QueueTests
         string summary = RunQueue.Summary(StateFile, runs, stopped);
         ExpectContains(summary, "2 runs, 1 PASS, 1 INCONCLUSIVE.");
         ExpectContains(summary, "Refused line 2 (own_aircraft.scenario.jsonc): setup: bad flags");
+    }
+
+    static void PartialRetry()
+    {
+        string? state = null;
+        RunQueue.Drive([], () => Queue("nightly.queue"), () => false, () => false,
+            line => ("", new Verdict(Outcome.Inconclusive, $"setup: refused {line.Number}")), rows => state = RunQueue.StateJson(StateFile, rows));
+        var prior = RunQueue.ParseState(state, StateFile);
+        var (_, why) = RunQueue.Drive(prior, () => "", () => false, () => false, Pass, _ => { });
+        ExpectText(why ?? "", "Ran nothing: the queue file lists no scenario.");
+        List<QueueRun> saved = [];
+        RunQueue.Drive(prior, () => Queue("nightly.queue"), () => saved.Count > 0, () => false, Pass, rows => saved = rows);
+        ExpectText(string.Join(" ", saved.Select(r => r.Line)), "2 4 6");
+        ExpectText(saved[0].Folder, "runs/2");
+        ExpectText(saved[1].Reason, "setup: refused 4");
     }
 
     static void RestartAllRan()

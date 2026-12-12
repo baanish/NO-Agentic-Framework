@@ -380,12 +380,14 @@ public static partial class Game
     /// starts with it and the player's Steam launch options apply: the process started here is Steam's, which hands the
     /// arguments to the running client and exits, and the game's own PID is the NuclearOption process that appears next.
     /// </summary>
-    public static Process Launch(string gameDir, IReadOnlyList<string> arguments, IReadOnlyCollection<int> ours, bool steam = false)
+    public static Process Launch(string gameDir, IReadOnlyList<string> arguments, IReadOnlyCollection<int> ours, bool steam = false, Action? onLaunch = null)
     {
         RefuseOwnerGame(ours);
         if (!steam)
         {
-            return Process.Start(StartInfo(gameDir, arguments, steamExe: null))!;
+            var process = Process.Start(StartInfo(gameDir, arguments, steamExe: null)) ?? throw new HarnessException("no game process started");
+            onLaunch?.Invoke();
+            return process;
         }
 
         var before = RunningGamePids();
@@ -394,7 +396,9 @@ public static partial class Game
         {
         }
 
-        var game = Process.GetProcessById(NewGamePid(before, RunningGamePids, Thread.Sleep));
+        int pid = NewGamePid(before, RunningGamePids, Thread.Sleep);
+        onLaunch?.Invoke();
+        var game = Process.GetProcessById(pid);
 
         // A Process opened by PID holds no handle, and without one ExitCode throws once the game has exited.
         _ = game.SafeHandle;

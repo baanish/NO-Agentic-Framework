@@ -742,8 +742,9 @@ internal static class Program
         }
 
         Session.CommandFolder = folder;
+        int skipped = done.Count(r => r.Folder.Length > 0);
         Console.WriteLine($"queue folder {folder}: a {RunQueue.StopFile} file there ends the queue before its next run"
-            + (done.Count > 0 ? $"; {done.Count} line(s) already ran and are skipped" : ""));
+            + (skipped > 0 ? $"; {skipped} line(s) already ran and are skipped" : ""));
         var (runs, stopped) = RunQueue.Drive(done, () => ReadQueueFile(file), () => RunQueue.StopRequested(folder), () => cancelled,
             line =>
             {
@@ -1118,12 +1119,11 @@ internal static class Program
 
                 var args = Args(peer);
                 var ours = peers.Where(p => p.Game is not null).Select(p => p.Game!.Id).ToList();
-                peer.Game = batchDir is null ? Game.Launch(gameDir, args, ours, options.Steam)
+                peer.Game = batchDir is null ? Game.Launch(gameDir, args, ours, options.Steam, () => options.OnLaunch?.Invoke(runDir))
                     : BatchRun.LaunchMember(batchDir, siblings => Game.Launch(gameDir, args, [.. ours, .. siblings], options.Steam));
                 if (peer == host)
                 {
                     game = peer.Game;
-                    options.OnLaunch?.Invoke(runDir);
                     session?.SetGame(game.Id, peer.Channel!.Port);
                     record["pid"] = game.Id;
                 }

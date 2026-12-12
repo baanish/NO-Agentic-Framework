@@ -213,7 +213,8 @@ public static class RunQueue
     public static (List<QueueRun> Runs, string? Stopped) Drive(IEnumerable<QueueRun> done, Func<string> read, Func<bool> stopRequested, Func<bool> cancelled,
         Func<QueueLine, (string Folder, Verdict Verdict)> run, Action<List<QueueRun>> save, Func<string?>? pcBusy = null)
     {
-        var runs = done.ToList();
+        var runs = done.Where(r => r.Folder.Length > 0).ToList();
+        var pending = done.Where(r => r.Folder.Length == 0).ToList();
         int earlier = runs.Count;
         List<QueueLine> lines;
         while (Next(lines = Lines(read()), runs) is { } line)
@@ -225,24 +226,25 @@ public static class RunQueue
             var started = DateTime.UtcNow;
             var (folder, verdict) = run(line);
             runs.Add(new QueueRun(line.Number, line.Text, line.Occurrence, folder, Verdict.Word(verdict.Outcome), verdict.Reason, started, (DateTime.UtcNow - started).TotalSeconds));
-            save(runs);
+            pending.RemoveAll(r => r.Text == line.Text && r.Occurrence == line.Occurrence);
+            save([.. runs, .. pending]);
         }
 
         if (cancelled()) return (runs, "Stopped after the last line: Ctrl+C.");
-        if (earlier == 0 || runs.Count > earlier) return (runs, null);
+        if (runs.Count > earlier) return (runs, null);
         return (runs, lines.Count == 0 ? "Ran nothing: the queue file lists no scenario."
             : $"Ran nothing: every line had already run in an earlier start of this queue, as {StateFile} lists. "
             + $"A line is matched by its path, never by its flags or the queue's, so to run them again, with these flags or others, delete {StateFile}.");
     }
 
-    /// <summary>Only launched runs count on restart. A refusal stays in this start's list so the queue advances past it.</summary>
+    /// <summary>The attempts a queue folder's state holds, none when it has no state yet; refused when the state is another queue file's.</summary>
     public static List<QueueRun> ParseState(string? json, string file)
     {
         if (json is null) return [];
         var state = JsonSerializer.Deserialize<State>(json, Runs.Json) ?? throw new InvalidDataException("the queue state is empty");
         if (!string.Equals(Path.GetFullPath(state.File), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"the queue folder holds the state of {state.File}, another queue file of the same name; rename this one");
-        return state.Runs.Where(r => r.Folder.Length > 0).ToList();
+        return state.Runs;
     }
 
     public static string StateJson(string file, List<QueueRun> runs) => JsonSerializer.Serialize(new State(Path.GetFullPath(file), runs), Runs.Json);
