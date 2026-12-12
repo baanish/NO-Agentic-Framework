@@ -165,6 +165,21 @@ public static class MissionLint
         }
     }
 
+    public static string? PlayerType(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var players = List(doc.RootElement, "aircraft").Where(a => a.ValueKind == JsonValueKind.Object
+                && a.TryGetProperty("playerControlled", out var p) && p.ValueKind == JsonValueKind.True).ToList();
+            return players.Count == 1 ? Text(players[0], "type") : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The types of the aircraft, vehicles and ships the mission places, which the game looks up in its Encyclopedia as it spawns them.</summary>
     public static List<string> UnitTypes(string json)
     {

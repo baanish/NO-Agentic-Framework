@@ -30,7 +30,9 @@ internal static class Fly
     static bool aiming;
     static Unit? faceUnit;
     static GlobalPosition faceAt;
-    static float faceAglM, collective;
+    static float collective;
+    static bool assist;
+    public static float? AglM { get; private set; }
 
     /// <summary>The first game member Fly needs that this build lacks, or empty. A missing member disables only <c>fly</c>.</summary>
     public static string Missing { get; private set; } = "";
@@ -101,9 +103,18 @@ internal static class Fly
         target = aircraft;
         faceUnit = unit;
         faceAt = point;
-        faceAglM = aglM;
+        AglM = aglM;
+        assist = aircraft.flightAssist;
         collective = aircraft.GetInputs().throttle;
         Faces = true;
+    }
+
+    public static void EngageHover(Aircraft ac, float agl, float heading, float? pitch)
+    {
+        EngageFacing(ac, null, ac.GlobalPosition(), agl);
+        Faces = false;
+        hdgDeg = heading % 360f;
+        pitchDeg = pitch;
     }
 
     /// <summary>The faced unit's position while it lives, else the last one read, so a destroyed target leaves the nose where it was.</summary>
@@ -118,7 +129,32 @@ internal static class Fly
     }
 
     /// <summary>Lets go of the hold alone.</summary>
-    public static void LetGo() => target = null;
+    public static void LetGo()
+    {
+        var ac = target;
+        target = null;
+        faceUnit = null;
+        Faces = false;
+        if (AglM != null)
+        {
+            AglM = null;
+            if (ac != null) Restore(ac, assist);
+        }
+    }
+
+    internal static void Restore(Aircraft ac, bool savedAssist)
+    {
+        // Match the player axis to the last collective, including inverted and negative axes.
+        if (ac.pilots.Length > 0 && ac.pilots[0] != null && ac.pilots[0].playerState != null)
+            simulatedThrottle!(ac.pilots[0].playerState) = StickFor(ac, ac.GetInputs().throttle);
+        if (ac.flightAssist != savedAssist) ac.SetFlightAssist(savedAssist);
+    }
+
+    public static void Tick()
+    {
+        if (AglM != null && (!Engaged || !GameManager.GetLocalAircraft(out var ac) || ac != target
+            || ac.pilots.Length == 0 || ac.pilots[0] == null || ac.pilots[0].dead)) LetGo();
+    }
 
     /// <summary>Lets go of the hold, and gives the pilot back from a game AI state flying it; <paramref name="why"/> goes in the log.</summary>
     public static void Release(string why)
@@ -140,9 +176,21 @@ internal static class Fly
         {
             pilotStrength!(__instance) = gloc!(__instance).SimulateGLOC(pilot.gForce);
             var ac = pilot.aircraft;
-            if (Faces)
+            if (AglM is float height)
             {
-                ac.autopilot.BoresightAim(FaceAim(), faceAglM);
+                if (Faces) ac.autopilot.BoresightAim(FaceAim(), height);
+                else if (pitchDeg is float pitch)
+                {
+                    var direction = Quaternion.Euler(-pitch, hdgDeg, 0f) * Vector3.forward;
+                    ac.autopilot.BoresightAim(ac.GlobalPosition() + direction * AimAheadM, height);
+                }
+                else
+                {
+                    // Hover adds altitudeHold to destination.y. Keep the captured horizontal point.
+                    faceAt.y = FlightRules.GroundHeight(ac.GlobalPosition().y, ac.radarAlt);
+                    ac.autopilot.Hover(faceAt, height, Quaternion.Euler(0f, hdgDeg, 0f) * Vector3.forward);
+                }
+
                 collective = ac.GetInputs().throttle;
                 return false;
             }
@@ -157,7 +205,7 @@ internal static class Fly
         }
         catch (Exception e)
         {
-            target = null;
+            LetGo();
             Plugin.Log.LogError("Fly released after an error: " + e);
             return true;
         }
@@ -191,13 +239,13 @@ internal static class Fly
 
     static void ThrottlePostfix(PilotPlayerState __instance)
     {
-        if (!Engaged)
+        if (!Engaged || target!.pilots.Length == 0 || target.pilots[0] == null || target.pilots[0].playerState != __instance)
         {
             return;
         }
 
-        // A face hold's collective is BoresightAim's, set each physics step; the player's throttle read between steps would replace it.
-        float held = Faces ? collective : (float)FlightRules.RampedThrottle(rampFrom, throttle, Time.time - rampStart, rampS);
+        // A helicopter hold's collective is the autopilot's, set each physics step; the player's throttle read between steps would replace it.
+        float held = AglM != null ? collective : (float)FlightRules.RampedThrottle(rampFrom, throttle, Time.time - rampStart, rampS);
         controlInputs!(__instance).throttle = held;
         simulatedThrottle!(__instance) = StickFor(target!, held);
     }

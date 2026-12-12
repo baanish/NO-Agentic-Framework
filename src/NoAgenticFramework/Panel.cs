@@ -149,6 +149,14 @@ internal sealed class Panel : MonoBehaviour
         GameManager.GetLocalAircraft(out var ac);
         double altitude = ac != null ? ac.GlobalPosition().y : 0;
         double heading = ac != null ? ObservationRules.CompassDeg(ac.transform.forward.x, ac.transform.forward.z) : 0;
+        if (ac != null && ac.autopilot is AutopilotHelo)
+        {
+            float agl = mode == A.ModeTakeoff ? 50f : ac.radarAlt;
+            Send(CommandNames.Fly, "mode=" + mode, "alt_agl_m=" + agl.ToString(CultureInfo.InvariantCulture),
+                "hdg_deg=" + heading.ToString(CultureInfo.InvariantCulture));
+            return;
+        }
+
         float throttle = mode == A.ModeTakeoff ? 1f : ac != null ? Mathf.Clamp01(ac.GetInputs().throttle) : 0;
         Send(CommandNames.Fly, "mode=" + mode,
             "alt_msl_m=" + (altitude + (mode == A.ModeTakeoff ? 500 : 0)).ToString(CultureInfo.InvariantCulture),
@@ -158,7 +166,7 @@ internal sealed class Panel : MonoBehaviour
     /// <summary>Land's next airbase: the player's side's airbases and carriers, nearest first from where the aircraft is now, then the nearest again.</summary>
     void NextLandTarget()
     {
-        var targets = GameManager.GetLocalAircraft(out var ac) && ac != null ? Handoff.LandTargets(ac) : new List<(string Name, string Label)>();
+        var targets = GameManager.GetLocalAircraft(out var ac) && ac != null && ac.autopilot is AutopilotPlane ? Handoff.LandTargets(ac) : new List<(string Name, string Label)>();
         int next = targets.FindIndex(t => t.Name == landAt) + 1;
         (landAt, landLabel) = next < targets.Count ? targets[next] : ((string?)null, "nearest");
     }

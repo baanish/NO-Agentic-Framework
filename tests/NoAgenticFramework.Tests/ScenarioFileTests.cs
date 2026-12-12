@@ -440,6 +440,19 @@ internal static class ScenarioFileTests
             "(aircraft by name: own, Bandit1, Bandit 1.A)");
         Expect(Parse(Truth.Replace("Bandit1", TruthFields.Own), Units, FixturesDir).ReadsTruth, "truth.ai.own reads the player's own pilot");
 
+        const string hover = """{ "fly": { "mode": "hold", "hdg_deg": 30, "alt_agl_m": 100, "pitch_deg": -3 } }, """;
+        const string helo = Units + """ "aircraft": "AttackHelo1", """;
+        Parse(hover + Check, helo, FixturesDir);
+        ExpectContains(Errors(hover + Check, Top)[0], "needs a helicopter");
+        Parse(hover + Check, Top + """ "aircraft": "AttackHelo1", """);
+        Parse(hover.Replace("hold", "takeoff") + Check, helo, FixturesDir);
+        Parse(hover + Check, helo.Replace("AttackHelo1", "Custom"), FixturesDir);
+        ExpectContains(Errors(hover + Check, helo.Replace("AttackHelo1", "Fighter1"), FixturesDir)[0], "needs a helicopter");
+        ExpectContains(Errors(hover + Check, helo.Replace("AttackHelo1", "QuadVTOL1"), FixturesDir)[0], "tiltwing");
+        ExpectContains(Errors(hover.Replace("-3", "90") + Check, helo, FixturesDir)[0], "pitch_deg=90");
+        ExpectContains(Errors(hover.Replace("100", "0") + Check, helo, FixturesDir)[0], "alt_agl_m=0");
+        ExpectText(MissionLint.PlayerType("""{"aircraft":[{"type":"Fighter1"},{"playerControlled":true,"type":"AttackHelo1"}]}""")!, "AttackHelo1");
+
         // fly: each mode's arguments, and ai's target a unit
         var fly = Parse("{ \"fly\": { \"mode\": \"takeoff\", \"alt_msl_m\": 1500, \"hdg_deg\": 90, \"throttle\": 1 } }, { \"fly\": { \"mode\": \"ai\", \"target\": \"Bandit1\" } },"
             + " { \"fly\": { \"mode\": \"ai\" } }, { \"fly\": { \"mode\": \"land\" } }, { \"fly\": { \"mode\": \"off\" } }, " + Check, Units, FixturesDir);

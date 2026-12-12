@@ -305,6 +305,7 @@ public sealed class Plugin : BaseUnityPlugin
         if (gate == GateStates.Active)
         {
             observation!.Update();
+            Fly.Tick();
             Handoff.Tick();
             airbaseSpawn?.Tick();
             MissionReady();
@@ -484,6 +485,7 @@ public sealed class Plugin : BaseUnityPlugin
     // what flushes those to LogOutput.log.
     void OnDestroy()
     {
+        Fly.Release("plugin unloaded");
         noActivate?.Dispose();
         trace?.Dispose();
     }
@@ -858,11 +860,6 @@ public sealed class Plugin : BaseUnityPlugin
             return Ok();
         }
 
-        if (args.ContainsKey(CommandArgs.AltAglM))
-        {
-            return FaceCommand(args);
-        }
-
         // No default throttle: cruiseThrottle is 0.99 to 1.0, which is afterburner on the Fighter1. FlightRules.ArgsError has
         // already required every number read here, so Act.Number never meets a missing one.
         float alt = 0, hdg = 0, throttle = 0, pitch = 0;
@@ -884,8 +881,30 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse("no player aircraft: wait for ready, or restart after an eject or a crash");
         }
 
-        // A hold flies a fixed-wing's 9-argument AutoAim, an empty virtual on a helicopter's or tiltwing's autopilot
-        // (Autopilot.cs:284-294), and the game's takeoff, landing and combat states hand off fixed-wing jets only.
+        var kind = ac.autopilot switch
+        {
+            AutopilotHelo => FlightRules.PilotKind.Helicopter,
+            AutopilotTiltwing => FlightRules.PilotKind.Tiltwing,
+            AutopilotPlane => FlightRules.PilotKind.Plane,
+            _ => FlightRules.PilotKind.Unknown,
+        };
+        if (FlightRules.AircraftError(kind, mode, args.ContainsKey(CommandArgs.AltAglM), args.ContainsKey(CommandArgs.Target)) is { } error)
+            return Refuse($"{ac.definition.jsonKey} ({ac.autopilot.GetType().Name}): {error}");
+
+        if (kind == FlightRules.PilotKind.Helicopter)
+        {
+            if (ac.pilots.Length == 0 || ac.pilots[0] == null || ac.pilots[0].dead || ac.pilots[0].playerState == null)
+                return Refuse("no live player pilot");
+            if (args.ContainsKey(CommandArgs.Face) || args.ContainsKey(CommandArgs.X)) return FaceCommand(args, ac);
+            float agl = 0;
+            Act.Number(args, CommandArgs.AltAglM, ref agl);
+            float? attitude = args.ContainsKey(CommandArgs.PitchDeg) ? pitch : null;
+            if (mode != CommandArgs.ModeHold) return Handoff.TakeHelicopter(ac, mode!, agl, hdg, attitude);
+            Fly.Release("fly mode=hold");
+            Fly.EngageHover(ac, agl, hdg, attitude);
+            return Ok();
+        }
+
         if (ac.autopilot is not AutopilotPlane)
         {
             return Refuse($"fly mode={mode} flies a fixed-wing only; this {ac.definition.jsonKey} flies with {(ac.autopilot != null ? ac.autopilot.GetType().Name : "no autopilot")}");
@@ -907,18 +926,8 @@ public sealed class Plugin : BaseUnityPlugin
     /// <c>fly mode=hold face=|x= z= alt_agl_m=</c>: a helicopter only, since AutopilotHelo's BoresightAim flies it and the
     /// fixed-wing's is an empty virtual (Autopilot.cs:288). A tiltwing has its own BoresightAim, so it is refused too.
     /// </summary>
-    static Dictionary<string, object?> FaceCommand(Dictionary<string, string> args)
+    static Dictionary<string, object?> FaceCommand(Dictionary<string, string> args, Aircraft ac)
     {
-        if (!GameManager.GetLocalAircraft(out var ac) || ac.disabled)
-        {
-            return Refuse("no player aircraft: wait for ready, or restart after an eject or a crash");
-        }
-
-        if (ac.autopilot is not AutopilotHelo)
-        {
-            return Refuse($"fly mode=hold {CommandArgs.AltAglM}= faces a helicopter only; this {ac.definition.jsonKey} flies with {(ac.autopilot != null ? ac.autopilot.GetType().Name : "no autopilot")}");
-        }
-
         // FlightRules.FaceError has already required every number read here.
         float agl = 0, x = 0, z = 0;
         Act.Number(args, CommandArgs.AltAglM, ref agl);

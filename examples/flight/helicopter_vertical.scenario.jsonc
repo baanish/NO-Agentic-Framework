@@ -1,0 +1,18 @@
+// Ground start with the helicopter override. Requires a friendly vertical landing point.
+{
+  "mission": "runway_start",
+  "aircraft": "AttackHelo1",
+  "mods": "clean",
+  "speed": 1,
+  "timeout": 420,
+  "steps": [
+    { "require": { "path": "own.type", "eq": "AttackHelo1" } },
+    { "fly": { "mode": "takeoff", "hdg_deg": 0, "alt_agl_m": 50 } },
+    { "wait": { "path": "fly.mode", "eq": "hold" }, "timeout": 90 },
+    { "check": { "path": "fly.alt_err_m", "near": 0, "tol": 5 }, "within": 45, "for": 2 },
+    { "fly": { "mode": "land" } },
+    { "check": { "path": "own.pilot", "eq": "landing" }, "within": 2 },
+    { "wait": { "path": "fly.mode", "eq": "off" }, "timeout": 240 },
+    { "check": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.alt_agl_m", "lt": 3 } ] } }
+  ]
+}

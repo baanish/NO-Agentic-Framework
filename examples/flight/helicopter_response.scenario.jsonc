@@ -1,0 +1,27 @@
+// Separate assisted attitude from the one-second manual pulse. Compare the full 50 Hz trace through recovery.
+{
+  "mission": "face_target.mission.json",
+  "mods": "clean",
+  "speed": 1,
+  "sample_hz": 50,
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.type", "eq": "AttackHelo1" } },
+    { "fly": { "mode": "hold", "hdg_deg": 30, "alt_agl_m": 150 } },
+    { "wait": { "all": [ { "path": "fly.alt_err_m", "near": 0, "tol": 10 }, { "path": "fly.hdg_err_deg", "near": 0, "tol": 5 } ] }, "timeout": 40, "hold": 2 },
+    { "fly": { "mode": "hold", "hdg_deg": 30, "alt_agl_m": 150, "pitch_deg": -3 } },
+    { "check": { "path": "own.pitch_deg", "near": -3, "tol": 2 }, "within": 15, "for": 1 },
+    { "fly": { "mode": "off" } },
+    { "act": { "hold": "Pitch", "value": -0.25, "seconds": 1 } },
+    { "require": { "path": "own.ctl.in.pitch", "near": -0.25, "tol": 0.03 }, "within": 1, "for": 0.4 },
+    { "record": { "path": "own.ctl.in.pitch" }, "label": "stick demand" },
+    { "record": { "path": "own.ctl.out.pitch" }, "label": "filtered demand" },
+    { "record": { "path": "own.pitch_rate_dps" }, "label": "pitch rate during demand" },
+    { "record": { "path": "own.pitch_deg" }, "label": "attitude during demand" },
+    { "check": { "path": "own.ctl.in.pitch", "near": 0, "tol": 0.01 }, "within": 2, "for": 0.5 },
+    { "record": { "path": "own.ctl.in.pitch" }, "label": "released stick" },
+    { "record": { "path": "own.ctl.out.pitch" }, "label": "filtered release" },
+    { "record": { "path": "own.pitch_rate_dps" }, "label": "pitch rate after release" },
+    { "record": { "path": "own.pitch_deg" }, "label": "attitude after release" }
+  ]
+}

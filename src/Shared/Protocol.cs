@@ -157,7 +157,8 @@ public static class CommandNames
 
     /// <summary>
     /// <c>fly mode=</c>: <c>hold</c> flies the player's fixed-wing at an altitude, heading and throttle through AutoAim inside the
-    /// player's own state, or with <c>face</c> or <c>x</c> and <c>z</c> holds a helicopter's nose on a unit or a ground point; <c>ai</c>, <c>takeoff</c>, <c>land</c> and <c>taxi</c> hand its pilot to the game's own combat, takeoff, landing and taxi AI states behind the hand-off guards (decision 1,
+    /// player's own state. Helicopters hold hdg_deg and alt_agl_m with optional pitch_deg, also after takeoff,
+    /// or with <c>face</c> or <c>x</c> and <c>z</c> holds a helicopter's nose on a unit or a ground point; <c>ai</c>, <c>takeoff</c>, <c>land</c> and <c>taxi</c> hand its pilot to the game's own combat, takeoff, landing and taxi AI states behind the hand-off guards (decision 1,
     /// depth 3), <c>ai</c> with an optional <c>target</c> it holds, <c>land</c> with an optional <c>target</c> airbase or carrier to land at; <c>off</c> lets go. <see cref="FlightRules.ArgsError"/> says
     /// which arguments each mode takes.
     /// </summary>
@@ -1285,6 +1286,7 @@ public static class SampleFields
     public const string IsTarget = "is_target";
     public const string AgeS = "age_s";
     public const string Mode = "mode";
+    /// <summary>Measured minus requested metres, AGL on helicopter holds and MSL on plane altitude holds.</summary>
     public const string AltErrM = "alt_err_m";
     public const string HdgErrDeg = "hdg_err_deg";
     /// <summary>A face hold's degrees between the aircraft's nose and the line to what it faces.</summary>

@@ -92,6 +92,15 @@ as the largest sustained sum divided by loaded weight, minus one.
   `RotorShaft` rows of `own.engines` (`FlightTelemetry.cs:173-196`). `GetThrust` reports only axial
   thrust and `GetMaxThrust` returns zero (`RotorShaft.cs:296-304`).
 
+**Helicopter checks.** Hover with `fly mode=hold hdg_deg=90 alt_agl_m=150`, then add `pitch_deg=-3`
+for a nose attitude, which lets the aircraft drift. Compare `fly.alt_err_m`, `fly.hdg_err_deg` and
+`own.pitch_deg`, and check the ground height is counted once. A vertical takeoff with the same
+heading and height holds from 20 m, and `fly mode=land` without a target lands at a vertical landing
+point. Check flight assist and the collective after a release. There's no helicopter taxi or combat
+AI hand-off, and tiltwings can't be aimed reliably. For a one second stick input at 1x on
+AttackHelo1, see `examples/flight/helicopter_response.scenario.jsonc`. All of this still needs a
+live run.
+
 **Handling at speed.** Match donor and clone speed, altitude, load and `physics` mode before each
 run. Use `fly mode=off`, then a short `act hold=Pitch value=-1 seconds=<s>` for a snap pull and
 release. Run sustained full back (`value=-1`) and full forward (`value=1`) separately. A face hold

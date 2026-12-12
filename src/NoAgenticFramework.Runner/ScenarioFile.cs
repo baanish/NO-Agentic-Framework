@@ -342,6 +342,7 @@ public static class ScenarioFile
         }
         if (playerAircraft is not null && (string.IsNullOrWhiteSpace(playerAircraft) || observe || peers.Count > 0 || (Str(root, "mission", "mission", errors)?.StartsWith(BuiltIn, StringComparison.Ordinal) ?? false)))
             errors.Add("aircraft: use a nonempty jsonKey with a single-player mission file and a player aircraft, without observe or peers");
+        string? playerType = playerAircraft;
         List<string> units = new(), aircraft = new();
         List<string>? landings = null;
         if (Str(root, "mission", "mission", errors) is not { } mission)
@@ -383,6 +384,7 @@ public static class ScenarioFile
                 errors.AddRange(MissionLint.Errors(missionJson, peers.Count, peers.Where(p => p.SpawnAt is not null).Select(p => (p.Name, p.SpawnAt!)).ToList(), steamHost, observe, joined)
                     .Select(e => $"mission {mission}: {e}"));
                 units = MissionLint.ContactNames(missionJson, group: peers.Count > 0);
+                if (!observe && peers.Count == 0) playerType ??= MissionLint.PlayerType(missionJson);
                 aircraft = MissionLint.AircraftNames(missionJson);
                 landings = MissionLint.LandingNames(missionJson);
                 if (root.TryGetProperty("wind", out _) && !MissionLint.HasEnvironment(missionJson))
@@ -497,7 +499,7 @@ public static class ScenarioFile
             // Each peer of a group refers to what was made or watched on it; the mission's names are every peer's.
             int i = 0;
             Earlier New(IReadOnlyList<string>? loaded, PeerSpec? peer) =>
-                new(new List<string>(), new List<string>(), new List<string>(ui), units, new List<string>(), new List<string>(), loaded, new List<string>(), aircraft, new List<string>()) { Peer = peer, Checks = checks, Networked = steamHost || joined, Landings = landings };
+                new(new List<string>(), new List<string>(), new List<string>(ui), units, new List<string>(), new List<string>(), loaded, new List<string>(), aircraft, new List<string>()) { Peer = peer, Checks = checks, Networked = steamHost || joined, Landings = landings, PlayerType = playerType };
             var earliers = peers.Count == 0 ? new Dictionary<string, Earlier> { [""] = New(guids, null) }
                 : peers.ToDictionary(p => p.Name, p => New(Guids(p.Tier, p.Plugins, "", new List<string>()), p));
             string host = peers.Count == 0 ? "" : peers[0].Name;
@@ -873,6 +875,7 @@ public static class ScenarioFile
             Line($"  {command} arguments", args);
         }
 
+        Line("  fly helicopter", new[] { "mode=hold|takeoff alt_agl_m= hdg_deg= [pitch_deg=]", "mode=hold alt_agl_m= (face= or x= z=)", "mode=land (nearest vertical point)", "mode=off" });
         Line($"  {CommandNames.Time} {CommandArgs.Scale}", new[] { CommandArgs.TimeScaleRange });
         Line($"  {CommandNames.Hangar} actions, exactly one a step ({CommandArgs.Weapon} with {CommandArgs.Station}), for a player with no aircraft", HangarRules.Actions);
         Line($"  {CommandNames.Input} actions, exactly one a step (a place is <x>,<y> in screen pixels, unit:<UniqueName>|unit:own for that unit's icon on the open full map, or a UI graphic's name or <Parent>/<name>)", new[] {
@@ -952,6 +955,8 @@ public static class ScenarioFile
 
         /// <summary>A two-PC half (run --steam-mp or --join, lint --steam-mp): its sample carries the net group too.</summary>
         public bool Networked { get; init; }
+
+        public string? PlayerType { get; init; }
 
         /// <summary>The mission's airbases and ships by name, which fly mode=land's target names, as earlier ship spawns do; null for one of the game's own missions, whose names lint can't read.</summary>
         public IReadOnlyList<string>? Landings { get; init; }
@@ -1314,6 +1319,11 @@ public static class ScenarioFile
             if (FlightRules.ArgsError(mode, body.EnumerateObject().Select(p => p.Name)) is { } wrong)
             {
                 errors.Add($"{at}.fly: {wrong}");
+            }
+            else if (FlightRules.AircraftError(FlightRules.StockPilot(earlier.PlayerType), mode,
+                body.TryGetProperty(CommandArgs.AltAglM, out _), body.TryGetProperty(CommandArgs.Target, out _)) is { } refusal)
+            {
+                errors.Add($"{at}.fly: {earlier.PlayerType}: {refusal}");
             }
 
             if (mode == CommandArgs.ModeLand)

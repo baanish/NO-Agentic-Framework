@@ -292,6 +292,66 @@ internal static class Handoff
         return Plugin.Ok();
     }
 
+    static (Aircraft Aircraft, bool Assist, float Agl, float Heading, float? Pitch)? helicopter;
+    static Queue<Aircraft>[] landingQueues = Array.Empty<Queue<Aircraft>>();
+
+    public static Dictionary<string, object?> TakeHelicopter(Aircraft ac, string next, float agl, float heading, float? pitch)
+    {
+        if (Missing.Length > 0) return Plugin.Refuse($"fly mode={next} needs {Missing}");
+        var hq = ac.NetworkHQ;
+        if (hq == null) return Plugin.Refuse("helicopter has no faction");
+        bool airborne = ac.radarAlt > ac.definition.spawnOffset.y + 1f;
+        if (next == CommandArgs.ModeTakeoff ? airborne : !airborne)
+            return Plugin.Refuse(airborne ? "vertical takeoff starts on the ground" : "vertical landing starts airborne");
+
+        var queues = Array.Empty<Queue<Aircraft>>();
+        if (next == CommandArgs.ModeLand)
+        {
+            var query = new RunwayQuery { RunwayType = RunwayQueryType.Vertical, MinSize = ac.definition.length };
+            var nearest = hq.GetNearestAirbase(ac.transform.position, query);
+            if (nearest == null || nearest.verticalLandingPoints == null
+                || !nearest.verticalLandingPoints.Any(v => v != null && v.point != null && v.IsSuitable(query) && v.IsAvailable()))
+                return Plugin.Refuse("no available suitable vertical landing point at the nearest friendly airbase");
+
+            queues = hq.GetAirbases().Where(a => a != null && a.verticalLandingPoints != null)
+                .SelectMany(a => a.verticalLandingPoints).Where(v => v != null).Select(v => v.GetLandingQueue())
+                .Where(q => q != null).Distinct().ToArray();
+            if (queues.Any(q => q.Contains(ac) && !landingQueues.Contains(q)))
+                return Plugin.Refuse("this aircraft is already registered for another vertical landing");
+        }
+
+        var p = ac.pilots[0];
+        PilotBaseState state = next == CommandArgs.ModeTakeoff ? new AIHeloTakeoffState() : new AIHeloLandingState();
+        Fly.Release($"fly mode={next}");
+        helicopter = (ac, ac.flightAssist, agl, heading, pitch);
+        pilot = p;
+        mode = next;
+        ejectTold = false;
+        // Replacing a landing releases its registration first. Track only additions during this entry.
+        landingQueues = queues.Where(q => !q.Contains(ac)).ToArray();
+        try
+        {
+            Fly.gloc!(p.playerState).ResetGLOC();
+            p.currentState = state;
+            state.EnterState(p);
+            if (pilot == null) return Plugin.Refuse($"helicopter {next} ended during entry");
+            landingQueues = landingQueues.Where(q => q.Contains(ac)).ToArray();
+            return Plugin.Ok();
+        }
+        catch (Exception e)
+        {
+            GiveBack("helicopter state entry failed");
+            return Plugin.Refuse($"{next} failed: {e.Message}");
+        }
+    }
+
+    static void FinishTakeoff()
+    {
+        var h = helicopter!.Value;
+        GiveBack("vertical takeoff reached 20 m AGL");
+        Fly.EngageHover(h.Aircraft, h.Agl, h.Heading, h.Pitch);
+    }
+
     /// <summary>The runway query the landing state searches with (AIPilotLandingState.cs:94-101).</summary>
     static RunwayQuery LandingQuery(Aircraft ac)
     {
@@ -425,6 +485,27 @@ internal static class Handoff
         pilot = parked = null;
         landAt = null;
 
+        if (helicopter is { } h)
+        {
+            helicopter = null;
+            try
+            {
+                if (p != null && p.currentState != p.playerState) p.currentState?.LeaveState();
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Leaving helicopter state: " + e);
+            }
+            finally
+            {
+                if (p != null) p.currentState = p.playerState;
+                foreach (var queue in landingQueues) FlightRules.RemoveRegistration(queue, h.Aircraft);
+                landingQueues = Array.Empty<Queue<Aircraft>>();
+                if (h.Aircraft != null) Fly.Restore(h.Aircraft, h.Assist);
+            }
+            return;
+        }
+
         // Destroyed with its mission (a restart's reload) is nothing to give back.
         if (p == null)
         {
@@ -484,6 +565,19 @@ internal static class Handoff
     /// </summary>
     public static void Tick()
     {
+        if (helicopter is { } h)
+        {
+            var aircraft = h.Aircraft;
+            if (pilot == null || pilot.dead || aircraft == null || aircraft.disabled
+                || !GameManager.GetLocalAircraft(out var local) || local != aircraft)
+                GiveBack("lost helicopter");
+            else if (mode == CommandArgs.ModeTakeoff && FlightRules.TakeoffComplete(aircraft.radarAlt))
+                FinishTakeoff();
+            else if (mode == CommandArgs.ModeLand && aircraft.IsLanded() && aircraft.speed < 0.5f)
+                GiveBack("vertical landing stopped");
+            return;
+        }
+
         if (pilot == null)
         {
             return;
@@ -565,6 +659,17 @@ internal static class Handoff
         if (pilot == null || __instance != pilot)
         {
             return true;
+        }
+
+        if (helicopter is { } h)
+        {
+            // The stock next state can be null on a player pilot. Never construct a combat state to receive it.
+            if (!__instance.dead && h.Aircraft != null && !h.Aircraft.disabled && mode == CommandArgs.ModeTakeoff
+                && state is null or AIHeloCombatState or AIHeloTransportState
+                && FlightRules.TakeoffComplete(h.Aircraft.radarAlt))
+                FinishTakeoff();
+            else GiveBack("helicopter state ended");
+            return __instance.dead;
         }
 
         string from = __instance.GetCurrentState(), to = state?.GetType().Name ?? "no state";
