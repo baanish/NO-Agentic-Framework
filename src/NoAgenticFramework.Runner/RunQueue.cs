@@ -229,7 +229,8 @@ public static class RunQueue
             runs.Add(new QueueRun(line.Number, line.Text, line.Occurrence, folder, Verdict.Word(verdict.Outcome), verdict.Reason, started, (DateTime.UtcNow - started).TotalSeconds));
             pending.RemoveAll(r => r.Text == line.Text && r.Occurrence == line.Occurrence);
             save([.. runs, .. pending]);
-            if (stopOnFailure && verdict.ExitCode != 0) break;
+            if (stopOnFailure && verdict.ExitCode != 0)
+                return ([.. runs, .. pending], cancelled() ? $"Stopped after line {line.Number}: Ctrl+C." : null);
         }
 
         if (cancelled()) return (runs, "Stopped after the last line: Ctrl+C.");

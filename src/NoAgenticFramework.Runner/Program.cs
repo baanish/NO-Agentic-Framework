@@ -57,7 +57,11 @@ internal static class Program
     static int Main(string[] args)
     {
         args = CliArguments.PositionalFirst(args);
-        if (Environment.GetEnvironmentVariable(Mcp.ChildEnv) is not null)
+        if (Environment.GetEnvironmentVariable("NO_AGENTIC_UTF8") == "1" && Console.IsOutputRedirected)
+        {
+            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
+        }
+        else if (Environment.GetEnvironmentVariable(Mcp.ChildEnv) is not null)
         {
             Console.OutputEncoding = new UTF8Encoding(false);
         }
@@ -89,13 +93,7 @@ internal static class Program
         }
         if (args[0] == "status")
         {
-            try
-            {
-                var status = RunnerDiagnostics.Status(args.ElementAtOrDefault(1));
-                using var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
-                stdout.WriteLine(status.ToJsonString(Runs.Json));
-                return 0;
-            }
+            try { Console.WriteLine(RunnerDiagnostics.Status(args.ElementAtOrDefault(1)).ToJsonString(Runs.Json)); return 0; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or System.ComponentModel.Win32Exception)
             { Console.Error.WriteLine(e.Message); return 2; }
         }

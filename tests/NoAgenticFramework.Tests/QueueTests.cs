@@ -199,6 +199,10 @@ internal static class QueueTests
         ExpectText(string.Join(" ", saved.Select(r => r.Line)), "2 4 6");
         ExpectText(saved[0].Folder, "runs/2");
         ExpectText(saved[1].Reason, "setup: refused 4");
+        var (failed, stopped) = RunQueue.Drive(prior, () => Queue("nightly.queue"), () => false, () => false,
+            _ => ("runs/2", new Verdict(Outcome.Fail, "failed")), _ => { }, stopOnFailure: true);
+        ExpectText(string.Join(" ", failed.Select(r => r.Line)), "2 4 6");
+        Expect(RunQueue.ExitCode(failed, stopped is not null) == 2, "the pending refusals still count");
     }
 
     static void RestartAllRan()

@@ -22,7 +22,7 @@ python examples/queue-lifecycle/lifecycle.py "checks/ready.queue"
 4. On exit 0, checks `queue.json`: every line in the file ran, each in its own run folder, each PASS or MEASURED, and `status` reports each run restored.
 5. Prints the queue's `summary.md` to stdout.
 
-Successful checks stay quiet. A failed command prints its output to stderr and keeps its exit code. A failed check in the script itself exits 1.
+Successful checks stay quiet. A failed command prints its output to stderr and keeps its exit code. A failed check in the script itself exits 1. The script sets `NO_AGENTIC_UTF8=1` for its child commands to capture stdout as UTF-8 without changing the console code page.
 
 ## Tests
 

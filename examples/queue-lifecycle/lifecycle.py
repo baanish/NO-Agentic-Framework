@@ -1,6 +1,7 @@
 """Run one fresh, prepared queue from the project root."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import signal
@@ -11,7 +12,7 @@ CHECK_ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError)
 
 
 def check_status(cli, *folder):
-    output = subprocess.check_output([cli, "status", *folder])
+    output = invoke(cli, "status", *folder)
     status = json.loads(output)
     run = status["run"]
     if (status["live"] is not False or status["restore_pending"] is not False
@@ -20,8 +21,12 @@ def check_status(cli, *folder):
         raise ValueError(f"Cannot confirm an idle, restored session for {run}")
 
 
+def invoke(*args):
+    return subprocess.check_output(list(args), env={**os.environ, "NO_AGENTIC_UTF8": "1"})
+
+
 def execute(cli, queue, stop_if_running=None):
-    queue = queue.resolve()
+    queue = Path(os.path.abspath(queue))
     if queue.suffix.lower() != ".queue":
         raise ValueError("Expected a .queue file")
     state = Path(".agentic", "queues", queue.name, "queue.json")
@@ -39,9 +44,9 @@ def execute(cli, queue, stop_if_running=None):
     if not expected or state.exists():
         raise ValueError("Use a nonempty queue with a fresh filename")
 
-    subprocess.check_output([cli, "doctor"])
+    invoke(cli, "doctor")
     check_status(cli)
-    subprocess.check_output([cli, "lint", queue])
+    invoke(cli, "lint", queue)
     if state.exists() or queue.read_text(encoding="utf-8-sig") != original:
         raise ValueError("Queue changed during readiness checks")
     command = [cli, "queue", queue, "--stop-on-failure"]
@@ -50,7 +55,7 @@ def execute(cli, queue, stop_if_running=None):
     # The console sends Ctrl+C to both processes. Let the runner finish restoring.
     previous = signal.signal(signal.SIGINT, lambda *_: None)
     try:
-        output = subprocess.check_output(command)
+        output = invoke(*command)
     except subprocess.CalledProcessError:
         try:
             check_status(cli)
@@ -59,7 +64,7 @@ def execute(cli, queue, stop_if_running=None):
         raise
     finally:
         signal.signal(signal.SIGINT, previous)
-    if b"line(s) already ran and are skipped" in output:
+    if re.search(rb"(?m)^queue folder .*; \d+ line\(s\) already ran and are skipped\r?$", output):
         raise ValueError("Queue skipped earlier runs")
 
     result = json.loads(state.read_text(encoding="utf-8-sig"))

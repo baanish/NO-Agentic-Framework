@@ -22,7 +22,8 @@ internal static class BatchRun
     /// <summary>Written in the batch folder on Ctrl+C: each member's game runs without the batch's console, so it watches for this.</summary>
     internal const string CancelFile = "cancel";
 
-    const string GamesFile = Session.BatchGamesFile, Summary = "batch.json";
+    const string GamesFile = Session.BatchGamesFile;
+    internal const string Summary = "batch.json";
 
     /// <summary>
     /// Launches a member's game, one member at a time: the launch refuses a Nuclear Option it did not start, so it is told

@@ -155,6 +155,8 @@ internal static class CommandSurfaceTests
 
     static void Status()
     {
+        var batch = Path.GetDirectoryName(Fixture(Path.Combine("restored-batch", "batch.json")))!;
+        ExpectText(RunnerDiagnostics.Status(batch)["restore_completed"]?.ToJsonString() ?? "null", "true");
         var marker = new SessionMarker("launch", "folder", "mission", 42);
         var record = JsonNode.Parse("""{"pid":42,"tier":"mirror","input":"on","launch_kind":"launch","args":"-input","games":[{"pid":42,"launched_utc":"2026-12-06T14:30:05Z","exited_utc":null}],"restore":{"prefs_differ":[],"missions_match":true}}""")!.AsObject();
         var live = RunnerDiagnostics.Describe(marker, true, "folder", record);
