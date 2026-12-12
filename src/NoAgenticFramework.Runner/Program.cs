@@ -1468,6 +1468,7 @@ internal static class Program
             Scenario = scenario.Name, Tier = scenario.Tier, GameBuild = (string)record["game_build"]!, Folder = runDir,
             DurationS = (double)record["duration_s"]!, FocusedS = focused, Window = (string)focus["window"]!, Repo = repo,
             Plugins = peers.SelectMany(p => p.PluginLines.Select(line => group ? $"{p.Name}: {line}" : line)).ToList(), TestedSources = underTest.Select(u => (u.Source, u.FramePrefixes)).ToList(), Files = files, Noise = noise,
+            FrameworkFrames = peers.SelectMany(p => p.Loaded).FirstOrDefault(p => p.Guid == Protocol.PluginGuid).FramePrefixes ?? Verdict.FrameworkPrefixes,
             Artifacts = artifactLines,
             NotRun = summary.NotRun, Notes = summary.Notes, Speed = SpeedPlan.Line(speedReport),
             Locked = lockChanges.Count > 0 ? string.Join(", ", lockChanges) + " after launch" : "",

@@ -228,7 +228,8 @@ internal static class RunEnding
         }
 
         var log = Verdict.ParseBepInExLog(File.ReadAllText(logPath));
-        var frameworkError = Verdict.FrameworkErrors(log);
+        var frameworkFrames = loaded.FirstOrDefault(p => p.Guid == Protocol.PluginGuid).FramePrefixes;
+        var frameworkError = Verdict.FrameworkErrors(log, frameworkFrames);
         foreach (var (source, guid, framePrefixes) in underTest)
         {
             var namesakes = Verdict.Namesakes(loaded, source);
@@ -244,7 +245,7 @@ internal static class RunEnding
             report(frameworkError);
         }
 
-        return Verdict.Noise(log, underTest.Select(u => (u.Source, u.FramePrefixes)).ToList(), loaded.Select(l => (l.Source, l.FramePrefixes)).ToList());
+        return Verdict.Noise(log, underTest.Select(u => (u.Source, u.FramePrefixes)).ToList(), loaded.Select(l => (l.Source, l.FramePrefixes)).ToList(), frameworkFrames);
     }
 
     /// <summary>

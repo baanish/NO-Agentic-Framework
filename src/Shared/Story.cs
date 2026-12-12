@@ -28,6 +28,7 @@ public sealed record StoryRun
 
     /// <summary>Log source and stack-frame prefixes of each plugin under test: every Warning and above from them is told in time order.</summary>
     public IReadOnlyList<(string Source, string[] FramePrefixes)> TestedSources { get; init; } = new List<(string Source, string[] FramePrefixes)>();
+    public string[] FrameworkFrames { get; init; } = Verdict.FrameworkPrefixes;
 
     /// <summary>Errors from everyone else, from LogOutput.log; listed after the header, never judged.</summary>
     public IReadOnlyList<NoiseLine> Noise { get; init; } = new List<NoiseLine>();
@@ -186,7 +187,7 @@ public static class Story
             }
         }
 
-        body.AddRange(LogLines(trace, run.TestedSources.Append((Protocol.PluginName, Verdict.FrameworkPrefixes)).ToList()));
+        body.AddRange(LogLines(trace, run.TestedSources.Append((Protocol.PluginName, run.FrameworkFrames)).ToList()));
 
         // A command that went through already has its "sent" line from the trace; a video's results say more, its MP4 above all.
         foreach (var s in results.Where(s => !(StepKinds.IsCommand(s.Kind) && s.Outcome == Outcome.Pass && s.Kind != CommandNames.Video && !s.Contaminated)))

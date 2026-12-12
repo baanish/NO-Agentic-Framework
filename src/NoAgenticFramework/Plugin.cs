@@ -536,14 +536,7 @@ public sealed class Plugin : BaseUnityPlugin
             reply[ReplyFields.Awaiting] = awaiting.ToArray();
         if (Encyclopedia.Lookup != null && Encyclopedia.Lookup.Count > 0)
             reply[ReplyFields.AircraftKeys] = Encyclopedia.Lookup.Values.OfType<AircraftDefinition>().Select(d => d.jsonKey).ToArray();
-        reply[ReplyFields.Plugins] = plugins ??= Chainloader.PluginInfos.Values.Select(p => new Dictionary<string, object?>
-        {
-            [ReplyFields.Guid] = p.Metadata.GUID,
-            [ReplyFields.Name] = p.Metadata.Name,
-            [ReplyFields.Version] = p.Metadata.Version.ToString(),
-            [ReplyFields.Path] = p.Location,
-            [ReplyFields.FramePrefixes] = p.Instance != null ? FramePrefixes(p.Instance.GetType().Assembly) : new string[0],
-        }).ToList();
+        reply[ReplyFields.Plugins] = plugins ??= LoadedPlugins();
 
         // The chainloader's own discovery, cached as it started: every plugin type per DLL, loaded or not.
         reply[ReplyFields.Discovered] = discovered ??= (TypeLoader.LoadAssemblyCache<PluginInfo>("chainloader") ?? new Dictionary<string, CachedAssembly<PluginInfo>>())
@@ -1105,30 +1098,31 @@ public sealed class Plugin : BaseUnityPlugin
         return $"relative {PlayerSettings.throttleUseRelative}, negative {PlayerSettings.throttleUseNegative}";
     }
 
-    /// <summary>
-    /// What a stack frame in this assembly starts with: each namespace, and each top-level type outside any namespace, with
-    /// "+" as well as "." after it since Mono prints a nested type (a lambda, a coroutine, a patch class) as Outer+Inner. Unity
-    /// stack text names no assembly. Compiler-generated names are left out, since the game's assembly has the same ones, and
-    /// so are System and Microsoft namespaces: there the compiler and polyfills put attribute types (NullableAttribute,
-    /// IsExternalInit) that never run, while any async code's frames, the game's included, pass through
-    /// System.Runtime.CompilerServices.
-    /// </summary>
-    static string[] FramePrefixes(Assembly assembly)
+    List<Dictionary<string, object?>> LoadedPlugins()
     {
-        Type?[] types;
+        var loaded = Chainloader.PluginInfos.Values;
+        var owners = FrameOwners.ByPlugin(loaded.ToDictionary(p => p.Metadata.GUID,
+            p => p.Instance != null ? PluginTypes(p.Instance.GetType().Assembly) : Array.Empty<Type>()));
+        File.WriteAllText(Path.Combine(runDir, Protocol.FrameOwnersFileName), JsonConvert.SerializeObject(owners));
+        return loaded.Select(p => new Dictionary<string, object?>
+        {
+            [ReplyFields.Guid] = p.Metadata.GUID,
+            [ReplyFields.Name] = p.Metadata.Name,
+            [ReplyFields.Version] = p.Metadata.Version.ToString(),
+            [ReplyFields.Path] = p.Location,
+        }).ToList();
+    }
+
+    static Type[] PluginTypes(Assembly assembly)
+    {
         try
         {
-            types = assembly.GetTypes();
+            return assembly.GetTypes();
         }
         catch (ReflectionTypeLoadException e)
         {
-            types = e.Types;
+            return e.Types.OfType<Type>().ToArray();
         }
-
-        return types.OfType<Type>()
-            .SelectMany(t => t.Namespace != null ? new[] { t.Namespace + "." } : t.DeclaringType == null && !t.Name.Contains('<') ? new[] { t.Name + ".", t.Name + "+" } : new string[0])
-            .Where(p => !p.StartsWith("System.", StringComparison.Ordinal) && !p.StartsWith("Microsoft.", StringComparison.Ordinal))
-            .Distinct().ToArray();
     }
 
     const uint EsContinuous = 0x80000000, EsSystemRequired = 0x00000001;

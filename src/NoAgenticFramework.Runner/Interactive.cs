@@ -229,7 +229,8 @@ internal static class Interactive
         trace.ReadNew();
         var underTest = Sources(Field("under_test"));
         var expected = Field("expected_errors") is { ValueKind: JsonValueKind.Array } e ? e.Deserialize<List<ExpectedError>>(Runs.Json)! : new();
-        var noise = RunEnding.JudgeLogs(runDir, underTest, Sources(Field("loaded")), expected, judged: true, results.Add);
+        var loaded = Sources(Field("loaded"));
+        var noise = RunEnding.JudgeLogs(runDir, underTest, loaded, expected, judged: true, results.Add);
         results.ForEach(r => say(RunEnding.StepLine(r)));
 
         // The game's own clock: a recovered session's game may have died long before the command that found it.
@@ -256,6 +257,7 @@ internal static class Interactive
             LaunchedBy = Field("launched_by") is { ValueKind: JsonValueKind.String } by ? by.GetString()! : "", Exit = RunGame.ExitLine(games),
             GameArgs = Field("game_args") is { ValueKind: JsonValueKind.Array } ga ? ga.EnumerateArray().Select(a => a.GetString()!).ToList() : new(),
             TestedSources = underTest.Select(u => (u.Source, u.FramePrefixes)).ToList(), Files = files, Noise = noise, Ended = ended,
+            FrameworkFrames = loaded.FirstOrDefault(p => p.Guid == Protocol.PluginGuid).FramePrefixes ?? Verdict.FrameworkPrefixes,
             Artifacts = Field("artifact_lines") is { ValueKind: JsonValueKind.Array } a ? a.EnumerateArray().Select(l => l.GetString()!).ToList() : new(),
             Notes = new[] { Field("steam_mp") is { ValueKind: JsonValueKind.True } ? "Multiplayer allowed under --steam-mp." : null,
                 Field("headless") is { ValueKind: JsonValueKind.True } ? Story.HeadlessNote : Field("potato") is { ValueKind: JsonValueKind.True } ? Story.PotatoNote : null }.OfType<string>().ToList(),

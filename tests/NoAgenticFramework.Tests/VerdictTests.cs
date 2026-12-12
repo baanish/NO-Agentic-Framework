@@ -24,6 +24,7 @@ internal static class VerdictTests
         ("the game's own errors don't fail the plugin under test", GameNoiseIsClean),
         ("an error from the plugin's log source fails it", SourceErrorFails),
         ("a Unity exception with a frame in the plugin fails it: a global type, a sibling namespace, or a .NET-style frame", FramesOutsideThePluginNamespace),
+        ("Unity frames name a declaring type, not a shared namespace or a type in two plugins", SharedNamespace),
         ("an expected error doesn't fail its plugin's log check, which counts it; any other error from the plugin still does", ExpectedErrorIsExcused),
         ("an expected error matched at least its min lines PASSes and one matched fewer FAILs the run, its Unity exceptions credited by frame", ExpectedErrorMissFails),
         ("a clean startup needs no retraction", () => Startup("", Outcome.Pass)),
@@ -256,6 +257,66 @@ internal static class VerdictTests
             "NO Missile Indicators", Indicators);
         Expect(r.Outcome == Outcome.Fail, $"expected FAIL, got {r}");
         ExpectContains(r.Detail, "Disabled after an error");
+    }
+
+    interface IHandler<T> { void Handle(); }
+
+    sealed class NestedPatch : IDisposable, IHandler<int[]>
+    {
+        void IDisposable.Dispose() { }
+        void IHandler<int[]>.Handle() { }
+    }
+    sealed class GenericPatch<T> { }
+
+    static void SharedNamespace()
+    {
+        var duplicate = System.Reflection.Assembly.Load(File.ReadAllBytes(typeof(Program).Assembly.Location)).GetType(typeof(Program).FullName!)!;
+        var owners = FrameOwners.ByPlugin(new()
+        {
+            ["One"] = [typeof(VerdictTests), typeof(NestedPatch), typeof(GenericPatch<>), typeof(Program)],
+            ["Other"] = [typeof(StoryTests), duplicate],
+            ["SameDll"] = [typeof(StoryTests)]
+        });
+        static string Thrown(string type) => $"[Error  : Unity Log] NullReferenceException\nStack trace:\nNoAgenticFramework.Tests.{type}.LateUpdate () (at <0>:0)\n";
+        var other = Verdict.ParseBepInExLog(Thrown("StoryTests"));
+        Expect(Verdict.LogCheck(other, "One", owners["One"]).Outcome == Outcome.Pass, "another plugin in the same namespace");
+        Expect(Verdict.LogCheck(other, "Other", owners["Other"]).Outcome == Outcome.Fail, "the declaring plugin");
+        Expect(Verdict.LogCheck(other, "SameDll", owners["SameDll"]).Outcome == Outcome.Fail, "the same declaring type under a second GUID");
+        Expect(Verdict.LogCheck(Log(Thrown("VerdictTests+NestedPatch")), "One", owners["One"]).Outcome == Outcome.Fail, "a nested patch");
+        Expect(Verdict.LogCheck(Log(Thrown("VerdictTests+GenericPatch`1[System.Int32]")), "One", owners["One"]).Outcome == Outcome.Fail, "a generic patch");
+        Expect(Verdict.LogCheck(Log(Thrown("VerdictTests+GenericPatch`1[System.Int32[]]")), "One", owners["One"]).Outcome == Outcome.Fail, "a generic patch over an array");
+        var disposal = Log("[Error  : Unity Log] Exception\n  at NoAgenticFramework.Tests.VerdictTests+NestedPatch.System.IDisposable.Dispose ()\n");
+        Expect(Verdict.LogCheck(disposal, "One", owners["One"]).Outcome == Outcome.Fail, "an explicit interface implementation");
+        var colon = Log("[Error  : Unity Log] Exception\nNoAgenticFramework.Tests.VerdictTests+NestedPatch:Run ()\n");
+        Expect(Verdict.LogCheck(colon, "One", owners["One"]).Outcome == Outcome.Fail, "a colon-separated Unity frame");
+        var caught = Log("[Error  : Unity Log] Exception\n  at NoAgenticFramework.Tests.VerdictTests+NestedPatch.Run ()\nStack trace:\nGame.Logger.Log ()\n");
+        Expect(Verdict.LogCheck(caught, "One", owners["One"]).Outcome == Outcome.Fail, "a caught exception before the logging stack");
+        foreach (string call in new[] { "Run()", "Run ()" })
+        {
+            var description = Log($"[Error  : Unity Log] Could not load patch:\nNoAgenticFramework.Tests.VerdictTests+NestedPatch:{call}\nStack trace:\nGame.Loader.Load ()\n");
+            Expect(Verdict.LogCheck(description, "One", owners["One"]).Outcome == Outcome.Pass, "a method named in a multiline message is not a stack frame");
+        }
+        var captured = Log("[Error  : Unity Log] Exception\nNoAgenticFramework.Tests.VerdictTests+NestedPatch:Run ()\nStack trace:\nGame.Logger:Log ()\n");
+        Expect(Verdict.LogCheck(captured, "One", owners["One"]).Outcome == Outcome.Fail, "a captured Unity frame before the logging stack");
+        var headerless = Log("[Error  : Unity Log] Could not load patch:\nNoAgenticFramework.Tests.VerdictTests+NestedPatch:Run()\n");
+        Expect(Verdict.LogCheck(headerless, "One", owners["One"]).Outcome == Outcome.Pass, "a method named in a headerless message");
+        foreach (string detail in new[] { " invalid value (1)", "invalid value (1)", "Failure(1)" })
+        {
+            foreach (string stack in new[] { "", "Stack trace:\nGame.Other.Update ()\n" })
+            {
+                var message = Log($"[Error  : Unity Log] \nNoAgenticFramework.Tests.Program:{detail}\n{stack}");
+                Expect(Verdict.LogCheck(message, "One", ["NoAgenticFramework.Tests.Program"]).Outcome == Outcome.Pass, $"a message is not a frame: {detail}");
+            }
+        }
+        var arrayHandler = Log("[Error  : Unity Log] Exception\n  at NoAgenticFramework.Tests.VerdictTests+NestedPatch.NoAgenticFramework.Tests.VerdictTests.IHandler<System.Int32[]>.Handle ()\n");
+        Expect(Verdict.LogCheck(arrayHandler, "One", owners["One"]).Outcome == Outcome.Fail, "an explicit interface with an array argument");
+        Expect(Verdict.LogCheck(Log(Thrown("VerdictTests.Child")), "One", owners["One"]).Outcome == Outcome.Pass, "a namespace named like a type");
+        var ambiguous = Verdict.ParseBepInExLog(Thrown("Program"));
+        foreach (var plugin in owners)
+            Expect(Verdict.LogCheck(ambiguous, plugin.Key, plugin.Value).Outcome == Outcome.Pass, "neither plugin owns a shared type");
+        var loaded = owners.Select(p => (p.Key, p.Value)).ToList();
+        ExpectText(Verdict.Noise(ambiguous, [], loaded, []).Single().Source, "Unity Log");
+        ExpectText(Verdict.Noise(other, [], loaded, []).Single().Source, "Other");
     }
 
     /// <summary>The prefixes the plugin reports for a mod with its plugin class in MyMod.Core, a HUD in MyMod.Hud and a global type.</summary>

@@ -361,9 +361,9 @@ public sealed record Verdict(Outcome Outcome, string Reason)
     /// The same check on the framework itself. Its errors (Fly dropping out, a broken trace, a throw in its Update) mean
     /// the run can't be judged, so they make it INCONCLUSIVE rather than FAIL.
     /// </summary>
-    public static StepResult? FrameworkErrors(IReadOnlyList<(string Level, string Source, string Text)> log)
+    public static StepResult? FrameworkErrors(IReadOnlyList<(string Level, string Source, string Text)> log, string[]? frames = null)
     {
-        var check = LogCheck(log, Protocol.PluginName, FrameworkPrefixes);
+        var check = LogCheck(log, Protocol.PluginName, frames ?? FrameworkPrefixes);
         return check.Outcome == Outcome.Pass ? null
             : check with { Label = "no errors from the framework", Outcome = Outcome.Inconclusive, Detail = "harness: the framework logged " + check.Detail };
     }
@@ -384,12 +384,12 @@ public sealed record Verdict(Outcome Outcome, string Reason)
     /// collapse into a count.
     /// </summary>
     public static List<NoiseLine> Noise(IReadOnlyList<(string Level, string Source, string Text)> log,
-        IReadOnlyList<(string Source, string[] FramePrefixes)> underTest, IReadOnlyList<(string Source, string[] FramePrefixes)> loaded)
+        IReadOnlyList<(string Source, string[] FramePrefixes)> underTest, IReadOnlyList<(string Source, string[] FramePrefixes)> loaded, string[]? frameworkFrames = null)
     {
-        var judged = underTest.Append<(string Source, string[] FramePrefixes)>((Protocol.PluginName, FrameworkPrefixes)).ToList();
+        var judged = underTest.Append<(string Source, string[] FramePrefixes)>((Protocol.PluginName, frameworkFrames ?? FrameworkPrefixes)).ToList();
         return log.Where(r => r.Level is "Error" or "Fatal" && !judged.Any(j => IsFrom(r.Source, r.Text, j.Source, j.FramePrefixes)))
             .GroupBy(r => (r.Level, Source: r.Source == "Unity Log"
-                ? Frames(r.Text).Select(f => loaded.FirstOrDefault(p => p.FramePrefixes.Any(x => f.StartsWith(x, StringComparison.Ordinal))).Source).FirstOrDefault(s => s is not null) ?? r.Source
+                ? Frames(r.Text).Select(f => loaded.FirstOrDefault(p => OwnsFrame(f, p.FramePrefixes)).Source).FirstOrDefault(s => s is not null) ?? r.Source
                 : r.Source, Text: Headline(r.Text)))
             .Select(g => new NoiseLine(g.Key.Level, g.Key.Source, g.Key.Text, g.Count()))
             .ToList();
@@ -432,16 +432,46 @@ public sealed record Verdict(Outcome Outcome, string Reason)
         return touches;
     }
 
-    /// <summary>
-    /// A stack frame starting with one of <paramref name="prefixes"/> on any line after the message: Unity's
-    /// "Ns.Type.Method () (at ...)" under "Stack trace:", or .NET's "  at Ns.Type.Method ()" when the game logs a caught
-    /// exception itself.
-    /// </summary>
-    static bool HasFrameIn(string text, IReadOnlyList<string> prefixes) => Frames(text).Any(frame => prefixes.Any(p => frame.StartsWith(p, StringComparison.Ordinal)));
+    static bool HasFrameIn(string text, IReadOnlyList<string> prefixes) => Frames(text).Any(frame => OwnsFrame(frame, prefixes));
 
-    static IEnumerable<string> Frames(string text) => text.Split('\n').Skip(1)
-        .Select(line => line.Trim())
-        .Select(line => line.StartsWith("at ", StringComparison.Ordinal) ? line[3..] : line);
+    /// <summary>Older run.json files stored namespace and global type prefixes ending in "." or "+".</summary>
+    static bool OwnsFrame((string Type, string Method) frame, IReadOnlyList<string> prefixes) =>
+        prefixes.Any(p => p == frame.Type || p == frame.Method ||
+            ((p.EndsWith('.') || p.EndsWith('+')) && frame.Method.StartsWith(p, StringComparison.Ordinal)));
+
+    static IEnumerable<(string Type, string Method)> Frames(string text)
+    {
+        var lines = text.Split('\n');
+        int header = Array.FindIndex(lines, line => line.Trim() == "Stack trace:");
+        int message = Array.FindIndex(lines, line => !string.IsNullOrWhiteSpace(line));
+        bool exception = message >= 0 && Regex.IsMatch(lines[message], @"^\s*[\w.+]*Exception(?:\s*:|\s*$)");
+        for (int line = 0; line < lines.Length; line++)
+        {
+            var frame = lines[line].TrimStart();
+            if (frame.StartsWith("at ", StringComparison.Ordinal)) frame = frame[3..];
+            else if (line <= message || ((header < 0 || line < header) && !exception && !frame.Contains(" (at "))) continue;
+            int args = frame.IndexOf('(');
+            if (args < 0) continue;
+            var method = frame[..args].TrimEnd();
+            int colon = method.LastIndexOf(':');
+            if (colon >= 0 && (colon == method.Length - 1 || method[(colon + 1)..].Any(char.IsWhiteSpace))) continue;
+            method = method.Replace(':', '.');
+            for (int i = method.IndexOf('['); i >= 0; i = method.IndexOf('[', i))
+            {
+                if (i + 1 < method.Length && method[i + 1] is ']' or ',') { i++; continue; }
+                int depth = 1, end = i + 1;
+                while (end < method.Length && depth > 0)
+                {
+                    if (method[end] == '[') depth++;
+                    if (method[end] == ']') depth--;
+                    end++;
+                }
+                method = method.Remove(i, end - i);
+            }
+            int dot = method.LastIndexOf('.');
+            if (dot > 0) yield return (method[..dot].TrimEnd('.'), method + "()");
+        }
+    }
 
     public static string FirstLine(string text) => text.Split('\n')[0].TrimEnd('\r');
 

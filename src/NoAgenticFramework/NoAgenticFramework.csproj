@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\Protocol.cs" Link="Shared\Protocol.cs" />
+    <Compile Include="..\Shared\FrameOwners.cs" Link="Shared\FrameOwners.cs" />
     <Compile Include="..\Shared\ObservationRules.cs" Link="Shared\ObservationRules.cs" />
     <Compile Include="..\Shared\AiRules.cs" Link="Shared\AiRules.cs" />
     <Compile Include="..\Shared\FlightRules.cs" Link="Shared\FlightRules.cs" />
