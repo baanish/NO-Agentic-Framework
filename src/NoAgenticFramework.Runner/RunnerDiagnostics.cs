@@ -60,7 +60,11 @@ internal static class RunnerDiagnostics
             if (File.Exists(path)) record = JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
             else if (File.Exists(path = Path.Combine(folder, BatchRun.Summary)))
             {
-                try { record = JsonNode.Parse(File.ReadAllText(path)) as JsonObject; }
+                try
+                {
+                    using var summary = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    record = JsonNode.Parse(summary) as JsonObject;
+                }
                 catch (System.Text.Json.JsonException) { record = null; }
             }
         }
