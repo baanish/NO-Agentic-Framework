@@ -140,7 +140,8 @@ internal static class Mcp
             + "and state args={tier: truth} adds the truth block beside it; "
             + "spawn args={kind: missile, type: AAM2, faction: Boscali, back_m: 3000, left_m: 1500, speed_mps: 450, name: m1} puts a missile behind the "
             + "player; ui args={filter: <part of a name>} finds a mod's UI element names.", ["command", "args"], ["command"]),
-        new("stop", "For a scripted run, asks its runner to stop all active games as INCONCLUSIVE owner: and waits up to 120 s for restore. "
+        new("stop", "For run or batch, asks the runner to stop all active games as INCONCLUSIVE owner: and waits up to 120 s for restore. "
+            + "While this server runs a queue or sweep, use no-agentic stop in another shell to interrupt the current run. "
             + "For a launch, quits the game if still running, restores PlayerPrefs, the mission folder and in the live tier the install, and "
             + "writes the launch session's story.md (every call in time order, no verdict) in its run folder. Exit 0 if the session ends or there is nothing to stop. "
             + "A refusal to stop or a restore left for retry exits nonzero.", [], []),

@@ -914,8 +914,13 @@ internal static class Program
 
         Directory.CreateDirectory(runDir);
         session?.Write(new SessionMarker(kind, runDir, missionFolder, LiveGameDir: live ? gameDir : null));
-        StepResult? OperatorStop() => options.Launch ? null : Session.OperatorStop(runDir, batchDir);
-        bool Cancelled() => cancelled || OperatorStop() is not null || batchDir is not null && File.Exists(Path.Combine(batchDir, BatchRun.CancelFile));
+        StepResult? operatorStop = null;
+        bool Cancelled()
+        {
+            if (!options.Launch) operatorStop ??= Session.OperatorStop(runDir, batchDir);
+            return cancelled || operatorStop is not null || batchDir is not null && File.Exists(Path.Combine(batchDir, BatchRun.CancelFile));
+        }
+
         var peers = GroupRun.Peers(scenario, runDir);
         var host = peers[0];
         string repo = Repo(scenario.RepoDir);
@@ -1419,7 +1424,7 @@ internal static class Program
         }
 
         trace.ReadNew();
-        if (OperatorStop() is { } stop) Report(stop);
+        if (operatorStop is not null) Report(operatorStop);
         var underTest = peers.SelectMany(p => p.UnderTest).ToList();
         bool judged = Verdict.JudgesExpectedErrors(results, scenario.Steps.Count);
         var noise = peers.Where(p => !p.Bare).SelectMany(p => RunEnding.JudgeLogs(p.Dir, p.UnderTest, p.Loaded, scenario.ExpectedErrors, judged, r => Report(group ? r with { Label = $"{p.Name}: {r.Label}" } : r))).ToList();
