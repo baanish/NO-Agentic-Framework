@@ -1002,7 +1002,7 @@ public static class ScenarioFile
                 return null;
             }
 
-            return new Step { Kind = kind, Label = label, Condition = new SleepCondition(), HoldS = duration };
+            return new Step { Kind = kind, Label = label, Condition = new SleepCondition(), HoldS = Math.Max(0.001, duration) };
         }
 
         double Seconds(string key) => s.TryGetProperty(key, out var v) ? Positive(v, $"{at}.{key}", errors) : 0;

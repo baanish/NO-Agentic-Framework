@@ -876,6 +876,9 @@ internal static class ScenarioFileTests
         WindowState Feed(double t) => window.Feed(t, step.Condition!.Read(new TraceRecord { T = t }, scope));
         Expect(Feed(10.1) == WindowState.Pending && Feed(11.5) == WindowState.Pending && Feed(11.6) == WindowState.Met,
             "at 4x, sleep ends 1.5 sim seconds after the first sample");
+        step = Parse("{ \"sleep\": 0.000001 }, " + Check).Steps[0];
+        window = new Window(0, step.DeadlineS, step.HoldS, 1);
+        Expect(Feed(0) == WindowState.Pending && Feed(0.001) == WindowState.Met, "even a sub-millisecond sleep needs sim time to advance");
         ExpectContains(Errors("{ \"sleep\": 0 }, " + Check)[0], "sleep: needs a number above zero");
         ExpectContains(Errors("{ \"sleep\": 18001 }, " + Check)[0], "sleep takes at most 18,000 sim seconds");
         ExpectContains(Errors("{ \"freeze\": {} }, { \"sleep\": 1 }, { \"unfreeze\": {} }, " + Check)[0], "sleep is refused while");
