@@ -876,19 +876,6 @@ internal static class Program
         // A batch member: the batch holds the session, ran the preflight and restores PlayerPrefs once every member has exited.
         string? batchDir = Environment.GetEnvironmentVariable(BatchRun.DirVariable);
         string member = Environment.GetEnvironmentVariable(BatchRun.MemberVariable) ?? "";
-        if (batchDir is not null)
-        {
-            new Thread(() =>
-            {
-                while (!File.Exists(Path.Combine(batchDir, BatchRun.CancelFile)))
-                {
-                    Thread.Sleep(250);
-                }
-
-                cancelled = true;
-            }) { IsBackground = true }.Start();
-        }
-
         if (batchDir is not null && !scenario.BuiltIn)
         {
             scenario = scenario with { MissionName = $"{scenario.MissionName} {member}" };
@@ -925,8 +912,10 @@ internal static class Program
             throw new HarnessException($"{missionFolder} already exists and no session owns it; remove it by hand");
         }
 
-        session?.Write(new SessionMarker(kind, runDir, missionFolder, LiveGameDir: live ? gameDir : null));
         Directory.CreateDirectory(runDir);
+        session?.Write(new SessionMarker(kind, runDir, missionFolder, LiveGameDir: live ? gameDir : null));
+        StepResult? OperatorStop() => options.Launch ? null : Session.OperatorStop(runDir, batchDir);
+        bool Cancelled() => cancelled || OperatorStop() is not null || batchDir is not null && File.Exists(Path.Combine(batchDir, BatchRun.CancelFile));
         var peers = GroupRun.Peers(scenario, runDir);
         var host = peers[0];
         string repo = Repo(scenario.RepoDir);
@@ -1099,7 +1088,7 @@ internal static class Program
                 focus["previous_window"] = previousWindow != IntPtr.Zero;
             }
 
-            if (cancelled)
+            if (Cancelled())
             {
                 throw new HarnessException("cancelled before launch");
             }
@@ -1334,7 +1323,7 @@ internal static class Program
                         }
                     }
                 },
-                Report, () => cancelled, speed: speed.Speed, stage: options.Stage, readyTimeoutS: options.Join is not null ? scenario.TimeoutS : null);
+                Report, Cancelled, speed: speed.Speed, stage: options.Stage, readyTimeoutS: options.Join is not null ? scenario.TimeoutS : null);
             interpreter.Run(Launch);
             // Before a staged hand-off brings the game to the front, which would read as a grab to undo.
             foregroundWatch.Dispose();
@@ -1430,6 +1419,7 @@ internal static class Program
         }
 
         trace.ReadNew();
+        if (OperatorStop() is { } stop) Report(stop);
         var underTest = peers.SelectMany(p => p.UnderTest).ToList();
         bool judged = Verdict.JudgesExpectedErrors(results, scenario.Steps.Count);
         var noise = peers.Where(p => !p.Bare).SelectMany(p => RunEnding.JudgeLogs(p.Dir, p.UnderTest, p.Loaded, scenario.ExpectedErrors, judged, r => Report(group ? r with { Label = $"{p.Name}: {r.Label}" } : r))).ToList();

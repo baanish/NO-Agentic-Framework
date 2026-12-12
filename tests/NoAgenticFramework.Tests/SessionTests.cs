@@ -1,4 +1,5 @@
 using NoAgenticFramework.Runner;
+using NoAgenticFramework.Shared;
 using static NoAgenticFramework.Tests.Program;
 
 namespace NoAgenticFramework.Tests;
@@ -11,11 +12,29 @@ internal static class SessionTests
         ("with no session, run and launch start one, call refuses, and stop proceeds", NoSession),
         ("a live launch session is call's and stop's, and refuses run and launch with the way out", LiveLaunch),
         ("a scripted run whose runner exited while its game runs is stop's alone", OrphanedRun),
+        ("a scripted stop outranks a failed check", OperatorStop),
+        ("batch members take the stop request from the batch folder", BatchStop),
         ("a session whose game is gone refuses no command, since Take recovers it first", GameGone),
         ("call refuses quit and unknown commands before sending, naming stop and the valid commands", CallRefusals),
         ("a game this run did not start refuses the launch with its pid, one it started does not", OwnerGame),
         ("the lock state reads WTSSessionInfoEx at the offsets that hold this process's own session id", LockStateLayout),
     };
+
+    static void OperatorStop()
+    {
+        var stop = Session.OperatorStop(Fixture(Path.Combine("sweep", "stopped")), null);
+        Expect(stop is not null, "the run folder holds a stop file");
+        var verdict = Verdict.Decide([new StepResult(StepKinds.Check, "check", Outcome.Fail, 1, "failed"), stop!], 1, []);
+        Expect(verdict.Outcome == Outcome.Inconclusive, "a stop cannot fail the mod");
+        ExpectText(verdict.Reason, "owner: stopped by no-agentic stop");
+    }
+
+    static void BatchStop()
+    {
+        string batch = Fixture(Path.Combine("sweep", "stopped"));
+        Expect(Session.OperatorStop(Fixture("sweep"), batch) is not null, "the batch stop reaches its member");
+        Expect(Session.OperatorStop(batch, Fixture("sweep")) is null, "only the batch folder controls its members");
+    }
 
     /// <summary>
     /// The level-1 data sits 8-byte aligned, so reading the flags at offset 12 took SessionState, 0 for an active session, and
