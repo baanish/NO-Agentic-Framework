@@ -751,8 +751,8 @@ internal static class Program
         if (!receipt) Console.WriteLine($"queue folder {folder}: a {RunQueue.StopFile} file there ends the queue before its next run"
             + (skipped > 0 ? $"; {skipped} line(s) already ran and are skipped" : ""));
         string? prepared = null;
-        string current = "";
-        (List<QueueRun>, string?) Drive() => RunQueue.Drive(done, () => current = ReadQueueFile(file), () => RunQueue.StopRequested(folder), () => cancelled,
+        var saved = done;
+        (List<QueueRun>, string?) Drive() => RunQueue.Drive(done, () => ReadQueueFile(file), () => RunQueue.StopRequested(folder), () => cancelled,
             line =>
             {
                 prepared = null;
@@ -777,14 +777,14 @@ internal static class Program
             {
                 File.WriteAllText(state + ".tmp", RunQueue.StateJson(file, runs));
                 File.Move(state + ".tmp", state, overwrite: true);
-                done = runs;
+                saved = runs;
             },
             () => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId), stopOnFailure, () => prepared);
 
         var (runs, stopped) = receipt ? RunQueue.LogOutput(folder, Drive) : Drive();
         string summary = RunQueue.Summary(file, runs, stopped);
         File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);
-        if (receipt) Console.Write(RunQueue.Receipt(folder, done, stopped, current, runs));
+        if (receipt) Console.Write(RunQueue.Receipt(folder, saved, stopped, done, () => ReadQueueFile(file)));
         else
         {
             Console.WriteLine(summary);

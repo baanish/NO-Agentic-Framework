@@ -123,13 +123,18 @@ internal static class QueueReceiptTests
         var (runs, _) = RunQueue.Drive([old], () => "attempt", () => false, () => false,
             _ => ("", new Verdict(Outcome.Inconclusive, "recovery failed")), _ => { });
         ExpectContains(RunQueue.Receipt("checks", runs, null), "1 incomplete");
-        var pending = RunQueue.Receipt("checks", [.. runs, old with { Text = "pending" }, old with { Text = "removed" }], "PC busy", "attempt\npending");
+        var previous = new[] { old with { Text = "pending" }, old with { Text = "removed" } };
+        var pending = RunQueue.Receipt("checks", [.. runs, .. previous], "PC busy", previous, () => "attempt\npending");
         ExpectContains(pending, "2 refused");
-        string removed = RunQueue.Receipt("checks", [old], "PC busy", "other");
+        string removed = RunQueue.Receipt("checks", [old], "PC busy", [old], () => "other");
         ExpectContains(removed, "0 refused");
         ExpectContains(removed, "1 incomplete");
-        string during = RunQueue.Receipt("checks", [old], null, "other", attempted: [old]);
+        string during = RunQueue.Receipt("checks", [old], null, [], () => "other");
         ExpectContains(during, "1 refused");
         ExpectContains(during, "launch refused");
+        var prior = new[] { old, old with { Text = "removed" } };
+        var (stopped, _) = RunQueue.Drive(prior, () => "attempt", () => false, () => false,
+            _ => ("", new Verdict(Outcome.Inconclusive, "retry refused")), _ => { }, stopOnFailure: true);
+        ExpectContains(RunQueue.Receipt("checks", stopped, null, prior, () => "attempt"), "1 refused");
     }
 }

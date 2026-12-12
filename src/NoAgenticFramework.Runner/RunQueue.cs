@@ -337,14 +337,16 @@ public static class RunQueue
         return true;
     }
 
-    internal static string Receipt(string folder, IReadOnlyList<QueueRun> state, string? stopped, string? current = null, IReadOnlyList<QueueRun>? attempted = null)
+    internal static string Receipt(string folder, IReadOnlyList<QueueRun> state, string? stopped, IReadOnlyList<QueueRun>? prior = null, Func<string>? read = null)
     {
         // Budget each field separately so a long reason cannot crowd out the reading or paths.
         static string Clip(string value, int limit) => value.Length <= limit ? value : value[..(limit - 3)] + "...";
         static string Location(string path) => path.Length <= 360 ? path : Path.GetRelativePath(Directory.GetCurrentDirectory(), path);
 
-        var lines = current is null ? null : Lines(current).Select(l => (l.Text, l.Occurrence)).ToHashSet();
-        var runs = state.Where(r => r.Folder.Length > 0 || lines is null || lines.Contains((r.Text, r.Occurrence)) || attempted?.Contains(r) == true).ToList();
+        var pending = prior?.Where(r => r.Folder.Length == 0).ToHashSet();
+        var lines = pending is { Count: > 0 } && read is not null && Evidence(read) is { } current
+            ? Lines(current).Select(l => (l.Text, l.Occurrence)).ToHashSet() : null;
+        var runs = state.Where(r => lines is null || !pending!.Contains(r) || lines.Contains((r.Text, r.Occurrence))).ToList();
         var launched = runs.Where(r => r.Folder.Length > 0).ToList();
         int Count(string verdict) => launched.Count(r => r.Verdict == verdict);
         var text = new StringBuilder();
