@@ -31,7 +31,7 @@ internal static class Act
     /// <c>act</c>: one action through the calls PlayerControls makes (PilotPlayerState.cs:140-228), each refused, with what to
     /// do instead, where the game's own button would do nothing; or a held input on the framework's Rewired controller.
     /// </summary>
-    public static Dictionary<string, object?> Controls(Dictionary<string, string> args, HeldButtons held)
+    public static Dictionary<string, object?> Controls(Dictionary<string, string> args, HeldButtons held, Action<string> log)
     {
         if (ActRules.ArgsError(args) is { } wrong)
         {
@@ -74,6 +74,7 @@ internal static class Act
             CommandArgs.Gear => Gear(ac, value),
             CommandArgs.Eject => Eject(ac, value),
             CommandArgs.Fire => Fire(ac, value, held),
+            CommandArgs.Rearm => Rearm(ac, value, log),
             _ => Countermeasures(ac, action, value, held),
         };
     }
@@ -242,6 +243,24 @@ internal static class Act
         ac.SetActiveStation((byte)i);
         SceneSingleton<CombatHUD>.i.ShowWeaponStation(ac.weaponStations[i]);
         return Plugin.Ok();
+    }
+
+    static Dictionary<string, object?> Rearm(Aircraft ac, string value, Action<string> log)
+    {
+        if (value != "true") return Plugin.Refuse($"rearm={value}: use rearm=true");
+        if (GameManager.gameState != GameState.SinglePlayer) return Plugin.Refuse("act rearm requires offline single player");
+        var station = ac.weaponManager.currentWeaponStation;
+        if (station == null || station.Weapons.Count == 0)
+            return Plugin.Refuse($"no weapon station is selected: act station=<i> first (stations: {Stations(ac)})");
+
+        int before = station.GetAmmoTotal();
+        int missing = station.FullAmmo - before;
+        var inactive = station.Weapons.Where(w => !w.gameObject.activeSelf).ToArray();
+        if (missing > 0) station.Rearm(missing);
+        int count = station.GetAmmoTotal() - before;
+        int reused = inactive.Count(w => w != null && w.gameObject.activeInHierarchy && station.Weapons.Contains(w));
+        log($"Rearmed station {station.Number}: count={count}, reactivated={reused}");
+        return Plugin.Ok((ReplyFields.Count, count));
     }
 
     internal static string Stations(Aircraft ac) => ac.weaponStations.Count == 0 ? "none"

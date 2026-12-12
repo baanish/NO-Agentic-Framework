@@ -1425,10 +1425,14 @@ public static class ScenarioFile
             errors.Add($"{at}.act: {wrong}");
         }
 
-        if (body.TryGetProperty(CommandArgs.Eject, out var eject) && eject.ValueKind != JsonValueKind.True)
+        foreach (var action in new[] { CommandArgs.Eject, CommandArgs.Rearm })
         {
-            errors.Add($"{at}.act.eject: is true (\"eject\": true)");
+            if (body.TryGetProperty(action, out var flag) && flag.ValueKind != JsonValueKind.True)
+                errors.Add($"{at}.act.{action}: is true (\"{action}\": true)");
         }
+
+        if ((earlier.Peer is not null || earlier.Networked) && body.TryGetProperty(CommandArgs.Rearm, out _))
+            errors.Add($"{at}.act.rearm: requires offline single player");
 
         if (Str(body, CommandArgs.Target, $"{at}.act.target", errors) is { } target)
         {

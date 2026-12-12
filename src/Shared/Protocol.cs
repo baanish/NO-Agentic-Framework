@@ -309,7 +309,7 @@ public static class CommandNames
         [Screenshot] = new[] { CommandArgs.Name },
         [Act] = new[]
         {
-            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click, CommandArgs.Map,
+            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Rearm, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click, CommandArgs.Map,
             CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Value, CommandArgs.Seconds, CommandArgs.Damage, CommandArgs.Amount,
         },
         [Restart] = new string[0],
@@ -365,6 +365,7 @@ public static class CommandArgs
     public const string SpeedMps = "speed_mps";
     public const string Station = "station";
     public const string Fire = "fire";
+    public const string Rearm = "rearm";
     public const string Gear = "gear";
     public const string Flares = "flares";
     public const string Chaff = "chaff";
