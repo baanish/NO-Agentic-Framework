@@ -53,8 +53,21 @@ internal static class RunnerDiagnostics
         folder ??= marker?.Run ?? last?.Run;
         string runs = Path.Combine(Directory.GetCurrentDirectory(), ".agentic", "runs");
         folder ??= Directory.Exists(runs) ? Directory.EnumerateDirectories(runs).OrderDescending().FirstOrDefault() : null;
-        JsonObject? record = folder is not null && File.Exists(Path.Combine(folder, Runs.Record))
-            ? JsonNode.Parse(File.ReadAllText(Path.Combine(folder, Runs.Record))) as JsonObject : null;
+        JsonObject? record = null;
+        if (folder is not null)
+        {
+            string path = Path.Combine(folder, Runs.Record);
+            if (File.Exists(path)) record = JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
+            else if (File.Exists(path = Path.Combine(folder, BatchRun.Summary)))
+            {
+                try
+                {
+                    using var summary = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    record = JsonNode.Parse(summary) as JsonObject;
+                }
+                catch (System.Text.Json.JsonException) { record = null; }
+            }
+        }
         return Describe(marker, live, folder, record, last);
     }
 
