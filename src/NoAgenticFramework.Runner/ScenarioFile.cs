@@ -498,8 +498,9 @@ public static class ScenarioFile
         {
             // Each peer of a group refers to what was made or watched on it; the mission's names are every peer's.
             int i = 0;
+            string? StartingType(PeerSpec? peer) => peer?.SpawnAt?.Split('|')[2] ?? playerAircraft ?? missionPlayer;
             Earlier New(IReadOnlyList<string>? loaded, PeerSpec? peer) =>
-                new(new List<string>(), new List<string>(), new List<string>(ui), units, new List<string>(), new List<string>(), loaded, new List<string>(), aircraft, new List<string>()) { Peer = peer, Checks = checks, Networked = steamHost || joined, Landings = landings, PlayerType = playerAircraft ?? missionPlayer };
+                new(new List<string>(), new List<string>(), new List<string>(ui), units, new List<string>(), new List<string>(), loaded, new List<string>(), aircraft, new List<string>()) { Peer = peer, Checks = checks, Networked = steamHost || joined, Landings = landings, PlayerType = StartingType(peer) };
             var earliers = peers.Count == 0 ? new Dictionary<string, Earlier> { [""] = New(guids, null) }
                 : peers.ToDictionary(p => p.Name, p => New(Guids(p.Tier, p.Plugins, "", new List<string>()), p));
             string host = peers.Count == 0 ? "" : peers[0].Name;
@@ -543,7 +544,7 @@ public static class ScenarioFile
                     menuOpen &= action != CommandArgs.FlyNow;
                     if (step.Kind == CommandNames.Restart)
                     {
-                        earlier.PlayerType = playerAircraft ?? missionPlayer;
+                        earlier.PlayerType = StartingType(earlier.Peer);
                         earlier.SelectedType = null;
                     }
 
@@ -1382,6 +1383,9 @@ public static class ScenarioFile
                 errors.Add($"{at}.analyze: needs \"{CommandArgs.Target}\", the UniqueName of the unit the planned shot is at");
             }
         }
+
+        if (kind == CommandNames.Input || kind == CommandNames.Act && body.TryGetProperty(CommandArgs.Click, out _))
+            earlier.SelectedType = null;
 
         if (kind == CommandNames.Hangar)
         {

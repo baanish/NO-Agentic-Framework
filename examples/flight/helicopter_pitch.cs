@@ -15,13 +15,16 @@ public static class HelicopterPitch
             if (samples.Any(r => !r.Fields.TryGetValue(field, out var v) || v is not double))
                 return new Reading(false, -1, $"missing {field} during stick response");
 
-        var held = samples.Where(r => Math.Abs((double)r.Fields["own.ctl.in.pitch"] + 0.25) <= 0.01).ToArray();
-        if (held.Length < 20 || held[^1].T - held[0].T < 0.9)
-            return new Reading(false, -1, $"need at least 20 samples spanning 0.9 s of stick input, got {held.Length}");
-        double gap = samples.Zip(samples.Skip(1), (a, b) => b.T - a.T).Max();
+        bool Held(TraceRecord r) => Math.Abs((double)r.Fields["own.ctl.in.pitch"] + 0.25) <= 0.01;
+        int first = Array.FindIndex(samples, Held);
+        int last = Array.FindLastIndex(samples, Held);
+        int count = last - first + 1;
+        if (first < 0 || count < 20 || samples[last].T - samples[first].T < 0.9 - 1e-6 || !samples[first..(last + 1)].All(Held))
+            return new Reading(false, -1, "need 20 consecutive samples spanning at least 0.9 s of stick input");
+        double gap = samples.Zip(samples.Skip(1), (a, b) => Math.Round(b.T - a.T, 3)).Max();
         var costs = samples.Select(r => (double)r.Fields["sample_ms"]).OrderBy(ms => ms).ToArray();
         double p95 = costs[(int)Math.Ceiling(0.95 * costs.Length) - 1];
         double margin = Math.Min(0.1 - gap, 2 - p95);
-        return new Reading(margin >= 0, margin, $"{held.Length} held samples, longest gap {gap:0.000} s (limit 0.1), p95 {p95:0.000} ms (limit 2)");
+        return new Reading(margin >= 0, margin, $"{count} held samples, longest gap {gap:0.000} s (limit 0.1), p95 {p95:0.000} ms (limit 2)");
     }
 }

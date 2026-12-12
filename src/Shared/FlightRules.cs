@@ -41,20 +41,10 @@ public static class FlightRules
             return null;
         }
 
-        bool facing = given.Contains(CommandArgs.Face) || given.Contains(CommandArgs.X) || given.Contains(CommandArgs.Z);
-        if (mode == CommandArgs.ModeTakeoff && given.Contains(CommandArgs.AltAglM) && !facing)
-        {
-            return "mode=takeoff with alt_agl_m takes only hdg_deg";
-        }
-
-        if (mode == CommandArgs.ModeHold && given.Contains(CommandArgs.AltAglM) && !facing)
-        {
-            return "mode=hold with alt_agl_m takes hdg_deg and optional pitch_deg, face, or x and z";
-        }
-
-        var known = mode == CommandArgs.ModeTakeoff ? hold.ToList() : shapes.SelectMany(s => s).Distinct().ToList();
+        var known = shapes.SelectMany(s => s).Distinct().ToList();
         var extra = given.Where(g => !known.Contains(g)).ToList();
-        string takes = mode == CommandArgs.ModeHold ? $"{CommandArgs.AltMslM} or {CommandArgs.PitchDeg} with {CommandArgs.HdgDeg} and {CommandArgs.Throttle} (and an optional {CommandArgs.ThrottleRampS}), or {CommandArgs.AltAglM} with {CommandArgs.Face} or with {CommandArgs.X} and {CommandArgs.Z}"
+        string takes = mode == CommandArgs.ModeHold ? $"{CommandArgs.AltMslM} or {CommandArgs.PitchDeg} with {CommandArgs.HdgDeg} and {CommandArgs.Throttle} (and an optional {CommandArgs.ThrottleRampS}), or {CommandArgs.AltAglM} with {CommandArgs.Face} or with {CommandArgs.X} and {CommandArgs.Z} or with {CommandArgs.HdgDeg} and optional {CommandArgs.PitchDeg}"
+            : mode == CommandArgs.ModeTakeoff ? $"{string.Join(", ", hold)} or {string.Join(", ", helicopter)}"
             : known.Count == 0 ? "no other argument" : shapes.Any(s => s.Length == 0) ? $"an optional {string.Join(", ", known)}" : string.Join(", ", known);
         return $"mode={mode} takes {takes}{(extra.Count > 0 ? $", not {string.Join(", ", extra)}" : "")}";
     }

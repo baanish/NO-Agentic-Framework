@@ -113,9 +113,13 @@ internal static class ScenarioFileTests
         ExpectContains(Errors("{ \"fly\": { \"mode\": \"land\", \"target\": \"Base\" } }, " + Check, helo)[0], "vertical");
         Parse("{ \"fly\": { \"mode\": \"takeoff\", \"hdg_deg\": 30, \"alt_agl_m\": 150 } }, { \"fly\": { \"mode\": \"land\" } }, " + Check, helo);
         ExpectContains(Errors(taxi + Check, Top + "\"aircraft\": \"QuadVTOL1\",")[0], "tiltwing");
-        const string change = """{ "hangar": { "open": "Base" } }, { "hangar": { "select": "AttackHelo1" } }, { "hangar": { "fly": true } }, """;
+        const string select = """{ "hangar": { "open": "Base" } }, { "hangar": { "select": "AttackHelo1" } }, """;
+        const string fly = """{ "hangar": { "fly": true } }, """;
+        const string change = select + fly;
         Parse(change + hold + Check, Top);
         ExpectContains(Errors(change + taxi + Check, Top)[0], "no taxi");
+        Parse(select + """{ "act": { "click": "Fighter" } }, """ + fly + taxi + Check, Top);
+        Parse(select + """{ "input": { "button": "left", "press": "tap", "frames": 2 } }, """ + fly + taxi + Check, Top);
         Parse(change.Replace("AttackHelo1", "Fighter1") + taxi + Check, helo);
         ExpectContains(Errors(change + """{ "restart": {} }, """ + hold + Check, Top)[0], "requires a helicopter");
         ExpectContains(Errors("""{ "fly": { "mode": "hold", "x": 0, "z": 0, "alt_agl_m": 100 } }, """ + Check, Top)[0], "requires a helicopter");
