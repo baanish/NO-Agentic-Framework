@@ -720,9 +720,12 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             JsonElement reply;
             if (current.Spec.Role == GroupRules.Client && step.Kind == CommandNames.Act && step.Args.Any(a => a.StartsWith(CommandArgs.Damage + "=", StringComparison.Ordinal)))
             {
-                var sample = trace.Records.LastOrDefault(r => r.Kind == RecordKinds.Sample);
-                string? unit = sample?.Text(SampleFields.OwnName);
-                if (string.IsNullOrWhiteSpace(unit) || sample!.Fields.GetValueOrDefault(SampleFields.OwnAlive) is not true)
+                if (AwaitSample(from) is { } missing)
+                    return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, missing);
+
+                var sample = trace.Records.Last(r => r.Kind == RecordKinds.Sample);
+                string unit = sample.Text(SampleFields.OwnName);
+                if (string.IsNullOrWhiteSpace(unit) || sample.Fields.GetValueOrDefault(SampleFields.OwnAlive) is not true)
                     return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, $"setup: {current.Name} has no live named aircraft to damage");
 
                 reply = peers[0].Channel!.Send(CommandNames.Ai, [.. step.Args, $"{CommandArgs.Unit}={unit}"]);
@@ -970,7 +973,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         var until = Now.AddSeconds(StallS);
         while (!trace.Records.Skip(from).Any(r => r.Kind == RecordKinds.Sample))
         {
-            if ((Interrupted() ?? (Now > until ? $"harness: no sample for {StallS} s after the watch (see LogOutput.log)" : null)) is { } why)
+            if ((Interrupted() ?? (Now > until ? $"harness: no sample for {StallS} s (see LogOutput.log)" : null)) is { } why)
             {
                 return why;
             }

@@ -15,6 +15,7 @@ internal static class InterpreterTests
         ("the ready gate refuses an expected error whose source is no plugin under test, naming the ones that are, or a name more than one loaded plugin has", UntestedExpectedError),
         ("the ready gate refuses a log or log_value source that is no loaded plugin's name, a source the game logged from or Unity Log, under not, all and a record too", UnknownLogSource),
         ("consecutive command steps share an event window from the first, and a restart opens a fresh one at its own command", CommandWindows),
+        ("client damage as the first step waits for the client's aircraft and sends its name to the host", ClientDamage),
         ("long windows keep every framework peer alive at 240 s intervals, including while a bare peer's window runs", LongWindows),
         ("low-rate windows allow three sample periods while rates of 10 Hz or more retain the 0.3 s gap limit", SampleGaps),
         ("4x windows pass at 10 wall Hz in both tiers and refuse a real sampling gap", AcceleratedWindows),
@@ -659,6 +660,15 @@ internal static class InterpreterTests
         Expect(run.Sent.Where(s => s.Command == CommandNames.Ping).Select(s => s.WallS).SequenceEqual(new[] { 480.0 }), "the keepalive after the dropped one");
     }
 
+    static void ClientDamage()
+    {
+        var hit = new Step { On = "client", Kind = CommandNames.Act, Args = ["damage=engine_L", "amount=0.2"] };
+        var run = RunWindow(1, 1, 5, ["host", "client"], steps: [hit]);
+        Expect(run.Results.Last().Outcome == Outcome.Pass, run.Results.Last().Detail);
+        var sent = run.Sent.Single(s => s.Command.StartsWith("ai "));
+        ExpectText($"{sent.Peer} {sent.Command}", "host ai damage=engine_L amount=0.2 unit=client_jet");
+    }
+
     static (List<StepResult> Results, List<(string Peer, string Command, double WallS)> Sent, TestClock Clock) RunWindow(
         int hz, double sampleEveryS, double holdS, string[] names, string? bare = null, double? takeoverS = null, bool delayedClient = false, double? dropPingS = null,
         double scale = 1, bool truth = false, double? resumeAtS = null, double? handBackS = null, IReadOnlyList<Step>? steps = null, string? bareLog = null)
@@ -704,7 +714,7 @@ internal static class InterpreterTests
                     }
 
                     ((List<TraceRecord>)peer.Trace.Records).Add(Record(truth ? RecordKinds.Truth : RecordKinds.Sample, Math.Round(sampleT, 3),
-                        ("own.alive", true), ("truth.units.own.alive", true), (GroupRules.PeerAlive, true), (GroupRules.Net + "." + GroupRules.Players, (double)names.Length)));
+                        ("own.alive", true), ("own.name", peer.Name + "_jet"), ("truth.units.own.alive", true), (GroupRules.PeerAlive, true), (GroupRules.Net + "." + GroupRules.Players, (double)names.Length)));
                 }
 
                 resumed |= resumeAtS is { } resumedAt && nextSample >= resumedAt;
@@ -736,7 +746,13 @@ internal static class InterpreterTests
             }
 
             peer.Game = process;
-            peer.Channel = peer.Bare ? null : new TestChannel(clock, (command, time) => sent.Add((peer.Name, command, time)), process.Id, () => peer.Trace.Header is not null, dropPingS);
+            peer.Channel = peer.Bare ? null : new TestChannel(clock, (command, time) => sent.Add((peer.Name, command, time)), process.Id, () => peer.Trace.Header is not null, dropPingS,
+                (command, args) =>
+                {
+                    if (command != CommandNames.Ai) return null;
+                    sent.Add((peer.Name, $"{command} {string.Join(" ", args)}", clock.Seconds));
+                    return JsonSerializer.SerializeToElement(new { ok = true });
+                });
             peer.Trace.ReadNew();
             if (scale != 1)
             {
