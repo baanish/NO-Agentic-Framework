@@ -24,6 +24,7 @@ internal static class ProfileTests
         ("mirror copies the enabled stack and configs, swaps each build in by GUID, and never touches the install", MirrorSwapsBuilds),
         ("clean holds only the framework and the builds, each in a folder named after its plugin DLL, with the output path still redirected", CleanIsBare),
         ("a build shadowed by a loaded copy with the same GUID names both paths", ShadowedBuildNamesBothPaths),
+        ("a DLL path names its build folder only if that DLL exists beside the other DLLs", BuildDllEntry),
         ("cfg sets a key as BepInEx reads it: every line it reads as the key, through duplicate keys and a stray section line", CfgLastWins),
         ("installed:<id> looks in plugins before disabledPlugins, by meta.json id where there is one; a wrong id lists the ids there are", InstalledEntries),
         ("a content entry reads its file, host and keys, and live refuses a build folder, a content file and a disabled folder", ContentAndLiveEntries),
@@ -215,6 +216,14 @@ internal static class ProfileTests
         ExpectText(LintErrors(fake, "\"installed:Blueprinter 2.0.1\"")[0], "plugins[0]: no folder in BepInEx/plugins or disabledPlugins has the id \"Blueprinter 2.0.1\" (installed: "
             + $"InputFramework, MyMod, no-autopilot-mod, NoMissileIndicators, NO_Tactitools, aryx.f16m, {Blueprinter}, NoMissileIndicators)");
         ExpectContains(ScenarioFileTests.Refused(() => ScenarioFile.Parse(Scenario("\"installed:MyMod\"", "mirror"), Templates, "t", Templates))[0], "no Nuclear Option install was found");
+    }
+
+    static void BuildDllEntry()
+    {
+        using var fake = new Fake();
+        string folder = fake.P("zebra").Replace('\\', '/');
+        ExpectText(LintErrors(fake, $"\"{folder}/Missing.dll\"").Single(), $"plugins[0]: no file {fake.P(@"zebra\Missing.dll")} (build the mod first)");
+        ExpectText(Lint(fake, $"\"{folder}/ZebraMod.dll\"").Plugins.Single().Location, fake.P("zebra"));
     }
 
     static void ContentAndLiveEntries()

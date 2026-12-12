@@ -416,29 +416,31 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             bool InEntry(JsonElement p) => Path.GetFullPath(p.GetProperty(ReplyFields.Path).GetString()!)
                 .StartsWith(entry.Folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
             var mine = loaded.Where(InEntry).ToList();
-            if (mine.Count == 0)
+            if (mine.Count == 0 && entry.Plugins.Count == 0)
             {
-                // setup: when a same-GUID copy loaded instead, or BepInEx skipped every plugin in the entry for a missing
-                // dependency; anything else, no plugin type included, is a broken build. Other entries' messages don't count.
-                if (entry.ShadowedBy(loadedIds) is { } shadowed)
+                broken.Add(entry.Source);
+            }
+
+            foreach (var id in entry.Plugins.Where(id => !mine.Any(p => p.GetProperty(ReplyFields.Guid).GetString() == id.Guid)))
+            {
+                if (entry.ShadowedBy(loadedIds.Where(l => l.Guid == id.Guid)) is { } shadowed)
                 {
                     setup.Add(shadowed);
                     continue;
                 }
 
-                var reasons = discovered.Where(InEntry).Select(d => d.GetProperty(ReplyFields.Plugin).GetString()!)
+                var reasons = discovered.Where(d => InEntry(d) && d.GetProperty(ReplyFields.Guid).GetString() == id.Guid)
+                    .Select(d => d.GetProperty(ReplyFields.Plugin).GetString()!)
                     .Select(p => dependencyErrors.FirstOrDefault(e => e.StartsWith($"Could not load [{p}] because it has missing dependencies", StringComparison.Ordinal)
                         || e.StartsWith($"Skipping [{p}] because it has a dependency that was not loaded", StringComparison.Ordinal))).ToList();
                 if (reasons.Count > 0 && reasons.All(r => r is not null))
                 {
-                    setup.Add($"{entry.Source}: BepInEx reports a missing dependency: {string.Join("; ", reasons)}");
+                    setup.Add($"{entry.Source} ({id.Guid}): BepInEx reports a missing dependency: {string.Join("; ", reasons)}");
                 }
                 else
                 {
-                    broken.Add(entry.Source);
+                    broken.Add($"{entry.Source} ({id.Guid})");
                 }
-
-                continue;
             }
 
             foreach (var p in mine)

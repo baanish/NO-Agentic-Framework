@@ -549,7 +549,10 @@ public sealed class Plugin : BaseUnityPlugin
 
         // The chainloader's own discovery, cached as it started: every plugin type per DLL, loaded or not.
         reply[ReplyFields.Discovered] = discovered ??= (TypeLoader.LoadAssemblyCache<PluginInfo>("chainloader") ?? new Dictionary<string, CachedAssembly<PluginInfo>>())
-            .SelectMany(kv => kv.Value.CacheItems.Select(p => new Dictionary<string, string> { [ReplyFields.Path] = kv.Key, [ReplyFields.Plugin] = p.ToString() }))
+            .SelectMany(kv => kv.Value.CacheItems.Select(p => new Dictionary<string, string>
+            {
+                [ReplyFields.Path] = kv.Key, [ReplyFields.Guid] = p.Metadata.GUID, [ReplyFields.Plugin] = p.ToString(),
+            }))
             .ToList();
         reply[ReplyFields.DependencyErrors] = Chainloader.DependencyErrors;
 
