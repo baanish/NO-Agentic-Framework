@@ -40,8 +40,9 @@ The framework tests mods. It never plays for the user, and never flies in a publ
    ([release.md](release.md#install-and-test-loop)).
 
 Once each new or changed scenario has run alone and you have checked its `story.md`, run the
-ready offline single-player checks together by default: `no-agentic batch <scenario> <scenario> ...`.
-Check that no Nuclear Option process is running before each batch. Keep `selftest` and multiplayer
+ready offline single-player checks together by default:
+`no-agentic batch <scenario> <scenario> ... --realtime`. Before each batch, check that no Nuclear
+Option process or other game is running, including games Steam reports. Keep `selftest` and multiplayer
 groups separate as usual. Run `live` scenarios and checks with `perf` or `slices` steps one at a time.
 
 To size a batch, start with one game and repeat the MEASURED scenario at 1x (`--realtime`, no
