@@ -46,7 +46,7 @@ To test peers against each other on one PC, add a `peers` block to the scenario 
 }
 ```
 
-Two worked examples ship in `examples/group/`. `fixture_message` runs a framework host and client with the fixture mod, whose host sends its own Mirage message to every client, beside a bare client that has no handler for it and stays connected. `furball` hands the host and the first client to the game's AI, each with the other as its target, on the `group_furball` mission.
+In `examples/group/`, `client_damage` uses `act damage` on a client and checks that only the client's aircraft loses health. `fixture_message` runs a framework host and client with the fixture mod, whose host sends its own Mirage message to every client, beside a bare client that has no handler for it and stays connected. `furball` hands the host and the first client to the game's AI, each with the other as its target, on the `group_furball` mission.
 
 ### Peer kinds
 
