@@ -752,7 +752,8 @@ internal static class Program
             + (skipped > 0 ? $"; {skipped} line(s) already ran and are skipped" : ""));
         string? prepared = null;
         var saved = done;
-        (List<QueueRun>, string?) Drive() => RunQueue.Drive(done, () => ReadQueueFile(file), () => RunQueue.StopRequested(folder), () => cancelled,
+        string? lastRead = null;
+        (List<QueueRun>, string?) Drive() => RunQueue.Drive(done, () => lastRead = ReadQueueFile(file), () => RunQueue.StopRequested(folder), () => cancelled,
             line =>
             {
                 prepared = null;
@@ -784,7 +785,7 @@ internal static class Program
         var (runs, stopped) = receipt ? RunQueue.LogOutput(folder, Drive) : Drive();
         string summary = RunQueue.Summary(file, runs, stopped);
         File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);
-        if (receipt) Console.Write(RunQueue.Receipt(folder, saved, stopped, done, () => ReadQueueFile(file)));
+        if (receipt) Console.Write(RunQueue.Receipt(folder, saved, stopped, done, () => ReadQueueFile(file), lastRead));
         else
         {
             Console.WriteLine(summary);

@@ -337,14 +337,14 @@ public static class RunQueue
         return true;
     }
 
-    internal static string Receipt(string folder, IReadOnlyList<QueueRun> state, string? stopped, IReadOnlyList<QueueRun>? prior = null, Func<string>? read = null)
+    internal static string Receipt(string folder, IReadOnlyList<QueueRun> state, string? stopped, IReadOnlyList<QueueRun>? prior = null, Func<string>? read = null, string? lastRead = null)
     {
         // Budget each field separately so a long reason cannot crowd out the reading or paths.
         static string Clip(string value, int limit) => value.Length <= limit ? value : value[..(limit - 3)] + "...";
         static string Location(string path) => path.Length <= 360 ? path : Path.GetRelativePath(Directory.GetCurrentDirectory(), path);
 
         var pending = prior?.Where(r => r.Folder.Length == 0).ToHashSet();
-        var lines = pending is { Count: > 0 } && read is not null && Evidence(read) is { } current
+        var lines = pending is { Count: > 0 } && read is not null && (Evidence(read) ?? lastRead) is { } current
             ? Lines(current).Select(l => (l.Text, l.Occurrence)).ToHashSet() : null;
         var runs = state.Where(r => lines is null || !pending!.Contains(r) || lines.Contains((r.Text, r.Occurrence))).ToList();
         var launched = runs.Where(r => r.Folder.Length > 0).ToList();

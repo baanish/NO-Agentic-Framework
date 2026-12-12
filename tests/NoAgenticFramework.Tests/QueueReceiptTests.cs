@@ -136,5 +136,6 @@ internal static class QueueReceiptTests
         var (stopped, _) = RunQueue.Drive(prior, () => "attempt", () => false, () => false,
             _ => ("", new Verdict(Outcome.Inconclusive, "retry refused")), _ => { }, stopOnFailure: true);
         ExpectContains(RunQueue.Receipt("checks", stopped, null, prior, () => "attempt"), "1 refused");
+        ExpectContains(RunQueue.Receipt("checks", stopped, null, prior, () => throw new IOException(), "attempt"), "1 refused");
     }
 }
