@@ -39,8 +39,18 @@ The framework tests mods. It never plays for the user, and never flies in a publ
 7. Record each in-game check in the mod's `docs/TESTING.md`
    ([release.md](release.md#install-and-test-loop)).
 
-Once each new or changed scenario has run alone and you have checked its `story.md`, put the ones
-ready together in a fresh `.queue` file, one path per line. From the framework root, run
+Once each new or changed scenario has run alone and you have checked its `story.md`, run the
+ready offline single-player checks together by default: `no-agentic batch <scenario> <scenario> ...`.
+Check that no Nuclear Option process is running before each batch. Keep `selftest` and multiplayer
+groups separate as usual. Run `live` scenarios and checks with `perf` or `slices` steps one at a time.
+
+To size a batch, start with one game and repeat the MEASURED scenario at 1x (`--realtime`, no
+`time` or `freeze` steps), adding one game at a time. Stop when any game's sim time falls behind
+wall time or free memory drops below 4 GB. Use the largest count that passed both checks. Split
+larger sets across batches and measure again for heavier missions, mods or flags.
+
+For checks that must run one at a time, put the paths in a fresh `.queue` file, one per line.
+From the framework root, run
 `python examples/queue-lifecycle/lifecycle.py checks/ready.queue` (Python 3.10 or later).
 It checks readiness, lints the queue, stops on the first failure and prints one summary only after
 every run passed or measured and `status` confirmed restoration. Don't append to or resume this
@@ -54,7 +64,7 @@ in `.agentic/queues/checks.queue/summary.md`. The timeout or Ctrl+C requests a s
 Let the current run finish and restore before ending the call. If the shell can't wait that long,
 use MCP `queue` and `result` from the start. MCP can't retrieve a queue started in the shell.
 
-One game at a time: the framework refuses while any Nuclear Option process runs. When a run is
+One session at a time: the framework refuses to start while any Nuclear Option process runs. When a run is
 refused over an earlier session, read `no-agentic status`: a live game is someone playing, so wait
 or ask; a session whose game has exited is recovered by the next `no-agentic` command, so run it and
 report what it restored. When a scenario needs something `lint --list` does not offer, follow
