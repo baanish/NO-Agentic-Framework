@@ -480,7 +480,7 @@ public static class ScenarioFile
             // Each peer of a group refers to what was made or watched on it; the mission's names are every peer's.
             int i = 0;
             Earlier New(IReadOnlyList<string>? loaded, PeerSpec? peer) =>
-                new(new List<string>(), new List<string>(), new List<string>(ui), units, new List<string>(), new List<string>(), loaded, new List<string>(), aircraft, new List<string>()) { Peer = peer, Checks = checks, Networked = steamHost, Landings = landings };
+                new(new List<string>(), new List<string>(), new List<string>(ui), units, new List<string>(), new List<string>(), loaded, new List<string>(), aircraft, new List<string>()) { Peer = peer, Checks = checks, Networked = steamHost || joined, Landings = landings };
             var earliers = peers.Count == 0 ? new Dictionary<string, Earlier> { [""] = New(guids, null) }
                 : peers.ToDictionary(p => p.Name, p => New(Guids(p.Tier, p.Plugins, "", new List<string>()), p));
             string host = peers.Count == 0 ? "" : peers[0].Name;
@@ -1797,6 +1797,12 @@ public static class ScenarioFile
         if (catalog.Contains(path) && !path.Split('.').Contains(SampleFields.AnyKey))
         {
             return path;
+        }
+
+        if (GroupRules.NetPaths.Contains(path))
+        {
+            errors.Add($"{at}.path: unknown path \"{path}\" here; {path} requires a framework peer in a loopback group, --steam-mp or --join");
+            return "";
         }
 
         // A faction's name and a unit type's jsonKey key the faction block; a built-in mission's are unknown to lint, so neither is checked.

@@ -21,6 +21,7 @@ internal static class GroupTests
         ("a group with two windowed peers refuses --resolution, which their tiled windows would drop; one with a single windowed peer takes it, and a group still takes --monitor", ResolutionRefused),
         ("a join target is a 17-digit SteamID64 over Steam or address:port over UDP (IPv6 unbracketed), with an optional password that may not start with '-'", JoinTargets),
         ("a two-PC half reads net.* once linted or run as one (steam-mp or join); a single-player scenario still refuses it", NetPathsOnTwoPcHalves),
+        ("net.connections is available on joined clients and framework group peers, but not on bare peers or offline", ConnectionPaths),
         ("story.md lists every peer's screenshots by their path from the run folder", PeerShotsListed),
     };
 
@@ -59,6 +60,17 @@ internal static class GroupTests
         var half = ScenarioFile.Parse($"{{ {Top} \"steps\": [ {steps} ] }}", Templates, "test", Templates, steamHost: true);
         ExpectText(string.Join(" ", half.Steps.Select(s => s.Condition!.Paths.Single())), "net.connections net.players");
         ExpectContains(Errors(steps)[0], "steps[0].require.path: unknown path \"net.connections\"");
+    }
+
+    static void ConnectionPaths()
+    {
+        const string check = "\"check\": { \"path\": \"net.connections\", \"eq\": 0 }";
+        const string group = "\"mission\": \"group_airborne\", \"peers\": { \"h\": { \"role\": \"host\" }, \"c\": { \"role\": \"client\" } },";
+        const string refusal = "net.connections requires a framework peer in a loopback group, --steam-mp or --join";
+        ScenarioFile.Parse($"{{ {Top} \"steps\": [ {{ {check} }} ] }}", Templates, "test", Templates, joined: true);
+        Parse($"{{ {check} }}, {{ \"on\": \"c\", {check} }}", group);
+        ExpectContains(Errors($"{{ {check} }}")[0], refusal);
+        ExpectContains(Errors($"{{ \"on\": \"c\", {check} }}", group.Replace("\"client\"", "\"client\", \"mods\": \"none\""))[0], refusal);
     }
 
     static void GateConditions()
