@@ -197,6 +197,12 @@ public sealed class VisibleCondition : UiCheck
 
         string wanted = WithTextContains is not null ? $" with text containing \"{WithTextContains}\""
             : WithText is null ? "" : WithText.Length == 0 ? " with text" : $" with text \"{WithText}\"";
+        if (WithTextContains is not null && seen.Count > 1
+            && ObservationRules.JoinUiText(seen.Select(i => i.GetValueOrDefault(SampleFields.Text) as string ?? "")).Contains(WithTextContains))
+        {
+            return new Reading(false, -1, $"no visible {Ui}{wanted}: text spans visible instances; watch their common parent with ui_container");
+        }
+
         return new Reading(false, -1, seen.Count > 0 ? $"no visible {Ui}{wanted}: {NamedChecks.Describe(seen[0])}"
             : listed.Count == 0 ? $"no visible {Ui}: none listed (no matching instance is enabled and active)"
             : $"no visible {Ui}: {listed.Count} listed, the first{(listed[0].ContainsKey(SampleFields.XPx) ? " at" : ":")} {NamedChecks.Describe(listed[0])}");

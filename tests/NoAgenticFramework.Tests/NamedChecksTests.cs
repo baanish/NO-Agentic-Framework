@@ -16,6 +16,7 @@ internal static class NamedChecksTests
         ("ui_points_at and ui_on_edge fail closed on a missing list, a missile without cam, or no missile", PointsAtFailsClosed),
         ("visible says why nothing is visible, and with_text needs the text", VisibleWithText),
         ("a container's text preserves child order with one space between nonblank labels", UiContainerText),
+        ("a phrase split across visible labels fails with a ui_container hint", SplitLabelHint),
         ("on recorded samples the arrow points at m1 within 1 deg, and sits on the bottom edge for a missile astern and below", RecordedArrow),
         ("ui_on_edge judges the arrow paired with its missile among every known missile, fails when none is, and names every edge the rect reaches", OnEdgePairsAmongAllMissiles),
         ("the ui listing filters by name in any case, orders by path and caps; a watch matching nothing names the closest", Discovery),
@@ -229,6 +230,15 @@ internal static class NamedChecksTests
             "no visible Arrow with text containing \"eed\": x_px 640, y_px 200 (120 by 30 px), alpha 1, canvas true, text \"SEEDED\"");
         Expect(!new VisibleCondition { Ui = "Arrow", WithTextContains = "SEEDED" }.Read(hidden, NoTrace).Ok, "a hidden instance's text is not read");
         Expect(!new VisibleCondition { Ui = "Arrow", WithTextContains = "A" }.Read(Sample($"[{At(0)}]"), NoTrace).Ok, "an arrow has no text to contain it");
+    }
+
+    static void SplitLabelHint()
+    {
+        var sample = TraceFile.Parse(File.ReadAllText(Fixture("split_label.json")));
+        var match = new VisibleCondition { Ui = "Label", WithTextContains = "mod version. Receive only. Waiting for teammates" };
+        var result = match.Read(sample, NoTrace);
+        Expect(!result.Ok, "no single label contains the phrase");
+        ExpectContains(result.Detail, "text spans visible instances; watch their common parent with ui_container");
     }
 
     static void UiContainerText()
