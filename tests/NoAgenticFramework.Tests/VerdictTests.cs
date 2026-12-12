@@ -18,6 +18,7 @@ internal static class VerdictTests
         ("the game's own errors don't fail the plugin under test", GameNoiseIsClean),
         ("an error from the plugin's log source fails it", SourceErrorFails),
         ("a Unity exception with a frame in the plugin fails it: a global type, a sibling namespace, or a .NET-style frame", FramesOutsideThePluginNamespace),
+        ("Unity frames name a declaring type, not a shared namespace or a type in two plugins", SharedNamespace),
         ("an expected error doesn't fail its plugin's log check, which counts it; any other error from the plugin still does", ExpectedErrorIsExcused),
         ("an expected error matched at least its min lines PASSes and one matched fewer FAILs the run, its Unity exceptions credited by frame", ExpectedErrorMissFails),
         ("a missed expected error in a run that stopped or stalled before its end, a launch refused at its gate included, is not judged, and the stop decides the verdict", ExpectedErrorUnjudgedAfterStop),
@@ -169,6 +170,31 @@ internal static class VerdictTests
             "NO Missile Indicators", Indicators);
         Expect(r.Outcome == Outcome.Fail, $"expected FAIL, got {r}");
         ExpectContains(r.Detail, "Disabled after an error");
+    }
+
+    sealed class NestedPatch { }
+    sealed class GenericPatch<T> { }
+
+    static void SharedNamespace()
+    {
+        var owners = FrameOwners.ByPlugin(new()
+        {
+            ["One"] = [typeof(VerdictTests), typeof(NestedPatch), typeof(GenericPatch<>), typeof(Program)],
+            ["Other"] = [typeof(StoryTests), typeof(Program)]
+        });
+        static string Thrown(string type) => $"[Error  : Unity Log] NullReferenceException\nStack trace:\nNoAgenticFramework.Tests.{type}.LateUpdate () (at <0>:0)\n";
+        var other = Verdict.ParseBepInExLog(Thrown("StoryTests"));
+        Expect(Verdict.LogCheck(other, "One", owners["One"]).Outcome == Outcome.Pass, "another plugin in the same namespace");
+        Expect(Verdict.LogCheck(other, "Other", owners["Other"]).Outcome == Outcome.Fail, "the declaring plugin");
+        Expect(Verdict.LogCheck(Log(Thrown("VerdictTests+NestedPatch")), "One", owners["One"]).Outcome == Outcome.Fail, "a nested patch");
+        Expect(Verdict.LogCheck(Log(Thrown("VerdictTests+GenericPatch`1[System.Int32]")), "One", owners["One"]).Outcome == Outcome.Fail, "a generic patch");
+        Expect(Verdict.LogCheck(Log(Thrown("VerdictTests.Child")), "One", owners["One"]).Outcome == Outcome.Pass, "a namespace named like a type");
+        var ambiguous = Verdict.ParseBepInExLog(Thrown("Program"));
+        foreach (var plugin in owners)
+            Expect(Verdict.LogCheck(ambiguous, plugin.Key, plugin.Value).Outcome == Outcome.Pass, "neither plugin owns a shared type");
+        var loaded = owners.Select(p => (p.Key, p.Value)).ToList();
+        ExpectText(Verdict.Noise(ambiguous, [], loaded, []).Single().Source, "Unity Log");
+        ExpectText(Verdict.Noise(other, [], loaded, []).Single().Source, "Other");
     }
 
     /// <summary>The prefixes the plugin reports for a mod with its plugin class in MyMod.Core, a HUD in MyMod.Hud and a global type.</summary>
