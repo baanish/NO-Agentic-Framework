@@ -779,7 +779,7 @@ internal static class Program
         var (runs, stopped) = receipt ? RunQueue.LogOutput(folder, Drive) : Drive();
         string summary = RunQueue.Summary(file, runs, stopped);
         File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);
-        if (receipt) Console.Write(RunQueue.Receipt(folder, done, stopped, current));
+        if (receipt) Console.Write(RunQueue.Receipt(folder, done, stopped, current, runs));
         else
         {
             Console.WriteLine(summary);

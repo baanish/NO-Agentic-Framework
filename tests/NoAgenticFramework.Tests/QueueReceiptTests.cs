@@ -128,5 +128,8 @@ internal static class QueueReceiptTests
         string removed = RunQueue.Receipt("checks", [old], "PC busy", "other");
         ExpectContains(removed, "0 refused");
         ExpectContains(removed, "1 incomplete");
+        string during = RunQueue.Receipt("checks", [old], null, "other", attempted: [old]);
+        ExpectContains(during, "1 refused");
+        ExpectContains(during, "launch refused");
     }
 }
