@@ -31,6 +31,8 @@ internal static class ScenarioFileTests
         ("sleep counts sim seconds from its first sample without a condition", Sleep),
         ("every error is reported, not only the first", AllErrors),
         ("a plugins entry listed twice is refused", PluginsEntryTwice),
+        ("duplicate scenario fields cannot override the tier or reverse a check", DuplicateScenarioFields),
+        ("an invalid Unicode field name reports its containing object", InvalidFieldName),
         ("a bound of the wrong type for its path is refused", BoundOfTheWrongType),
         ("a timeout shorter than the hold and for windows is refused", TimeoutTooShort),
         ("the timeout budget follows the speed plan and its 1x windows", PlannedHoldBudget),
@@ -933,6 +935,15 @@ internal static class ScenarioFileTests
             "steps[1].check.path: unknown path \"own.nope\"", "steps[1].within: needs a number above zero",
         };
         Expect(e.Count == starts.Length && starts.All(s => e.Any(x => x.StartsWith(s, StringComparison.Ordinal))), "the six errors, in any order: " + string.Join(" | ", e));
+    }
+
+    static void InvalidFieldName() =>
+        ExpectContains(Errors("""{ "sleep": { "\uD800": 1 } }""")[0], "steps[0].sleep: invalid Unicode in field name");
+
+    static void DuplicateScenarioFields()
+    {
+        var errors = Errors("""{ "check": { "path": "own.alive", "eq": false, "eq": true } }""", Top + " \"mods\": \"live\",");
+        ExpectText(string.Join(" | ", errors), "scenario: duplicate field \"mods\" | steps[0].check: duplicate field \"eq\"");
     }
 
     static void PluginsEntryTwice()

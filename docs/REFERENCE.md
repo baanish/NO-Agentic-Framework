@@ -39,6 +39,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 ## Lint
 
 - `no-agentic lint <check>.scenario.jsonc` checks the scenario and its mission without the game. Exit 0 clean, 2 on errors, each error with the valid set.
+- Each object in the scenario may name a field only once. A repeated field stops parsing before either value takes effect, with an error such as `steps[0].check: duplicate field "eq"`.
 - `no-agentic lint <file>.queue [--game-dir <dir>]` checks the queue's paths and per-line flags and lints the scenarios it lists. It reports errors with their queue line numbers and exits 0 when clean or 2 on errors. Like scenario lint, it can run without the game installed. An `installed:` plugin entry still needs an install to look it up in.
 - `no-agentic lint --list` prints every step kind, argument, condition, path and event it accepts.
 - Each game command may use at most 2,048 UTF-8 bytes, including the command name, JSON syntax and escaped arguments. `lint` and `call` report the size before sending an oversized command. For a `config` step, lint counts the larger dry run that checks the setting first.
