@@ -214,7 +214,8 @@ public static class RunQueue
     public static (List<QueueRun> Runs, string? Stopped) Drive(IEnumerable<QueueRun> done, Func<string> read, Func<bool> stopRequested, Func<bool> cancelled,
         Func<QueueLine, (string Folder, Verdict Verdict)> run, Action<List<QueueRun>> save, Func<string?>? pcBusy = null)
     {
-        var runs = done.ToList();
+        var runs = done.Where(r => r.Folder.Length > 0).ToList();
+        var pending = done.Where(r => r.Folder.Length == 0).ToList();
         int earlier = runs.Count;
         List<QueueLine> lines;
         while (Next(lines = Lines(read()), runs) is { } line)
@@ -226,17 +227,18 @@ public static class RunQueue
             var started = DateTime.UtcNow;
             var (folder, verdict) = run(line);
             runs.Add(new QueueRun(line.Number, line.Text, line.Occurrence, folder, Verdict.Word(verdict.Outcome), verdict.Reason, started, (DateTime.UtcNow - started).TotalSeconds));
-            save(runs);
+            pending.RemoveAll(r => r.Text == line.Text && r.Occurrence == line.Occurrence);
+            save([.. runs, .. pending]);
         }
 
         if (cancelled()) return (runs, "Stopped after the last line: Ctrl+C.");
-        if (earlier == 0 || runs.Count > earlier) return (runs, null);
+        if (runs.Count > earlier) return (runs, null);
         return (runs, lines.Count == 0 ? "Ran nothing: the queue file lists no scenario."
             : $"Ran nothing: every line had already run in an earlier start of this queue, as {StateFile} lists. "
             + $"A line is matched by its path, never by its flags or the queue's, so to run them again, with these flags or others, delete {StateFile}.");
     }
 
-    /// <summary>The runs a queue folder's state holds, none when it has no state yet; refused when the state is another queue file's.</summary>
+    /// <summary>The attempts a queue folder's state holds, none when it has no state yet; refused when the state is another queue file's.</summary>
     public static List<QueueRun> ParseState(string? json, string file)
     {
         if (json is null) return [];
@@ -282,15 +284,18 @@ public static class RunQueue
     public static string Summary(string file, IReadOnlyList<QueueRun> runs, string? stopped)
     {
         var text = new StringBuilder();
-        text.AppendLine($"Queue {file}: {runs.Count} run{(runs.Count == 1 ? "" : "s")}"
-            + string.Concat(runs.GroupBy(r => r.Verdict).Select(g => $", {g.Count()} {g.Key}")) + ".");
+        var launched = runs.Where(r => r.Folder.Length > 0).ToList();
+        text.AppendLine($"Queue {file}: {launched.Count} run{(launched.Count == 1 ? "" : "s")}"
+            + string.Concat(launched.GroupBy(r => r.Verdict).Select(g => $", {g.Count()} {g.Key}")) + ".");
         if (stopped is not null) text.AppendLine(stopped);
+        foreach (var refused in runs.Where(r => r.Folder.Length == 0))
+            text.AppendLine($"Refused line {refused.Line} ({refused.Text}): {refused.Reason}");
         text.AppendLine();
         text.AppendLine("| line | scenario | run folder | verdict | duration |");
         text.AppendLine("| --- | --- | --- | --- | --- |");
-        foreach (var r in runs)
+        foreach (var r in launched)
         {
-            text.AppendLine($"| {r.Line} | {r.Text} | {(r.Folder.Length > 0 ? r.Folder : "none")} | {r.Verdict} | {r.Seconds.ToString("0", CultureInfo.InvariantCulture)} s |");
+            text.AppendLine($"| {r.Line} | {r.Text} | {r.Folder} | {r.Verdict} | {r.Seconds.ToString("0", CultureInfo.InvariantCulture)} s |");
         }
 
         return text.ToString();
