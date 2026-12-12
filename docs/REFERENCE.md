@@ -202,6 +202,7 @@ After a change to the runner, the plugin or the verdict rules that can change a 
 - An aircraft also takes `down_m` and `speed_mps` and needs a faction; its AI starts in combat.
 - An aircraft also takes `livery=<name>`, a livery from its own list as the aircraft menu names it; a wrong name is refused with the list.
 - A vehicle sits on the ground and a ship on the sea, both holding position. Either may leave `faction` out to be an inert unit with no HQ.
+- A ship normally refuses a point on land. With `nearest_sea=true` it keeps a sea point or takes the nearest sea sample: the game checks terrain on 64 bearings every 250 m out to 25 km. If none qualifies, the step refuses. This checks the centre, not clearance for the whole hull. `--save-mission` leaves these ships out because it has no terrain. Lint warns if a ship starts under a stationary player without this option, including after immediate checks. Other offsets depend on the player's position and heading at the step.
 - Its name keys `contacts.<name>` and `act target=` like a mission unit's.
 
 In offline single player, a `restart` step answers accepted, reloads the mission (`MissionManager.RestartMission`) and waits for the `mission_ready` event, whose `bound` lists every subscription bound on the new aircraft. Spawns go with the old mission, so their names may be used again after it. The steps after it read only the new mission's events and logs.

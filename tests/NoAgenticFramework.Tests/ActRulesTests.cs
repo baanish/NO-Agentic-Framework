@@ -8,10 +8,19 @@ internal static class ActRulesTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
+        ("nearest sea keeps water, takes the first wet ring and stops at 25 km", NearestSea),
         ("act's arguments: one action, or hold with a game action and dir + or -, or an axis action and a value from -1 to 1, and seconds above 0 up to 30; fire and the countermeasures take the same seconds", Args),
         ("act fire's refusal of a guided missile with no target names the spawn, contact and target steps that give it one", NoTarget),
         ("act targets preserve exact names and order, accept each all-kind, and refuse empty names, duplicates and unknown kinds", Targets),
     };
+
+    static void NearestSea()
+    {
+        Expect(ActRules.NearestSea((x, z) => true) == (0, 0), "already at sea");
+        Expect(ActRules.NearestSea((x, z) => z >= 500 || x >= 750) is { Z: 500 } point && Math.Abs(point.X) < 0.01, "north is closer than east");
+        Expect(ActRules.NearestSea((x, z) => x >= 25000) == (25000, 0), "the last ring is included");
+        Expect(ActRules.NearestSea((x, z) => x > 25000) is null, "no sea in range");
+    }
 
     static string? Error(params (string Key, string Value)[] args) => ActRules.ArgsError(args.ToDictionary(a => a.Key, a => a.Value));
 

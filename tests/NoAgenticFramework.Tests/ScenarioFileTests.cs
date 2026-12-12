@@ -64,6 +64,7 @@ internal static class ScenarioFileTests
         ("a freeze pairs with an unfreeze after it, nests in none, and holds no time, restart or slices step; its holds count wall seconds in the budget", FreezePairs),
         ("a missing or wrong-shaped ui gets one error naming it; with_text \"\" is refused; a screenshot names one file, unique in any case", UiArgumentsAndShots),
         ("a unit spawn's name keys contacts and act targets until a restart; an act step does one thing", ActsAndUnitSpawns),
+        ("nearest_sea is a ship boolean and avoids the warning for a spawn at a parked player", ShipSpawn),
         ("act rearm takes only true and only offline", Rearm),
         ("ai and analyze steps name units, shot_valid an earlier analysis, and a condition reads the player tier or the truth tier, never both", AiStepsAndTruthTier),
         ("a record step reads a path, or an event's field since a mark; a measurement needs a record and no check, any other scenario a check", RecordsAndMeasure),
@@ -373,6 +374,21 @@ internal static class ScenarioFileTests
         string scenario = $"{{ {Top} \"steps\": [ {steps} ] }}";
         foreach (bool joined in new[] { false, true })
             ExpectText(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, steamHost: !joined, joined: joined))[0], offline);
+    }
+
+    static void ShipSpawn()
+    {
+        const string runway = "\"mission\": \"runway_start\",";
+        const string ship = """{ "spawn": { "kind": "ship", "name": "S1", "type": "Corvette1" """;
+        ExpectContains(MissionLint.ShipWarning(Parse(ship + "} }, " + Check, runway)) ?? "", "parked on land");
+        const string alive = """{ "require": { "path": "own.alive", "eq": true } }, """;
+        ExpectContains(MissionLint.ShipWarning(Parse(alive + ship + ", \"back_m\": -0 } }, " + Check, runway)) ?? "", "steps[1].spawn");
+        Expect(MissionLint.ShipWarning(Parse("{ \"sleep\": 5 }, " + ship + "} }, " + Check, runway)) is null, "player may have moved");
+        Expect(MissionLint.ShipWarning(Parse(ship + ", \"nearest_sea\": true } }, " + Check, runway)) is null, "the game will find sea");
+        Expect(MissionLint.ShipWarning(Parse(ship + ", \"left_m\": 500 } }, " + Check, runway)) is null, "unknown terrain");
+        Expect(MissionLint.ShipWarning(Parse(ship + "} }, " + Check)) is null, "airborne start");
+        ExpectContains(Errors(ship + ", \"nearest_sea\": \"true\" } }, " + Check)[0], "nearest_sea takes true or false");
+        ExpectContains(Errors("""{ "spawn": { "kind": "vehicle", "nearest_sea": false } }, """ + Check)[0], "for kind=ship");
     }
 
     static void ActsAndUnitSpawns()

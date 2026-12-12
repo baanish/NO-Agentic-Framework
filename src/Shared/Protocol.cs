@@ -303,7 +303,7 @@ public static class CommandNames
         [Spawn] = new[]
         {
             CommandArgs.Kind, CommandArgs.Type, CommandArgs.Faction, CommandArgs.Target, CommandArgs.BackM, CommandArgs.LeftM, CommandArgs.DownM,
-            CommandArgs.SpeedMps, CommandArgs.Name, CommandArgs.HoldFire, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.Livery,
+            CommandArgs.SpeedMps, CommandArgs.Name, CommandArgs.HoldFire, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.Livery, CommandArgs.NearestSea,
         },
         [Config] = new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key, CommandArgs.Value },
         [Watch] = new[] { CommandArgs.Ui, CommandArgs.UiContainer, CommandArgs.AbsentOk },
@@ -361,6 +361,7 @@ public static class CommandArgs
     public const string Type = "type";
     public const string Faction = "faction";
     public const string BackM = "back_m";
+    public const string NearestSea = "nearest_sea";
     public const string LeftM = "left_m";
     public const string DownM = "down_m";
     public const string SpeedMps = "speed_mps";

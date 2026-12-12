@@ -472,6 +472,10 @@ internal static class Act
             return Plugin.Refuse($"kind={kind} can't be spawned: use kind={string.Join("|", CommandArgs.SpawnKinds)}");
         }
 
+        if (args.TryGetValue(CommandArgs.NearestSea, out var nearestSea)
+            && (kind != CommandArgs.KindShip || nearestSea is not ("true" or "false")))
+            return Plugin.Refuse("nearest_sea takes true or false for kind=ship; leave it out for other kinds");
+
         if (args.TryGetValue(CommandArgs.HoldFire, out var holdFire)
             && (AiRules.HoldFireError(holdFire) is { } || kind != CommandArgs.KindAircraft || GameAi.Missing.Length > 0))
         {
@@ -537,7 +541,7 @@ internal static class Act
         string name = args.TryGetValue(CommandArgs.Name, out var given) ? given : "";
         return kind == CommandArgs.KindMissile ? SpawnMissile(args, (MissileDefinition)definition!, hq!, own, at, forward, speed, name, observation)
             : SpawnUnit(kind, definition!, hq, own, at, forward, speed, name, args.TryGetValue(CommandArgs.HoldFire, out var hold) && hold == "true",
-                args.TryGetValue(CommandArgs.Livery, out var livery) ? livery : null);
+                args.TryGetValue(CommandArgs.Livery, out var livery) ? livery : null, nearestSea == "true");
     }
 
     /// <summary>
@@ -580,7 +584,7 @@ internal static class Act
     /// ground and a ship on the sea, both holding position. Ground and sea are told apart by a cast straight down onto the
     /// statics, as the radar altimeter does (Aircraft.cs:1802).
     /// </summary>
-    static Dictionary<string, object?> SpawnUnit(string kind, UnitDefinition definition, FactionHQ? hq, Aircraft own, GlobalPosition at, Vector3 forward, float speed, string name, bool holdFire, string? livery)
+    static Dictionary<string, object?> SpawnUnit(string kind, UnitDefinition definition, FactionHQ? hq, Aircraft own, GlobalPosition at, Vector3 forward, float speed, string name, bool holdFire, string? livery, bool nearestSea)
     {
         // The game's name registry keeps a dead unit's name, and keeps the first unit under a name (UnitRegistry.cs:105-121), so
         // a reused name would have truth.units read the dead one; own already means the player.
@@ -605,6 +609,19 @@ internal static class Act
                 aircraftSaved.liveryKey = new LiveryKey(index);
             }
             saved = aircraftSaved;
+        }
+        else if (nearestSea)
+        {
+            var local = at.ToLocalPosition();
+            if (!float.IsFinite(local.x) || !float.IsFinite(local.z))
+                return Plugin.Refuse("nearest_sea needs finite back_m and left_m offsets");
+            local.y = Datum.LocalSeaY;
+            bool IsSea(float x, float z) => !PathfindingAgent.RaycastTerrain(local + new Vector3(x, 0, z), out var hit) || hit.point.y < local.y;
+            if (ActRules.NearestSea(IsSea) is not { } offset)
+                return Plugin.Refuse($"nearest_sea found no sea at the points checked within {ActRules.SeaSearchLimitM} m: move the ship with back_m and left_m");
+
+            at = (local + new Vector3(offset.X, 0, offset.Z)).ToGlobalPosition();
+            saved = new SavedShip(name) { holdPosition = true };
         }
         else
         {

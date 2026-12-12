@@ -12,6 +12,7 @@ internal static class SavedMissionTests
         ("a save title is refused for path characters, a trimmed dot or space, a device name and the _agentic prefix", TitleRules),
         ("from a runway start, an aircraft spawn is placed at start and a vehicle after a hold spawns from a timed objective; a missile is left out", RunwaySpawns),
         ("from a hangar start facing 069, a ship spawn sits on the sea along the player's heading", HeadingFrame),
+        ("a saved mission leaves out a ship that needs terrain to find the sea", NearestSea),
         ("from an airborne start a vehicle spawn is left out, and with nothing carried the mission comes back as given", AirborneVehicle),
     };
 
@@ -71,6 +72,13 @@ internal static class SavedMissionTests
         var missionStart = root["objectives"]!.AsArray().OfType<JsonObject>().Single(o => (string?)o["UniqueName"] == "Mission Start");
         ExpectText(missionStart["Outcomes"]!.ToJsonString(), $"[\"{start["UniqueName"]}\"]");
         Expect(MissionLint.Errors(carried.Json).Count == 0, "the saved mission passes the mission rules: " + string.Join("; ", MissionLint.Errors(carried.Json)));
+    }
+
+    static void NearestSea()
+    {
+        var carried = Carry("runway_start", """{ "spawn": { "kind": "ship", "type": "Corvette1", "nearest_sea": true, "name": "S1" } },""");
+        Expect(carried.Units.Count == 0, "no ship carried");
+        ExpectContains(carried.LeftOut.Single(), "ship S1 (nearest_sea needs the game's terrain)");
     }
 
     static void HeadingFrame()
