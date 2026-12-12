@@ -23,11 +23,56 @@ longer than 10 minutes, and before you show art to the user.
 - When the target is "as detailed as stock", render the mod and the stock aircraft from identical
   cameras and light (pilot eye, panel, console, exterior close-ups), and compare relief, materials,
   labels and texel density side by side. Pass only on that comparison.
-- Triangle counts are a budget, never evidence of quality.
+- Use the [stock triangle counts](#whole-aircraft-triangle-counts) to compare geometry budgets.
+  Judge quality from the renders.
 - The stock look: faceted hulls, matte grey, markings and panel lines in textures, hinges that hide
   daylight in a cove. Ifrit and Revoker cockpits run about 11k triangles with four 2048 by 1024
   maps. Count material users when budgeting.
 - Stock `jet_mechanical` has alpha cut-outs: give broad walls an opaque material.
+
+## Whole-aircraft triangle counts
+
+In Nuclear Option 0.34.6 (Steam build 26327221, Unity 2022.3.62f2), the 13 regular aircraft
+prefabs hold 69,520 to 206,779 triangles each. These count authored geometry in the prefab, not
+the triangles a rendered frame draws. Use the range for comparison, not as a limit. The
+event-only UFO has no LODGroup and sits outside the range.
+
+| Aircraft | Whole | Enabled only |
+| --- | ---: | ---: |
+| CI-22 Cricket | 69,520 | 54,780 |
+| T/A-30 Compass | 84,443 | 72,423 |
+| VT-7 Vagrant | 137,722 | 109,551 |
+| UH-90 Ibis | 164,316 | 133,270 |
+| SAH-46 Chicane | 106,820 | 84,346 |
+| A-19 Brawler | 120,964 | 95,647 |
+| FS-12 Revoker | 84,289 | 61,771 |
+| FS-20 Vortex | 101,761 | 83,241 |
+| VL-49 Tarantula | 206,779 | 163,551 |
+| KR-67 Ifrit | 114,418 | 91,493 |
+| EW-25 Medusa | 147,472 | 113,988 |
+| SFB-81 Darkreach | 150,410 | 120,585 |
+| Alkyon AB-4 | 160,048 | 125,477 |
+| UFO (event) | 45,281 | 45,281 |
+
+**Whole** includes disabled renderers on active objects. **Enabled only** leaves them out, so it
+misses detailed interiors such as the Revoker's 11,648 triangles and the Ifrit's 10,651. The gap
+between the columns also covers alternate cockpit variants, pilots, mesh effects and some disabled
+proxies.
+
+The inventory follows `Encyclopedia.aircraft` to each definition's `unitPrefab` in
+`resources.assets`. Each regular aircraft has one enabled root LODGroup. Keep LOD0 and
+ungrouped renderers, including the AB-4 cockpit. Skip inactive subtrees, particles,
+collider-only meshes and runtime additions. Count each MeshRenderer or SkinnedMeshRenderer
+instance, even when several share a mesh. Sum each triangle submesh's index count divided by 3.
+
+To regenerate the table offline, run
+[`aircraft_triangles.py`](../scripts/aircraft_triangles.py) from the skill directory with
+Python 3.14, UnityPy 1.25.4 and TypeTreeGeneratorAPI 0.0.10. It reads `resources.assets` and the
+`Managed` assemblies in place.
+
+```sh
+python scripts/aircraft_triangles.py "/path/to/NuclearOption_Data"
+```
 
 ## Moving parts through their whole travel
 
