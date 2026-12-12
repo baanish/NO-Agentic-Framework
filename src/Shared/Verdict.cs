@@ -70,23 +70,30 @@ public sealed record RecordedValue(string Label, string Of, double T, object? Va
 
 public sealed record Verdict(Outcome Outcome, string Reason)
 {
+    public bool GameCrashed { get; init; }
+
     public int ExitCode => Outcome switch { Outcome.Pass or Outcome.Measured => 0, Outcome.Fail => 1, _ => 2 };
 
     public static string Word(Outcome o) => o switch { Outcome.Pass => "PASS", Outcome.Fail => "FAIL", Outcome.Measured => "MEASURED", _ => "INCONCLUSIVE" };
 
     /// <summary>
     /// Decision 4's fail-closed rules, in order: the owner's takeover, which taints the run from its first press so that nothing
-    /// before or after it (a failure, the log checks) decides it; anything outside the scenario touching the run or the
-    /// framework reporting its own error, then any failure, then any step that couldn't decide, then a run that stopped early
+    /// before or after it (a failure, the log checks) decides it; a game crash; anything outside the scenario touching the run or
+    /// the framework reporting its own error, then another unexpected exit, any failure, any step that couldn't decide, then a run that stopped early
     /// or checked nothing. Only what is left is PASS, or for a <paramref name="measure"/> scenario MEASURED, its reason listing
     /// what each record step read, and only when one was read: a measurement whose requires and waits held, whose checks (if
     /// any) passed, and which ran every step.
     /// </summary>
-    public static Verdict Decide(IReadOnlyList<StepResult> results, int scenarioSteps, IReadOnlyList<string> outsideTouches, bool measure = false)
+    public static Verdict Decide(IReadOnlyList<StepResult> results, int scenarioSteps, IReadOnlyList<string> outsideTouches, bool measure = false, Verdict? gameExit = null)
     {
         if (results.FirstOrDefault(r => r.Outcome == Outcome.Inconclusive && r.Detail.StartsWith(OwnerPrefix, StringComparison.Ordinal)) is { } owner)
         {
             return new Verdict(Outcome.Inconclusive, owner.Detail);
+        }
+
+        if (gameExit?.GameCrashed == true)
+        {
+            return gameExit;
         }
 
         if (outsideTouches.Count > 0)
@@ -100,6 +107,11 @@ public sealed record Verdict(Outcome Outcome, string Reason)
         if (results.FirstOrDefault(r => r.Kind == StepKinds.Builtin && r.Outcome == Outcome.Inconclusive && r.Detail.StartsWith("harness:", StringComparison.Ordinal)) is { } framework)
         {
             return new Verdict(Outcome.Inconclusive, framework.Detail);
+        }
+
+        if (gameExit is not null)
+        {
+            return gameExit;
         }
 
         if (results.FirstOrDefault(r => r.Outcome == Outcome.Fail) is { } fail)

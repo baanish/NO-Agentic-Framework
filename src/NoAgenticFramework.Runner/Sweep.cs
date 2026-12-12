@@ -37,13 +37,13 @@ public sealed record PresentMonWindow(int Frames, double MeanMs, double P95Ms, d
 /// </summary>
 public sealed record SweepRun(string Condition, DateTime StartedUtc, string Folder, string Verdict, string Reason, bool Contaminated,
     IReadOnlyList<SweepWindow> Windows, IReadOnlyList<PresentMonWindow>? PresentMon = null, double? PresentMonCountRms = null, int NotRun = 0,
-    string? PresentMonFailure = null, IReadOnlyDictionary<string, double?>? Records = null)
+    string? PresentMonFailure = null, IReadOnlyDictionary<string, double?>? Records = null, bool Interrupted = false)
 {
     /// <summary>
     /// A run counts when every step ran and it ended PASS, FAIL or MEASURED (a FAIL from another mod's log line still measured its
     /// frames), it has a perf window, and no person's input touched one.
     /// </summary>
-    public bool Measured => Verdict != NoAgenticFramework.Shared.Verdict.Word(Outcome.Inconclusive) && NotRun == 0 && Windows.Count > 0 && !Contaminated;
+    public bool Measured => Verdict != NoAgenticFramework.Shared.Verdict.Word(Outcome.Inconclusive) && NotRun == 0 && !Interrupted && Windows.Count > 0 && !Contaminated;
 }
 
 public static class Sweep
@@ -296,6 +296,7 @@ public static class Sweep
 
         var summary = Digest.Read(folder);
         var run = new SweepRun(condition, startedUtc, folder, Verdict.Word(verdict.Outcome), verdict.Reason, contaminated, windows,
+            Interrupted: verdict.GameCrashed || summary?.Steps.Any(s => StepKinds.IsScenarioStep(s.Kind) && s.Outcome == Outcome.Inconclusive) == true,
             NotRun: summary?.NotRun.Count ?? 0, Records: summary?.Records.Where(r => r.Value is null or JsonElement { ValueKind: JsonValueKind.Number or JsonValueKind.Null })
                 .GroupBy(r => r.Label).Select(g => g.First()).ToDictionary(r => r.Label, r => r.Value is JsonElement { ValueKind: JsonValueKind.Number } n ? n.GetDouble() : (double?)null));
         if (presentMonCsv is null)

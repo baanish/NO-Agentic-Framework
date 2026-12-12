@@ -134,7 +134,7 @@ internal static class GameLaunchTests
     {
         Expect(Game.GameArgError("-force-d3d12") is null, "-force-d3d12 goes through");
         Expect(Game.GameArgError("Very High") is null, "a value goes through");
-        foreach (string owned in new[] { "-logfile", "-LimitFrameRate", "-socket", "-agenticTruth", "--doorstop-enabled", "--Doorstop-target-assembly", "-screen-width", "-joinlobby", "-SteamServerInit" })
+        foreach (string owned in new[] { "-logfile", "-crash-report-folder", "-LimitFrameRate", "-socket", "-agenticTruth", "--doorstop-enabled", "--Doorstop-target-assembly", "-screen-width", "-joinlobby", "-SteamServerInit" })
         {
             ExpectContains(Game.GameArgError(owned) ?? "", $"--game-arg {owned}: the runner owns this argument");
         }

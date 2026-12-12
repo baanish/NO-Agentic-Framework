@@ -13,9 +13,11 @@ internal static class RunGameTests
         ("a started game is written with its pid and its process start time in UTC, and no exit time while it runs", Launched),
         ("a single-player game's entry has no peer name, a group peer's names its peer, both in snake_case", Written),
         ("stop writes each exit it saw by pid into run.json's games, keeps an exit already written and ignores a pid no game has", StampExits),
+        ("stop credits a new dump to the game it saw exit without a quit acknowledgement", StopDump),
         ("a run.json written before games existed is left without them", OlderRecord),
         ("a game that exited has its exit time, exit code and the cause the runner gives it", ExitRead),
         ("a game that exits with no quit delivered, or before its kill, ended by itself", EndedItself),
+        ("a quit accepted in the trace still counts when the reply is lost", LostQuitReply),
         ("an NTSTATUS error code is a crash only from a game that ended by itself, not one killed (0xFFFFFFFF) or asked to quit", CrashCodes),
         ("the story's Exit line tells each game's end by peer and names a crash's or a shutdown fault's code in hex", ExitLine),
     };
@@ -56,6 +58,15 @@ internal static class RunGameTests
         Expect(ReferenceEquals(games, record["games"]), "stop tells its story from the games it wrote");
     }
 
+    static void StopDump()
+    {
+        var record = JsonSerializer.Deserialize<Dictionary<string, object?>>("""{"games":[{"pid":42,"peer":"client"}]}""")!;
+        var exits = new Dictionary<int, GameEnd> { [42] = new(DateTime.UtcNow, 0, GameExit.Itself) };
+        var game = RunGame.StampExits(record, exits, Fixture("early_exit")).Single();
+        Expect(game.Crashed == true, "stop uses dump evidence even on exit code zero");
+        ExpectContains(JsonSerializer.Serialize(record, Compact), "\"crashed\":true");
+    }
+
     static void OlderRecord()
     {
         var record = JsonSerializer.Deserialize<Dictionary<string, object?>>("""{"pid":42}""")!;
@@ -91,6 +102,24 @@ internal static class RunGameTests
 
         using var running = Child("30", 0);
         ExpectText(RunEnding.Kill(running), GameExit.Killed);
+    }
+
+    sealed class LostReply(Process game) : Channel(0)
+    {
+        public override JsonElement Send(string command, IReadOnlyList<string> args, int timeoutMs)
+        {
+            game.StandardInput.Close();
+            throw new IOException("lost reply");
+        }
+    }
+
+    static void LostQuitReply()
+    {
+        foreach (var path in new[] { "early_exit/peers/host", "early_exit" })
+        {
+            using var game = Process.Start(new ProcessStartInfo(OperatingSystem.IsWindows() ? "cmd.exe" : "sh") { RedirectStandardInput = true })!;
+            ExpectText(RunEnding.Stop(game, new LostReply(game), Fixture(path)).Cause, GameExit.Quit);
+        }
     }
 
     static void CrashCodes()
