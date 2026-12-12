@@ -13,6 +13,7 @@ internal static class SessionTests
         ("a scripted run whose runner exited while its game runs is stop's alone", OrphanedRun),
         ("a session whose game is gone refuses no command, since Take recovers it first", GameGone),
         ("an interrupted marker rewrite leaves the previous recovery record intact", MarkerRewrite),
+        ("marker replacement retries Windows sharing violations but not disk errors", ReplacementBlocked),
         ("call refuses quit and unknown commands before sending, naming stop and the valid commands", CallRefusals),
         ("a game this run did not start refuses the launch with its pid, one it started does not", OwnerGame),
         ("the lock state reads WTSSessionInfoEx at the offsets that hold this process's own session id", LockStateLayout),
@@ -33,6 +34,12 @@ internal static class SessionTests
 
     static string Decisions(SessionMarker? marker, bool alive) =>
         string.Join(", ", Commands.Select(c => $"{c} {(Session.Refusal(c, marker, alive) is null ? "goes" : "refused")}"));
+
+    static void ReplacementBlocked()
+    {
+        Expect(Session.ReplacementBlocked(new IOException("sharing violation", unchecked((int)0x80070020))), "a reader can block replacement");
+        Expect(!Session.ReplacementBlocked(new IOException("disk full", unchecked((int)0x80070070))), "a full disk is not a reader");
+    }
 
     static void MarkerRewrite()
     {

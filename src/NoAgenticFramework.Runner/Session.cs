@@ -228,8 +228,14 @@ public sealed class Session : IDisposable
                 File.Move(path + ".tmp", path, overwrite: true);
                 return;
             }
-            catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows() && attempt < 5) { Thread.Sleep(20); }
+            catch (Exception e) when (OperatingSystem.IsWindows() && attempt < 5 && ReplacementBlocked(e)) { Thread.Sleep(20); }
         }
+    }
+
+    internal static bool ReplacementBlocked(Exception error)
+    {
+        const int SharingViolation = unchecked((int)0x80070020);
+        return error is UnauthorizedAccessException or IOException { HResult: SharingViolation };
     }
 
     /// <summary>By name as well as PID: after a reboot the PID may belong to another process, often one this user can't open.</summary>
