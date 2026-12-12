@@ -17,6 +17,7 @@ internal static class GameLaunchTests
         ("a Steam launch's game is the first NuclearOption process not running before it, or a harness error after the bounded wait", NewGamePid),
         ("a run's end waits until Steam's RunningAppID stops naming the game, for at most 10 s", SteamCleared),
         ("--game-arg refuses an argument the runner sets, in any case", GameArgRefusals),
+        ("--game-arg refuses the game's mission writers before launch", MissionWriters),
         ("--game-arg repeats and may carry a --doorstop- value to its refusal; --steam is run's and launch's", CliFlags),
         ("MCP passes steam and each game_arg item to the CLI", McpFlags),
         ("status reports how the game was started and its extra arguments", Status),
@@ -95,6 +96,13 @@ internal static class GameLaunchTests
 
         Expect(!Game.WaitSteamCleared(() => 2168680, _ => slept++), "still named when the wait runs out");
         ExpectText(slept.ToString(), "40");
+    }
+
+    static void MissionWriters()
+    {
+        var args = CliArguments.GameArgs(["run", "scene", "--game-arg", "-upgradeMission", "--game-arg", "input.json", "--game-arg", "output.json"]);
+        ExpectContains(args.Select(Game.GameArgError).OfType<string>().FirstOrDefault() ?? "", "--game-arg -upgradeMission:");
+        ExpectContains(Game.GameArgError("-CreateTestMission") ?? "", "--game-arg -CreateTestMission:");
     }
 
     static void GameArgRefusals()
