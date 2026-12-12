@@ -608,6 +608,7 @@ public static class ReplyFields
     public const string Path = "path";
     public const string FramePrefixes = "frame_prefixes";
     public const string Plugin = "plugin";
+    public const string ProcessFiltered = "process_filtered";
     public const string Command = "command";
     public const string Member = "member";
 

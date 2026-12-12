@@ -45,7 +45,7 @@ public sealed class Plugin : BaseUnityPlugin
     Action<JsonTextWriter>? writeTruth;
     string runDir = "";
     List<Dictionary<string, object?>>? plugins;
-    List<Dictionary<string, string>>? discovered;
+    List<Dictionary<string, object>>? discovered;
     bool quitRequested;
     bool steamMp, multiplayerTold;
     AirbaseSpawn? airbaseSpawn;
@@ -549,9 +549,12 @@ public sealed class Plugin : BaseUnityPlugin
 
         // The chainloader's own discovery, cached as it started: every plugin type per DLL, loaded or not.
         reply[ReplyFields.Discovered] = discovered ??= (TypeLoader.LoadAssemblyCache<PluginInfo>("chainloader") ?? new Dictionary<string, CachedAssembly<PluginInfo>>())
-            .SelectMany(kv => kv.Value.CacheItems.Select(p => new Dictionary<string, string>
+            .SelectMany(kv => kv.Value.CacheItems.Select(p => new Dictionary<string, object>
             {
                 [ReplyFields.Path] = kv.Key, [ReplyFields.Guid] = p.Metadata.GUID, [ReplyFields.Plugin] = p.ToString(),
+                [ReplyFields.Version] = p.Metadata.Version.ToString(),
+                [ReplyFields.ProcessFiltered] = p.Processes.Any() && !p.Processes.Any(f =>
+                    string.Equals(f.ProcessName.Replace(".exe", ""), Paths.ProcessName, StringComparison.InvariantCultureIgnoreCase)),
             }))
             .ToList();
         reply[ReplyFields.DependencyErrors] = Chainloader.DependencyErrors;

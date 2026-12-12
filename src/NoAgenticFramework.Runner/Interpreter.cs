@@ -407,8 +407,13 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         current.Loaded.AddRange(loaded.Select(Identity));
         var loadedIds = loaded.Select(p => (Guid: p.GetProperty(ReplyFields.Guid).GetString()!, Version: p.GetProperty(ReplyFields.Version).GetString()!,
             Path: p.GetProperty(ReplyFields.Path).GetString()!)).ToList();
-        var discovered = reply.GetProperty(ReplyFields.Discovered).EnumerateArray().ToList();
+        var discovered = reply.GetProperty(ReplyFields.Discovered).EnumerateArray().ToLookup(d => d.GetProperty(ReplyFields.Guid).GetString()!);
+        var selected = discovered.Where(g => !loadedIds.Any(l => l.Guid == g.Key))
+            .SelectMany(g => g.Where(d => !d.GetProperty(ReplyFields.ProcessFiltered).GetBoolean())
+                .OrderByDescending(d => Version.Parse(d.GetProperty(ReplyFields.Version).GetString()!)).Take(1))
+            .ToDictionary(d => d.GetProperty(ReplyFields.Guid).GetString()!, d => d.GetProperty(ReplyFields.Plugin).GetString()!);
         var dependencyErrors = reply.GetProperty(ReplyFields.DependencyErrors).EnumerateArray().Select(e => e.GetString()!).ToList();
+        var missingPlugins = new List<(string Guid, string Plugin, string Source)>();
         var broken = new List<string>();
         var setup = new List<string>();
         foreach (var entry in entries.Where(e => !e.IsContent))
@@ -430,24 +435,45 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     continue;
                 }
 
-                var reason = discovered.Where(d => InEntry(d) && d.GetProperty(ReplyFields.Guid).GetString() == guid)
-                    .Select(d => d.GetProperty(ReplyFields.Plugin).GetString()!)
-                    .Select(p => dependencyErrors.FirstOrDefault(e => e.StartsWith($"Could not load [{p}] because it has missing dependencies", StringComparison.Ordinal)
-                        || e.StartsWith($"Skipping [{p}] because it has a dependency that was not loaded", StringComparison.Ordinal))).FirstOrDefault(r => r is not null);
-                if (reason is not null)
-                {
-                    setup.Add($"{entry.Source} ({guid}): BepInEx reports a missing dependency: {reason}");
-                }
-                else
+                var candidates = discovered[guid].Where(InEntry).ToList();
+                if (candidates.Count == 0)
                 {
                     broken.Add($"{entry.Source} ({guid})");
+                    continue;
                 }
+
+                if (candidates.All(d => d.GetProperty(ReplyFields.ProcessFiltered).GetBoolean()))
+                {
+                    setup.Add($"{entry.Source} ({guid}): BepInEx process filters exclude this game");
+                    continue;
+                }
+
+                missingPlugins.Add((guid, selected[guid], entry.Source));
             }
 
             foreach (var p in mine)
             {
                 current.UnderTest.Add(Identity(p));
                 current.PluginLines.Add($"{Identity(p).Source} {p.GetProperty(ReplyFields.Version)} ({p.GetProperty(ReplyFields.Guid)}), from {entry.Source}");
+            }
+        }
+
+        foreach (var namesakes in missingPlugins.GroupBy(p => p.Plugin))
+        {
+            string sources = string.Join(", ", namesakes.Select(p => $"{p.Source} ({p.Guid})"));
+            var reasons = dependencyErrors.Where(e => e.StartsWith($"Could not load [{namesakes.Key}] because it has missing dependencies", StringComparison.Ordinal)
+                || e.StartsWith($"Skipping [{namesakes.Key}] because it has a dependency that was not loaded", StringComparison.Ordinal)).ToList();
+            if (reasons.Count < namesakes.Select(p => p.Guid).Distinct().Count())
+            {
+                broken.Add(reasons.Count == 0 ? sources : $"at least one plugin named {namesakes.Key} among {sources}");
+            }
+            else if (reasons.Count < selected.Values.Count(p => p == namesakes.Key))
+            {
+                setup.Add($"{sources}: a dependency error for {namesakes.Key} could belong to another plugin");
+            }
+            else
+            {
+                setup.Add($"{sources}: BepInEx reports a missing dependency: {string.Join("; ", reasons)}");
             }
         }
 
