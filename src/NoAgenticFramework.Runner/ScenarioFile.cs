@@ -68,8 +68,7 @@ public sealed record Scenario
     public bool Measure { get; init; }
 
     /// <summary>
-    /// <c>"expected_errors"</c>: errors the scenario provokes from a plugin under test, which its log check excuses and which
-    /// must each appear at least their min times (<see cref="Verdict.ExpectedErrors"/>).
+    /// <c>"expected_errors"</c>: required faults or optional errors the plugin must retract (<see cref="Verdict.ExpectedErrors"/>).
     /// </summary>
     public IReadOnlyList<ExpectedError> ExpectedErrors { get; init; } = new List<ExpectedError>();
 
@@ -159,7 +158,7 @@ public static class ScenarioFile
     static readonly string[] PeerTiers = { Profile.Clean, DefaultTier, GroupRules.Bare };
     static readonly string[] LagFields = { GroupRules.LatencyMs, GroupRules.Drop };
     static readonly string[] WindFields = { "speed_mps", "from_deg" };
-    static readonly string[] ExpectedErrorFields = { "source", "contains", "min" };
+    static readonly string[] ExpectedErrorFields = { "source", "contains", "min", "retracted_by" };
     static readonly string[] ThrottleSettingFields = { "relative", "negative" };
     static readonly string[] Comparators = Enum.GetNames<Comparator>().Select(n => n.ToLowerInvariant()).ToArray();
     static readonly string[] FieldKeys = Comparators.Prepend("path").Append("tol").ToArray();
@@ -632,7 +631,22 @@ public static class ScenarioFile
                 errors.Add($"{at}.contains: the text the error line holds, matched case-sensitively anywhere in it, its stack trace included");
             }
 
-            if (entry.TryGetProperty("min", out var minJson) && (minJson.ValueKind != JsonValueKind.Number || !minJson.TryGetInt32(out min) || min < 1))
+            string? retractedBy = null;
+            if (entry.TryGetProperty("retracted_by", out var retraction))
+            {
+                min = 0;
+                retractedBy = retraction.ValueKind == JsonValueKind.String ? retraction.GetString() : null;
+                if (string.IsNullOrWhiteSpace(retractedBy))
+                {
+                    errors.Add($"{at}.retracted_by: nonblank text in a later line from the same plugin");
+                }
+
+                if (entry.TryGetProperty("min", out _))
+                {
+                    errors.Add($"{at}: use min for a required error or retracted_by for an optional error, not both");
+                }
+            }
+            else if (entry.TryGetProperty("min", out var minJson) && (minJson.ValueKind != JsonValueKind.Number || !minJson.TryGetInt32(out min) || min < 1))
             {
                 errors.Add($"{at}.min: a whole number of lines, 1 or more");
             }
@@ -643,7 +657,7 @@ public static class ScenarioFile
             }
             else if (!string.IsNullOrEmpty(source) && !string.IsNullOrEmpty(contains))
             {
-                expected.Add(new ExpectedError(source, contains, min));
+                expected.Add(new ExpectedError(source, contains, min, retractedBy));
             }
         }
 
@@ -798,7 +812,7 @@ public static class ScenarioFile
         Line("Launch staging (runs steps before handing the frozen scene to a person)", new[] { "--stage", "MCP launch stage=true" });
         Line($"  call-only {CommandNames.Handoff} arguments", CommandNames.CallArgs[CommandNames.Handoff]);
         Line($"Tiers (\"mods\", default {DefaultTier})", Tiers);
-        Line("Expected errors (\"expected_errors\": [ { fields } ], each an error a plugin under test must log, which its log check excuses; min defaults to 1)", ExpectedErrorFields);
+        Line("Expected errors (\"expected_errors\": [ { fields } ], min defaults to 1; use retracted_by instead for one optional error followed by its retraction)", ExpectedErrorFields);
         Line("Plugins entries", new[] { "a build folder", Installed + "<id>", Content + "<file> host=<guid> keys=<jsonKey>[,...]" });
         Line("Group (\"peers\": { \"<name>\": { fields } }, one host and at least one client; a step's \"on\" names its peer, the host by default; \"lag\": true or fields)",
             PeerFields.Append("on").Concat(LagFields));

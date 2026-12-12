@@ -551,6 +551,16 @@ A test that injects a fault into a mod expects the mod to log an error. The head
 - A `launch` session judges its expected errors when it ends, with every miss counted, since the calls made to the session provoke them.
 - `examples/fixture/expected_error.scenario.jsonc` provokes a known error through the fixture mod's `ErrorLine` setting.
 
+For an intermittent startup error, use `retracted_by` instead of `min`:
+
+```jsonc
+"expected_errors": [
+  { "source": "My Mod", "contains": "INERT", "retracted_by": "RETRACTED" }
+]
+```
+
+The `expected` result passes if neither line appears, or if the plugin logs one matching error followed by one non-error line containing `RETRACTED`. The retraction must come from the named source. Its text is a nonblank, case-sensitive substring. A missing, early, repeated or lone retraction fails, as does a second matching error. Other errors still fail the built-in log check. Use a separate entry with `min` for each required fault.
+
 ## The owner's takeover key and panel
 
 - The takeover key (F6 by default) in the game window hands the owner their keyboard, mouse, controller and the game's sound at 1x, with a `Takeover: <key> to return` box in the corner, until the key again locks and mutes as before. Each toggle is an `owner_takeover` or `owner_return` event with `takeover_key` and `mission_time_s`.

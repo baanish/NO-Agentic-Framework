@@ -91,11 +91,17 @@ internal static class ScenarioFileTests
         string folder = AppContext.BaseDirectory.Replace('\\', '/').TrimEnd('/');
         string top = $"{Top} \"plugins\": [\"{folder}\"],";
         string Field(string entries) => $"{top} \"expected_errors\": [ {entries} ],";
-        ExpectContains(ScenarioFile.List(Templates), "Expected errors (\"expected_errors\": [ { fields } ], each an error a plugin under test must log, which its log check excuses; min defaults to 1): source, contains, min");
+        ExpectContains(ScenarioFile.List(Templates), "Expected errors (\"expected_errors\": [ { fields } ], min defaults to 1; use retracted_by instead for one optional error followed by its retraction): source, contains, min, retracted_by");
         Expect(Parse(Check, top).ExpectedErrors.Count == 0, "no field expects no error");
         var expected = Parse(Check, Field("{ \"source\": \"My Mod\", \"contains\": \"boom\" }, { \"source\": \"My Mod\", \"contains\": \"bang\", \"min\": 3 }")).ExpectedErrors;
         Expect(expected.SequenceEqual(new[] { new ExpectedError("My Mod", "boom", 1), new ExpectedError("My Mod", "bang", 3) }), "two entries, min 1 by default: " + string.Join(", ", expected));
-        ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"text\": \"boom\" }"))[0], "expected_errors[0]: unknown field \"text\" (valid: source, contains, min)");
+        var optional = Parse(Check, Field("""{ "source": "My Mod", "contains": "INERT", "retracted_by": "RETRACTED" }""")).ExpectedErrors.Single();
+        Expect(optional == new ExpectedError("My Mod", "INERT", 0, "RETRACTED"), $"unexpected rule: {optional}");
+        ExpectText(Errors(Check, Field("""{ "source": "My Mod", "contains": "boom", "retracted_by": " " }"""))[0],
+            "expected_errors[0].retracted_by: nonblank text in a later line from the same plugin");
+        ExpectText(Errors(Check, Field("""{ "source": "My Mod", "contains": "boom", "retracted_by": "fixed", "min": 1 }"""))[0],
+            "expected_errors[0]: use min for a required error or retracted_by for an optional error, not both");
+        ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"text\": \"boom\" }"))[0], "expected_errors[0]: unknown field \"text\" (valid: source, contains, min, retracted_by)");
         ExpectText(Errors(Check, Field("{ \"contains\": \"boom\" }"))[0], "expected_errors[0].source: the log source of a plugin under test, as in its BepInPlugin attribute");
         ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"contains\": \"\" }"))[0],
             "expected_errors[0].contains: the text the error line holds, matched case-sensitively anywhere in it, its stack trace included");
@@ -103,7 +109,7 @@ internal static class ScenarioFileTests
         ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"contains\": \"boom\", \"min\": 1.5 }"))[0], "expected_errors[0].min: a whole number of lines, 1 or more");
         ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"contains\": \"boom\" }, { \"source\": \"My Mod\", \"contains\": \"boom\", \"min\": 2 }"))[0],
             "expected_errors[1]: My Mod containing \"boom\" is already expected");
-        ExpectText(Errors(Check, Field("\"boom\""))[0], "expected_errors[0]: needs an object (valid: source, contains, min)");
+        ExpectText(Errors(Check, Field("\"boom\""))[0], "expected_errors[0]: needs an object (valid: source, contains, min, retracted_by)");
         ExpectText(Errors(Check, $"{top} \"expected_errors\": {{ }},")[0], "expected_errors: needs a list");
         ExpectText(Errors(Check, Field("{ \"source\": \"NO Agentic Framework\", \"contains\": \"boom\" }"))[0],
             "expected_errors[0].source: \"NO Agentic Framework\" is no plugin under test (the framework's own errors mean the run can't be judged, so none is expected)");
