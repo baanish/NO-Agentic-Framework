@@ -741,6 +741,8 @@ internal static class Act
         return Plugin.Ok();
     }
 
+    static (int Frame, bool HideChat) lastShot = (-1, false);
+
     /// <summary>
     /// <c>screenshot name=</c>: answers accepted, and at the end of this frame captures the game's own frame with
     /// ScreenCapture.CaptureScreenshotAsTexture (spike C: the HUD overlay included, focused, unfocused and minimized) into
@@ -755,20 +757,52 @@ internal static class Act
             return Plugin.Refuse($"name={name} names a file: letters, digits, _ and - only");
         }
 
+        if (args.TryGetValue(CommandArgs.HideChat, out var hideChat) && hideChat is not ("true" or "false"))
+        {
+            return Plugin.Refuse($"{CommandArgs.HideChat} takes true or false");
+        }
+
+        if (lastShot.Frame == Time.frameCount && lastShot.HideChat != (hideChat == "true"))
+        {
+            return Plugin.Refuse("another screenshot has a different hide_chat setting for this frame; retry next frame");
+        }
+
+        lastShot = (Time.frameCount, hideChat == "true");
         string file = Protocol.ShotsFolder + "/" + name + ".png";
-        host.StartCoroutine(Capture(Path.Combine(runDir, Protocol.ShotsFolder), name, file, trace, sample));
+        host.StartCoroutine(Capture(Path.Combine(runDir, Protocol.ShotsFolder), name, file, trace, sample, lastShot.HideChat));
         return Plugin.Ok((ReplyFields.Accepted, true), (ReplyFields.File, file));
     }
 
-    static IEnumerator Capture(string folder, string name, string file, Trace trace, Action<JsonTextWriter> sample)
+    static IEnumerator Capture(string folder, string name, string file, Trace trace, Action<JsonTextWriter> sample, bool hideChat)
     {
-        yield return new WaitForEndOfFrame();
-        var texture = ScreenCapture.CaptureScreenshotAsTexture();
+        var messages = hideChat ? SceneSingleton<MessageUI>.i : null;
+        var mask = messages != null ? messages.gameObject.AddComponent<CanvasGroup>() : null;
+        Texture2D texture;
+        string sidecar;
+        try
+        {
+            if (mask != null)
+            {
+                mask.alpha = 0;
+            }
+            yield return new WaitForEndOfFrame();
+            sidecar = Trace.Render(RecordKinds.Sample, ScreenshotCamera.Attached ? sample : sample + ScreenshotCamera.Write);
+            texture = ScreenCapture.CaptureScreenshotAsTexture();
+        }
+        finally
+        {
+            if (mask != null)
+            {
+                mask.alpha = 1;
+                UnityEngine.Object.Destroy(mask);
+            }
+        }
+
         try
         {
             Directory.CreateDirectory(folder);
             File.WriteAllBytes(Path.Combine(folder, name + ".png"), texture.EncodeToPNG());
-            File.WriteAllText(Path.Combine(folder, name + ".json"), Trace.Render(RecordKinds.Sample, ScreenshotCamera.Attached ? sample : sample + ScreenshotCamera.Write));
+            File.WriteAllText(Path.Combine(folder, name + ".json"), sidecar);
             trace.Event(EventNames.Screenshot, (EventFields.File, file), (EventFields.WPx, texture.width), (EventFields.HPx, texture.height));
         }
         finally

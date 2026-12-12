@@ -544,6 +544,13 @@ internal static class ScenarioFileTests
             "steps[1].screenshot.name: an earlier screenshot step is already named \"arrow\" (Windows file names ignore case)");
         ExpectContains(Errors("{ \"screenshot\": { \"name\": \"../a\" } }, " + Check)[0], "steps[0].screenshot: needs a \"name\" of letters, digits, _ and -");
         Expect(Parse("{ \"screenshot\": { \"name\": \"arrow-1\" } }, " + Check).Steps.Count == 2, "letters, digits and - name a screenshot");
+        foreach (string hide in new[] { "true", "false" })
+        {
+            var shot = Parse("{ \"screenshot\": { \"name\": \"map\", \"hide_chat\": " + hide + " } }, " + Check).Steps[0];
+            ExpectText(string.Join(" ", shot.Args), "name=map hide_chat=" + hide);
+        }
+        ExpectContains(Errors("{ \"screenshot\": { \"name\": \"map\", \"hide_chat\": \"true\" } }, " + Check)[0],
+            "steps[0].screenshot.hide_chat: takes true or false");
     }
 
     static void ContactsByName()

@@ -306,7 +306,7 @@ public static class CommandNames
         },
         [Config] = new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key, CommandArgs.Value },
         [Watch] = new[] { CommandArgs.Ui, CommandArgs.UiContainer, CommandArgs.AbsentOk },
-        [Screenshot] = new[] { CommandArgs.Name },
+        [Screenshot] = new[] { CommandArgs.Name, CommandArgs.HideChat },
         [Act] = new[]
         {
             CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Rearm, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click, CommandArgs.Map,
@@ -415,6 +415,7 @@ public static class CommandArgs
     /// <summary>On handoff: keep the game's sound off for the person, even in a <c>--sound</c> session.</summary>
     public const string Mute = "mute";
     public const string DryRun = "dry_run";
+    public const string HideChat = "hide_chat";
 
     /// <summary>config_menu's own: open or close Configuration Manager's window, and the text to type into its search box.</summary>
     public const string Show = "show", Search = "search";
