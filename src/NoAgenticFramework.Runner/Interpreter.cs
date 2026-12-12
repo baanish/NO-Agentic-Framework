@@ -433,8 +433,19 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         current.Loaded.AddRange(loaded.Select(Identity));
         var loadedIds = loaded.Select(p => (Guid: p.GetProperty(ReplyFields.Guid).GetString()!, Version: p.GetProperty(ReplyFields.Version).GetString()!,
             Path: p.GetProperty(ReplyFields.Path).GetString()!)).ToList();
-        var discovered = reply.GetProperty(ReplyFields.Discovered).EnumerateArray().ToList();
+        var discovery = reply.GetProperty(ReplyFields.Discovered).EnumerateArray();
+        if (discovery.Any(d => !d.TryGetProperty(ReplyFields.Guid, out _) || !d.TryGetProperty(ReplyFields.Version, out _) || !d.TryGetProperty(ReplyFields.ProcessFiltered, out _)))
+        {
+            return Gate(Outcome.Inconclusive, "harness: ready lacks plugin discovery details; check for an older framework copy under BepInEx/plugins");
+        }
+
+        var discovered = discovery.ToLookup(d => d.GetProperty(ReplyFields.Guid).GetString()!);
+        var selected = discovered.Where(g => !loadedIds.Any(l => l.Guid == g.Key))
+            .SelectMany(g => g.Where(d => !d.GetProperty(ReplyFields.ProcessFiltered).GetBoolean())
+                .OrderByDescending(d => Version.Parse(d.GetProperty(ReplyFields.Version).GetString()!)).Take(1))
+            .ToDictionary(d => d.GetProperty(ReplyFields.Guid).GetString()!, d => d.GetProperty(ReplyFields.Plugin).GetString()!);
         var dependencyErrors = reply.GetProperty(ReplyFields.DependencyErrors).EnumerateArray().Select(e => e.GetString()!).ToList();
+        var missingPlugins = new List<(string Guid, string Plugin, string Source)>();
         var broken = new List<string>();
         var setup = new List<string>();
         foreach (var entry in entries.Where(e => !e.IsContent))
@@ -442,35 +453,59 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             bool InEntry(JsonElement p) => Path.GetFullPath(p.GetProperty(ReplyFields.Path).GetString()!)
                 .StartsWith(entry.Folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
             var mine = loaded.Where(InEntry).ToList();
-            if (mine.Count == 0)
+            if (mine.Count == 0 && entry.Plugins.Count == 0)
             {
-                // setup: when a same-GUID copy loaded instead, or BepInEx skipped every plugin in the entry for a missing
-                // dependency; anything else, no plugin type included, is a broken build. Other entries' messages don't count.
-                if (entry.ShadowedBy(loadedIds) is { } shadowed)
+                broken.Add(entry.Source);
+            }
+
+            var loadedHere = mine.Select(p => p.GetProperty(ReplyFields.Guid).GetString()!);
+            foreach (string guid in entry.Plugins.Select(p => p.Guid).Except(loadedHere))
+            {
+                if (entry.ShadowedBy(loadedIds.Where(l => l.Guid == guid)) is { } shadowed)
                 {
                     setup.Add(shadowed);
                     continue;
                 }
 
-                var reasons = discovered.Where(InEntry).Select(d => d.GetProperty(ReplyFields.Plugin).GetString()!)
-                    .Select(p => dependencyErrors.FirstOrDefault(e => e.StartsWith($"Could not load [{p}] because it has missing dependencies", StringComparison.Ordinal)
-                        || e.StartsWith($"Skipping [{p}] because it has a dependency that was not loaded", StringComparison.Ordinal))).ToList();
-                if (reasons.Count > 0 && reasons.All(r => r is not null))
+                var candidates = discovered[guid].Where(InEntry).ToList();
+                if (candidates.Count < entry.Plugins.Count(p => p.Guid == guid))
                 {
-                    setup.Add($"{entry.Source}: BepInEx reports a missing dependency: {string.Join("; ", reasons)}");
-                }
-                else
-                {
-                    broken.Add(entry.Source);
+                    broken.Add($"{entry.Source} ({guid})");
+                    continue;
                 }
 
-                continue;
+                if (candidates.All(d => d.GetProperty(ReplyFields.ProcessFiltered).GetBoolean()))
+                {
+                    setup.Add($"{entry.Source} ({guid}): BepInEx process filters exclude this game");
+                    continue;
+                }
+
+                missingPlugins.Add((guid, selected[guid], entry.Source));
             }
 
             foreach (var p in mine)
             {
                 current.UnderTest.Add(Identity(p));
                 current.PluginLines.Add($"{Identity(p).Source} {p.GetProperty(ReplyFields.Version)} ({p.GetProperty(ReplyFields.Guid)}), from {entry.Source}");
+            }
+        }
+
+        foreach (var namesakes in missingPlugins.GroupBy(p => p.Plugin))
+        {
+            string sources = string.Join(", ", namesakes.Select(p => $"{p.Source} ({p.Guid})"));
+            var reasons = dependencyErrors.Where(e => e.StartsWith($"Could not load [{namesakes.Key}] because it has missing dependencies", StringComparison.Ordinal)
+                || e.StartsWith($"Skipping [{namesakes.Key}] because it has a dependency that was not loaded", StringComparison.Ordinal)).ToList();
+            if (reasons.Count < namesakes.Select(p => p.Guid).Distinct().Count())
+            {
+                broken.Add(reasons.Count == 0 ? sources : $"at least one plugin named {namesakes.Key} among {sources}");
+            }
+            else if (reasons.Count < selected.Values.Count(p => p == namesakes.Key))
+            {
+                setup.Add($"{sources}: a dependency error for {namesakes.Key} could belong to another plugin");
+            }
+            else
+            {
+                setup.Add($"{sources}: BepInEx reports a missing dependency: {string.Join("; ", reasons)}");
             }
         }
 

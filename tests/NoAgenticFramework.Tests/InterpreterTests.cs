@@ -28,6 +28,7 @@ internal static class InterpreterTests
         ("perf brackets reject VSync and frame caps with the slices setup message, and accept uncapped frames", PerfPacing),
         ("physical input marks the runner's record window while the following check still passes", MeasurementInput),
         ("the ready gate refuses a saved loadout count mismatch before any scenario step", SavedLoadoutGate),
+        ("one loaded plugin cannot hide a missing dependency, a shadowed copy or a broken plugin in the same folder", PluginGate),
         ("staging completes only after every step passes and stops at a failed check or require", StagingCompletion),
         ("a stop after a command prevents the next command and interrupts a final command", StopBetweenCommands),
         ("staging refuses an unknown catalog key and a different player aircraft before steps", StagedAircraftGate),
@@ -274,6 +275,95 @@ internal static class InterpreterTests
         Expect(refused.FlownAsks == 21, Details(refused.Results));
         var eventless = Run("{ \"hangar\": { \"open\": \"Sandrift Airbase\" } }, { \"hangar\": { \"fly\": true } }, " + ScenarioFileTests.ObserverCheck, flownReady: false);
         Expect(eventless.Results.Count == 4 && eventless.Results.All(r => r.Outcome == Outcome.Pass) && eventless.FlownAsks == 21, Details(eventless.Results));
+    }
+
+    static void PluginGate()
+    {
+        string folder = Path.GetFullPath("build"), other = Path.GetFullPath("build-fork");
+        string Dll(string guid) => Path.Combine(folder, guid + ".dll");
+        const string dependency = "Could not load [Two 1.0] because it has missing dependencies: absent";
+        Verdict Run(string? secondFolder, string? error = null, string? olderFolder = null, bool filtered = false, string? namesakeFolder = null, bool unlisted = false,
+            bool brokenCopy = false, bool oldReply = false)
+        {
+            var clock = new TestClock();
+            using var process = Process.GetCurrentProcess();
+            var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", [], []), Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
+            peer.Entries = [new PluginEntry("build", folder) { Folder = folder, Plugins = [new("one", "1.0"), new("two", "1.0")] }];
+            var discovered = new List<object>
+            {
+                new { guid = "one", path = Dll("one"), plugin = "One 1.0", version = "1.0", process_filtered = false },
+                new { guid = "two", path = Dll("two"), plugin = "Two 1.0", version = "1.0", process_filtered = filtered },
+            };
+            if (olderFolder != null)
+            {
+                var entry = peer.Entries.Single();
+                if (olderFolder == folder)
+                    peer.Entries = [entry with { Plugins = [.. entry.Plugins, new("two", "0.9")] }];
+                else if (!unlisted)
+                    peer.Entries = [entry, new PluginEntry("fork", olderFolder) { Folder = olderFolder, Plugins = [new("two", "0.9")] }];
+                discovered.Add(new { guid = "two", path = Path.Combine(olderFolder, "old.dll"), plugin = "Two 0.9", version = "0.9", process_filtered = false });
+            }
+            if (namesakeFolder != null)
+            {
+                if (namesakeFolder == folder)
+                {
+                    var entry = peer.Entries.Single();
+                    peer.Entries = [entry with { Plugins = [.. entry.Plugins, new("three", "1.0")] }];
+                }
+                discovered.Add(new { guid = "three", path = Path.Combine(namesakeFolder, "three.dll"), plugin = "Two 1.0", version = "1.0", process_filtered = false });
+            }
+            if (brokenCopy)
+            {
+                var entry = peer.Entries.Single();
+                peer.Entries = [entry with { Plugins = [.. entry.Plugins, new("two", "2.0")] }];
+            }
+            if (oldReply)
+                discovered = [new { path = Dll("two"), plugin = "Two 1.0" }];
+            var scenario = new Scenario { MissionName = "long_run", Steps = ScenarioFileTests.Parse("""{ "check": { "path": "own.alive", "eq": true } }""").Steps };
+            var results = new List<StepResult>();
+            var plugins = new List<object> { new { guid = "one", name = "One", path = Dll("one"), version = "1.0", frame_prefixes = Array.Empty<string>() } };
+            if (secondFolder != null)
+            {
+                plugins.Add(new { guid = "two", name = "Two", path = Path.Combine(secondFolder, "two.dll"), version = "1.0", frame_prefixes = Array.Empty<string>() });
+            }
+            var ready = JsonSerializer.SerializeToElement(new
+            {
+                ok = true, ready = true, mission = "_agentic long_run", aircraft = "Multirole1", disabled = Array.Empty<string>(), bound = Array.Empty<string>(), plugins,
+                discovered, dependency_errors = error is null ? Array.Empty<string>() : new[] { error }, mods = Array.Empty<string>(),
+            });
+            double t = 0;
+            void Tick() => ((List<TraceRecord>)peer.Trace.Records).Add(Record(RecordKinds.Sample, t += 0.1, ("own.alive", true)));
+            var interpreter = new Interpreter(scenario, [peer], clock.GetUtcNow().UtcDateTime.AddSeconds(60), Tick, results.Add, () => false, clock, clock.Advance);
+            interpreter.Run(p =>
+            {
+                p.Game = process;
+                p.Trace.ReadNew();
+                p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => true, handle: (command, _) => command == CommandNames.Ready ? ready : null);
+            });
+            return Verdict.Decide(results, 1, []);
+        }
+
+        var missing = Run(null, dependency);
+        Expect(missing.Outcome == Outcome.Inconclusive && missing.Reason.Contains("setup:") && missing.Reason.Contains(dependency), missing.ToString());
+        ExpectText(Run(null, dependency, olderFolder: folder).Reason, $"setup: build (two): BepInEx reports a missing dependency: {dependency}");
+        var superseded = Run(null, dependency, olderFolder: other);
+        var unsupported = Run(null, filtered: true);
+        var ambiguous = Run(null, dependency, namesakeFolder: folder);
+        var mirrored = Run(null, dependency, namesakeFolder: other);
+        Expect(superseded.Outcome == Outcome.Inconclusive && superseded.Reason.Contains(dependency), superseded.ToString());
+        Expect(unsupported.Outcome == Outcome.Inconclusive && unsupported.Reason.Contains("process filter"), unsupported.ToString());
+        ExpectContains(Run(null, olderFolder: other, filtered: true, unlisted: true).Reason, "process filter");
+        var filteredAndBroken = Run(null, filtered: true, brokenCopy: true);
+        var old = Run(folder, oldReply: true);
+        Expect(filteredAndBroken.Outcome == Outcome.Fail && filteredAndBroken.Reason.Contains("two"), filteredAndBroken.ToString());
+        Expect(old.Outcome == Outcome.Inconclusive && old.Reason.Contains("harness:") && old.Reason.Contains("older framework"), old.ToString());
+        Expect(ambiguous.Outcome == Outcome.Fail && ambiguous.Reason.Contains("Two 1.0"), ambiguous.ToString());
+        Expect(mirrored.Outcome == Outcome.Inconclusive && mirrored.Reason.Contains("could belong to another plugin"), mirrored.ToString());
+        var shadowed = Run(other);
+        Expect(shadowed.Outcome == Outcome.Inconclusive && shadowed.Reason.Contains($"shadowed by {Path.Combine(other, "two.dll")}"), shadowed.ToString());
+        var broken = Run(null, "Skipping [One 1.0] because it has a dependency that was not loaded");
+        Expect(broken.Outcome == Outcome.Fail && broken.Reason.Contains("two"), broken.ToString());
+        Expect(Run(folder).Outcome == Outcome.Pass, "both plugins loaded and the check passed");
     }
 
     static void SavedLoadoutGate()

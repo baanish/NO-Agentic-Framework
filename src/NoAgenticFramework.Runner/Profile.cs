@@ -22,8 +22,7 @@ public sealed record PluginEntry(string Source, string Location, bool Installed 
     public bool IsContent => Keys is not null;
 
     /// <summary>
-    /// For an entry none of whose plugins loaded: the setup reason when a loaded plugin elsewhere shares one of its GUIDs,
-    /// since BepInEx loads one plugin per GUID, the newest version; else null.
+    /// The setup reason when a plugin loaded elsewhere shares a GUID with this entry, else null.
     /// </summary>
     public string? ShadowedBy(IEnumerable<(string Guid, string Version, string Path)> loaded) => loaded
         .Join(Plugins, l => l.Guid, p => p.Guid, (l, p) => $"{Source} is shadowed by {l.Path}, which loaded instead with the same GUID {p.Guid} ({l.Version}; the build has {p.Version})")

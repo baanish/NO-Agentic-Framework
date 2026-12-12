@@ -2168,8 +2168,10 @@ public static class ScenarioFile
         }
 
         string full = Path.GetFullPath(Path.Combine(baseDir, raw));
-        string folder = full.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? Path.GetDirectoryName(full)! : full.TrimEnd('\\', '/');
+        bool dll = full.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
+        string folder = dll ? Path.GetDirectoryName(full)! : full.TrimEnd('\\', '/');
         string? why = raw.Contains(':') && !Path.IsPathRooted(raw) ? $"{at}: \"{raw}\" is not a build folder, {Installed}<id> or {Content}<file> host=<guid> keys=<jsonKey>[,...]"
+            : dll && !File.Exists(full) ? $"{at}: no file {full} (build the mod first)"
             : !Directory.Exists(folder) || Directory.GetFiles(folder, "*.dll").Length == 0 ? $"{at}: no .dll in {folder} (build the mod first)" : null;
         if (why is not null)
         {
