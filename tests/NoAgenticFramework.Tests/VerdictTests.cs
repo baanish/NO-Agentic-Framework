@@ -31,6 +31,8 @@ internal static class VerdictTests
         ("a retracted startup error does not waive a required fault", () => Startup(Inert + Retracted, Outcome.Fail, requireFault: true)),
         ("a missed expected error in a run that stopped or stalled before its end, a launch refused at its gate included, is not judged, and the stop decides the verdict", ExpectedErrorUnjudgedAfterStop),
         ("a framework error leaves a missed expected error unjudged, and a run with no log to count it in is a harness stop a failed check still outranks", ExpectedErrorLogJudging),
+        ("a missing plugin or framework log stops a passing run even without expected errors", MissingLog),
+        ("only a peer launched with the framework needs a log", PeerLog),
         ("a line under a log name two loaded plugins share is credited to neither, the check INCONCLUSIVE naming both, which a failed check outranks", SharedLogNameIsUncredited),
         ("an error the framework logs makes the run inconclusive", FrameworkErrorIsHarness),
         ("a framework error outranks a failed check", FrameworkErrorOutranksFail),
@@ -292,7 +294,33 @@ internal static class VerdictTests
             "a failed check still decides the run");
         var untested = new List<StepResult>();
         RunEnding.JudgeLogs(Fixture("queue"), fixture, fixture, new[] { new ExpectedError("Other Mod", "boom", 1) }, judged: true, untested.Add);
-        Expect(untested.Count == 0, "no log is no stop when no expected error's plugin is under test");
+        Expect(untested.Single().Label == "log", "an expected error for another plugin does not need counting here");
+    }
+
+    static void PeerLog()
+    {
+        var peer = new RunPeer(new PeerSpec("client", GroupRules.Client, "clean", [], []), Fixture("queue"));
+        Expect(!peer.NeedsLog, "a client never launched after the host's refusal has no log to check");
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        peer.Game = process;
+        Expect(peer.NeedsLog, "a launched client needs its log even before the ready gate");
+        var bare = new RunPeer(peer.Spec with { Tier = GroupRules.Bare }, Fixture("queue")) { Game = process };
+        Expect(!bare.NeedsLog, "the bare client runs no framework");
+    }
+
+    static void MissingLog()
+    {
+        var fixture = new[] { ("NO Agentic Fixture", "com.baanish.nuclearoption.agenticfixture", new[] { "NoAgenticFixture." }) };
+        foreach (bool testingPlugin in new[] { true, false })
+        {
+            var results = new List<StepResult> { Step(StepKinds.Check, Outcome.Pass) };
+            RunEnding.JudgeLogs(Fixture("queue"), testingPlugin ? fixture : [], fixture, [], judged: true, results.Add);
+            var verdict = Verdict.Decide(results, 1, []);
+            ExpectText($"{verdict.Outcome} {verdict.Reason}", "Inconclusive harness: the run has no LogOutput.log for the built-in log checks");
+            Expect(results.Last().Kind == StepKinds.Gate, "the missing log is a gate, not a framework error");
+            results[0] = Step(StepKinds.Check, Outcome.Fail);
+            Expect(Verdict.Decide(results, 1, []).Outcome == Outcome.Fail, "the failed check still decides the run");
+        }
     }
 
     /// <summary>
