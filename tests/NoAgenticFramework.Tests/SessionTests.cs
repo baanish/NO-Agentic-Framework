@@ -12,6 +12,7 @@ internal static class SessionTests
         ("a live launch session is call's and stop's, and refuses run and launch with the way out", LiveLaunch),
         ("a scripted run whose runner exited while its game runs is stop's alone", OrphanedRun),
         ("a session whose game is gone refuses no command, since Take recovers it first", GameGone),
+        ("an interrupted marker rewrite leaves the previous recovery record intact", MarkerRewrite),
         ("call refuses quit and unknown commands before sending, naming stop and the valid commands", CallRefusals),
         ("a game this run did not start refuses the launch with its pid, one it started does not", OwnerGame),
         ("the lock state reads WTSSessionInfoEx at the offsets that hold this process's own session id", LockStateLayout),
@@ -32,6 +33,36 @@ internal static class SessionTests
 
     static string Decisions(SessionMarker? marker, bool alive) =>
         string.Join(", ", Commands.Select(c => $"{c} {(Session.Refusal(c, marker, alive) is null ? "goes" : "refused")}"));
+
+    static void MarkerRewrite()
+    {
+        string dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            string path = Path.Combine(dir, "session.json");
+            Session.WriteMarker(path, Launched with { GamePid = 0 });
+            using (File.Create(path + ".tmp"))
+            {
+                try
+                {
+                    Session.WriteMarker(path, Launched);
+                    throw new Exception("the locked temporary file should prevent the update");
+                }
+                catch (IOException)
+                {
+                }
+
+                Expect(Session.ParseMarker(File.ReadAllText(path)) == (Launched with { GamePid = 0 }), "a failed write must not truncate the old marker");
+            }
+
+            Session.WriteMarker(path, Launched);
+            Expect(Session.ParseMarker(File.ReadAllText(path)) == Launched, "recovery sees the new marker with the game PID");
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
 
     static void NoSession()
     {

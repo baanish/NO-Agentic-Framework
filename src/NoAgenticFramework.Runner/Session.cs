@@ -54,7 +54,7 @@ public sealed class Session : IDisposable
     /// <summary>The marker of the session that ended last, from any install, or null before one has.</summary>
     internal static SessionMarker? ReadLast() => Read(LastPath);
 
-    /// <summary>A runner rewrites its marker in place, so a read without the lock can catch it half written and reads again.</summary>
+    /// <summary>Retry unlocked reads of markers written in place by older runners.</summary>
     static SessionMarker? Read(string path)
     {
         for (int attempt = 1; ; attempt++)
@@ -215,7 +215,21 @@ public sealed class Session : IDisposable
     public void Write(SessionMarker marker)
     {
         Marker = marker with { Written = DateTime.UtcNow, Command = Command, CommandFolder = CommandFolder, Runner = Environment.ProcessPath };
-        File.WriteAllText(MarkerPath, JsonSerializer.Serialize(Marker));
+        WriteMarker(MarkerPath, Marker);
+    }
+
+    internal static void WriteMarker(string path, SessionMarker marker)
+    {
+        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(marker));
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(path + ".tmp", path, overwrite: true);
+                return;
+            }
+            catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows() && attempt < 5) { Thread.Sleep(20); }
+        }
     }
 
     /// <summary>By name as well as PID: after a reboot the PID may belong to another process, often one this user can't open.</summary>
