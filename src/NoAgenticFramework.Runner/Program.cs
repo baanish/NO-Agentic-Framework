@@ -813,7 +813,7 @@ internal static class Program
         }
     }
 
-    static Verdict Execute(Scenario scenario, RunOptions options)
+    internal static Verdict Execute(Scenario scenario, RunOptions options)
     {
         try
         {
@@ -828,6 +828,14 @@ internal static class Program
 
     static Verdict Run(Scenario scenario, RunOptions options)
     {
+        string? batchDir = Environment.GetEnvironmentVariable(BatchRun.DirVariable);
+        if (batchDir is not null && BatchRun.Refusal(scenario, options.Headless) is { } why)
+        {
+            string reason = $"setup: {scenario.Name} can't run in a batch: {why}";
+            Console.WriteLine("INCONCLUSIVE " + reason);
+            return new Verdict(Outcome.Inconclusive, reason);
+        }
+
         if (!File.Exists(FrameworkDll))
         {
             throw new HarnessException($"{FrameworkDll} is missing; build with pwsh ./build/Build.ps1");
@@ -874,7 +882,6 @@ internal static class Program
         int sampleHz = SpeedPlan.SampleHz(scenario, speed.Speed);
 
         // A batch member: the batch holds the session, ran the preflight and restores PlayerPrefs once every member has exited.
-        string? batchDir = Environment.GetEnvironmentVariable(BatchRun.DirVariable);
         string member = Environment.GetEnvironmentVariable(BatchRun.MemberVariable) ?? "";
         if (batchDir is not null)
         {
