@@ -96,10 +96,10 @@ code paths but not yet proven in game.
 - Before a release, walk the aircraft in game parked, taxiing, in dry and afterburner flight, with
   each weapon selected, ejecting and breaking up, and screenshot each. The inventory is done when
   every row has a screenshot or an assertion that it was stripped.
-- Audit every donor system that survives under new art: HUD flags and gauges, the HUD overspeed
-  threshold (Revoker 580 m/s), canopy hinge lists, nav-light control, cockpit instruments, gameplay
-  values such as `RankRequired`, and meaning a copied object carries (a tank made from a bomb keeps
-  the bomb icon and HUD selection).
+- Audit every donor system that survives under new art: HUD flags and gauges,
+  [cockpit and HUD limits](#fixed-cockpit-and-hud-limits), canopy hinge lists, nav-light control,
+  cockpit instruments, gameplay values such as `RankRequired`, and meaning a copied object carries
+  (a tank made from a bomb keeps the bomb icon and HUD selection).
 - List every donor-relative reference and value (launch and emitter points, spawn offset, telemetry
   names, station-indexed displays, store lists, serialized values versus class defaults) and
   re-derive each from the new airframe. Author countermeasure launch transforms and the HUD contact
@@ -158,6 +158,55 @@ code paths but not yet proven in game.
   neither the engine taper nor the encyclopedia's `AircraftInfo.maxSpeed`. Encyclopedia mass and
   speed can disagree with other serialized fields: keep published claims apart from flight
   measurements.
+
+### Fixed cockpit and HUD limits
+
+Inventory the instruments on the aircraft prefab and on the separate `AircraftParameters.HUDExtras`
+prefab (`Aircraft.cs:1281-1283`, 0.34.6). Changing the engine or airframe leaves these donor
+settings in place. Check the part names as well as the numbers.
+
+- **Low rotor rpm.** A 260 rpm warning on a clone came from the donor's saved
+  `RPMGauge.warningThreshold`. The code has no 260 rpm default. The gauge resolves `sourceNames`
+  by part name and averages `IEngine.GetRPM()`. Set the threshold at the intended low limit below
+  normal rpm, and `maxRPM` above normal rpm at the colour scale endpoint. Changing
+  `RotorShaft.nominalRPM` or `GetMaxRPM()` sets neither gauge value. The light comes on below the
+  threshold. The sound also requires `radarAlt > definition.spawnOffset.y + 1`, and its pitch is
+  mean rpm divided by the threshold. Check light and sound airborne on both sides of the limit
+  (`RPMGauge.cs:27-31,43-58,80-110`, `RotorShaft.cs:139,271-284`).
+- **Vortex ring state.** Rebind `VRSWarning.sourceNames` to the rotor shafts. Set
+  `warningThreshold` as a factor from 0 to 1. The gauge warns when the mean smoothed
+  `GetVRSFactor()` exceeds it, so descent speed is not the input. Light and sound both require the
+  height check above (`VRSWarning.cs:31-48,66-89`, `RotorShaft.cs:286-289,563-564`).
+- **Propeller.** Set `PropGauge.warningThreshold` to the text colour floor as `RPM / rpmLimit`.
+  The gauge ignores its serialized `maxRPM`
+  (`PropGauge.cs:23-27,55-65`, `ConstantSpeedProp.cs:475-478,623`).
+- **Speed and gear.** Set `SpeedGauge.overspeedThreshold` in m/s (Revoker 580 m/s). Set
+  `GearIndicator.speedLimit` in km/h for the raise-gear warning. The lower-gear warning checks for
+  speed below 1.5 times `takeoffSpeed`
+  (`SpeedGauge.cs:60-77`, `GearIndicator.cs:54-59,70-83,110-120`).
+- **Hover.** `HoverIndicator.maxSpeed` in km/h scales and hides the line.
+  `AutopilotIndicator.maxSpeed` in m/s only changes the auto-hover icon colour
+  (`HoverIndicator.cs:37-53`, `AutopilotIndicator.cs:14-29`).
+- **Angle of attack.** Set `AoADisplay.hornThreshold` and `gradientMax` in degrees. Its
+  `velocityThreshold` in m/s gates the readout and stall warning. Match the approach `targetAoA`
+  and `AoARange` on both `AoABracket` and `AoAIndexer` (`AoADisplay.cs:89-104`,
+  `AoABracket.cs:51-53`, `AoAIndexer.cs:76-80`).
+- **Controls.** Map each `ThrottleGauge.throttleRegions` entry's `start` and `end` to throttle input
+  from 0 to 1. The last region's start places the afterburner mark. Set
+  `CustomAxis1Gauge.axisSplitPosition` to neutral and `idleZone` to the half-width around it
+  (`ThrottleGauge.cs:22-42,115-118,153-170`, `CustomAxis1Gauge.cs:36-44`).
+- **Moving parts.** `NozzleGauge.inputRange` gives signed degrees of pointer travel, independent
+  of the actual nozzle angle. `WingAngleGauge` reads the controller limits, so match
+  `SwingWingController.displayAngleMin` and `displayAngleMax` to the new sweep
+  (`NozzleGauge.cs:106,127-129`, `WingAngleGauge.cs:41-46`,
+  `SwingWingController.cs:175-179,207-219`).
+- **Engine telemetry.** Set `EngineTelemetry.thrustGauge.maxValue` in N for thrust (text in kN)
+  or kW for power. Match `pitchGauge.maxValue` to `GetPitch()` and set `throttleGauge.maxValue`
+  to 100 for full input. The rpm needle uses the ratio directly
+  (`EngineTelemetry.cs:29-64,206-229`).
+- **Status.** Match `StatusGauges.irLevelGauge.maxValue` to the clamped intensity (0 to 12). Set
+  `PartStatusDisplay.redStatusThreshold` in hit points for each part (`StatusGauges.cs:28-38,95-96`,
+  `PartStatusDisplay.cs:13,52-62`).
 
 ## A clone that spawns broken
 
