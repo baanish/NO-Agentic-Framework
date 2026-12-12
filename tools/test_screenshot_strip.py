@@ -50,13 +50,10 @@ class ScreenshotStripTests(unittest.TestCase):
             self.assertEqual(detail.getpixel((2, 1)), (0, 0, 255))
         self.assertEqual(originals, [self.source.read_bytes(), second.read_bytes()])
 
-    def test_output_containing_original_is_refused(self):
-        before = self.source.read_bytes()
-        files = set(self.source.parent.iterdir())
-        result = self.invoke(self.source.parent, self.source)
+    def test_existing_output_directory_is_refused(self):
+        result = self.invoke(self.root, self.source)
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.source.read_bytes(), before)
-        self.assertEqual(set(self.source.parent.iterdir()), files)
+        self.assertEqual(list(self.root.iterdir()), [])
 
     def test_crop_outside_second_image(self):
         small = fixture("narrow.png")

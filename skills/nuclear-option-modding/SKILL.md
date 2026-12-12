@@ -37,7 +37,7 @@ not yet proven in game, and "(tuned)" marks one mod's chosen number.
    checked it in game yourself; a change the user must judge by eye is done when the user has also
    seen in-game screenshots of each changed state, taken when you judge it ready for human review,
    not after every push. A change with nothing to look at needs no screenshot. For your own review,
-   run `python tools/screenshot_strip.py review <before.png> <after.png> --crop 100 50 240 80`
+   run `python tools/screenshot_strip.py <run>/review <before.png> <after.png> --crop 100 50 240 80`
    from the framework checkout (Pillow; left, top, width, height in pixels). Open the returned
    strip first, then the native crops. Open an original only for detail they miss. Offline success
    proves logic only. When NO-Agentic-Framework can't run on the machine, follow
