@@ -13,7 +13,9 @@ internal static class QueueReceiptTests
         ("receipt keeps counts, first failed reading and paths under the limit", Failure),
         ("receipt keeps the failed part of a long composite and a peer label", Composite),
         ("receipt uses relative paths for a long working directory", LongPaths),
-        ("receipt distinguishes refusals, stops and missing evidence", Stopped)
+        ("receipt distinguishes refusals, stops and missing evidence", Stopped),
+        ("receipt keeps recovery evidence when a retry cannot prepare", Retry),
+        ("receipt cannot verify a missing live config snapshot", MissingSnapshot)
     };
 
     static void Logging()
@@ -106,5 +108,22 @@ internal static class QueueReceiptTests
         ExpectContains(receipt, "launch refused");
         ExpectContains(receipt, "Restore: 0 complete, 1 incomplete, 2 unknown");
         ExpectContains(receipt, "Stopped before line 5");
+    }
+
+    static void MissingSnapshot()
+    {
+        QueueRun live = new(1, "live", 1, Fixture("queue/live"), "PASS", "ok", default, 1);
+        ExpectContains(RunQueue.Receipt("checks", [live], null), "Restore: 0 complete, 0 incomplete, 1 unknown");
+    }
+
+    static void Retry()
+    {
+        QueueRun old = new(1, "attempt", 1, "", "INCONCLUSIVE", "launch refused", default, 0)
+            { RefusedFolder = Fixture("queue/incomplete") };
+        var (runs, _) = RunQueue.Drive([old], () => "attempt", () => false, () => false,
+            _ => ("", new Verdict(Outcome.Inconclusive, "recovery failed")), _ => { });
+        ExpectContains(RunQueue.Receipt("checks", runs, null), "1 incomplete");
+        var pending = RunQueue.WithPending(runs, [old, old with { Text = "pending" }, old with { Text = "removed" }], "attempt\npending");
+        Expect(pending.Select(r => r.Text).SequenceEqual(["attempt", "pending"]), "receipt counted a removed or retried line");
     }
 }

@@ -233,9 +233,10 @@ public static class RunQueue
 
             var started = DateTime.UtcNow;
             var (folder, verdict) = run(line);
+            var prior = pending.Find(r => r.Text == line.Text && r.Occurrence == line.Occurrence);
             runs.Add(new QueueRun(line.Number, line.Text, line.Occurrence, folder, Verdict.Word(verdict.Outcome), verdict.Reason, started, (DateTime.UtcNow - started).TotalSeconds)
-                { RefusedFolder = folder.Length == 0 ? prepared?.Invoke() : null });
-            pending.RemoveAll(r => r.Text == line.Text && r.Occurrence == line.Occurrence);
+                { RefusedFolder = folder.Length == 0 ? prepared?.Invoke() ?? prior?.RefusedFolder : null });
+            if (prior is not null) pending.Remove(prior);
             save([.. runs, .. pending]);
         }
 
@@ -316,6 +317,31 @@ public static class RunQueue
         }
     }
 
+    internal static List<QueueRun> WithPending(List<QueueRun> runs, List<QueueRun> done, string current)
+    {
+        var outstanding = Lines(current).Select(l => (l.Text, l.Occurrence)).ToHashSet();
+        outstanding.ExceptWith(runs.Select(r => (r.Text, r.Occurrence)));
+        return [.. runs, .. done.Where(r => r.Folder.Length == 0 && outstanding.Contains((r.Text, r.Occurrence)))];
+    }
+
+    static bool? Restore(string dir)
+    {
+        var record = JsonNode.Parse(File.ReadAllText(Path.Combine(dir, Runs.Record)));
+        bool? complete = record?["restore"]?["completed"]?.GetValue<bool>();
+        if (complete != true || record?["tier"]?.GetValue<string>() != Profile.Live) return complete;
+        if (record["install_writes"] is not JsonArray { Count: > 0 } writes) return null;
+        var created = JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(dir, LiveInstall.Created)));
+        if (created is null) return null;
+        foreach (var item in writes)
+        {
+            string? path = item?.GetValue<string>();
+            if (path is null || !path.StartsWith("BepInEx/", StringComparison.Ordinal)) return null;
+            string file = path["BepInEx/".Length..].Replace('/', Path.DirectorySeparatorChar);
+            if (!created.Contains(file, StringComparer.OrdinalIgnoreCase) && !File.Exists(Path.Combine(dir, "snapshot", file))) return null;
+        }
+        return true;
+    }
+
     internal static string Receipt(string folder, IReadOnlyList<QueueRun> runs, string? stopped)
     {
         // Budget each field separately so a long reason cannot crowd out the reading or paths.
@@ -327,8 +353,7 @@ public static class RunQueue
         var text = new StringBuilder();
         text.AppendLine($"{launched.Count} runs: {Count("PASS")} PASS, {Count("MEASURED")} MEASURED, {Count("FAIL")} FAIL, {Count("INCONCLUSIVE")} INCONCLUSIVE, {runs.Count - launched.Count} refused");
         if (stopped is not null) text.AppendLine(Clip(stopped, 180));
-        var restores = runs.Select(r => r.RefusedFolder ?? r.Folder).Where(dir => dir.Length > 0).Select(dir =>
-            Evidence<bool?>(() => JsonNode.Parse(File.ReadAllText(Path.Combine(dir, Runs.Record)))?["restore"]?["completed"]?.GetValue<bool>())).ToList();
+        var restores = runs.Select(r => r.RefusedFolder ?? r.Folder).Where(dir => dir.Length > 0).Select(dir => Evidence<bool?>(() => Restore(dir))).ToList();
         text.AppendLine($"Restore: {restores.Count(x => x == true)} complete, {restores.Count(x => x == false)} incomplete, {restores.Count(x => x is null)} unknown");
         var first = runs.FirstOrDefault(r => r.Verdict == "FAIL") ?? runs.FirstOrDefault(r => r.Verdict == "INCONCLUSIVE");
         if (first is not null)
