@@ -110,8 +110,8 @@ internal sealed class Panel : MonoBehaviour
         if (!helicopter && GUILayout.Button("at " + landLabel)) NextLandTarget();
         GUILayout.EndHorizontal();
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Taxi")) TakeOver("Taxi", () => Send(CommandNames.Fly, "mode=taxi"));
-        if (GUILayout.Button("Combat: nearest hostile")) TakeOver("Combat: nearest hostile", Combat);
+        if (!helicopter && GUILayout.Button("Taxi")) TakeOver("Taxi", () => Send(CommandNames.Fly, "mode=taxi"));
+        if (!helicopter && GUILayout.Button("Combat: nearest hostile")) TakeOver("Combat: nearest hostile", Combat);
         if (GUILayout.Button("Off")) TakeOver("Off", () => Send(CommandNames.Fly, "mode=off"));
         GUILayout.EndHorizontal();
         if (GUILayout.Button("Spawn hostile aircraft 15 km ahead")) TakeOver("Spawn hostile aircraft", () => Spawn(A.KindAircraft, "Fighter1", 15000));
@@ -152,7 +152,7 @@ internal sealed class Panel : MonoBehaviour
         double heading = ac != null ? ObservationRules.CompassDeg(ac.transform.forward.x, ac.transform.forward.z) : 0;
         if (ac != null && ac.autopilot is AutopilotHelo)
         {
-            float height = mode == A.ModeTakeoff ? 150f : Mathf.Clamp(ac.radarAlt, 1f, (float)FlightRules.FaceMaxAglM);
+            float height = mode == A.ModeTakeoff ? 150f : ac.radarAlt;
             Send(CommandNames.Fly, "mode=" + mode, "alt_agl_m=" + height.ToString(CultureInfo.InvariantCulture),
                 "hdg_deg=" + heading.ToString(CultureInfo.InvariantCulture));
             return;

@@ -113,6 +113,13 @@ internal static class ScenarioFileTests
         ExpectContains(Errors("{ \"fly\": { \"mode\": \"land\", \"target\": \"Base\" } }, " + Check, helo)[0], "vertical");
         Parse("{ \"fly\": { \"mode\": \"takeoff\", \"hdg_deg\": 30, \"alt_agl_m\": 150 } }, { \"fly\": { \"mode\": \"land\" } }, " + Check, helo);
         ExpectContains(Errors(taxi + Check, Top + "\"aircraft\": \"QuadVTOL1\",")[0], "tiltwing");
+        const string change = """{ "hangar": { "open": "Base" } }, { "hangar": { "select": "AttackHelo1" } }, { "hangar": { "fly": true } }, """;
+        Parse(change + hold + Check, Top);
+        ExpectContains(Errors(change + taxi + Check, Top)[0], "no taxi");
+        Parse(change.Replace("AttackHelo1", "Fighter1") + taxi + Check, helo);
+        ExpectContains(Errors(change + """{ "restart": {} }, """ + hold + Check, Top)[0], "requires a helicopter");
+        ExpectContains(Errors("""{ "fly": { "mode": "hold", "x": 0, "z": 0, "alt_agl_m": 100 } }, """ + Check, Top)[0], "requires a helicopter");
+        ExpectContains(ScenarioFile.List(Templates), "mode=hold alt_agl_m= hdg_deg= [pitch_deg=]");
     }
 
     static void ExpectedErrors()

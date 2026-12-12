@@ -9,6 +9,8 @@
     { "fly": { "mode": "hold", "hdg_deg": 30, "alt_agl_m": 150 } },
     { "wait": { "all": [ { "path": "fly.hdg_err_deg", "near": 0, "tol": 3 }, { "path": "fly.alt_err_m", "near": 0, "tol": 10 } ] },
       "timeout": 30, "hold": 2 },
+    { "record": { "path": "fly.hdg_err_deg" }, "label": "hover heading error in degrees" },
+    { "record": { "path": "fly.alt_err_m" }, "label": "hover height error in metres" },
     { "fly": { "mode": "hold", "hdg_deg": 30, "pitch_deg": 5, "alt_agl_m": 150 } },
     { "check": { "all": [ { "path": "own.pitch_deg", "near": 5, "tol": 2 }, { "path": "own.hdg_deg", "near": 30, "tol": 3 },
       { "path": "own.alt_agl_m", "near": 150, "tol": 10 } ] }, "within": 20, "for": 2 },

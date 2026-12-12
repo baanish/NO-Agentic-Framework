@@ -185,7 +185,7 @@ public static class MissionLint
         {
             using var doc = JsonDocument.Parse(json);
             var players = List(doc.RootElement, "aircraft")
-                .Where(a => a.TryGetProperty("playerControlled", out var p) && p.ValueKind == JsonValueKind.True).ToList();
+                .Where(a => a.ValueKind == JsonValueKind.Object && a.TryGetProperty("playerControlled", out var p) && p.ValueKind == JsonValueKind.True).ToList();
             return players.Count == 1 ? Text(players[0], "type") : null;
         }
         catch (JsonException)

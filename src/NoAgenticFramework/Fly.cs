@@ -30,6 +30,7 @@ internal static class Fly
     static bool aiming;
     static Unit? faceUnit;
     static GlobalPosition faceAt;
+    static GlobalPosition hoverPoint;
     static float collective;
     static Aircraft? assisted;
     static bool autoHover, flightAssist;
@@ -130,6 +131,7 @@ internal static class Fly
         if (Helicopter)
         {
             TakeControls(aircraft);
+            hoverPoint = aircraft.GlobalPosition();
             AltAglM = alt;
             collective = aircraft.GetInputs().throttle;
             return;
@@ -167,7 +169,11 @@ internal static class Fly
     public static void LetGo()
     {
         if (target is null) return;
+        if (Helicopter && target.pilots.Length > 0 && target.pilots[0] != null)
+            simulatedThrottle!(target.pilots[0].playerState) = StickFor(target, target.GetInputs().throttle);
         target = null;
+        faceUnit = null;
+        Faces = false;
         RestoreControls();
     }
 
@@ -209,7 +215,8 @@ internal static class Fly
                     else
                     {
                         // Hover adds altitudeHold to destination.y - current.y (Autopilot.cs:260-282).
-                        ac.autopilot.Hover(here, -FlightRules.HeightError(ac.radarAlt, AltAglM), direction);
+                        hoverPoint.y = here.y - ac.radarAlt;
+                        ac.autopilot.Hover(hoverPoint, AltAglM, direction);
                     }
                 }
 
@@ -261,7 +268,7 @@ internal static class Fly
 
     static void ThrottlePostfix(PilotPlayerState __instance)
     {
-        if (!Engaged)
+        if (!Engaged || target!.pilots.Length == 0 || target.pilots[0] == null || target.pilots[0].playerState != __instance)
         {
             return;
         }

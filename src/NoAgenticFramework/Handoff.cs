@@ -75,45 +75,16 @@ internal static class Handoff
     static AccessTools.FieldRef<AIHeloLandingState, bool>? touchedDown;
     static readonly Dictionary<Queue<Aircraft>, int> landingQueues = new();
 
-    static void RememberQueues(Airbase airbase, Aircraft ac, Dictionary<Queue<Aircraft>, int> queues)
+    static string? VerticalLandingRefusal(Aircraft ac, FactionHQ hq, out Airbase? nearest)
     {
-        foreach (var point in airbase.verticalLandingPoints)
-        {
-            var queue = point.GetLandingQueue();
-            queues[queue] = queue.Count(entry => ReferenceEquals(entry, ac));
-        }
-    }
-
-    // Airbase.cs:48-81 drops destroyed aircraft only. Undo any registration during the
-    // preflight as well as the landing itself, preserving earlier entries and queue order.
-    static void LeaveQueues(Aircraft ac, Dictionary<Queue<Aircraft>, int> queues)
-    {
-        foreach (var pair in queues) FlightRules.LeaveLandingQueue(pair.Key, ac, pair.Value);
-        queues.Clear();
-    }
-
-    static string? VerticalLandingRefusal(Aircraft ac, FactionHQ hq)
-    {
+        nearest = null;
         if (AccessTools.DeclaredField(typeof(AIHeloLandingState), "touchedDown")?.FieldType != typeof(bool))
             return "helicopter landing needs AIHeloLandingState.touchedDown";
         touchedDown ??= AccessTools.FieldRefAccess<AIHeloLandingState, bool>("touchedDown");
         var query = new RunwayQuery { RunwayType = RunwayQueryType.Vertical, MinSize = ac.maxRadius };
-        var nearest = hq.GetNearestAirbase(ac.transform.position, query);
-        if (nearest != null)
-        {
-            var before = new Dictionary<Queue<Aircraft>, int>();
-            RememberQueues(nearest, ac, before);
-            try
-            {
-                if (nearest.TryRequestVerticalLanding(ac, query, out var point) && point != null) return null;
-            }
-            finally
-            {
-                LeaveQueues(ac, before);
-            }
-        }
-
-        return "no suitable vertical landing point on the player's side";
+        nearest = hq.GetNearestAirbase(ac.transform.position, query);
+        return nearest != null && nearest.TryRequestVerticalLanding(ac, query, out var point) && point.IsAvailable()
+            ? null : "no available vertical landing point at the nearest suitable friendly airbase";
     }
 
     /// <summary>A completed landing holds the game's brakes until an explicit control command releases it.</summary>
@@ -279,7 +250,8 @@ internal static class Handoff
                 : $"on the ground: fly mode={newMode} flies an aircraft in the air; fly mode=takeoff first");
         }
 
-        string? nowhere = helo ? (newMode == CommandArgs.ModeLand ? VerticalLandingRefusal(ac, hq) : null)
+        Airbase? verticalBase = null;
+        string? nowhere = helo ? (newMode == CommandArgs.ModeLand ? VerticalLandingRefusal(ac, hq, out verticalBase) : null)
             : newMode == CommandArgs.ModeTakeoff ? TakeoffRefusal(ac, hq) : newMode == CommandArgs.ModeTaxi ? TaxiRefusal(ac, hq) : null;
         if (nowhere != null) return Plugin.Refuse(nowhere);
 
@@ -331,11 +303,12 @@ internal static class Handoff
             {
                 helicopter = ac;
                 Fly.TakeControls(ac);
-                if (newMode == CommandArgs.ModeLand)
+                if (verticalBase != null)
                 {
-                    foreach (var a in FactionRegistry.airbaseLookup.Values)
+                    foreach (var point in verticalBase.verticalLandingPoints)
                     {
-                        if (a != null && a.CurrentHQ == hq) RememberQueues(a, ac, landingQueues);
+                        var queue = point.GetLandingQueue();
+                        landingQueues[queue] = queue.Count(entry => ReferenceEquals(entry, ac));
                     }
                 }
             }
@@ -528,7 +501,8 @@ internal static class Handoff
             if (helicopter is { } helo)
             {
                 helicopter = null;
-                LeaveQueues(helo, landingQueues);
+                foreach (var pair in landingQueues) FlightRules.LeaveLandingQueue(pair.Key, helo, pair.Value);
+                landingQueues.Clear();
                 Fly.RestoreControls();
             }
         }

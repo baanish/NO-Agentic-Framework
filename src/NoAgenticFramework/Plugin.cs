@@ -485,6 +485,7 @@ public sealed class Plugin : BaseUnityPlugin
     // what flushes those to LogOutput.log.
     void OnDestroy()
     {
+        Fly.Release("plugin unloaded");
         noActivate?.Dispose();
         trace?.Dispose();
     }
@@ -868,6 +869,8 @@ public sealed class Plugin : BaseUnityPlugin
         if (ac.autopilot is AutopilotTiltwing) return Refuse(FlightRules.TiltwingError);
         if (ac.autopilot is AutopilotHelo)
         {
+            if (ac.pilots.Length == 0 || ac.pilots[0] == null || ac.pilots[0].dead || ac.pilots[0].playerState == null)
+                return Refuse("no live helicopter pilot");
             if (FlightRules.HelicopterError(mode, agl, args.ContainsKey(CommandArgs.Target)) is { } refusal) return Refuse(refusal);
             if (agl && !args.ContainsKey(CommandArgs.HdgDeg)) return FaceCommand(ac, args);
         }

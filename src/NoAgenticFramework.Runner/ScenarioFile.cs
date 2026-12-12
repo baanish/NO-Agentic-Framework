@@ -384,7 +384,7 @@ public static class ScenarioFile
                 errors.AddRange(MissionLint.Errors(missionJson, peers.Count, peers.Where(p => p.SpawnAt is not null).Select(p => (p.Name, p.SpawnAt!)).ToList(), steamHost, observe, joined)
                     .Select(e => $"mission {mission}: {e}"));
                 units = MissionLint.ContactNames(missionJson, group: peers.Count > 0);
-                if (!observe && peers.Count == 0) missionPlayer = MissionLint.PlayerType(missionJson);
+                if (!observe && !joined && peers.Count == 0) missionPlayer = MissionLint.PlayerType(missionJson);
                 aircraft = MissionLint.AircraftNames(missionJson);
                 landings = MissionLint.LandingNames(missionJson);
                 if (root.TryGetProperty("wind", out _) && !MissionLint.HasEnvironment(missionJson))
@@ -541,6 +541,11 @@ public static class ScenarioFile
                     menuOpen = action == CommandArgs.Open || menuOpen && action != CommandArgs.Close;
                     flewFromMenu |= menuOpen && action == CommandArgs.FlyNow;
                     menuOpen &= action != CommandArgs.FlyNow;
+                    if (step.Kind == CommandNames.Restart)
+                    {
+                        earlier.PlayerType = playerAircraft ?? missionPlayer;
+                        earlier.SelectedType = null;
+                    }
 
                     steps.Add(on == host ? step with { On = on } : step with { On = on, Label = $"{on}: {step.Label}" });
                 }
@@ -876,6 +881,7 @@ public static class ScenarioFile
         }
 
         Line($"  {CommandNames.Time} {CommandArgs.Scale}", new[] { CommandArgs.TimeScaleRange });
+        Line("  fly helicopter", new[] { "mode=hold alt_agl_m= hdg_deg= [pitch_deg=]", "mode=hold alt_agl_m= (face= or x= z=)", "mode=takeoff alt_agl_m= hdg_deg=", "mode=land (nearest vertical point)", "mode=off" });
         Line($"  {CommandNames.Hangar} actions, exactly one a step ({CommandArgs.Weapon} with {CommandArgs.Station}), for a player with no aircraft", HangarRules.Actions);
         Line($"  {CommandNames.Input} actions, exactly one a step (a place is <x>,<y> in screen pixels, unit:<UniqueName>|unit:own for that unit's icon on the open full map, or a UI graphic's name or <Parent>/<name>)", new[] {
             $"{CommandArgs.Key}=<KeyCode[+KeyCode]> or {CommandArgs.Button}={string.Join("|", InputRules.Buttons)}, with {CommandArgs.Press}={string.Join("|", InputRules.Presses)}",
@@ -951,7 +957,8 @@ public static class ScenarioFile
     {
         /// <summary>The group peer the steps run against; null in a single-player run.</summary>
         public PeerSpec? Peer { get; init; }
-        public string? PlayerType { get; init; }
+        public string? PlayerType { get; set; }
+        public string? SelectedType { get; set; }
 
         /// <summary>A two-PC half (run --steam-mp or --join, lint --steam-mp): its sample carries the net group too.</summary>
         public bool Networked { get; init; }
@@ -1324,9 +1331,9 @@ public static class ScenarioFile
             }
             else if (earlier.PlayerType is "Fighter1" or "Multirole1" or "CAS1" or "SmallFighter1" or "trainer"
                 or "VTOLTrainer1" or "COIN" or "FastBomber1" or "Darkreach" or "EW1"
-                && body.TryGetProperty(CommandArgs.AltAglM, out _) && body.TryGetProperty(CommandArgs.HdgDeg, out _))
+                && body.TryGetProperty(CommandArgs.AltAglM, out _))
             {
-                errors.Add($"{at}.fly: heading with alt_agl_m requires a helicopter");
+                errors.Add($"{at}.fly: alt_agl_m requires a helicopter");
             }
             else if (earlier.PlayerType is "AttackHelo1" or "UtilityHelo1"
                 && FlightRules.HelicopterError(mode, body.TryGetProperty(CommandArgs.AltAglM, out _),
@@ -1381,6 +1388,19 @@ public static class ScenarioFile
             if (HangarRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrongHangar)
             {
                 errors.Add($"{at}.hangar: {wrongHangar}");
+            }
+            else if (body.TryGetProperty(CommandArgs.Select, out var selected))
+            {
+                earlier.SelectedType = ArgText(selected);
+            }
+            else if (body.TryGetProperty(CommandArgs.FlyNow, out _))
+            {
+                earlier.PlayerType = earlier.SelectedType;
+                earlier.SelectedType = null;
+            }
+            else if (body.TryGetProperty(CommandArgs.Open, out _) || body.TryGetProperty(CommandArgs.Close, out _))
+            {
+                earlier.SelectedType = null;
             }
         }
 

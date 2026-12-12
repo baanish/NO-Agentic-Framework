@@ -92,12 +92,27 @@ as the largest sustained sum divided by loaded weight, minus one.
   `RotorShaft` rows of `own.engines` (`FlightTelemetry.cs:173-196`). `GetThrust` reports only axial
   thrust and `GetMaxThrust` returns zero (`RotorShaft.cs:296-304`).
 
+**Helicopter holds.** On an `AutopilotHelo` aircraft, `fly mode=hold hdg_deg=30 alt_agl_m=150`
+asks the game to hover over the starting point at 150 m radar height, nose on 030. Use a height
+above 0 and at most 1,000 m. The game sets the collective. Wait for `fly.hdg_err_deg` and
+`fly.alt_err_m` to settle. Add `pitch_deg=5` for a nose attitude instead of a position hold, or
+replace `hdg_deg` with `face=<unit>` or `x=<x> z=<z>` to aim at a unit or a ground point.
+Expect drift in either case (`Autopilot.cs:260-282`, `AutopilotHelo.cs:48-92`).
+
+`fly mode=takeoff hdg_deg=30 alt_agl_m=150` switches to the hover above 20 m.
+`fly mode=land` takes no target and parks at a vertical point at the nearest suitable friendly
+airbase. Helicopters have no taxi state. The framework refuses `mode=ai` because the combat state
+leaves a callback attached. A tiltwing allows only `mode=off`: its waypoint guidance ignores the
+aim direction and changes flight assist (`Pilot.cs:269-287`, `AIHeloCombatState.cs:98-101,652-657`,
+`AutopilotTiltwing.cs:39-135`).
+
 **Handling at speed.** Match donor and clone speed, altitude, load and `physics` mode before each
 run. Use `fly mode=off`, then a short `act hold=Pitch value=-1 seconds=<s>` for a snap pull and
 release. Run sustained full back (`value=-1`) and full forward (`value=1`) separately. A face hold
 can drift and overrides manual pitch (`PilotPlayerState.cs:60-68,128-133`; see "Act, spawn and
 restart" and "Flight" in `docs/REFERENCE.md`).
 
+For a one-second step at 1x, see `examples/flight/helicopter_pitch.scenario.jsonc`.
 Verify demand and return to zero in `own.ctl.in.pitch`. Compare `own.ctl.out.pitch`,
 `own.pitch_rate_dps` and `own.pitch_deg` with the donor through recovery. Watch for flips and
 growing oscillations (see "Debug an aircraft's handling" in `docs/WRITING-SCENARIOS.md`).
@@ -236,22 +251,6 @@ and when it refreshes.
   an altitude profile.
 - The AI ejects once 12% of the aircraft's parts have detached (reported). When part counts change,
   recompute what share one lost section represents.
-
-## Helicopter checks in the game
-
-- On an `AutopilotHelo` aircraft, `fly mode=hold hdg_deg=30 alt_agl_m=150` holds heading and radar
-  height (above 0, at most 1,000 m). The game controls the collective. The hold keeps no map
-  position, so expect drift. Add `pitch_deg=5` for a nose attitude. A face hold still needs a unit
-  or a ground point.
-- `fly mode=takeoff` takes a heading and `alt_agl_m` and enters the hold above 20 m.
-  `fly mode=land` takes no target and lands at the nearest suitable vertical point. The framework
-  refuses `fly mode=ai` and `taxi` on a helicopter, since there is no helicopter taxi state and the
-  helicopter AI leaves an event callback attached when it exits. On a tiltwing it refuses every
-  mode but `off`, since tiltwing guidance steers to a waypoint and changes flight assist.
-- Measure manual response separately at 1x. Use `fly mode=off`, then
-  `act hold=Pitch value=-0.25 seconds=1`. Confirm the demand and its release in `own.ctl.in.pitch`
-  before reading `own.ctl.out.pitch`, `own.pitch_rate_dps` (positive nose up) and `own.pitch_deg`.
-  See `examples/flight/helicopter_pitch.scenario.jsonc`.
 
 ## Handling checks
 
