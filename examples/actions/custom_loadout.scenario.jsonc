@@ -26,5 +26,12 @@
     { "check": { "event": "own_launch", "type": "AAM1", "target": "T1" }, "within": 1, "label": "the player launched an MMR-S3 (AAM1) at T1" },
     { "check": { "event": "missile_end", "type": "AAM1", "result": "hit", "since": "fire" }, "within": 30, "label": "the MMR-S3 hit T1" },
     { "check": { "path": "own.station.ammo", "eq": 3 }, "label": "one of the four MMR-S3 is gone" },
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" },
+      { "path": "own.station.name", "eq": "MMR-S3" }, { "path": "own.station.ammo", "eq": 3 } ] }, "label": "the KR-67 still has the spent station selected" },
+    { "mark": { "label": "refill" } },
+    { "act": { "rearm": true } },
+    { "wait": { "log": "^Rearmed station 3: count=1, reactivated=1$", "source": "NO Agentic Framework", "since": "refill" },
+      "timeout": 4, "label": "the original model is active again" },
+    { "check": { "path": "own.station.ammo", "eq": 4 }, "within": 3, "label": "the same station is full again" },
   ],
 }
