@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -181,20 +182,62 @@ public static partial class Game
 
     public static string MissionFolder(string missionName) => Path.Combine(MissionsDir, "_agentic " + missionName);
 
-    /// <summary>Copies the mission in as <c>Missions/_agentic &lt;name&gt;/</c>, the user-mission route <c>-mission</c> loads.</summary>
-    public static string InstallMission(string missionFile, string missionName, string? aircraft = null, int? livery = null, MissionWind? wind = null)
+    static string BatchOwner(string folder, string batchDir) => Path.Combine(folder, ".no-agentic-" + Path.GetFileName(batchDir));
+
+    internal static string BatchStaging(string folder, string batchDir) =>
+        Path.Combine(Path.GetDirectoryName(folder)!, "_agentic " + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.Combine(batchDir, Path.GetFileName(folder))))));
+
+    internal static bool OwnsBatchMission(string folder, string batchDir, string? missionName = null)
     {
-        string folder = MissionFolder(missionName);
+        string owner = BatchOwner(folder, batchDir);
+        if (!File.Exists(owner))
+        {
+            return false;
+        }
+
+        string name = missionName ?? Path.GetFileName(folder);
+        string[] hashes = File.ReadAllLines(owner);
+        bool Unchanged(string path, int index) => !File.Exists(path)
+            || (hashes.Length > index && hashes[index] == Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
+        if (!Unchanged(Path.Combine(folder, name + ".json"), 0) || !Unchanged(Path.Combine(folder, "meta.json"), 1))
+        {
+            throw new IOException($"the mission in {folder} is incomplete or edited; move the folder aside before retrying the restore");
+        }
+
+        return true;
+    }
+
+    /// <summary>Copies the mission in as <c>Missions/_agentic &lt;name&gt;/</c>, the user-mission route <c>-mission</c> loads.</summary>
+    public static string InstallMission(string missionFile, string folder, string? aircraft = null, int? livery = null, MissionWind? wind = null, string? batchDir = null)
+    {
         if (Directory.Exists(folder))
         {
             throw new HarnessException($"{folder} already exists and no session owns it; remove it by hand");
         }
 
         string name = Path.GetFileName(folder);
-        Directory.CreateDirectory(folder);
         string json = SavedMission.WithWind(SavedMission.WithAircraft(File.ReadAllText(missionFile), aircraft, livery), wind);
-        File.WriteAllText(Path.Combine(folder, name + ".json"), json);
-        File.WriteAllText(Path.Combine(folder, "meta.json"), JsonSerializer.Serialize(new { FileName = name }));
+        string meta = JsonSerializer.Serialize(new { FileName = name });
+        string target = batchDir is null ? folder : BatchStaging(folder, batchDir);
+        if (batchDir is not null && Directory.Exists(target))
+        {
+            throw new HarnessException($"the temporary mission folder {target} already exists");
+        }
+
+        Directory.CreateDirectory(target);
+        if (batchDir is not null)
+        {
+            static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+            File.WriteAllLines(BatchOwner(target, batchDir), [Hash(json), Hash(meta)]);
+        }
+
+        File.WriteAllText(Path.Combine(target, name + ".json"), json);
+        File.WriteAllText(Path.Combine(target, "meta.json"), meta);
+        if (batchDir is not null)
+        {
+            Directory.Move(target, folder);
+        }
+
         return json;
     }
 
@@ -345,6 +388,46 @@ public static partial class Game
         }
 
         return restored;
+    }
+
+    internal static List<string> RestoreBatchMissions(string batchDir, string[] missions)
+    {
+        var removed = new List<string>();
+        foreach (string folder in missions)
+        {
+            string staging = BatchStaging(folder, batchDir), name = Path.GetFileName(folder);
+            bool published = OwnsBatchMission(folder, batchDir);
+            if (!published && !OwnsBatchMission(staging, batchDir, name))
+            {
+                if (Directory.Exists(staging))
+                {
+                    throw new IOException($"the temporary mission folder {staging} has no ownership file; move it aside before retrying the restore");
+                }
+
+                continue;
+            }
+
+            string source = published ? folder : staging;
+            string[] files = [BatchOwner(source, batchDir), Path.Combine(source, name + ".json"), Path.Combine(source, "meta.json")];
+            if (File.GetAttributes(source).HasFlag(FileAttributes.ReparsePoint) ||
+                Directory.EnumerateFileSystemEntries(source).Any(entry => !files.Contains(entry) || !File.Exists(entry) || File.GetAttributes(entry).HasFlag(FileAttributes.ReparsePoint)))
+            {
+                throw new IOException($"{source} contains files the batch did not create; move them before retrying the restore");
+            }
+
+            if (published)
+            {
+                Directory.Move(folder, staging);
+            }
+
+            removed.Add(source);
+            File.Delete(Path.Combine(staging, name + ".json"));
+            File.Delete(Path.Combine(staging, "meta.json"));
+            File.Delete(BatchOwner(staging, batchDir));
+            Directory.Delete(staging);
+        }
+
+        return removed;
     }
 
     static void Reg(params string[] args)

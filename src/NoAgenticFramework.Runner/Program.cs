@@ -913,6 +913,12 @@ internal static class Program
         // Built-in missions load from the game's data. Joined clients load the host's mission.
         string runDir = batchDir is null ? RunFolder(scenario.Name) : Path.Combine(batchDir, $"{member}-{scenario.Name}"), missionFolder = scenario.BuiltIn || options.Join is not null ? "" : Game.MissionFolder(scenario.MissionName);
         string missionArg = scenario.BuiltIn ? scenario.MissionName : Path.GetFileName(missionFolder);
+        using var membership = batchDir is null ? null : Session.HoldBatch(batchDir, recovering: false);
+        if (batchDir is not null && !(Session.ReadMarker() is { } batch && batch.Run == batchDir &&
+            batch.BatchMissions is { } missions && (missionFolder.Length == 0 || missions.Contains(missionFolder))))
+        {
+            throw new HarnessException($"{missionFolder} is not in the batch's session marker; check whether the scenario changed after the batch started");
+        }
 
         // Refused before the marker names it: a dead session's recovery deletes the marker's mission folder, and Session.Take
         // has already recovered any, so a folder here is one no run made.
@@ -1019,7 +1025,7 @@ internal static class Program
             Game.ExportPrefs(Path.Combine(runDir, Runs.PrefsReg));
             prefsSaved = true;
             missionOwned = missionFolder.Length > 0 && !Directory.Exists(missionFolder);
-            string? installedMission = missionFolder.Length > 0 ? Game.InstallMission(scenario.MissionFile, scenario.MissionName, scenario.Aircraft, scenario.Livery, scenario.Wind) : null;
+            string? installedMission = missionFolder.Length > 0 ? Game.InstallMission(scenario.MissionFile, missionFolder, scenario.Aircraft, scenario.Livery, scenario.Wind, batchDir) : null;
 
             Game.ClearJoinFiles(options.Join, target: true);
 
@@ -1426,7 +1432,7 @@ internal static class Program
 
                 record["duration_s"] = Math.Round((DateTime.UtcNow - started).TotalSeconds, 1);
                 record["restore"] = session is null
-                    ? BatchRun.RestoreMember(runDir, missionOwned ? missionFolder : null, Report)
+                    ? BatchRun.RestoreMember(batchDir!, missionOwned ? missionFolder : null, Report)
                     : RunEnding.Restore(session.Release, prefsSaved ? prefsBefore : null, missionOwned ? missionFolder : null, missionsBefore, runDir, live ? gameDir : null, Report);
                 RunEnding.Collect(runDir, Report, batchMember: session is null);
             }

@@ -195,7 +195,7 @@ internal static class Interactive
         var prefsBefore = !playedSince && File.Exists(prefsFile) ? JsonSerializer.Deserialize<SortedDictionary<string, string>>(File.ReadAllText(prefsFile)) : null;
         string mission = Path.GetFileName(marker.Mission);
         var restore = RunEnding.Restore(() => restored = true, prefsBefore, marker.Mission, Game.MissionNames().Where(m => m != mission).ToList(), runDir,
-            marker.LiveGameDir, results.Add, takeLog: !playedSince);
+            marker.LiveGameDir, results.Add, takeLog: !playedSince, batchMissions: marker.BatchMissions);
         RunEnding.Collect(runDir, results.Add);
         new[] { "restored", "install" }.SelectMany(k => restore.GetValueOrDefault(k) as List<string> ?? new()).ToList().ForEach(line => say("  " + line));
 

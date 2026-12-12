@@ -15,7 +15,7 @@ namespace NoAgenticFramework.Runner;
 /// marker from a runner before these fields has them null.
 /// </summary>
 public sealed record SessionMarker(string Kind, string Run, string Mission, int GamePid = 0, int Port = 0, DateTime Written = default, string? LiveGameDir = null,
-    int[]? ClientPids = null, string? Command = null, string? CommandFolder = null, string? Runner = null)
+    int[]? ClientPids = null, string? Command = null, string? CommandFolder = null, string? Runner = null, string[]? BatchMissions = null)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public IEnumerable<int> Pids => (ClientPids ?? Array.Empty<int>()).Prepend(GamePid);
@@ -79,6 +79,19 @@ public sealed class Session : IDisposable
     /// still being appended reads as no game, since status reads it while the batch writes.
     /// </summary>
     internal const string BatchGamesFile = "games.txt";
+
+    internal static FileStream HoldBatch(string batchDir, bool recovering)
+    {
+        try
+        {
+            return new FileStream(Path.Combine(batchDir, "members.lock"), FileMode.OpenOrCreate, FileAccess.Read,
+                recovering ? FileShare.None : FileShare.Read);
+        }
+        catch (IOException)
+        {
+            throw new HarnessException($"the batch in {batchDir} still has a member running or is being recovered; try again once it finishes");
+        }
+    }
 
     internal static List<int> BatchGames(string batchDir)
     {
@@ -182,6 +195,7 @@ public sealed class Session : IDisposable
 
             if (marker is not null && !alive)
             {
+                using var batch = marker.BatchMissions is not null && Directory.Exists(marker.Run) ? HoldBatch(marker.Run, recovering: true) : null;
                 recover(marker);
                 End();
                 marker = null;
