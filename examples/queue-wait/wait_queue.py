@@ -1,12 +1,12 @@
 """Run one queue and print one JSON response after the CLI exits."""
 
 import argparse
+from contextlib import suppress
 import json
 import os
 from pathlib import Path
 import signal
 import subprocess
-import sys
 import tempfile
 import time
 
@@ -49,11 +49,14 @@ def main(cli=None):
                 reason = reason or ("cancel" if cancelled else "timeout")
                 try:
                     stop.parent.mkdir(parents=True, exist_ok=True)
-                    if not stop.is_file():
-                        stop.touch(exist_ok=False)
+                    stop.touch(exist_ok=False)
                 except OSError as exc:
+                    if isinstance(exc, FileExistsError) and stop.is_file():
+                        error = None
+                        break
                     if error is None:
-                        print(f"Cannot stop queue, retrying: {exc}", file=sys.stderr)
+                        with suppress(OSError):
+                            os.write(2, f"Cannot stop queue, retrying: {exc}\n".encode())
                     error = str(exc)
                 else:
                     error = None
