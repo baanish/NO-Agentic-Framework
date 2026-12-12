@@ -165,6 +165,11 @@ Inventory the instruments on the aircraft prefab and on the separate `AircraftPa
 prefab (`Aircraft.cs:1281-1283`, 0.34.6). Changing the engine or airframe leaves these donor
 settings in place. Check the part names as well as the numbers.
 
+`CloneAircraft.cs` leaves the donor's `HUDExtras` reference intact. To change an
+instrument there, copy the prefab into the mod and point the clone's `AircraftParameters.HUDExtras`
+at that copy. Edits to a `_donotship` placeholder disappear when Blueprinter restores the stock
+reference.
+
 - **Low rotor rpm.** A 260 rpm warning on a clone came from the donor's saved
   `RPMGauge.warningThreshold`. The code has no 260 rpm default. The gauge resolves `sourceNames`
   by part name and averages `IEngine.GetRPM()`. Set the threshold at the intended low limit below
