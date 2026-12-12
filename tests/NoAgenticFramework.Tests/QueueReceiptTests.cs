@@ -1,4 +1,5 @@
 using NoAgenticFramework.Runner;
+using NoAgenticFramework.Shared;
 using static NoAgenticFramework.Tests.Program;
 
 namespace NoAgenticFramework.Tests;
@@ -47,8 +48,10 @@ internal static class QueueReceiptTests
     {
         string folder = Fixture("queue/failure");
         string large = new('x', 5000);
-        QueueRun first = new(1, large, 1, folder, "FAIL", large, default, 1);
-        string receipt = RunQueue.Receipt("checks", [first, first with { Line = 2, Text = "later" }], large);
+        var steps = new[] { new StepResult(StepKinds.Check, large, Outcome.Fail, 1, "count 7 (expected 3)") };
+        var (runs, _) = RunQueue.Drive([], () => large + "\nlater", () => false, () => false,
+            _ => (folder, Verdict.Decide(steps, 1, [])), _ => { });
+        string receipt = RunQueue.Receipt("checks", runs, large);
         Expect(receipt.Length <= 2000, "receipt too long");
         ExpectContains(receipt, "2 FAIL");
         ExpectContains(receipt, "line 1");
@@ -58,17 +61,22 @@ internal static class QueueReceiptTests
         ExpectContains(receipt, Path.Combine("checks", "summary.md"));
         ExpectContains(receipt, Path.Combine(folder, "verdict.json"));
         ExpectContains(File.ReadAllText(Path.Combine(folder, "verdict.json")), "count 9");
+        string crash = RunQueue.Receipt("checks", [runs[0] with { Reason = "game crashed: " + large }], large);
+        Expect(crash.Length <= 2000 && !crash.Contains("count 7"), "crash blamed on an earlier check");
+        ExpectContains(crash, "game crashed");
     }
 
     static void Stopped()
     {
         QueueRun refused = new(1, "bad", 1, "", "INCONCLUSIVE", "invalid flag", default, 0);
         var passed = refused with { Line = 2, Folder = Fixture("queue/missing"), Verdict = "PASS" };
-        string receipt = RunQueue.Receipt("checks", [refused, passed], "Stopped before line 3");
+        var incomplete = refused with { Line = 3, Folder = Fixture("queue/incomplete") };
+        var legacy = passed with { Line = 4, Folder = Fixture("queue/legacy"), Verdict = "MEASURED" };
+        string receipt = RunQueue.Receipt("checks", [refused, passed, incomplete, legacy], "Stopped before line 5");
         ExpectContains(receipt, "1 PASS");
         ExpectContains(receipt, "1 refused");
         ExpectContains(receipt, "invalid flag");
-        ExpectContains(receipt, "1 unknown");
-        ExpectContains(receipt, "Stopped before line 3");
+        ExpectContains(receipt, "Restore: 0 complete, 1 incomplete, 2 unknown");
+        ExpectContains(receipt, "Stopped before line 5");
     }
 }

@@ -112,7 +112,7 @@ internal static class RunEnding
         {
             report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null,
                 "harness: another Nuclear Option is running, so PlayerPrefs, the mission and a live install were left for the next no-agentic call to restore"));
-            return new() { ["skipped"] = "another Nuclear Option is running" };
+            return new() { ["completed"] = false, ["skipped"] = "another Nuclear Option is running" };
         }
 
         var restored = new List<string>();
@@ -140,6 +140,7 @@ internal static class RunEnding
         var prefsDiff = prefsBefore is null ? new List<string>()
             : prefsBefore.Keys.Union(after.Keys).Where(k => !prefsBefore.TryGetValue(k, out var v) || !after.TryGetValue(k, out var w) || v != w).ToList();
         bool missionsMatch = Game.MissionNames().SequenceEqual(missionsBefore);
+        bool completed = false;
         if (prefsDiff.Count > 0 || !missionsMatch)
         {
             report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null,
@@ -148,6 +149,7 @@ internal static class RunEnding
         else if (wentThrough)
         {
             released();
+            completed = true;
         }
 
         if (!Game.WaitSteamCleared(Game.SteamRunningAppId, Thread.Sleep))
@@ -155,7 +157,7 @@ internal static class RunEnding
             restored.Add($"Steam still named the game in RunningAppID {Game.SteamClearWaitS} s after it exited");
         }
 
-        return new() { ["restored"] = restored, ["install"] = install, ["prefs_values"] = after.Count, ["prefs_differ"] = prefsDiff, ["missions_match"] = missionsMatch };
+        return new() { ["completed"] = completed, ["restored"] = restored, ["install"] = install, ["prefs_values"] = after.Count, ["prefs_differ"] = prefsDiff, ["missions_match"] = missionsMatch };
     }
 
     /// <summary>The story's line about the install in live: every file the run wrote into it, then what <see cref="Restore"/> put back.</summary>

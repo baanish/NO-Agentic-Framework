@@ -57,7 +57,8 @@ which run outside the sandbox
 
 Run a queue with `--receipt` (`no-agentic queue checks.queue --receipt`, MCP `receipt=true`)
 to get its result as one short report: counts by verdict, restore counts, any stop reason, and
-the first failure with its actual value. The full summary and each run's verdict stay on disk.
+the first failure with its actual value. Return the receipt and link the evidence instead of
+copying the full summary or each run's verdict into the reply.
 Decide the pass criteria before the queue runs, then judge the receipt against them. When a
 decision needs more evidence, follow its paths to `summary.md` or to the failing step in
 `verdict.json`.

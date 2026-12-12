@@ -303,17 +303,14 @@ public static class RunQueue
 
     static bool? Restore(string folder)
     {
-        var record = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, Runs.Record))) as JsonObject;
-        return RunnerDiagnostics.RestoreCompleted(record?["restore"] as JsonObject, pending: false);
-    }
-
-    // Old queue entries can outlive their evidence. A read error must not change the queue exit code.
-    static T? Evidence<T>(Func<T?> read)
-    {
-        try { return read(); }
+        try
+        {
+            var record = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, Runs.Record)));
+            return record?["restore"]?["completed"]?.GetValue<bool>();
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or ArgumentException)
         {
-            return default;
+            return null;
         }
     }
 
@@ -327,23 +324,20 @@ public static class RunQueue
         var text = new StringBuilder();
         text.AppendLine($"{launched.Count} runs: {Count("PASS")} PASS, {Count("MEASURED")} MEASURED, {Count("FAIL")} FAIL, {Count("INCONCLUSIVE")} INCONCLUSIVE, {runs.Count - launched.Count} refused");
         if (stopped is not null) text.AppendLine(Clip(stopped, 180));
-        var restores = launched.Select(r => Evidence<bool?>(() => Restore(r.Folder))).ToList();
+        var restores = launched.Select(r => Restore(r.Folder)).ToList();
         text.AppendLine($"Restore: {restores.Count(x => x == true)} complete, {restores.Count(x => x == false)} incomplete, {restores.Count(x => x is null)} unknown");
+        if (runs.Count > launched.Count) text.AppendLine($"Restore excludes refused lines. Check {OutputFile} for their diagnostics.");
         var first = runs.FirstOrDefault(r => r.Verdict == "FAIL") ?? runs.FirstOrDefault(r => r.Verdict == "INCONCLUSIVE");
         if (first is not null)
         {
             text.AppendLine($"{first.Verdict} line {first.Line}: {Clip(first.Text, 140)}");
-            text.AppendLine(Clip(first.Reason, 240));
+            string reason = first.Reason;
+            int separator = reason.IndexOf(": ", StringComparison.Ordinal);
+            if (first.Verdict == "FAIL" && reason.Length > 500 && separator > 100)
+                reason = Clip(reason[..separator], 100) + reason[separator..];
+            text.AppendLine(Clip(reason, 500));
             if (first.Folder.Length > 0)
-            {
-                var outcome = first.Verdict == "FAIL" ? Outcome.Fail : Outcome.Inconclusive;
-                string path = Path.Combine(first.Folder, Runs.Verdict);
-                var run = Evidence(() => JsonSerializer.Deserialize<RunSummary>(File.ReadAllText(path), Runs.Json));
-                var step = run?.Steps?.FirstOrDefault(s => s?.Outcome == outcome);
-                if (step is not null) text.AppendLine($"Step: {Clip(step.Label ?? "", 80)}");
-                text.AppendLine($"Actual: {Clip(step?.Detail ?? "unavailable", 340)}");
-                text.AppendLine(Clip(path, 360));
-            }
+                text.AppendLine(Clip(Path.Combine(first.Folder, Runs.Verdict), 360));
         }
         text.AppendLine(Clip(Path.Combine(folder, SummaryFile), 360));
         text.AppendLine($"Also in that folder: {StateFile}, {OutputFile}");
