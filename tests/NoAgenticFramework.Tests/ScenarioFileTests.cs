@@ -383,6 +383,8 @@ internal static class ScenarioFileTests
         ExpectContains(MissionLint.ShipWarning(Parse(ship + "} }, " + Check, runway)) ?? "", "parked on land");
         const string alive = """{ "require": { "path": "own.alive", "eq": true } }, """;
         ExpectContains(MissionLint.ShipWarning(Parse(alive + ship + ", \"back_m\": -0 } }, " + Check, runway)) ?? "", "steps[1].spawn");
+        const string setup = """{ "mark": { "label": "start" } }, { "record": { "path": "own.alive" } }, """;
+        ExpectContains(MissionLint.ShipWarning(Parse(setup + ship + "} }, " + Check, runway)) ?? "", "steps[2].spawn");
         Expect(MissionLint.ShipWarning(Parse("{ \"sleep\": 5 }, " + ship + "} }, " + Check, runway)) is null, "player may have moved");
         Expect(MissionLint.ShipWarning(Parse(ship + ", \"nearest_sea\": true } }, " + Check, runway)) is null, "the game will find sea");
         Expect(MissionLint.ShipWarning(Parse(ship + ", \"left_m\": 500 } }, " + Check, runway)) is null, "unknown terrain");

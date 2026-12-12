@@ -14,7 +14,7 @@ public static class MissionLint
     public static string? ShipWarning(Scenario scenario)
     {
         if (scenario.BuiltIn || scenario.Joined || scenario.Peers.Count > 0) return null;
-        int index = scenario.Steps.TakeWhile(s => s.Kind is "require" or "check" && s.DeadlineS == 0 && s.HoldS == 0).Count();
+        int index = scenario.Steps.TakeWhile(s => s.Kind is "require" or "check" or "mark" or "record" && s.DeadlineS == 0 && s.HoldS == 0).Count();
         if (scenario.Steps.ElementAtOrDefault(index) is not { Kind: "spawn" } step
             || !step.Args.Contains("kind=ship") || step.Args.Contains("nearest_sea=true")
             || step.Args.Any(a => a.Split('=', 2) is ["back_m" or "left_m", not ("0" or "-0")]))
