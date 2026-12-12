@@ -1,0 +1,66 @@
+"""Run one queue and print one JSON response after the CLI exits."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import tempfile
+import time
+
+
+def main(cli=("no-agentic",)):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--timeout", required=True, type=int, help="seconds until stop request")
+    parser.add_argument("queue", type=Path)
+    args = parser.parse_args()
+    if args.timeout <= 0 or not args.queue.is_file():
+        parser.error("provide a positive timeout and an existing queue file")
+
+    stop = Path(".agentic", "queues", args.queue.name, "stop")
+    cancelled = False
+
+    def cancel(*_):
+        nonlocal cancelled
+        cancelled = True
+
+    signal.signal(signal.SIGINT, cancel)
+    signal.signal(signal.SIGTERM, cancel)
+    # Keep terminal interrupts away from the CLI during a run and restoration.
+    group = (dict(creationflags=subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == "nt"
+             else dict(start_new_session=True))
+    reason = error = None
+    with tempfile.TemporaryFile() as log:
+        try:
+            child = subprocess.Popen([*cli, "queue", args.queue.absolute(), "--digest"],
+                                     stdout=log, stderr=subprocess.STDOUT, **group)
+        except OSError as exc:
+            print(json.dumps(dict(exit_code=None, error=str(exc))))
+            return 127
+
+        deadline = time.monotonic() + args.timeout
+        while child.poll() is None:
+            if cancelled or time.monotonic() >= deadline:
+                reason = "cancel" if cancelled else "timeout"
+                try:
+                    stop.parent.mkdir(parents=True, exist_ok=True)
+                    stop.touch(exist_ok=False)
+                except FileExistsError:
+                    if not stop.is_file():
+                        error = f"{stop} is not a file"
+                except OSError as exc:
+                    error = str(exc)
+                break
+            time.sleep(0.1)
+
+        code = child.wait()
+        size = log.seek(0, os.SEEK_END)
+        log.seek(max(0, size - 4096))
+        print(json.dumps(dict(exit_code=code, stop_request=reason, stop_error=error,
+                              truncated=size > 4096, output=log.read().decode(errors="replace"))))
+        return code if code >= 0 else 128 - code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
