@@ -131,7 +131,7 @@ public static partial class Game
         if (live)
         {
             string probe = "Get-CimInstance Win32_Process -Filter \"Name='pwsh.exe' or Name='powershell.exe'\""
-                + $" | Where-Object {{ $_.CommandLine -match '{InstallWaiterPattern}' }} | Select-Object -ExpandProperty ProcessId";
+                + $" | Where-Object {{ [regex]::IsMatch([string]$_.CommandLine, '{InstallWaiterPattern}', 'CultureInvariant') }} | Select-Object -ExpandProperty ProcessId";
             RefuseInstallWaiters(Tool("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(probe))]).Out);
         }
 

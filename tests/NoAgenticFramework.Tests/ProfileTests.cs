@@ -448,7 +448,7 @@ internal static class ProfileTests
 
     static void InstallWaiter()
     {
-        var waiter = new System.Text.RegularExpressions.Regex(Game.InstallWaiterPattern);
+        var waiter = new System.Text.RegularExpressions.Regex(Game.InstallWaiterPattern, System.Text.RegularExpressions.RegexOptions.CultureInvariant);
         Expect(waiter.IsMatch("\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoProfile -File E:\\Mods\\NoMissileIndicators\\build\\Build.ps1 -Install")
             && waiter.IsMatch("powershell -file build/build.ps1 -install"), "a mod's install build, in any case");
         Expect(!waiter.IsMatch("pwsh -File ./build/Build.ps1") && !waiter.IsMatch("pwsh -Command Install-Module Pester -Install"), "a plain build, or -Install without Build.ps1");
