@@ -104,11 +104,22 @@ internal static class RunGameTests
         ExpectText(RunEnding.Kill(running), GameExit.Killed);
     }
 
+    sealed class LostReply(Process game) : Channel(0)
+    {
+        public override JsonElement Send(string command, IReadOnlyList<string> args, int timeoutMs)
+        {
+            game.StandardInput.Close();
+            throw new IOException("lost reply");
+        }
+    }
+
     static void LostQuitReply()
     {
-        using var game = Child("1", 0);
-        var trace = new TraceFile(Fixture("early_exit/quit.jsonl"));
-        ExpectText(RunEnding.Stop(game, new Channel(Channel.FreePort()), trace).Cause, GameExit.Quit);
+        foreach (var path in new[] { "early_exit/peers/host", "early_exit" })
+        {
+            using var game = Process.Start(new ProcessStartInfo(OperatingSystem.IsWindows() ? "cmd.exe" : "sh") { RedirectStandardInput = true })!;
+            ExpectText(RunEnding.Stop(game, new LostReply(game), Fixture(path)).Cause, GameExit.Quit);
+        }
     }
 
     static void CrashCodes()

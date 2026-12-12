@@ -1397,7 +1397,7 @@ internal static class Program
                 // A game the runner killed earlier has exited by the time it is stopped; it keeps the kill as its cause.
                 string StopPeer(RunPeer peer)
                 {
-                    var (how, cause) = RunEnding.Stop(peer.Game, peer.Channel, peer.Trace);
+                    var (how, cause) = RunEnding.Stop(peer.Game, peer.Channel, peer.Dir);
                     peer.ExitCause ??= cause;
                     return how;
                 }

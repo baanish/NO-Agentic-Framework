@@ -14,7 +14,7 @@ internal static class RunEnding
     /// Asks the plugin to quit, then kills the game by PID if it hasn't exited 30 s later. Returns how it went, for run.json's
     /// exit, and who ended the game, a <see cref="GameExit"/> word.
     /// </summary>
-    internal static (string How, string Cause) Stop(Process? game, Channel? channel, TraceFile? trace = null)
+    internal static (string How, string Cause) Stop(Process? game, Channel? channel, string? dir = null)
     {
         if (game is null)
         {
@@ -50,26 +50,35 @@ internal static class RunEnding
 
         if (game.WaitForExit(30_000))
         {
-            if (!asked && channel is not null && trace is not null)
-            {
-                try
-                {
-                    trace.ReadNew();
-                    asked = trace.Records.Any(r => r.Kind == RecordKinds.Command && r.Text(RecordFields.Name) == CommandNames.Quit
-                        && r.Fields.GetValueOrDefault(RecordFields.Reply + "." + ReplyFields.Ok) is true);
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
-                {
-                    asked = false;
-                }
-            }
-
+            if (!asked && channel is not null && dir is not null) asked = QuitRecorded(dir);
             return asked ? ("quit", GameExit.Quit) : ($"exited by itself, code {game.ExitCode}", GameExit.Itself);
         }
 
         game.Kill();
         game.WaitForExit(10_000);
         return ("killed after 30 s", GameExit.Killed);
+    }
+
+    static bool QuitRecorded(string dir)
+    {
+        try
+        {
+            string? host = null;
+            if (Directory.Exists(Path.Combine(dir, "peers")))
+            {
+                using var record = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, Runs.Record)));
+                if (record.RootElement.TryGetProperty("games", out var games) && games.GetArrayLength() > 0
+                    && games[0].TryGetProperty("peer", out var peer)) host = peer.GetString();
+            }
+
+            var (lines, _) = TraceFile.Search(dir, host, CommandNames.Quit, RecordKinds.Command);
+            return lines?.Select(TraceFile.Parse).Any(r => r.Text(RecordFields.Name) == CommandNames.Quit
+                && r.Fields.GetValueOrDefault(RecordFields.Reply + "." + ReplyFields.Ok) is true) == true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

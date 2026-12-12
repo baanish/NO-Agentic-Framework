@@ -120,7 +120,7 @@ internal static class Interactive
 
                 // A Process opened by PID holds no handle, and without one ExitCode throws once the game has exited.
                 _ = game.SafeHandle;
-                (how, string cause) = RunEnding.Stop(game, new Channel(marker.Port), new TraceFile(Path.Combine(marker.Run, Protocol.TraceFileName)));
+                (how, string cause) = RunEnding.Stop(game, new Channel(marker.Port), marker.Run);
                 if (RunGame.Ended(game, cause) is { } end) exits[marker.GamePid] = end;
             }
 
