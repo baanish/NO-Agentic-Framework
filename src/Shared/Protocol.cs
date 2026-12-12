@@ -124,6 +124,8 @@ public static class Protocol
     /// <summary>Real seconds between the runner's ping keepalives to each framework peer during a step window.</summary>
     public const double KeepAliveS = 240;
 
+    public const float RespawnTimeoutS = 60f;
+
     /// <summary>The maximum scenario timeout in real seconds: five hours, with a lower cap for groups with a bare peer.</summary>
     public const double MaxRunS = 5 * 60 * 60;
 
@@ -229,6 +231,12 @@ public static class CommandNames
     /// <summary>Answers accepted and reloads the mission through MissionManager.RestartMission; a <c>mission_ready</c> event reports it running.</summary>
     public const string Restart = "restart";
 
+    public const string Respawn = "respawn";
+
+    public static string? ClientRefusal(string command, bool service) =>
+        command == Respawn ? "respawn requires single player or the host"
+        : command == Act && service ? "act service requires single player or the host" : null;
+
     /// <summary>
     /// <c>ai</c> scripts a game AI aircraft (decision 1), exactly one of: <c>pin=&lt;UniqueName&gt; target=&lt;UniqueName|own&gt;</c>
     /// holds a game AI fighter's target (its combat AI weighs only that one, through a prefix on
@@ -310,10 +318,11 @@ public static class CommandNames
         [Screenshot] = new[] { CommandArgs.Name, CommandArgs.HideChat },
         [Act] = new[]
         {
-            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Rearm, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click, CommandArgs.Map,
+            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Rearm, CommandArgs.Service, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click, CommandArgs.Map,
             CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Value, CommandArgs.Seconds, CommandArgs.Damage, CommandArgs.Amount,
         },
         [Restart] = new string[0],
+        [Respawn] = new[] { CommandArgs.Airbase, CommandArgs.Aircraft },
         [Ai] = new[] { CommandArgs.Pin, CommandArgs.Target, CommandArgs.Path, CommandArgs.Points, CommandArgs.Release,
             CommandArgs.Unit, CommandArgs.HoldFire, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Fire, CommandArgs.Station,
             CommandArgs.Damage, CommandArgs.Amount },
@@ -366,6 +375,9 @@ public static class CommandArgs
     public const string SpeedMps = "speed_mps";
     public const string Station = "station";
     public const string Fire = "fire";
+    public const string Airbase = "airbase";
+    public const string Aircraft = "aircraft";
+    public const string Service = "service";
     public const string Rearm = "rearm";
     public const string Gear = "gear";
     public const string Flares = "flares";
@@ -802,6 +814,8 @@ public static class EventNames
     /// <c>bound</c> lists the subscribed events bound on the new aircraft, space-separated.
     /// </summary>
     public const string MissionReady = "mission_ready";
+    public const string Respawned = "respawned";
+    public const string RespawnRefused = "respawn_refused";
 
     /// <summary>
     /// A key or mouse button went down while input was locked: the owner touched the game window, which the lock keeps off the
@@ -872,6 +886,8 @@ public static class EventNames
         [Gear] = new[] { EventFields.State },
         [ConfigSet] = new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key, CommandArgs.Value },
         [Screenshot] = new[] { EventFields.File, EventFields.WPx, EventFields.HPx },
+        [Respawned] = new[] { EventFields.Airbase, EventFields.Type, EventFields.Bound },
+        [RespawnRefused] = new[] { EventFields.Reason },
         [MissionReady] = new[] { EventFields.Mission, EventFields.Type, EventFields.Bound },
         [HumanInput] = new[] { EventFields.Device },
         [FocusChanged] = new[] { SampleFields.Focused },
@@ -926,6 +942,8 @@ public static class EventNames
 /// <summary>Fields of the observation events. <c>missile</c> is a spawn's name, written only for a missile the run named.</summary>
 public static class EventFields
 {
+    public const string Airbase = "airbase";
+
     public const string Missile = "missile";
     public const string MissileId = "missile_id";
     public const string Type = "type";

@@ -184,7 +184,7 @@ public sealed record Verdict(Outcome Outcome, string Reason)
 
     /// <summary>
     /// The player's aircraft destroyed, or its pilot ejected, before the step that decided the verdict (the first FAIL, else
-    /// the first INCONCLUSIVE, as <see cref="Decide"/> picks them) was decided, with no restart in between: the first thing to
+    /// the first INCONCLUSIVE, as <see cref="Decide"/> picks them) was decided, with no restart or respawn in between: the first thing to
     /// know about that step, since a shot-down player fails or refuses whatever comes after. Told first by the verdict output,
     /// the digest and the story header, as before the step began (where the result before it was decided) or during its
     /// window, since a loss during a step may be what the step was about. Null when the deciding step is no scenario step (a
@@ -228,7 +228,7 @@ public sealed record Verdict(Outcome Outcome, string Reason)
         foreach (var r in records.Where(r => r.Kind == RecordKinds.Event))
         {
             string name = r.Text(RecordFields.Name);
-            loss = name == EventNames.MissionReady ? null : name is EventNames.Destroyed or EventNames.Eject ? loss ?? r : loss;
+            loss = name is EventNames.MissionReady or EventNames.Respawned ? null : name is EventNames.Destroyed or EventNames.Eject ? loss ?? r : loss;
         }
 
         if (loss is null)

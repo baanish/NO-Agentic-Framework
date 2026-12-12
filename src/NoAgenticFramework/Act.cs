@@ -73,6 +73,7 @@ internal static class Act
             CommandArgs.Target => Target(value),
             CommandArgs.Gear => Gear(ac, value),
             CommandArgs.Eject => Eject(ac, value),
+            CommandArgs.Service => Service(ac, value),
             CommandArgs.Fire => Fire(ac, value, held),
             CommandArgs.Rearm => Rearm(ac, value, log),
             _ => Countermeasures(ac, action, value, held),
@@ -346,6 +347,21 @@ internal static class Act
     static Dictionary<string, object?> SetGear(Aircraft ac, bool down)
     {
         ac.SetGear(deployed: down);
+        return Plugin.Ok();
+    }
+
+    static Dictionary<string, object?> Service(Aircraft ac, string value)
+    {
+        if (value != "true") return Plugin.Refuse("use service=true");
+        if (!ac.IsServer) return Plugin.Refuse("service requires single player or the host");
+        var hq = ac.NetworkHQ;
+        if (hq == null || !hq.AnyNearAirbase(ac.transform.position, out _))
+            return Plugin.Refuse("service needs a nearby airbase of the player's side");
+        if (hq.RearmMissionController == null || !hq.RearmMissionController.TryGetRearmer(ac, out var supplier) || supplier == null)
+            return Plugin.Refuse("service needs a parked aircraft and an available supplier in range");
+
+        // As in Unit.SearchForRearm, dispatch once. The return value alone does not say whether service failed.
+        supplier.ProcessRearmRequest(ac, out _);
         return Plugin.Ok();
     }
 

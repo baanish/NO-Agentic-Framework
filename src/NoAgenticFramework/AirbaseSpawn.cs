@@ -61,7 +61,7 @@ sealed class AirbaseSpawn
         nextTry = Time.realtimeSinceStartup + 1f;
         var hq = FactionRegistry.HqFromName(faction);
         var definition = Encyclopedia.Lookup != null && Encyclopedia.Lookup.TryGetValue(aircraft, out var found) ? found as AircraftDefinition : null;
-        var at = FactionRegistry.airbaseLookup.Values.FirstOrDefault(a => a != null && (a.SavedAirbase?.UniqueName == airbase || a.SavedAirbase?.DisplayName == airbase));
+        var at = Find(airbase);
         if (hq == null || definition == null || at == null)
         {
             Tell($"spawn_at can't start: {(hq == null ? $"no faction {faction}" : definition == null ? $"no aircraft {aircraft}" : $"no airbase {airbase}")} in this mission");
@@ -101,13 +101,21 @@ sealed class AirbaseSpawn
         Request(at, definition).Forget();
     }
 
+    internal static Airbase? Find(string name) => FactionRegistry.airbaseLookup.Values.FirstOrDefault(a =>
+        a != null && (a.SavedAirbase?.UniqueName == name || a.SavedAirbase?.DisplayName == name));
+
+    internal static UniTask<bool> RequestAt(Airbase at, AircraftDefinition definition)
+    {
+        var loadouts = definition.aircraftParameters.loadouts;
+        var loadout = loadouts.Count > 1 ? loadouts[1] : loadouts.Count > 0 ? loadouts[0] : new NuclearOption.SavedMission.Loadout();
+        return NetworkSceneSingleton<Spawner>.i.RequestSpawnAtAirbase(at, definition, new LiveryKey(0), loadout, 1f);
+    }
+
     async UniTaskVoid Request(Airbase at, AircraftDefinition definition)
     {
         try
         {
-            var loadouts = definition.aircraftParameters.loadouts;
-            var loadout = loadouts.Count > 1 ? loadouts[1] : loadouts.Count > 0 ? loadouts[0] : new NuclearOption.SavedMission.Loadout();
-            if (await NetworkSceneSingleton<Spawner>.i.RequestSpawnAtAirbase(at, definition, new LiveryKey(0), loadout, 1f))
+            if (await RequestAt(at, definition))
             {
                 Plugin.Log.LogInfo($"spawn_at: asked for a {aircraft} at {airbase} for {faction}");
             }

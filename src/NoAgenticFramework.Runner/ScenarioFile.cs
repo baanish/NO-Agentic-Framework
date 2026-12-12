@@ -224,7 +224,7 @@ public static class ScenarioFile
     /// <summary>Checks a joined client's scenario for commands the client refuses (<see cref="JoinRules.Refusal"/>).</summary>
     public static Scenario Joined(Scenario scenario)
     {
-        var errors = scenario.Steps.Select((step, i) => JoinRules.Refusal(step.Kind) is { } refused ? $"steps[{i}].{step.Kind}: {refused}" : null).OfType<string>().ToList();
+        var errors = scenario.Steps.Select((step, i) => (JoinRules.Refusal(step.Kind) ?? ClientRefusal(step)) is { } refused ? $"steps[{i}].{step.Kind}: {refused}" : null).OfType<string>().ToList();
         if (scenario.Peers.Count > 0)
         {
             errors.Add("--join cannot be combined with scenario peers: it runs one client of a host on another PC");
@@ -515,6 +515,9 @@ public static class ScenarioFile
                 }
                 else if (ParseStep(s, at, errors, earlier) is { } step)
                 {
+                    if ((joined || earlier.Peer?.Role == GroupRules.Client) && ClientRefusal(step) is { } clientError)
+                        errors.Add($"{at}.{step.Kind}: {clientError}");
+
                     if (steamHost && !joined && step.Kind == CommandNames.Restart)
                     {
                         errors.Add($"{at}.{step.Kind}: {JoinRules.SteamHostRestartRefusal}");
@@ -873,6 +876,7 @@ public static class ScenarioFile
             Line($"  {command} arguments", args);
         }
 
+        Line("  Single player or host", new[] { "act service=true", "respawn airbase=<name> aircraft=<owned jsonKey> after leaving the aircraft" });
         Line($"  {CommandNames.Time} {CommandArgs.Scale}", new[] { CommandArgs.TimeScaleRange });
         Line($"  {CommandNames.Hangar} actions, exactly one a step ({CommandArgs.Weapon} with {CommandArgs.Station}), for a player with no aircraft", HangarRules.Actions);
         Line($"  {CommandNames.Input} actions, exactly one a step (a place is <x>,<y> in screen pixels, unit:<UniqueName>|unit:own for that unit's icon on the open full map, or a UI graphic's name or <Parent>/<name>)", new[] {
@@ -1397,6 +1401,13 @@ public static class ScenarioFile
             }
         }
 
+        if (kind == CommandNames.Respawn)
+        {
+            foreach (string key in valid)
+                if (string.IsNullOrWhiteSpace(Str(body, key, $"{at}.respawn.{key}", errors)))
+                    errors.Add($"{at}.respawn: needs a nonempty {key} name");
+        }
+
         if (kind == CommandNames.Restart)
         {
             earlier.Marks.Clear();
@@ -1420,14 +1431,14 @@ public static class ScenarioFile
     {
         string? Arg(string key) => step.Args.FirstOrDefault(a => a.StartsWith(key + "=", StringComparison.Ordinal))?[(key.Length + 1)..];
         string[] ownPaths = { SampleFields.Own + ".", SampleFields.Contacts + ".", SampleFields.Threats + ".", SampleFields.Fly + ".", $"{TruthFields.AiList}.{TruthFields.Own}.", TruthFields.SeenByEnemyPath };
-        return step.Kind is CommandNames.Fly or CommandNames.Spawn or CommandNames.Analyze or CommandNames.Restart or CommandNames.Mass
+        return step.Kind is CommandNames.Fly or CommandNames.Spawn or CommandNames.Analyze or CommandNames.Restart or CommandNames.Respawn or CommandNames.Mass
             || step.Kind == CommandNames.Act && Arg(CommandArgs.Click) is null && Arg(CommandArgs.Map) is null
             || step.Kind == CommandNames.Camera && (Arg(CommandArgs.Target) == CommandArgs.Own || Arg(CommandArgs.LookAt) == CommandArgs.Own || Arg(CommandArgs.Mode) is CommandArgs.ModeGame or CommandArgs.ModeCockpit)
             || step.Kind == CommandNames.Ai && Arg(CommandArgs.Target) == CommandArgs.Own
             ? $"{string.Join(" ", step.Args.Prepend(step.Kind))} needs the player's aircraft, and an observer has none"
             : step.Condition?.Paths.FirstOrDefault(p => ownPaths.Any(o => p.StartsWith(o, StringComparison.Ordinal)) || p == $"{TruthFields.AiList}.{TruthFields.NearestRangeM}") is { } path
             ? $"{path} reads the player's aircraft, and an observer has none"
-            : step.Condition?.Events.FirstOrDefault(e => EventNames.Subscribed.Contains(e) || e is EventNames.MissionReady or EventNames.Mass) is { } bound
+            : step.Condition?.Events.FirstOrDefault(e => EventNames.Subscribed.Contains(e) || e is EventNames.MissionReady or EventNames.Respawned or EventNames.Mass) is { } bound
             ? $"{bound} is an event on the player's aircraft, and an observer has none"
             : null;
     }
@@ -1516,7 +1527,7 @@ public static class ScenarioFile
             errors.Add($"{at}.act: {wrong}");
         }
 
-        foreach (var action in new[] { CommandArgs.Eject, CommandArgs.Rearm })
+        foreach (var action in new[] { CommandArgs.Eject, CommandArgs.Rearm, CommandArgs.Service })
         {
             if (body.TryGetProperty(action, out var flag) && flag.ValueKind != JsonValueKind.True)
                 errors.Add($"{at}.act.{action}: is true (\"{action}\": true)");
@@ -2324,6 +2335,9 @@ public static class ScenarioFile
             errors.Add($"{(at.Length > 0 ? at + ": " : "")}unknown field \"{p.Name}\" ({(valid.Length > 0 ? "valid: " + string.Join(", ", valid) : "it takes none")})");
         }
     }
+
+    static string? ClientRefusal(Step step) =>
+        CommandNames.ClientRefusal(step.Kind, step.Args.Contains(CommandArgs.Service + "=true"));
 
     static string? Str(JsonElement obj, string key, string at, List<string> errors)
     {

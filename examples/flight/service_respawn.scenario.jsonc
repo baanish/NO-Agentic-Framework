@@ -1,0 +1,22 @@
+{
+  "mission": "hangar_start",
+  "mods": "clean",
+  "timeout": 180,
+  "steps": [
+    { "require": { "all": [
+      { "path": "own.alive", "eq": true },
+      { "path": "own.type", "eq": "Multirole1" },
+      { "path": "own.gs_mps", "lt": 0.5 }
+    ] }, "label": "parked at Sandrift" },
+    { "act": { "service": true } },
+    { "mark": { "label": "leave" } },
+    { "act": { "eject": true } },
+    { "wait": { "event": "returned", "since": "leave" }, "timeout": 10 },
+    { "respawn": { "airbase": "Sandrift Airbase", "aircraft": "Multirole1" } },
+    { "check": { "all": [
+      { "event": "respawned", "since": "leave", "airbase": "Sandrift Airbase", "type": "Multirole1" },
+      { "path": "own.alive", "eq": true },
+      { "path": "own.type", "eq": "Multirole1" }
+    ] }, "within": 5, "label": "a live replacement in the same mission" }
+  ]
+}

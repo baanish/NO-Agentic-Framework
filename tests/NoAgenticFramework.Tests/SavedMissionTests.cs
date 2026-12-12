@@ -9,11 +9,21 @@ internal static class SavedMissionTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
+        ("a saved mission leaves service and respawn out", Respawn),
         ("a save title is refused for path characters, a trimmed dot or space, a device name and the _agentic prefix", TitleRules),
         ("from a runway start, an aircraft spawn is placed at start and a vehicle after a hold spawns from a timed objective; a missile is left out", RunwaySpawns),
         ("from a hangar start facing 069, a ship spawn sits on the sea along the player's heading", HeadingFrame),
         ("from an airborne start a vehicle spawn is left out, and with nothing carried the mission comes back as given", AirborneVehicle),
     };
+
+    static void Respawn()
+    {
+        var carried = Carry("hangar_start", """
+            { "act": { "service": true } },
+            { "respawn": { "airbase": "Sandrift Airbase", "aircraft": "Multirole1" } },
+            """);
+        ExpectText(string.Join(", ", carried.LeftOut), "act, respawn");
+    }
 
     static void TitleRules()
     {

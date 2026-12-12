@@ -64,7 +64,7 @@ public static class SavedMission
     /// Command steps that act on the game and that a mission can't hold, named in the left-out list. The others only observe
     /// (mark, watch, screenshot, catalog, analyze, perf, camera).
     /// </summary>
-    static readonly string[] Commands = { CommandNames.Fly, CommandNames.Act, CommandNames.Ai, CommandNames.Config, CommandNames.Time, CommandNames.Restart, CommandNames.Hangar, CommandNames.Input, StepKinds.Slices };
+    static readonly string[] Commands = { CommandNames.Fly, CommandNames.Act, CommandNames.Ai, CommandNames.Config, CommandNames.Time, CommandNames.Restart, CommandNames.Respawn, CommandNames.Hangar, CommandNames.Input, StepKinds.Slices };
 
     /// <summary>The characters Windows refuses in a file name. The game is a Windows program, under Proton too, so these hold whatever OS the runner is on.</summary>
     static readonly char[] WindowsInvalidNameChars = "\"<>|:*?\\/".Concat(Enumerable.Range(0, 32).Select(c => (char)c)).ToArray();

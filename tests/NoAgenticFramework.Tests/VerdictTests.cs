@@ -48,6 +48,7 @@ internal static class VerdictTests
         ("a restart's own time-scale writes are not outside touches, and a key or mouse press never is one", RestartAndHumanInput),
         ("a measurement whose steps all held is MEASURED, exit 0, its reason listing what each record read", MeasuredRun),
         ("in a measurement a failed check is FAIL, a failed require or wait INCONCLUSIVE, and no record or an early stop never MEASURED", MeasuredFailsClosed),
+        ("only a successful respawn clears the previous aircraft loss", RespawnLoss),
         ("a player loss before a step that did not pass is told as before it began or during its window, and a restart in between clears it", PlayerLoss),
         ("a shoot-down during a failed check is inconclusive unless checking survival or measuring", ShotDownDuringCheck),
         ("the owner's takeover ends the run INCONCLUSIVE owner:, naming its mission time and key or button, never harness:", OwnerTakeover),
@@ -614,6 +615,14 @@ internal static class VerdictTests
             var survival = new NotCondition(new EventCondition { Name = name });
             Expect(Verdict.InterruptedCheck(survival, "survival", [Event(1, name)]) is null, $"not {name} explicitly checks survival");
         }
+    }
+
+    static void RespawnLoss()
+    {
+        var failed = new StepResult(StepKinds.Check, "new aircraft", Outcome.Fail, 5, "missing");
+        var eject = Event(1, "eject");
+        Expect(Verdict.PlayerLoss([failed], [eject, Event(2, "respawn_refused")]) != null, "the loss still applies");
+        Expect(Verdict.PlayerLoss([failed], [eject, Event(2, "respawned")]) == null, "fresh aircraft");
     }
 
     static void PlayerLoss()

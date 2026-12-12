@@ -14,6 +14,7 @@ internal static class InterpreterTests
         ("the ready gate refuses a seed, config step or slices value the plugin doesn't bind or can't convert, and a seed the game doesn't hold, and never sets", ConfigGate),
         ("the ready gate refuses an expected error whose source is no plugin under test, naming the ones that are, or a name more than one loaded plugin has", UntestedExpectedError),
         ("the ready gate refuses a log or log_value source that is no loaded plugin's name, a source the game logged from or Unity Log, under not, all and a record too", UnknownLogSource),
+        ("respawn waits for a fresh binding, reports async refusal and bounds a missing event", Respawn),
         ("consecutive command steps share an event window from the first, and a restart opens a fresh one at its own command", CommandWindows),
         ("client damage as the first step waits for the client's aircraft and sends its name to the host", ClientDamage),
         ("long windows keep every framework peer alive at 240 s intervals, including while a bare peer's window runs", LongWindows),
@@ -908,6 +909,41 @@ internal static class InterpreterTests
                 ok = true, ready = true, pid, mission = "_agentic long_run", aircraft = "Multirole1", disabled = Array.Empty<string>(),
                 bound = Array.Empty<string>(), plugins = Array.Empty<string>(), discovered = Array.Empty<string>(), dependency_errors = Array.Empty<string>(), mods = Array.Empty<string>(),
             });
+        }
+    }
+
+    static void Respawn()
+    {
+        foreach (string? result in new[] { "respawned", "respawn_refused", null })
+        {
+            var clock = new TestClock();
+            using var process = Process.GetCurrentProcess();
+            var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", [], []), Path.GetDirectoryName(Fixture("long_run/trace.jsonl"))!);
+            var records = (List<TraceRecord>)peer.Trace.Records;
+            var results = new List<StepResult>();
+            int calls = 0;
+            var scenario = new Scenario { MissionName = "long_run", TimeoutS = 120, Steps = [new Step { Kind = "respawn" }] };
+            var interpreter = new Interpreter(scenario, [peer], clock.GetUtcNow().UtcDateTime.AddSeconds(120), () =>
+            {
+                if (calls == 1 && result != null && clock.Seconds >= 1)
+                    records.Add(Record(RecordKinds.Event, 8, ("name", result), ("reason", "hangar busy"), ("type", "Multirole1")));
+            }, results.Add, () => false, clock, clock.Advance, 1);
+            interpreter.Run(p =>
+            {
+                p.Game = process;
+                p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => true, handle: (command, _) =>
+                {
+                    if (command != "respawn") return null;
+                    calls++;
+                    return JsonSerializer.SerializeToElement(new { ok = true, accepted = true });
+                });
+                p.Trace.ReadNew();
+                records.Add(Record(RecordKinds.Event, 1, ("name", "respawned")));
+            });
+            var step = results.Single(r => r.Kind == "respawn");
+            Expect(calls == 1, "one request");
+            Expect(step.Outcome == (result == "respawned" ? Outcome.Pass : Outcome.Inconclusive), step.Detail);
+            ExpectContains(step.Detail, result switch { "respawned" => "Multirole1", "respawn_refused" => "hangar busy", _ => "no respawned event" });
         }
     }
 

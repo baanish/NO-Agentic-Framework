@@ -68,6 +68,7 @@ public sealed class Plugin : BaseUnityPlugin
 
     /// <summary>mission_ready was written for the mission now loaded.</summary>
     bool missionReadyTold;
+    PendingRespawn? respawn;
 
     /// <summary>The private loopback group this peer belongs to (decision 11); null in a single-player run.</summary>
     LoopbackGroup? group;
@@ -224,6 +225,7 @@ public sealed class Plugin : BaseUnityPlugin
             Command(CommandNames.Video, a => video!.Command(a, runDir, trace!)),
             Command(CommandNames.Act, a => Act.Controls(a, held, Logger.LogInfo)),
             Command(CommandNames.Restart, RestartCommand),
+            Command(CommandNames.Respawn, RespawnCommand),
             Command(CommandNames.Ai, GameAi.Command),
             Command(CommandNames.Analyze, GameAi.Analyze),
             Command(CommandNames.Suggest, GameAi.Suggest),
@@ -317,6 +319,8 @@ public sealed class Plugin : BaseUnityPlugin
         {
             missionReadyTold = false;
         }
+
+        if (respawn is { } pending) CheckRespawn(pending, gate);
 
         long tickStart = System.Diagnostics.Stopwatch.GetTimestamp();
         trace.Tick(gate == GateStates.Active, writeSample!, writeTruth);
@@ -461,6 +465,70 @@ public sealed class Plugin : BaseUnityPlugin
         {
             GUI.Box(new Rect(8, Screen.height - 32, 190, 24), $"Takeover: {takeoverKey.Value} to return");
         }
+    }
+
+    // Each request owns its result, so a late reply after a timeout cannot complete another request.
+    sealed class PendingRespawn(string airbase, string aircraft)
+    {
+        public readonly string AirbaseName = airbase, AircraftKey = aircraft;
+        public readonly float Deadline = Time.realtimeSinceStartup + Protocol.RespawnTimeoutS;
+        public bool Accepted;
+        public string? Refused;
+
+        public async UniTaskVoid Request(Airbase at, AircraftDefinition definition)
+        {
+            try
+            {
+                Accepted = await AirbaseSpawn.RequestAt(at, definition);
+                if (!Accepted) Refused = $"{AirbaseName} refused a {AircraftKey}";
+            }
+            catch (Exception e)
+            {
+                Refused = $"spawn request failed: {e.Message}";
+            }
+        }
+    }
+
+    Dictionary<string, object?> RespawnCommand(Dictionary<string, string> args)
+    {
+        if (!args.TryGetValue(CommandArgs.Airbase, out var name) || string.IsNullOrWhiteSpace(name)
+            || !args.TryGetValue(CommandArgs.Aircraft, out var key) || string.IsNullOrWhiteSpace(key))
+            return Refuse("respawn needs airbase=<name> aircraft=<owned jsonKey>");
+        if (!missionReadyTold || !GameManager.GetLocalPlayer<Player>(out var player) || !player.IsServer)
+            return Refuse("respawn needs a player who has flown in this mission on the host or in single player");
+        if (GameManager.GetLocalAircraft(out var old) && !old.disabled)
+            return Refuse("leave the current aircraft before respawning");
+        if (!MissionHelper.CanRespawn) return Refuse("this mission does not allow respawn");
+        if (respawn != null || player.AircraftSpawnPending) return Refuse("an aircraft spawn is already pending");
+        var at = AirbaseSpawn.Find(name);
+        if (at == null || player.HQ == null || at.CurrentHQ != player.HQ)
+            return Refuse($"{name} is not an airbase of the player's faction");
+        if (Encyclopedia.Lookup == null || !Encyclopedia.Lookup.TryGetValue(key, out var found) || found is not AircraftDefinition definition)
+            return Refuse($"unknown aircraft {key}");
+        if (!player.OwnsAirframe(definition, includeReserved: true)) return Refuse($"the player does not own a {key}");
+        if (!at.CanSpawnAircraft(definition)) return Refuse($"{name} has no free hangar for a {key}");
+
+        respawn = new PendingRespawn(name, key);
+        respawn.Request(at, definition).Forget();
+        return Ok((ReplyFields.Accepted, true));
+    }
+
+    void CheckRespawn(PendingRespawn pending, string gate)
+    {
+        string? reason = pending.Refused;
+        if (gate != GateStates.Active || takenOver || handedOff) reason = "mission or player control changed during respawn";
+        else if (Time.realtimeSinceStartup >= pending.Deadline) reason = $"timed out waiting for a live {pending.AircraftKey} and its HUD";
+
+        if (reason != null)
+            trace!.Event(EventNames.RespawnRefused, (EventFields.Reason, reason));
+        else if (pending.Accepted && GameManager.GetLocalAircraft(out var ac) && !ac.disabled
+            && ac.definition != null && ac.definition.jsonKey == pending.AircraftKey && observation!.IsBound(ac)
+            && SceneSingleton<CombatHUD>.i is { } hud && hud != null && hud.aircraft == ac)
+            trace!.Event(EventNames.Respawned, (EventFields.Airbase, pending.AirbaseName), (EventFields.Type, pending.AircraftKey),
+                (EventFields.Bound, string.Join(" ", observation.Bound)));
+        else
+            return;
+        respawn = null;
     }
 
     /// <summary>
@@ -992,6 +1060,10 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse($"unknown argument {unknown} (valid: {string.Join(", ", valid)})");
         }
 
+        if ((group?.Role == GroupRules.Client || remote is { Joining: true })
+            && CommandNames.ClientRefusal(name, args.ContainsKey(CommandArgs.Service)) is { } clientError)
+            return Refuse(clientError);
+
         if (group != null && GroupRules.Refusal(group.Role, name) is { } refused)
         {
             return Refuse(refused);
@@ -1013,9 +1085,9 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         // The owner's own panel buttons still go; the runner's would fight the owner's hands.
-        if (handedOff && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Time or CommandNames.Freeze or CommandNames.Unfreeze or CommandNames.Hangar or CommandNames.Input)
+        if (handedOff && name is CommandNames.Respawn or CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Time or CommandNames.Freeze or CommandNames.Unfreeze or CommandNames.Hangar or CommandNames.Input)
             return Refuse($"the person has the staged scene, so {name} is disabled; use the game's controls, or stop and launch --stage again");
-        if (takenOver && !Panel.Sending && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar or CommandNames.ConfigMenu or CommandNames.Input)
+        if (takenOver && !Panel.Sending && name is CommandNames.Respawn or CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar or CommandNames.ConfigMenu or CommandNames.Input)
         {
             return Refuse($"the owner took over with {takeoverKey.Value}, so {name} would fight their input; it answers again once they press {takeoverKey.Value} to hand back");
         }

@@ -64,6 +64,7 @@ internal static class ScenarioFileTests
         ("a freeze pairs with an unfreeze after it, nests in none, and holds no time, restart or slices step; its holds count wall seconds in the budget", FreezePairs),
         ("a missing or wrong-shaped ui gets one error naming it; with_text \"\" is refused; a screenshot names one file, unique in any case", UiArgumentsAndShots),
         ("a unit spawn's name keys contacts and act targets until a restart; an act step does one thing", ActsAndUnitSpawns),
+        ("service and respawn require the host, literal service and named spawn arguments", ServiceAndRespawn),
         ("act rearm takes only true and only offline", Rearm),
         ("ai and analyze steps name units, shot_valid an earlier analysis, and a condition reads the player tier or the truth tier, never both", AiStepsAndTruthTier),
         ("a record step reads a path, or an event's field since a mark; a measurement needs a record and no check, any other scenario a check", RecordsAndMeasure),
@@ -359,6 +360,27 @@ internal static class ScenarioFileTests
             "no earlier missile spawn step is named \"m1\" (earlier spawns: none)");
         ExpectContains(Errors(SpawnM1 + "{ \"check\": { \"path\": \"truth.missiles.m1.seeker_mode\", \"eq\": \"locked\" } }", Units, FixturesDir)[0],
             "truth.missiles.m1.seeker_mode is one of active_lock, active_search, passive, never \"locked\"");
+    }
+
+    static void ServiceAndRespawn()
+    {
+        const string service = """{ "act": { "service": true } }""";
+        const string respawn = """{ "respawn": { "airbase": "Sandrift Airbase", "aircraft": "Multirole1" } }""";
+        const string group = """ "mission": "group_airborne", "peers": { "host": { "role": "host" }, "client": { "role": "client" } },""";
+        foreach (string command in new[] { service, respawn })
+        {
+            string steps = command + ", " + Check;
+            Expect(Parse(steps, group).Steps[0].IsCommand, command);
+            ExpectContains(Errors(command.Insert(1, "\"on\": \"client\",") + ", " + Check, group)[0], "host");
+            string scenario = $"{{ {Top} \"steps\": [ {steps} ] }}";
+            ScenarioFile.Parse(scenario, Templates, "test", Templates, steamHost: true);
+            ExpectContains(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, joined: true))[0], "host");
+            ExpectContains(Refused(() => ScenarioFile.Joined(Parse(steps)))[0], "host");
+        }
+        foreach (string value in new[] { "false", "\"true\"", "1" })
+            ExpectContains(Errors(service.Replace("true", value) + ", " + Check)[0], "service");
+        ExpectContains(Errors(respawn.Replace("Multirole1", " ") + ", " + Check)[0], "aircraft");
+        ExpectContains(Errors("{ \"respawn\": {} }, " + Check)[0], "airbase");
     }
 
     static void Rearm()

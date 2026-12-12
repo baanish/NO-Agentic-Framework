@@ -843,6 +843,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             return step.Kind switch
             {
                 CommandNames.Screenshot => AwaitEvent(step, EventNames.Screenshot, reply.GetProperty(ReplyFields.File).GetString()!, from, ScreenshotTimeoutS),
+                CommandNames.Respawn => AwaitEvent(step, EventNames.Respawned, null, from, Protocol.RespawnTimeoutS),
                 CommandNames.Restart => AwaitEvent(step, EventNames.MissionReady, null, from, RestartTimeoutS),
                 CommandNames.Video => StartVideo(step, reply, from),
                 _ => new StepResult(step.Kind, step.Label, Outcome.Pass, trace.LatestT, "sent"),
@@ -864,11 +865,16 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         var until = Now.AddSeconds(timeoutS);
         while (true)
         {
-            var done = trace.Records.Skip(from).FirstOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == name
+            var done = trace.Records.Skip(from).FirstOrDefault(r => r.Kind == RecordKinds.Event
+                && (r.Text(RecordFields.Name) == name || name == EventNames.Respawned && r.Text(RecordFields.Name) == EventNames.RespawnRefused)
                 && (file is null || r.Text(EventFields.File) == file));
             if (done is not null)
             {
-                return new StepResult(step.Kind, step.Label, Outcome.Pass, done.T, file ?? $"{name}: {done.Text(EventFields.Mission)}, {done.Text(EventFields.Type)}");
+                if (done.Text(RecordFields.Name) == EventNames.RespawnRefused)
+                    return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, done.T, $"setup: respawn refused: {done.Text(EventFields.Reason)}");
+
+                string place = done.Text(name == EventNames.Respawned ? EventFields.Airbase : EventFields.Mission);
+                return new StepResult(step.Kind, step.Label, Outcome.Pass, done.T, file ?? $"{name}: {place}, {done.Text(EventFields.Type)}");
             }
 
             string? why = Interrupted() ?? (Now > until ? $"harness: no {name} event{(file is null ? "" : " for " + file)} within {Format.Number(timeoutS)} s (see LogOutput.log)" : null);
