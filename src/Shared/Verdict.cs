@@ -384,7 +384,13 @@ public sealed record Verdict(Outcome Outcome, string Reason)
             if (frame.StartsWith("at ", StringComparison.Ordinal)) frame = frame[3..];
             int args = frame.IndexOf('(');
             if (args < 0) continue;
-            var method = Regex.Replace(frame[..args], @"\[[^\]]*\]", "");
+            var method = frame[..args];
+            while (method.Contains('['))
+            {
+                var stripped = Regex.Replace(method, @"\[[^\[\]]*\]", "");
+                if (stripped == method) break;
+                method = stripped;
+            }
             int dot = method.LastIndexOf('.');
             if (dot > 0) yield return method[..dot].TrimEnd('.');
         }

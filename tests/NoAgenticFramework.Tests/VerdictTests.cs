@@ -172,22 +172,31 @@ internal static class VerdictTests
         ExpectContains(r.Detail, "Disabled after an error");
     }
 
-    sealed class NestedPatch { }
+    sealed class NestedPatch : IDisposable
+    {
+        void IDisposable.Dispose() { }
+    }
     sealed class GenericPatch<T> { }
 
     static void SharedNamespace()
     {
+        var duplicate = System.Reflection.Assembly.Load(File.ReadAllBytes(typeof(Program).Assembly.Location)).GetType(typeof(Program).FullName!)!;
         var owners = FrameOwners.ByPlugin(new()
         {
             ["One"] = [typeof(VerdictTests), typeof(NestedPatch), typeof(GenericPatch<>), typeof(Program)],
-            ["Other"] = [typeof(StoryTests), typeof(Program)]
+            ["Other"] = [typeof(StoryTests), duplicate],
+            ["SameDll"] = [typeof(StoryTests)]
         });
         static string Thrown(string type) => $"[Error  : Unity Log] NullReferenceException\nStack trace:\nNoAgenticFramework.Tests.{type}.LateUpdate () (at <0>:0)\n";
         var other = Verdict.ParseBepInExLog(Thrown("StoryTests"));
         Expect(Verdict.LogCheck(other, "One", owners["One"]).Outcome == Outcome.Pass, "another plugin in the same namespace");
         Expect(Verdict.LogCheck(other, "Other", owners["Other"]).Outcome == Outcome.Fail, "the declaring plugin");
+        Expect(Verdict.LogCheck(other, "SameDll", owners["SameDll"]).Outcome == Outcome.Fail, "the same declaring type under a second GUID");
         Expect(Verdict.LogCheck(Log(Thrown("VerdictTests+NestedPatch")), "One", owners["One"]).Outcome == Outcome.Fail, "a nested patch");
         Expect(Verdict.LogCheck(Log(Thrown("VerdictTests+GenericPatch`1[System.Int32]")), "One", owners["One"]).Outcome == Outcome.Fail, "a generic patch");
+        Expect(Verdict.LogCheck(Log(Thrown("VerdictTests+GenericPatch`1[System.Int32[]]")), "One", owners["One"]).Outcome == Outcome.Fail, "a generic patch over an array");
+        var disposal = Log("[Error  : Unity Log] Exception\n  at NoAgenticFramework.Tests.VerdictTests+NestedPatch.System.IDisposable.Dispose ()\n");
+        Expect(Verdict.LogCheck(disposal, "One", owners["One"]).Outcome == Outcome.Fail, "an explicit interface implementation");
         Expect(Verdict.LogCheck(Log(Thrown("VerdictTests.Child")), "One", owners["One"]).Outcome == Outcome.Pass, "a namespace named like a type");
         var ambiguous = Verdict.ParseBepInExLog(Thrown("Program"));
         foreach (var plugin in owners)
