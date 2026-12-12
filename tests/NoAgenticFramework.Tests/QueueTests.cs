@@ -21,6 +21,7 @@ internal static class QueueTests
         ("a queue started again skips a line that ran though its flags changed since", RestartFlagsChanged),
         ("a line's run flags replace the queue's flags of the same group and keep the rest", RunFlags),
         ("a queue reads its file again before each run, so a line appended while it runs is run too", Appended),
+        ("--stop-on-failure saves the failed line and keeps its exit code without starting another", StopOnFailure),
         ("a queue started again skips the lines its state says ran, and refuses the state of another queue file of the same name", Restart),
         ("a queue retries only the refused occurrence, not a launched INCONCLUSIVE run of the same scenario", RetryRefused),
         ("a partial retry preserves the later refusal until its own retry", PartialRetry),
@@ -272,6 +273,18 @@ internal static class QueueTests
         var (runs, stopped) = RunQueue.Drive([], () => Queue("nightly.queue"), () => false, () => ran == 3, l => { ran++; return Pass(l); }, _ => { });
         ExpectText(string.Join(" ", runs.Select(r => r.Line)), "2 4 6");
         ExpectText(stopped ?? "null", "Stopped after the last line: Ctrl+C.");
+    }
+
+    static void StopOnFailure()
+    {
+        foreach (var outcome in new[] { Outcome.Fail, Outcome.Inconclusive })
+        {
+            int saved = 0;
+            var (runs, stopped) = RunQueue.Drive([], () => Queue("nightly.queue"), () => false, () => false,
+                _ => ("runs/first", new Verdict(outcome, "failed")), rows => saved = rows.Count, stopOnFailure: true);
+            Expect(saved == 1 && runs.Count == 1, "only the first line ran and was saved");
+            Expect(RunQueue.ExitCode(runs, stopped is not null) == (outcome == Outcome.Fail ? 1 : 2), "failed line's exit code");
+        }
     }
 
     static void ExitCodes()

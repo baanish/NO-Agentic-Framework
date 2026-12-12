@@ -89,7 +89,13 @@ internal static class Program
         }
         if (args[0] == "status")
         {
-            try { Console.WriteLine(RunnerDiagnostics.Status(args.ElementAtOrDefault(1)).ToJsonString(Runs.Json)); return 0; }
+            try
+            {
+                var status = RunnerDiagnostics.Status(args.ElementAtOrDefault(1));
+                using var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
+                stdout.WriteLine(status.ToJsonString(Runs.Json));
+                return 0;
+            }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or System.ComponentModel.Win32Exception)
             { Console.Error.WriteLine(e.Message); return 2; }
         }
@@ -271,6 +277,7 @@ internal static class Program
                 return RunScenario(path, options)?.ExitCode ?? 2;
             case ["queue", var path, ..]:
                 return RunQueueFile(path, install, RunQueue.ProcessNames(CliArguments.Value(args, "stop-if-running")),
+                    CliArguments.Has(args, "stop-on-failure"),
                     (scenario, flags, launched) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags)) with { OnLaunch = launched }));
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
@@ -698,7 +705,7 @@ internal static class Program
     /// queue cut short keeps what ran. Before each run it checks the PC is free (<see cref="RunQueue.PcBusy"/>) and stops if not.
     /// Prints and writes the summary at the end or on a stop.
     /// </summary>
-    static int RunQueueFile(string path, string? install, IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<string>, Action<string>, Verdict?> run)
+    static int RunQueueFile(string path, string? install, IReadOnlyList<string> stopIfRunning, bool stopOnFailure, Func<string, IReadOnlyList<string>, Action<string>, Verdict?> run)
     {
         string file = Path.GetFullPath(path);
         string cwd = Directory.GetCurrentDirectory();
@@ -765,7 +772,7 @@ internal static class Program
                 File.WriteAllText(state + ".tmp", RunQueue.StateJson(file, runs));
                 File.Move(state + ".tmp", state, overwrite: true);
             },
-            () => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId));
+            () => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId), stopOnFailure);
 
         string summary = RunQueue.Summary(file, runs, stopped);
         File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);

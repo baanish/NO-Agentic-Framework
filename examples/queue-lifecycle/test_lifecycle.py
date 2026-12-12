@@ -1,5 +1,8 @@
+from contextlib import redirect_stderr
+import io
 import json
 from pathlib import Path
+import signal
 import subprocess
 import unittest
 from unittest.mock import patch
@@ -16,6 +19,7 @@ class Lifecycle(unittest.TestCase):
         self.calls = []
         self.failure = None
         self.status = {}
+        self.after_failure = {}
         self.output = b""
         self.used = False
 
@@ -30,6 +34,8 @@ class Lifecycle(unittest.TestCase):
                         restore_pending=False, restore_completed=bool(rest))
             if rest == ["first"]:
                 data.update(self.status)
+            if self.failure == "queue" and len(self.calls) > 2:
+                data.update(self.after_failure)
             return json.dumps(data)
         return self.output
 
@@ -38,14 +44,13 @@ class Lifecycle(unittest.TestCase):
         with patch.object(Path, "exists", return_value=self.used), \
              patch.object(Path, "read_text", side_effect=[
                  self.source, self.source, state, self.source, "summary"]), \
-             patch.object(subprocess, "run", self.command), \
              patch.object(subprocess, "check_output", self.command):
             return execute("tool", self.queue)
 
     def test_repeated_path_and_measurement(self):
         self.assertEqual(self.run_queue(), "summary")
         self.assertEqual(self.calls, [
-            ("doctor",), ("status",), ("lint", self.queue), ("queue", self.queue),
+            ("doctor",), ("status",), ("lint", self.queue), ("queue", self.queue, "--stop-on-failure"),
             ("status", "first"), ("status", "second")])
 
     def test_stop_at_failed_command(self):
@@ -53,7 +58,32 @@ class Lifecycle(unittest.TestCase):
             with self.subTest(command=self.failure):
                 with self.assertRaises(subprocess.CalledProcessError):
                     self.run_queue()
-                self.assertEqual(self.calls[-1][0], self.failure)
+                if self.failure == "queue":
+                    self.assertEqual(self.calls[-1], ("status",))
+                else:
+                    self.assertEqual(self.calls[-1][0], self.failure)
+
+    def test_cancel_leaves_cleanup_to_runner(self):
+        original = signal.getsignal(signal.SIGINT)
+        command = self.command
+
+        def interrupt(args, **kwargs):
+            if args[1] == "queue":
+                signal.raise_signal(signal.SIGINT)
+            return command(args, **kwargs)
+
+        self.failure = "queue"
+        with patch.object(self, "command", interrupt), self.assertRaises(subprocess.CalledProcessError):
+            self.run_queue()
+        self.assertIs(signal.getsignal(signal.SIGINT), original)
+
+    def test_failed_restore_does_not_hide_queue_error(self):
+        self.failure = "queue"
+        self.after_failure = dict(restore_pending=True)
+        with redirect_stderr(io.StringIO()) as stderr, self.assertRaises(subprocess.CalledProcessError) as failed:
+            self.run_queue()
+        self.assertEqual(failed.exception.cmd[1], "queue")
+        self.assertIn("Cannot confirm restoration", stderr.getvalue())
 
     def test_zero_exit_without_restoration(self):
         for self.status in (dict(live=True), dict(restore_pending=True),

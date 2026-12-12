@@ -3,8 +3,11 @@ import argparse
 import json
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
+
+CHECK_ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError)
 
 
 def check_status(cli, *folder):
@@ -17,7 +20,7 @@ def check_status(cli, *folder):
         raise ValueError(f"Cannot confirm an idle, restored session for {run}")
 
 
-def execute(cli, queue):
+def execute(cli, queue, stop_if_running=None):
     queue = queue.resolve()
     if queue.suffix.lower() != ".queue":
         raise ValueError("Expected a .queue file")
@@ -36,19 +39,26 @@ def execute(cli, queue):
     if not expected or state.exists():
         raise ValueError("Use a nonempty queue with a fresh filename")
 
-    def invoke(*args):
-        subprocess.run([cli, *args], stdout=sys.stderr, check=True)
-
-    invoke("doctor")
+    subprocess.check_output([cli, "doctor"])
     check_status(cli)
-    invoke("lint", queue)
+    subprocess.check_output([cli, "lint", queue])
     if state.exists() or queue.read_text(encoding="utf-8-sig") != original:
         raise ValueError("Queue changed during readiness checks")
+    command = [cli, "queue", queue, "--stop-on-failure"]
+    if stop_if_running:
+        command.extend(["--stop-if-running", stop_if_running])
+    # The console sends Ctrl+C to both processes. Let the runner finish restoring.
+    previous = signal.signal(signal.SIGINT, lambda *_: None)
     try:
-        output = subprocess.check_output([cli, "queue", queue])
-    except subprocess.CalledProcessError as error:
-        sys.stderr.buffer.write(error.output)
+        output = subprocess.check_output(command)
+    except subprocess.CalledProcessError:
+        try:
+            check_status(cli)
+        except (*CHECK_ERRORS, subprocess.CalledProcessError) as error:
+            print(f"Cannot confirm restoration after queue failure: {error}", file=sys.stderr)
         raise
+    finally:
+        signal.signal(signal.SIGINT, previous)
     if b"line(s) already ran and are skipped" in output:
         raise ValueError("Queue skipped earlier runs")
 
@@ -71,11 +81,13 @@ def execute(cli, queue):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("queue", type=Path)
-    parser.add_argument("--cli", default=".cache/tools/no-agentic")
+    parser.add_argument("--cli", default=".cache/tools/no-agentic.exe")
+    parser.add_argument("--stop-if-running", help="Comma-separated process names to check before each run")
     args = parser.parse_args()
     try:
-        print(execute(args.cli, args.queue))
+        sys.stdout.buffer.write(execute(args.cli, args.queue, args.stop_if_running).encode("utf-8"))
     except subprocess.CalledProcessError as error:
+        sys.stderr.buffer.write(error.output)
         sys.exit(error.returncode)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+    except CHECK_ERRORS as error:
         sys.exit(f"Queue lifecycle failed: {error}")

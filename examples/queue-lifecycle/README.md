@@ -11,17 +11,18 @@ python examples/queue-lifecycle/lifecycle.py "checks/ready.queue"
 ## The queue file
 
 - Use a new `.queue` file name in UTF-8. The script refuses a queue that already has state in `.agentic/queues/<file name>/`, so results from an earlier run never count as new ones.
-- Put only lines you expect to pass together in it. Don't edit the file while the script runs, and don't run the queue from anywhere else at the same time. The script stops if the file changes.
+- Put only checks that are ready together in it. Don't edit or start the same queue elsewhere while it runs. The script compares the file before and after the queue runs, not between lines.
+- To stop before a run if another program is open, add `--stop-if-running <name>[,<name>...]`. The queue always checks for Nuclear Option and a running Steam game.
 
 ## What it does
 
 1. Runs `doctor`, then `status`, and stops unless no game is running and any earlier run was restored.
 2. Lints the queue.
-3. Runs the queue and waits for it. If the queue exits nonzero, the script exits with the same code without checking further. The queue may still have run lines after a failed one. Check `status` yourself after a failed queue.
+3. Runs `queue --stop-on-failure`. The first FAIL or INCONCLUSIVE ends the queue. On a nonzero exit, the script checks the latest `status` and reports the failure instead of printing a receipt. Ctrl+C lets the runner finish restoring.
 4. On exit 0, checks `queue.json`: every line in the file ran, each in its own run folder, each PASS or MEASURED, and `status` reports each run restored.
 5. Prints the queue's `summary.md` to stdout.
 
-Command output and errors go to stderr. A failed check in the script itself exits 1.
+Successful checks stay quiet. A failed command prints its output to stderr and keeps its exit code. A failed check in the script itself exits 1.
 
 ## Tests
 

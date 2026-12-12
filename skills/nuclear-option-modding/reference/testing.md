@@ -39,6 +39,13 @@ The framework tests mods. It never plays for the user, and never flies in a publ
 7. Record each in-game check in the mod's `docs/TESTING.md`
    ([release.md](release.md#install-and-test-loop)).
 
+Once each new or changed scenario has run alone and you have checked its `story.md`, put the ones
+ready together in a fresh `.queue` file, one path per line. From the framework root, run
+`python examples/queue-lifecycle/lifecycle.py checks/ready.queue` (Python 3.10 or later).
+It checks readiness, lints the queue, stops on the first failure and prints one summary only after
+every run passed or measured and `status` confirmed restoration. Don't append to or resume this
+queue. For a growing list, use `no-agentic queue` instead.
+
 One game at a time: the framework refuses while any Nuclear Option process runs. When a run is
 refused over an earlier session, read `no-agentic status`: a live game is someone playing, so wait
 or ask; a session whose game has exited is recovered by the next `no-agentic` command, so run it and

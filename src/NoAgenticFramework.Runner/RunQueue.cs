@@ -35,7 +35,7 @@ public static class RunQueue
 
     /// <summary>
     /// The run flags a queue line may carry after its path: those that change how one run plays. The queue's display and output
-    /// flags (<c>--game-dir</c>, <c>--show</c>, <c>--resolution</c>, <c>--monitor</c>, <c>--digest</c>, <c>--stop-if-running</c>) hold for the whole queue.
+    /// flags and stop conditions hold for the whole queue.
     /// </summary>
     public static readonly string[] LineFlags = ["speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless"];
 
@@ -212,7 +212,7 @@ public static class RunQueue
     /// A queue started again that runs nothing, every line already run or none listed, ends with why too, so its exit code is 2 and not the earlier runs'.
     /// </summary>
     public static (List<QueueRun> Runs, string? Stopped) Drive(IEnumerable<QueueRun> done, Func<string> read, Func<bool> stopRequested, Func<bool> cancelled,
-        Func<QueueLine, (string Folder, Verdict Verdict)> run, Action<List<QueueRun>> save, Func<string?>? pcBusy = null)
+        Func<QueueLine, (string Folder, Verdict Verdict)> run, Action<List<QueueRun>> save, Func<string?>? pcBusy = null, bool stopOnFailure = false)
     {
         var runs = done.Where(r => r.Folder.Length > 0).ToList();
         var pending = done.Where(r => r.Folder.Length == 0).ToList();
@@ -229,6 +229,7 @@ public static class RunQueue
             runs.Add(new QueueRun(line.Number, line.Text, line.Occurrence, folder, Verdict.Word(verdict.Outcome), verdict.Reason, started, (DateTime.UtcNow - started).TotalSeconds));
             pending.RemoveAll(r => r.Text == line.Text && r.Occurrence == line.Occurrence);
             save([.. runs, .. pending]);
+            if (stopOnFailure && verdict.ExitCode != 0) break;
         }
 
         if (cancelled()) return (runs, "Stopped after the last line: Ctrl+C.");
