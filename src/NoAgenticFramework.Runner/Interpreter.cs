@@ -1150,6 +1150,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         var (outcome, text) = state switch
         {
             WindowState.Met when step.Kind == StepKinds.Record => (Outcome.Measured, detail),
+            WindowState.Met when step.Kind == StepKinds.Sleep => (Outcome.Pass, $"waited {Format.Number(window.HeldFor)} sim seconds"),
             WindowState.Met => (Outcome.Pass, (step.HoldS > 0 ? "worst " : "") + detail + held),
             WindowState.Gap => (Outcome.Inconclusive, "harness: " + detail),
             _ when step.Kind == StepKinds.Check => (Outcome.Fail, $"{detail} at t={Format.Number(at)}"),
