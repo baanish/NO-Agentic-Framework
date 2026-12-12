@@ -385,7 +385,9 @@ public sealed record Verdict(Outcome Outcome, string Reason)
             if (frame.StartsWith("at ", StringComparison.Ordinal)) frame = frame[3..];
             int args = frame.IndexOf('(');
             if (args < 0) continue;
-            var method = frame[..args].TrimEnd().Replace(':', '.');
+            var method = frame[..args].TrimEnd();
+            if (method.Contains(": ", StringComparison.Ordinal) || method.EndsWith(':')) continue;
+            method = method.Replace(':', '.');
             for (int i = method.IndexOf('['); i >= 0; i = method.IndexOf('[', i))
             {
                 if (i + 1 < method.Length && method[i + 1] is ']' or ',') { i++; continue; }

@@ -33,15 +33,16 @@ internal static class FrameOwners
     }
 
     /// <summary>Mono includes the interface name before the method in an explicit implementation.</summary>
-    static MethodInfo[] Methods(Type type)
+    static IEnumerable<MethodBase> Methods(Type type)
     {
         try
         {
-            return type.GetMethods(BindingFlags.DeclaredOnly | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static);
+            const BindingFlags flags = BindingFlags.DeclaredOnly | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
+            return type.GetMethods(flags).Concat<MethodBase>(type.GetConstructors(flags));
         }
         catch (Exception e) when (e is TypeLoadException or FileNotFoundException or FileLoadException or BadImageFormatException)
         {
-            return Array.Empty<MethodInfo>();
+            return Array.Empty<MethodBase>();
         }
     }
 }
