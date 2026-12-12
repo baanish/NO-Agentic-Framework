@@ -35,6 +35,7 @@ internal static class ProfileTests
         ("a restore after hand play leaves that play's LogOutput.log, whether or not the install had one before the run", LiveLeavesAHandPlayLog),
         ("a live run keeps and judges only its own session of an install log BepInEx appended to under AppendLog, and the whole of one it started fresh", LiveRunLogIsThisSessions),
         ("a Build.ps1 -Install waiter is a command line holding both, in any case", InstallWaiter),
+        ("live preflight reports only the install waiter's PID", PrivateWaiter),
         ("the PlayerPrefs snapshot round-trips through reg import every value after a name past 255 characters", PrefsSnapshotKeepsLongNames),
         ("a PlayerPrefs value name is the key and its hash, as the game's own window width value is named", PrefNameMatchesTheGame),
     };
@@ -437,11 +438,20 @@ internal static class ProfileTests
         }
     }
 
+    static void PrivateWaiter()
+    {
+        string? refusal = null;
+        try { Game.RefuseInstallWaiters("123 pwsh -File Build.ps1 -Install -Note PRIVATE_TEST\r\n"); }
+        catch (HarnessException e) { refusal = e.Message; }
+        ExpectText(refusal ?? "", "a Build.ps1 -Install waiter is pending (PowerShell pid 123); live runs once it has copied and exited");
+    }
+
     static void InstallWaiter()
     {
-        Expect(Game.IsInstallWaiter("\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoProfile -File E:\\Mods\\NoMissileIndicators\\build\\Build.ps1 -Install")
-            && Game.IsInstallWaiter("powershell -file build/build.ps1 -install"), "a mod's install build, in any case");
-        Expect(!Game.IsInstallWaiter("pwsh -File ./build/Build.ps1") && !Game.IsInstallWaiter("pwsh -Command Install-Module Pester -Install"), "a plain build, or -Install without Build.ps1");
+        var waiter = new System.Text.RegularExpressions.Regex(Game.InstallWaiterPattern, System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        Expect(waiter.IsMatch("\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoProfile -File E:\\Mods\\NoMissileIndicators\\build\\Build.ps1 -Install")
+            && waiter.IsMatch("powershell -file build/build.ps1 -install"), "a mod's install build, in any case");
+        Expect(!waiter.IsMatch("pwsh -File ./build/Build.ps1") && !waiter.IsMatch("pwsh -Command Install-Module Pester -Install"), "a plain build, or -Install without Build.ps1");
     }
 
     const string Indicators = "com.baanish.nuclearoption.missileindicators", Autopilot = "com.qwerty1423.NOAutopilot", MyMod = "com.example.mymod";

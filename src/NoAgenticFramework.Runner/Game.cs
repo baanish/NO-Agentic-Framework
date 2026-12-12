@@ -128,11 +128,11 @@ public static partial class Game
 
         // A mod's Build.ps1 -Install waits for the game to exit, then copies into BepInEx/plugins (NO-Missile-Indicators/build/
         // Build.ps1:31-34): in live it would copy under the run, and between the run's exit and its restore.
-        const string Shells = "Get-CimInstance Win32_Process -Filter \"Name='pwsh.exe' or Name='powershell.exe'\" | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }";
-        if (live && Tool("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(Shells))])
-            .Out.Split('\n').FirstOrDefault(IsInstallWaiter) is { } waiter)
+        if (live)
         {
-            throw new HarnessException($"a Build.ps1 -Install waiter is pending (PowerShell pid {waiter.Trim()}); live runs once it has copied and exited");
+            string probe = "Get-CimInstance Win32_Process -Filter \"Name='pwsh.exe' or Name='powershell.exe'\""
+                + $" | Where-Object {{ [regex]::IsMatch([string]$_.CommandLine, '{InstallWaiterPattern}', 'CultureInvariant') }} | Select-Object -ExpandProperty ProcessId";
+            RefuseInstallWaiters(Tool("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(probe))]).Out);
         }
 
         if (Process.GetProcessesByName("steam").Length == 0)
@@ -169,9 +169,15 @@ public static partial class Game
         }
     }
 
+    internal static void RefuseInstallWaiters(string output)
+    {
+        foreach (var line in output.Split('\n'))
+            if (int.TryParse(line.Split(' ')[0], out var pid) && pid > 0)
+                throw new HarnessException($"a Build.ps1 -Install waiter is pending (PowerShell pid {pid}); live runs once it has copied and exited");
+    }
+
     /// <summary>A PowerShell command line that runs a mod's Build.ps1 with -Install, in any case.</summary>
-    public static bool IsInstallWaiter(string commandLine) =>
-        commandLine.Contains("Build.ps1", StringComparison.OrdinalIgnoreCase) && commandLine.Contains("-Install", StringComparison.OrdinalIgnoreCase);
+    internal const string InstallWaiterPattern = @"(?is)^(?=.*Build\.ps1)(?=.*-Install)";
 
     public static string MissionFolder(string missionName) => Path.Combine(MissionsDir, "_agentic " + missionName);
 

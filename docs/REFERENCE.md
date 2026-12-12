@@ -637,7 +637,7 @@ Verify every game member against a decompile of the game's `Assembly-CSharp.dll`
 - A recovery after hand play leaves that play's `LogOutput.log`.
 - When `live.json` is gone (the run folder deleted) with the framework still installed, the restore names what to check by hand.
 - It never touches `disabledPlugins` or another plugin's folder.
-- It refuses while the game runs, while a mod's `Build.ps1 -Install` waits for the game to exit to copy into it, on an install whose BepInEx never ran (no `config/`), and any plugins entry but an enabled installed folder or a content file already under `BepInEx/plugins`.
+- It refuses while the game runs, while a mod's `Build.ps1 -Install` waits for the game to exit to copy into it, on an install whose BepInEx never ran (no `config/`), and any plugins entry but an enabled installed folder or a content file already under `BepInEx/plugins`. The install waiter refusal identifies the PowerShell process by PID only.
 
 ### Restore PlayerPrefs whole
 
