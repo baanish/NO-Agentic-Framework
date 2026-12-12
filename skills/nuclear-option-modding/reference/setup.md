@@ -32,7 +32,7 @@ For a Blueprinter content mod, also check:
 | Tool | Check | Need |
 | --- | --- | --- |
 | Unity Editor | Unity Hub > Installs, or `C:\Program Files\Unity\Hub\Editor\2022.3.62f2\` | exactly the game's version from `UnityPlayer.dll` |
-| Blueprinter in game | `<game>/BepInEx/plugins/**/Blueprinter_<version>.dll` | 2.1.2 or later |
+| Blueprinter in game | `<game>/BepInEx/plugins/**/Blueprinter_<version>.dll` | 2.1.1 or later |
 | Blender | `blender --version` | a current release |
 | AssetRipper | the user's AssetRipper folder | 2.0.0 or later |
 | Asset export | an `ExportedProject/Assets` folder from AssetRipper | made from the current game build |
@@ -110,6 +110,9 @@ options and what to do when it can't find the game. After you pull the checkout,
 ## Blueprinter content mods: Unity, Blueprinter and Blender
 
 [loader]: https://github.com/nikkorap/NOBlueprinter-Releases/releases/tag/2.1.2
+
+Use 2.1.2 for new installs. For multiplayer, upgrade together: Blueprinter changes
+`Application.version`, so mismatched versions can hide a lobby ([multiplayer.md](multiplayer.md)).
 
 Blueprinter has two halves:
 

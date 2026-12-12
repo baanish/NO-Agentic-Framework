@@ -131,6 +131,8 @@ def check_names(doc, assets):
     from export_query import Export, UnityFile, scalar
 
     export = Export(assets.resolve())
+    scripts = collections.Counter(path.stem for path in export.by_guid.values()
+                                  if path.suffix.lower() == ".cs")
     names, stems = set(), {}
     skipped = 0
     for path in export.files:
@@ -138,8 +140,11 @@ def check_names(doc, assets):
             continue
         objects = UnityFile(export.read(path), export).objects
         main_id = export.metadata.get(path, (None, None))[1]
-        obj = objects.get(main_id) or next(iter(objects.values()), None)
-        kind = obj.component_type(export) if obj and obj.kind == "MonoBehaviour" else None
+        obj = next(iter(objects.values())) if len(objects) == 1 else objects.get(main_id)
+        if obj is None:
+            print(f"warning: skipped {path}: cannot identify main object", file=sys.stderr)
+            continue
+        kind = obj.component_type(export) if obj.kind == "MonoBehaviour" else None
         if not kind or kind == "MonoBehaviour" or kind.startswith("Script<"):
             skipped += 1
             continue
@@ -168,6 +173,8 @@ def check_names(doc, assets):
         if not name:
             continue
         kind = short_type(asset["type"])
+        if scripts[kind] > 1:
+            raise ValueError(f"ambiguous script type {kind}: multiple exported scripts share this name")
         key = kind, name.casefold()
         if key in stems and key not in names:
             path, actual = stems[key]

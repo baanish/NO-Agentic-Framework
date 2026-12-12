@@ -48,6 +48,24 @@ class AssetNames(unittest.TestCase):
             nobp_manifest.check_names({}, ASSETS)
             self.assertIn("skipped 1", sys.stderr.getvalue())
 
+    def test_multi_object_file_needs_a_resolved_main_id(self):
+        export = export_query.Export(ASSETS)
+        panel = Path("MonoBehaviour/Panel_0.asset")
+        guid, _ = export.metadata[panel]
+        for main_id in (None, "99"):
+            export.metadata[panel] = (guid, main_id)
+            with (self.subTest(main_id=main_id), patch("export_query.Export", return_value=export),
+                  patch("sys.stderr", io.StringIO())):
+                nobp_manifest.check_names({}, ASSETS)
+                self.assertIn("main object", sys.stderr.getvalue())
+
+    def test_duplicate_script_names_are_ambiguous(self):
+        export = export_query.Export(ASSETS)
+        export.by_guid["3" * 32] = Path("Other/Display.cs")
+        with patch("export_query.Export", return_value=export):
+            with self.assertRaisesRegex(ValueError, "ambiguous.*Display"):
+                nobp_manifest.check_names({"Patches": [binding("Panel_0")]}, ASSETS)
+
 
 def change_label(old, new):
     original = export_query.Export.read

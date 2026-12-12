@@ -29,8 +29,10 @@ python scripts/nobp_manifest.py check-names <mod.nobp> <ExportedProject/Assets>
 
 The check scans `MonoBehaviour/*.asset`. It exits 1 and prints the path and `m_Name` when a stock
 name matches a file stem but no object name of that script type. It refuses an export with no
-typed, named assets and warns about skipped files. Exit 0 only rules out this mismatch in the
-files checked. A name that matches neither a file stem nor an object name passes unreported.
+typed, named assets or a lookup whose short type matches multiple scripts. It warns about skipped
+files, including multi-object files without a resolved main object. Exit 0 only rules out this
+mismatch in the files checked. A name that matches neither a file stem nor an object name passes
+unreported.
 
 ## Aircraft
 
