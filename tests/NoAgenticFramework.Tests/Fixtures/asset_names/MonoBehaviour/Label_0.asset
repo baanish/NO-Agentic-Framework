@@ -1,0 +1,4 @@
+--- !u!114 &1
+MonoBehaviour:
+  m_Script: {fileID: 11500000, guid: 11111111111111111111111111111111, type: 3}
+  m_Name: Label_0

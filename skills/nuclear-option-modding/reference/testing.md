@@ -44,7 +44,15 @@ ready together in a fresh `.queue` file, one path per line. From the framework r
 `python examples/queue-lifecycle/lifecycle.py checks/ready.queue` (Python 3.10 or later).
 It checks readiness, lints the queue, stops on the first failure and prints one summary only after
 every run passed or measured and `status` confirmed restoration. Don't append to or resume this
-queue. For a growing list, use `no-agentic queue` instead.
+queue. Use a fresh name for each build so earlier results cannot count.
+
+For a timeout or a growing queue, use the queue client instead. From the framework
+checkout, run `.cache/tools/no-agentic lint checks.queue`. Once it passes, run
+`python examples/queue-wait/wait_queue.py --timeout 1800 checks.queue` in one call instead of
+polling MCP `result`. Read the JSON receipt and, if it was truncated, the full list of verdicts
+in `.agentic/queues/checks.queue/summary.md`. The timeout or Ctrl+C requests a stop between runs.
+Let the current run finish and restore before ending the call. If the shell can't wait that long,
+use MCP `queue` and `result` from the start. MCP can't retrieve a queue started in the shell.
 
 One game at a time: the framework refuses while any Nuclear Option process runs. When a run is
 refused over an earlier session, read `no-agentic status`: a live game is someone playing, so wait
