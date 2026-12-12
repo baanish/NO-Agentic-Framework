@@ -159,12 +159,13 @@ def check_names(doc, assets):
 
     errors = []
     for patch in doc.get("Patches", []):
-        target = patch["GameAsset"]
-        if target.get("SourceBundle") or patch.get("SourceBundle"):
+        if patch.get("SourceBundle"):
             continue
-        asset = target["asset"]
+        asset = patch["GameAsset"]["asset"]
         name = asset.get("name")
         if name is None:
+            name = asset.get("locator")
+        if not name:
             continue
         kind = short_type(asset["type"])
         key = kind, name.casefold()

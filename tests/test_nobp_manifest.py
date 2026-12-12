@@ -13,7 +13,7 @@ import nobp_manifest
 
 def binding(name, kind="Display", source=""):
     asset = {"type": f"UI.{kind}, UI", "name": name}
-    return {"GameAsset": {"asset": asset, "SourceBundle": source}}
+    return {"GameAsset": {"asset": asset}, "SourceBundle": source}
 
 
 class AssetNames(unittest.TestCase):
@@ -29,6 +29,14 @@ class AssetNames(unittest.TestCase):
         with patch("export_query.Export.guid_index", return_value={}):
             with self.assertRaisesRegex(ValueError, "no typed"):
                 nobp_manifest.check_names({}, ASSETS)
+
+    def test_null_name_uses_locator_but_named_patch_ignores_it(self):
+        patches = [binding(None), binding("Panel")]
+        for patch in patches:
+            patch["GameAsset"]["asset"]["locator"] = "Panel_0"
+        self.assertEqual(nobp_manifest.check_names({"Patches": patches}, ASSETS), [
+            "Display 'Panel_0': MonoBehaviour/Panel_0.asset has m_Name 'Panel'",
+        ])
 
     def test_name_in_another_file_takes_precedence_over_stem(self):
         doc = {"Patches": [binding("Panel_0")]}
