@@ -1,0 +1,14 @@
+{
+  "mission": "hangar_start",
+  "mods": "clean",
+  "steps": [
+    { "require": { "all": [ { "path": "own.type", "eq": "Multirole1" }, { "path": "own.gs_mps", "lt": 0.5 } ] } },
+    { "act": { "service": true } },
+    { "mark": { "label": "sortie_end" } },
+    { "act": { "eject": true } },
+    { "wait": { "event": "returned", "since": "sortie_end" }, "timeout": 10 },
+    { "respawn": { "airbase": "Sandrift Airbase", "type": "Multirole1" } },
+    { "check": { "all": [ { "event": "respawned", "since": "sortie_end" },
+                          { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] }, "within": 5 }
+  ]
+}

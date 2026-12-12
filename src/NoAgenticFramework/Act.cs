@@ -74,6 +74,7 @@ internal static class Act
             CommandArgs.Gear => Gear(ac, value),
             CommandArgs.Eject => Eject(ac, value),
             CommandArgs.Fire => Fire(ac, value, held),
+            CommandArgs.Service => Service(ac),
             CommandArgs.Rearm => Rearm(ac, value, log),
             _ => Countermeasures(ac, action, value, held),
         };
@@ -243,6 +244,19 @@ internal static class Act
         ac.SetActiveStation((byte)i);
         SceneSingleton<CombatHUD>.i.ShowWeaponStation(ac.weaponStations[i]);
         return Plugin.Ok();
+    }
+
+    static Dictionary<string, object?> Service(Aircraft ac)
+    {
+        if (!ac.IsServer) return Plugin.Refuse("act service requires single player or the host");
+        if (!ac.IsLanded() || !(ac.rb.velocity.magnitude < 0.5f)) return Plugin.Refuse("park at a friendly airbase before service");
+        var hq = ac.NetworkHQ;
+        if (hq == null || !hq.AnyNearAirbase(ac.transform.position, out _)) return Plugin.Refuse("no friendly airbase in range");
+        if (hq.RearmMissionController == null || !hq.RearmMissionController.TryGetRearmer(ac, out var supplier) || supplier == null)
+            return Plugin.Refuse("no supplier in range with capacity");
+
+        // Even a full aircraft goes through the game's cost and RPC path once.
+        return Plugin.Ok((ReplyFields.Supplied, supplier.ProcessRearmRequest(ac, out _)));
     }
 
     static Dictionary<string, object?> Rearm(Aircraft ac, string value, Action<string> log)

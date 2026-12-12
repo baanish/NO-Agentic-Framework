@@ -49,6 +49,7 @@ public sealed class Plugin : BaseUnityPlugin
     bool quitRequested;
     bool steamMp, multiplayerTold;
     AirbaseSpawn? airbaseSpawn;
+    Respawn? respawn;
     float lastCommandAt;
 
     /// <summary>A `launch --input` session: a person flies with physical input and sends no commands, so the idle watchdog stays off.</summary>
@@ -223,6 +224,7 @@ public sealed class Plugin : BaseUnityPlugin
             Command(CommandNames.Camera, ScreenshotCamera.Command),
             Command(CommandNames.Video, a => video!.Command(a, runDir, trace!)),
             Command(CommandNames.Act, a => Act.Controls(a, held, Logger.LogInfo)),
+            Command(CommandNames.Respawn, RespawnCommand),
             Command(CommandNames.Restart, RestartCommand),
             Command(CommandNames.Ai, GameAi.Command),
             Command(CommandNames.Analyze, GameAi.Analyze),
@@ -307,6 +309,7 @@ public sealed class Plugin : BaseUnityPlugin
             observation!.Update();
             Handoff.Tick();
             airbaseSpawn?.Tick();
+            if (respawn != null && respawn.Tick(observation, trace)) respawn = null;
             MissionReady();
             if (writeTruth != null)
             {
@@ -315,6 +318,7 @@ public sealed class Plugin : BaseUnityPlugin
         }
         else
         {
+            respawn = null;
             missionReadyTold = false;
         }
 
@@ -384,6 +388,7 @@ public sealed class Plugin : BaseUnityPlugin
         {
             // Told first, so the runner stops before anything else changes.
             trace!.Event(EventNames.OwnerTakeover, (EventFields.TakeoverKey, takeoverKey.Value.ToString()), (EventFields.MissionTimeS, at), (RecordFields.By, EventNames.ByHuman));
+            respawn = null;
             Fly.Release("owner takeover");
             held.Clear();
             VirtualInput.Release();
@@ -410,6 +415,18 @@ public sealed class Plugin : BaseUnityPlugin
         lastCommandAt = Time.realtimeSinceStartup;
         trace!.Event(EventNames.OwnerReturn, (EventFields.TakeoverKey, takeoverKey.Value.ToString()), (EventFields.MissionTimeS, at), (RecordFields.By, EventNames.ByHuman));
         Logger.LogInfo($"Takeover off at mission time {at:0.##} s: input {(inputLock != null ? "locked" : "left on")}, sound {(muted ? "muted" : "on")} again.");
+    }
+
+    Dictionary<string, object?> RespawnCommand(Dictionary<string, string> args)
+    {
+        if (takenOver || handedOff) return Refuse("the person has the controls");
+        if (!missionReadyTold) return Refuse("respawn requires a previous aircraft in this mission");
+        if (respawn != null) return Refuse("respawn already pending");
+        if (Respawn.Start(args, out respawn) is { } why) return Refuse(why);
+
+        Fly.Release("respawn");
+        held.Clear();
+        return Ok((ReplyFields.Accepted, true));
     }
 
     Dictionary<string, object?> HandoffCommand(Dictionary<string, string> args)
@@ -439,6 +456,7 @@ public sealed class Plugin : BaseUnityPlugin
         VirtualInput.Release();
         muted |= args.TryGetValue(CommandArgs.Mute, out var mute) && mute == "true";
         AudioListener.volume = muted ? 0f : 1f;
+        respawn = null;
         personDriving = handedOff = true;
         takenOver = false;
         noActivate?.Dispose();
@@ -471,6 +489,7 @@ public sealed class Plugin : BaseUnityPlugin
     /// </summary>
     Dictionary<string, object?> RestartCommand(Dictionary<string, string> args)
     {
+        respawn = null;
         Fly.Release("restart");
         held.Clear();
         observation!.Forget();
@@ -485,6 +504,7 @@ public sealed class Plugin : BaseUnityPlugin
     void OnDestroy()
     {
         noActivate?.Dispose();
+        respawn = null;
         trace?.Dispose();
     }
 

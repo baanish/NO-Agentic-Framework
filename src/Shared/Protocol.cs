@@ -102,6 +102,9 @@ public static class Protocol
 
     public const int AwaitKeysTimeoutS = 60;
 
+    /// <summary>Wall seconds for a respawn, including the aircraft and HUD binding.</summary>
+    public const int RespawnTimeoutS = 30;
+
     public const string TraceFileName = "trace.jsonl";
     public const string FrameOwnersFileName = "frame-owners.json";
     public const int TraceHz = 10;
@@ -228,6 +231,7 @@ public static class CommandNames
 
     /// <summary>Answers accepted and reloads the mission through MissionManager.RestartMission; a <c>mission_ready</c> event reports it running.</summary>
     public const string Restart = "restart";
+    public const string Respawn = "respawn";
 
     /// <summary>
     /// <c>ai</c> scripts a game AI aircraft (decision 1), exactly one of: <c>pin=&lt;UniqueName&gt; target=&lt;UniqueName|own&gt;</c>
@@ -310,9 +314,10 @@ public static class CommandNames
         [Screenshot] = new[] { CommandArgs.Name, CommandArgs.HideChat },
         [Act] = new[]
         {
-            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Rearm, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click, CommandArgs.Map,
+            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Rearm, CommandArgs.Service, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click, CommandArgs.Map,
             CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Value, CommandArgs.Seconds, CommandArgs.Damage, CommandArgs.Amount,
         },
+        [Respawn] = new[] { CommandArgs.Airbase, CommandArgs.Type },
         [Restart] = new string[0],
         [Ai] = new[] { CommandArgs.Pin, CommandArgs.Target, CommandArgs.Path, CommandArgs.Points, CommandArgs.Release,
             CommandArgs.Unit, CommandArgs.HoldFire, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Fire, CommandArgs.Station,
@@ -366,6 +371,8 @@ public static class CommandArgs
     public const string SpeedMps = "speed_mps";
     public const string Station = "station";
     public const string Fire = "fire";
+    public const string Airbase = "airbase";
+    public const string Service = "service";
     public const string Rearm = "rearm";
     public const string Gear = "gear";
     public const string Flares = "flares";
@@ -599,6 +606,8 @@ public static class ReplyFields
     /// <summary>A ui reply: how many more graphics matched than it lists.</summary>
     public const string More = "more";
 
+    public const string Supplied = "supplied";
+
     // A screenshot reply: it will run at the end of this frame, into this file under the run folder.
     public const string Accepted = "accepted";
     public const string File = "file";
@@ -781,6 +790,8 @@ public static class EventNames
     /// airbase of the player's side (Aircraft.cs:257-262, ReturnToInventory), after the <see cref="Eject"/> it writes.
     /// </summary>
     public const string Returned = "returned";
+    public const string Respawned = "respawned";
+    public const string RespawnFailed = "respawn_failed";
 
     /// <summary>
     /// The live (not disabled) player aircraft went from airborne to the ground (Aircraft.OnTouchdown, checked at 10 Hz). A
@@ -867,6 +878,8 @@ public static class EventNames
         [Damage] = new[] { EventFields.Amount, EventFields.Parts, EventFields.HpFrac },
         [Destroyed] = new[] { EventFields.HpFrac },
         [Eject] = new string[0],
+        [Respawned] = new[] { CommandArgs.Airbase, EventFields.Type, EventFields.Bound },
+        [RespawnFailed] = new[] { CommandArgs.Airbase, EventFields.Type, ReplyFields.Refused },
         [Returned] = new string[0],
         [Touchdown] = new[] { EventFields.VsMps, EventFields.GsMps },
         [Gear] = new[] { EventFields.State },

@@ -101,13 +101,18 @@ sealed class AirbaseSpawn
         Request(at, definition).Forget();
     }
 
+    internal static UniTask<bool> RequestAt(Airbase at, AircraftDefinition definition)
+    {
+        var loadouts = definition.aircraftParameters.loadouts;
+        var loadout = loadouts.Count > 1 ? loadouts[1] : loadouts.Count > 0 ? loadouts[0] : new NuclearOption.SavedMission.Loadout();
+        return NetworkSceneSingleton<Spawner>.i.RequestSpawnAtAirbase(at, definition, new LiveryKey(0), loadout, 1f);
+    }
+
     async UniTaskVoid Request(Airbase at, AircraftDefinition definition)
     {
         try
         {
-            var loadouts = definition.aircraftParameters.loadouts;
-            var loadout = loadouts.Count > 1 ? loadouts[1] : loadouts.Count > 0 ? loadouts[0] : new NuclearOption.SavedMission.Loadout();
-            if (await NetworkSceneSingleton<Spawner>.i.RequestSpawnAtAirbase(at, definition, new LiveryKey(0), loadout, 1f))
+            if (await RequestAt(at, definition))
             {
                 Plugin.Log.LogInfo($"spawn_at: asked for a {aircraft} at {airbase} for {faction}");
             }

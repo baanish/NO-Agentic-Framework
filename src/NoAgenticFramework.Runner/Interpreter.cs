@@ -268,11 +268,11 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// <summary>
     /// Where the event window of the steps after <paramref name="step"/> opens, given it began at trace position
     /// <paramref name="from"/>: consecutive command steps share the window from the first of them, so a second spawn can't
-    /// hide the first one's warning; a restart opens a fresh window at its own command, since the old mission's records are
-    /// not the new one's; any other step closes it (null, each step's own start).
+    /// hide the first one's warning. Restart and respawn open a fresh window for the new aircraft.
+    /// Any other step closes it (null, each step's own start).
     /// </summary>
     internal static int? CommandWindow(Step step, int? commandFrom, int from) =>
-        step.Kind == CommandNames.Restart ? from : step.IsCommand ? commandFrom ?? from : null;
+        step.Kind is CommandNames.Restart or CommandNames.Respawn ? from : step.IsCommand ? commandFrom ?? from : null;
 
     /// <summary>
     /// A game-side time-scale write while the steps ran: something outside the scenario touched the
@@ -843,6 +843,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             return step.Kind switch
             {
                 CommandNames.Screenshot => AwaitEvent(step, EventNames.Screenshot, reply.GetProperty(ReplyFields.File).GetString()!, from, ScreenshotTimeoutS),
+                CommandNames.Respawn => AwaitEvent(step, EventNames.Respawned, null, from, Protocol.RespawnTimeoutS + 5),
                 CommandNames.Restart => AwaitEvent(step, EventNames.MissionReady, null, from, RestartTimeoutS),
                 CommandNames.Video => StartVideo(step, reply, from),
                 _ => new StepResult(step.Kind, step.Label, Outcome.Pass, trace.LatestT, "sent"),
@@ -864,10 +865,18 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         var until = Now.AddSeconds(timeoutS);
         while (true)
         {
-            var done = trace.Records.Skip(from).FirstOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == name
+            var done = trace.Records.Skip(from).FirstOrDefault(r => r.Kind == RecordKinds.Event
+                && (r.Text(RecordFields.Name) == name || name == EventNames.Respawned && r.Text(RecordFields.Name) == EventNames.RespawnFailed)
                 && (file is null || r.Text(EventFields.File) == file));
             if (done is not null)
             {
+                if (name == EventNames.Respawned)
+                {
+                    if (done.Text(RecordFields.Name) == EventNames.RespawnFailed)
+                        return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, done.T, $"setup: respawn: {done.Text(ReplyFields.Refused)}");
+                    return new StepResult(step.Kind, step.Label, Outcome.Pass, done.T, $"{name}: {done.Text(CommandArgs.Airbase)}, {done.Text(EventFields.Type)}");
+                }
+
                 return new StepResult(step.Kind, step.Label, Outcome.Pass, done.T, file ?? $"{name}: {done.Text(EventFields.Mission)}, {done.Text(EventFields.Type)}");
             }
 

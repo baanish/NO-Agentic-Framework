@@ -56,6 +56,7 @@ public static class ActRules
             var (key, value) = args.FirstOrDefault();
             return args.Count != 1 || Hold.Contains(key)
                 ? $"takes exactly one action (valid: {string.Join(", ", CommandNames.StepArgs[CommandNames.Act].Except(Hold))}), or hold with dir or value, and seconds"
+                : key == CommandArgs.Service && value != "true" ? "use service=true"
                 : Held.Contains(key) ? SecondsError(key, value)
                 : key == CommandArgs.Click && string.IsNullOrWhiteSpace(value) ? "click=<name>: name a UI graphic's GameObject (call ui lists them)"
                 : key == CommandArgs.Map && value is not (CommandArgs.Open or CommandArgs.Close) ? $"map={value}: open or close the full map (map=open, map=close)" : null;

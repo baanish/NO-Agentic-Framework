@@ -10,6 +10,7 @@ internal static class StoryTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("the story tells the recorded smoke run in time order and names steps never run", TellsTheRun),
+        ("the story names the respawn base, aircraft, bindings and refusal", RespawnStory),
         ("a repeated log line appears once with its count", RepeatsCollapse),
         ("a log line the trace collapsed counts every repeat it stands for", CollapsedRepeatsCount),
         ("the header tells the notes, the reason, a locked session, the repo and other mods' noise, collapsed and capped", HeaderAndNoise),
@@ -23,6 +24,18 @@ internal static class StoryTests
         ("the header tells how the game was started, its extra arguments and how it ended, and a run folder that recorded none tells nothing", LaunchHeader),
         ("a video's encoded MP4 is told with its frames, wall time and size, though a passed command is otherwise told by its sent line", VideoLine),
     };
+
+    static void RespawnStory()
+    {
+        var story = Build(new[]
+        {
+            Record(RecordKinds.Event, 1, (RecordFields.Name, EventNames.RespawnFailed), (ReplyFields.Refused, "busy")),
+            Record(RecordKinds.Event, 2, (RecordFields.Name, EventNames.Respawned), (CommandArgs.Airbase, "Sandrift Airbase"),
+                (EventFields.Type, "Multirole1"), (EventFields.Bound, "damage eject")),
+        });
+        ExpectContains(story, "event respawn_failed refused=busy");
+        ExpectContains(story, "event respawned airbase=Sandrift Airbase type=Multirole1 bound=damage eject");
+    }
 
     static void VideoLine()
     {
