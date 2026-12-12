@@ -306,10 +306,10 @@ public static class CommandNames
         },
         [Config] = new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key, CommandArgs.Value },
         [Watch] = new[] { CommandArgs.Ui, CommandArgs.UiContainer, CommandArgs.AbsentOk },
-        [Screenshot] = new[] { CommandArgs.Name },
+        [Screenshot] = new[] { CommandArgs.Name, CommandArgs.HideChat },
         [Act] = new[]
         {
-            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click, CommandArgs.Map,
+            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Rearm, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click, CommandArgs.Map,
             CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Value, CommandArgs.Seconds, CommandArgs.Damage, CommandArgs.Amount,
         },
         [Restart] = new string[0],
@@ -365,6 +365,7 @@ public static class CommandArgs
     public const string SpeedMps = "speed_mps";
     public const string Station = "station";
     public const string Fire = "fire";
+    public const string Rearm = "rearm";
     public const string Gear = "gear";
     public const string Flares = "flares";
     public const string Chaff = "chaff";
@@ -414,6 +415,7 @@ public static class CommandArgs
     /// <summary>On handoff: keep the game's sound off for the person, even in a <c>--sound</c> session.</summary>
     public const string Mute = "mute";
     public const string DryRun = "dry_run";
+    public const string HideChat = "hide_chat";
 
     /// <summary>config_menu's own: open or close Configuration Manager's window, and the text to type into its search box.</summary>
     public const string Show = "show", Search = "search";
@@ -646,7 +648,7 @@ public static class GateStates
     public const string NotReady = "not_ready";
     public const string Violation = "violation";
 
-    /// <summary>A non-group session stays offline unless steamMp explicitly allows multiplayer; menus and loading still wait.</summary>
+    /// <summary>A non-group session runs in multiplayer if steamMp was requested, otherwise offline. Menus and loading still wait.</summary>
     public static (string State, string Why) SessionGate(string gameState, bool missionRunning, bool listening = false, bool restarting = false, bool steamMp = false)
     {
         if (!steamMp && gameState is "Multiplayer" or "ServerWaiting")
@@ -657,6 +659,11 @@ public static class GateStates
         if (restarting)
         {
             return (NotReady, "restarting the mission");
+        }
+
+        if (steamMp && gameState == "SinglePlayer" && missionRunning)
+        {
+            return (Violation, "multiplayer was requested but the mission is running in single player");
         }
 
         if (gameState != "SinglePlayer" && !(steamMp && gameState is "Multiplayer" or "ServerWaiting"))
@@ -891,7 +898,9 @@ public static class EventNames
     /// </summary>
     public static readonly IReadOnlyList<string> Subscribed = new[] { WarningOn, WarningOff, OwnLaunch, MissileEnd, Damage, Destroyed, Eject, Returned, Touchdown, Gear, PartDetached };
 
-    /// <summary>Event fields written as numbers; every other is a string. Lint checks each filter against this.</summary>
+    public static readonly IReadOnlyList<string> BoolFields = new[] { SampleFields.Focused };
+
+    /// <summary>Event fields outside BoolFields and NumberFields are strings.</summary>
     public static readonly IReadOnlyList<string> NumberFields = new[]
     {
         RecordFields.From, RecordFields.To, EventFields.MissileId, EventFields.RangeM, EventFields.BearingDeg, EventFields.FlightS,

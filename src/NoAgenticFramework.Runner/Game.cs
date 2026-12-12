@@ -380,12 +380,14 @@ public static partial class Game
     /// starts with it and the player's Steam launch options apply: the process started here is Steam's, which hands the
     /// arguments to the running client and exits, and the game's own PID is the NuclearOption process that appears next.
     /// </summary>
-    public static Process Launch(string gameDir, IReadOnlyList<string> arguments, IReadOnlyCollection<int> ours, bool steam = false)
+    public static Process Launch(string gameDir, IReadOnlyList<string> arguments, IReadOnlyCollection<int> ours, bool steam = false, Action? onLaunch = null)
     {
         RefuseOwnerGame(ours);
         if (!steam)
         {
-            return Process.Start(StartInfo(gameDir, arguments, steamExe: null))!;
+            var process = Process.Start(StartInfo(gameDir, arguments, steamExe: null)) ?? throw new HarnessException("no game process started");
+            onLaunch?.Invoke();
+            return process;
         }
 
         var before = RunningGamePids();
@@ -394,7 +396,9 @@ public static partial class Game
         {
         }
 
-        var game = Process.GetProcessById(NewGamePid(before, RunningGamePids, Thread.Sleep));
+        int pid = NewGamePid(before, RunningGamePids, Thread.Sleep);
+        onLaunch?.Invoke();
+        var game = Process.GetProcessById(pid);
 
         // A Process opened by PID holds no handle, and without one ExitCode throws once the game has exited.
         _ = game.SafeHandle;
@@ -471,13 +475,15 @@ public static partial class Game
     /// may not repeat: the game applies every occurrence in order (CommandParser.Parse), so a later one would replace the
     /// mission, the network mode, the window, the frame cap or the log the run reads. Then the game's other ways online
     /// (<c>-joinLobby</c>, <c>-address</c>, <c>-DedicatedServer</c>, <c>-SteamServerInit</c>), which the offline guarantee
-    /// keeps out. The framework's own flags all start with <c>-agentic</c> and Doorstop's with <c>--doorstop-</c>, so those go by prefix.
+    /// keeps out, and the game's utilities that write missions outside the run folder. The framework's own flags all
+    /// start with <c>-agentic</c> and Doorstop's with <c>--doorstop-</c>, so those go by prefix.
     /// </summary>
     internal static readonly string[] RunnerArgs =
     [
         "-ServerRemoteCommands", "-autoHost", "-autoConnect", "-mission", "-state", "-socket", "-port", "-closeafter", "-screen-fullscreen", "-limitframerate",
         "-batchmode", "-nographics", "-popupwindow", "-screen-width", "-screen-height", "-logFile",
         "-joinLobby", "-address", "-DedicatedServer", "-SteamServerInit",
+        "-upgradeMission", "-createtestmission",
     ];
 
     static readonly string[] RunnerArgPrefixes = [Protocol.LaunchFlag, "--doorstop-"];

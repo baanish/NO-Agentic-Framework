@@ -3,12 +3,12 @@ Builds the framework and installs the no-agentic tool into this repo's .cache/to
 registrations (.mcp.json for Claude Code, .codex/config.toml for Codex) run. Nothing is installed globally.
 Checks the installed plugin is the one just built: a same-version reinstall once left the previous plugin in the
 tool store.
-  pwsh -File tools/Install-Local.ps1 [-SkipBuild] [-GameDir '<game folder>'] [-AllowUncapturedSamplePaths]
--AllowUncapturedSamplePaths installs a branch that adds a sample path before a run has captured its fixture: the catalog
-test reads SKIP for that path instead of FAIL (docs/REFERENCE.md, "A new sample path").
+  pwsh -File tools/Install-Local.ps1 [-SkipBuild] [-GameDir '<game folder>'] [-AllowUncapturedSamplePaths:false]
+The catalog test reports uncaptured paths as SKIP so you can install the build that records them.
+Pass -AllowUncapturedSamplePaths:false to require the captures (docs/REFERENCE.md, "A new sample path").
 Connected MCP servers may keep running: they keep the copy they started on, and new processes get the new build.
 #>
-param([switch]$SkipBuild, [string]$GameDir, [switch]$AllowUncapturedSamplePaths)
+param([switch]$SkipBuild, [string]$GameDir, [switch]$AllowUncapturedSamplePaths = $true)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $tools = Join-Path $root '.cache/tools'

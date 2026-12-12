@@ -12,16 +12,42 @@ internal static class GameLaunchTests
     {
         ("a Steam launch hands steam.exe the game's arguments unchanged after -applaunch and the app id", SteamArguments),
         ("a direct and a Steam launch pass each argument whole, one with a space and a trailing backslash included", StartInfoArguments),
+        ("a batch member refuses a scenario changed from clean to live before writing anything", BatchChangedToLive),
         ("the launch flag for hiding the join notice goes only to the opted-in offline game", HideJoinNotice),
         ("each throttle setting a scenario names becomes its flag with 1 or 0, and one it leaves out adds nothing", ThrottleSettings),
         ("a Steam launch's game is the first NuclearOption process not running before it, or a harness error after the bounded wait", NewGamePid),
         ("a run's end waits until Steam's RunningAppID stops naming the game, for at most 10 s", SteamCleared),
         ("--game-arg refuses an argument the runner sets, in any case", GameArgRefusals),
+        ("--game-arg refuses the game's mission writers before launch", MissionWriters),
         ("--game-arg repeats and may carry a --doorstop- value to its refusal; --steam is run's and launch's", CliFlags),
         ("MCP passes steam and each game_arg item to the CLI", McpFlags),
         ("status reports how the game was started and its extra arguments", Status),
         ("the session rule refuses session 0, where ssh shells run, naming the desktop session to run from, and passes any other session id", DesktopSession),
     };
+
+    static void BatchChangedToLive()
+    {
+        Scenario Read(string tier) => ScenarioFile.Parse($$"""
+            { "mission": "airborne", "mods": "{{tier}}", "steps": [ { "check": { "path": "own.alive", "eq": true } } ] }
+            """, Templates, "member", Templates);
+        Expect(BatchRun.Refusal(Read("clean"), headless: false) is null, "the parent accepts the clean scenario");
+
+        var batch = Directory.CreateTempSubdirectory();
+        string? previous = Environment.GetEnvironmentVariable(BatchRun.DirVariable);
+        try
+        {
+            Environment.SetEnvironmentVariable(BatchRun.DirVariable, batch.FullName);
+            var verdict = Runner.Program.Execute(Read("live"), new RunOptions(batch.FullName, Show: false));
+            ExpectText(verdict.Reason, "setup: member can't run in a batch: it runs in live, which writes the install every member shares");
+            Expect(verdict.ExitCode == 2, "the member is inconclusive");
+            Expect(!batch.EnumerateFileSystemInfos().Any(), "the member wrote to the batch folder");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(BatchRun.DirVariable, previous);
+            batch.Delete(recursive: true);
+        }
+    }
 
     static void HideJoinNotice()
     {
@@ -95,6 +121,13 @@ internal static class GameLaunchTests
 
         Expect(!Game.WaitSteamCleared(() => 2168680, _ => slept++), "still named when the wait runs out");
         ExpectText(slept.ToString(), "40");
+    }
+
+    static void MissionWriters()
+    {
+        var args = CliArguments.GameArgs(["run", "scene", "--game-arg", "-upgradeMission", "--game-arg", "input.json", "--game-arg", "output.json"]);
+        ExpectContains(args.Select(Game.GameArgError).OfType<string>().FirstOrDefault() ?? "", "--game-arg -upgradeMission:");
+        ExpectContains(Game.GameArgError("-CreateTestMission") ?? "", "--game-arg -CreateTestMission:");
     }
 
     static void GameArgRefusals()

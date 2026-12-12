@@ -98,6 +98,8 @@ public static class JoinRules
         return reader.ReadToEnd().Trim();
     }
 
+    public const string SteamHostRestartRefusal = "restart is refused on a --steam-mp host: the game restarts in offline single player and drops every client";
+
     /// <summary>Why a joined client refuses a command, or null: its game runs the host's mission on the host's clock, as a group client's does.</summary>
     public static string? Refusal(string command) => command switch
     {

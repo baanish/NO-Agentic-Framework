@@ -107,7 +107,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 commandFrom = peer.Bare ? 0 : peer == current ? commandFrom : null;
                 current = peer;
                 trace.ReadNew();
-                if (SwitchSpeed(index) is { } refused)
+                var refused = SwitchSpeed(index);
+                CheckStop();
+                if (refused is not null)
                 {
                     Report(refused);
                     AwaitOwner();
@@ -127,8 +129,8 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
                 StepResult result;
                 (result, handoff) = !watch ? (step.IsCommand ? Command(step) : Slices(step, from), null) : Watch(step, from, commandFrom ?? carried?.Events ?? from);
-                if (step.IsCommand) CheckStop();
                 Report(result);
+                CheckStop();
                 if (result.Outcome == Outcome.Pass && step.Kind is CommandNames.Freeze or CommandNames.Unfreeze)
                 {
                     frozen = step.Kind == CommandNames.Freeze;
@@ -1171,6 +1173,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         var (outcome, text) = state switch
         {
             WindowState.Met when step.Kind == StepKinds.Record => (Outcome.Measured, detail),
+            WindowState.Met when step.Kind == StepKinds.Sleep => (Outcome.Pass, $"waited {Format.Number(window.HeldFor)} sim seconds"),
             WindowState.Met => (Outcome.Pass, (step.HoldS > 0 ? "worst " : "") + detail + held),
             WindowState.Gap => (Outcome.Inconclusive, "harness: " + detail),
             _ when step.Kind == StepKinds.Check => (Outcome.Fail, $"{detail} at t={Format.Number(at)}"),
