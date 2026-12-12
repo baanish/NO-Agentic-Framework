@@ -418,6 +418,10 @@ public static class ScenarioFile
 
         // GameObject names are case-sensitive, so ui entries repeat only exactly.
         var ui = UniqueEntries(root, "ui", "a UI name is a string", (raw, at) => UiName(raw, at, errors), n => n, StringComparer.Ordinal, n => $"\"{n}\" is already listed", errors);
+        if (ui.Count > 0 && Channel.SizeError(CommandNames.Watch, [$"{CommandArgs.Ui}={string.Join(",", ui)}"]) is { } watchError)
+        {
+            errors.Add($"ui: {watchError}");
+        }
 
         // Scenario-local checks, compiled here so that a compile error is a lint error.
         var checks = ScenarioChecks.Compile(UniqueEntries(root, "checks", "a checks entry is a C# file beside the scenario", (raw, _) => raw, f => f, StringComparer.OrdinalIgnoreCase,
@@ -809,7 +813,10 @@ public static class ScenarioFile
                 {
                     if (key.Value.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False)
                     {
-                        config.Add(new ConfigSetting(plugin.Name, section.Name, key.Name, ArgText(key.Value)));
+                        string value = ArgText(key.Value);
+                        ConfigSize([$"{CommandArgs.Guid}={plugin.Name}", $"{CommandArgs.Section}={section.Name}", $"{CommandArgs.Key}={key.Name}", $"{CommandArgs.Value}={value}"],
+                            $"{at}config.{plugin.Name}.{section.Name}.{key.Name}", errors);
+                        config.Add(new ConfigSetting(plugin.Name, section.Name, key.Name, value));
                     }
                     else
                     {
@@ -820,6 +827,14 @@ public static class ScenarioFile
         }
 
         return config;
+    }
+
+    static void ConfigSize(IReadOnlyList<string> args, string at, List<string> errors)
+    {
+        if (Channel.SizeError(CommandNames.Config, [.. args, $"{CommandArgs.DryRun}=true"]) is { } error)
+        {
+            errors.Add($"{at}: dry run of {error}");
+        }
     }
 
     /// <summary>Every name lint accepts, from the tables it checks against, for <c>no-agentic lint --list</c>.</summary>
@@ -1081,6 +1096,11 @@ public static class ScenarioFile
         }
 
         string[] values = { ArgText(body.GetProperty(NamedChecks.On)), ArgText(body.GetProperty(NamedChecks.Off)) };
+        var args = setting.Select(a => $"{a.Key}={a.Value}").ToList();
+        foreach (string value in values)
+        {
+            ConfigSize([.. args, $"{CommandArgs.Value}={value}"], at, errors);
+        }
         double count = Positive(body.GetProperty("count"), $"{at}.count", errors), slice = Positive(body.GetProperty("slice_s"), $"{at}.slice_s", errors);
         double settle = Positive(body.GetProperty("settle_s"), $"{at}.settle_s", errors, allowZero: true);
         if (count % 4 != 0)
@@ -1092,7 +1112,7 @@ public static class ScenarioFile
         return errors.Count > before ? null : new Step
         {
             Kind = StepKinds.Slices, Label = label.Length > 0 ? label : $"{setting[2].Value} on={values[0]} off={values[1]}",
-            Args = setting.Select(a => $"{a.Key}={a.Value}").ToList(), Slices = new SlicePlan(values[0], values[1], (int)count, slice, settle),
+            Args = args, Slices = new SlicePlan(values[0], values[1], (int)count, slice, settle),
             HoldS = count * slice + flips * settle,
         };
     }
@@ -1124,6 +1144,11 @@ public static class ScenarioFile
         }
 
         var args = body.EnumerateObject().Select(p => p.Name + "=" + ArgText(p.Value)).ToList();
+        if (kind != CommandNames.Config && Channel.SizeError(kind, args) is { } error)
+        {
+            errors.Add($"{at}.{error}");
+        }
+
         if (kind == CommandNames.Time && (!body.TryGetProperty(CommandArgs.Scale, out var scale) || scale.ValueKind != JsonValueKind.Number
             || !CommandArgs.TryTimeScale(scale.GetRawText(), out _)))
         {
@@ -1132,6 +1157,7 @@ public static class ScenarioFile
 
         if (kind == CommandNames.Config)
         {
+            ConfigSize(args, $"{at}.{kind}", errors);
             foreach (var required in new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key })
             {
                 if (Str(body, required, $"{at}.config.{required}", errors) is null)

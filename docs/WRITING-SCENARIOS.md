@@ -4,6 +4,8 @@ How to write a `<check>.scenario.jsonc` whose verdict means what it says. `no-ag
 
 An agent in an MCP client drives the same commands as tools through `no-agentic mcp`. This repo registers its own `.cache/tools` copy for itself (`README.md`, the intended flow); with a global install, register it in a mod repo's `.mcp.json` for Claude Code (`"command": "no-agentic", "args": ["mcp"]`), or with `codex mcp add no-agentic -- no-agentic mcp` for Codex, and run folders land under the server's working directory. A run outlasts a tool call, so `run` answers that it is still running and `result` returns the digest once it ends.
 
+Keep each game command within 2,048 UTF-8 bytes, including JSON and escapes. If `lint` or `call` reports an oversized command, shorten its arguments or split a long list of UI names across `watch` steps.
+
 ## Run longer than ten minutes
 
 Set `"timeout"` in wall seconds, including boot and settling time, up to 18,000 s, five hours. Groups with a bare peer remain capped at 540 s. While the interpreter waits, it sends an internal no-op `ping` to every launched framework peer every 240 wall seconds. The plugin's 600 s idle watchdog still ends an abandoned run, launch or computer-use session; a `launch --input` session, where a person flies, never idle-quits. `-closeafter` follows the scenario timeout with 60 s of cleanup margin for framework peers.

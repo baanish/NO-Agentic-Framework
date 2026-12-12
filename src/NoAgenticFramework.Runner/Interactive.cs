@@ -45,6 +45,11 @@ internal static class Interactive
             return NotDelivered("no session is live: its game had exited, so this call recovered the session instead");
         }
 
+        if (Channel.SizeError(command, arguments) is { } sizeError)
+        {
+            return NotDelivered(sizeError);
+        }
+
         // In live, BepInEx saves a set value into the install's config of that plugin.
         if (marker.LiveGameDir is not null && command == CommandNames.Config && arguments.Any(a => a.StartsWith(CommandArgs.Value + "="))
             && arguments.LastOrDefault(a => a.StartsWith(CommandArgs.DryRun + "=", StringComparison.Ordinal)) is null or (CommandArgs.DryRun + "=false")
