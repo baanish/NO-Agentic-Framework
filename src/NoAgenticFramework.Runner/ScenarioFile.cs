@@ -498,6 +498,11 @@ public static class ScenarioFile
                 }
                 else if (ParseStep(s, at, errors, earlier) is { } step)
                 {
+                    if (steamHost && !joined && step.Kind == CommandNames.Restart)
+                    {
+                        errors.Add($"{at}.{step.Kind}: {JoinRules.SteamHostRestartRefusal}");
+                    }
+
                     if (observe && (flewFromMenu ? RestartRefusal(step) : ObserverRefusal(step)) is { } refused)
                     {
                         errors.Add($"{at}: {refused}");

@@ -194,7 +194,9 @@ After a change to the runner, the plugin or the verdict rules that can change a 
 - A vehicle sits on the ground and a ship on the sea, both holding position. Either may leave `faction` out to be an inert unit with no HQ.
 - Its name keys `contacts.<name>` and `act target=` like a mission unit's.
 
-A `restart` step answers accepted, reloads the mission (`MissionManager.RestartMission`) and waits for the `mission_ready` event, whose `bound` lists every subscription bound on the new aircraft. Spawns go with the old mission, so their names may be used again after it. The steps after it read only the new mission's events and logs.
+In offline single player, a `restart` step answers accepted, reloads the mission (`MissionManager.RestartMission`) and waits for the `mission_ready` event, whose `bound` lists every subscription bound on the new aircraft. Spawns go with the old mission, so their names may be used again after it. The steps after it read only the new mission's events and logs.
+
+In a group, on a `--steam-mp` host or on a `--join` client, lint and the plugin refuse `restart`. The game restarts in offline single player and disconnects every client. If a mission runs in single player under `--steam-mp` or `--join`, the plugin quits and the run reports `INCONCLUSIVE harness:`.
 
 Every run locks the player's input (`input_locked`, `input_released` in the trace). A key or mouse press in the game window writes `human_input`, which the story tells and the verdict never reads, since the lock keeps it off the aircraft. `examples/actions/` and `examples/fixture/eject_restart_crash.scenario.jsonc` hold scenarios to copy from.
 
