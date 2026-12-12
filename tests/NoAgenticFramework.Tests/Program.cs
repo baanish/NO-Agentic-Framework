@@ -10,7 +10,7 @@ namespace NoAgenticFramework.Tests;
 internal static class Program
 {
     /// <summary>
-    /// Set by --allow-uncaptured-sample-paths, which Build.ps1 and Install-Local.ps1 pass for -AllowUncapturedSamplePaths: a catalog path no
+    /// Set by --allow-uncaptured-sample-paths, the default for Install-Local.ps1 but not Build.ps1: a catalog path no
     /// recorded sample fixture holds yet reads as SKIP, naming the paths, instead of FAIL, so a branch that adds a sample path can install
     /// for the run that captures its fixture. Without it, the default, that test fails.
     /// </summary>

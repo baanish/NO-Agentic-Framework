@@ -31,7 +31,7 @@ internal static class Act
     /// <c>act</c>: one action through the calls PlayerControls makes (PilotPlayerState.cs:140-228), each refused, with what to
     /// do instead, where the game's own button would do nothing; or a held input on the framework's Rewired controller.
     /// </summary>
-    public static Dictionary<string, object?> Controls(Dictionary<string, string> args, HeldButtons held)
+    public static Dictionary<string, object?> Controls(Dictionary<string, string> args, HeldButtons held, Action<string> log)
     {
         if (ActRules.ArgsError(args) is { } wrong)
         {
@@ -74,6 +74,7 @@ internal static class Act
             CommandArgs.Gear => Gear(ac, value),
             CommandArgs.Eject => Eject(ac, value),
             CommandArgs.Fire => Fire(ac, value, held),
+            CommandArgs.Rearm => Rearm(ac, value, log),
             _ => Countermeasures(ac, action, value, held),
         };
     }
@@ -242,6 +243,24 @@ internal static class Act
         ac.SetActiveStation((byte)i);
         SceneSingleton<CombatHUD>.i.ShowWeaponStation(ac.weaponStations[i]);
         return Plugin.Ok();
+    }
+
+    static Dictionary<string, object?> Rearm(Aircraft ac, string value, Action<string> log)
+    {
+        if (value != "true") return Plugin.Refuse($"rearm={value}: use rearm=true");
+        if (GameManager.gameState != GameState.SinglePlayer) return Plugin.Refuse("act rearm requires offline single player");
+        var station = ac.weaponManager.currentWeaponStation;
+        if (station == null || station.Weapons.Count == 0)
+            return Plugin.Refuse($"no weapon station is selected: act station=<i> first (stations: {Stations(ac)})");
+
+        int before = station.GetAmmoTotal();
+        int missing = station.FullAmmo - before;
+        var inactive = station.Weapons.Where(w => !w.gameObject.activeSelf).ToArray();
+        if (missing > 0) station.Rearm(missing);
+        int count = station.GetAmmoTotal() - before;
+        int reused = inactive.Count(w => w != null && w.gameObject.activeInHierarchy && station.Weapons.Contains(w));
+        log($"Rearmed station {station.Number}: count={count}, reactivated={reused}");
+        return Plugin.Ok((ReplyFields.Count, count));
     }
 
     internal static string Stations(Aircraft ac) => ac.weaponStations.Count == 0 ? "none"
@@ -722,6 +741,8 @@ internal static class Act
         return Plugin.Ok();
     }
 
+    static (int Frame, bool HideChat) lastShot = (-1, false);
+
     /// <summary>
     /// <c>screenshot name=</c>: answers accepted, and at the end of this frame captures the game's own frame with
     /// ScreenCapture.CaptureScreenshotAsTexture (spike C: the HUD overlay included, focused, unfocused and minimized) into
@@ -736,20 +757,52 @@ internal static class Act
             return Plugin.Refuse($"name={name} names a file: letters, digits, _ and - only");
         }
 
+        if (args.TryGetValue(CommandArgs.HideChat, out var hideChat) && hideChat is not ("true" or "false"))
+        {
+            return Plugin.Refuse($"{CommandArgs.HideChat} takes true or false");
+        }
+
+        if (lastShot.Frame == Time.frameCount && lastShot.HideChat != (hideChat == "true"))
+        {
+            return Plugin.Refuse("another screenshot has a different hide_chat setting for this frame; retry next frame");
+        }
+
+        lastShot = (Time.frameCount, hideChat == "true");
         string file = Protocol.ShotsFolder + "/" + name + ".png";
-        host.StartCoroutine(Capture(Path.Combine(runDir, Protocol.ShotsFolder), name, file, trace, sample));
+        host.StartCoroutine(Capture(Path.Combine(runDir, Protocol.ShotsFolder), name, file, trace, sample, lastShot.HideChat));
         return Plugin.Ok((ReplyFields.Accepted, true), (ReplyFields.File, file));
     }
 
-    static IEnumerator Capture(string folder, string name, string file, Trace trace, Action<JsonTextWriter> sample)
+    static IEnumerator Capture(string folder, string name, string file, Trace trace, Action<JsonTextWriter> sample, bool hideChat)
     {
-        yield return new WaitForEndOfFrame();
-        var texture = ScreenCapture.CaptureScreenshotAsTexture();
+        var messages = hideChat ? SceneSingleton<MessageUI>.i : null;
+        var mask = messages != null ? messages.gameObject.AddComponent<CanvasGroup>() : null;
+        Texture2D texture;
+        string sidecar;
+        try
+        {
+            if (mask != null)
+            {
+                mask.alpha = 0;
+            }
+            yield return new WaitForEndOfFrame();
+            sidecar = Trace.Render(RecordKinds.Sample, ScreenshotCamera.Attached ? sample : sample + ScreenshotCamera.Write);
+            texture = ScreenCapture.CaptureScreenshotAsTexture();
+        }
+        finally
+        {
+            if (mask != null)
+            {
+                mask.alpha = 1;
+                UnityEngine.Object.Destroy(mask);
+            }
+        }
+
         try
         {
             Directory.CreateDirectory(folder);
             File.WriteAllBytes(Path.Combine(folder, name + ".png"), texture.EncodeToPNG());
-            File.WriteAllText(Path.Combine(folder, name + ".json"), Trace.Render(RecordKinds.Sample, ScreenshotCamera.Attached ? sample : sample + ScreenshotCamera.Write));
+            File.WriteAllText(Path.Combine(folder, name + ".json"), sidecar);
             trace.Event(EventNames.Screenshot, (EventFields.File, file), (EventFields.WPx, texture.width), (EventFields.HPx, texture.height));
         }
         finally

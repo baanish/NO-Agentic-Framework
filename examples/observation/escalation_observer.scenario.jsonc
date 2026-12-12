@@ -15,7 +15,7 @@
     { "check": { "path": "truth.factions.Boscali.alive.SmallCarrier1", "eq": 1 }, "label": "Boscali's small carrier is at sea" },
     { "camera": { "mode": "orbit", "target": "SmallCarrier1@Boscali", "distance_m": 500, "hdg_deg": 140, "pitch_deg": 20 } },
     // The game's View Smoothing eases its camera onto a new pose in about a second, so the shot waits 3 s after the camera step
-    { "wait": { "path": "mission.time_s", "gt": 0 }, "timeout": 6, "hold": 3, "label": "the camera settles on the carrier" },
+    { "sleep": 3, "label": "the camera settles on the carrier" },
     { "screenshot": { "name": "boscali_carrier" } },
     { "wait": { "path": "mission.time_s", "gt": 150 }, "timeout": 160, "label": "the mission plays on to 150 s" },
     { "record": { "path": "truth.factions.Primeva.supply.COIN" }, "label": "Primeva's COIN supply at 150 s" },

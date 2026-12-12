@@ -8,12 +8,13 @@ namespace NoAgenticFramework.Shared;
 /// <summary>A verdict or a step's result; <see cref="Measured"/> is a measurement scenario's verdict and a record step's result.</summary>
 public enum Outcome { Pass, Fail, Inconclusive, Measured }
 
-/// <summary>Step kinds: the commands in <see cref="CommandNames.StepArgs"/>, the five watch kinds, slices, and the runner's own gate and built-in results.</summary>
+/// <summary>Step kinds: the commands in <see cref="CommandNames.StepArgs"/>, watch kinds, slices, and the runner's own gate and built-in results.</summary>
 public static class StepKinds
 {
     public const string Gate = "gate";
     public const string Builtin = "builtin";
     public const string Wait = "wait";
+    public const string Sleep = "sleep";
     public const string Log = "log";
     public const string Require = "require";
     public const string Check = "check";
@@ -35,9 +36,9 @@ public static class StepKinds
 /// <summary>
 /// A scenario's <c>"expected_errors"</c> entry: the Error or Fatal lines of the plugin under test whose log source is
 /// <see cref="Source"/> (its Unity exceptions included, credited by stack frame as the log check credits them) that contain
-/// <see cref="Contains"/>, at least <see cref="Min"/> of them. A line that matches never fails the log check.
+/// <see cref="Contains"/>. Require at least <see cref="Min"/> of them, or allow one followed by <see cref="RetractedBy"/>.
 /// </summary>
-public sealed record ExpectedError(string Source, string Contains, int Min)
+public sealed record ExpectedError(string Source, string Contains, int Min, string? RetractedBy = null)
 {
     public bool Matches(string text) => text.Contains(Contains, StringComparison.Ordinal);
 
@@ -250,7 +251,7 @@ public sealed record Verdict(Outcome Outcome, string Reason)
         IReadOnlyList<ExpectedError>? expected = null, string guid = "", IReadOnlyList<string>? namesakes = null)
     {
         bool shared = namesakes is { Count: > 1 };
-        var errors = Errors(log, source, framePrefixes, shared).ToList();
+        var errors = log.Where(r => IsErrorFrom(r, source, framePrefixes, shared)).ToList();
         var bad = errors.Where(r => expected?.Any(e => e.Source == source && e.Matches(r.Text)) != true).ToList();
         string label = $"no errors from {source}{(shared ? $" ({guid})" : "")}", besides = bad.Count < errors.Count ? $" besides {errors.Count - bad.Count} expected" : "";
         var uncredited = shared ? log.Where(r => r.Level is "Error" or "Fatal" && r.Source == source && !(r.Source == "Unity Log" && HasFrameIn(r.Text, framePrefixes))).ToList() : new();
@@ -265,7 +266,7 @@ public sealed record Verdict(Outcome Outcome, string Reason)
     }
 
     /// <summary>
-    /// One result for each of <paramref name="expected"/> from <paramref name="source"/>: PASS once it matched at least its min
+    /// A retractable error passes only as an ordered pair or when both lines are absent. A required error passes at its min
     /// lines, else FAIL, since a fault-injection run whose fault never logged proved nothing about the mod's handling of it. A
     /// miss is judged only when <paramref name="judged"/> (<see cref="JudgesExpectedErrors"/>); in a run that stopped or stalled
     /// before its end it reads INCONCLUSIVE, which never decides the verdict, as the step that stopped the run does. A line under
@@ -275,10 +276,40 @@ public sealed record Verdict(Outcome Outcome, string Reason)
         IReadOnlyList<string> framePrefixes, IReadOnlyList<ExpectedError> expected, bool judged, IReadOnlyList<string>? namesakes = null) =>
         expected.Where(e => e.Source == source).Select(e =>
         {
-            int n = Errors(log, source, framePrefixes, namesakes is { Count: > 1 }).Count(r => e.Matches(r.Text));
-            string seen = $"{n} line{(n == 1 ? "" : "s")}, at least {e.Min} expected";
-            return n >= e.Min ? new StepResult(StepKinds.Expected, e.Label, Outcome.Pass, null, seen)
-                : judged ? new StepResult(StepKinds.Expected, e.Label, Outcome.Fail, null, seen)
+            bool shared = namesakes is { Count: > 1 };
+            int n = 0, retractions = 0;
+            bool inOrder = false;
+            foreach (var r in log)
+            {
+                if (IsErrorFrom(r, source, framePrefixes, shared) && e.Matches(r.Text))
+                {
+                    n++;
+                }
+                else if (e.RetractedBy is { } marker && !shared && r.Source == source && r.Level is not ("Error" or "Fatal")
+                    && r.Text.Contains(marker, StringComparison.Ordinal))
+                {
+                    retractions++;
+                    inOrder = n == 1;
+                }
+            }
+
+            bool valid, missing;
+            string seen;
+            if (e.RetractedBy is not null)
+            {
+                valid = (n == 0 && retractions == 0) || (n == 1 && retractions == 1 && inOrder);
+                missing = n == 1 && retractions == 0;
+                seen = $"errors: {n}, retractions containing \"{e.RetractedBy}\": {retractions}; expected neither or one error then one retraction";
+            }
+            else
+            {
+                valid = n >= e.Min;
+                missing = !valid;
+                seen = $"{n} line{(n == 1 ? "" : "s")}, at least {e.Min} expected";
+            }
+
+            return valid ? new StepResult(StepKinds.Expected, e.Label, Outcome.Pass, null, seen)
+                : judged || !missing ? new StepResult(StepKinds.Expected, e.Label, Outcome.Fail, null, seen)
                 : new StepResult(StepKinds.Expected, e.Label, Outcome.Inconclusive, null, "not judged, as the run stopped, stalled or logged a framework error: " + seen);
         });
 
@@ -291,9 +322,8 @@ public sealed record Verdict(Outcome Outcome, string Reason)
     public static bool JudgesExpectedErrors(IReadOnlyList<StepResult> results, int scenarioSteps) =>
         results.Count(r => StepKinds.IsScenarioStep(r.Kind)) >= scenarioSteps && !results.Any(r => r.Outcome == Outcome.Inconclusive);
 
-    static IEnumerable<(string Level, string Source, string Text)> Errors(IReadOnlyList<(string Level, string Source, string Text)> log, string source,
-        IReadOnlyList<string> framePrefixes, bool shared = false) =>
-        log.Where(r => r.Level is "Error" or "Fatal" && ((!shared && r.Source == source) || (r.Source == "Unity Log" && HasFrameIn(r.Text, framePrefixes))));
+    static bool IsErrorFrom((string Level, string Source, string Text) r, string source, IReadOnlyList<string> framePrefixes, bool shared) =>
+        r.Level is "Error" or "Fatal" && ((!shared && r.Source == source) || (r.Source == "Unity Log" && HasFrameIn(r.Text, framePrefixes)));
 
     /// <summary>
     /// The same check on the framework itself. Its errors (Fly dropping out, a broken trace, a throw in its Update) mean
