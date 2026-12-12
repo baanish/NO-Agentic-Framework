@@ -259,6 +259,7 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
   - 1x by default for `fly mode=ai`, held `act`s and groups.
   - Nothing is injected into a scenario with its own `time` steps, nor from a `freeze` through its `unfreeze`.
 - Holds, waits and step deadlines remain sim seconds, except between a `freeze` and its `unfreeze` (below). The run timeout and the 5 wall-second stalled-sim check stay in wall seconds. A group refuses `time`.
+- Lint adds up the minimum wall time for `sleep`, `hold` and `for` at the planned speed of each step. At 4x, a 300-second check needs at least 75 wall seconds, or 300 inside a `perf` bracket. The first `wait` also runs at 1x. Leave extra time for boot and for the game to run slower than requested.
 - `{ "sleep": 3 }` waits three sim seconds without testing a condition. Give it a number above zero up to 18,000, optionally with a `label`. It ends on the first sample at least that many sim seconds after its first sample. Unlike `wait`, it never triggers the switch to run speed.
 - `"sample_hz"` accepts whole numbers from 1 to 100 on wall time, default 10, capped by the game's physics rate. A run launches the plugin at `sample_hz` times its speed, so sim-time spacing stays as written.
 - Use 1 Hz for long observations when brief changes between samples do not matter (`examples/observation/long_run.scenario.jsonc`: a 700 s window at 1 Hz).

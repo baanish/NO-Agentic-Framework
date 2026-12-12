@@ -552,10 +552,10 @@ public static class ScenarioFile
                 errors.Add("speed: the scenario's own time steps set its timing, so drop the speed or the time steps");
             }
 
-            // This is a lower bound at requested speed, not a boot or throughput estimate. Pause and slow motion retain the 1x bound.
+            // Explicit time steps keep the 1x lower bound for pause and slow motion.
+            double plannedSpeed = stage ? 1 : SpeedPlan.Choose(new Scenario { Steps = steps, Peers = peers, Speed = speed }, speedFlag, joined).Speed;
             double mandatory = 0, requestedScale = 1;
             bool frozenBudget = false;
-            var sleepSpeed = SpeedPlan.Choose(new Scenario { Steps = steps, Peers = peers, Speed = speed }, speedFlag, joined).Speed;
             for (int index = 0; index < steps.Count; index++)
             {
                 var step = steps[index];
@@ -569,8 +569,11 @@ public static class ScenarioFile
                     requestedScale = 1;
                 }
 
-                double? planned = step.Kind == StepKinds.Sleep ? SpeedPlan.ScaleDuring(steps, index, sleepSpeed) : null;
-                mandatory += step.HoldS / (frozenBudget ? 1 : planned ?? requestedScale);
+                if (step.HoldS > 0)
+                {
+                    double planned = SpeedPlan.ScaleDuring(steps, index, plannedSpeed) ?? requestedScale;
+                    mandatory += step.HoldS / (frozenBudget ? 1 : planned);
+                }
             }
             if (errors.Count == 0 && mandatory >= timeout)
             {
