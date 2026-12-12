@@ -2,13 +2,14 @@
 
 `wait_queue.py` runs one queue, waits for it to finish and prints one JSON line with the result. It suits a script or tool that needs a single blocking call and a real exit code. A time limit or Ctrl+C asks the queue to stop after its current run, rather than cutting that run short.
 
-It needs Python 3.9 or later, with `no-agentic` on PATH. Run it from the folder you normally run queues from, such as the repository root:
+Use Python 3.9 or later and the runner that `tools/Install-Local.ps1` installs in this checkout. From the repository root:
 
 ```sh
+.cache/tools/no-agentic lint "my checks.queue"
 python examples/queue-wait/wait_queue.py --timeout 1800 "my checks.queue"
 ```
 
-It runs `no-agentic queue <file> --digest` once, keeping both output streams in a temporary file. When the queue exits, it prints:
+After lint passes, the Python command runs `.cache/tools/no-agentic.exe queue <file> --digest` once. It requests UTF-8 output the same way the MCP server does (`NO_AGENTIC_MCP=1`) and keeps both output streams in a temporary file. When the queue exits, it prints:
 
 - `exit_code`: the queue's exit code, which is also the script's own. On Linux and macOS a process killed by a signal reads as a negative number here and as 128 plus the signal number in the shell.
 - `output`: the last 4096 bytes of output, decoded as UTF-8. `truncated` is true when there was more.
@@ -18,7 +19,7 @@ If `no-agentic` can't start, it prints `exit_code` null with `error` and exits 1
 
 ## Stopping
 
-When `--timeout` seconds pass, or on Ctrl+C or SIGTERM, the script writes the queue's stop file, `.agentic/queues/<queue file name>/stop` under the current folder. The queue finishes the run in progress, restores the game, writes its summary and exits with code 2. Ctrl+C never reaches the queue directly, so the current run isn't ended as INCONCLUSIVE.
+When `--timeout` seconds pass, or on Ctrl+C (also SIGTERM on Unix), the script writes the queue's stop file, `.agentic/queues/<queue file name>/stop` under the current folder. The queue finishes the run in progress, restores the game, writes its summary and exits with code 2 if another line remains. Ctrl+C goes to the script rather than interrupting the current run.
 
 - The script waits for the queue to exit however long cleanup takes, so keep it running until it prints. Killing it can still interrupt the queue.
 - A stop can arrive as the last run ends, and the queue then exits normally.

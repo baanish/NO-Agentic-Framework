@@ -11,9 +11,12 @@ import unittest
 import wait_queue
 
 
-def fake_cli(command, queue, flag):
-    assert (command, Path(queue).name, flag) == ("queue", "my checks.txt", "--digest")
-    mode = Path(queue).read_text()
+QUEUE = Path(__file__).resolve().parents[2] / "tests/NoAgenticFramework.Tests/Fixtures/queue/my checks.queue"
+
+
+def fake_cli(mode, command, queue, flag):
+    assert (command, Path(queue), flag) == ("queue", QUEUE, "--digest")
+    assert os.environ.get("NO_AGENTIC_MCP") == "1"
     print("x" * 100000, flush=True)
     if mode.isdecimal():
         return int(mode)
@@ -23,7 +26,7 @@ def fake_cli(command, queue, flag):
         return 17
     Path("ready").touch()
     deadline = time.monotonic() + 5
-    while not Path(".agentic/queues/my checks.txt/stop").is_file():
+    while not Path(".agentic/queues/my checks.queue/stop").is_file():
         if time.monotonic() >= deadline:
             return 99
         time.sleep(0.05)
@@ -36,9 +39,8 @@ class WaitTests(unittest.TestCase):
     def run_client(self, mode):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            (root / "my checks.txt").write_text(mode)
             timeout = "1" if mode in ("timeout", "blocked") else "30"
-            cmd = [sys.executable, "-B", __file__, "--timeout", timeout, "my checks.txt"]
+            cmd = [sys.executable, "-B", __file__, mode, "--timeout", timeout, QUEUE]
             with subprocess.Popen(cmd, cwd=root, stdout=subprocess.PIPE,
                                   start_new_session=os.name != "nt") as client:
                 if mode == "cancel":
@@ -83,6 +85,7 @@ class WaitTests(unittest.TestCase):
 if __name__ == "__main__":
     if len(sys.argv) == 1:
         unittest.main()
-    if sys.argv[1] == "queue":
+    if sys.argv[2] == "queue":
         raise SystemExit(fake_cli(*sys.argv[1:]))
-    raise SystemExit(wait_queue.main((sys.executable, "-B", __file__)))
+    mode = sys.argv.pop(1)
+    raise SystemExit(wait_queue.main((sys.executable, "-B", __file__, mode)))

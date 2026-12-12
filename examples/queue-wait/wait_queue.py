@@ -10,7 +10,7 @@ import tempfile
 import time
 
 
-def main(cli=("no-agentic",)):
+def main(cli=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeout", required=True, type=int, help="seconds until stop request")
     parser.add_argument("queue", type=Path)
@@ -18,6 +18,8 @@ def main(cli=("no-agentic",)):
     if args.timeout <= 0 or not args.queue.is_file():
         parser.error("provide a positive timeout and an existing queue file")
 
+    if cli is None:
+        cli = (Path(__file__).resolve().parents[2] / ".cache/tools/no-agentic.exe",)
     stop = Path(".agentic", "queues", args.queue.name, "stop")
     cancelled = False
 
@@ -34,6 +36,7 @@ def main(cli=("no-agentic",)):
     with tempfile.TemporaryFile() as log:
         try:
             child = subprocess.Popen([*cli, "queue", args.queue.absolute(), "--digest"],
+                                     env=dict(os.environ, NO_AGENTIC_MCP="1"),
                                      stdout=log, stderr=subprocess.STDOUT, **group)
         except OSError as exc:
             print(json.dumps(dict(exit_code=None, error=str(exc))))
