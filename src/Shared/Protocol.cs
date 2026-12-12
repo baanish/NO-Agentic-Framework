@@ -103,6 +103,7 @@ public static class Protocol
     public const int AwaitKeysTimeoutS = 60;
 
     public const string TraceFileName = "trace.jsonl";
+    public const string FrameOwnersFileName = "frame-owners.json";
     public const int TraceHz = 10;
 
     /// <summary>The highest <c>"sample_hz"</c> lint takes; the plugin then caps it at the physics rate (1 / Time.fixedDeltaTime).</summary>
@@ -605,7 +606,6 @@ public static class ReplyFields
     public const string Name = "name";
     public const string Version = "version";
     public const string Path = "path";
-    public const string FramePrefixes = "frame_prefixes";
     public const string Plugin = "plugin";
     public const string Command = "command";
     public const string Member = "member";

@@ -404,6 +404,14 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         }
 
         var loaded = reply.GetProperty(ReplyFields.Plugins).EnumerateArray().ToList();
+        var owners = loaded.Count == 0 ? new() :
+            JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(Path.Combine(current.Dir, Protocol.FrameOwnersFileName)))!;
+        (string Source, string Guid, string[] FramePrefixes) Identity(JsonElement plugin)
+        {
+            string guid = plugin.GetProperty(ReplyFields.Guid).GetString()!;
+            return (plugin.GetProperty(ReplyFields.Name).GetString()!, guid, owners[guid]);
+        }
+
         current.Loaded.AddRange(loaded.Select(Identity));
         var loadedIds = loaded.Select(p => (Guid: p.GetProperty(ReplyFields.Guid).GetString()!, Version: p.GetProperty(ReplyFields.Version).GetString()!,
             Path: p.GetProperty(ReplyFields.Path).GetString()!)).ToList();
@@ -623,9 +631,6 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             ? $"setup: expected_errors source \"{shared.Source}\" is the name of more than one loaded plugin ({string.Join(", ", shared.Guids)}), and its lines carry only the name, so they can't be counted for either"
             : null;
     }
-
-    static (string Source, string Guid, string[] FramePrefixes) Identity(JsonElement plugin) =>
-        (plugin.GetProperty(ReplyFields.Name).GetString()!, plugin.GetProperty(ReplyFields.Guid).GetString()!, plugin.GetProperty(ReplyFields.FramePrefixes).EnumerateArray().Select(f => f.GetString()!).ToArray());
 
     bool Gate(Outcome outcome, string detail)
     {

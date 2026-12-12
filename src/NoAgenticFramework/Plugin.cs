@@ -1089,18 +1089,18 @@ public sealed class Plugin : BaseUnityPlugin
         return $"relative {PlayerSettings.throttleUseRelative}, negative {PlayerSettings.throttleUseNegative}";
     }
 
-    static List<Dictionary<string, object?>> LoadedPlugins()
+    List<Dictionary<string, object?>> LoadedPlugins()
     {
         var loaded = Chainloader.PluginInfos.Values;
         var owners = FrameOwners.ByPlugin(loaded.ToDictionary(p => p.Metadata.GUID,
             p => p.Instance != null ? PluginTypes(p.Instance.GetType().Assembly) : Array.Empty<Type>()));
+        File.WriteAllText(Path.Combine(runDir, Protocol.FrameOwnersFileName), JsonConvert.SerializeObject(owners));
         return loaded.Select(p => new Dictionary<string, object?>
         {
             [ReplyFields.Guid] = p.Metadata.GUID,
             [ReplyFields.Name] = p.Metadata.Name,
             [ReplyFields.Version] = p.Metadata.Version.ToString(),
             [ReplyFields.Path] = p.Location,
-            [ReplyFields.FramePrefixes] = owners[p.Metadata.GUID],
         }).ToList();
     }
 

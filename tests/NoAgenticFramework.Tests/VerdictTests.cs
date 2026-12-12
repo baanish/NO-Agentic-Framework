@@ -172,9 +172,12 @@ internal static class VerdictTests
         ExpectContains(r.Detail, "Disabled after an error");
     }
 
-    sealed class NestedPatch : IDisposable
+    interface IHandler<T> { void Handle(); }
+
+    sealed class NestedPatch : IDisposable, IHandler<int[]>
     {
         void IDisposable.Dispose() { }
+        void IHandler<int[]>.Handle() { }
     }
     sealed class GenericPatch<T> { }
 
@@ -197,6 +200,10 @@ internal static class VerdictTests
         Expect(Verdict.LogCheck(Log(Thrown("VerdictTests+GenericPatch`1[System.Int32[]]")), "One", owners["One"]).Outcome == Outcome.Fail, "a generic patch over an array");
         var disposal = Log("[Error  : Unity Log] Exception\n  at NoAgenticFramework.Tests.VerdictTests+NestedPatch.System.IDisposable.Dispose ()\n");
         Expect(Verdict.LogCheck(disposal, "One", owners["One"]).Outcome == Outcome.Fail, "an explicit interface implementation");
+        var colon = Log("[Error  : Unity Log] Exception\nNoAgenticFramework.Tests.VerdictTests+NestedPatch:Run ()\n");
+        Expect(Verdict.LogCheck(colon, "One", owners["One"]).Outcome == Outcome.Fail, "a colon-separated Unity frame");
+        var arrayHandler = Log("[Error  : Unity Log] Exception\n  at NoAgenticFramework.Tests.VerdictTests+NestedPatch.NoAgenticFramework.Tests.VerdictTests.IHandler<System.Int32[]>.Handle ()\n");
+        Expect(Verdict.LogCheck(arrayHandler, "One", owners["One"]).Outcome == Outcome.Fail, "an explicit interface with an array argument");
         Expect(Verdict.LogCheck(Log(Thrown("VerdictTests.Child")), "One", owners["One"]).Outcome == Outcome.Pass, "a namespace named like a type");
         var ambiguous = Verdict.ParseBepInExLog(Thrown("Program"));
         foreach (var plugin in owners)

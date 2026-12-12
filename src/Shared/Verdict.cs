@@ -373,10 +373,11 @@ public sealed record Verdict(Outcome Outcome, string Reason)
     static bool HasFrameIn(string text, IReadOnlyList<string> prefixes) => Frames(text).Any(frame => OwnsFrame(frame, prefixes));
 
     /// <summary>Older run.json files stored namespace and global type prefixes ending in "." or "+".</summary>
-    static bool OwnsFrame(string type, IReadOnlyList<string> prefixes) => prefixes.Any(p => p == type ||
-        ((p.EndsWith('.') || p.EndsWith('+')) && (type + ".").StartsWith(p, StringComparison.Ordinal)));
+    static bool OwnsFrame((string Type, string Method) frame, IReadOnlyList<string> prefixes) =>
+        prefixes.Any(p => p == frame.Type || p == frame.Method ||
+            ((p.EndsWith('.') || p.EndsWith('+')) && frame.Method.StartsWith(p, StringComparison.Ordinal)));
 
-    static IEnumerable<string> Frames(string text)
+    static IEnumerable<(string Type, string Method)> Frames(string text)
     {
         foreach (var line in text.Split('\n').Skip(1))
         {
@@ -384,15 +385,21 @@ public sealed record Verdict(Outcome Outcome, string Reason)
             if (frame.StartsWith("at ", StringComparison.Ordinal)) frame = frame[3..];
             int args = frame.IndexOf('(');
             if (args < 0) continue;
-            var method = frame[..args];
-            while (method.Contains('['))
+            var method = frame[..args].TrimEnd().Replace(':', '.');
+            for (int i = method.IndexOf('['); i >= 0; i = method.IndexOf('[', i))
             {
-                var stripped = Regex.Replace(method, @"\[[^\[\]]*\]", "");
-                if (stripped == method) break;
-                method = stripped;
+                if (i + 1 < method.Length && method[i + 1] is ']' or ',') { i++; continue; }
+                int depth = 1, end = i + 1;
+                while (end < method.Length && depth > 0)
+                {
+                    if (method[end] == '[') depth++;
+                    if (method[end] == ']') depth--;
+                    end++;
+                }
+                method = method.Remove(i, end - i);
             }
             int dot = method.LastIndexOf('.');
-            if (dot > 0) yield return method[..dot].TrimEnd('.');
+            if (dot > 0) yield return (method[..dot].TrimEnd('.'), method + "()");
         }
     }
 
