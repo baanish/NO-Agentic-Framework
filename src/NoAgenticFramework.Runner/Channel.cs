@@ -13,6 +13,16 @@ namespace NoAgenticFramework.Runner;
 public class Channel(int port)
 {
     const int Success = 2000;
+    const int MaxCommandBytes = 2048;
+
+    static byte[] Request(string command, IReadOnlyList<string> args) =>
+        JsonSerializer.SerializeToUtf8Bytes(new { name = Protocol.CommandPrefix + command, arguments = args });
+
+    internal static string? SizeError(string command, IReadOnlyList<string> args)
+    {
+        int size = Request(command, args).Length;
+        return size > MaxCommandBytes ? $"{command}: {size} UTF-8 bytes, the game accepts at most {MaxCommandBytes}" : null;
+    }
 
     public int Port { get; } = port;
 
@@ -30,7 +40,7 @@ public class Channel(int port)
         }
 
         using var stream = client.GetStream();
-        byte[] json = JsonSerializer.SerializeToUtf8Bytes(new { name = Protocol.CommandPrefix + command, arguments = args });
+        byte[] json = Request(command, args);
         stream.Write(BitConverter.GetBytes(json.Length));
         stream.Write(json);
 

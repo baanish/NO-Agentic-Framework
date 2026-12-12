@@ -38,6 +38,8 @@ internal static class ScenarioFileTests
         ("a missile path or filter names an earlier spawn, and a spawn name is one unique path segment", MissilePathsNeedASpawn),
         ("a string outside a path's or event field's fixed values is refused", ChoicesAreChecked),
         ("an event filter of the wrong type is refused", EventFilterOfTheWrongType),
+        ("command size includes the JSON envelope and escaped arguments", CommandSize),
+        ("lint counts the generated UI watch and config dry runs", GeneratedCommandSize),
         ("since must name an earlier mark step", SinceNeedsAnEarlierMark),
         ("a log regex that doesn't compile is refused", BadRegex),
         ("an unknown command argument is refused with that command's arguments", UnknownCommandArgument),
@@ -973,6 +975,26 @@ internal static class ScenarioFileTests
         }
 
         ExpectContains(Errors("{ \"check\": { \"event\": \"ai_launch\", \"shooter\": { \"lt\": 1 } } }")[0], "steps[0].check.shooter: shooter is a string");
+    }
+
+    static void CommandSize()
+    {
+        static string Mark(string text) => "{ \"mark\": { \"label\": \"" + text + "\" } }, " + Check;
+        Parse(Mark(new string('x', 2002)));
+        ExpectText(Errors(Mark(new string('x', 2048)))[0], "steps[0].mark: 2094 UTF-8 bytes, the game accepts at most 2048");
+        ExpectContains(Errors(Mark(new string('é', 334)))[0], "2050 UTF-8 bytes");
+    }
+
+    static void GeneratedCommandSize()
+    {
+        string value = new string('x', 1952);
+        ExpectContains(Errors(Check, Top + $" \"ui\": [\"{new string('x', 2048)}\"],")[0], "ui: watch: 2092 UTF-8 bytes");
+        ExpectContains(Errors(Check, Mirror + $$""" "config": { "g": { "S": { "BusyMs": "{{value}}" } } },""")[0],
+            "config.g.S.BusyMs: dry run of config: 2049 UTF-8 bytes");
+        ExpectContains(Errors(Slicing.Replace("\"on\": 2", $"\"on\": \"{value}\"") + Check, Mirror)[0],
+            "steps[0].slices: dry run of config: 2049 UTF-8 bytes");
+        string step = $$"""{ "config": { "guid": "g", "section": "S", "key": "BusyMs", "value": "{{value}}" } }""";
+        ExpectContains(Errors(step + ", " + Check, Mirror)[0], "steps[0].config: dry run of config: 2049 UTF-8 bytes");
     }
 
     static void SinceNeedsAnEarlierMark()

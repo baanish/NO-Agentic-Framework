@@ -24,7 +24,7 @@ internal static class Interactive
             return 2;
         }
 
-        if (Session.CallRefusal(command) is { } refusal)
+        if ((Session.CallRefusal(command) ?? Channel.SizeError(command, arguments)) is { } refusal)
         {
             return NotDelivered(refusal);
         }
