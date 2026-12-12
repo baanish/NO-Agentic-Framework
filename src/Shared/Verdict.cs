@@ -379,17 +379,14 @@ public sealed record Verdict(Outcome Outcome, string Reason)
 
     static IEnumerable<(string Type, string Method)> Frames(string text)
     {
-        bool first = true;
-        foreach (var line in text.Split('\n'))
+        var lines = text.Split('\n');
+        int header = Array.FindIndex(lines, line => line.Trim() == "Stack trace:");
+        int message = Array.FindIndex(lines, line => !string.IsNullOrWhiteSpace(line));
+        for (int line = 0; line < lines.Length; line++)
         {
-            var frame = line.TrimStart();
-            if (frame.Length == 0) continue;
-            if (first)
-            {
-                first = false;
-                if (!frame.StartsWith("at ", StringComparison.Ordinal)) continue;
-            }
+            var frame = lines[line].TrimStart();
             if (frame.StartsWith("at ", StringComparison.Ordinal)) frame = frame[3..];
+            else if (line <= header || line <= message) continue;
             int args = frame.IndexOf('(');
             if (args < 0) continue;
             var method = frame[..args].TrimEnd();
