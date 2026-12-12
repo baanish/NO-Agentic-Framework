@@ -28,6 +28,7 @@ internal static class ScenarioFileTests
         ("saved loadouts validate their shape offline and their count against the game's hardpoint sets", SavedLoadoutCounts),
         ("mods defaults to mirror; a tier this build doesn't run is refused", Tiers),
         ("a wait or log without a timeout is refused", WaitWithoutTimeout),
+        ("sleep counts sim seconds from its first sample without a condition", Sleep),
         ("every error is reported, not only the first", AllErrors),
         ("a plugins entry listed twice is refused", PluginsEntryTwice),
         ("a bound of the wrong type for its path is refused", BoundOfTheWrongType),
@@ -864,6 +865,27 @@ internal static class ScenarioFileTests
     {
         ExpectContains(Errors("{ \"wait\": { \"path\": \"own.alt_msl_m\", \"gt\": 100 } }, " + Check)[0], "a wait needs \"timeout\"");
         ExpectContains(Errors("{ \"log\": \"loaded\" }, " + Check)[0], "a log needs \"timeout\"");
+    }
+
+    static void Sleep()
+    {
+        var step = Parse("{ \"sleep\": 1.5 }, " + Check).Steps[0];
+        var window = new Window(10, step.DeadlineS, step.HoldS, 1);
+        window.TimeScale(10, 4);
+        var scope = new ConditionScope(Array.Empty<TraceRecord>(), 0);
+        WindowState Feed(double t) => window.Feed(t, step.Condition!.Read(new TraceRecord { T = t }, scope));
+        Expect(Feed(10.1) == WindowState.Pending && Feed(11.5) == WindowState.Pending && Feed(11.6) == WindowState.Met,
+            "at 4x, sleep ends 1.5 sim seconds after the first sample");
+        ExpectContains(Errors("{ \"sleep\": 0 }, " + Check)[0], "sleep: needs a number above zero");
+        ExpectContains(Errors("{ \"sleep\": 18001 }, " + Check)[0], "sleep takes at most 18,000 sim seconds");
+        ExpectContains(Errors("{ \"freeze\": {} }, { \"sleep\": 1 }, { \"unfreeze\": {} }, " + Check)[0], "sleep is refused while");
+        const string longSleep = "{ \"sleep\": 1800 }, " + Check;
+        Parse(longSleep, Top + " \"speed\": 4, \"timeout\": 600,");
+        ExpectContains(Errors(longSleep, Top + " \"speed\": 1, \"timeout\": 600,")[0], "can't fit the steps' 1,800 s");
+        Scenario Override(int speed, SpeedFlag flag) => ScenarioFile.Parse(
+            $"{{ {Top} \"speed\": {speed}, \"timeout\": 600, \"steps\": [ {longSleep} ] }}", Templates, "test", Templates, speedFlag: flag);
+        Override(1, new SpeedFlag(4, "--speed 4"));
+        ExpectContains(Refused(() => Override(4, new SpeedFlag(1, "--realtime")))[0], "can't fit the steps' 1,800 s");
     }
 
     static void AllErrors()

@@ -8,12 +8,13 @@ namespace NoAgenticFramework.Shared;
 /// <summary>A verdict or a step's result; <see cref="Measured"/> is a measurement scenario's verdict and a record step's result.</summary>
 public enum Outcome { Pass, Fail, Inconclusive, Measured }
 
-/// <summary>Step kinds: the commands in <see cref="CommandNames.StepArgs"/>, the five watch kinds, slices, and the runner's own gate and built-in results.</summary>
+/// <summary>Step kinds: the commands in <see cref="CommandNames.StepArgs"/>, watch kinds, slices, and the runner's own gate and built-in results.</summary>
 public static class StepKinds
 {
     public const string Gate = "gate";
     public const string Builtin = "builtin";
     public const string Wait = "wait";
+    public const string Sleep = "sleep";
     public const string Log = "log";
     public const string Require = "require";
     public const string Check = "check";

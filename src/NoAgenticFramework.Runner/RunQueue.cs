@@ -94,10 +94,12 @@ public static class RunQueue
             }
 
             string at = $"line {line.Number} ({line.Text})";
+            string[] args = ["run", .. line.Flags];
+            var speedFlag = SpeedPlan.ParseFlag(args).Flag;
             Scenario scenario;
             try
             {
-                scenario = ScenarioFile.Load(ScenarioPath(file, line), templatesDir, gameDir: gameDir);
+                scenario = ScenarioFile.Load(ScenarioPath(file, line), templatesDir, gameDir: gameDir, speedFlag: speedFlag);
             }
             catch (ScenarioException e)
             {
@@ -110,9 +112,8 @@ public static class RunQueue
                 continue;
             }
 
-            string[] args = ["run", .. line.Flags];
             bool group = scenario.Peers.Count > 0;
-            var speed = SpeedPlan.Choose(scenario, SpeedPlan.ParseFlag(args).Flag);
+            var speed = SpeedPlan.Choose(scenario, speedFlag);
             string? refusal = ScenarioFile.HeadlessRefusal(scenario, CliArguments.Has(args, "headless"))
                 ?? GroupRun.SteamRefusal(group, CliArguments.Has(args, "steam"))
                 ?? GroupRun.SpeedRefusal(group, speed);

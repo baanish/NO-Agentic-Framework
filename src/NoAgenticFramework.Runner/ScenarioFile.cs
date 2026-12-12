@@ -194,6 +194,7 @@ public static class ScenarioFile
     static readonly Dictionary<string, string[]> WatchModifiers = new()
     {
         [StepKinds.Wait] = new[] { "timeout", "hold", "label" },
+        [StepKinds.Sleep] = new[] { "label" },
         [StepKinds.Log] = new[] { "source", "timeout", "label" },
         [StepKinds.Require] = new[] { "within", "for", "label" },
         [StepKinds.Check] = new[] { "within", "for", "label" },
@@ -208,12 +209,12 @@ public static class ScenarioFile
     /// With <paramref name="launch"/>, for <c>no-agentic launch</c>: the steps are neither read nor required, since a launch runs
     /// none, unless <paramref name="stage"/> retains and validates them for staging. <paramref name="gameDir"/> is the install <c>installed:</c> entries are looked up in, null when none was found.
     /// </summary>
-    public static Scenario Load(string path, string templatesDir, bool launch = false, string? gameDir = null, bool steamHost = false, bool stage = false, bool joined = false)
+    public static Scenario Load(string path, string templatesDir, bool launch = false, string? gameDir = null, bool steamHost = false, bool stage = false, bool joined = false, SpeedFlag? speedFlag = null)
     {
         string full = Path.GetFullPath(path);
         string name = Path.GetFileName(full);
         name = name.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) ? name[..^Extension.Length] : Path.GetFileNameWithoutExtension(name);
-        return Parse(File.ReadAllText(full), Path.GetDirectoryName(full)!, name, templatesDir, launch, gameDir, steamHost, stage, joined);
+        return Parse(File.ReadAllText(full), Path.GetDirectoryName(full)!, name, templatesDir, launch, gameDir, steamHost, stage, joined, speedFlag);
     }
 
     internal static string? HeadlessRefusal(Scenario scenario, bool headless) =>
@@ -247,7 +248,7 @@ public static class ScenarioFile
             : Load(Path.Combine(templatesDir, "smoke" + Extension), templatesDir) with { Plugins = new[] { plugin! }, RepoDir = plugin!.Location, Tier = tier };
     }
 
-    public static Scenario Parse(string json, string baseDir, string name, string templatesDir, bool launch = false, string? gameDir = null, bool steamHost = false, bool stage = false, bool joined = false)
+    public static Scenario Parse(string json, string baseDir, string name, string templatesDir, bool launch = false, string? gameDir = null, bool steamHost = false, bool stage = false, bool joined = false, SpeedFlag? speedFlag = null)
     {
         var errors = new List<string>();
         JsonElement root;
@@ -550,8 +551,10 @@ public static class ScenarioFile
             // This is a lower bound at requested speed, not a boot or throughput estimate. Pause and slow motion retain the 1x bound.
             double mandatory = 0, requestedScale = 1;
             bool frozenBudget = false;
-            foreach (var step in steps)
+            var sleepSpeed = SpeedPlan.Choose(new Scenario { Steps = steps, Peers = peers, Speed = speed }, speedFlag, joined).Speed;
+            for (int index = 0; index < steps.Count; index++)
             {
+                var step = steps[index];
                 frozenBudget = step.Kind == CommandNames.Freeze || frozenBudget && step.Kind != CommandNames.Unfreeze;
                 if (step.Kind == CommandNames.Time && CommandArgs.TryTimeScale(step.Args.FirstOrDefault(a => a.StartsWith(CommandArgs.Scale + "=", StringComparison.Ordinal))?[(CommandArgs.Scale.Length + 1)..], out float scale))
                 {
@@ -562,11 +565,13 @@ public static class ScenarioFile
                     requestedScale = 1;
                 }
 
-                mandatory += step.HoldS / (frozenBudget ? 1 : requestedScale);
+                double? planned = step.Kind == StepKinds.Sleep ? SpeedPlan.ScaleDuring(steps, index, sleepSpeed) : null;
+                mandatory += step.HoldS / (frozenBudget ? 1 : planned ?? requestedScale);
             }
             if (errors.Count == 0 && mandatory >= timeout)
             {
-                errors.Add($"timeout: {Format.Number(timeout)} s can't fit the steps' {Format.Number(mandatory)} s of hold and for windows, plus boot; raise it");
+                string windows = steps.Any(s => s.Kind == StepKinds.Sleep) ? "sleep, hold and for windows" : "hold and for windows";
+                errors.Add($"timeout: {Format.Number(timeout)} s can't fit the steps' {Format.Number(mandatory)} s of {windows}, plus boot; raise it");
             }
         }
 
@@ -820,7 +825,7 @@ public static class ScenarioFile
             $"{CommandArgs.Scroll}=<notches>", $"{CommandArgs.Text}=<characters>", $"a tap and a drag take {CommandArgs.Frames}=<count> or {CommandArgs.Seconds}=<sim seconds>" });
         Line($"  {CommandNames.ConfigMenu} {CommandArgs.Show} (Configuration Manager's window)", new[] { $"true, with an optional {CommandArgs.Search}", "false" });
         Line($"  {CommandNames.Freeze} and {CommandNames.Unfreeze} (single player)", new[] { "a pair around a capture: time stands still between them and the scale before the freeze comes back at the unfreeze",
-            "hold, for, within and timeout between them count wall seconds", $"{CommandNames.Time}, {CommandNames.Restart} and {StepKinds.Slices} between them are refused" });
+            "hold, for, within and timeout between them count wall seconds", $"{CommandNames.Time}, {CommandNames.Restart}, {StepKinds.Sleep} and {StepKinds.Slices} between them are refused" });
         Line($"  {CommandNames.Camera} modes, each with all of its arguments", CameraRules.Shapes.Select(m => m.Value.Length > 0 ? $"{m.Key} ({string.Join(" ", m.Value)}"
             + (m.Key == CommandArgs.ModeFree ? $", or {CommandArgs.LookAt} in place of {CommandArgs.HdgDeg} {CommandArgs.PitchDeg}" : "")
             + (CameraRules.Optional.TryGetValue(m.Key, out var o) ? $", optionally {string.Join(" ", o)}" : "") + ")" : m.Key));
@@ -830,6 +835,7 @@ public static class ScenarioFile
             Line($"  {watch} modifiers", modifiers);
         }
 
+        Line($"  {{ \"{StepKinds.Sleep}\": 3 }}", new[] { $"sim seconds above zero, up to {Format.Number(Protocol.MaxRunS)}" });
         Line($"  {StepKinds.Slices} fields (count a multiple of 4; label as a modifier)", SliceFields);
         Line("Conditions", ConditionKinds);
         Line("  path comparators", Comparators.Append("tol"));
@@ -946,6 +952,11 @@ public static class ScenarioFile
         return null;
     }
 
+    sealed class SleepCondition : Condition
+    {
+        public override Reading Read(TraceRecord sample, ConditionScope scope) => new(true, 0, "");
+    }
+
     static Step? ParseStep(JsonElement s, string at, List<string> errors, Earlier earlier)
     {
         if (s.ValueKind != JsonValueKind.Object)
@@ -982,6 +993,18 @@ public static class ScenarioFile
         }
 
         Unknown(s, earlier.Fields(WatchModifiers[kind].Append(kind).ToArray()), at, errors);
+        if (kind == StepKinds.Sleep)
+        {
+            double duration = Positive(body, $"{at}.{kind}", errors);
+            if (duration > Protocol.MaxRunS)
+            {
+                errors.Add($"{at}.{kind}: sleep takes at most {Format.Number(Protocol.MaxRunS)} sim seconds");
+                return null;
+            }
+
+            return new Step { Kind = kind, Label = label, Condition = new SleepCondition(), HoldS = duration };
+        }
+
         double Seconds(string key) => s.TryGetProperty(key, out var v) ? Positive(v, $"{at}.{key}", errors) : 0;
         if (kind is StepKinds.Wait or StepKinds.Log && !s.TryGetProperty("timeout", out _))
         {
@@ -1354,7 +1377,7 @@ public static class ScenarioFile
         {
             CommandNames.Freeze when open is not null => $"{at}: a freeze inside the freeze at {open}; unfreeze first",
             CommandNames.Unfreeze when open is null => $"{at}: an unfreeze with no freeze before it",
-            CommandNames.Time or CommandNames.Restart or StepKinds.Slices when open is not null =>
+            CommandNames.Time or CommandNames.Restart or StepKinds.Sleep or StepKinds.Slices when open is not null =>
                 $"{at}: {step.Kind} is refused while the freeze at {open} holds sim time; unfreeze before it",
             _ => null,
         };
