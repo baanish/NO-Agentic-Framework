@@ -56,7 +56,7 @@ internal static class ScenarioFileTests
         ("a freeze pairs with an unfreeze after it, nests in none, and holds no time, restart or slices step; its holds count wall seconds in the budget", FreezePairs),
         ("a missing or wrong-shaped ui gets one error naming it; with_text \"\" is refused; a screenshot names one file, unique in any case", UiArgumentsAndShots),
         ("a unit spawn's name keys contacts and act targets until a restart; an act step does one thing", ActsAndUnitSpawns),
-        ("act rearm forwards true and rejects false and quoted true", Rearm),
+        ("act rearm takes only true and only offline", Rearm),
         ("ai and analyze steps name units, shot_valid an earlier analysis, and a condition reads the player tier or the truth tier, never both", AiStepsAndTruthTier),
         ("a record step reads a path, or an event's field since a mark; a measurement needs a record and no check, any other scenario a check", RecordsAndMeasure),
         ("truth.units, truth.missiles and seen_by_enemy are truth paths, keyed by mission unit and missile spawn, typed, with fixed values", TruthPaths),
@@ -349,9 +349,16 @@ internal static class ScenarioFileTests
 
     static void Rearm()
     {
-        ExpectText(Parse("{ \"act\": { \"rearm\": true } }, " + Check).Steps[0].Label, "rearm=true");
+        const string steps = "{ \"act\": { \"rearm\": true } }, " + Check;
+        ExpectText(Parse(steps).Steps[0].Label, "rearm=true");
         foreach (var value in new[] { "false", "\"true\"" })
             ExpectContains(Errors("{ \"act\": { \"rearm\": " + value + " } }, " + Check)[0], "steps[0].act.rearm: is true");
+        const string offline = "steps[0].act.rearm: requires offline single player";
+        const string group = "\"mission\": \"group_airborne\", \"peers\": { \"host\": { \"role\": \"host\" }, \"client\": { \"role\": \"client\" } },";
+        ExpectText(Errors(steps, group)[0], offline);
+        string scenario = $"{{ {Top} \"steps\": [ {steps} ] }}";
+        foreach (bool joined in new[] { false, true })
+            ExpectText(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, steamHost: !joined, joined: joined))[0], offline);
     }
 
     static void ActsAndUnitSpawns()
