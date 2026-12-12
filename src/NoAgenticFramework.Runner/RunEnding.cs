@@ -175,8 +175,8 @@ internal static class RunEnding
     /// The built-in log checks over the run's LogOutput.log: one result per plugin under test, which the scenario's
     /// <paramref name="expected"/> errors don't fail, one per expected error, and one for any error the framework logged about
     /// itself. A miss is judged only when <paramref name="judged"/> and the framework logged no error, since a framework error
-    /// means the run can't be judged; a log that is missing while an expected error is due is a harness stop, since nothing
-    /// shows the fault fired. Returns everyone else's errors as noise, never judged.
+    /// means the run can't be judged. A missing log stops the run even when only the framework needs checking.
+    /// Returns everyone else's errors as noise, never judged.
     /// </summary>
     internal static List<NoiseLine> JudgeLogs(string runDir, IReadOnlyList<(string Source, string Guid, string[] FramePrefixes)> underTest,
         IReadOnlyList<(string Source, string Guid, string[] FramePrefixes)> loaded, IReadOnlyList<ExpectedError> expected, bool judged, Action<StepResult> report)
@@ -187,6 +187,10 @@ internal static class RunEnding
             if (expected.Any(e => underTest.Any(u => u.Source == e.Source)))
             {
                 report(new StepResult(StepKinds.Gate, "expected errors", Outcome.Inconclusive, null, $"harness: the run has no {Runs.LogOutput} to count its expected errors in"));
+            }
+            else
+            {
+                report(new StepResult(StepKinds.Gate, "log", Outcome.Inconclusive, null, $"harness: the run has no {Runs.LogOutput} for the built-in log checks"));
             }
 
             return new();
