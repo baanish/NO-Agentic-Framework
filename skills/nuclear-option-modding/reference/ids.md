@@ -1,4 +1,4 @@
-# Stock ids and display names
+# Stock ids, display names and asset names
 
 Lists the stock `jsonKey` behind each display name for aircraft, missiles and ground units. Read it
 before you name, keep, delete or reference a stock unit or weapon.
@@ -8,6 +8,29 @@ use display names. Look a name up here before grepping the asset export again. E
 0.34.2 asset export's `MonoBehaviour/<file>.asset`: `jsonKey` and `unitName` for units, `weaponName`
 from `<key>_info.asset` for weapons. The asset file name is not the key: take keys from this table
 or the live `Encyclopedia`, never from file names ([game.md](game.md#reading-the-game)).
+
+## Stock asset names
+
+For a unit, `jsonKey` identifies the record and `unitName` is its display name
+(`UnitDefinition.cs:13`, `Encyclopedia.cs:252`). A Blueprinter stock patch instead uses the Unity
+object's name, serialized as the main object's top-level `m_Name`. AssetRipper can add `_0` to the
+file name without changing `m_Name`. If `Panel_0.asset` holds `m_Name: Panel`, use `Panel`. Keep
+the suffix when `m_Name` has it.
+
+Blueprinter 2.1.2 looks up `Patches[].GameAsset.asset` by type and case-insensitive name. It uses
+the locator only for a null name and skips stock lookup for a nonempty `SourceBundle`
+(`PatchManifest.cs:21-45`, `PatchRunner.cs:105-118`, `ResourcesAssetResolver.cs:26-67`).
+
+From the skill folder, check the built manifest against the matching AssetRipper export.
+
+```text
+python scripts/nobp_manifest.py check-names <mod.nobp> <ExportedProject/Assets>
+```
+
+The check scans `MonoBehaviour/*.asset`. It exits 1 and prints the path and `m_Name` when a stock
+name matches a file stem but no object name of that script type. It refuses an export with no
+typed, named assets and warns about skipped files. Exit 0 only rules out this mismatch in the
+files checked. A name that matches neither a file stem nor an object name passes unreported.
 
 ## Aircraft
 

@@ -1,0 +1,51 @@
+import io
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+TESTS = Path(__file__).resolve().parent
+ASSETS = TESTS / "NoAgenticFramework.Tests" / "Fixtures" / "asset_names"
+sys.path.insert(0, str(TESTS.parent / "skills" / "nuclear-option-modding" / "scripts"))
+import export_query
+import nobp_manifest
+
+
+def binding(name, kind="Display", source=""):
+    asset = {"type": f"UI.{kind}, UI", "name": name}
+    return {"GameAsset": {"asset": asset, "SourceBundle": source}}
+
+
+class AssetNames(unittest.TestCase):
+    def test_only_stock_stem_without_matching_name_of_that_type_fails(self):
+        patches = [binding("Panel_0"), binding("Panel"), binding("LABEL_0"),
+                   binding("Panel_0", source="other"), binding("Panel_0", kind="Window"),
+                   binding(None)]
+        self.assertEqual(nobp_manifest.check_names({"Patches": patches}, ASSETS), [
+            "Display 'Panel_0': MonoBehaviour/Panel_0.asset has m_Name 'Panel'",
+        ])
+
+    def test_no_resolved_scripts_is_an_error(self):
+        with patch("export_query.Export.guid_index", return_value={}):
+            with self.assertRaisesRegex(ValueError, "no typed"):
+                nobp_manifest.check_names({}, ASSETS)
+
+    def test_name_in_another_file_takes_precedence_over_stem(self):
+        doc = {"Patches": [binding("Panel_0")]}
+        with change_label("Label_0", "PANEL_0"):
+            self.assertEqual(nobp_manifest.check_names(doc, ASSETS), [])
+
+    def test_partial_export_warns_about_unresolved_script(self):
+        with change_label("guid: 1", "guid: 9"), patch("sys.stderr", io.StringIO()):
+            nobp_manifest.check_names({}, ASSETS)
+            self.assertIn("skipped 1", sys.stderr.getvalue())
+
+
+def change_label(old, new):
+    original = export_query.Export.read
+
+    def read(export, path):
+        source = original(export, path)
+        return source.replace(old, new) if path.stem == "Label_0" else source
+
+    return patch.object(export_query.Export, "read", read)

@@ -10,6 +10,8 @@ Unity 2022.3.62f2, BepInEx 5.4.23.4, Configuration Manager 18.4.1, Blueprinter 2
 the references, "(0.34.2)" marks a game fact to recheck after an update, "Inferred" marks a reading
 not yet proven in game, and "(tuned)" marks one mod's chosen number.
 
+For new installs, use Blueprinter 2.1.2 ([setup.md](reference/setup.md)).
+
 ## Principles
 
 1. **Mod the game.** Build every feature from the stock thing that already does it (a donor
@@ -112,7 +114,8 @@ Use these before you write your own. Each prints its usage with `--help`, or in 
   references it, from the asset export. `prefab CAS1 --object hub_L --component PropFan`,
   `refs MonoBehaviour/CAS1.asset`.
 - [scripts/nobp_manifest.py](scripts/nobp_manifest.py): what a `.nobp` ships, patches and registers,
-  read without Unity. `diff <yours> <a working mod's>`.
+  read without Unity. `diff <yours> <a working mod's>`. Check stock patch names against the export
+  with [check-names](reference/ids.md#stock-asset-names).
 - [scripts/unity_batch.py](scripts/unity_batch.py): call one Unity editor method without the window;
   prints a verdict, the errors and your own marker lines.
 - [scripts/BlueprinterBatch.cs](scripts/BlueprinterBatch.cs): Blueprinter's Project Setup stages and

@@ -1,0 +1,9 @@
+--- !u!114 &1
+MonoBehaviour:
+  m_Name: Panel_0
+--- !u!114 &2
+MonoBehaviour:
+  m_Script: {fileID: 11500000, guid: 11111111111111111111111111111111, type: 3}
+  nested:
+    m_Name: Panel_0
+  m_Name: 'Panel'
