@@ -20,6 +20,9 @@ public sealed record QueueRun(int Line, string Text, int Occurrence, string Fold
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RefusedFolder { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FailureDetailOffset { get; init; }
 }
 
 /// <summary>
@@ -28,6 +31,7 @@ public sealed record QueueRun(int Line, string Text, int Occurrence, string Fold
 /// </summary>
 public static class RunQueue
 {
+    const int ReasonLimit = 500;
     /// <summary>A file of this name in the queue's folder ends the queue before its next run, as <see cref="Sweep.StopFile"/> ends a sweep.</summary>
     public const string StopFile = Sweep.StopFile;
 
@@ -235,7 +239,10 @@ public static class RunQueue
             var (folder, verdict) = run(line);
             var prior = pending.Find(r => r.Text == line.Text && r.Occurrence == line.Occurrence);
             runs.Add(new QueueRun(line.Number, line.Text, line.Occurrence, folder, Verdict.Word(verdict.Outcome), verdict.Reason, started, (DateTime.UtcNow - started).TotalSeconds)
-                { RefusedFolder = folder.Length == 0 ? prepared?.Invoke() ?? prior?.RefusedFolder : null });
+            {
+                RefusedFolder = folder.Length == 0 ? prepared?.Invoke() ?? prior?.RefusedFolder : null,
+                FailureDetailOffset = verdict.Reason.Length > ReasonLimit ? verdict.FailureDetailOffset : 0,
+            });
             if (prior is not null) pending.Remove(prior);
             save([.. runs, .. pending]);
             if (stopOnFailure && verdict.ExitCode != 0)
@@ -361,18 +368,24 @@ public static class RunQueue
             string reason = first.Reason;
             string dir = first.RefusedFolder ?? first.Folder;
             string path = Path.Combine(dir, Runs.Verdict);
-            if (first.Verdict == "FAIL" && reason.Length > 500 && dir.Length > 0)
+            if (first.Verdict == "FAIL" && reason.Length > ReasonLimit && dir.Length > 0)
             {
-                var run = Evidence(() => JsonSerializer.Deserialize<RunSummary>(File.ReadAllText(path), Runs.Json));
-                var step = run?.Steps?.FirstOrDefault(s => s?.Outcome == Outcome.Fail && $"{s.Kind} {s.Label}: {s.Detail}" == reason);
-                if (step is not null) reason = $"{step.Kind} {Clip(step.Label ?? "", 100)}: {step.Detail}";
-                else reason = Clip(reason, 200) + reason[^300..];
+                int offset = first.FailureDetailOffset;
+                if (offset == 0)
+                {
+                    var run = Evidence(() => JsonSerializer.Deserialize<RunSummary>(File.ReadAllText(path), Runs.Json));
+                    var step = run?.Steps?.FirstOrDefault(s => s?.Outcome == Outcome.Fail && $"{s.Kind} {s.Label}: {s.Detail}" == reason);
+                    if (step?.Detail is { } detail) offset = reason.Length - detail.Length;
+                }
+                if (offset > 100 && offset < reason.Length) reason = Clip(reason, 100) + ": " + reason[offset..];
+                if (reason.Length > ReasonLimit) reason = Clip(reason, ReasonLimit - 300) + reason[^300..];
             }
-            text.AppendLine(Clip(reason, 500));
+            text.AppendLine(Clip(reason, ReasonLimit));
             if (dir.Length > 0)
             {
                 string location = Location(path);
-                text.AppendLine(location.Length <= 400 ? location : $"{Runs.Verdict}: see line {first.Line} in {SummaryFile}");
+                string index = first.Folder.Length == 0 ? StateFile : SummaryFile;
+                text.AppendLine(location.Length <= 400 ? location : $"{Runs.Verdict}: see line {first.Line} in {index}");
             }
         }
         text.AppendLine(Location(Path.Combine(folder, SummaryFile)));

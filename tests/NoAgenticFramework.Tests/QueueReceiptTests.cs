@@ -15,6 +15,9 @@ internal static class QueueReceiptTests
         ("receipt uses relative paths for a long working directory", LongPaths),
         ("receipt keeps the missing value that decides a nested condition", Nested),
         ("receipt keeps a long peer label's reading after the verdict is pruned", Pruned),
+        ("receipt explains a long nonnumeric mod value alongside a failed altitude check", Unreadable),
+        ("receipt keeps the failed reading between a long label and trailing readings after pruning", LongCheck),
+        ("receipt locates a refused attempt with an oversized path in queue state", RefusedPath),
         ("receipt distinguishes refusals, stops and missing evidence", Stopped),
         ("receipt keeps recovery evidence when a retry cannot prepare", Retry),
         ("receipt cannot verify a missing live config snapshot", MissingSnapshot)
@@ -89,6 +92,44 @@ internal static class QueueReceiptTests
     {
         QueueRun prior = new(1, "peer", 1, Fixture("queue/missing"), "FAIL", "check peer: " + new string('x', 600) + ": count 9 (expected 4)", default, 1);
         ExpectContains(RunQueue.Receipt("checks", [prior], null), "count 9 (expected 4)");
+    }
+
+    static string ModFailure(string label, string bound, string fixture)
+    {
+        string value = new('x', 600);
+        var step = ScenarioFileTests.Parse($$$"""
+            {"check":{"all":[{"path":"own.alt_msl_m","gt":4000},{"path":"mods.com.example.mymod.held_s",{{{bound}}}}]},"label":"{{{label}}}"}
+            """, "\"mission\":\"airborne\",").Steps.Single();
+        var sample = TraceFile.Parse($$$$"""
+            {"kind":"sample","t":1,"own":{"alt_msl_m":3000},"mods":{"com.example.mymod":{"held_s":"{{{{value}}}}"}}}
+            """);
+        var reading = step.Condition!.Read(sample, NoTrace);
+        Expect(!reading.Ok, "check unexpectedly passed");
+        StepResult result = new(step.Kind, step.Label, Outcome.Fail, 1, reading.Detail + " at t=1");
+        var (runs, _) = RunQueue.Drive([], () => "check", () => false, () => false,
+            _ => (Fixture(fixture), Verdict.Decide([result], 1, [])), _ => { });
+        return RunQueue.Receipt("checks", RunQueue.ParseState(RunQueue.StateJson("check.queue", runs), "check.queue"), null);
+    }
+
+    static void Unreadable()
+    {
+        string receipt = ModFailure("altitude", "\"gt\":1", "queue/unreadable");
+        ExpectContains(receipt, "is not a number");
+        ExpectContains(receipt, "own.alt_msl_m 3,000");
+    }
+
+    static void LongCheck()
+    {
+        string receipt = ModFailure("peer: " + new string('y', 600), $"\"eq\":\"{new string('x', 600)}\"", "queue/missing");
+        ExpectContains(receipt, "own.alt_msl_m 3,000");
+    }
+
+    static void RefusedPath()
+    {
+        string folder = Path.Combine(new string('x', 220), new string('y', 220), ".agentic", "runs", "refused");
+        QueueRun refused = new(1, "bad", 1, "", "INCONCLUSIVE", "launch refused", default, 0) { RefusedFolder = folder };
+        Expect(!RunQueue.Summary("checks", [refused], null).Contains(folder), "summary already lists the refused folder");
+        ExpectContains(RunQueue.Receipt("checks", [refused], null), "verdict.json: see line 1 in queue.json");
     }
 
     static void Nested()

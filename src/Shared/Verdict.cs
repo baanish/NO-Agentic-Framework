@@ -71,6 +71,7 @@ public sealed record RecordedValue(string Label, string Of, double T, object? Va
 public sealed record Verdict(Outcome Outcome, string Reason)
 {
     public bool GameCrashed { get; init; }
+    internal int FailureDetailOffset { get; init; }
 
     public int ExitCode => Outcome switch { Outcome.Pass or Outcome.Measured => 0, Outcome.Fail => 1, _ => 2 };
 
@@ -116,7 +117,8 @@ public sealed record Verdict(Outcome Outcome, string Reason)
 
         if (results.FirstOrDefault(r => r.Outcome == Outcome.Fail) is { } fail)
         {
-            return new Verdict(Outcome.Fail, $"{fail.Kind} {fail.Label}: {fail.Detail}");
+            string prefix = $"{fail.Kind} {fail.Label}: ";
+            return new Verdict(Outcome.Fail, prefix + fail.Detail) { FailureDetailOffset = prefix.Length };
         }
 
         // An expected error a run never reached is unjudged, so the run's own stop says why it can't decide (ExpectedErrors).
