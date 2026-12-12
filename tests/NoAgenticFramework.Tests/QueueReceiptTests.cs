@@ -13,6 +13,8 @@ internal static class QueueReceiptTests
         ("receipt keeps counts, first failed reading and paths under the limit", Failure),
         ("receipt keeps the failed part of a long composite and a peer label", Composite),
         ("receipt uses relative paths for a long working directory", LongPaths),
+        ("receipt keeps the missing value that decides a nested condition", Nested),
+        ("receipt keeps a long peer label's reading after the verdict is pruned", Pruned),
         ("receipt distinguishes refusals, stops and missing evidence", Stopped),
         ("receipt keeps recovery evidence when a retry cannot prepare", Retry),
         ("receipt cannot verify a missing live config snapshot", MissingSnapshot)
@@ -76,6 +78,28 @@ internal static class QueueReceiptTests
         string folder = Path.Combine(Directory.GetCurrentDirectory(), suffix);
         string receipt = RunQueue.Receipt(folder, [], null);
         ExpectContains(receipt, Path.Combine(suffix, "summary.md"));
+        string old = Path.Combine(Path.GetPathRoot(folder)!, string.Join(Path.DirectorySeparatorChar, Enumerable.Repeat(new string('z', 200), 11)));
+        QueueRun prior = new(1, "old", 1, old, "FAIL", "check limit: count 9", default, 1);
+        string moved = RunQueue.Receipt(folder, [prior], null);
+        ExpectContains(moved, Path.Combine(suffix, "summary.md"));
+        ExpectContains(moved, "verdict.json");
+    }
+
+    static void Pruned()
+    {
+        QueueRun prior = new(1, "peer", 1, Fixture("queue/missing"), "FAIL", "check peer: " + new string('x', 600) + ": count 9 (expected 4)", default, 1);
+        ExpectContains(RunQueue.Receipt("checks", [prior], null), "count 9 (expected 4)");
+    }
+
+    static void Nested()
+    {
+        var wrong = new FieldCondition { Path = "name", Op = Comparator.Eq, Value = "ok" };
+        var missing = new FieldCondition { Path = "height", Op = Comparator.Eq, Value = 3d };
+        var nested = new NotCondition(new AllCondition([wrong, new AnyCondition([wrong, missing])]));
+        var reading = nested.Read(Record("sample", 1, ("name", new string('x', 600))), NoTrace);
+        Expect(!reading.Ok && double.IsNegativeInfinity(reading.Margin), "missing value did not decide the condition");
+        QueueRun prior = new(1, "nested", 1, Fixture("queue/missing"), "FAIL", "check nested: " + reading.Detail, default, 1);
+        ExpectContains(RunQueue.Receipt("checks", [prior], null), "height missing");
     }
 
     static void Composite()

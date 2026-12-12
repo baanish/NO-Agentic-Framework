@@ -354,8 +354,23 @@ public static class Profile
 public static class LiveInstall
 {
     internal const string Created = "live.json";
+    const string SnapshotFiles = "snapshot.json";
     static readonly string[] Snapshotted = { Runs.LogOutput, "config", "cache" };
     static readonly string FrameworkFolder = Path.Combine("plugins", "NoAgenticFramework"), Framework = Path.Combine(FrameworkFolder, "NoAgenticFramework.dll");
+
+    internal static bool SnapshotComplete(string runDir)
+    {
+        if (!File.Exists(Path.Combine(runDir, Created))) return false;
+        try
+        {
+            var files = JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(runDir, SnapshotFiles)));
+            return files is not null && files.All(file => File.Exists(Path.Combine(runDir, "snapshot", file)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>
     /// Snapshots the install, lists what it creates, then adds the framework and writes the config every tier gets.
@@ -379,6 +394,9 @@ public static class LiveInstall
         {
             Profile.Copy(Path.Combine(bep, item), Path.Combine(snapshot, item));
         }
+
+        var originals = Directory.EnumerateFiles(snapshot, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(snapshot, f));
+        File.WriteAllText(Path.Combine(runDir, SnapshotFiles), JsonSerializer.Serialize(originals));
 
         // Listed before anything is written, so a run that dies at any point after leaves its recovery the files to delete. The
         // framework's settings turn the disk log on, so the log is the run's to remove when the install had none, and its own Keys

@@ -32,6 +32,7 @@ internal static class ProfileTests
         ("mirror leaves out the installed copy of a content entry's addon, at any version", MirrorLeavesOutInstalledAddon),
         ("lint refuses a bundle supplied by both a build folder and a content entry, or two content files", DuplicateContent),
         ("live snapshots the install before writing, and its restore puts back every file the run changed and deletes what it created", LiveRestoresTheInstall),
+        ("a lost snapshot of a mod-written file prevents a verified live restore", LostSnapshot),
         ("live refuses a framework folder it did not make and an install whose BepInEx never ran, and a restore with no live.json changes nothing and names the folder", LiveTouchesOnlyItsOwn),
         ("a restore after hand play leaves that play's LogOutput.log, whether or not the install had one before the run", LiveLeavesAHandPlayLog),
         ("a live run keeps and judges only its own session of an install log BepInEx appended to under AppendLog, and the whole of one it started fresh", LiveRunLogIsThisSessions),
@@ -361,6 +362,20 @@ internal static class ProfileTests
         ExpectText(File.ReadAllText(Path.Combine(run, "LogOutput.log")), "the run's log");
         Expect(!Directory.Exists(Path.Combine(bep, "plugins", "NoAgenticFramework")), "the framework's folder goes too");
         ExpectText(string.Join(", ", LiveInstall.Restore(run, fake.Game)), "");
+    }
+
+    static void LostSnapshot()
+    {
+        using var fake = new Fake();
+        string run = Directory.CreateDirectory(fake.P("run")).FullName;
+        var profile = LiveInstall.Prepare(run, fake.Game, fake.Framework, [], [], []);
+        Expect(!profile.Written.Any(f => f.EndsWith("UnitConfig.jsonc")), "fixture file is a framework write");
+        Expect(LiveInstall.SnapshotComplete(run), "intact snapshot missing");
+        fake.Write(@"game\BepInEx\config\BOTE\UnitConfig.jsonc", "changed");
+        File.Delete(fake.P(@"run\snapshot\config\BOTE\UnitConfig.jsonc"));
+        LiveInstall.Restore(run, fake.Game);
+        ExpectText(File.ReadAllText(fake.P(@"game\BepInEx\config\BOTE\UnitConfig.jsonc")), "changed");
+        Expect(!LiveInstall.SnapshotComplete(run), "lost snapshot reported complete");
     }
 
     static void LiveTouchesOnlyItsOwn()

@@ -324,7 +324,7 @@ public static class RunQueue
         var record = JsonNode.Parse(File.ReadAllText(Path.Combine(dir, Runs.Record)));
         bool? complete = record?["restore"]?["completed"]?.GetValue<bool>();
         if (complete != true || record?["tier"]?.GetValue<string>() != Profile.Live) return complete;
-        if (record["install_writes"] is not JsonArray { Count: > 0 } writes) return null;
+        if (!LiveInstall.SnapshotComplete(dir) || record["install_writes"] is not JsonArray { Count: > 0 } writes) return null;
         var created = JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(dir, LiveInstall.Created)));
         if (created is null) return null;
         foreach (var item in writes)
@@ -366,9 +366,14 @@ public static class RunQueue
                 var run = Evidence(() => JsonSerializer.Deserialize<RunSummary>(File.ReadAllText(path), Runs.Json));
                 var step = run?.Steps?.FirstOrDefault(s => s?.Outcome == Outcome.Fail && $"{s.Kind} {s.Label}: {s.Detail}" == reason);
                 if (step is not null) reason = $"{step.Kind} {Clip(step.Label ?? "", 100)}: {step.Detail}";
+                else reason = Clip(reason, 200) + reason[^300..];
             }
             text.AppendLine(Clip(reason, 500));
-            if (dir.Length > 0) text.AppendLine(Location(path));
+            if (dir.Length > 0)
+            {
+                string location = Location(path);
+                text.AppendLine(location.Length <= 400 ? location : $"{Runs.Verdict}: see line {first.Line} in {SummaryFile}");
+            }
         }
         text.AppendLine(Location(Path.Combine(folder, SummaryFile)));
         text.AppendLine($"Also in that folder: {StateFile}, {OutputFile}");

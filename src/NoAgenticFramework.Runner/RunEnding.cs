@@ -149,7 +149,7 @@ internal static class RunEnding
         else if (wentThrough)
         {
             released();
-            completed = prefsBefore is not null && (liveGameDir is null || File.Exists(Path.Combine(runDir, LiveInstall.Created)));
+            completed = prefsBefore is not null && (liveGameDir is null || LiveInstall.SnapshotComplete(runDir));
         }
 
         if (!Game.WaitSteamCleared(Game.SteamRunningAppId, Thread.Sleep))
