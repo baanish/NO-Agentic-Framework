@@ -4,8 +4,8 @@ Takes a machine from nothing to a first mod build, and maps where every doc live
 the first build on a machine, when a tool is missing or fails to start, or when you need a URL or a
 version.
 
-Versions and URLs below were checked on 2026-11-02. A newer 5.x BepInEx or a newer Blueprinter is
-fine; Unity is not: it must match the game exactly.
+Versions and URLs below were checked on 2026-11-02, except the Blueprinter loader. A newer 5.x
+BepInEx or a newer Blueprinter is fine. Unity must match the game exactly.
 
 ## Check what is installed before installing anything
 
@@ -109,9 +109,14 @@ options and what to do when it can't find the game. After you pull the checkout,
 
 ## Blueprinter content mods: Unity, Blueprinter and Blender
 
+[loader]: https://github.com/nikkorap/NOBlueprinter-Releases/releases/tag/2.1.2
+
+Use 2.1.2 for new installs. For multiplayer, upgrade together: Blueprinter changes
+`Application.version`, so mismatched versions can hide a lobby ([multiplayer.md](multiplayer.md)).
+
 Blueprinter has two halves:
 
-- The in-game loader: https://github.com/nikkorap/NOBlueprinter-Releases (2.1.1, NOMM id
+- The in-game loader is [Blueprinter 2.1.2][loader] (NOMM id
   `com.nikkorap.blueprinter`). Put `Blueprinter_<version>.dll` under `BepInEx/plugins`; `.nobp` mod
   files load from anywhere under `BepInEx/plugins`.
 - The editor, a Unity project: https://github.com/nikkorap/NOBlueprinter-Editor. Its setup guide is

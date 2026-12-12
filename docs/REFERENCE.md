@@ -133,6 +133,8 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 
 ## A queue of runs
 
+To wait in one call instead of polling MCP `result`, lint the queue, then run `python examples/queue-wait/wait_queue.py --timeout 1800 checks.queue` from the checkout with the local install. The [queue client](../examples/queue-wait/README.md) prints one JSON receipt and returns the queue's exit code. The timeout (seconds) or Ctrl+C asks the queue to stop before its next run. Allow time for the current run and restore to finish.
+
 `no-agentic queue <queue file> [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt] [--speed <n>|--realtime] [--uncapped] [--steam] [--game-arg <arg> ...] [--sound] [--activate] [--potato|--headless] [--stop-if-running <name>[,<name>...]]` runs the scenarios a queue file lists one after another, one game at a time, and takes new lines while it runs. Use it for a list of checks that grows while the first ones run.
 
 - Before starting the queue, run `no-agentic lint <file>.queue`. Lint checks the file as it stands, including lines that already ran. It never starts a run or reads or writes queue state.
