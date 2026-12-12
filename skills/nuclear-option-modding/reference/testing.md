@@ -39,9 +39,14 @@ The framework tests mods. It never plays for the user, and never flies in a publ
 7. Record each in-game check in the mod's `docs/TESTING.md`
    ([release.md](release.md#install-and-test-loop)).
 
-For several prepared checks, list their paths one per line in a new queue file. Replace `checks.queue`
-throughout this example with a fresh name for each build. Reusing a name resumes the old queue
-and skips checks already run. From the framework
+Once each new or changed scenario has run alone and you have checked its `story.md`, put the ones
+ready together in a fresh `.queue` file, one path per line. From the framework root, run
+`python examples/queue-lifecycle/lifecycle.py checks/ready.queue` (Python 3.10 or later).
+It checks readiness, lints the queue, stops on the first failure and prints one summary only after
+every run passed or measured and `status` confirmed restoration. Don't append to or resume this
+queue. Use a fresh name for each build so earlier results cannot count.
+
+For a timeout or a growing queue, use the queue client instead. From the framework
 checkout, run `.cache/tools/no-agentic lint checks.queue`. Once it passes, run
 `python examples/queue-wait/wait_queue.py --timeout 1800 checks.queue` in one call instead of
 polling MCP `result`. Read the JSON receipt and, if it was truncated, the full list of verdicts

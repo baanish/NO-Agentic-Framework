@@ -61,6 +61,10 @@ internal static class Program
         {
             Console.OutputEncoding = new UTF8Encoding(false);
         }
+        else if (Environment.GetEnvironmentVariable("NO_AGENTIC_UTF8") == "1" && Console.IsOutputRedirected)
+        {
+            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
+        }
 
         // What a newcomer tries first answers with the usage, not "unknown command".
         if (args is ["--version"]) args = ["version"];
@@ -271,6 +275,7 @@ internal static class Program
                 return RunScenario(path, options)?.ExitCode ?? 2;
             case ["queue", var path, ..]:
                 return RunQueueFile(path, install, CliArguments.Has(args, "receipt"), RunQueue.ProcessNames(CliArguments.Value(args, "stop-if-running")),
+                    CliArguments.Has(args, "stop-on-failure"),
                     (scenario, flags, attempt) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags)) with { OnAttempt = attempt }));
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
@@ -698,7 +703,7 @@ internal static class Program
     /// queue cut short keeps what ran. Before each run it checks the PC is free (<see cref="RunQueue.PcBusy"/>) and stops if not.
     /// Prints and writes the summary at the end or on a stop.
     /// </summary>
-    static int RunQueueFile(string path, string? install, bool receipt, IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<string>, Action<string, bool>, Verdict?> run)
+    static int RunQueueFile(string path, string? install, bool receipt, IReadOnlyList<string> stopIfRunning, bool stopOnFailure, Func<string, IReadOnlyList<string>, Action<string, bool>, Verdict?> run)
     {
         string file = Path.GetFullPath(path);
         string cwd = Directory.GetCurrentDirectory();
@@ -774,7 +779,7 @@ internal static class Program
                 File.Move(state + ".tmp", state, overwrite: true);
                 done = runs;
             },
-            () => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId), () => prepared);
+            () => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId), stopOnFailure, () => prepared);
 
         var (runs, stopped) = receipt ? RunQueue.LogOutput(folder, Drive) : Drive();
         string summary = RunQueue.Summary(file, runs, stopped);

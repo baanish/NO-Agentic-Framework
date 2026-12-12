@@ -12,7 +12,7 @@ internal static class CliArguments
         ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "potato"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
         ["sweep"] = ["game-dir", "monitor", "presentmon", "potato"],
-        ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "stop-if-running", "receipt"],
+        ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "stop-if-running", "stop-on-failure", "receipt"],
         ["batch"] = ["game-dir", "speed", "realtime", "uncapped", "potato", "headless"],
         ["prune"] = ["root", "older-than", "media", "all", "apply"],
         ["doctor"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = [], ["mcp"] = [], ["version"] = [],
@@ -25,7 +25,7 @@ internal static class CliArguments
                                  [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate|--no-activate] [--potato|--headless]
                no-agentic queue <queue file> [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt] [--speed <n>|--realtime]
                                  [--uncapped] [--steam] [--game-arg <arg> ...] [--sound] [--activate|--no-activate] [--potato|--headless]
-                                 [--stop-if-running <name>[,<name>...]]
+                                 [--stop-if-running <name>[,<name>...]] [--stop-on-failure]
                no-agentic batch <check>.scenario.jsonc <check>.scenario.jsonc ... [--game-dir <dir>] [--speed <n>|--realtime] [--uncapped] [--potato|--headless]
                no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--potato]
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
@@ -116,6 +116,7 @@ internal static class CliArguments
         queue runs the scenarios a queue file lists, one path a line (blank lines and lines starting with # skipped), one run
         after another with the queue's flags, reading the file again before each run, so a line appended meanwhile runs too.
         A line may add run flags after its path (perf.scenario.jsonc --realtime), which replace the queue's of the same kind.
+        --stop-on-failure ends the queue after the first new FAIL or INCONCLUSIVE, including a refused line.
         .agentic/queues/<file name>/ keeps each line's run and verdict, so a queue started again skips the lines already run; a
         stop file there ends the queue before its next run. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an
         INCONCLUSIVE or a stop.
