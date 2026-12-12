@@ -476,7 +476,7 @@ public static partial class Game
     internal static readonly string[] RunnerArgs =
     [
         "-ServerRemoteCommands", "-autoHost", "-autoConnect", "-mission", "-state", "-socket", "-port", "-closeafter", "-screen-fullscreen", "-limitframerate",
-        "-batchmode", "-nographics", "-popupwindow", "-screen-width", "-screen-height", "-logFile",
+        "-batchmode", "-nographics", "-popupwindow", "-screen-width", "-screen-height", "-logFile", "-crash-report-folder",
         "-joinLobby", "-address", "-DedicatedServer", "-SteamServerInit",
     ];
 
@@ -843,6 +843,7 @@ public static class Runs
     public const string Verdict = "verdict.json";
     public const string Record = "run.json";
     public const string PlayerLog = "player.log";
+    public const string Crashes = "crashes";
     public const string LogOutput = "LogOutput.log";
     public const string PrefsReg = "prefs.reg";
     public const string PrefsJson = "prefs.json";

@@ -10,6 +10,10 @@ internal static class VerdictTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("every step passing with a check is PASS, exit 0", AllPassIsPass),
+        ("a crash before quit fails a run whose last check passed", CrashBeforeQuit),
+        ("a clean exit before quit leaves a passing run inconclusive", ClosedBeforeQuit),
+        ("a peer's crash dump decides the run even when another peer closed cleanly", PeerCrashDump),
+        ("a shutdown fault and a runner kill do not count as unexpected exits", RequestedExit),
         ("an outside touch outranks a failed check", OutsideTouchOutranksFail),
         ("a failed check outranks a later harness stop", FailOutranksInconclusive),
         ("a failed check still decides a run whose restore did not complete, and the restore is told as the first note", FailWithIncompleteRestore),
@@ -105,6 +109,55 @@ internal static class VerdictTests
     {
         var v = Verdict.Decide(Passing, 3, Array.Empty<string>());
         Expect(v.Outcome == Outcome.Pass && v.ExitCode == 0, $"expected PASS 0, got {v}");
+    }
+
+    static RunGame Exited(int code, string cause = GameExit.Itself, string? peer = null)
+    {
+        var game = new RunGame { Peer = peer };
+        game.Stamp(new GameEnd(DateTime.UtcNow, code, cause));
+        return game;
+    }
+
+    static void CrashBeforeQuit()
+    {
+        var game = Exited(unchecked((int)0xC0000005));
+        Expect(game.Crashed == true, "the process has already exited with an access violation");
+        var exit = RunGame.UnexpectedExit([game], Fixture("queue"));
+        var verdict = Verdict.Decide([Step(StepKinds.Check, Outcome.Pass)], 1, [], gameExit: exit);
+        ExpectText($"{verdict.Outcome} {verdict.Reason}", "Fail the game crashed with 0xC0000005 before the runner asked it to quit");
+        var takeover = Step(StepKinds.Gate, Outcome.Inconclusive, Verdict.OwnerTookOver(5, "F6", "", null));
+        Expect(Verdict.Decide([takeover], 1, [], gameExit: exit).Reason == takeover.Detail, "a takeover still decides the run");
+    }
+
+    static void ClosedBeforeQuit()
+    {
+        var game = Exited(0);
+        Expect(game.Crashed == false, "the process exited cleanly");
+        var verdict = Verdict.Decide([Step(StepKinds.Check, Outcome.Pass)], 1, [], gameExit: RunGame.UnexpectedExit([game], Fixture("queue")));
+        ExpectText($"{verdict.Outcome} {verdict.Reason}", "Inconclusive owner: the game closed before the runner asked it to quit");
+        var unknown = RunGame.UnexpectedExit([Exited(3)], Fixture("queue"));
+        Expect(unknown is { Outcome: Outcome.Inconclusive } && unknown.Reason.StartsWith("harness:"), "a nonzero code alone does not prove a crash or a clean close");
+    }
+
+    static void PeerCrashDump()
+    {
+        var host = Exited(0, peer: "host");
+        var client = Exited(0, peer: "client");
+        var exit = RunGame.UnexpectedExit([host, client], Fixture("early_exit"));
+        Expect(host.Crashed == false && client.Crashed == true, "only the client left a dump");
+        var verdict = Verdict.Decide([Step(StepKinds.Wait, Outcome.Inconclusive, "harness: the game exited")], 2, [], gameExit: exit);
+        ExpectText($"{verdict.Outcome} {verdict.Reason}", "Fail peer client crashed (Unity dump, exit code 0) before the runner asked it to quit");
+        ExpectContains(RunGame.ExitLine([host, client]), "client crashed (Unity dump");
+    }
+
+    static void RequestedExit()
+    {
+        var shutdown = Exited(unchecked((int)0xC000041D), GameExit.Quit, "client");
+        var killed = Exited(-1, GameExit.Killed, "host");
+        Expect(RunGame.UnexpectedExit([shutdown, killed], Fixture("early_exit")) is null, "even the client's dump came after quit");
+        var later = new RunGame { LaunchedUtc = DateTime.UtcNow.AddDays(1), Peer = "client", ExitCode = 0, ExitCause = GameExit.Itself };
+        RunGame.UnexpectedExit([later], Fixture("early_exit"));
+        Expect(later.Crashed == false, "a dump older than this launch cannot prove a crash");
     }
 
     static void OutsideTouchOutranksFail()

@@ -1071,6 +1071,7 @@ internal static class Program
                     : (group ? hostWindow ?? WindowLayout.Cell(hostArea ?? WindowLayout.WorkArea(IntPtr.Zero), windowed.IndexOf(peer), windowed.Count).Size : options.Window) is { } size
                     ? ["-popupwindow", "-screen-width", $"{size.Width}", "-screen-height", $"{size.Height}"] : ["-screen-width", "1280", "-screen-height", "720"],
                 ["-logFile", Path.Combine(peer.Dir, Runs.PlayerLog)],
+                ["-crash-report-folder", Path.Combine(peer.Dir, Runs.Crashes)],
                 options.GameArgs,
             }.OfType<IEnumerable<string>>().SelectMany(a => a).ToList();
             record["args"] = Args(host, recorded: true);
@@ -1431,9 +1432,10 @@ internal static class Program
 
         trace.ReadNew();
         var underTest = peers.SelectMany(p => p.UnderTest).ToList();
-        bool judged = Verdict.JudgesExpectedErrors(results, scenario.Steps.Count);
+        var gameExit = RunGame.UnexpectedExit(games, runDir);
+        bool judged = gameExit is null && Verdict.JudgesExpectedErrors(results, scenario.Steps.Count);
         var noise = peers.Where(p => !p.Bare).SelectMany(p => RunEnding.JudgeLogs(p.Dir, p.UnderTest, p.Loaded, scenario.ExpectedErrors, judged, r => Report(group ? r with { Label = $"{p.Name}: {r.Label}" } : r))).ToList();
-        var verdict = Verdict.Decide(results, scenario.Steps.Count, interpreter?.OutsideTouches() ?? new(), scenario.Measure);
+        var verdict = Verdict.Decide(results, scenario.Steps.Count, interpreter?.OutsideTouches() ?? new(), scenario.Measure, gameExit);
         double focused = RunEnding.FocusedSeconds(trace.Records);
         RunEnding.CompressTraces(peers.Select(p => p.Dir), results, verdict.Reason);
         var files = RunEnding.Files(runDir, verdict: true);

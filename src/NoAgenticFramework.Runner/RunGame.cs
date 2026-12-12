@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using NoAgenticFramework.Shared;
 
 namespace NoAgenticFramework.Runner;
 
@@ -33,8 +34,11 @@ internal sealed class RunGame
     /// <summary>Who ended the game, a <see cref="GameExit"/> word; null exactly when <see cref="ExitedUtc"/> is.</summary>
     public string? ExitCause { get; set; }
 
-    /// <summary>Whether the game crashed (<see cref="GameExit.Crashed"/>); null while it runs and when no runner saw it end.</summary>
-    public bool? Crashed => ExitCode is { } code && ExitCause is { } cause ? GameExit.Crashed(code, cause) : null;
+    /// <summary>Whether the game crashed; null while it runs and when no runner saw it end.</summary>
+    public bool? Crashed => ExitCode is { } code && ExitCause is { } cause ? GameExit.Crashed(code, cause, CrashDump) : null;
+
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CrashDump { get; private set; }
 
     /// <summary>The entry for a game just started. A Steam launch's game, opened by PID, already holds the handle the times need.</summary>
     public static RunGame Launched(string? peer, Process game) => new() { Peer = peer, Pid = game.Id, LaunchedUtc = game.StartTime.ToUniversalTime() };
@@ -47,9 +51,31 @@ internal sealed class RunGame
 
     public void Stamp(GameEnd end) => (ExitedUtc, ExitCode, ExitCause) = (end.Utc, end.Code, end.Cause);
 
+    public static Verdict? UnexpectedExit(IReadOnlyList<RunGame> games, string runDir)
+    {
+        var early = games.Where(g => g.ExitCause == GameExit.Itself).ToList();
+        foreach (var game in early.Where(g => g.Crashed == false))
+        {
+            string dir = game.Peer is null ? runDir : Path.Combine(runDir, "peers", game.Peer);
+            string folder = Path.Combine(dir, Runs.Crashes);
+            game.CrashDump = Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.dmp",
+                new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
+                .Any(path => File.GetLastWriteTimeUtc(path) >= game.LaunchedUtc);
+        }
+
+        var exited = early.FirstOrDefault(g => g.Crashed == true) ?? early.FirstOrDefault(g => g.ExitCode == 0) ?? early.FirstOrDefault();
+        if (exited is null) return null;
+
+        string who = exited.Peer is null ? "the game" : $"peer {exited.Peer}";
+        const string when = "before the runner asked it to quit";
+        return exited.Crashed == true ? new Verdict(Outcome.Fail, $"{who} {GameExit.Describe(exited)} {when}")
+            : exited.ExitCode == 0 ? new Verdict(Outcome.Inconclusive, $"{Verdict.OwnerPrefix} {who} closed {when}")
+            : new Verdict(Outcome.Inconclusive, $"harness: {who} exited with code {exited.ExitCode} {when}");
+    }
+
     /// <summary>The story's Exit line: each game's end, by peer in a group; empty when the record lists no games.</summary>
     public static string ExitLine(IReadOnlyList<RunGame> games) => games.Count == 0 ? ""
-        : "Exit: " + string.Join("; ", games.Select(g => (g.Peer is null ? "" : g.Peer + " ") + GameExit.Describe(g.ExitCode, g.ExitCause))) + ".";
+        : "Exit: " + string.Join("; ", games.Select(g => (g.Peer is null ? "" : g.Peer + " ") + GameExit.Describe(g))) + ".";
 
     /// <summary>
     /// Writes <paramref name="exits"/> (PID to how its game ended) into the <c>games</c> of a run.json read back as JSON elements, for
@@ -95,18 +121,19 @@ internal static class GameExit
     public const string Killed = "killed";
 
     /// <summary>
-    /// A crash: an NTSTATUS error code (0xC0000000 and up, such as 0xC0000005 or 0xC0000409) from a game that ended by itself.
+    /// A crash: a dump or an NTSTATUS error code (0xC0000000 and up) from a game that ended by itself.
     /// The runner's own kill leaves 0xFFFFFFFF, in the same range, and a game that faults while shutting down after the runner
     /// asked it to quit (a headless client's 0xC000041D) did what it was asked, so neither is a crash; the code stays recorded.
     /// </summary>
-    public static bool Crashed(int code, string cause) => cause == Itself && Fault(code);
+    public static bool Crashed(int code, string cause, bool dump = false) => cause == Itself && (Fault(code) || dump);
 
     static bool Fault(int code) => (uint)code >= 0xC0000000;
 
     /// <summary>One game's end in words, with a crash's or a shutdown fault's code in hex.</summary>
-    public static string Describe(int? code, string? cause) => (code, cause) switch
+    public static string Describe(RunGame game) => (game.ExitCode, game.ExitCause) switch
     {
         ({ } c, { } k) when Crashed(c, k) => $"crashed with 0x{(uint)c:X8}",
+        ({ } c, Itself) when game.CrashDump => $"crashed (Unity dump, exit code {c})",
         (_, Killed) => "killed by the runner",
         ({ } c, Quit) when Fault(c) => $"quit when the runner asked, then faulted while shutting down with 0x{(uint)c:X8}",
         ({ } c, Quit) => $"quit when the runner asked, code {c}",

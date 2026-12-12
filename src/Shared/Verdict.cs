@@ -75,17 +75,22 @@ public sealed record Verdict(Outcome Outcome, string Reason)
 
     /// <summary>
     /// Decision 4's fail-closed rules, in order: the owner's takeover, which taints the run from its first press so that nothing
-    /// before or after it (a failure, the log checks) decides it; anything outside the scenario touching the run or the
+    /// before or after it (a failure, the log checks) decides it; an unexpected game exit; anything outside the scenario touching the run or the
     /// framework reporting its own error, then any failure, then any step that couldn't decide, then a run that stopped early
     /// or checked nothing. Only what is left is PASS, or for a <paramref name="measure"/> scenario MEASURED, its reason listing
     /// what each record step read, and only when one was read: a measurement whose requires and waits held, whose checks (if
     /// any) passed, and which ran every step.
     /// </summary>
-    public static Verdict Decide(IReadOnlyList<StepResult> results, int scenarioSteps, IReadOnlyList<string> outsideTouches, bool measure = false)
+    public static Verdict Decide(IReadOnlyList<StepResult> results, int scenarioSteps, IReadOnlyList<string> outsideTouches, bool measure = false, Verdict? gameExit = null)
     {
         if (results.FirstOrDefault(r => r.Outcome == Outcome.Inconclusive && r.Detail.StartsWith(OwnerPrefix, StringComparison.Ordinal)) is { } owner)
         {
             return new Verdict(Outcome.Inconclusive, owner.Detail);
+        }
+
+        if (gameExit is not null)
+        {
+            return gameExit;
         }
 
         if (outsideTouches.Count > 0)
