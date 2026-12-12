@@ -121,6 +121,7 @@ internal static class ScenarioFileTests
         Parse(select + """{ "act": { "click": "Fighter" } }, """ + fly + taxi + Check, Top);
         Parse(select + """{ "input": { "button": "left", "press": "tap", "frames": 2 } }, """ + fly + taxi + Check, Top);
         Parse(select.Replace("AttackHelo1", "Fighter1") + """{ "act": { "click": "Fly" } }, """ + taxi + Check, helo);
+        Parse("""{ "act": { "eject": true } }, { "act": { "click": "Fly" } }, """ + taxi + Check, helo);
         Parse(change.Replace("AttackHelo1", "Fighter1") + taxi + Check, helo);
         ExpectContains(Errors(change + """{ "restart": {} }, """ + hold + Check, Top)[0], "requires a helicopter");
         ExpectContains(Errors("""{ "fly": { "mode": "hold", "x": 0, "z": 0, "alt_agl_m": 100 } }, """ + Check, Top)[0], "requires a helicopter");

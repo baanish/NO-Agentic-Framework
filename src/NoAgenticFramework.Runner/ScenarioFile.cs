@@ -499,7 +499,7 @@ public static class ScenarioFile
             // Each peer of a group refers to what was made or watched on it; the mission's names are every peer's.
             int i = 0;
             string? StartingType(PeerSpec? peer) => peer is null ? playerAircraft ?? slots.SingleType
-                : peers.IndexOf(peer) < slots.Count ? null : peer.SpawnAt?.Split('|')[2];
+                : peers.IndexOf(peer) < slots.Count ? slots.SingleType : peer.SpawnAt?.Split('|')[2];
             Earlier New(IReadOnlyList<string>? loaded, PeerSpec? peer) =>
                 new(new List<string>(), new List<string>(), new List<string>(ui), units, new List<string>(), new List<string>(), loaded, new List<string>(), aircraft, new List<string>()) { Peer = peer, Checks = checks, Networked = steamHost || joined, Landings = landings, PlayerType = StartingType(peer) };
             var earliers = peers.Count == 0 ? new Dictionary<string, Earlier> { [""] = New(guids, null) }
@@ -1385,8 +1385,12 @@ public static class ScenarioFile
             }
         }
 
-        if (kind == CommandNames.Input || kind == CommandNames.Act && body.TryGetProperty(CommandArgs.Click, out _))
+        if (kind == CommandNames.Input && body.EnumerateObject().Any(p => p.Name is CommandArgs.Key or CommandArgs.Button or CommandArgs.Drag)
+            || kind == CommandNames.Act && body.TryGetProperty(CommandArgs.Click, out _))
+        {
+            earlier.PlayerType = null;
             earlier.SelectedType = null;
+        }
 
         if (kind == CommandNames.Hangar)
         {

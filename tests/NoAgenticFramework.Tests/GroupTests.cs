@@ -234,6 +234,8 @@ internal static class GroupTests
             SpawnAt + "\"Maris Airport\", \"aircraft\": \"AttackHelo1\" } } },"), "no taxi");
         Parse("""{ "on": "c", "fly": { "mode": "hold", "hdg_deg": 30, "alt_msl_m": 1500, "throttle": 0.7 } }, """ + Check,
             SpawnAt.Replace("airborne", "group_airborne") + "\"Maris Airport\", \"aircraft\": \"AttackHelo1\" } } },");
+        ExpectContains(Error("""{ "fly": { "mode": "hold", "hdg_deg": 30, "alt_agl_m": 150 } }, """ + Check,
+            SpawnAt + "\"Maris Airport\", \"aircraft\": \"AttackHelo1\" } } },"), "requires a helicopter");
         ExpectContains(Error(damage.Replace("\"client\"", "\"c\"") + Check, SpawnAt + "\"Maris Airport\", \"aircraft\": \"COIN\" } } },"),
             "client damage needs a named mission slot");
         ExpectContains(Errors(Check, SpawnAt + "\"Sandrift Airbase\", \"aircraft\": \"COIN\" } } },")[0], "peer c: Sandrift Airbase starts with Primeva, not Boscali");
