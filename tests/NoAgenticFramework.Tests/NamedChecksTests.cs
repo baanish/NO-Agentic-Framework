@@ -238,7 +238,7 @@ internal static class NamedChecksTests
         var match = new VisibleCondition { Ui = "Label", WithTextContains = "mod version. Receive only. Waiting for teammates" };
         var result = match.Read(sample, NoTrace);
         Expect(!result.Ok, "no single label contains the phrase");
-        ExpectContains(result.Detail, "text spans visible instances; watch their common parent with ui_container");
+        ExpectContains(result.Detail, "text spans visible instances; if they share a parent, watch it with ui_container");
     }
 
     static void UiContainerText()
