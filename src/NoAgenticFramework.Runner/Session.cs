@@ -80,6 +80,19 @@ public sealed class Session : IDisposable
     /// </summary>
     internal const string BatchGamesFile = "games.txt";
 
+    internal static FileStream HoldBatch(string batchDir, bool recovering)
+    {
+        try
+        {
+            return new FileStream(Path.Combine(batchDir, "members.lock"), FileMode.OpenOrCreate, FileAccess.Read,
+                recovering ? FileShare.None : FileShare.Read);
+        }
+        catch (IOException)
+        {
+            throw new HarnessException($"the batch in {batchDir} still has a member running or is being recovered; try again once it finishes");
+        }
+    }
+
     internal static List<int> BatchGames(string batchDir)
     {
         string games = Path.Combine(batchDir, BatchGamesFile);
@@ -179,6 +192,7 @@ public sealed class Session : IDisposable
 
             if (marker is not null && !alive)
             {
+                using var batch = marker.BatchMissions is not null && Directory.Exists(marker.Run) ? HoldBatch(marker.Run, recovering: true) : null;
                 recover(marker);
                 End();
                 marker = null;

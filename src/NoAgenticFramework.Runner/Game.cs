@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -177,8 +178,18 @@ public static partial class Game
 
     static string BatchOwner(string folder, string batchDir) => Path.Combine(folder, ".no-agentic-" + Path.GetFileName(batchDir));
 
-    internal static bool OwnsBatchMission(string folder, string batchDir) =>
-        Directory.Exists(folder) && (File.Exists(BatchOwner(folder, batchDir)) || !Directory.EnumerateFileSystemEntries(folder).Any());
+    internal static bool OwnsBatchMission(string folder, string batchDir)
+    {
+        string owner = BatchOwner(folder, batchDir);
+        if (!File.Exists(owner))
+        {
+            return false;
+        }
+
+        string[] hashes = File.ReadAllLines(owner);
+        bool Unchanged(string path, int index) => !File.Exists(path) || (hashes.Length > index && hashes[index] == Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
+        return Unchanged(Path.Combine(folder, Path.GetFileName(folder) + ".json"), 0) && Unchanged(Path.Combine(folder, "meta.json"), 1);
+    }
 
     /// <summary>Copies the mission in as <c>Missions/_agentic &lt;name&gt;/</c>, the user-mission route <c>-mission</c> loads.</summary>
     public static string InstallMission(string missionFile, string folder, string? aircraft = null, int? livery = null, MissionWind? wind = null, string? batchDir = null)
@@ -189,14 +200,17 @@ public static partial class Game
         }
 
         string name = Path.GetFileName(folder);
+        string json = SavedMission.WithWind(SavedMission.WithAircraft(File.ReadAllText(missionFile), aircraft, livery), wind);
+        string meta = JsonSerializer.Serialize(new { FileName = name });
         Directory.CreateDirectory(folder);
         if (batchDir is not null)
         {
-            File.Create(BatchOwner(folder, batchDir)).Dispose();
+            static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+            File.WriteAllLines(BatchOwner(folder, batchDir), [Hash(json), Hash(meta)]);
         }
-        string json = SavedMission.WithWind(SavedMission.WithAircraft(File.ReadAllText(missionFile), aircraft, livery), wind);
+
         File.WriteAllText(Path.Combine(folder, name + ".json"), json);
-        File.WriteAllText(Path.Combine(folder, "meta.json"), JsonSerializer.Serialize(new { FileName = name }));
+        File.WriteAllText(Path.Combine(folder, "meta.json"), meta);
         return json;
     }
 
@@ -352,7 +366,13 @@ public static partial class Game
             {
                 File.Delete(Path.Combine(folder, Path.GetFileName(folder) + ".json"));
                 File.Delete(Path.Combine(folder, "meta.json"));
-                File.Delete(BatchOwner(folder, runDir));
+                string owner = BatchOwner(folder, runDir);
+                if (Directory.EnumerateFileSystemEntries(folder).Any(entry => entry != owner))
+                {
+                    throw new IOException($"{folder} contains files the batch did not create; move them before retrying the restore");
+                }
+
+                File.Delete(owner);
                 Directory.Delete(folder);
                 restored.Add("removed " + folder);
             }

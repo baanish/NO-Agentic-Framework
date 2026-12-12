@@ -917,8 +917,9 @@ internal static class Program
         // Built-in missions load from the game's data. Joined clients load the host's mission.
         string runDir = batchDir is null ? RunFolder(scenario.Name) : Path.Combine(batchDir, $"{member}-{scenario.Name}"), missionFolder = scenario.BuiltIn || options.Join is not null ? "" : Game.MissionFolder(scenario.MissionName);
         string missionArg = scenario.BuiltIn ? scenario.MissionName : Path.GetFileName(missionFolder);
-        if (batchDir is not null && missionFolder.Length > 0 &&
-            !(Session.ReadMarker() is { } batch && batch.Run == batchDir && batch.BatchMissions?.Contains(missionFolder) == true))
+        using var membership = batchDir is null ? null : Session.HoldBatch(batchDir, recovering: false);
+        if (batchDir is not null && !(Session.ReadMarker() is { } batch && batch.Run == batchDir &&
+            batch.BatchMissions is { } missions && (missionFolder.Length == 0 || missions.Contains(missionFolder))))
         {
             throw new HarnessException($"{missionFolder} is not in the batch's session marker; check whether the scenario changed after the batch started");
         }

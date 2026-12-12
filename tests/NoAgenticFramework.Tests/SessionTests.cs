@@ -16,6 +16,7 @@ internal static class SessionTests
         ("a game this run did not start refuses the launch with its pid, one it started does not", OwnerGame),
         ("the lock state reads WTSSessionInfoEx at the offsets that hold this process's own session id", LockStateLayout),
         ("batch recovery removes a crashed member's mission but not a replacement at a sibling's path", BatchRecovery),
+        ("batch recovery waits for surviving members even before their games launch", BatchLock),
     };
 
     /// <summary>
@@ -90,6 +91,30 @@ internal static class SessionTests
         ExpectContains(Session.CallRefusal("status") ?? "", "unknown command \"status\" (valid: ready, ");
     }
 
+    static void BatchLock()
+    {
+        string dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            using (Session.HoldBatch(dir, recovering: false))
+            using (Session.HoldBatch(dir, recovering: false))
+            {
+                try
+                {
+                    using var recovery = Session.HoldBatch(dir, recovering: true);
+                    throw new Exception("recovery started while the members were running");
+                }
+                catch (HarnessException) { }
+            }
+
+            using var after = Session.HoldBatch(dir, recovering: true);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
     static void BatchRecovery()
     {
         string dir = Directory.CreateTempSubdirectory().FullName;
@@ -107,8 +132,24 @@ internal static class SessionTests
             Game.RestoreRun(recovered.Run, recovered.Mission, prefs: false, batchMissions: recovered.BatchMissions);
             Expect(!Directory.Exists(first), "the next batch must be able to install airborne m1");
             Expect(File.Exists(Path.Combine(second, "meta.json")), "a folder the batch no longer owns must survive");
-            Expect(!Directory.Exists(third), "an interruption just before or after the ownership file leaves an empty folder");
+            Expect(Directory.Exists(third), "a planned path alone cannot establish ownership of an empty replacement");
             Expect(File.Exists(Path.Combine(fourth, "meta.json")), "another batch's mission must survive");
+
+            Game.InstallMission(Fixture("staged.mission.json"), first, batchDir: dir);
+            string meta = Path.Combine(first, "meta.json");
+            File.Copy(Fixture("units.mission.json"), meta, overwrite: true);
+            Game.RestoreRun(dir, "", prefs: false, batchMissions: [first]);
+            Expect(File.Exists(meta), "an edit after the crash belongs to the player");
+
+            string retry = Path.Combine(dir, "retry");
+            Game.InstallMission(Fixture("staged.mission.json"), retry, batchDir: dir);
+            string extra = Directory.CreateDirectory(Path.Combine(retry, "extra")).FullName;
+            try { Game.RestoreRun(dir, "", prefs: false, batchMissions: [retry]); }
+            catch (IOException) { }
+            Expect(Game.OwnsBatchMission(retry, dir), "an extra entry must not cost recovery the ownership file");
+            Directory.Delete(extra);
+            Game.RestoreRun(dir, "", prefs: false, batchMissions: [retry]);
+            Expect(!Directory.Exists(retry), "the next recovery can finish cleanup");
         }
         finally
         {
