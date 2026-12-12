@@ -280,7 +280,8 @@ internal static class InterpreterTests
         string folder = Path.GetFullPath("build"), other = Path.GetFullPath("build-fork");
         string Dll(string guid) => Path.Combine(folder, guid + ".dll");
         const string dependency = "Could not load [Two 1.0] because it has missing dependencies: absent";
-        Verdict Run(string? secondFolder, string? error = null, string? olderFolder = null, bool filtered = false, string? namesakeFolder = null, bool unlisted = false)
+        Verdict Run(string? secondFolder, string? error = null, string? olderFolder = null, bool filtered = false, string? namesakeFolder = null, bool unlisted = false,
+            bool brokenCopy = false, bool oldReply = false)
         {
             var clock = new TestClock();
             using var process = Process.GetCurrentProcess();
@@ -309,6 +310,13 @@ internal static class InterpreterTests
                 }
                 discovered.Add(new { guid = "three", path = Path.Combine(namesakeFolder, "three.dll"), plugin = "Two 1.0", version = "1.0", process_filtered = false });
             }
+            if (brokenCopy)
+            {
+                var entry = peer.Entries.Single();
+                peer.Entries = [entry with { Plugins = [.. entry.Plugins, new("two", "2.0")] }];
+            }
+            if (oldReply)
+                discovered = [new { path = Dll("two"), plugin = "Two 1.0" }];
             var scenario = new Scenario { MissionName = "long_run", Steps = ScenarioFileTests.Parse("""{ "check": { "path": "own.alive", "eq": true } }""").Steps };
             var results = new List<StepResult>();
             var plugins = new List<object> { new { guid = "one", name = "One", path = Dll("one"), version = "1.0", frame_prefixes = Array.Empty<string>() } };
@@ -343,6 +351,10 @@ internal static class InterpreterTests
         Expect(superseded.Outcome == Outcome.Inconclusive && superseded.Reason.Contains(dependency), superseded.ToString());
         Expect(unsupported.Outcome == Outcome.Inconclusive && unsupported.Reason.Contains("process filter"), unsupported.ToString());
         ExpectContains(Run(null, olderFolder: other, filtered: true, unlisted: true).Reason, "process filter");
+        var filteredAndBroken = Run(null, filtered: true, brokenCopy: true);
+        var old = Run(folder, oldReply: true);
+        Expect(filteredAndBroken.Outcome == Outcome.Fail && filteredAndBroken.Reason.Contains("two"), filteredAndBroken.ToString());
+        Expect(old.Outcome == Outcome.Inconclusive && old.Reason.Contains("harness:") && old.Reason.Contains("older framework"), old.ToString());
         Expect(ambiguous.Outcome == Outcome.Fail && ambiguous.Reason.Contains("Two 1.0"), ambiguous.ToString());
         Expect(mirrored.Outcome == Outcome.Inconclusive && mirrored.Reason.Contains("could belong to another plugin"), mirrored.ToString());
         var shadowed = Run(other);

@@ -407,7 +407,13 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         current.Loaded.AddRange(loaded.Select(Identity));
         var loadedIds = loaded.Select(p => (Guid: p.GetProperty(ReplyFields.Guid).GetString()!, Version: p.GetProperty(ReplyFields.Version).GetString()!,
             Path: p.GetProperty(ReplyFields.Path).GetString()!)).ToList();
-        var discovered = reply.GetProperty(ReplyFields.Discovered).EnumerateArray().ToLookup(d => d.GetProperty(ReplyFields.Guid).GetString()!);
+        var discovery = reply.GetProperty(ReplyFields.Discovered).EnumerateArray();
+        if (discovery.Any(d => !d.TryGetProperty(ReplyFields.Guid, out _) || !d.TryGetProperty(ReplyFields.Version, out _) || !d.TryGetProperty(ReplyFields.ProcessFiltered, out _)))
+        {
+            return Gate(Outcome.Inconclusive, "harness: ready lacks plugin discovery details; check for an older framework copy under BepInEx/plugins");
+        }
+
+        var discovered = discovery.ToLookup(d => d.GetProperty(ReplyFields.Guid).GetString()!);
         var selected = discovered.Where(g => !loadedIds.Any(l => l.Guid == g.Key))
             .SelectMany(g => g.Where(d => !d.GetProperty(ReplyFields.ProcessFiltered).GetBoolean())
                 .OrderByDescending(d => Version.Parse(d.GetProperty(ReplyFields.Version).GetString()!)).Take(1))
@@ -436,7 +442,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 }
 
                 var candidates = discovered[guid].Where(InEntry).ToList();
-                if (candidates.Count == 0)
+                if (candidates.Count < entry.Plugins.Count(p => p.Guid == guid))
                 {
                     broken.Add($"{entry.Source} ({guid})");
                     continue;
