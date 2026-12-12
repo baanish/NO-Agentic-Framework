@@ -473,6 +473,7 @@ A `camera` step frames a shot through the game's own camera.
 ## A private loopback group
 
 - A scenario's `"peers"` (`{ "host": { "role": "host", "mods": "clean", "plugins": [...] }, "vanilla": { "role": "client", "mods": "none" } }`, one host and at least one client) runs one retail `-autoHost` host and `-autoConnect 127.0.0.1` clients on loopback UDP, on the one Steam account, each in `<run>/peers/<name>/` with its own profile, `player.log` and trace. Mods, plugins and config go per peer.
+- Peer names must be unique even when compared without case. Windows would put `red` and `RED` in the same folder.
 - A framework client carries the framework (`clean` or `mirror`). A bare client (`"mods": "none"`) runs no Doorstop, and its trace, written by the runner, holds its `player.log` lines and `peer.alive`.
 - A step's `"on": "<peer>"` runs it against that peer (the host by default). A bare peer takes only wait, require and check steps on its log and `peer.alive`.
 - `net.role`, `net.transport`, `net.players`, `net.connections`, `net.error_kicks` and `net.rtt_ms` are available on framework peers in a loopback group, on a `--steam-mp` host and on a `--join` client. Lint a host or client with the same flag you use to run it. `net.connections` counts authenticated players on the host, including the host itself, and reads 0 on clients. `"lag": true` (or `{ "latency_ms", "drop" }`) runs the host on `LagUdp`.

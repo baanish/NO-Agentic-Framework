@@ -18,6 +18,7 @@ internal static class GroupTests
         ("the peer proof is the token's HMAC of the nonce, and a group refuses time, freeze, unfreeze and restart on every peer and spawn on a client", ProofAndRefusals),
         ("the outside check passes the game port on 127.0.0.1 alone, a dual-stack socket on ::ffff:127.0.0.1 among them, and names any other bind", OutsideBind),
         ("peers name one host and its clients; on names a step's peer; a bare peer reads only its log and peer.alive", PeersAndOn),
+        ("a bare client cannot share its host's folder by changing case", PeerFolderCase),
         ("groups accept five hours, a bare peer's too", TimeoutCaps),
         ("a group with two windowed peers refuses --resolution, which their tiled windows would drop; one with a single windowed peer takes it, and a group still takes --monitor", ResolutionRefused),
         ("a join target is a 17-digit SteamID64 over Steam or address:port over UDP (IPv6 unbracketed), with an optional password that may not start with '-'", JoinTargets),
@@ -188,6 +189,17 @@ internal static class GroupTests
         Expect(GroupRun.ResolutionRefusal(oneWindow, ["run", "g", "--resolution", "3840x2160"]) is null, "a group whose only windowed peer is the host takes --resolution");
         Expect(GroupRun.ResolutionRefusal(group, ["run", "g", "--monitor", "primary"]) is null, "a group takes --monitor");
         Expect(GroupRun.ResolutionRefusal(single, ["run", "s", "--resolution", "2560x1440"]) is null, "a single-player run takes --resolution");
+    }
+
+    static void PeerFolderCase()
+    {
+        const string group = """
+            "mission": "group_airborne", "peers": {
+              "red": { "role": "host", "mods": "clean" },
+              "RED": { "role": "client", "mods": "none" }
+            },
+            """;
+        ExpectContains(Errors(Check, group)[0], "peers.RED: shares a Windows folder with peer \"red\"");
     }
 
     static void PeersAndOn()
