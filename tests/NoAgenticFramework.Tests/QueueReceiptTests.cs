@@ -123,7 +123,10 @@ internal static class QueueReceiptTests
         var (runs, _) = RunQueue.Drive([old], () => "attempt", () => false, () => false,
             _ => ("", new Verdict(Outcome.Inconclusive, "recovery failed")), _ => { });
         ExpectContains(RunQueue.Receipt("checks", runs, null), "1 incomplete");
-        var pending = RunQueue.WithPending(runs, [old, old with { Text = "pending" }, old with { Text = "removed" }], "attempt\npending");
-        Expect(pending.Select(r => r.Text).SequenceEqual(["attempt", "pending"]), "receipt counted a removed or retried line");
+        var pending = RunQueue.Receipt("checks", [.. runs, old with { Text = "pending" }, old with { Text = "removed" }], "PC busy", "attempt\npending");
+        ExpectContains(pending, "2 refused");
+        string removed = RunQueue.Receipt("checks", [old], "PC busy", "other");
+        ExpectContains(removed, "0 refused");
+        ExpectContains(removed, "1 incomplete");
     }
 }

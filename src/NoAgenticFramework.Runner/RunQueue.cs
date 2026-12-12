@@ -317,13 +317,6 @@ public static class RunQueue
         }
     }
 
-    internal static List<QueueRun> WithPending(List<QueueRun> runs, List<QueueRun> done, string current)
-    {
-        var outstanding = Lines(current).Select(l => (l.Text, l.Occurrence)).ToHashSet();
-        outstanding.ExceptWith(runs.Select(r => (r.Text, r.Occurrence)));
-        return [.. runs, .. done.Where(r => r.Folder.Length == 0 && outstanding.Contains((r.Text, r.Occurrence)))];
-    }
-
     static bool? Restore(string dir)
     {
         var record = JsonNode.Parse(File.ReadAllText(Path.Combine(dir, Runs.Record)));
@@ -342,18 +335,20 @@ public static class RunQueue
         return true;
     }
 
-    internal static string Receipt(string folder, IReadOnlyList<QueueRun> runs, string? stopped)
+    internal static string Receipt(string folder, IReadOnlyList<QueueRun> state, string? stopped, string? current = null)
     {
         // Budget each field separately so a long reason cannot crowd out the reading or paths.
         static string Clip(string value, int limit) => value.Length <= limit ? value : value[..(limit - 3)] + "...";
         static string Location(string path) => path.Length <= 360 ? path : Path.GetRelativePath(Directory.GetCurrentDirectory(), path);
 
+        var lines = current is null ? null : Lines(current).Select(l => (l.Text, l.Occurrence)).ToHashSet();
+        var runs = state.Where(r => r.Folder.Length > 0 || lines is null || lines.Contains((r.Text, r.Occurrence))).ToList();
         var launched = runs.Where(r => r.Folder.Length > 0).ToList();
         int Count(string verdict) => launched.Count(r => r.Verdict == verdict);
         var text = new StringBuilder();
         text.AppendLine($"{launched.Count} runs: {Count("PASS")} PASS, {Count("MEASURED")} MEASURED, {Count("FAIL")} FAIL, {Count("INCONCLUSIVE")} INCONCLUSIVE, {runs.Count - launched.Count} refused");
         if (stopped is not null) text.AppendLine(Clip(stopped, 180));
-        var restores = runs.Select(r => r.RefusedFolder ?? r.Folder).Where(dir => dir.Length > 0).Select(dir => Evidence<bool?>(() => Restore(dir))).ToList();
+        var restores = state.Select(r => r.RefusedFolder ?? r.Folder).Where(dir => dir.Length > 0).Select(dir => Evidence<bool?>(() => Restore(dir))).ToList();
         text.AppendLine($"Restore: {restores.Count(x => x == true)} complete, {restores.Count(x => x == false)} incomplete, {restores.Count(x => x is null)} unknown");
         var first = runs.FirstOrDefault(r => r.Verdict == "FAIL") ?? runs.FirstOrDefault(r => r.Verdict == "INCONCLUSIVE");
         if (first is not null)
