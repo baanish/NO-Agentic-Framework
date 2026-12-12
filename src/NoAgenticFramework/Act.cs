@@ -722,6 +722,8 @@ internal static class Act
         return Plugin.Ok();
     }
 
+    static (int Frame, bool HideChat) lastShot = (-1, false);
+
     /// <summary>
     /// <c>screenshot name=</c>: answers accepted, and at the end of this frame captures the game's own frame with
     /// ScreenCapture.CaptureScreenshotAsTexture (spike C: the HUD overlay included, focused, unfocused and minimized) into
@@ -741,8 +743,14 @@ internal static class Act
             return Plugin.Refuse($"{CommandArgs.HideChat} takes true or false");
         }
 
+        if (lastShot.Frame == Time.frameCount && lastShot.HideChat != (hideChat == "true"))
+        {
+            return Plugin.Refuse("another screenshot has a different hide_chat setting for this frame; retry next frame");
+        }
+
+        lastShot = (Time.frameCount, hideChat == "true");
         string file = Protocol.ShotsFolder + "/" + name + ".png";
-        host.StartCoroutine(Capture(Path.Combine(runDir, Protocol.ShotsFolder), name, file, trace, sample, hideChat == "true"));
+        host.StartCoroutine(Capture(Path.Combine(runDir, Protocol.ShotsFolder), name, file, trace, sample, lastShot.HideChat));
         return Plugin.Ok((ReplyFields.Accepted, true), (ReplyFields.File, file));
     }
 
