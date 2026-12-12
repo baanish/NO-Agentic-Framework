@@ -26,6 +26,15 @@ internal static class VerdictTests
         ("a Unity exception with a frame in the plugin fails it: a global type, a sibling namespace, or a .NET-style frame", FramesOutsideThePluginNamespace),
         ("an expected error doesn't fail its plugin's log check, which counts it; any other error from the plugin still does", ExpectedErrorIsExcused),
         ("an expected error matched at least its min lines PASSes and one matched fewer FAILs the run, its Unity exceptions credited by frame", ExpectedErrorMissFails),
+        ("a clean startup needs no retraction", () => Startup("", Outcome.Pass)),
+        ("one startup error followed by its retraction passes", () => Startup(Inert + Retracted, Outcome.Pass)),
+        ("an unretracted startup error fails", () => Startup(Inert, Outcome.Fail)),
+        ("a retraction before the startup error fails", () => Startup(Retracted + Inert, Outcome.Fail)),
+        ("another plugin cannot retract the startup error", () => Startup(Inert + "[Info :Other] RETRACTED\n", Outcome.Fail)),
+        ("a retraction without an error fails", () => Startup(Retracted, Outcome.Fail)),
+        ("a second startup error fails even if both are retracted", () => Startup(Inert + Retracted + Inert + Retracted, Outcome.Fail)),
+        ("a retracted startup error does not excuse another error", () => Startup(Inert + Retracted + Fault, Outcome.Fail)),
+        ("a retracted startup error does not waive a required fault", () => Startup(Inert + Retracted, Outcome.Fail, requireFault: true)),
         ("a missed expected error in a run that stopped or stalled before its end, a launch refused at its gate included, is not judged, and the stop decides the verdict", ExpectedErrorUnjudgedAfterStop),
         ("a framework error leaves a missed expected error unjudged, and a run with no log to count it in is a harness stop a failed check still outranks", ExpectedErrorLogJudging),
         ("a missing plugin or framework log stops a passing run even without expected errors", MissingLog),
@@ -39,6 +48,7 @@ internal static class VerdictTests
         ("a measurement whose steps all held is MEASURED, exit 0, its reason listing what each record read", MeasuredRun),
         ("in a measurement a failed check is FAIL, a failed require or wait INCONCLUSIVE, and no record or an early stop never MEASURED", MeasuredFailsClosed),
         ("a player loss before a step that did not pass is told as before it began or during its window, and a restart in between clears it", PlayerLoss),
+        ("a shoot-down during a failed check is inconclusive unless checking survival or measuring", ShotDownDuringCheck),
         ("the owner's takeover ends the run INCONCLUSIVE owner:, naming its mission time and key or button, never harness:", OwnerTakeover),
         ("a takeover taints the run: it outranks a failed check before it, a failed log check after it and an outside touch", TakeoverTaints),
     };
@@ -264,6 +274,25 @@ internal static class VerdictTests
 
     static readonly ExpectedError[] FaultExpected = { new("NO Missile Indicators", "Injected fault", 1) };
 
+    const string Inert = "[Error :NO Missile Indicators] INERT\n";
+    const string Retracted = "[Info :NO Missile Indicators] RETRACTED\n";
+
+    static void Startup(string lines, Outcome outcome, bool requireFault = false)
+    {
+        var log = Log(lines);
+        const string source = "NO Missile Indicators";
+        var expected = new List<ExpectedError> { new(source, "INERT", 0, "RETRACTED") };
+        if (requireFault)
+        {
+            expected.AddRange(FaultExpected);
+        }
+
+        var results = Passing.Append(Verdict.LogCheck(log, source, Indicators, expected))
+            .Concat(Verdict.ExpectedErrors(log, source, Indicators, expected, judged: true)).ToList();
+        var verdict = Verdict.Decide(results, 3, Array.Empty<string>());
+        Expect(verdict.Outcome == outcome, $"expected {outcome}, got {verdict}");
+    }
+
     static void ExpectedErrorIsExcused()
     {
         var excused = Verdict.LogCheck(Log(Fault), "NO Missile Indicators", Indicators, FaultExpected);
@@ -312,6 +341,11 @@ internal static class VerdictTests
         var unjudged = Verdict.ExpectedErrors(Log(), "NO Missile Indicators", Indicators, FaultExpected, judged: false).Single();
         ExpectText($"{unjudged.Outcome} {unjudged.Detail}", "Inconclusive not judged, as the run stopped, stalled or logged a framework error: 0 lines, at least 1 expected");
         ExpectText(Verdict.Decide(stopped.Append(unjudged).ToList(), 5, Array.Empty<string>()).Reason, "setup: own.alive false");
+        var startup = new[] { new ExpectedError("NO Missile Indicators", "INERT", 0, "RETRACTED") };
+        var pending = Verdict.ExpectedErrors(Log(Inert), "NO Missile Indicators", Indicators, startup, judged: false).Single();
+        Expect(pending.Outcome == Outcome.Inconclusive, $"a stop before retraction leaves the pair unjudged, got {pending}");
+        var duplicate = Verdict.ExpectedErrors(Log(Inert + Inert), "NO Missile Indicators", Indicators, startup, judged: false).Single();
+        Expect(duplicate.Outcome == Outcome.Fail, $"a later retraction cannot excuse two errors, got {duplicate}");
         ExpectText(Verdict.Decide(Passing.Append(unjudged).ToList(), 5, Array.Empty<string>()).Reason, "harness: only 3 of 5 steps ran");
         var failed = Verdict.Decide(Passing.Take(2).Append(Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850")).Append(unjudged).ToList(), 5, Array.Empty<string>());
         Expect(failed.Outcome == Outcome.Fail, $"a failed check still decides the run, got {failed}");
@@ -470,6 +504,55 @@ internal static class VerdictTests
 
         var pressed = new[] { Event(0.5, EventNames.HumanInput, (EventFields.Device, EventFields.Mouse)), Event(5, EventNames.HumanInput, (EventFields.Device, EventFields.Key)) };
         Expect(Verdict.OutsideTouches(pressed, 3, 10).Count == 0, "a press inside the steps' window is the owner's, held off the aircraft by the input lock");
+    }
+
+    static void ShotDownDuringCheck()
+    {
+        Verdict Run(string path, int loss = 3, bool measure = false, double within = 1)
+        {
+            var results = InterpreterTests.RunBatch($$"""
+                { "check": { "path": "{{path}}", "eq": true }, "within": {{Format.Number(within)}}, "label": "indicator" }
+                """, (n, t) =>
+            {
+                var sample = Record(RecordKinds.Sample, t, (path, false));
+                return n == loss ? [Event(t, EventNames.Destroyed), sample] : [sample];
+            }, measure);
+            return Verdict.Decide(results, 1, [], measure);
+        }
+
+        var interrupted = Run("map_open");
+        ExpectText($"{interrupted.Outcome} {interrupted.Reason}", "Inconclusive setup: player aircraft destroyed at t=0.3 during check indicator");
+        Expect(Run("own.alive").Outcome == Outcome.Fail, "an explicit survival check still fails");
+        Expect(Run("map_open", measure: true).Outcome == Outcome.Fail, "checks in measurements still fail");
+        Expect(Run("map_open", loss: 20).Outcome == Outcome.Fail, "a later loss in the same trace read cannot excuse a failure");
+        Expect(Run("map_open", loss: 10, within: 0.95).Outcome == Outcome.Fail, "a loss after the deadline but at the deciding sample cannot excuse a failure");
+        var afterLoss = InterpreterTests.RunBatch("""
+            { "check": { "path": "map_open", "eq": false } },
+            { "check": { "path": "map_open", "eq": true } }
+            """, (n, t) =>
+        {
+            var sample = Record(RecordKinds.Sample, t, ("map_open", false));
+            return n == 1 ? [sample, Event(t, EventNames.Destroyed)] : [sample];
+        });
+        ExpectText(string.Join(", ", afterLoss.Select(r => r.Outcome)), "Pass, Fail");
+        var lateEvent = InterpreterTests.RunBatch("""
+            { "check": { "path": "map_open", "eq": true }, "within": 4 },
+            { "check": { "path": "map_open", "eq": true } }
+            """, (n, t) =>
+        {
+            var sample = Record(RecordKinds.Sample, t, ("map_open", n == 30));
+            return n == 31 ? [Event(3, EventNames.Eject), sample] : [sample];
+        });
+        ExpectText(string.Join(", ", lateEvent.Select(r => r.Outcome)), "Pass, Fail");
+        var afterSample = InterpreterTests.RunBatch("""
+            { "check": { "path": "map_open", "eq": true } }
+            """, (_, t) => [Record(RecordKinds.Sample, t, ("map_open", false)), Event(t, EventNames.Eject)]);
+        Expect(afterSample.Single().Outcome == Outcome.Fail, "an eject after the deciding sample cannot excuse the failure");
+        foreach (string name in new[] { EventNames.Destroyed, EventNames.Eject })
+        {
+            var survival = new NotCondition(new EventCondition { Name = name });
+            Expect(Verdict.InterruptedCheck(survival, "survival", [Event(1, name)]) is null, $"not {name} explicitly checks survival");
+        }
     }
 
     static void PlayerLoss()

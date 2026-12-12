@@ -28,16 +28,22 @@ internal static class ScenarioFileTests
         ("saved loadouts validate their shape offline and their count against the game's hardpoint sets", SavedLoadoutCounts),
         ("mods defaults to mirror; a tier this build doesn't run is refused", Tiers),
         ("a wait or log without a timeout is refused", WaitWithoutTimeout),
+        ("sleep counts sim seconds from its first sample without a condition", Sleep),
         ("every error is reported, not only the first", AllErrors),
         ("a plugins entry listed twice is refused", PluginsEntryTwice),
         ("a bound of the wrong type for its path is refused", BoundOfTheWrongType),
         ("a timeout shorter than the hold and for windows is refused", TimeoutTooShort),
+        ("the timeout budget follows the speed plan and its 1x windows", PlannedHoldBudget),
+        ("staging plays at 1x despite a faster scenario speed", StagedHoldBudget),
+        ("automatic slow motion lengthens a hold", SlowHoldBudget),
         ("runs accept a five-hour timeout and refuse anything longer", TimeoutCap),
         ("conditions nest: all, any and not over fields, events and logs", ConditionsNest),
         ("an unknown event or event field is refused with the valid set", UnknownEvent),
         ("a missile path or filter names an earlier spawn, and a spawn name is one unique path segment", MissilePathsNeedASpawn),
         ("a string outside a path's or event field's fixed values is refused", ChoicesAreChecked),
         ("an event filter of the wrong type is refused", EventFilterOfTheWrongType),
+        ("command size includes the JSON envelope and escaped arguments", CommandSize),
+        ("lint counts the generated UI watch and config dry runs", GeneratedCommandSize),
         ("since must name an earlier mark step", SinceNeedsAnEarlierMark),
         ("a log regex that doesn't compile is refused", BadRegex),
         ("an unknown command argument is refused with that command's arguments", UnknownCommandArgument),
@@ -56,6 +62,7 @@ internal static class ScenarioFileTests
         ("a freeze pairs with an unfreeze after it, nests in none, and holds no time, restart or slices step; its holds count wall seconds in the budget", FreezePairs),
         ("a missing or wrong-shaped ui gets one error naming it; with_text \"\" is refused; a screenshot names one file, unique in any case", UiArgumentsAndShots),
         ("a unit spawn's name keys contacts and act targets until a restart; an act step does one thing", ActsAndUnitSpawns),
+        ("act rearm takes only true and only offline", Rearm),
         ("ai and analyze steps name units, shot_valid an earlier analysis, and a condition reads the player tier or the truth tier, never both", AiStepsAndTruthTier),
         ("a record step reads a path, or an event's field since a mark; a measurement needs a record and no check, any other scenario a check", RecordsAndMeasure),
         ("truth.units, truth.missiles and seen_by_enemy are truth paths, keyed by mission unit and missile spawn, typed, with fixed values", TruthPaths),
@@ -91,11 +98,17 @@ internal static class ScenarioFileTests
         string folder = AppContext.BaseDirectory.Replace('\\', '/').TrimEnd('/');
         string top = $"{Top} \"plugins\": [\"{folder}\"],";
         string Field(string entries) => $"{top} \"expected_errors\": [ {entries} ],";
-        ExpectContains(ScenarioFile.List(Templates), "Expected errors (\"expected_errors\": [ { fields } ], each an error a plugin under test must log, which its log check excuses; min defaults to 1): source, contains, min");
+        ExpectContains(ScenarioFile.List(Templates), "Expected errors (\"expected_errors\": [ { fields } ], min defaults to 1; use retracted_by instead for one optional error followed by its retraction): source, contains, min, retracted_by");
         Expect(Parse(Check, top).ExpectedErrors.Count == 0, "no field expects no error");
         var expected = Parse(Check, Field("{ \"source\": \"My Mod\", \"contains\": \"boom\" }, { \"source\": \"My Mod\", \"contains\": \"bang\", \"min\": 3 }")).ExpectedErrors;
         Expect(expected.SequenceEqual(new[] { new ExpectedError("My Mod", "boom", 1), new ExpectedError("My Mod", "bang", 3) }), "two entries, min 1 by default: " + string.Join(", ", expected));
-        ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"text\": \"boom\" }"))[0], "expected_errors[0]: unknown field \"text\" (valid: source, contains, min)");
+        var optional = Parse(Check, Field("""{ "source": "My Mod", "contains": "INERT", "retracted_by": "RETRACTED" }""")).ExpectedErrors.Single();
+        Expect(optional == new ExpectedError("My Mod", "INERT", 0, "RETRACTED"), $"unexpected rule: {optional}");
+        ExpectText(Errors(Check, Field("""{ "source": "My Mod", "contains": "boom", "retracted_by": " " }"""))[0],
+            "expected_errors[0].retracted_by: nonblank text in a later line from the same plugin");
+        ExpectText(Errors(Check, Field("""{ "source": "My Mod", "contains": "boom", "retracted_by": "fixed", "min": 1 }"""))[0],
+            "expected_errors[0]: use min for a required error or retracted_by for an optional error, not both");
+        ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"text\": \"boom\" }"))[0], "expected_errors[0]: unknown field \"text\" (valid: source, contains, min, retracted_by)");
         ExpectText(Errors(Check, Field("{ \"contains\": \"boom\" }"))[0], "expected_errors[0].source: the log source of a plugin under test, as in its BepInPlugin attribute");
         ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"contains\": \"\" }"))[0],
             "expected_errors[0].contains: the text the error line holds, matched case-sensitively anywhere in it, its stack trace included");
@@ -103,7 +116,7 @@ internal static class ScenarioFileTests
         ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"contains\": \"boom\", \"min\": 1.5 }"))[0], "expected_errors[0].min: a whole number of lines, 1 or more");
         ExpectText(Errors(Check, Field("{ \"source\": \"My Mod\", \"contains\": \"boom\" }, { \"source\": \"My Mod\", \"contains\": \"boom\", \"min\": 2 }"))[0],
             "expected_errors[1]: My Mod containing \"boom\" is already expected");
-        ExpectText(Errors(Check, Field("\"boom\""))[0], "expected_errors[0]: needs an object (valid: source, contains, min)");
+        ExpectText(Errors(Check, Field("\"boom\""))[0], "expected_errors[0]: needs an object (valid: source, contains, min, retracted_by)");
         ExpectText(Errors(Check, $"{top} \"expected_errors\": {{ }},")[0], "expected_errors: needs a list");
         ExpectText(Errors(Check, Field("{ \"source\": \"NO Agentic Framework\", \"contains\": \"boom\" }"))[0],
             "expected_errors[0].source: \"NO Agentic Framework\" is no plugin under test (the framework's own errors mean the run can't be judged, so none is expected)");
@@ -346,6 +359,20 @@ internal static class ScenarioFileTests
             "truth.missiles.m1.seeker_mode is one of active_lock, active_search, passive, never \"locked\"");
     }
 
+    static void Rearm()
+    {
+        const string steps = "{ \"act\": { \"rearm\": true } }, " + Check;
+        ExpectText(Parse(steps).Steps[0].Label, "rearm=true");
+        foreach (var value in new[] { "false", "\"true\"" })
+            ExpectContains(Errors("{ \"act\": { \"rearm\": " + value + " } }, " + Check)[0], "steps[0].act.rearm: is true");
+        const string offline = "steps[0].act.rearm: requires offline single player";
+        const string group = "\"mission\": \"group_airborne\", \"peers\": { \"host\": { \"role\": \"host\" }, \"client\": { \"role\": \"client\" } },";
+        ExpectText(Errors(steps, group)[0], offline);
+        string scenario = $"{{ {Top} \"steps\": [ {steps} ] }}";
+        foreach (bool joined in new[] { false, true })
+            ExpectText(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, steamHost: !joined, joined: joined))[0], offline);
+    }
+
     static void ActsAndUnitSpawns()
     {
         const string T1 = "{ \"spawn\": { \"kind\": \"aircraft\", \"type\": \"COIN\", \"back_m\": -3000, \"speed_mps\": 150, \"name\": \"T1\" } }, ";
@@ -523,6 +550,13 @@ internal static class ScenarioFileTests
             "steps[1].screenshot.name: an earlier screenshot step is already named \"arrow\" (Windows file names ignore case)");
         ExpectContains(Errors("{ \"screenshot\": { \"name\": \"../a\" } }, " + Check)[0], "steps[0].screenshot: needs a \"name\" of letters, digits, _ and -");
         Expect(Parse("{ \"screenshot\": { \"name\": \"arrow-1\" } }, " + Check).Steps.Count == 2, "letters, digits and - name a screenshot");
+        foreach (string hide in new[] { "true", "false" })
+        {
+            var shot = Parse("{ \"screenshot\": { \"name\": \"map\", \"hide_chat\": " + hide + " } }, " + Check).Steps[0];
+            ExpectText(string.Join(" ", shot.Args), "name=map hide_chat=" + hide);
+        }
+        ExpectContains(Errors("{ \"screenshot\": { \"name\": \"map\", \"hide_chat\": \"true\" } }, " + Check)[0],
+            "steps[0].screenshot.hide_chat: takes true or false");
     }
 
     static void ContactsByName()
@@ -866,6 +900,30 @@ internal static class ScenarioFileTests
         ExpectContains(Errors("{ \"log\": \"loaded\" }, " + Check)[0], "a log needs \"timeout\"");
     }
 
+    static void Sleep()
+    {
+        var step = Parse("{ \"sleep\": 1.5 }, " + Check).Steps[0];
+        var window = new Window(10, step.DeadlineS, step.HoldS, 1);
+        window.TimeScale(10, 4);
+        var scope = new ConditionScope(Array.Empty<TraceRecord>(), 0);
+        WindowState Feed(double t) => window.Feed(t, step.Condition!.Read(new TraceRecord { T = t }, scope));
+        Expect(Feed(10.1) == WindowState.Pending && Feed(11.5) == WindowState.Pending && Feed(11.6) == WindowState.Met,
+            "at 4x, sleep ends 1.5 sim seconds after the first sample");
+        step = Parse("{ \"sleep\": 0.000001 }, " + Check).Steps[0];
+        window = new Window(0, step.DeadlineS, step.HoldS, 1);
+        Expect(Feed(0) == WindowState.Pending && Feed(0.001) == WindowState.Met, "even a sub-millisecond sleep needs sim time to advance");
+        ExpectContains(Errors("{ \"sleep\": 0 }, " + Check)[0], "sleep: needs a number above zero");
+        ExpectContains(Errors("{ \"sleep\": 18001 }, " + Check)[0], "sleep takes at most 18,000 sim seconds");
+        ExpectContains(Errors("{ \"freeze\": {} }, { \"sleep\": 1 }, { \"unfreeze\": {} }, " + Check)[0], "sleep is refused while");
+        const string longSleep = "{ \"sleep\": 1800 }, " + Check;
+        Parse(longSleep, Top + " \"speed\": 4, \"timeout\": 600,");
+        ExpectContains(Errors(longSleep, Top + " \"speed\": 1, \"timeout\": 600,")[0], "can't fit the steps' 1,800 s");
+        Scenario Override(int speed, SpeedFlag flag) => ScenarioFile.Parse(
+            $"{{ {Top} \"speed\": {speed}, \"timeout\": 600, \"steps\": [ {longSleep} ] }}", Templates, "test", Templates, speedFlag: flag);
+        Override(1, new SpeedFlag(4, "--speed 4"));
+        ExpectContains(Refused(() => Override(4, new SpeedFlag(1, "--realtime")))[0], "can't fit the steps' 1,800 s");
+    }
+
     static void AllErrors()
     {
         var e = Errors("{ \"spawnn\": {} }, { \"check\": { \"path\": \"own.nope\", \"gt\": 1 }, \"within\": -1 }", "\"mission\": \"nowhere\", \"mods\": \"clean\", \"sound\": true,");
@@ -894,10 +952,37 @@ internal static class ScenarioFileTests
         Expect(Parse("{ \"check\": { \"path\": \"own.alive\", \"eq\": true } }").Steps[0].Condition is FieldCondition { Value: true }, "own.alive eq true is valid");
     }
 
-    /// <summary>The smoke template's steps with "timeout": 60: every run would end harness: at the timeout.</summary>
+    static void StagedHoldBudget()
+    {
+        const string scenario = """
+            { "mission": "airborne", "timeout": 180, "speed": 4, "steps": [
+              { "check": { "path": "own.alive", "eq": true }, "for": 300 }
+            ] }
+            """;
+        ExpectContains(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, launch: true, stage: true))[0], "300 s of hold");
+    }
+
+    static void SlowHoldBudget() =>
+        ExpectContains(Errors("""{ "check": { "path": "own.alive", "eq": true }, "for": 100 }""", Top + " \"speed\": 0.5, \"timeout\": 150,")[0], "200 s of hold");
+
+    static void PlannedHoldBudget()
+    {
+        const string hold = """{ "check": { "path": "own.alive", "eq": true }, "for": 300 }""";
+        const string fast = Top + " \"speed\": 4,";
+        Parse(hold, fast + " \"timeout\": 180,");
+        string scenario = $"{{ {fast} \"timeout\": 180, \"steps\": [{hold}] }}";
+        ExpectContains(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, speedFlag: new SpeedFlag(1, "--realtime")))[0], "300 s of hold");
+        ExpectContains(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, joined: true))[0], "300 s of hold");
+        ExpectContains(Errors(hold, fast + " \"timeout\": 75,")[0], "75 s of hold");
+        ExpectContains(Errors("{ \"perf\": {} }, " + hold, fast + " \"timeout\": 180,")[0], "300 s of hold");
+        const string wait = """{ "wait": { "path": "own.alive", "eq": true }, "hold": 10, "timeout": 20 }""";
+        ExpectContains(Errors(wait + ", " + hold, Top + " \"timeout\": 85,")[0], "85 s of hold");
+    }
+
+    /// <summary>The smoke template's steps at 1x with "timeout": 60: every run would end harness: at the timeout.</summary>
     static void TimeoutTooShort() =>
         ExpectContains(Errors("{ \"wait\": { \"path\": \"own.alt_msl_m\", \"near\": 3000, \"tol\": 100 }, \"timeout\": 30, \"hold\": 3 }, "
-                + "{ \"check\": { \"path\": \"own.alt_msl_m\", \"near\": 3000, \"tol\": 100 }, \"for\": 60 }", "\"mission\": \"airborne\", \"mods\": \"clean\", \"timeout\": 60,")[0],
+                + "{ \"check\": { \"path\": \"own.alt_msl_m\", \"near\": 3000, \"tol\": 100 }, \"for\": 60 }", Top + " \"speed\": 1, \"timeout\": 60,")[0],
             "timeout: 60 s can't fit the steps' 63 s of hold and for windows");
 
     static void TimeoutCap()
@@ -973,6 +1058,26 @@ internal static class ScenarioFileTests
         }
 
         ExpectContains(Errors("{ \"check\": { \"event\": \"ai_launch\", \"shooter\": { \"lt\": 1 } } }")[0], "steps[0].check.shooter: shooter is a string");
+    }
+
+    static void CommandSize()
+    {
+        static string Mark(string text) => "{ \"mark\": { \"label\": \"" + text + "\" } }, " + Check;
+        Parse(Mark(new string('x', 2002)));
+        ExpectText(Errors(Mark(new string('x', 2048)))[0], "steps[0].mark: 2094 UTF-8 bytes, the game accepts at most 2048");
+        ExpectContains(Errors(Mark(new string('é', 334)))[0], "2050 UTF-8 bytes");
+    }
+
+    static void GeneratedCommandSize()
+    {
+        string value = new string('x', 1952);
+        ExpectContains(Errors(Check, Top + $" \"ui\": [\"{new string('x', 2048)}\"],")[0], "ui: watch: 2092 UTF-8 bytes");
+        ExpectContains(Errors(Check, Mirror + $$""" "config": { "g": { "S": { "BusyMs": "{{value}}" } } },""")[0],
+            "config.g.S.BusyMs: dry run of config: 2049 UTF-8 bytes");
+        ExpectContains(Errors(Slicing.Replace("\"on\": 2", $"\"on\": \"{value}\"") + Check, Mirror)[0],
+            "steps[0].slices: dry run of config: 2049 UTF-8 bytes");
+        string step = $$"""{ "config": { "guid": "g", "section": "S", "key": "BusyMs", "value": "{{value}}" } }""";
+        ExpectContains(Errors(step + ", " + Check, Mirror)[0], "steps[0].config: dry run of config: 2049 UTF-8 bytes");
     }
 
     static void SinceNeedsAnEarlierMark()

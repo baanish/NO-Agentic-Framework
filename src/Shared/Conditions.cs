@@ -472,6 +472,7 @@ public sealed class Window(double start, double deadline, double hold, double ma
     public Reading Decisive { get; private set; }
 
     public double DecidedAt { get; private set; }
+    public double? MissedDeadline { get; private set; }
     public double HeldFor { get; private set; }
     public int Samples { get; private set; }
 
@@ -501,6 +502,10 @@ public sealed class Window(double start, double deadline, double hold, double ma
 
         prevT = t;
         gapS = 0;
+        if (runStart is null && deadline > 0 && t > failAt + 1e-6)
+        {
+            MissedDeadline = failAt;
+        }
         if (!r.Ok)
         {
             runStart = null;
@@ -509,7 +514,7 @@ public sealed class Window(double start, double deadline, double hold, double ma
             return t >= failAt ? WindowState.Failed : WindowState.Pending;
         }
 
-        if (runStart is null && deadline > 0 && t > failAt + 1e-6)
+        if (MissedDeadline is not null)
         {
             Decisive = r with { Ok = false, Detail = $"{r.Detail}, first at t={Format.Number(t)}, past the deadline" };
             return WindowState.Failed;

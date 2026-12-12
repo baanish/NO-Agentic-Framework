@@ -222,7 +222,7 @@ public sealed class Plugin : BaseUnityPlugin
             Command(CommandNames.Screenshot, a => Act.Screenshot(a, this, runDir, trace!, w => writeSample!(w, null))),
             Command(CommandNames.Camera, ScreenshotCamera.Command),
             Command(CommandNames.Video, a => video!.Command(a, runDir, trace!)),
-            Command(CommandNames.Act, a => Act.Controls(a, held)),
+            Command(CommandNames.Act, a => Act.Controls(a, held, Logger.LogInfo)),
             Command(CommandNames.Restart, RestartCommand),
             Command(CommandNames.Ai, GameAi.Command),
             Command(CommandNames.Analyze, GameAi.Analyze),
@@ -279,11 +279,9 @@ public sealed class Plugin : BaseUnityPlugin
             Logger.LogInfo("Session runs in multiplayer under --steam-mp.");
         }
 
-        if (gate == GateStates.Violation && !quitRequested)
+        if (gate == GateStates.Violation)
         {
-            Logger.LogError($"Quitting: {why}. The framework runs only in offline single player{(group != null ? " or its private loopback group" : "")}.");
-            Fly.Release("quitting");
-            quitRequested = true;
+            RequestQuit(steamMp ? why : $"{why}. The framework runs only in offline single player{(group != null ? " or its private loopback group" : "")}.");
         }
 
         // The runner pings during long windows, so silence this long means nobody is driving the game.
@@ -1003,6 +1001,11 @@ public sealed class Plugin : BaseUnityPlugin
         if (remote is { Joining: true } && JoinRules.Refusal(name) is { } refusedJoined)
         {
             return Refuse(refusedJoined);
+        }
+
+        if (remote is { Joining: false } && name == CommandNames.Restart)
+        {
+            return Refuse(JoinRules.SteamHostRestartRefusal);
         }
 
         if (name != CommandNames.Ready && name != CommandNames.Ping && name != CommandNames.Quit && Gate(out string why) != GateStates.Active)

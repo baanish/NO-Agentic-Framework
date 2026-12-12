@@ -71,7 +71,7 @@ internal static class CliArguments
         status reads session and restore state without changing it; an optional run folder selects a finished run.
         version (or --version) prints the runner's version, its bundled plugin's version and the commit it was built from, when known.
         --steam-mp on run or launch hosts the scenario's mission as a Steam game (another PC joins with -autoConnect <host
-        SteamID64> from a different Steam account) and allows Steam or UDP multiplayer; it refuses peers. The game has no
+        SteamID64> from a different Steam account) and allows Steam or UDP multiplayer; it refuses peers and restart. The game has no
         password: any account that knows the host's SteamID64 can join while it runs.
         --join on run is the other half: the game boots to its menu, waits there until the game lists the units it needs (up to
         60 s) and the aircraft catalog settles, joins the target as the game's -autoConnect would (a SteamID64 over Steam,

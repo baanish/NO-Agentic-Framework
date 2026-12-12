@@ -45,6 +45,11 @@ internal static class Interactive
             return NotDelivered("no session is live: its game had exited, so this call recovered the session instead");
         }
 
+        if (Channel.SizeError(command, arguments) is { } sizeError)
+        {
+            return NotDelivered(sizeError);
+        }
+
         // In live, BepInEx saves a set value into the install's config of that plugin.
         if (marker.LiveGameDir is not null && command == CommandNames.Config && arguments.Any(a => a.StartsWith(CommandArgs.Value + "="))
             && arguments.LastOrDefault(a => a.StartsWith(CommandArgs.DryRun + "=", StringComparison.Ordinal)) is null or (CommandArgs.DryRun + "=false")
@@ -78,11 +83,18 @@ internal static class Interactive
         try
         {
             bool recovered = false;
-            using var session = Session.Take(Session.Stop, m =>
+            using var session = Session.TryTake(Session.Stop, m =>
             {
                 Recover(m, Console.WriteLine);
                 recovered = true;
             });
+            if (session is null)
+            {
+                string run = Session.RequestStop(Session.ReadMarker());
+                Console.WriteLine($"the runner finished and verified the restore for {run}");
+                return 0;
+            }
+
             if (session.Marker is not { } marker)
             {
                 if (!recovered)
@@ -120,7 +132,7 @@ internal static class Interactive
             session.Release();
             return 0;
         }
-        catch (HarnessException e)
+        catch (Exception e) when (e is HarnessException or IOException or UnauthorizedAccessException or JsonException)
         {
             Console.WriteLine("stop: " + e.Message);
             return 2;

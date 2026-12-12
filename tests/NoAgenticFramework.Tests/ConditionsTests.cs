@@ -15,6 +15,7 @@ internal static class ConditionsTests
         ("eq compares strings exactly", EqOnStrings),
         ("all needs every part, any needs one, not inverts", Combinators),
         ("an event matches only inside its window and with every filter", EventWindowAndFilters),
+        ("a negated focus loss check fails when the game loses focus", FocusLoss),
         ("since opens the window at the latest mark with that label", SinceMark),
         ("a log condition matches per line, from one source, or any but the framework's", LogPerLine),
         ("a number event filter may compare, and a miss names the closest event's value", EventNumberBound),
@@ -132,6 +133,15 @@ internal static class ConditionsTests
         ExpectText(string.Join(" ", new AllCondition(new Condition[] { level, new NotCondition(wingsLevel) }).Paths), "own.alt_msl_m own.roll_deg");
         var events = new AllCondition(new Condition[] { new EventCondition { Name = EventNames.WarningOn }, new AnyCondition(new Condition[] { level, new NotCondition(new EventCondition { Name = EventNames.Destroyed }) }) });
         ExpectText(string.Join(" ", events.Events), "warning_on destroyed");
+    }
+
+    static void FocusLoss()
+    {
+        const string step = """{ "check": { "not": { "event": "focus_changed", "focused": false } } }""";
+        var check = ScenarioFileTests.Parse(step).Steps[0].Condition!;
+        var trace = new List<TraceRecord> { Event(1, EventNames.FocusChanged, (SampleFields.Focused, false)) };
+        Expect(!check.Read(Sample(2), new ConditionScope(trace, 0)).Ok, "the trace records a focus loss");
+        ExpectContains(ScenarioFileTests.Errors(step.Replace("false", "\"false\""))[0], "focused is a boolean");
     }
 
     /// <summary>

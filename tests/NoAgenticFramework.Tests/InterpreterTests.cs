@@ -28,6 +28,7 @@ internal static class InterpreterTests
         ("physical input marks the runner's record window while the following check still passes", MeasurementInput),
         ("the ready gate refuses a saved loadout count mismatch before any scenario step", SavedLoadoutGate),
         ("staging completes only after every step passes and stops at a failed check or require", StagingCompletion),
+        ("a stop after a command prevents the next command and interrupts a final command", StopBetweenCommands),
         ("staging refuses an unknown catalog key and a different player aircraft before steps", StagedAircraftGate),
         ("a video failure during a wait counts the video once and leaves later steps unrun", VideoFailureStopsSteps),
         ("a recording that holds the game's frame past the stall limit is no stall: the wait after it passes once sim time moves again", RecordingHoldsFrame),
@@ -403,14 +404,14 @@ internal static class InterpreterTests
     /// <paramref name="steps"/> against samples the game writes 0.1 s apart: the first 30, from <paramref name="sample"/> by
     /// number and time since the first step began, land in one read inside the first step's window, then one a read.
     /// </summary>
-    static List<StepResult> RunBatch(string steps, Func<int, double, TraceRecord[]> sample)
+    internal static List<StepResult> RunBatch(string steps, Func<int, double, TraceRecord[]> sample, bool measure = false)
     {
         var clock = new TestClock();
         using var process = Process.GetCurrentProcess();
         var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", Array.Empty<PluginEntry>(), Array.Empty<ConfigSetting>()),
             Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
         var records = (List<TraceRecord>)peer.Trace.Records;
-        var scenario = new Scenario { MissionName = "long_run", TimeoutS = 30, Steps = ScenarioFileTests.Parse(steps).Steps };
+        var scenario = new Scenario { MissionName = "long_run", TimeoutS = 30, Steps = ScenarioFileTests.Parse(steps).Steps, Measure = measure };
         var results = new List<StepResult>();
         Interpreter? interpreter = null;
         int readyTicks = 0, n = 0;
@@ -455,8 +456,19 @@ internal static class InterpreterTests
             stage: true, finished: i => Expect(i.Completed, "successful staging completes after all steps"));
     }
 
+    static void StopBetweenCommands()
+    {
+        const string first = """{ "check": { "path": "own.alive", "eq": true } }, { "screenshot": { "name": "a" } }""";
+        foreach (string steps in new[] { first, first + """, { "screenshot": { "name": "b" } }""" })
+        {
+            var run = RunSteps(steps, 1, stopAfterScreenshot: true);
+            Expect(run.Sent.Count == 1, "only the first screenshot was sent");
+            Expect(run.Results.Last().Detail.StartsWith("owner:"), "the stop interrupted execution, not a harness error");
+        }
+    }
+
     static (List<string> Sent, List<StepResult> Results, IReadOnlyList<TraceRecord> Trace) RunSteps(string steps, double speed, int vsync = 0, int cap = 1000, bool stage = false, Action<Interpreter>? finished = null,
-        double recordingHoldS = 0)
+        double recordingHoldS = 0, bool stopAfterScreenshot = false)
     {
         var clock = new TestClock();
         using var process = Process.GetCurrentProcess();
@@ -535,7 +547,8 @@ internal static class InterpreterTests
                 videoRecording = false;
             }
             records.Add(Record(RecordKinds.Sample, sampleT += frozenFrom is null ? 0.1 : 0, ("own.alive", true), (RecordFields.WallTime, 600 + clock.Seconds)));
-        }, results.Add, () => false, clock, clock.Advance, speed, stage);
+        }, results.Add, () => false, clock, clock.Advance, speed, stage,
+            operatorStop: () => stopAfterScreenshot && results.Any(r => r.Kind == CommandNames.Screenshot) ? Session.OperatorStop(Program.Fixture("sweep/stopped"), null) : null);
         interpreter.Run(p =>
         {
             p.Game = process;

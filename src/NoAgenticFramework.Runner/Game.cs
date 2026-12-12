@@ -128,11 +128,11 @@ public static partial class Game
 
         // A mod's Build.ps1 -Install waits for the game to exit, then copies into BepInEx/plugins (NO-Missile-Indicators/build/
         // Build.ps1:31-34): in live it would copy under the run, and between the run's exit and its restore.
-        const string Shells = "Get-CimInstance Win32_Process -Filter \"Name='pwsh.exe' or Name='powershell.exe'\" | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }";
-        if (live && Tool("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(Shells))])
-            .Out.Split('\n').FirstOrDefault(IsInstallWaiter) is { } waiter)
+        if (live)
         {
-            throw new HarnessException($"a Build.ps1 -Install waiter is pending (PowerShell pid {waiter.Trim()}); live runs once it has copied and exited");
+            string probe = "Get-CimInstance Win32_Process -Filter \"Name='pwsh.exe' or Name='powershell.exe'\""
+                + $" | Where-Object {{ [regex]::IsMatch([string]$_.CommandLine, '{InstallWaiterPattern}', 'CultureInvariant') }} | Select-Object -ExpandProperty ProcessId";
+            RefuseInstallWaiters(Tool("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(probe))]).Out);
         }
 
         if (Process.GetProcessesByName("steam").Length == 0)
@@ -169,9 +169,15 @@ public static partial class Game
         }
     }
 
+    internal static void RefuseInstallWaiters(string output)
+    {
+        foreach (var line in output.Split('\n'))
+            if (int.TryParse(line.Split(' ')[0], out var pid) && pid > 0)
+                throw new HarnessException($"a Build.ps1 -Install waiter is pending (PowerShell pid {pid}); live runs once it has copied and exited");
+    }
+
     /// <summary>A PowerShell command line that runs a mod's Build.ps1 with -Install, in any case.</summary>
-    public static bool IsInstallWaiter(string commandLine) =>
-        commandLine.Contains("Build.ps1", StringComparison.OrdinalIgnoreCase) && commandLine.Contains("-Install", StringComparison.OrdinalIgnoreCase);
+    internal const string InstallWaiterPattern = @"(?is)^(?=.*Build\.ps1)(?=.*-Install)";
 
     public static string MissionFolder(string missionName) => Path.Combine(MissionsDir, "_agentic " + missionName);
 
@@ -380,12 +386,14 @@ public static partial class Game
     /// starts with it and the player's Steam launch options apply: the process started here is Steam's, which hands the
     /// arguments to the running client and exits, and the game's own PID is the NuclearOption process that appears next.
     /// </summary>
-    public static Process Launch(string gameDir, IReadOnlyList<string> arguments, IReadOnlyCollection<int> ours, bool steam = false)
+    public static Process Launch(string gameDir, IReadOnlyList<string> arguments, IReadOnlyCollection<int> ours, bool steam = false, Action? onLaunch = null)
     {
         RefuseOwnerGame(ours);
         if (!steam)
         {
-            return Process.Start(StartInfo(gameDir, arguments, steamExe: null))!;
+            var process = Process.Start(StartInfo(gameDir, arguments, steamExe: null)) ?? throw new HarnessException("no game process started");
+            onLaunch?.Invoke();
+            return process;
         }
 
         var before = RunningGamePids();
@@ -394,7 +402,9 @@ public static partial class Game
         {
         }
 
-        var game = Process.GetProcessById(NewGamePid(before, RunningGamePids, Thread.Sleep));
+        int pid = NewGamePid(before, RunningGamePids, Thread.Sleep);
+        onLaunch?.Invoke();
+        var game = Process.GetProcessById(pid);
 
         // A Process opened by PID holds no handle, and without one ExitCode throws once the game has exited.
         _ = game.SafeHandle;
@@ -471,13 +481,15 @@ public static partial class Game
     /// may not repeat: the game applies every occurrence in order (CommandParser.Parse), so a later one would replace the
     /// mission, the network mode, the window, the frame cap or the log the run reads. Then the game's other ways online
     /// (<c>-joinLobby</c>, <c>-address</c>, <c>-DedicatedServer</c>, <c>-SteamServerInit</c>), which the offline guarantee
-    /// keeps out. The framework's own flags all start with <c>-agentic</c> and Doorstop's with <c>--doorstop-</c>, so those go by prefix.
+    /// keeps out, and the game's utilities that write missions outside the run folder. The framework's own flags all
+    /// start with <c>-agentic</c> and Doorstop's with <c>--doorstop-</c>, so those go by prefix.
     /// </summary>
     internal static readonly string[] RunnerArgs =
     [
         "-ServerRemoteCommands", "-autoHost", "-autoConnect", "-mission", "-state", "-socket", "-port", "-closeafter", "-screen-fullscreen", "-limitframerate",
         "-batchmode", "-nographics", "-popupwindow", "-screen-width", "-screen-height", "-logFile", "-crash-report-folder",
         "-joinLobby", "-address", "-DedicatedServer", "-SteamServerInit",
+        "-upgradeMission", "-createtestmission",
     ];
 
     static readonly string[] RunnerArgPrefixes = [Protocol.LaunchFlag, "--doorstop-"];

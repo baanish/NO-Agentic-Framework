@@ -35,7 +35,8 @@ namespace NoAgenticFramework.Runner;
 internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAfterMark = null, bool Launch = false, bool Input = false, bool Digest = false,
     (int Width, int Height)? Window = null, IReadOnlyList<string>? ComputerUse = null, bool SteamMp = false, Display? Monitor = null,
     bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Mute = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
-    string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false, (int Width, int Height)? Resolution = null);
+    string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false, (int Width, int Height)? Resolution = null,
+    Action<string>? OnLaunch = null);
 
 internal static class Program
 {
@@ -216,16 +217,16 @@ internal static class Program
             }
         }
 
-        Scenario LoadRunScenario(string path)
+        Scenario LoadRunScenario(string path, RunOptions options)
         {
-            var scenario = ScenarioFile.Load(path, Templates, gameDir: install, steamHost: options.SteamMp || options.Join is not null, joined: options.Join is not null);
+            var scenario = ScenarioFile.Load(path, Templates, gameDir: install, steamHost: options.SteamMp || options.Join is not null, joined: options.Join is not null, speedFlag: options.Speed);
             return options.Join is null ? scenario : ScenarioFile.Joined(scenario);
         }
 
         // A run's verdict, or null when it was refused before launch, with the reason printed.
         Verdict? RunScenario(string path, RunOptions options)
         {
-            if (Load(() => LoadRunScenario(path), launching: true) is not { } scenario)
+            if (Load(() => LoadRunScenario(path, options), launching: true) is not { } scenario)
             {
                 return null;
             }
@@ -256,7 +257,7 @@ internal static class Program
                 Console.WriteLine(errors.Count == 0 ? $"OK {path}" : $"{errors.Count} lint error(s)");
                 return errors.Count == 0 ? 0 : 2;
             case ["lint", var path, ..]:
-                var linted = Load(() => LoadRunScenario(path), launching: false);
+                var linted = Load(() => LoadRunScenario(path, options), launching: false);
                 if (linted is null)
                 {
                     return 2;
@@ -269,13 +270,14 @@ internal static class Program
             case ["run", var path, ..]:
                 return RunScenario(path, options)?.ExitCode ?? 2;
             case ["queue", var path, ..]:
-                return RunQueueFile(path, install, RunQueue.ProcessNames(CliArguments.Value(args, "stop-if-running")), (scenario, flags) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags))));
+                return RunQueueFile(path, install, RunQueue.ProcessNames(CliArguments.Value(args, "stop-if-running")),
+                    (scenario, flags, launched) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags)) with { OnLaunch = launched }));
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
                 var members = new List<Scenario>();
                 foreach (string path in paths)
                 {
-                    if (Load(() => LoadRunScenario(path), launching: true) is not { } member)
+                    if (Load(() => LoadRunScenario(path, options), launching: true) is not { } member)
                     {
                         return 2;
                     }
@@ -304,7 +306,7 @@ internal static class Program
                 // stdout carries the hand-off object alone (Run writes it to the standard output stream itself); every line of
                 // text, scenario errors and the verdict of a failed launch included, goes to stderr.
                 Console.SetOut(Console.Error);
-                return Load(() => ScenarioFile.Load(path, Templates, launch: true, gameDir: install, steamHost: options.SteamMp, stage: options.Stage), launching: true) is { } session && SaveMission(session, saveTitle, launching: true)
+                return Load(() => ScenarioFile.Load(path, Templates, launch: true, gameDir: install, steamHost: options.SteamMp, stage: options.Stage, speedFlag: NormalSpeed), launching: true) is { } session && SaveMission(session, saveTitle, launching: true)
                     ? Execute(session, options with { Launch = true, ComputerUse = computerUse, Window = options.Window ?? (computerUse is null ? null : ComputerUseWindow), Speed = NormalSpeed }).ExitCode : 2;
             case ["call", var command, .. var arguments]:
                 return Interactive.Call(command, arguments);
@@ -696,7 +698,7 @@ internal static class Program
     /// queue cut short keeps what ran. Before each run it checks the PC is free (<see cref="RunQueue.PcBusy"/>) and stops if not.
     /// Prints and writes the summary at the end or on a stop.
     /// </summary>
-    static int RunQueueFile(string path, string? install, IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<string>, Verdict?> run)
+    static int RunQueueFile(string path, string? install, IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<string>, Action<string>, Verdict?> run)
     {
         string file = Path.GetFullPath(path);
         string cwd = Directory.GetCurrentDirectory();
@@ -712,7 +714,7 @@ internal static class Program
             return 2;
         }
 
-        string folder = RunQueue.Folder(cwd, file), state = Path.Combine(folder, RunQueue.StateFile), runsDir = Path.Combine(cwd, ".agentic", "runs");
+        string folder = RunQueue.Folder(cwd, file), state = Path.Combine(folder, RunQueue.StateFile);
         List<QueueRun> done;
         try
         {
@@ -740,8 +742,9 @@ internal static class Program
         }
 
         Session.CommandFolder = folder;
+        int skipped = done.Count(r => r.Folder.Length > 0);
         Console.WriteLine($"queue folder {folder}: a {RunQueue.StopFile} file there ends the queue before its next run"
-            + (done.Count > 0 ? $"; {done.Count} line(s) already ran and are skipped" : ""));
+            + (skipped > 0 ? $"; {skipped} line(s) already ran and are skipped" : ""));
         var (runs, stopped) = RunQueue.Drive(done, () => ReadQueueFile(file), () => RunQueue.StopRequested(folder), () => cancelled,
             line =>
             {
@@ -752,11 +755,10 @@ internal static class Program
                     return ("", new Verdict(Outcome.Inconclusive, $"setup: line {line.Number}: {error}"));
                 }
 
-                var before = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).ToHashSet() : [];
-                var verdict = run(RunQueue.ScenarioPath(file, line), line.Flags) ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
-
-                string? runDir = Directory.Exists(runsDir) ? Directory.GetDirectories(runsDir).Where(d => !before.Contains(d)).OrderBy(d => d).LastOrDefault() : null;
-                return (runDir ?? "", verdict);
+                string runDir = "";
+                var verdict = run(RunQueue.ScenarioPath(file, line), line.Flags, dir => runDir = dir)
+                    ?? new Verdict(Outcome.Inconclusive, "setup: refused before launch; the queue's output above says why");
+                return (runDir, verdict);
             },
             runs =>
             {
@@ -813,7 +815,7 @@ internal static class Program
         }
     }
 
-    static Verdict Execute(Scenario scenario, RunOptions options)
+    internal static Verdict Execute(Scenario scenario, RunOptions options)
     {
         try
         {
@@ -828,6 +830,14 @@ internal static class Program
 
     static Verdict Run(Scenario scenario, RunOptions options)
     {
+        string? batchDir = Environment.GetEnvironmentVariable(BatchRun.DirVariable);
+        if (batchDir is not null && BatchRun.Refusal(scenario, options.Headless) is { } why)
+        {
+            string reason = $"setup: {scenario.Name} can't run in a batch: {why}";
+            Console.WriteLine("INCONCLUSIVE " + reason);
+            return new Verdict(Outcome.Inconclusive, reason);
+        }
+
         if (!File.Exists(FrameworkDll))
         {
             throw new HarnessException($"{FrameworkDll} is missing; build with pwsh ./build/Build.ps1");
@@ -874,21 +884,7 @@ internal static class Program
         int sampleHz = SpeedPlan.SampleHz(scenario, speed.Speed);
 
         // A batch member: the batch holds the session, ran the preflight and restores PlayerPrefs once every member has exited.
-        string? batchDir = Environment.GetEnvironmentVariable(BatchRun.DirVariable);
         string member = Environment.GetEnvironmentVariable(BatchRun.MemberVariable) ?? "";
-        if (batchDir is not null)
-        {
-            new Thread(() =>
-            {
-                while (!File.Exists(Path.Combine(batchDir, BatchRun.CancelFile)))
-                {
-                    Thread.Sleep(250);
-                }
-
-                cancelled = true;
-            }) { IsBackground = true }.Start();
-        }
-
         if (batchDir is not null && !scenario.BuiltIn)
         {
             scenario = scenario with { MissionName = $"{scenario.MissionName} {member}" };
@@ -925,8 +921,11 @@ internal static class Program
             throw new HarnessException($"{missionFolder} already exists and no session owns it; remove it by hand");
         }
 
-        session?.Write(new SessionMarker(kind, runDir, missionFolder, LiveGameDir: live ? gameDir : null));
         Directory.CreateDirectory(runDir);
+        session?.Write(new SessionMarker(kind, runDir, missionFolder, LiveGameDir: live ? gameDir : null));
+        StepResult? OperatorStop() => options.Launch ? null : Session.OperatorStop(runDir, batchDir);
+        bool Cancelled() => cancelled || batchDir is not null && File.Exists(Path.Combine(batchDir, BatchRun.CancelFile));
+
         var peers = GroupRun.Peers(scenario, runDir);
         var host = peers[0];
         string repo = Repo(scenario.RepoDir);
@@ -1100,7 +1099,7 @@ internal static class Program
                 focus["previous_window"] = previousWindow != IntPtr.Zero;
             }
 
-            if (cancelled)
+            if (Cancelled())
             {
                 throw new HarnessException("cancelled before launch");
             }
@@ -1118,8 +1117,12 @@ internal static class Program
 
                 var args = Args(peer);
                 var ours = peers.Where(p => p.Game is not null).Select(p => p.Game!.Id).ToList();
-                peer.Game = batchDir is null ? Game.Launch(gameDir, args, ours, options.Steam)
-                    : BatchRun.LaunchMember(batchDir, siblings => Game.Launch(gameDir, args, [.. ours, .. siblings], options.Steam));
+                Process Start(IReadOnlyCollection<int> siblings)
+                {
+                    if (OperatorStop() is not null) throw new OperationCanceledException();
+                    return Game.Launch(gameDir, args, [.. ours, .. siblings], options.Steam, () => options.OnLaunch?.Invoke(runDir));
+                }
+                peer.Game = batchDir is null ? Start([]) : BatchRun.LaunchMember(batchDir, Start);
                 if (peer == host)
                 {
                     game = peer.Game;
@@ -1335,7 +1338,8 @@ internal static class Program
                         }
                     }
                 },
-                Report, () => cancelled, speed: speed.Speed, stage: options.Stage, readyTimeoutS: options.Join is not null ? scenario.TimeoutS : null);
+                Report, Cancelled, speed: speed.Speed, stage: options.Stage, readyTimeoutS: options.Join is not null ? scenario.TimeoutS : null,
+                operatorStop: OperatorStop);
             interpreter.Run(Launch);
             // Before a staged hand-off brings the game to the front, which would read as a grab to undo.
             foregroundWatch.Dispose();
@@ -1489,7 +1493,11 @@ internal static class Program
     /// The path of <c>.agentic/runs/&lt;stamp&gt;-&lt;scenario&gt;/</c> under the current directory, created once the session is
     /// taken. <c>.agentic</c> ignores itself in git, so a mod repo needs no edit.
     /// </summary>
-    internal static string RunFolder(string scenario) => Path.Combine(AgenticRoot(), "runs", $"{DateTime.Now:yyyyMMdd-HHmmss}-{scenario}");
+    internal static string RunFolder(string scenario)
+    {
+        string folder = Path.Combine(AgenticRoot(), "runs", $"{DateTime.Now:yyyyMMdd-HHmmss}-{scenario}");
+        return Directory.Exists(folder) ? $"{folder}-{Guid.NewGuid():N}" : folder;
+    }
 
     /// <summary><c>.agentic/</c> under the current directory, created with a <c>.gitignore</c> that ignores the whole folder.</summary>
     static string AgenticRoot()

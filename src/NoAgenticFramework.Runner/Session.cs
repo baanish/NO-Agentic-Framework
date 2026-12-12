@@ -156,7 +156,10 @@ public sealed class Session : IDisposable
     /// <see cref="Refusal"/>, or recovers a session whose game is gone through <paramref name="recover"/> (which throws to keep
     /// the marker for the next command), or hands call and stop the live launch session in <see cref="Marker"/>.
     /// </summary>
-    public static Session Take(string command, Action<SessionMarker> recover)
+    public static Session Take(string command, Action<SessionMarker> recover) =>
+        TryTake(command, recover) ?? throw new HarnessException($"another no-agentic command (a scripted run, a launch still booting, or a stop) holds {LockPath}; try again once it returns");
+
+    internal static Session? TryTake(string command, Action<SessionMarker> recover)
     {
         FileStream held;
         try
@@ -165,7 +168,7 @@ public sealed class Session : IDisposable
         }
         catch (IOException)
         {
-            throw new HarnessException($"another no-agentic command (a scripted run, a launch still booting, or a stop) holds {LockPath}; try again once it returns");
+            return null;
         }
 
         try
@@ -191,6 +194,30 @@ public sealed class Session : IDisposable
             held.Dispose();
             throw;
         }
+    }
+
+    static string StopFile(string run) => Path.Combine(run, "stop");
+
+    internal static StepResult? OperatorStop(string run, string? batch) =>
+        File.Exists(StopFile(batch ?? run)) ? new StepResult(StepKinds.Gate, "stop", Outcome.Inconclusive, null, $"{Verdict.OwnerPrefix} stopped by no-agentic stop") : null;
+
+    internal static string RequestStop(SessionMarker? marker)
+    {
+        if (marker is not { Kind: Run })
+            throw new HarnessException($"another command holds {LockPath}; only a scripted run can be stopped while it holds the lock");
+
+        File.Open(StopFile(marker.Run), FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite).Dispose();
+        var wait = Stopwatch.StartNew();
+        while (ReadMarker()?.Run == marker.Run)
+        {
+            if (wait.Elapsed.TotalSeconds >= 120)
+                throw new HarnessException($"timed out after 120 s waiting for the runner to restore {marker.Run}; check no-agentic status");
+            Thread.Sleep(250);
+        }
+
+        if (ReadLast()?.Run != marker.Run)
+            throw new HarnessException($"could not confirm restore for {marker.Run}; check no-agentic status");
+        return marker.Run;
     }
 
     public void SetGame(int pid, int port) => Write(Marker! with { GamePid = pid, Port = port });
