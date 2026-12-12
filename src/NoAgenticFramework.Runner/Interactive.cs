@@ -24,7 +24,7 @@ internal static class Interactive
             return 2;
         }
 
-        if ((Session.CallRefusal(command) ?? Channel.SizeError(command, arguments)) is { } refusal)
+        if (Session.CallRefusal(command) is { } refusal)
         {
             return NotDelivered(refusal);
         }
@@ -43,6 +43,11 @@ internal static class Interactive
         if (marker is null)
         {
             return NotDelivered("no session is live: its game had exited, so this call recovered the session instead");
+        }
+
+        if (Channel.SizeError(command, arguments) is { } sizeError)
+        {
+            return NotDelivered(sizeError);
         }
 
         // In live, BepInEx saves a set value into the install's config of that plugin.
