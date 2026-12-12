@@ -263,6 +263,11 @@ internal static class VerdictTests
         var unjudged = Verdict.ExpectedErrors(Log(), "NO Missile Indicators", Indicators, FaultExpected, judged: false).Single();
         ExpectText($"{unjudged.Outcome} {unjudged.Detail}", "Inconclusive not judged, as the run stopped, stalled or logged a framework error: 0 lines, at least 1 expected");
         ExpectText(Verdict.Decide(stopped.Append(unjudged).ToList(), 5, Array.Empty<string>()).Reason, "setup: own.alive false");
+        var startup = new[] { new ExpectedError("NO Missile Indicators", "INERT", 0, "RETRACTED") };
+        var pending = Verdict.ExpectedErrors(Log(Inert), "NO Missile Indicators", Indicators, startup, judged: false).Single();
+        Expect(pending.Outcome == Outcome.Inconclusive, $"a stop before retraction leaves the pair unjudged, got {pending}");
+        var duplicate = Verdict.ExpectedErrors(Log(Inert + Inert), "NO Missile Indicators", Indicators, startup, judged: false).Single();
+        Expect(duplicate.Outcome == Outcome.Fail, $"a later retraction cannot excuse two errors, got {duplicate}");
         ExpectText(Verdict.Decide(Passing.Append(unjudged).ToList(), 5, Array.Empty<string>()).Reason, "harness: only 3 of 5 steps ran");
         var failed = Verdict.Decide(Passing.Take(2).Append(Step(StepKinds.Check, Outcome.Fail, "own.alt_msl_m 2,850")).Append(unjudged).ToList(), 5, Array.Empty<string>());
         Expect(failed.Outcome == Outcome.Fail, $"a failed check still decides the run, got {failed}");

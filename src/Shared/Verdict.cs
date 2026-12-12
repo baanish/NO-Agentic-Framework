@@ -292,16 +292,23 @@ public sealed record Verdict(Outcome Outcome, string Reason)
                 }
             }
 
+            bool valid, missing;
+            string seen;
             if (e.RetractedBy is not null)
             {
-                bool valid = (n == 0 && retractions == 0) || (n == 1 && retractions == 1 && inOrder);
-                return new StepResult(StepKinds.Expected, e.Label, valid ? Outcome.Pass : Outcome.Fail, null,
-                    $"errors: {n}, retractions containing \"{e.RetractedBy}\": {retractions}; expected neither or one error then one retraction");
+                valid = (n == 0 && retractions == 0) || (n == 1 && retractions == 1 && inOrder);
+                missing = n == 1 && retractions == 0;
+                seen = $"errors: {n}, retractions containing \"{e.RetractedBy}\": {retractions}; expected neither or one error then one retraction";
+            }
+            else
+            {
+                valid = n >= e.Min;
+                missing = !valid;
+                seen = $"{n} line{(n == 1 ? "" : "s")}, at least {e.Min} expected";
             }
 
-            string seen = $"{n} line{(n == 1 ? "" : "s")}, at least {e.Min} expected";
-            return n >= e.Min ? new StepResult(StepKinds.Expected, e.Label, Outcome.Pass, null, seen)
-                : judged ? new StepResult(StepKinds.Expected, e.Label, Outcome.Fail, null, seen)
+            return valid ? new StepResult(StepKinds.Expected, e.Label, Outcome.Pass, null, seen)
+                : judged || !missing ? new StepResult(StepKinds.Expected, e.Label, Outcome.Fail, null, seen)
                 : new StepResult(StepKinds.Expected, e.Label, Outcome.Inconclusive, null, "not judged, as the run stopped, stalled or logged a framework error: " + seen);
         });
 

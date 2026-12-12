@@ -559,7 +559,9 @@ For an intermittent startup error, use `retracted_by` instead of `min`:
 ]
 ```
 
-The `expected` result passes if neither line appears, or if the plugin logs one matching error followed by one non-error line containing `RETRACTED`. The retraction must come from the named source. Its text is a nonblank, case-sensitive substring. A missing, early, repeated or lone retraction fails, as does a second matching error. Other errors still fail the built-in log check. Use a separate entry with `min` for each required fault.
+The `expected` result passes if neither line appears, or if the plugin logs one matching error followed by one non-error line containing `RETRACTED`. The retraction must come from the named source in `LogOutput.log` (Warning, Message or Info, since the runner does not save Debug). Its text is a nonblank, case-sensitive substring.
+
+A missing retraction fails a completed run. If the run stops before the plugin retracts the error, the pair reads `not judged` like a missing required fault. An early, repeated or lone retraction fails, as does a second matching error. Other errors still fail the built-in log check. Use a separate entry with `min` for each required fault.
 
 ## The owner's takeover key and panel
 
