@@ -82,7 +82,7 @@ internal static class RunEnding
     /// incomplete restore leaves the session marker for the next call.
     /// </summary>
     internal static Dictionary<string, object> Restore(Action released, IReadOnlyDictionary<string, string>? prefsBefore, string? missionFolder,
-        IReadOnlyList<string> missionsBefore, string runDir, string? liveGameDir, Action<StepResult> report, bool takeLog = true)
+        IReadOnlyList<string> missionsBefore, string runDir, string? liveGameDir, Action<StepResult> report, bool takeLog = true, string[]? batchMissions = null)
     {
         if (Game.AnyGameRunning())
         {
@@ -96,7 +96,7 @@ internal static class RunEnding
         bool wentThrough = false;
         try
         {
-            restored = Game.RestoreRun(runDir, missionFolder, prefs: prefsBefore is not null);
+            restored = Game.RestoreRun(runDir, missionFolder, prefs: prefsBefore is not null, batchMissions: batchMissions);
             install = liveGameDir is null ? install : LiveInstall.Restore(runDir, liveGameDir, takeLog);
             wentThrough = true;
         }

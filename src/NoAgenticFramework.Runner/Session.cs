@@ -15,7 +15,7 @@ namespace NoAgenticFramework.Runner;
 /// marker from a runner before these fields has them null.
 /// </summary>
 public sealed record SessionMarker(string Kind, string Run, string Mission, int GamePid = 0, int Port = 0, DateTime Written = default, string? LiveGameDir = null,
-    int[]? ClientPids = null, string? Command = null, string? CommandFolder = null, string? Runner = null)
+    int[]? ClientPids = null, string? Command = null, string? CommandFolder = null, string? Runner = null, string[]? BatchMissions = null)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public IEnumerable<int> Pids => (ClientPids ?? Array.Empty<int>()).Prepend(GamePid);

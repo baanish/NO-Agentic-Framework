@@ -114,6 +114,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 `no-agentic batch <check>.scenario.jsonc <check>.scenario.jsonc ... [--game-dir <dir>] [--speed <n>|--realtime] [--uncapped] [--potato|--headless]` runs two or more offline single-player scenarios at once on one PC, each in its own game with its own run folder and verdict. Use it to gather data or run several checks against one build faster than one after another.
 
 - Each member is a child `no-agentic run` of its scenario, with the batch's flags. Launches go one at a time; the games then run side by side. Each member's mission folder is `_agentic <mission> m<n>`, so two members can play the same mission.
+- Before launching, the batch records the temporary mission paths in `session.json` and refuses any folder that already exists. If a member crashes, the batch or the next command removes its mission files and the empty folder. A nonempty folder without that batch's ownership file stays untouched. Built-in missions need no folder.
 - Each game quits and prints its verdict as soon as its own scenario ends, under `--- m<n>: <scenario> exited <code> ---`. The batch ends when the slowest member does.
 - PlayerPrefs are exported once before the first launch and restored whole once, after every member's game has exited, since every game writes the same key. The batch also checks the Missions folder holds what it held before.
 - Every game runs at the 60 fps cap by default; `--uncapped` lifts it for every member.

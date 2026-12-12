@@ -70,12 +70,12 @@ internal static class BatchRun
         restored ? members.Select(c => c is 0 or 1 ? c : 2).DefaultIfEmpty(0).Max() : 2;
 
     /// <summary>A member's own restore: its mission folder only, since the batch restores PlayerPrefs once every member has exited.</summary>
-    internal static Dictionary<string, object> RestoreMember(string runDir, string? missionFolder, Action<StepResult> report)
+    internal static Dictionary<string, object> RestoreMember(string batchDir, string? missionFolder, Action<StepResult> report)
     {
         var record = new Dictionary<string, object> { ["batch"] = "PlayerPrefs are restored once every member has exited" };
         try
         {
-            record["restored"] = Game.RestoreRun(runDir, missionFolder, prefs: false);
+            record["restored"] = Game.RestoreRun(batchDir, null, prefs: false, batchMissions: missionFolder is null ? [] : [missionFolder]);
         }
         catch (Exception e) when (e is HarnessException or IOException or UnauthorizedAccessException)
         {
@@ -102,7 +102,14 @@ internal static class BatchRun
         File.WriteAllText(Path.Combine(batchDir, Runs.PrefsJson), JsonSerializer.Serialize(prefsBefore, Runs.Json));
         Game.ExportPrefs(Path.Combine(batchDir, Runs.PrefsReg));
         Session.CommandFolder = batchDir;
-        session.Write(new SessionMarker(Session.Run, batchDir, ""));
+        var missions = scenarios.Select((s, i) => s.BuiltIn ? null : Game.MissionFolder($"{s.MissionName} m{i + 1}")).OfType<string>().ToArray();
+        if (missions.FirstOrDefault(Directory.Exists) is { } existing)
+        {
+            throw new HarnessException($"{existing} already exists and no session owns it; remove it by hand");
+        }
+
+        var marker = new SessionMarker(Session.Run, batchDir, "", BatchMissions: missions);
+        session.Write(marker);
         Console.WriteLine($"batch of {paths.Count} in {batchDir}");
 
         var flags = Passed.Where(f => CliArguments.Has(args, f))
@@ -152,7 +159,7 @@ internal static class BatchRun
         }
 
         var results = new List<StepResult>();
-        var restore = RunEnding.Restore(session.Release, prefsBefore, null, missionsBefore, batchDir, null, results.Add);
+        var restore = RunEnding.Restore(session.Release, prefsBefore, null, missionsBefore, batchDir, null, results.Add, batchMissions: missions);
         bool restored = results.Count == 0;
         results.ForEach(r => Console.WriteLine(RunEnding.StepLine(r)));
         int exit = ExitCode(codes, restored);

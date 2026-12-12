@@ -175,10 +175,14 @@ public static partial class Game
 
     public static string MissionFolder(string missionName) => Path.Combine(MissionsDir, "_agentic " + missionName);
 
+    static string BatchOwner(string folder, string batchDir) => Path.Combine(folder, ".no-agentic-" + Path.GetFileName(batchDir));
+
+    internal static bool OwnsBatchMission(string folder, string batchDir) =>
+        Directory.Exists(folder) && (File.Exists(BatchOwner(folder, batchDir)) || !Directory.EnumerateFileSystemEntries(folder).Any());
+
     /// <summary>Copies the mission in as <c>Missions/_agentic &lt;name&gt;/</c>, the user-mission route <c>-mission</c> loads.</summary>
-    public static string InstallMission(string missionFile, string missionName, string? aircraft = null, int? livery = null, MissionWind? wind = null)
+    public static string InstallMission(string missionFile, string folder, string? aircraft = null, int? livery = null, MissionWind? wind = null, string? batchDir = null)
     {
-        string folder = MissionFolder(missionName);
         if (Directory.Exists(folder))
         {
             throw new HarnessException($"{folder} already exists and no session owns it; remove it by hand");
@@ -186,6 +190,10 @@ public static partial class Game
 
         string name = Path.GetFileName(folder);
         Directory.CreateDirectory(folder);
+        if (batchDir is not null)
+        {
+            File.Create(BatchOwner(folder, batchDir)).Dispose();
+        }
         string json = SavedMission.WithWind(SavedMission.WithAircraft(File.ReadAllText(missionFile), aircraft, livery), wind);
         File.WriteAllText(Path.Combine(folder, name + ".json"), json);
         File.WriteAllText(Path.Combine(folder, "meta.json"), JsonSerializer.Serialize(new { FileName = name }));
@@ -313,7 +321,7 @@ public static partial class Game
     /// whole-key export. Unity keeps 29 float prefs as 8-byte REG_DWORDs, which a value-by-value write can't put back. Then
     /// the mission folder. Returns one line per thing restored.
     /// </summary>
-    public static List<string> RestoreRun(string runDir, string? missionFolder, bool prefs = true)
+    public static List<string> RestoreRun(string runDir, string? missionFolder, bool prefs = true, string[]? batchMissions = null)
     {
         var restored = new List<string>();
         string regFile = Path.Combine(runDir, Runs.PrefsReg), namesFile = Path.Combine(runDir, Runs.PrefsJson);
@@ -336,6 +344,18 @@ public static partial class Game
         {
             Directory.Delete(missionFolder, recursive: true);
             restored.Add("removed " + missionFolder);
+        }
+
+        foreach (string folder in batchMissions ?? [])
+        {
+            if (OwnsBatchMission(folder, runDir))
+            {
+                File.Delete(Path.Combine(folder, Path.GetFileName(folder) + ".json"));
+                File.Delete(Path.Combine(folder, "meta.json"));
+                File.Delete(BatchOwner(folder, runDir));
+                Directory.Delete(folder);
+                restored.Add("removed " + folder);
+            }
         }
 
         return restored;

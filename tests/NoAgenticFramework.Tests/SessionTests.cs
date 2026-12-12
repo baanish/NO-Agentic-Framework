@@ -15,6 +15,7 @@ internal static class SessionTests
         ("call refuses quit and unknown commands before sending, naming stop and the valid commands", CallRefusals),
         ("a game this run did not start refuses the launch with its pid, one it started does not", OwnerGame),
         ("the lock state reads WTSSessionInfoEx at the offsets that hold this process's own session id", LockStateLayout),
+        ("batch recovery removes a crashed member's mission but not a replacement at a sibling's path", BatchRecovery),
     };
 
     /// <summary>
@@ -87,5 +88,31 @@ internal static class SessionTests
         Expect(Session.CallRefusal("fly") is null && Session.CallRefusal("ready") is null && Session.CallRefusal("state") is null, "ready, state and the step commands go through");
         ExpectContains(Session.CallRefusal("quit") ?? "", "no-agentic stop");
         ExpectContains(Session.CallRefusal("status") ?? "", "unknown command \"status\" (valid: ready, ");
+    }
+
+    static void BatchRecovery()
+    {
+        string dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            string first = Path.Combine(dir, "_agentic airborne m1"), second = Path.Combine(dir, "_agentic airborne m2");
+            string third = Path.Combine(dir, "_agentic airborne m3"), fourth = Path.Combine(dir, "_agentic airborne m4");
+            var marker = new SessionMarker(Session.Run, dir, "", BatchMissions: [first, second, third, fourth]);
+            string json = System.Text.Json.JsonSerializer.Serialize(marker);
+            Game.InstallMission(Fixture("staged.mission.json"), first, batchDir: dir);
+            Game.InstallMission(Fixture("staged.mission.json"), second);
+            Directory.CreateDirectory(third);
+            Game.InstallMission(Fixture("staged.mission.json"), fourth, batchDir: "another-batch");
+            var recovered = Session.ParseMarker(json)!;
+            Game.RestoreRun(recovered.Run, recovered.Mission, prefs: false, batchMissions: recovered.BatchMissions);
+            Expect(!Directory.Exists(first), "the next batch must be able to install airborne m1");
+            Expect(File.Exists(Path.Combine(second, "meta.json")), "a folder the batch no longer owns must survive");
+            Expect(!Directory.Exists(third), "an interruption just before or after the ownership file leaves an empty folder");
+            Expect(File.Exists(Path.Combine(fourth, "meta.json")), "another batch's mission must survive");
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
     }
 }
