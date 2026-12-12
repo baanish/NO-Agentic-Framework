@@ -372,10 +372,10 @@ internal static class VerdictTests
 
     static void ShotDownDuringCheck()
     {
-        Verdict Run(string path, int loss = 3, bool measure = false)
+        Verdict Run(string path, int loss = 3, bool measure = false, double within = 1)
         {
             var results = InterpreterTests.RunBatch($$"""
-                { "check": { "path": "{{path}}", "eq": true }, "within": 1, "label": "indicator" }
+                { "check": { "path": "{{path}}", "eq": true }, "within": {{Format.Number(within)}}, "label": "indicator" }
                 """, (n, t) =>
             {
                 var sample = Record(RecordKinds.Sample, t, (path, false));
@@ -389,6 +389,7 @@ internal static class VerdictTests
         Expect(Run("own.alive").Outcome == Outcome.Fail, "an explicit survival check still fails");
         Expect(Run("map_open", measure: true).Outcome == Outcome.Fail, "checks in measurements still fail");
         Expect(Run("map_open", loss: 20).Outcome == Outcome.Fail, "a later loss in the same trace read cannot excuse a failure");
+        Expect(Run("map_open", loss: 10, within: 0.95).Outcome == Outcome.Fail, "a loss after the deadline but at the deciding sample cannot excuse a failure");
         var afterLoss = InterpreterTests.RunBatch("""
             { "check": { "path": "map_open", "eq": false } },
             { "check": { "path": "map_open", "eq": true } }

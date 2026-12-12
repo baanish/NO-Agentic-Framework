@@ -1039,11 +1039,18 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     }
 
                     var decision = Decided(step, window, state, sample, DecidedAt(window, sample));
-                    int lossFrom = Math.Max(first, eventsFrom);
-                    if (decision.Outcome == Outcome.Fail && !scenario.Measure
-                        && Verdict.InterruptedCheck(condition, step.Label, records.Skip(lossFrom).Take(events - lossFrom)) is { } reason)
+                    if (decision.Outcome == Outcome.Fail && !scenario.Measure)
                     {
-                        decision = decision with { Outcome = Outcome.Inconclusive, Detail = reason };
+                        int lossFrom = Math.Max(first, eventsFrom);
+                        var during = records.Skip(lossFrom).Take(events - lossFrom);
+                        if (window.MissedDeadline is { } deadline)
+                        {
+                            during = during.Where(r => Clock(r) <= deadline + 1e-6);
+                        }
+                        if (Verdict.InterruptedCheck(condition, step.Label, during) is { } reason)
+                        {
+                            decision = decision with { Outcome = Outcome.Inconclusive, Detail = reason };
+                        }
                     }
                     return (decision, next);
                 }
