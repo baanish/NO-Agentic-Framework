@@ -180,6 +180,8 @@ internal static class ObservationTests
         ExpectText(Format.Number(Math.Round(Rules.AirAnglesDeg(Math.Sin(3 * rad) * 200, 0, Math.Cos(3 * rad) * 200).SideslipDeg, 2)), "3");
         ExpectText($"{Format.Number(Rules.EasMps(200, Rules.SeaLevelDensity))} {Format.Number(Rules.EasMps(200, Rules.SeaLevelDensity / 4))}", "200 100");
 
+        ExpectText(Rules.PilotWord("AIHeloTakeoffState", false), "takeoff");
+        ExpectText(Rules.PilotWord("AIHeloLandingState", false), "landing");
         var words = new[] { "PilotPlayerState", "AIPilotCombatModes", "AIPilotTakeoffState", "AIPilotLandingState", "AIPilotShortLandingState", "AIPilotTaxiState", "PilotParkedState", null }
             .Select(c => Rules.PilotWord(c, holding: false)).Append(Rules.PilotWord("PilotPlayerState", holding: true)).ToList();
         ExpectText(string.Join(" ", words), "player combat takeoff landing landing taxi parked other hold");

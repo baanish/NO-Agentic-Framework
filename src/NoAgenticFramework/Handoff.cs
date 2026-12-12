@@ -76,6 +76,7 @@ internal static class Handoff
     static Pilot? parked;
 
     static string mode = "";
+    static bool? helicopterAssist;
 
     /// <summary>The hold a takeoff ends in.</summary>
     static (float Alt, float Hdg, float Throttle) hold;
@@ -226,15 +227,16 @@ internal static class Handoff
             return Plugin.Refuse($"this {ac.definition.jsonKey} has no faction, so the game has no AI to fly it");
         }
 
+        bool helo = ac.autopilot is AutopilotHelo;
         // The game's own test for an aircraft in the air (Pilot.cs:269).
         bool airborne = ac.radarAlt > ac.definition.spawnOffset.y + 1f;
         if (newMode is CommandArgs.ModeTakeoff or CommandArgs.ModeTaxi ? airborne : !airborne)
         {
-            return Plugin.Refuse(airborne ? $"already in the air: fly mode={newMode} starts on {(newMode == CommandArgs.ModeTaxi ? "the ground" : "a runway")}"
+            return Plugin.Refuse(airborne ? $"already in the air: fly mode={newMode} starts on {(helo || newMode == CommandArgs.ModeTaxi ? "the ground" : "a runway")}"
                 : $"on the ground: fly mode={newMode} flies an aircraft in the air; fly mode=takeoff first");
         }
 
-        if ((newMode == CommandArgs.ModeTakeoff ? TakeoffRefusal(ac, hq) : newMode == CommandArgs.ModeTaxi ? TaxiRefusal(ac, hq) : null) is { } nowhere)
+        if (!helo && (newMode == CommandArgs.ModeTakeoff ? TakeoffRefusal(ac, hq) : newMode == CommandArgs.ModeTaxi ? TaxiRefusal(ac, hq) : null) is { } nowhere)
         {
             return Plugin.Refuse(nowhere);
         }
@@ -252,13 +254,22 @@ internal static class Handoff
         StartTicks(p);
         PilotBaseState state = newMode switch
         {
+            CommandArgs.ModeTakeoff when helo => new AIHeloTakeoffState(),
             CommandArgs.ModeAi => p.AICombatState = new AIPilotCombatModes(ac),
             CommandArgs.ModeTakeoff => p.AITakeoffState = new AIPilotTakeoffState(),
             CommandArgs.ModeTaxi => p.AITaxiState = new AIPilotTaxiState(),
             _ => p.AILandingState = new AIPilotLandingState(),
         };
-        p.AICombatState ??= new AIPilotCombatModes(ac);
-        p.AILandingState ??= new AIPilotLandingState();
+        if (!helo)
+        {
+            p.AICombatState ??= new AIPilotCombatModes(ac);
+            p.AILandingState ??= new AIPilotLandingState();
+        }
+        else
+        {
+            Fly.LetGo();
+            helicopterAssist = ac.flightAssist;
+        }
 
         pilot = p;
         mode = newMode;
@@ -267,12 +278,21 @@ internal static class Handoff
         ejectTold = stayTold = false;
         Fly.gloc!(p.playerState).ResetGLOC();
         p.currentState = state;
-        state.EnterState(p);
+        try
+        {
+            state.EnterState(p);
+        }
+        catch when (helo)
+        {
+            GiveBack("helicopter state failed to start");
+            throw;
+        }
 
         // A landing that finds no runway it can use switches to no state inside EnterState (AIPilotLandingState.cs:115-116),
         // which gives the pilot back; a hold it had flown is still set.
         if (pilot == null)
         {
+            if (helo) return Plugin.Refuse("helicopter takeoff ended before lift-off");
             return Plugin.Refuse("no airbase of the player's side has a runway this aircraft can land on");
         }
 
@@ -422,6 +442,8 @@ internal static class Handoff
     public static void GiveBack(string why, bool park = false)
     {
         var p = pilot ?? parked;
+        var assist = helicopterAssist;
+        helicopterAssist = null;
         pilot = parked = null;
         landAt = null;
 
@@ -434,10 +456,18 @@ internal static class Handoff
         var ac = p.aircraft;
         GameAi.Unpin(ac);
         var state = park ? (PilotBaseState)p.parkedState : p.playerState;
-        if (p.currentState != state)
+        try
         {
-            p.currentState?.LeaveState();
+            if (p.currentState != state) p.currentState?.LeaveState();
+        }
+        finally
+        {
             p.currentState = state;
+            if (assist.HasValue && ac != null)
+            {
+                ac.flightAssist = assist.Value;
+                Fly.simulatedThrottle!(p.playerState) = Fly.StickFor(ac, ac.GetInputs().throttle);
+            }
         }
 
         if (park)
@@ -446,8 +476,11 @@ internal static class Handoff
             parked = p;
         }
 
-        float throttle = ac.GetInputs().throttle;
-        Fly.simulatedThrottle!(p.playerState) = Fly.StickFor(ac, throttle);
+        if (!assist.HasValue)
+        {
+            Fly.simulatedThrottle!(p.playerState) = Fly.StickFor(ac, ac.GetInputs().throttle);
+        }
+
         if (ac.countermeasureTrigger)
         {
             ac.Countermeasures(false, ac.countermeasureManager.activeIndex);
@@ -490,9 +523,17 @@ internal static class Handoff
         }
 
         var ac = pilot.aircraft;
-        if (ac.disabled)
+        if (helicopterAssist.HasValue && (pilot.dead || !GameManager.GetLocalAircraft(out var local) || local != ac))
+        {
+            GiveBack("lost the helicopter pilot");
+        }
+        else if (ac.disabled)
         {
             GiveBack("the aircraft was destroyed");
+        }
+        else if (pilot.currentState is AIHeloTakeoffState && FlightRules.TakeoffComplete(ac.radarAlt, ac.disabled))
+        {
+            FinishHelicopterTakeoff(ac);
         }
         else if (ac.radarAlt < 1f && ac.speed < 0.5f && (mode == CommandArgs.ModeLand || pilot.currentState == pilot.parkedState))
         {
@@ -501,6 +542,15 @@ internal static class Handoff
         else
         {
             ShowStation(ac, select: false);
+        }
+    }
+
+    static void FinishHelicopterTakeoff(Aircraft ac)
+    {
+        GiveBack("helicopter takeoff ended");
+        if (FlightRules.TakeoffComplete(ac.radarAlt, ac.disabled))
+        {
+            Fly.EngageHelicopter(ac, hold.Alt, hold.Hdg);
         }
     }
 
@@ -573,6 +623,9 @@ internal static class Handoff
             case (_, null) when __instance.dead:
                 GiveBack("the pilot died");
                 return true;
+            case (CommandArgs.ModeTakeoff, _) when __instance.currentState is AIHeloTakeoffState:
+                FinishHelicopterTakeoff(__instance.aircraft);
+                return false;
             case (CommandArgs.ModeAi, AIPilotLandingState or AIPilotCombatModes):
                 if (!stayTold)
                 {

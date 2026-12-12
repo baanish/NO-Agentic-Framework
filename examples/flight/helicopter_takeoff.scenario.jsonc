@@ -1,0 +1,16 @@
+// The runway start supplies a ground position. A helicopter needs no runway roll.
+{
+  "mission": "runway_start",
+  "aircraft": "AttackHelo1",
+  "mods": "clean",
+  "speed": 1,
+  "timeout": 140,
+  "steps": [
+    { "fly": { "mode": "takeoff", "alt_agl_m": 75, "hdg_deg": 0 } },
+    { "wait": { "path": "fly.mode", "eq": "hold" }, "timeout": 60 },
+    { "check": { "path": "fly.alt_err_m", "near": 0, "tol": 10 }, "within": 60 },
+    { "check": { "path": "own.alive", "eq": true } },
+    { "fly": { "mode": "off" } },
+    { "check": { "path": "fly.mode", "eq": "off" }, "within": 2 }
+  ]
+}

@@ -64,6 +64,7 @@ internal static class CliArguments
         turn the refusal off, as does --activate on run or launch. --no-activate on run is the default spelled out.
         launch boots the scenario's mission, ignoring its steps, and prints {"pid", "port", "run"} once it is ready.
         --stage runs every step with input locked first, then freezes at 0x and gives the person free camera and input.
+        Helicopter: no-agentic call fly mode=hold alt_agl_m=150 hdg_deg=90 [pitch_deg=5]. See lint --list.
         call prints the plugin's JSON reply (exit 0 ok, 1 refused by the game, 2 not delivered); stop quits, restores and writes
         story.md. A launch session ends after 600 s without a call, a --computer-use one included, and the next run, smoke,
         selftest, launch, call or stop recovers it. launch --input and a completed --stage never idle-quit.

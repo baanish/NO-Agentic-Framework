@@ -16,14 +16,16 @@ public static class FlightRules
     {
         string[] hold = { CommandArgs.AltMslM, CommandArgs.HdgDeg, CommandArgs.Throttle };
         string[] pitchHold = { CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle };
+        string[] helo = { CommandArgs.AltAglM, CommandArgs.HdgDeg };
         string[][]? shapes = mode switch
         {
             CommandArgs.ModeHold => new[]
             {
+                helo, helo.Append(CommandArgs.PitchDeg).ToArray(),
                 hold, pitchHold, hold.Append(CommandArgs.ThrottleRampS).ToArray(), pitchHold.Append(CommandArgs.ThrottleRampS).ToArray(),
                 new[] { CommandArgs.Face, CommandArgs.AltAglM }, new[] { CommandArgs.X, CommandArgs.Z, CommandArgs.AltAglM },
             },
-            CommandArgs.ModeTakeoff => new[] { hold },
+            CommandArgs.ModeTakeoff => new[] { hold, helo },
             CommandArgs.ModeAi or CommandArgs.ModeLand => new[] { new string[0], new[] { CommandArgs.Target } },
             CommandArgs.ModeTaxi or CommandArgs.ModeOff => new[] { new string[0] },
             _ => null,
@@ -41,16 +43,51 @@ public static class FlightRules
 
         var known = shapes.SelectMany(s => s).Distinct().ToList();
         var extra = given.Where(g => !known.Contains(g)).ToList();
-        string takes = mode == CommandArgs.ModeHold ? $"{CommandArgs.AltMslM} or {CommandArgs.PitchDeg} with {CommandArgs.HdgDeg} and {CommandArgs.Throttle} (and an optional {CommandArgs.ThrottleRampS}), or {CommandArgs.AltAglM} with {CommandArgs.Face} or with {CommandArgs.X} and {CommandArgs.Z}"
+        string takes = mode == CommandArgs.ModeHold ? $"{CommandArgs.AltMslM} or {CommandArgs.PitchDeg} with {CommandArgs.HdgDeg} and {CommandArgs.Throttle} (and an optional {CommandArgs.ThrottleRampS}), or {CommandArgs.AltAglM} with {CommandArgs.Face} or with {CommandArgs.X} and {CommandArgs.Z}, or with {CommandArgs.HdgDeg} and optional {CommandArgs.PitchDeg}"
+            : mode == CommandArgs.ModeTakeoff ? "alt_msl_m, hdg_deg, throttle or alt_agl_m, hdg_deg"
             : known.Count == 0 ? "no other argument" : shapes.Any(s => s.Length == 0) ? $"an optional {string.Join(", ", known)}" : string.Join(", ", known);
         return $"mode={mode} takes {takes}{(extra.Count > 0 ? $", not {string.Join(", ", extra)}" : "")}";
+    }
+
+    public static bool TakeoffComplete(float radarAlt, bool disabled) => !disabled && radarAlt >= 20f;
+
+    public static float HoverGround(float msl, float radarAlt) => msl - radarAlt;
+
+    public static float HeightError(float radarAlt, float requested) => radarAlt - requested;
+
+    public const string HelicopterUsage = "fly mode=hold alt_agl_m=<m> hdg_deg=<deg> [pitch_deg=<deg>], mode=takeoff alt_agl_m=<m> hdg_deg=<deg> or mode=off";
+
+    // Unknown mission keys can be modded aircraft. Only the live autopilot can decide those.
+    public static string? MissionError(string? type, string? mode, bool agl, bool named) => type switch
+    {
+        "AttackHelo1" or "UtilityHelo1" => AircraftError(mode, agl, named, true, false),
+        "QuadVTOL1" => AircraftError(mode, agl, named, false, true),
+        "Multirole1" or "Fighter1" or "SmallFighter1" or "COIN" or "trainer" or "EW1" or "Darkreach" or "CAS1" or "FastBomber1"
+            => AircraftError(mode, agl, named, false, false),
+        _ => null,
+    };
+
+    public static string? AircraftError(string? mode, bool agl, bool named, bool helicopter, bool tiltwing)
+    {
+        if (mode == CommandArgs.ModeOff) return null;
+        if (tiltwing) return "a tiltwing allows only fly mode=off: its guidance ignores the aim direction and changes flight assist, so fly it with act";
+        if (!helicopter) return agl ? "alt_agl_m requires a helicopter" : null;
+        return mode switch
+        {
+            CommandArgs.ModeHold or CommandArgs.ModeTakeoff when !agl => "a helicopter can't fly a fixed-wing hold, use " + HelicopterUsage,
+            CommandArgs.ModeAi => "fly mode=ai is refused on a helicopter: the game's helicopter combat AI leaves an event subscription attached after it exits. Use a helicopter hold",
+            CommandArgs.ModeTaxi => "fly mode=taxi is refused on a helicopter: helicopters have no taxi phase",
+            CommandArgs.ModeLand when named => "a helicopter lands at the nearest suitable vertical point, and named runways are unsupported",
+            CommandArgs.ModeLand => "fly mode=land is refused on a helicopter for now: the framework can't yet confirm it releases the game's vertical landing queue entry",
+            _ => null,
+        };
     }
 
     /// <summary>The highest <c>alt_agl_m</c> a face hold takes: the game's helicopter combat AI clamps its own desired height to it (AIHeloCombatState.cs:567).</summary>
     public const double FaceMaxAglM = 1000;
 
     /// <summary>
-    /// Why a face hold's numbers are out of range, or null: <c>alt_agl_m</c> above 0 and at most <see cref="FaceMaxAglM"/>, and a
+    /// Why a helicopter command's numbers are out of range, or null: <c>alt_agl_m</c> above 0 and at most <see cref="FaceMaxAglM"/>, and a
     /// ground point's <c>x</c> and <c>z</c> finite, each as a float. Null for any other hold, whose shape <see cref="ArgsError"/> has already checked.
     /// </summary>
     public static string? FaceError(IReadOnlyDictionary<string, string> args)

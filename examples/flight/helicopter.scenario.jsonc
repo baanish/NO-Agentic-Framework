@@ -1,0 +1,31 @@
+// At rest over Sandrift. Keep the stick pulse at 1x so samples catch both edges.
+{
+  "mission": "face_target.mission.json",
+  "mods": "clean",
+  "speed": 1,
+  "timeout": 100,
+  "steps": [
+    { "require": { "path": "own.type", "eq": "AttackHelo1" } },
+    { "fly": { "mode": "hold", "alt_agl_m": 150, "hdg_deg": 45 } },
+    { "wait": { "all": [
+      { "path": "fly.hdg_err_deg", "near": 0, "tol": 5 },
+      { "path": "fly.alt_err_m", "near": 0, "tol": 10 }
+    ] }, "timeout": 45, "hold": 2 },
+    { "fly": { "mode": "hold", "alt_agl_m": 150, "hdg_deg": 45, "pitch_deg": 5 } },
+    { "check": { "path": "own.pitch_deg", "near": 5, "tol": 2 }, "within": 15 },
+    { "fly": { "mode": "off" } },
+    { "wait": { "path": "own.ctl.in.pitch", "near": 0, "tol": 0.05 }, "timeout": 5 },
+    { "act": { "hold": "Pitch", "value": -0.25, "seconds": 1 } },
+    { "wait": { "path": "own.ctl.in.pitch", "near": -0.25, "tol": 0.05 }, "timeout": 1 },
+    { "record": { "path": "own.ctl.in.pitch" }, "label": "stick demand" },
+    { "record": { "path": "own.ctl.out.pitch" }, "label": "filtered demand" },
+    { "record": { "path": "own.pitch_rate_dps" }, "label": "body rate during pulse" },
+    { "record": { "path": "own.pitch_deg" }, "label": "attitude during pulse" },
+    { "wait": { "path": "own.ctl.in.pitch", "near": 0, "tol": 0.05 }, "timeout": 3 },
+    { "record": { "path": "own.ctl.in.pitch" }, "label": "stick released" },
+    { "record": { "path": "own.ctl.out.pitch" }, "label": "filtered release" },
+    { "record": { "path": "own.pitch_rate_dps" }, "label": "body rate after release" },
+    { "record": { "path": "own.pitch_deg" }, "label": "attitude after release" },
+    { "check": { "path": "own.alive", "eq": true } }
+  ]
+}

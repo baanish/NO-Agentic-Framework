@@ -7,6 +7,23 @@ flies it.
 
 Citations and markers follow [aircraft.md](aircraft.md).
 
+## Helicopter handling checks
+
+Hold the helicopter first with `fly mode=hold alt_agl_m=150 hdg_deg=45`, and wait for
+`fly.alt_err_m` and `fly.hdg_err_deg` to settle near zero before measuring. `pitch_deg` sets a nose
+attitude, not the flight path angle a fixed-wing hold uses, and the aircraft drifts while it holds
+one.
+
+To measure the response to the stick, release with `fly mode=off`, then send
+`act hold=Pitch value=-0.25 seconds=1` at 1x, as `examples/flight/helicopter.scenario.jsonc` does
+on AttackHelo1. Confirm the demand and its release in `own.ctl.in.pitch` before reading
+`own.ctl.out.pitch`, `own.pitch_rate_dps` and `own.pitch_deg`. Compare runs only at the same mass,
+flight assist setting, height and starting speed.
+
+A ground takeoff hands over to the hold at 20 m above the ground. Check flight assist and the
+collective after a release, a restart and an interruption. Landing and combat AI are refused until
+their cleanup is verified, and a tiltwing needs manual control. All of this still needs a live run.
+
 ## Aero model (0.34.2)
 
 - Each `AeroPart` carries `wingArea`, `dragArea`, and an airfoil index into
