@@ -178,7 +178,10 @@ public static partial class Game
 
     static string BatchOwner(string folder, string batchDir) => Path.Combine(folder, ".no-agentic-" + Path.GetFileName(batchDir));
 
-    internal static bool OwnsBatchMission(string folder, string batchDir)
+    internal static string BatchStaging(string folder, string batchDir) =>
+        Path.Combine(Path.GetDirectoryName(folder)!, "_agentic " + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.Combine(batchDir, Path.GetFileName(folder))))));
+
+    internal static bool OwnsBatchMission(string folder, string batchDir, string? missionName = null)
     {
         string owner = BatchOwner(folder, batchDir);
         if (!File.Exists(owner))
@@ -188,7 +191,7 @@ public static partial class Game
 
         string[] hashes = File.ReadAllLines(owner);
         bool Unchanged(string path, int index) => !File.Exists(path) || (hashes.Length > index && hashes[index] == Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
-        return Unchanged(Path.Combine(folder, Path.GetFileName(folder) + ".json"), 0) && Unchanged(Path.Combine(folder, "meta.json"), 1);
+        return Unchanged(Path.Combine(folder, (missionName ?? Path.GetFileName(folder)) + ".json"), 0) && Unchanged(Path.Combine(folder, "meta.json"), 1);
     }
 
     /// <summary>Copies the mission in as <c>Missions/_agentic &lt;name&gt;/</c>, the user-mission route <c>-mission</c> loads.</summary>
@@ -202,15 +205,39 @@ public static partial class Game
         string name = Path.GetFileName(folder);
         string json = SavedMission.WithWind(SavedMission.WithAircraft(File.ReadAllText(missionFile), aircraft, livery), wind);
         string meta = JsonSerializer.Serialize(new { FileName = name });
-        Directory.CreateDirectory(folder);
+        string target = batchDir is null ? folder : BatchStaging(folder, batchDir);
+        if (batchDir is not null && Directory.Exists(target))
+        {
+            throw new HarnessException($"the temporary mission folder {target} already exists");
+        }
+
+        Directory.CreateDirectory(target);
         if (batchDir is not null)
         {
             static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-            File.WriteAllLines(BatchOwner(folder, batchDir), [Hash(json), Hash(meta)]);
+            File.WriteAllLines(BatchOwner(target, batchDir), [Hash(json), Hash(meta)]);
         }
 
-        File.WriteAllText(Path.Combine(folder, name + ".json"), json);
-        File.WriteAllText(Path.Combine(folder, "meta.json"), meta);
+        void Write(string file, string text)
+        {
+            string path = Path.Combine(target, file);
+            if (batchDir is null)
+            {
+                File.WriteAllText(path, text);
+                return;
+            }
+
+            File.WriteAllText(path + ".part", text);
+            File.Move(path + ".part", path);
+        }
+
+        Write(name + ".json", json);
+        Write("meta.json", meta);
+        if (batchDir is not null)
+        {
+            Directory.Move(target, folder);
+        }
+
         return json;
     }
 
@@ -335,7 +362,7 @@ public static partial class Game
     /// whole-key export. Unity keeps 29 float prefs as 8-byte REG_DWORDs, which a value-by-value write can't put back. Then
     /// the mission folder. Returns one line per thing restored.
     /// </summary>
-    public static List<string> RestoreRun(string runDir, string? missionFolder, bool prefs = true, string[]? batchMissions = null)
+    public static List<string> RestoreRun(string runDir, string? missionFolder, bool prefs = true)
     {
         var restored = new List<string>();
         string regFile = Path.Combine(runDir, Runs.PrefsReg), namesFile = Path.Combine(runDir, Runs.PrefsJson);
@@ -360,25 +387,44 @@ public static partial class Game
             restored.Add("removed " + missionFolder);
         }
 
-        foreach (string folder in batchMissions ?? [])
+        return restored;
+    }
+
+    internal static List<string> RestoreBatchMissions(string batchDir, string[] missions)
+    {
+        var removed = new List<string>();
+        foreach (string folder in missions)
         {
-            if (OwnsBatchMission(folder, runDir))
+            string staging = BatchStaging(folder, batchDir), name = Path.GetFileName(folder);
+            if (OwnsBatchMission(folder, batchDir))
             {
-                File.Delete(Path.Combine(folder, Path.GetFileName(folder) + ".json"));
-                File.Delete(Path.Combine(folder, "meta.json"));
-                string owner = BatchOwner(folder, runDir);
-                if (Directory.EnumerateFileSystemEntries(folder).Any(entry => entry != owner))
+                string[] files = [BatchOwner(folder, batchDir), Path.Combine(folder, name + ".json"), Path.Combine(folder, "meta.json")];
+                if (Directory.EnumerateFileSystemEntries(folder).Except(files).Any())
                 {
                     throw new IOException($"{folder} contains files the batch did not create; move them before retrying the restore");
                 }
 
-                File.Delete(owner);
-                Directory.Delete(folder);
-                restored.Add("removed " + folder);
+                Directory.Move(folder, staging);
+                removed.Add(folder);
             }
+            else if (Directory.Exists(staging) && (OwnsBatchMission(staging, batchDir, name) || !Directory.EnumerateFileSystemEntries(staging).Any()))
+            {
+                removed.Add(staging);
+            }
+            else
+            {
+                continue;
+            }
+
+            File.Delete(Path.Combine(staging, name + ".json.part"));
+            File.Delete(Path.Combine(staging, "meta.json.part"));
+            File.Delete(Path.Combine(staging, name + ".json"));
+            File.Delete(Path.Combine(staging, "meta.json"));
+            File.Delete(BatchOwner(staging, batchDir));
+            Directory.Delete(staging);
         }
 
-        return restored;
+        return removed;
     }
 
     static void Reg(params string[] args)

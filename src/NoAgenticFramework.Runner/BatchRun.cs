@@ -75,7 +75,7 @@ internal static class BatchRun
         var record = new Dictionary<string, object> { ["batch"] = "PlayerPrefs are restored once every member has exited" };
         try
         {
-            record["restored"] = Game.RestoreRun(batchDir, null, prefs: false, batchMissions: missionFolder is null ? [] : [missionFolder]);
+            record["restored"] = Game.RestoreBatchMissions(batchDir, missionFolder is null ? [] : [missionFolder]).Select(m => "removed " + m).ToList();
         }
         catch (Exception e) when (e is HarnessException or IOException or UnauthorizedAccessException)
         {
@@ -103,7 +103,7 @@ internal static class BatchRun
         Game.ExportPrefs(Path.Combine(batchDir, Runs.PrefsReg));
         Session.CommandFolder = batchDir;
         var missions = scenarios.Select((s, i) => s.BuiltIn ? null : Game.MissionFolder($"{s.MissionName} m{i + 1}")).OfType<string>().ToArray();
-        if (missions.FirstOrDefault(Directory.Exists) is { } existing)
+        if (missions.Concat(missions.Select(m => Game.BatchStaging(m, batchDir))).FirstOrDefault(Directory.Exists) is { } existing)
         {
             throw new HarnessException($"{existing} already exists and no session owns it; remove it by hand");
         }

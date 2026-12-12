@@ -17,6 +17,7 @@ internal static class SessionTests
         ("the lock state reads WTSSessionInfoEx at the offsets that hold this process's own session id", LockStateLayout),
         ("batch recovery removes a crashed member's mission but not a replacement at a sibling's path", BatchRecovery),
         ("batch recovery waits for surviving members even before their games launch", BatchLock),
+        ("batch recovery cleans interrupted staging and retries a locked mission", InterruptedBatch),
     };
 
     /// <summary>
@@ -115,6 +116,47 @@ internal static class SessionTests
         }
     }
 
+    static void InterruptedBatch()
+    {
+        string dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            string folder = Path.Combine(dir, "_agentic airborne m1"), staging = Game.BatchStaging(folder, dir);
+            Game.InstallMission(Fixture("staged.mission.json"), folder, batchDir: dir);
+            Directory.Move(folder, staging);
+            string meta = Path.Combine(staging, "meta.json");
+            File.Move(meta, meta + ".part");
+            File.Copy(Fixture("not_json.mission.json"), meta + ".part", overwrite: true);
+            Game.RestoreBatchMissions(dir, [folder]);
+            Expect(!Directory.Exists(staging), "an interrupted install must not leave a partial mission");
+            Directory.CreateDirectory(staging);
+            Game.RestoreBatchMissions(dir, [folder]);
+            Expect(!Directory.Exists(staging), "the last empty staging directory can be removed on retry");
+            Game.InstallMission(Fixture("staged.mission.json"), folder, batchDir: dir);
+            using (File.Open(Path.Combine(folder, "meta.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                try
+                {
+                    Game.RestoreBatchMissions(dir, [folder]);
+                    throw new Exception("a locked mission must leave the restore incomplete");
+                }
+                catch (IOException) { }
+            }
+
+            Game.RestoreBatchMissions(dir, [folder]);
+            Expect(!Directory.Exists(folder), "cleanup can retry after the reader closes");
+            Game.InstallMission(Fixture("staged.mission.json"), folder, batchDir: dir);
+            Directory.Move(folder, staging);
+            File.Copy(Fixture("units.mission.json"), meta, overwrite: true);
+            Game.RestoreBatchMissions(dir, [folder]);
+            Expect(File.Exists(meta), "an edit after interrupted removal must survive");
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
     static void BatchRecovery()
     {
         string dir = Directory.CreateTempSubdirectory().FullName;
@@ -129,7 +171,7 @@ internal static class SessionTests
             Directory.CreateDirectory(third);
             Game.InstallMission(Fixture("staged.mission.json"), fourth, batchDir: "another-batch");
             var recovered = Session.ParseMarker(json)!;
-            Game.RestoreRun(recovered.Run, recovered.Mission, prefs: false, batchMissions: recovered.BatchMissions);
+            Game.RestoreBatchMissions(recovered.Run, recovered.BatchMissions!);
             Expect(!Directory.Exists(first), "the next batch must be able to install airborne m1");
             Expect(File.Exists(Path.Combine(second, "meta.json")), "a folder the batch no longer owns must survive");
             Expect(Directory.Exists(third), "a planned path alone cannot establish ownership of an empty replacement");
@@ -138,17 +180,17 @@ internal static class SessionTests
             Game.InstallMission(Fixture("staged.mission.json"), first, batchDir: dir);
             string meta = Path.Combine(first, "meta.json");
             File.Copy(Fixture("units.mission.json"), meta, overwrite: true);
-            Game.RestoreRun(dir, "", prefs: false, batchMissions: [first]);
+            Game.RestoreBatchMissions(dir, [first]);
             Expect(File.Exists(meta), "an edit after the crash belongs to the player");
 
             string retry = Path.Combine(dir, "retry");
             Game.InstallMission(Fixture("staged.mission.json"), retry, batchDir: dir);
             string extra = Directory.CreateDirectory(Path.Combine(retry, "extra")).FullName;
-            try { Game.RestoreRun(dir, "", prefs: false, batchMissions: [retry]); }
+            try { Game.RestoreBatchMissions(dir, [retry]); }
             catch (IOException) { }
             Expect(Game.OwnsBatchMission(retry, dir), "an extra entry must not cost recovery the ownership file");
             Directory.Delete(extra);
-            Game.RestoreRun(dir, "", prefs: false, batchMissions: [retry]);
+            Game.RestoreBatchMissions(dir, [retry]);
             Expect(!Directory.Exists(retry), "the next recovery can finish cleanup");
         }
         finally

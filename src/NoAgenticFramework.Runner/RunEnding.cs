@@ -96,7 +96,14 @@ internal static class RunEnding
         bool wentThrough = false;
         try
         {
-            restored = Game.RestoreRun(runDir, missionFolder, prefs: prefsBefore is not null, batchMissions: batchMissions);
+            restored = Game.RestoreRun(runDir, missionFolder, prefs: prefsBefore is not null);
+            if (batchMissions is not null)
+            {
+                var removed = Game.RestoreBatchMissions(runDir, batchMissions);
+                missionsBefore = missionsBefore.Except(removed.Select(m => Path.GetFileName(m))).ToList();
+                restored.AddRange(removed.Select(m => "removed " + m));
+            }
+
             install = liveGameDir is null ? install : LiveInstall.Restore(runDir, liveGameDir, takeLog);
             wentThrough = true;
         }
