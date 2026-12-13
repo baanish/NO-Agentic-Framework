@@ -87,6 +87,7 @@ internal static class RunnerDiagnostics
         bool ownLive = own is not null && live;
         var restore = record?["restore"] as JsonObject;
         bool? complete = restore is null ? null : own is null && restore["skipped"] is null
+            && restore["completed"]?.GetValue<bool>() != false
             && restore["prefs_differ"] is JsonArray { Count: 0 } && restore["missions_match"]?.GetValue<bool>() == true;
         var result = new JsonObject
         {

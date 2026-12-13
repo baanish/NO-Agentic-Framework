@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using NoAgenticFramework.Shared;
 
 namespace NoAgenticFramework.Runner;
@@ -14,7 +16,14 @@ namespace NoAgenticFramework.Runner;
 public sealed record QueueLine(int Number, string Text, int Occurrence, IReadOnlyList<string> Flags, string? Error = null);
 
 /// <summary>One run of a queue as <c>queue.json</c> lists it: the line as it stood when the run started, its run folder ("" when the run was refused before launch), its verdict and reason, and how long it took.</summary>
-public sealed record QueueRun(int Line, string Text, int Occurrence, string Folder, string Verdict, string Reason, DateTime StartedUtc, double Seconds);
+public sealed record QueueRun(int Line, string Text, int Occurrence, string Folder, string Verdict, string Reason, DateTime StartedUtc, double Seconds)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RefusedFolder { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FailureDetailOffset { get; init; }
+}
 
 /// <summary>
 /// <c>no-agentic queue &lt;file&gt;</c>: ordinary runs one after another, the queue file read again before each, so a line appended
@@ -22,11 +31,13 @@ public sealed record QueueRun(int Line, string Text, int Occurrence, string Fold
 /// </summary>
 public static class RunQueue
 {
+    const int ReasonLimit = 500;
     /// <summary>A file of this name in the queue's folder ends the queue before its next run, as <see cref="Sweep.StopFile"/> ends a sweep.</summary>
     public const string StopFile = Sweep.StopFile;
 
     public const string StateFile = "queue.json";
     public const string SummaryFile = "summary.md";
+    internal const string OutputFile = "output.log";
 
     sealed record State(string File, List<QueueRun> Runs);
 
@@ -213,7 +224,7 @@ public static class RunQueue
     /// A queue started again that runs nothing, every line already run or none listed, ends with why too, so its exit code is 2 and not the earlier runs'.
     /// </summary>
     public static (List<QueueRun> Runs, string? Stopped) Drive(IEnumerable<QueueRun> done, Func<string> read, Func<bool> stopRequested, Func<bool> cancelled,
-        Func<QueueLine, (string Folder, Verdict Verdict)> run, Action<List<QueueRun>> save, Func<string?>? pcBusy = null, bool stopOnFailure = false)
+        Func<QueueLine, (string Folder, Verdict Verdict)> run, Action<List<QueueRun>> save, Func<string?>? pcBusy = null, bool stopOnFailure = false, Func<string?>? prepared = null)
     {
         var runs = done.Where(r => r.Folder.Length > 0).ToList();
         var pending = done.Where(r => r.Folder.Length == 0).ToList();
@@ -227,8 +238,13 @@ public static class RunQueue
 
             var started = DateTime.UtcNow;
             var (folder, verdict) = run(line);
-            runs.Add(new QueueRun(line.Number, line.Text, line.Occurrence, folder, Verdict.Word(verdict.Outcome), verdict.Reason, started, (DateTime.UtcNow - started).TotalSeconds));
-            pending.RemoveAll(r => r.Text == line.Text && r.Occurrence == line.Occurrence);
+            var prior = pending.Find(r => r.Text == line.Text && r.Occurrence == line.Occurrence);
+            runs.Add(new QueueRun(line.Number, line.Text, line.Occurrence, folder, Verdict.Word(verdict.Outcome), verdict.Reason, started, (DateTime.UtcNow - started).TotalSeconds)
+            {
+                RefusedFolder = folder.Length == 0 ? prepared?.Invoke() ?? prior?.RefusedFolder : null,
+                FailureDetailOffset = verdict.Reason.Length > ReasonLimit ? verdict.FailureDetailOffset : 0,
+            });
+            if (prior is not null) pending.Remove(prior);
             save([.. runs, .. pending]);
             if (stopOnFailure && verdict.ExitCode != 0)
                 return ([.. runs, .. pending], cancelled() ? $"Stopped after line {line.Number}: Ctrl+C." : null);
@@ -282,6 +298,101 @@ public static class RunQueue
     /// <summary>The exit code: 2 when the queue stopped or ran nothing (<see cref="Drive"/> reports a restart that ran nothing as a stop), else the worst run's (0 PASS or MEASURED, 1 FAIL, 2 INCONCLUSIVE).</summary>
     public static int ExitCode(IReadOnlyList<QueueRun> runs, bool stopped) =>
         stopped || runs.Count == 0 ? 2 : runs.Max(r => r.Verdict switch { "PASS" or "MEASURED" => 0, "FAIL" => 1, _ => 2 });
+
+    // Preserve diagnostics even for lines refused before a run folder exists.
+    internal static (List<QueueRun>, string?) LogOutput(string folder, Func<(List<QueueRun>, string?)> drive)
+    {
+        using var log = new StreamWriter(Path.Combine(folder, OutputFile), append: true) { AutoFlush = true };
+        var stdout = Console.Out;
+        var stderr = Console.Error;
+        try
+        {
+            Console.SetOut(log);
+            Console.SetError(Console.Out);
+            return drive();
+        }
+        finally
+        {
+            Console.SetOut(stdout);
+            Console.SetError(stderr);
+        }
+    }
+
+    static T? Evidence<T>(Func<T?> read)
+    {
+        try { return read(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or ArgumentException)
+        {
+            return default;
+        }
+    }
+
+    static bool? Restore(string dir)
+    {
+        var record = JsonNode.Parse(File.ReadAllText(Path.Combine(dir, Runs.Record)));
+        bool? complete = record?["restore"]?["completed"]?.GetValue<bool>();
+        if (complete != true || record?["tier"]?.GetValue<string>() != Profile.Live) return complete;
+        if (!LiveInstall.SnapshotComplete(dir) || record["install_writes"] is not JsonArray { Count: > 0 } writes) return null;
+        var created = JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(dir, LiveInstall.Created)));
+        if (created is null) return null;
+        foreach (var item in writes)
+        {
+            string? path = item?.GetValue<string>();
+            if (path is null || !path.StartsWith("BepInEx/", StringComparison.Ordinal)) return null;
+            string file = path["BepInEx/".Length..].Replace('/', Path.DirectorySeparatorChar);
+            if (!created.Contains(file, StringComparer.OrdinalIgnoreCase) && !File.Exists(Path.Combine(dir, "snapshot", file))) return null;
+        }
+        return true;
+    }
+
+    internal static string Receipt(string folder, IReadOnlyList<QueueRun> state, string? stopped, IReadOnlyList<QueueRun>? prior = null, Func<string>? read = null, string? lastRead = null)
+    {
+        // Budget each field separately so a long reason cannot crowd out the reading or paths.
+        static string Clip(string value, int limit) => value.Length <= limit ? value : value[..(limit - 3)] + "...";
+        static string Location(string path) => path.Length <= 360 ? path : Path.GetRelativePath(Directory.GetCurrentDirectory(), path);
+
+        var pending = prior?.Where(r => r.Folder.Length == 0).ToHashSet();
+        var lines = pending is { Count: > 0 } && read is not null && (Evidence(read) ?? lastRead) is { } current
+            ? Lines(current).Select(l => (l.Text, l.Occurrence)).ToHashSet() : null;
+        var runs = state.Where(r => lines is null || !pending!.Contains(r) || lines.Contains((r.Text, r.Occurrence))).ToList();
+        var launched = runs.Where(r => r.Folder.Length > 0).ToList();
+        int Count(string verdict) => launched.Count(r => r.Verdict == verdict);
+        var text = new StringBuilder();
+        text.AppendLine($"{launched.Count} runs: {Count("PASS")} PASS, {Count("MEASURED")} MEASURED, {Count("FAIL")} FAIL, {Count("INCONCLUSIVE")} INCONCLUSIVE, {runs.Count - launched.Count} refused");
+        if (stopped is not null) text.AppendLine(Clip(stopped, 180));
+        var restores = state.Select(r => r.RefusedFolder ?? r.Folder).Where(dir => dir.Length > 0).Select(dir => Evidence<bool?>(() => Restore(dir))).ToList();
+        text.AppendLine($"Restore: {restores.Count(x => x == true)} complete, {restores.Count(x => x == false)} incomplete, {restores.Count(x => x is null)} unknown");
+        var first = runs.FirstOrDefault(r => r.Verdict == "FAIL") ?? runs.FirstOrDefault(r => r.Verdict == "INCONCLUSIVE");
+        if (first is not null)
+        {
+            text.AppendLine($"{first.Verdict} line {first.Line}: {Clip(first.Text, 140)}");
+            string reason = first.Reason;
+            string dir = first.RefusedFolder ?? first.Folder;
+            string path = Path.Combine(dir, Runs.Verdict);
+            if (first.Verdict == "FAIL" && reason.Length > ReasonLimit && dir.Length > 0)
+            {
+                int offset = first.FailureDetailOffset;
+                if (offset == 0)
+                {
+                    var run = Evidence(() => JsonSerializer.Deserialize<RunSummary>(File.ReadAllText(path), Runs.Json));
+                    var step = run?.Steps?.FirstOrDefault(s => s?.Outcome == Outcome.Fail && $"{s.Kind} {s.Label}: {s.Detail}" == reason);
+                    if (step?.Detail is { } detail) offset = reason.Length - detail.Length;
+                }
+                if (offset > 100 && offset < reason.Length) reason = Clip(reason, 100) + ": " + reason[offset..];
+                if (reason.Length > ReasonLimit) reason = Clip(reason, ReasonLimit - 300) + reason[^300..];
+            }
+            text.AppendLine(Clip(reason, ReasonLimit));
+            if (dir.Length > 0)
+            {
+                string location = Location(path);
+                string index = first.Folder.Length == 0 ? StateFile : SummaryFile;
+                text.AppendLine(location.Length <= 400 ? location : $"{Runs.Verdict}: see line {first.Line} in {index}");
+            }
+        }
+        text.AppendLine(Location(Path.Combine(folder, SummaryFile)));
+        text.AppendLine($"Also in that folder: {StateFile}, {OutputFile}");
+        return Clip(text.ToString(), 2000);
+    }
 
     /// <summary>The summary: why it stopped, when it did, then one row per run: line, scenario, run folder, verdict and duration.</summary>
     public static string Summary(string file, IReadOnlyList<QueueRun> runs, string? stopped)

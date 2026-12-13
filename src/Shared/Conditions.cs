@@ -404,7 +404,9 @@ public sealed class AllCondition(IReadOnlyList<Condition> parts) : Condition
     public override Reading Read(TraceRecord sample, ConditionScope scope)
     {
         var readings = Parts.Select(p => p.Read(sample, scope)).ToList();
-        return new Reading(readings.All(r => r.Ok), readings.Min(r => r.Margin), string.Join(", ", readings.Select(r => r.Detail)));
+        bool ok = readings.All(r => r.Ok);
+        IEnumerable<Reading> decisiveFirst = ok ? readings : readings.OrderBy(r => r.Ok).ThenByDescending(r => double.IsNegativeInfinity(r.Margin));
+        return new Reading(ok, readings.Min(r => r.Margin), string.Join(", ", decisiveFirst.Select(r => r.Detail)));
     }
 }
 
@@ -426,7 +428,7 @@ public sealed class AnyCondition(IReadOnlyList<Condition> parts) : Condition
         return ok.Count > 0
             ? new Reading(true, ok.Max(r => r.Margin), ok[0].Detail)
             : new Reading(false, readings.Any(r => double.IsNegativeInfinity(r.Margin)) ? double.NegativeInfinity : readings.Max(r => r.Margin),
-                string.Join(" or ", readings.Select(r => r.Detail)));
+                string.Join(" or ", readings.OrderByDescending(r => double.IsNegativeInfinity(r.Margin)).Select(r => r.Detail)));
     }
 }
 
