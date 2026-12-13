@@ -129,7 +129,8 @@ public static class Protocol
 
     /// <summary>
     /// Contacts in one sample, nearest first. A dozen is the common case; the cap keeps a big mission's sample, and the
-    /// <c>state</c> reply built from it, far inside the command server's 131,027-byte response cap.
+    /// <c>state</c> reply built from it, far inside the command server's 131,027-byte response cap. A unit a <c>track</c> step
+    /// holds is written past it, since that step promises its contact.
     /// </summary>
     public const int MaxContacts = 32;
 
@@ -292,6 +293,13 @@ public static class CommandNames
     /// </summary>
     public const string Freeze = "freeze", Unfreeze = "unfreeze";
 
+    /// <summary>
+    /// <c>track unit=&lt;UniqueName&gt;</c>: the player's side holds a live track on that unit from now on, at any range, through
+    /// the game's own FactionHQ.CmdUpdateTrackingInfo once a sim second, so its contact reads live and a weapon can target it;
+    /// <c>track release=&lt;UniqueName&gt;</c> stops, and the track goes outdated 4 s later. A destroyed unit or a restart ends it.
+    /// </summary>
+    public const string Track = "track";
+
     /// <summary>The commands a scenario step may send and the arguments each takes; the plugin refuses any other argument.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> StepArgs = new Dictionary<string, string[]>
     {
@@ -328,6 +336,7 @@ public static class CommandNames
         [ConfigMenu] = new[] { CommandArgs.Show, CommandArgs.Search },
         [Freeze] = new string[0],
         [Unfreeze] = new string[0],
+        [Track] = new[] { CommandArgs.Unit, CommandArgs.Release },
     };
 
     /// <summary>
@@ -500,6 +509,12 @@ public static class CommandArgs
         !args.TryGetValue(Show, out var show) ? $"needs {Show}=true or {Show}=false"
         : show is not ("true" or "false") ? $"{Show}={show}: use {Show}=true to open Configuration Manager's window or {Show}=false to close it"
         : show == "false" && args.ContainsKey(Search) ? $"{Search}= goes with {Show}=true only"
+        : null;
+
+    /// <summary>Why a track's arguments are wrong, or null: exactly one of unit or release, each a UniqueName.</summary>
+    public static string? TrackArgsError(IReadOnlyDictionary<string, string> args) =>
+        args.Count != 1 || !(args.TryGetValue(Unit, out var name) || args.TryGetValue(Release, out name)) ? $"takes exactly one of {Unit}=<UniqueName> or {Release}=<UniqueName>"
+        : name.Length == 0 ? $"{args.Keys.First()}= needs a unit's UniqueName"
         : null;
 
     /// <summary>Why a catalog's arguments are wrong, or null: a known kind, and a <see cref="Type"/> with hardpoints and nowhere else.</summary>

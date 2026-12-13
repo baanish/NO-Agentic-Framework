@@ -232,6 +232,7 @@ public sealed class Plugin : BaseUnityPlugin
             Command(CommandNames.Hangar, HangarMenu.Command),
             Command(CommandNames.ConfigMenu, Act.ConfigMenu),
             Command(CommandNames.Input, VirtualInput.Command),
+            Command(CommandNames.Track, Tracking.Command),
             Command(CommandNames.Quit, _ =>
             {
                 Fly.Release("the run ended");
@@ -272,6 +273,7 @@ public sealed class Plugin : BaseUnityPlugin
         remote?.Tick();
         notice.Tick();
         VirtualInput.Tick();
+        Tracking.Tick();
         string gate = Gate(out string why);
         if (steamMp && group is null && !multiplayerTold && GameManager.gameState is GameState.Multiplayer or GameState.ServerWaiting)
         {
@@ -475,6 +477,7 @@ public sealed class Plugin : BaseUnityPlugin
         held.Clear();
         observation!.Forget();
         GameAi.Forget();
+        Tracking.Forget();
         restarting = true;
         MissionManager.RestartMission().Forget();
         return Ok((ReplyFields.Accepted, true));
