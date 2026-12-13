@@ -106,6 +106,11 @@ leaves a callback attached. A tiltwing allows only `mode=off`: its waypoint guid
 aim direction and changes flight assist (`Pilot.cs:269-287`, `AIHeloCombatState.cs:98-101,652-657`,
 `AutopilotTiltwing.cs:39-135`).
 
+Check the power margin with a vertical climb, not just a hover from an airborne start. In
+`examples/flight/helicopter_hold.scenario.jsonc` the stock Chicane reached 148 m for a 150 m target at half
+fuel. With full fuel and the same loadout it held the starting height but peaked near 108 m after
+takeoff. `own.inputs.throttle` stayed at 1 as rotor `rpm_frac` fell to 0.95 and the aircraft sank.
+
 **Handling at speed.** Match donor and clone speed, altitude, load and `physics` mode before each
 run. Use `fly mode=off`, then a short `act hold=Pitch value=-1 seconds=<s>` for a snap pull and
 release. Run sustained full back (`value=-1`) and full forward (`value=1`) separately. A face hold

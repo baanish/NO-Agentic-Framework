@@ -1,6 +1,6 @@
-// From rest above Sandrift, turn to 030, raise the nose, then land and take off again.
+// The Chicane needs power in reserve to climb vertically, so start at half fuel.
 {
-  "mission": "face_target.mission.json",
+  "mission": "helicopter_hold.mission.json",
   "mods": "clean",
   "speed": 1,
   "timeout": 300,
@@ -22,6 +22,8 @@
     { "wait": { "path": "own.pilot", "eq": "takeoff" }, "timeout": 5 },
     { "check": { "all": [ { "path": "own.pilot", "eq": "hold" }, { "path": "own.alive", "eq": true },
       { "path": "own.hdg_deg", "near": 30, "tol": 3 }, { "path": "own.alt_agl_m", "near": 150, "tol": 10 } ] },
-      "within": 60, "for": 2 }
+      "within": 60, "for": 2 },
+    { "record": { "path": "own.alt_agl_m" }, "label": "height after takeoff" },
+    { "record": { "path": "own.gs_mps" }, "label": "speed after takeoff" }
   ]
 }
