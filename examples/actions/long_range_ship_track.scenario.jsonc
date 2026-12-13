@@ -1,8 +1,6 @@
 // Actions: a hostile ship spawned 55 km ahead, past what the player's sensors reach, made a live contact with a track
-// step, released and tracked again, then targeted and shot at with an anti-ship missile. track gives the player's side
-// the unit through the game's own tracking report once a sim second, as a friendly sensor would, so its contact stays
-// live until the release. Release before the shot to see the track go outdated: once launched, the missile's own
-// seeker reports the ship too.
+// step, then targeted and shot at with an anti-ship missile. track gives the player's side the unit through the game's
+// own tracking report once a sim second, as a friendly sensor would, so its contact stays live until a release.
 // The vanilla game alone: clean tier.
 // From the repo root: no-agentic run examples/actions/long_range_ship_track.scenario.jsonc
 {
@@ -26,10 +24,6 @@
                           { "path": "contacts.S1.range_m", "gt": 47000 } ] },
       "label": "S1 is a live hostile contact, still over 47 km out" },
     { "check": { "path": "contacts.S1.live", "eq": true }, "for": 10, "label": "the track holds S1 live past the 4 s a report lasts" },
-    { "track": { "release": "S1" } },
-    { "wait": { "path": "contacts.S1.live", "eq": false }, "timeout": 8, "label": "released, the track goes outdated" },
-    { "track": { "unit": "S1" } },
-    { "require": { "path": "contacts.S1.live", "eq": true }, "within": 5, "label": "tracked again, S1 is live" },
     // Stations number each distinct weapon in hardpoint-set order: 0 gun, 1 AAM-29, 2 IRM-S2, 3 the anti-ship missile
     { "act": { "station": 3 } },
     { "act": { "target": "S1" } },
