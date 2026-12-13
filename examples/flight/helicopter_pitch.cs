@@ -8,7 +8,7 @@ public static class HelicopterPitch
     public static Reading PitchSamples(TraceRecord sample, ConditionScope scope, JsonElement args)
     {
         if (scope.Since("pulse", sample) is not int start)
-            return new Reading(false, -1, "missing pulse mark");
+            return new Reading(false, double.NegativeInfinity, "missing pulse mark");
         var touches = MeasurementWindows.Touches(scope.Records, start, scope.Records.Count);
         if (touches.Count > 0)
             return new Reading(false, -1, "stick response" + MeasurementWindows.Detail(touches));
@@ -16,7 +16,7 @@ public static class HelicopterPitch
         string[] fields = { "own.ctl.in.pitch", "own.ctl.out.pitch", "own.pitch_rate_dps", "own.pitch_deg", "sample_ms" };
         foreach (var field in fields)
             if (samples.Any(r => !r.Fields.TryGetValue(field, out var v) || v is not double))
-                return new Reading(false, -1, $"missing {field} during stick response");
+                return new Reading(false, double.NegativeInfinity, $"missing {field} during stick response");
 
         bool Held(TraceRecord r) => Math.Abs((double)r.Fields["own.ctl.in.pitch"] + 0.25) <= 0.01;
         int first = Array.FindIndex(samples, Held);
