@@ -154,7 +154,7 @@ A target left on the game's combat AI doesn't stay put. With no target for 15 s,
 To keep the stock pilot and its reactions, give one intact airborne fixed-wing AI aircraft a route within those 15 s:
 
 ```jsonc
-{ "ai": { "unit": "Tour", "route": true, "points": "23342,-18000,3000;18000,-6000,3000" } }
+{ "ai": { "unit": "Tour", "route": true, "points": "31342,-25500,3000;42000,-31000,3000" } }
 ```
 
 The pilot follows the points in `No Target` and still evades. Check `truth.ai.Tour.points_reached` alongside altitude and pilot state, as in [the three-minute flight](../examples/ai/idle_route.scenario.jsonc). Damage or fuel at or below 20% ends the route. To let the pilot head home, send `{ "ai": { "unit": "Tour", "route": false } }`.
