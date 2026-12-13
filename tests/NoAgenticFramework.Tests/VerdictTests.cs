@@ -627,6 +627,7 @@ internal static class VerdictTests
         ExpectText(Verdict.PlayerLoss(new[] { passed, failed, refused }, shotFirst) ?? "", "player aircraft destroyed at t=12.5, before the step that began at t=20 and did not pass");
         Expect(Verdict.PlayerLoss(new[] { passed }, shotDown) is null, "nothing to explain on a pass");
 
+        Expect(Verdict.PlayerLoss(new[] { failed }, shotDown.Append(Event(50, EventNames.Respawned)).ToList()) is null, "respawn clears earlier loss");
         var restarted = shotDown.Append(Event(50, EventNames.MissionReady)).ToList();
         Expect(Verdict.PlayerLoss(new[] { failed }, restarted) is null, "a restart after the loss brings a fresh aircraft");
 

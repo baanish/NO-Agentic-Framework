@@ -15,6 +15,7 @@ internal static class InterpreterTests
         ("the ready gate refuses an expected error whose source is no plugin under test, naming the ones that are, or a name more than one loaded plugin has", UntestedExpectedError),
         ("the ready gate refuses a log or log_value source that is no loaded plugin's name, a source the game logged from or Unity Log, under not, all and a record too", UnknownLogSource),
         ("consecutive command steps share an event window from the first, and a restart opens a fresh one at its own command", CommandWindows),
+        ("respawn waits for the binding event and stops on refusal or timeout", Respawn),
         ("client damage as the first step waits for the client's aircraft and sends its name to the host", ClientDamage),
         ("long windows keep every framework peer alive at 240 s intervals, including while a bare peer's window runs", LongWindows),
         ("low-rate windows allow three sample periods while rates of 10 Hz or more retain the 0.3 s gap limit", SampleGaps),
@@ -39,6 +40,26 @@ internal static class InterpreterTests
         ("a watch step starts at the sample after the previous one decided, so an excursion in the rest of that batch fails it, an event the previous one read is not read again but a touch is, and a bare peer's log is still read whole", WatchHandoff),
         ("at one frozen sim time a watch step reads events only up to its sample's frame, and the next step reads those of the frames after it", FrozenFrameHandoff),
     };
+
+    static void Respawn()
+    {
+        const string steps = """
+            { "respawn": { "airbase": "Sandrift Airbase", "aircraft": "Multirole1" } },
+            { "check": { "path": "own.alive", "eq": true } }
+            """;
+        foreach (var result in new[] { EventNames.Respawned, EventNames.RespawnFailed, "" })
+        {
+            var run = RunSteps(steps, 1, respawnEvents: result == "" ? [] : [result]);
+            var command = run.Results.Single(r => r.Kind == CommandNames.Respawn);
+            ExpectText(run.Sent.Single(), "respawn airbase=Sandrift Airbase aircraft=Multirole1");
+            bool success = result == EventNames.Respawned;
+            Expect(command.Outcome == (success ? Outcome.Pass : Outcome.Inconclusive), command.Detail);
+            ExpectContains(command.Detail, success ? "Multirole1" : result == "" ? "no respawned event" : "hangar busy");
+            Expect(run.Results.Any(r => r.Kind == StepKinds.Check) == success, "only a bound aircraft continues");
+        }
+        var takeover = RunSteps(steps, 1, respawnEvents: [EventNames.OwnerTakeover, EventNames.RespawnFailed, EventNames.OwnerReturn]);
+        ExpectContains(takeover.Results.Single(r => r.Kind == CommandNames.Respawn).Detail, "owner:");
+    }
 
     static void RecordingHoldsFrame()
     {
@@ -559,25 +580,26 @@ internal static class InterpreterTests
     }
 
     static (List<string> Sent, List<StepResult> Results, IReadOnlyList<TraceRecord> Trace) RunSteps(string steps, double speed, int vsync = 0, int cap = 1000, bool stage = false, Action<Interpreter>? finished = null,
-        double recordingHoldS = 0, bool stopAfterScreenshot = false)
+        double recordingHoldS = 0, bool stopAfterScreenshot = false, string[]? respawnEvents = null)
     {
         var clock = new TestClock();
         using var process = Process.GetCurrentProcess();
         var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", Array.Empty<PluginEntry>(), Array.Empty<ConfigSetting>()),
             Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
         var records = (List<TraceRecord>)peer.Trace.Records;
-        var scenario = new Scenario { MissionName = "long_run", TimeoutS = 60, Steps = ScenarioFileTests.Parse(steps).Steps };
+        var scenario = new Scenario { MissionName = "long_run", TimeoutS = respawnEvents == null ? 60 : 90, Steps = ScenarioFileTests.Parse(steps).Steps };
         var sent = new List<string>();
         var results = new List<StepResult>();
         double sampleT = 0, unfreezeTo = 1;
         double? frozenFrom = null;
+        bool respawning = false;
         bool videoRecording = false;
         double videoAtS = 0;
         const string videoFile = "videos/clip.rgb";
 
         JsonElement? Handle(string command, IReadOnlyList<string> args)
         {
-            if (command is not (CommandNames.Time or CommandNames.Screenshot or CommandNames.Perf or CommandNames.Video or CommandNames.Freeze or CommandNames.Unfreeze))
+            if (command is not (CommandNames.Respawn or CommandNames.Time or CommandNames.Screenshot or CommandNames.Perf or CommandNames.Video or CommandNames.Freeze or CommandNames.Unfreeze))
             {
                 return null;
             }
@@ -593,6 +615,11 @@ internal static class InterpreterTests
                 unfreezeTo = frozenFrom ?? 1;
                 records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.TimeScale),
                     (RecordFields.From, from), (RecordFields.To, scale), (RecordFields.By, EventNames.ByAgentic), (RecordFields.WallTime, 600 + clock.Seconds)));
+            }
+            else if (command == CommandNames.Respawn)
+            {
+                respawning = true;
+                reply[ReplyFields.Accepted] = true;
             }
             else if (command == CommandNames.Perf)
             {
@@ -627,6 +654,13 @@ internal static class InterpreterTests
 
         var interpreter = new Interpreter(scenario, new[] { peer }, clock.GetUtcNow().UtcDateTime.AddSeconds(scenario.TimeoutS), () =>
         {
+            if (respawning && respawnEvents != null)
+            {
+                foreach (var name in respawnEvents)
+                    records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, name),
+                        (CommandArgs.Airbase, "Sandrift Airbase"), (EventFields.Type, "Multirole1"), (ReplyFields.Refused, "hangar busy")));
+                respawning = false;
+            }
             if (videoRecording && clock.Seconds < videoAtS + recordingHoldS)
             {
                 return;
@@ -645,6 +679,8 @@ internal static class InterpreterTests
             p.Game = process;
             p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => p.Trace.Header is not null, handle: Handle);
             p.Trace.ReadNew();
+            if (respawnEvents != null)
+                records.Add(Record(RecordKinds.Event, 0, (RecordFields.Name, EventNames.Respawned)));
         });
         Expect(interpreter.Ready, string.Join("; ", results.Select(r => r.Detail)));
         finished?.Invoke(interpreter);

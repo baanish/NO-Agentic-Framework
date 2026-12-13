@@ -53,6 +53,9 @@ internal static class ActRulesTests
 
     static void Args()
     {
+        Expect(Error(("service", "true")) is null, "service=true");
+        ExpectText(Error(("service", "True"))!, "use service=true");
+        Expect(Error(("service", "true"), ("rearm", "true")) != null, "service is a separate action");
         Expect(Error(("fire", "1")) is null && Error(("hold", "Throttle"), ("dir", "+"), ("seconds", "3")) is null && Error(("hold", "Throttle"), ("dir", "-"), ("seconds", "30")) is null,
             "one action, or a whole hold");
         Expect(Error(("hold", "Map"), ("dir", "+"), ("seconds", "0.2")) is null && Error(("hold", "Pitch"), ("dir", "-"), ("seconds", "1")) is null,

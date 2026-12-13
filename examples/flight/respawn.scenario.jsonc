@@ -1,0 +1,20 @@
+// Exercise base service even with full stores, then let the game return and replace the aircraft.
+{
+  "mission": "runway_start",
+  "aircraft": "Multirole1",
+  "mods": "clean",
+  "timeout": 120,
+  "steps": [
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" },
+                            { "path": "own.gs_mps", "lt": 0.5 }, { "path": "own.alt_agl_m", "lt": 1 } ] }, "within": 10 },
+    { "spawn": { "kind": "vehicle", "type": "Truck2-M", "faction": "Primeva", "name": "Supplier", "back_m": -25 } },
+    { "require": { "path": "truth.units.Supplier.alive", "eq": true }, "within": 5 },
+    { "act": { "service": true } },
+    { "mark": { "label": "sortie_end" } },
+    { "act": { "eject": true } },
+    { "require": { "event": "returned", "since": "sortie_end" }, "within": 10 },
+    { "respawn": { "airbase": "Sandrift Airbase", "aircraft": "Multirole1" } },
+    { "check": { "all": [ { "event": "respawned", "airbase": "Sandrift Airbase", "type": "Multirole1", "since": "sortie_end" },
+                          { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] }, "within": 5 }
+  ]
+}

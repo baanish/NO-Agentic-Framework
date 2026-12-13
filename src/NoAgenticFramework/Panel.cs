@@ -32,6 +32,7 @@ internal sealed class Panel : MonoBehaviour
     static readonly (string Name, int HdgDeg, int PitchDeg)[] Orbits = { ("behind", 180, 10), ("side", 90, 5), ("front quarter", 35, 10), ("below", 160, -35) };
 
     Trace trace = null!;
+    System.Action onTakeover = null!;
     ConfigEntry<KeyCode> key = null!;
     Rect window = new(20, 20, 380, 0);
     bool visible;
@@ -47,13 +48,14 @@ internal sealed class Panel : MonoBehaviour
     internal static bool Sending { get; private set; }
 
     /// <summary>In every run and session; a headless group client draws nothing.</summary>
-    public static void Install(GameObject host, string[] args, Trace trace, ConfigEntry<KeyCode> key)
+    public static void Install(GameObject host, string[] args, Trace trace, ConfigEntry<KeyCode> key, System.Action onTakeover)
     {
         if (args.Contains(Protocol.LaunchFlag) && !Application.isBatchMode)
         {
             var panel = host.AddComponent<Panel>();
             panel.trace = trace;
             panel.key = key;
+            panel.onTakeover = onTakeover;
         }
     }
 
@@ -141,6 +143,7 @@ internal sealed class Panel : MonoBehaviour
     void TakeOver(string button, System.Action act)
     {
         trace.Event(EventNames.OwnerTakeover, (EventFields.Button, button), (EventFields.MissionTimeS, Observation.MissionTimeS() ?? 0), (RecordFields.By, EventNames.ByHuman));
+        onTakeover();
         VirtualInput.Release();
         act();
     }

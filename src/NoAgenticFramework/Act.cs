@@ -74,9 +74,23 @@ internal static class Act
             CommandArgs.Gear => Gear(ac, value),
             CommandArgs.Eject => Eject(ac, value),
             CommandArgs.Fire => Fire(ac, value, held),
+            CommandArgs.Service => Service(ac),
             CommandArgs.Rearm => Rearm(ac, value, log),
             _ => Countermeasures(ac, action, value, held),
         };
+    }
+
+    static Dictionary<string, object?> Service(Aircraft ac)
+    {
+        if (!ac.IsServer) return Plugin.Refuse("act service requires single player or the host");
+        var hq = ac.NetworkHQ;
+        if (hq == null || !hq.AnyNearAirbase(ac.transform.position, out _))
+            return Plugin.Refuse("act service needs a nearby friendly airbase");
+        if (hq.RearmMissionController == null || !hq.RearmMissionController.TryGetRearmer(ac, out var supplier) || supplier == null)
+            return Plugin.Refuse("park in range of a supplier with capacity before act service");
+
+        // The supplier handles the cost and RPC even when it supplies no rounds.
+        return Plugin.Ok((ReplyFields.RoundsSupplied, supplier.ProcessRearmRequest(ac, out _)));
     }
 
     /// <summary>

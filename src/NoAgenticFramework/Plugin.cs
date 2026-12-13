@@ -49,6 +49,7 @@ public sealed class Plugin : BaseUnityPlugin
     bool quitRequested;
     bool steamMp, multiplayerTold;
     AirbaseSpawn? airbaseSpawn;
+    Respawn? respawn;
     float lastCommandAt;
 
     /// <summary>A `launch --input` session: a person flies with physical input and sends no commands, so the idle watchdog stays off.</summary>
@@ -223,6 +224,7 @@ public sealed class Plugin : BaseUnityPlugin
             Command(CommandNames.Camera, ScreenshotCamera.Command),
             Command(CommandNames.Video, a => video!.Command(a, runDir, trace!)),
             Command(CommandNames.Act, a => Act.Controls(a, held, Logger.LogInfo)),
+            Command(CommandNames.Respawn, RespawnCommand),
             Command(CommandNames.Restart, RestartCommand),
             Command(CommandNames.Ai, GameAi.Command),
             Command(CommandNames.Analyze, GameAi.Analyze),
@@ -246,7 +248,7 @@ public sealed class Plugin : BaseUnityPlugin
         takeoverKey = Config.Bind("Keys", "Takeover", KeyCode.F6, "Takes the run over in the game window, handing the owner the controls and the game's sound, and hands it back");
         var panelKey = Config.Bind("Keys", "Panel", KeyCode.F8, "Shows and hides the owner's panel in the game window");
         Logger.LogInfo($"Takeover key {takeoverKey.Value}, panel key {panelKey.Value}");
-        Panel.Install(gameObject, args, trace, panelKey);
+        Panel.Install(gameObject, args, trace, panelKey, () => respawn?.Fail("the owner took over at the panel"));
         gameObject.AddComponent<ScreenshotCamera.AttachedCamera>();
         video = gameObject.AddComponent<VideoRecorder>();
         if (args.Contains(Protocol.PotatoFlag))
@@ -311,6 +313,7 @@ public sealed class Plugin : BaseUnityPlugin
             Handoff.Tick();
             airbaseSpawn?.Tick();
             MissionReady();
+            respawn?.Tick(observation, takenOver || handedOff || quitRequested);
             if (writeTruth != null)
             {
                 GameAi.WatchLaunches(trace);
@@ -318,6 +321,7 @@ public sealed class Plugin : BaseUnityPlugin
         }
         else
         {
+            respawn?.Fail("mission no longer active");
             missionReadyTold = false;
         }
 
@@ -466,6 +470,18 @@ public sealed class Plugin : BaseUnityPlugin
         }
     }
 
+    Dictionary<string, object?> RespawnCommand(Dictionary<string, string> args)
+    {
+        if (!missionReadyTold) return Refuse("respawn requires a previous aircraft in this mission");
+        if (respawn != null) return Refuse("respawn already pending");
+        var request = Respawn.Start(args, trace!, () => respawn = null, out var error);
+        if (request == null) return Refuse(error);
+        Fly.Release("respawn");
+        held.Clear();
+        respawn = request;
+        return Ok((ReplyFields.Accepted, true));
+    }
+
     /// <summary>
     /// The game's own Restart Mission button (RestartMissionButton.cs:19-28): MissionManager.RestartMission, which reloads the
     /// mission while the gate reads not ready (decision 11); mission_ready reports the new one running. Fly (a game AI state
@@ -474,6 +490,7 @@ public sealed class Plugin : BaseUnityPlugin
     /// </summary>
     Dictionary<string, object?> RestartCommand(Dictionary<string, string> args)
     {
+        respawn?.Fail("mission restarting");
         Fly.Release("restart");
         held.Clear();
         observation!.Forget();
@@ -490,6 +507,7 @@ public sealed class Plugin : BaseUnityPlugin
     {
         Fly.Release("plugin unloaded");
         noActivate?.Dispose();
+        respawn?.Fail("session ended");
         trace?.Dispose();
     }
 
@@ -990,6 +1008,10 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse($"unknown argument {unknown} (valid: {string.Join(", ", valid)})");
         }
 
+        if ((group?.Role == GroupRules.Client || remote is { Joining: true })
+            && CommandNames.ClientRefusal(name, args.ContainsKey(CommandArgs.Service)) is { } clientError)
+            return Refuse(clientError);
+
         if (group != null && GroupRules.Refusal(group.Role, name) is { } refused)
         {
             return Refuse(refused);
@@ -1011,9 +1033,9 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         // The owner's own panel buttons still go; the runner's would fight the owner's hands.
-        if (handedOff && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Time or CommandNames.Freeze or CommandNames.Unfreeze or CommandNames.Hangar or CommandNames.Input)
+        if (handedOff && name is CommandNames.Respawn or CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Time or CommandNames.Freeze or CommandNames.Unfreeze or CommandNames.Hangar or CommandNames.Input)
             return Refuse($"the person has the staged scene, so {name} is disabled; use the game's controls, or stop and launch --stage again");
-        if (takenOver && !Panel.Sending && name is CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar or CommandNames.ConfigMenu or CommandNames.Input)
+        if (takenOver && !Panel.Sending && name is CommandNames.Respawn or CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar or CommandNames.ConfigMenu or CommandNames.Input)
         {
             return Refuse($"the owner took over with {takeoverKey.Value}, so {name} would fight their input; it answers again once they press {takeoverKey.Value} to hand back");
         }

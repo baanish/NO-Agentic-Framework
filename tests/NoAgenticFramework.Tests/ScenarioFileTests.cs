@@ -66,6 +66,7 @@ internal static class ScenarioFileTests
         ("a freeze pairs with an unfreeze after it, nests in none, and holds no time, restart or slices step; its holds count wall seconds in the budget", FreezePairs),
         ("a missing or wrong-shaped ui gets one error naming it; with_text \"\" is refused; a screenshot names one file, unique in any case", UiArgumentsAndShots),
         ("a unit spawn's name keys contacts and act targets until a restart; an act step does one thing", ActsAndUnitSpawns),
+        ("service and respawn require the host in multiplayer and respawn preserves marks", ServiceAndRespawn),
         ("nearest_sea is a ship boolean and avoids the warning for a spawn at a parked player", ShipSpawn),
         ("act rearm takes only true and only offline", Rearm),
         ("ai and analyze steps name units, shot_valid an earlier analysis, and a condition reads the player tier or the truth tier, never both", AiStepsAndTruthTier),
@@ -394,6 +395,32 @@ internal static class ScenarioFileTests
             "no earlier missile spawn step is named \"m1\" (earlier spawns: none)");
         ExpectContains(Errors(SpawnM1 + "{ \"check\": { \"path\": \"truth.missiles.m1.seeker_mode\", \"eq\": \"locked\" } }", Units, FixturesDir)[0],
             "truth.missiles.m1.seeker_mode is one of active_lock, active_search, passive, never \"locked\"");
+    }
+
+    static void ServiceAndRespawn()
+    {
+        const string service = """{ "act": { "service": true } }, """;
+        const string respawn = """{ "respawn": { "airbase": "Sandrift Airbase", "aircraft": "Multirole1" } }, """;
+        var steps = Parse(service + """{ "mark": { "label": "start" } }, """ + respawn
+            + """{ "check": { "event": "respawned", "type": "Multirole1", "since": "start" } }""").Steps;
+        ExpectText(steps[0].Label, "service=true");
+        ExpectText(steps[2].Label, "airbase=Sandrift Airbase aircraft=Multirole1");
+        foreach (var value in new[] { "false", "\"true\"", "1" })
+            ExpectContains(string.Join(" ", Errors(service.Replace("true", value) + Check)), "act.service: is true");
+        ExpectContains(Errors(respawn.Replace("Sandrift Airbase", "missing") + Check)[0], "no airbase named missing");
+        ExpectContains(Errors(respawn.Replace("Multirole1", " ") + Check)[0], "respawn.aircraft");
+        ExpectContains(Errors("""{ "respawn": {} }, """ + Check)[0], "respawn.airbase");
+        const string group = """ "mission": "group_airborne", "peers": { "host": { "role": "host" }, "client": { "role": "client" } },""";
+        foreach (string command in new[] { service, respawn })
+        {
+            string actions = command + Check;
+            Expect(Parse(actions, group).Steps[0].IsCommand, command);
+            ExpectContains(Errors(actions.Insert(1, "\"on\": \"client\","), group)[0], "requires single player or the host");
+            string scenario = $"{{ {Top} \"steps\": [ {actions} ] }}";
+            ScenarioFile.Parse(scenario, Templates, "test", Templates, steamHost: true);
+            ExpectContains(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, joined: true))[0], "requires single player or the host");
+            ExpectContains(Refused(() => ScenarioFile.Joined(Parse(actions)))[0], "requires single player or the host");
+        }
     }
 
     static void Rearm()
@@ -772,6 +799,8 @@ internal static class ScenarioFileTests
             ("{ \"check\": { \"path\": \"truth.seen_by_enemy_age_s\", \"lt\": 4 } }", "truth.seen_by_enemy_age_s reads the player's aircraft"),
             ("{ \"wait\": { \"event\": \"damage\" }, \"timeout\": 5 }", "damage is an event on the player's aircraft"),
             ("{ \"wait\": { \"event\": \"mission_ready\" }, \"timeout\": 5 }", "mission_ready is an event on the player's aircraft"),
+            ("{ \"check\": { \"event\": \"respawned\" } }", "respawned is an event on the player's aircraft"),
+            ("{ \"check\": { \"event\": \"respawn_failed\" } }", "respawn_failed is an event on the player's aircraft"),
         })
         {
             ExpectText(Errors(step + ", " + ObserverCheck, Watched, dir)[0], $"steps[0]: {refused}, and an observer has none");
