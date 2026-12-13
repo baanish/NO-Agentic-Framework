@@ -53,6 +53,63 @@ public static class AiRules
     /// <summary>Whether an aircraft <paramref name="dx"/> east and <paramref name="dz"/> north of a point has reached it.</summary>
     public static bool Reached(double dx, double dz) => dx * dx + dz * dz < PointReachedM * PointReachedM;
 
+    /// <summary>One pilot by identity. Keep steering toward the last point after reaching it.</summary>
+    public sealed class Route<T> where T : class
+    {
+        public T? Owner { get; private set; }
+        T? guiding;
+        List<(double X, double Z, double AltM, double? SpeedMps)> points = new();
+        public int Reached { get; private set; }
+        public bool Owns(T pilot) => Owner != null && ReferenceEquals(Owner, pilot);
+
+        // Nested idle calls must never inherit another pilot's landing guard.
+        public T? BeginIdle(T pilot, bool eligible)
+        {
+            var previous = guiding;
+            guiding = null;
+            if (Owns(pilot))
+            {
+                if (eligible) guiding = pilot;
+                else Clear();
+            }
+            return previous;
+        }
+
+        public bool Guiding(T pilot) => Owns(pilot) && ReferenceEquals(guiding, pilot);
+        public void EndIdle(T? previous) => guiding = previous;
+
+        public bool Start(T pilot, string text)
+        {
+            if (Owner != null && !Owns(pilot)) return false;
+            points = ParsePoints(text, out string why) ?? throw new ArgumentException(why);
+            Owner = pilot;
+            Reached = 0;
+            return true;
+        }
+
+        public (double X, double Z, double AltM) Next(double x, double z)
+        {
+            if (Reached < points.Count && AiRules.Reached(points[Reached].X - x, points[Reached].Z - z))
+                Reached++;
+            var point = points[Math.Min(Reached, points.Count - 1)];
+            return (point.X, point.Z, point.AltM);
+        }
+
+        public bool Stop(T pilot)
+        {
+            if (!Owns(pilot)) return false;
+            Clear();
+            return true;
+        }
+
+        public void Clear()
+        {
+            Owner = guiding = null;
+            points.Clear();
+            Reached = 0;
+        }
+    }
+
     /// <summary>A nautical mile, for ai_launch's range_nm.</summary>
     public const double MetresPerNm = 1852;
 
@@ -84,6 +141,16 @@ public static class AiRules
     public static string? ArgsError(IReadOnlyDictionary<string, string> args)
     {
         bool Shape(params string[] keys) => args.Count == keys.Length && keys.All(args.ContainsKey);
+        if (args.TryGetValue(CommandArgs.Route, out var route))
+        {
+            if (!args.TryGetValue(CommandArgs.Unit, out var name) || string.IsNullOrWhiteSpace(name) || name == CommandArgs.Own)
+                return "route requires a named AI aircraft";
+            if (route == "false" && Shape(CommandArgs.Unit, CommandArgs.Route)) return null;
+            if (route != "true" || !Shape(CommandArgs.Unit, CommandArgs.Route, CommandArgs.Points))
+                return "use unit with route=true and points, or route=false alone";
+            if (ParsePoints(args[CommandArgs.Points], out string why) is not { } points) return why;
+            return points.Any(p => p.SpeedMps.HasValue) ? "route takes x,z,alt_m only; the pilot controls speed" : null;
+        }
         if (Shape(CommandArgs.Pin, CommandArgs.Target) || Shape(CommandArgs.Path, CommandArgs.Points) || Shape(CommandArgs.Release)) return null;
         if (Shape(CommandArgs.Unit, CommandArgs.HoldFire)) return HoldFireError(args[CommandArgs.HoldFire]);
         if (Shape(CommandArgs.Unit, CommandArgs.Damage, CommandArgs.Amount))
@@ -101,7 +168,7 @@ public static class AiRules
                 return ActRules.ArgsError(new Dictionary<string, string> { [action] = args[action] });
             }
         }
-        return "takes pin with target, path with points, or release alone; or unit with hold_fire=true|false, flares/chaff/jammer=<s>, fire=<s> target=<UniqueName>[,...] station=<i>, or damage=<part|all> amount=<0..1>";
+        return "takes pin with target, path with points, or release alone; or unit with route=true points=x,z,alt_m;..., route=false, hold_fire=true|false, flares/chaff/jammer=<s>, fire=<s> target=<UniqueName>[,...] station=<i>, or damage=<part|all> amount=<0..1>";
     }
 
     public static string? HoldFireError(string value) => value is "true" or "false" ? null : "hold_fire takes true or false; use false to restore combat AI firing";

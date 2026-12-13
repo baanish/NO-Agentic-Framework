@@ -10,6 +10,9 @@ internal static class GameAiTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("an ai path's points read as x,z,alt_m triples in order, and anything else is refused with why", PathPoints),
+        ("idle routes require a named unit and exact enable or disable arguments", RouteArgs),
+        ("idle guidance follows synthetic positions through 180 seconds and clears on disable or restart", IdleRoute),
+        ("only an eligible pilot inside its idle call can block landing", IdleGuard),
         ("a path point is reached within 1,000 m measured level", PointReached),
         ("AI orders validate duration, station, target lists and hold-fire switches", AircraftOrders),
         ("the shot verdict names the first limit a planned shot breaks, and only an intercept the weapon has counts", ShotVerdict),
@@ -18,6 +21,75 @@ internal static class GameAiTests
         ("a truth record gives each AI aircraft its position and its range from the player, the player's own pilot range 0, and the nearest AI aircraft's range leaving the own pilot out", TruthAiRangeAndPos),
         ("story.md tells, labelled truth, an AI aircraft's intent, a missile in flight and whether the enemy tracks the player, each when it changes", StoryTruthLines),
     };
+
+    static void RouteArgs()
+    {
+        var args = new Dictionary<string, string> { ["unit"] = "Tour", ["route"] = "true", ["points"] = "1,2,3000;4,5,2500" };
+        Expect(AiRules.ArgsError(args) == null, "enable with global points");
+        foreach (string bad in new[] { "1,2,0", "1,2,3000,140", "NaN,2,3000", "" })
+        {
+            args["points"] = bad;
+            Expect(AiRules.ArgsError(args) != null, "refuse invalid route " + bad);
+        }
+        args["points"] = "1,2,3000";
+        args["route"] = "false";
+        Expect(AiRules.ArgsError(args) != null, "disable takes no points");
+        args.Remove("points");
+        Expect(AiRules.ArgsError(args) == null, "disable by name");
+        foreach (string bad in new[] { "true", "yes", "False", "" })
+        {
+            args["route"] = bad;
+            Expect(AiRules.ArgsError(args) != null, "refuse switch without points " + bad);
+        }
+        args["route"] = "false";
+        args["unit"] = " ";
+        Expect(AiRules.ArgsError(args) != null, "no blank name");
+        args["unit"] = "own";
+        Expect(AiRules.ArgsError(args) != null, "the player is not an AI aircraft");
+        Expect(CliArguments.Validate(["call", "ai", "unit=Tour", "route=true", "points=1,2,3000"]) == null, "route call");
+        Expect(CliArguments.Validate(["call", "ai", "unit=Tour", "route=true", "points=1,2,0"]) == null, "the game refuses bad points in its JSON reply");
+        Expect(CliArguments.Validate(["call", "ai", "unit=Tour", "route=false", "unit=Other"]) != null, "two units in one route call");
+    }
+
+    static void IdleGuard()
+    {
+        var pilot = new object();
+        var other = new object();
+        var route = new AiRules.Route<object>();
+        route.Start(pilot, "1,2,3000");
+        Expect(!route.Guiding(pilot), "stock outside idle");
+        var before = route.BeginIdle(pilot, true);
+        Expect(route.Guiding(pilot) && !route.Guiding(other), "only the named pilot");
+        var nested = route.BeginIdle(other, false);
+        Expect(!route.Guiding(pilot) && !route.Guiding(other), "nested unrelated call");
+        route.EndIdle(nested);
+        Expect(route.Guiding(pilot), "resume the outer call");
+        route.EndIdle(before);
+        Expect(!route.Guiding(pilot), "stock after idle");
+        before = route.BeginIdle(pilot, false);
+        Expect(!route.Guiding(pilot) && !route.Owns(pilot), "lost eligibility restores stock landing");
+        route.EndIdle(before);
+    }
+
+    static void IdleRoute()
+    {
+        var pilot = new object();
+        var other = new object();
+        var route = new AiRules.Route<object>();
+        route.Start(pilot, "2000,0,3000;6000,0,2500");
+        Expect(!route.Start(other, "0,0,1000") && route.Owns(pilot), "a different pilot cannot replace the route");
+        Expect(!route.Stop(other) && !route.Owns(other), "another pilot cannot use or cancel the route");
+        for (int second = 0; second <= 180; second++)
+        {
+            var point = route.Next(second * 100, 0);
+            Expect(point == (second <= 10 ? (2000d, 0d, 3000d) : (6000d, 0d, 2500d)), "leg at " + second);
+        }
+        Expect(route.Reached == 2 && route.Stop(pilot) && !route.Owns(pilot), "circle the last point until disabled");
+        route.Start(other, "0,0,1000");
+        Expect(route.Reached == 0 && route.Owns(other), "start fresh");
+        route.Clear();
+        Expect(!route.Owns(other), "restart forgets the pilot");
+    }
 
     static void PathPoints()
     {

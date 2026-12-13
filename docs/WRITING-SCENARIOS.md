@@ -153,7 +153,15 @@ A target beyond the player's sensors, such as a ship tens of kilometres out for 
 
 A target left on the game's combat AI doesn't stay put. With no target for 15 s, the combat AI switches to its landing state (`Joining Pattern`). An unarmed aircraft always does, since a mission objective resets that count only for an aircraft with ammo. The landing state ejects the crew of an intact jet when no runway of its side can take it, as over open sea. The aircraft's bravery plays no part.
 
-Put each target on `ai path` within 15 s of the spawn or the mission start instead:
+To keep the stock pilot and its reactions, give one intact airborne fixed-wing AI aircraft a route within those 15 s:
+
+```jsonc
+{ "ai": { "unit": "Tour", "route": true, "points": "31342,-25500,3000;42000,-31000,3000" } }
+```
+
+The pilot follows the points in `No Target` and still evades. Check `truth.ai.Tour.points_reached` alongside altitude and pilot state, as in [the three-minute flight](../examples/ai/idle_route.scenario.jsonc). Damage or fuel at or below 20% ends the route. To let the pilot head home, send `{ "ai": { "unit": "Tour", "route": false } }`.
+
+For a target that ignores its surroundings, put it on `ai path` within the same 15 s instead:
 
 1. `spawn` the target with a `name` and a `faction`, or use a mission unit's UniqueName. `ai path` flies an airborne fixed-wing aircraft of a faction only: it refuses a helicopter or a tiltwing.
 2. `ai path=<name> points=x,z,alt_m` flies it to the point, then round it, for as long as the run lasts. Give more points for a route; it circles the last.
