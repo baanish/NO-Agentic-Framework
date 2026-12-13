@@ -1,0 +1,36 @@
+// Actions: a hostile ship spawned 55 km ahead, past what the player's sensors reach, made a live contact with a track
+// step, then targeted and shot at with an anti-ship missile. track gives the player's side the unit through the game's
+// own tracking report once a sim second, as a friendly sensor would, so its contact stays live until a release.
+// The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/actions/long_range_ship_track.scenario.jsonc
+{
+  "mission": "anti_ship_loadout.mission.json",   // airborne's start: x 27342, 3,000 m MSL, heading north, 220 m/s; AShM1_single on the inner wing pylons
+  "mods": "clean",
+  "timeout": 180,
+  "steps": [
+    // East, toward the sea: north of the start is land, where a ship spawn is refused
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 90, "throttle": 0.8 } },
+    { "wait": { "all": [ { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, { "path": "own.hdg_deg", "near": 90, "tol": 3 } ] },
+      "timeout": 60, "hold": 2, "label": "level at 3,000 m, heading east" },
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] }, "label": "the KR-67 is up" },
+    { "spawn": { "kind": "ship", "type": "SmallCarrier1", "faction": "Boscali", "back_m": -55000, "name": "S1" } },
+    { "sleep": 10 },
+    { "record": { "path": "truth.units.S1.range_m" }, "label": "S1 is out there: its true range" },
+    { "record": { "path": "contacts.S1.live" }, "label": "before the track S1 is no contact at all: missing" },
+    { "record": { "path": "contacts.count" }, "label": "contacts before the track (a sample holds the 32 nearest)" },
+    { "track": { "unit": "S1" } },
+    { "require": { "path": "contacts.S1.live", "eq": true }, "within": 5, "label": "the player's side tracks S1" },
+    { "check": { "all": [ { "path": "contacts.S1.side", "eq": "hostile" }, { "path": "contacts.S1.type", "eq": "SmallCarrier1" },
+                          { "path": "contacts.S1.range_m", "gt": 47000 } ] },
+      "label": "S1 is a live hostile contact, still over 47 km out" },
+    { "check": { "path": "contacts.S1.live", "eq": true }, "for": 10, "label": "the track holds S1 live past the 4 s a report lasts" },
+    // Stations number each distinct weapon in hardpoint-set order: 0 gun, 1 AAM-29, 2 IRM-S2, 3 the anti-ship missile
+    { "act": { "station": 3 } },
+    { "act": { "target": "S1" } },
+    { "require": { "all": [ { "path": "own.target", "eq": "S1" }, { "path": "own.station.ammo", "eq": 2 } ] },
+      "label": "the anti-ship station holds 2 and S1 is the only target" },
+    { "mark": { "label": "fire" } },
+    { "act": { "fire": 0.2 } },   // one missile: the hold is shorter than its fire interval
+    { "check": { "event": "own_launch", "type": "AShM1", "target": "S1", "since": "fire" }, "within": 2, "label": "the player launched an AShM1 at S1" },
+  ],
+}
