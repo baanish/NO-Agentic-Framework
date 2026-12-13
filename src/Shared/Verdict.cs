@@ -230,7 +230,7 @@ public sealed record Verdict(Outcome Outcome, string Reason)
         foreach (var r in records.Where(r => r.Kind == RecordKinds.Event))
         {
             string name = r.Text(RecordFields.Name);
-            loss = name == EventNames.MissionReady ? null : name is EventNames.Destroyed or EventNames.Eject ? loss ?? r : loss;
+            loss = name is EventNames.MissionReady or EventNames.Respawned ? null : name is EventNames.Destroyed or EventNames.Eject ? loss ?? r : loss;
         }
 
         if (loss is null)

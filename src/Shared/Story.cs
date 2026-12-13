@@ -174,6 +174,9 @@ public static class Story
                 string reply = r.Fields.TryGetValue(RecordFields.Reply + "." + ReplyFields.Ok, out var ok) && ok is true
                     ? "ok" : "refused: " + r.Text(RecordFields.Reply + "." + ReplyFields.Refused);
 
+                if (r.Fields.TryGetValue(RecordFields.Reply + "." + ReplyFields.RoundsSupplied, out var supplied) && supplied is bool rounds)
+                    reply += rounds ? " (rounds supplied)" : " (no rounds supplied)";
+
                 // The runner's quit follows every step, even when a pause froze sim time at the last step's t.
                 double t = r.Text(RecordFields.Name) == CommandNames.Quit ? double.MaxValue : r.T;
                 string who = r.Text(RecordFields.By) == EventNames.ByHuman ? "owner " : "sent  ";

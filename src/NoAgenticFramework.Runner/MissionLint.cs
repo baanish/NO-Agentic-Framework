@@ -154,12 +154,12 @@ public static class MissionLint
     public static List<string> AircraftNames(string json) => Names(json, false, "aircraft");
 
     /// <summary>The names <c>fly mode=land target=</c> can take from the mission: each airbase's UniqueName and DisplayName, and each ship's UniqueName, a carrier's.</summary>
-    public static List<string> LandingNames(string json)
+    public static List<string> LandingNames(string json, bool includeShips = true)
     {
         try
         {
             var root = JsonDocument.Parse(json).RootElement;
-            return List(root, "airbases").Where(a => a.ValueKind == JsonValueKind.Object).SelectMany(a => new[] { Text(a, "UniqueName"), Text(a, "DisplayName") }).Concat(Names(json, false, "ships"))
+            return List(root, "airbases").Where(a => a.ValueKind == JsonValueKind.Object).SelectMany(a => new[] { Text(a, "UniqueName"), Text(a, "DisplayName") }).Concat(includeShips ? Names(json, false, "ships") : Array.Empty<string>())
                 .Where(n => n.Length > 0).Distinct().ToList();
         }
         catch (JsonException)

@@ -843,6 +843,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             return step.Kind switch
             {
                 CommandNames.Screenshot => AwaitEvent(step, EventNames.Screenshot, reply.GetProperty(ReplyFields.File).GetString()!, from, ScreenshotTimeoutS),
+                CommandNames.Respawn => AwaitEvent(step, EventNames.Respawned, null, from, Protocol.RespawnTimeoutS + 5),
                 CommandNames.Restart => AwaitEvent(step, EventNames.MissionReady, null, from, RestartTimeoutS),
                 CommandNames.Video => StartVideo(step, reply, from),
                 _ => new StepResult(step.Kind, step.Label, Outcome.Pass, trace.LatestT, "sent"),
@@ -864,10 +865,15 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         var until = Now.AddSeconds(timeoutS);
         while (true)
         {
-            var done = trace.Records.Skip(from).FirstOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == name
+            var done = trace.Records.Skip(from).FirstOrDefault(r => r.Kind == RecordKinds.Event
+                && (r.Text(RecordFields.Name) == name || name == EventNames.Respawned && r.Text(RecordFields.Name) == EventNames.RespawnFailed)
                 && (file is null || r.Text(EventFields.File) == file));
             if (done is not null)
             {
+                if (done.Text(RecordFields.Name) == EventNames.RespawnFailed)
+                    return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, done.T, Interrupted() ?? $"setup: respawn failed: {done.Text(ReplyFields.Refused)}");
+                if (name == EventNames.Respawned)
+                    return new StepResult(step.Kind, step.Label, Outcome.Pass, done.T, $"respawned: {done.Text(EventFields.Type)} at {done.Text(CommandArgs.Airbase)}");
                 return new StepResult(step.Kind, step.Label, Outcome.Pass, done.T, file ?? $"{name}: {done.Text(EventFields.Mission)}, {done.Text(EventFields.Type)}");
             }
 

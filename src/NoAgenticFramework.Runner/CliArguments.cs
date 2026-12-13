@@ -92,6 +92,8 @@ internal static class CliArguments
         frame times are unchanged; frame times and pictures compare only with other --potato runs. launch --stage refuses it.
         --headless on run or launch is --potato with no scene drawn: every camera culls everything, and screenshot and video
         are refused. Frame times compare only with other --headless runs. launch --stage refuses it.
+        In single player or on the host, use call act service=true for parked resupply. After leaving the aircraft,
+        call respawn "airbase=<name>" aircraft=<owned jsonKey> requests another. Scenario steps wait for respawned.
         A different mission still fails the ready gate. For a person to pick their own aircraft, launch a scenario on the
         menu_start template with "observe": true, which starts on the game's faction screen with no aircraft, or write the
         mission with --save-mission <title> and let them open it from the game's menu.

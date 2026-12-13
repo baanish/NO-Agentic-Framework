@@ -124,6 +124,8 @@ public static class Protocol
     /// <summary>Real seconds between the runner's ping keepalives to each framework peer during a step window.</summary>
     public const double KeepAliveS = 240;
 
+    public const int RespawnTimeoutS = 55;
+
     /// <summary>The maximum scenario timeout in real seconds: five hours, with a lower cap for groups with a bare peer.</summary>
     public const double MaxRunS = 5 * 60 * 60;
 
@@ -229,6 +231,11 @@ public static class CommandNames
 
     /// <summary>Answers accepted and reloads the mission through MissionManager.RestartMission; a <c>mission_ready</c> event reports it running.</summary>
     public const string Restart = "restart";
+    public const string Respawn = "respawn";
+
+    public static string? ClientRefusal(string command, bool service) =>
+        command == Respawn ? "respawn requires single player or the host: a client cannot reliably observe the airframe return"
+        : command == Act && service ? "act service requires single player or the host: the supplier search runs on the server" : null;
 
     /// <summary>
     /// <c>ai</c> scripts a game AI aircraft (decision 1), exactly one of: <c>pin=&lt;UniqueName&gt; target=&lt;UniqueName|own&gt;</c>
@@ -319,9 +326,10 @@ public static class CommandNames
         [Screenshot] = new[] { CommandArgs.Name, CommandArgs.HideChat },
         [Act] = new[]
         {
-            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Rearm, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click, CommandArgs.Map,
+            CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Rearm, CommandArgs.Service, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click, CommandArgs.Map,
             CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Value, CommandArgs.Seconds, CommandArgs.Damage, CommandArgs.Amount,
         },
+        [Respawn] = new[] { CommandArgs.Airbase, CommandArgs.Aircraft },
         [Restart] = new string[0],
         [Ai] = new[] { CommandArgs.Pin, CommandArgs.Target, CommandArgs.Path, CommandArgs.Points, CommandArgs.Release,
             CommandArgs.Unit, CommandArgs.Route, CommandArgs.HoldFire, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Fire, CommandArgs.Station,
@@ -378,6 +386,9 @@ public static class CommandArgs
     public const string Station = "station";
     public const string Fire = "fire";
     public const string Rearm = "rearm";
+    public const string Service = "service";
+    public const string Airbase = "airbase";
+    public const string Aircraft = "aircraft";
     public const string Gear = "gear";
     public const string Flares = "flares";
     public const string Chaff = "chaff";
@@ -551,6 +562,7 @@ public static class ReplyFields
 {
     public const string Ok = "ok";
     public const string Refused = "refused";
+    public const string RoundsSupplied = "rounds_supplied";
 
     /// <summary>The frame (Time.frameCount) an input change shows on.</summary>
     public const string Frame = "frame";
@@ -820,6 +832,8 @@ public static class EventNames
     /// <c>bound</c> lists the subscribed events bound on the new aircraft, space-separated.
     /// </summary>
     public const string MissionReady = "mission_ready";
+    public const string Respawned = "respawned";
+    public const string RespawnFailed = "respawn_failed";
 
     /// <summary>
     /// A key or mouse button went down while input was locked: the owner touched the game window, which the lock keeps off the
@@ -890,6 +904,8 @@ public static class EventNames
         [Gear] = new[] { EventFields.State },
         [ConfigSet] = new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key, CommandArgs.Value },
         [Screenshot] = new[] { EventFields.File, EventFields.WPx, EventFields.HPx },
+        [Respawned] = new[] { CommandArgs.Airbase, EventFields.Type, EventFields.Bound },
+        [RespawnFailed] = new[] { CommandArgs.Airbase, EventFields.Type, ReplyFields.Refused },
         [MissionReady] = new[] { EventFields.Mission, EventFields.Type, EventFields.Bound },
         [HumanInput] = new[] { EventFields.Device },
         [FocusChanged] = new[] { SampleFields.Focused },

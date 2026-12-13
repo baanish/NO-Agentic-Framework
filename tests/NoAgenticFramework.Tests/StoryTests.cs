@@ -9,6 +9,7 @@ internal static class StoryTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
+        ("the story distinguishes service with no rounds and a bound replacement aircraft", Respawn),
         ("the story tells the recorded smoke run in time order and names steps never run", TellsTheRun),
         ("a repeated log line appears once with its count", RepeatsCollapse),
         ("a log line the trace collapsed counts every repeat it stands for", CollapsedRepeatsCount),
@@ -23,6 +24,18 @@ internal static class StoryTests
         ("the header tells how the game was started, its extra arguments and how it ended, and a run folder that recorded none tells nothing", LaunchHeader),
         ("a video's encoded MP4 is told with its frames, wall time and size, though a passed command is otherwise told by its sent line", VideoLine),
     };
+
+    static void Respawn()
+    {
+        var trace = new[]
+        {
+            """{"k":"c","t":1,"name":"act","args":["service=true"],"reply":{"ok":true,"rounds_supplied":false}}""",
+            """{"k":"e","t":5,"name":"respawned","airbase":"Sandrift Airbase","type":"Multirole1","bound":"eject returned"}""",
+        }.Select(TraceFile.Parse).ToList();
+        string story = Build(trace);
+        ExpectContains(story, "act service=true: ok (no rounds supplied)");
+        ExpectContains(story, "event respawned airbase=Sandrift Airbase type=Multirole1 bound=eject returned");
+    }
 
     static void VideoLine()
     {

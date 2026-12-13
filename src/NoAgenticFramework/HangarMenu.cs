@@ -47,6 +47,7 @@ static class HangarMenu
 
     /// <summary>The open menu, kept from its Initialize; Unity's null once the game destroys it.</summary>
     static AircraftSelectionMenu? menu;
+    public static bool IsOpen => menu != null;
 
     public static void Patch(Harmony harmony)
     {
