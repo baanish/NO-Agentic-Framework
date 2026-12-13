@@ -1314,6 +1314,10 @@ public static class ScenarioFile
                 && (sea.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
                     || !body.TryGetProperty(CommandArgs.Kind, out var ship) || ship.ValueKind != JsonValueKind.String || !ship.ValueEquals(CommandArgs.KindShip)))
                 errors.Add($"{at}.spawn: nearest_sea takes true or false for kind=ship; leave it out for other kinds");
+            if (body.TryGetProperty(CommandArgs.AirDefence, out var defence)
+                && (defence.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
+                    || !body.TryGetProperty(CommandArgs.Kind, out var defended) || defended.ValueKind != JsonValueKind.String || !defended.ValueEquals(CommandArgs.KindShip)))
+                errors.Add($"{at}.spawn: air_defence takes true or false for kind=ship; leave it out for other kinds");
             if (body.TryGetProperty(CommandArgs.HoldFire, out var held)
                 && (held.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
                     || !body.TryGetProperty(CommandArgs.Kind, out var spawnedKind) || spawnedKind.GetString() != CommandArgs.KindAircraft))

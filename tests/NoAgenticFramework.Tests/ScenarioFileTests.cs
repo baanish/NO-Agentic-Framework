@@ -68,6 +68,7 @@ internal static class ScenarioFileTests
         ("a unit spawn's name keys contacts and act targets until a restart; an act step does one thing", ActsAndUnitSpawns),
         ("service and respawn require the host in multiplayer and respawn preserves marks", ServiceAndRespawn),
         ("nearest_sea is a ship boolean and avoids the warning for a spawn at a parked player", ShipSpawn),
+        ("air_defence is a ship boolean passed to the spawn, and lint refuses it on other kinds", ShipAirDefence),
         ("act rearm takes only true and only offline", Rearm),
         ("ai and analyze steps name units, shot_valid an earlier analysis, and a condition reads the player tier or the truth tier, never both", AiStepsAndTruthTier),
         ("a record step reads a path, or an event's field since a mark; a measurement needs a record and no check, any other scenario a check", RecordsAndMeasure),
@@ -457,6 +458,14 @@ internal static class ScenarioFileTests
         Expect(MissionLint.ShipWarning(Parse(ship + "} }, " + Check)) is null, "airborne start");
         ExpectContains(Errors(ship + ", \"nearest_sea\": \"true\" } }, " + Check)[0], "nearest_sea takes true or false");
         ExpectContains(Errors("""{ "spawn": { "kind": "vehicle", "nearest_sea": false } }, """ + Check)[0], "for kind=ship");
+    }
+
+    static void ShipAirDefence()
+    {
+        const string ship = """{ "spawn": { "kind": "ship", "name": "S1", "type": "Corvette1" """;
+        Expect(Parse(ship + ", \"air_defence\": false } }, " + Check).Steps[0].Args.Contains("air_defence=false"), "the spawn carries air_defence=false");
+        ExpectContains(Errors(ship + ", \"air_defence\": \"off\" } }, " + Check)[0], "air_defence takes true or false for kind=ship");
+        ExpectContains(Errors("""{ "spawn": { "kind": "vehicle", "air_defence": false } }, """ + Check)[0], "air_defence takes true or false for kind=ship");
     }
 
     static void ActsAndUnitSpawns()
