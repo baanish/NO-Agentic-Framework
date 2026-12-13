@@ -44,12 +44,16 @@ internal static class Tracking
         return Plugin.Ok();
     }
 
-    /// <summary>Once per frame: reports each held unit to the player's side once a sim second, dropping the destroyed.</summary>
+    /// <summary>
+    /// Once per frame: reports each held unit to the player's side once a sim second, dropping the destroyed. A level clock
+    /// behind the last report means a mission loaded since, as the game's own restart does, so it reports at once.
+    /// </summary>
     public static void Tick()
     {
         held.RemoveWhere(u => u == null || u.disabled);
-        if (held.Count == 0 || Time.timeSinceLevelLoad - reportedAt < ReportEveryS || !GameManager.GetLocalHQ(out var hq)) return;
-        reportedAt = Time.timeSinceLevelLoad;
+        float now = Time.timeSinceLevelLoad;
+        if (held.Count == 0 || (now >= reportedAt && now - reportedAt < ReportEveryS) || !GameManager.GetLocalHQ(out var hq)) return;
+        reportedAt = now;
         foreach (var unit in held)
         {
             hq.CmdUpdateTrackingInfo(unit.persistentID);
