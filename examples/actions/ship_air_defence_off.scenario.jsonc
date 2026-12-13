@@ -1,6 +1,6 @@
 // Actions: a hostile ship spawned 30 km ahead with its air defence off, tracked, and hit by the player's anti-ship missile.
 // air_defence=false keeps the ship's point defence guns and SAMs off aircraft and missiles, so the shot lands and its
-// flight time is a real time to impact. A ship spawned without it shoots the same missile down.
+// flight time is a real time to the hit. A ship spawned without it shoots the same missile down.
 // The vanilla game alone: clean tier.
 // From the repo root: no-agentic run examples/actions/ship_air_defence_off.scenario.jsonc
 {
@@ -26,6 +26,7 @@
     { "require": { "event": "own_launch", "type": "AShM1", "target": "S1", "since": "fire" }, "within": 2, "label": "the player launched an AShM1 at S1" },
     { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 270, "throttle": 0.8 } },   // turn away, so the shot is the missile's alone
     { "check": { "event": "missile_end", "type": "AShM1", "result": "hit", "since": "fire" }, "within": 240, "label": "the AShM1 hits S1" },
-    { "record": { "event": "missile_end", "field": "flight_s", "since": "fire" }, "label": "the missile's time from launch to impact" },
+    { "record": { "event": "missile_end", "field": "flight_s", "since": "fire" }, "label": "the missile's time from launch to the hit" },
+    { "record": { "event": "missile_end", "field": "reason", "since": "fire" }, "label": "how it hit: impact, or its fuse near the ship" },
   ],
 }
