@@ -36,10 +36,11 @@ internal static class Tracking
         var unit = GameAi.LiveUnit(name);
         if (unit == null) return Plugin.Refuse($"unit={name} is not a live unit's UniqueName; wait for it to spawn");
         if (!GameManager.GetLocalHQ(out var hq)) return Plugin.Refuse("the player has no side yet, so no side to give the track");
-        if (unit.NetworkHQ == hq) return Plugin.Refuse($"unit={name} is on the player's side, whose units are always live contacts");
+        if (unit is Scenery) return Plugin.Refuse($"unit={name} is scenery, which is never a contact");
+        if (unit.NetworkHQ == hq || unit.NetworkHQ == null)
+            return Plugin.Refuse($"unit={name} {(unit.NetworkHQ == null ? "has no faction" : "is on the player's side")}, so it is always a live contact");
         held.Add(unit);
         hq.CmdUpdateTrackingInfo(unit.persistentID);
-        reportedAt = Time.timeSinceLevelLoad;
         return Plugin.Ok();
     }
 

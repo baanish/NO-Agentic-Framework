@@ -296,7 +296,7 @@ public static class CommandNames
     /// <summary>
     /// <c>track unit=&lt;UniqueName&gt;</c>: the player's side holds a live track on that unit from now on, at any range, through
     /// the game's own FactionHQ.CmdUpdateTrackingInfo once a sim second, so its contact reads live and a weapon can target it;
-    /// <c>track release=&lt;UniqueName&gt;</c> stops, and the track goes outdated 4 s later. A destroyed unit or a restart ends it.
+    /// <c>track release=&lt;UniqueName&gt;</c> stops, and the track goes outdated 4 s later unless a sensor of the side still sees the unit. A destroyed unit or a restart ends it.
     /// </summary>
     public const string Track = "track";
 
