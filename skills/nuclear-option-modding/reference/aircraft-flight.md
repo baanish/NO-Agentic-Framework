@@ -92,12 +92,32 @@ as the largest sustained sum divided by loaded weight, minus one.
   `RotorShaft` rows of `own.engines` (`FlightTelemetry.cs:173-196`). `GetThrust` reports only axial
   thrust and `GetMaxThrust` returns zero (`RotorShaft.cs:296-304`).
 
+**Helicopter holds.** On an `AutopilotHelo` aircraft, `fly mode=hold hdg_deg=30 alt_agl_m=150`
+asks the game to hover over the starting point at 150 m radar height, nose on 030. Use a height
+above 0 and at most 1,000 m. The game sets the collective. Wait for `fly.hdg_err_deg` and
+`fly.alt_err_m` to settle. Add `pitch_deg=5` for a nose attitude instead of a position hold, or
+replace `hdg_deg` with `face=<unit>` or `x=<x> z=<z>` to aim at a unit or a ground point.
+Expect drift in either case (`Autopilot.cs:260-282`, `AutopilotHelo.cs:48-92`).
+
+`fly mode=takeoff hdg_deg=30 alt_agl_m=150` switches to the hover above 20 m.
+`fly mode=land` takes no target and parks at a vertical point at the nearest suitable friendly
+airbase. Helicopters have no taxi state. The framework refuses `mode=ai` because the combat state
+leaves a callback attached. A tiltwing allows only `mode=off`: its waypoint guidance ignores the
+aim direction and changes flight assist (`Pilot.cs:269-287`, `AIHeloCombatState.cs:98-101,652-657`,
+`AutopilotTiltwing.cs:39-135`).
+
+Check the power margin with a vertical climb, not just a hover from an airborne start. In
+`examples/flight/helicopter_hold.scenario.jsonc` the stock Chicane reached 148 m for a 150 m target at half
+fuel. With full fuel and the same loadout it held the starting height but peaked near 108 m after
+takeoff. `own.inputs.throttle` stayed at 1 as rotor `rpm_frac` fell to 0.95 and the aircraft sank.
+
 **Handling at speed.** Match donor and clone speed, altitude, load and `physics` mode before each
 run. Use `fly mode=off`, then a short `act hold=Pitch value=-1 seconds=<s>` for a snap pull and
 release. Run sustained full back (`value=-1`) and full forward (`value=1`) separately. A face hold
 can drift and overrides manual pitch (`PilotPlayerState.cs:60-68,128-133`; see "Act, spawn and
 restart" and "Flight" in `docs/REFERENCE.md`).
 
+For a one-second step at 1x, see `examples/flight/helicopter_pitch.scenario.jsonc`.
 Verify demand and return to zero in `own.ctl.in.pitch`. Compare `own.ctl.out.pitch`,
 `own.pitch_rate_dps` and `own.pitch_deg` with the donor through recovery. Watch for flips and
 growing oscillations (see "Debug an aircraft's handling" in `docs/WRITING-SCENARIOS.md`).

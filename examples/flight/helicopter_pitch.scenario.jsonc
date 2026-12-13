@@ -1,0 +1,30 @@
+// Measure the response to one second of stick input, including the release.
+// Use the samples for timing. The records capture the response during and after the step.
+{
+  "mission": "face_target.mission.json",
+  "mods": "clean",
+  "measure": true,
+  "speed": 1,
+  "sample_hz": 50,
+  "checks": ["helicopter_pitch.cs"],
+  "steps": [
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "AttackHelo1" } ] } },
+    { "fly": { "mode": "off" } },
+    { "wait": { "path": "own.ctl.in.pitch", "near": 0, "tol": 0.01 }, "timeout": 2 },
+    { "record": { "path": "own.pitch_deg" }, "label": "initial pitch" },
+    { "mark": { "label": "pulse" } },
+    { "act": { "hold": "Pitch", "value": -0.25, "seconds": 1 } },
+    { "wait": { "path": "own.ctl.in.pitch", "near": -0.25, "tol": 0.01 }, "timeout": 1, "hold": 0.5 },
+    { "record": { "path": "own.ctl.in.pitch" }, "label": "pitch demand" },
+    { "record": { "path": "own.ctl.out.pitch" }, "label": "filtered pitch" },
+    { "record": { "path": "own.pitch_rate_dps" }, "label": "pitch rate, positive nose up" },
+    { "record": { "path": "own.pitch_deg" }, "label": "pitch during input" },
+    { "wait": { "path": "own.ctl.in.pitch", "near": 0, "tol": 0.01 }, "timeout": 2, "hold": 0.2 },
+    { "record": { "path": "own.ctl.in.pitch" }, "label": "released demand" },
+    { "record": { "path": "own.ctl.out.pitch" }, "label": "filtered pitch after release" },
+    { "record": { "path": "own.pitch_rate_dps" }, "label": "pitch rate after release" },
+    { "record": { "path": "own.pitch_deg" }, "label": "pitch after release" },
+    { "require": { "custom": { "name": "PitchSamples" } }, "label": "stick response resolved at 20 Hz or better, p95 cost at most 2 ms" },
+    { "require": { "path": "own.alive", "eq": true } }
+  ]
+}

@@ -30,7 +30,48 @@ internal static class Fly
     static bool aiming;
     static Unit? faceUnit;
     static GlobalPosition faceAt;
-    static float faceAglM, collective;
+    static GlobalPosition hoverPoint;
+    static float collective;
+    static Aircraft? assisted;
+    static bool autoHover, flightAssist;
+
+    public static bool Helicopter => target != null && target.autopilot is AutopilotHelo;
+    public static float AltAglM { get; private set; }
+
+    internal static void TakeControls(Aircraft ac)
+    {
+        try
+        {
+            autoHover = ac.IsAutoHoverEnabled();
+            flightAssist = ac.flightAssist;
+            assisted = ac;
+            if (autoHover) ac.GetControlsFilter().SetAutoHover(false);
+            if (flightAssist) ac.SetFlightAssist(false);
+        }
+        catch
+        {
+            LetGo();
+            throw;
+        }
+    }
+
+    internal static void RestoreControls()
+    {
+        var ac = assisted;
+        assisted = null;
+        if (ac == null) return;
+        if (ac.flightAssist != flightAssist) ac.SetFlightAssist(flightAssist);
+        if (ac.IsAutoHoverEnabled() != autoHover) ac.GetControlsFilter().SetAutoHover(autoHover);
+    }
+
+    public static void CheckPilot()
+    {
+        if (assisted is not null && (assisted == null || assisted.disabled || !GameManager.GetLocalAircraft(out var ac)
+            || ac != assisted || ac.pilots.Length == 0 || ac.pilots[0] == null || ac.pilots[0].dead))
+        {
+            Release("lost the player helicopter");
+        }
+    }
 
     /// <summary>The first game member Fly needs that this build lacks, or empty. A missing member disables only <c>fly</c>.</summary>
     public static string Missing { get; private set; } = "";
@@ -84,25 +125,32 @@ internal static class Fly
     public static void Engage(Aircraft aircraft, float alt, float hdg, float thr, float? pitch = null, float throttleRampS = 0)
     {
         target = aircraft;
-        altMslM = alt;
         hdgDeg = hdg;
+        pitchDeg = pitch;
+        Faces = false;
+        if (Helicopter)
+        {
+            TakeControls(aircraft);
+            hoverPoint = aircraft.GlobalPosition();
+            AltAglM = alt;
+            collective = aircraft.GetInputs().throttle;
+            return;
+        }
+
+        altMslM = alt;
         throttle = thr;
         rampFrom = aircraft.GetInputs().throttle;
         rampStart = Time.time;
         rampS = throttleRampS;
-        pitchDeg = pitch;
         aimClimbDeg = FlightPathDeg(aircraft);
-        Faces = false;
     }
 
     /// <summary>Holds a helicopter's nose on <paramref name="unit"/>, or on <paramref name="point"/> when it is null, at <paramref name="aglM"/> above the ground.</summary>
     public static void EngageFacing(Aircraft aircraft, Unit? unit, GlobalPosition point, float aglM)
     {
-        target = aircraft;
+        Engage(aircraft, aglM, 0, 0);
         faceUnit = unit;
         faceAt = point;
-        faceAglM = aglM;
-        collective = aircraft.GetInputs().throttle;
         Faces = true;
     }
 
@@ -118,7 +166,16 @@ internal static class Fly
     }
 
     /// <summary>Lets go of the hold alone.</summary>
-    public static void LetGo() => target = null;
+    public static void LetGo()
+    {
+        if (target is null) return;
+        if (Helicopter && target.pilots.Length > 0 && target.pilots[0] != null)
+            simulatedThrottle!(target.pilots[0].playerState) = StickFor(target, target.GetInputs().throttle);
+        target = null;
+        faceUnit = null;
+        Faces = false;
+        RestoreControls();
+    }
 
     /// <summary>Lets go of the hold, and gives the pilot back from a game AI state flying it; <paramref name="why"/> goes in the log.</summary>
     public static void Release(string why)
@@ -140,9 +197,31 @@ internal static class Fly
         {
             pilotStrength!(__instance) = gloc!(__instance).SimulateGLOC(pilot.gForce);
             var ac = pilot.aircraft;
-            if (Faces)
+            if (Helicopter)
             {
-                ac.autopilot.BoresightAim(FaceAim(), faceAglM);
+                if (Faces)
+                {
+                    ac.autopilot.BoresightAim(FaceAim(), AltAglM);
+                }
+                else
+                {
+                    var direction = Quaternion.Euler(-pitchDeg.GetValueOrDefault(), hdgDeg, 0f) * Vector3.forward;
+                    var here = ac.GlobalPosition();
+                    if (pitchDeg.HasValue)
+                    {
+                        // Keep the direction independent of drift, with a short range for compound helicopters.
+                        ac.autopilot.BoresightAim(here + direction * 10f, AltAglM);
+                    }
+                    else
+                    {
+                        // Hover adds altitudeHold to destination.y - current.y (Autopilot.cs:260-282).
+                        if (ac.radarAlt >= 1f && !ac.IsAutoHoverEnabled() && ac.GetControlsFilter().HasAutoHover())
+                            ac.GetControlsFilter().SetAutoHover(true);
+                        hoverPoint.y = here.y - ac.radarAlt;
+                        ac.autopilot.Hover(hoverPoint, AltAglM, direction);
+                    }
+                }
+
                 collective = ac.GetInputs().throttle;
                 return false;
             }
@@ -157,7 +236,7 @@ internal static class Fly
         }
         catch (Exception e)
         {
-            target = null;
+            LetGo();
             Plugin.Log.LogError("Fly released after an error: " + e);
             return true;
         }
@@ -191,13 +270,13 @@ internal static class Fly
 
     static void ThrottlePostfix(PilotPlayerState __instance)
     {
-        if (!Engaged)
+        if (!Engaged || target!.pilots.Length == 0 || target.pilots[0] == null || target.pilots[0].playerState != __instance)
         {
             return;
         }
 
-        // A face hold's collective is BoresightAim's, set each physics step; the player's throttle read between steps would replace it.
-        float held = Faces ? collective : (float)FlightRules.RampedThrottle(rampFrom, throttle, Time.time - rampStart, rampS);
+        // A helicopter's collective is the autopilot's, set each physics step; the player's throttle read between steps would replace it.
+        float held = Helicopter ? collective : (float)FlightRules.RampedThrottle(rampFrom, throttle, Time.time - rampStart, rampS);
         controlInputs!(__instance).throttle = held;
         simulatedThrottle!(__instance) = StickFor(target!, held);
     }

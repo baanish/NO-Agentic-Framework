@@ -10,6 +10,7 @@ internal static class ScenarioFileTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
+        ("helicopter flight checks the mission player type and gives an aircraft override priority", HelicopterFlight),
         ("every bundled scenario and example lints clean under its file's name, and every selftest case has its scenario", BundledScenariosLint),
         ("the war template is stock, flies its header's aircraft, places 32 AI fighters and 150 ground units half a side, adds 12 aircraft a side before each later window, and gates each window on that crowd, the player near the ground lines and a launch, and records the nearest AI aircraft just before each window and just after it", WarTemplateIsAStockCrowd),
         ("an unknown condition field is refused with the valid fields", UnknownConditionField),
@@ -95,6 +96,38 @@ internal static class ScenarioFileTests
         string scenario = $"{{ {Top} {optIn} \"steps\": [ {Check} ] }}";
         ExpectText(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, steamHost: true))[0], offlineOnly);
         ExpectText(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, joined: true))[0], offlineOnly);
+    }
+
+    static void HelicopterFlight()
+    {
+        string dir = Path.Combine(RepoRoot, "examples", "flight");
+        const string mission = "\"mission\": \"face_target.mission.json\", \"mods\": \"clean\",";
+        const string taxi = "{ \"fly\": { \"mode\": \"taxi\" } }, ";
+        ExpectContains(Errors(taxi + Check, mission, dir)[0], "no taxi");
+        Parse(taxi + Check, mission + "\"aircraft\": \"Fighter1\",", dir);
+        const string hold = "{ \"fly\": { \"mode\": \"hold\", \"hdg_deg\": 30, \"alt_agl_m\": 150, \"pitch_deg\": 5 } }, ";
+        Parse(hold + Check, mission, dir);
+        Parse(hold + Check, Top + "\"aircraft\": \"ModHelo\",");
+        ExpectContains(Errors(hold + Check, Top)[0], "requires a helicopter");
+        const string helo = Top + "\"aircraft\": \"AttackHelo1\",";
+        ExpectContains(Errors(taxi + Check, helo)[0], "no taxi");
+        ExpectContains(Errors("{ \"fly\": { \"mode\": \"ai\" } }, " + Check, helo)[0], "callback");
+        ExpectContains(Errors("{ \"fly\": { \"mode\": \"land\", \"target\": \"Base\" } }, " + Check, helo)[0], "vertical");
+        Parse("{ \"fly\": { \"mode\": \"takeoff\", \"hdg_deg\": 30, \"alt_agl_m\": 150 } }, { \"fly\": { \"mode\": \"land\" } }, " + Check, helo);
+        ExpectContains(Errors(taxi + Check, Top + "\"aircraft\": \"QuadVTOL1\",")[0], "tiltwing");
+        const string select = """{ "hangar": { "open": "Base" } }, { "hangar": { "select": "AttackHelo1" } }, """;
+        const string fly = """{ "hangar": { "fly": true } }, """;
+        const string change = select + fly;
+        Parse(change + hold + Check, Top);
+        ExpectContains(Errors(change + taxi + Check, Top)[0], "no taxi");
+        Parse(select + """{ "act": { "click": "Fighter" } }, """ + fly + taxi + Check, Top);
+        Parse(select + """{ "input": { "button": "left", "press": "tap", "frames": 2 } }, """ + fly + taxi + Check, Top);
+        Parse(select.Replace("AttackHelo1", "Fighter1") + """{ "act": { "click": "Fly" } }, """ + taxi + Check, helo);
+        Parse("""{ "act": { "eject": true } }, { "act": { "click": "Fly" } }, """ + taxi + Check, helo);
+        Parse(change.Replace("AttackHelo1", "Fighter1") + taxi + Check, helo);
+        ExpectContains(Errors(change + """{ "restart": {} }, """ + hold + Check, Top)[0], "requires a helicopter");
+        ExpectContains(Errors("""{ "fly": { "mode": "hold", "x": 0, "z": 0, "alt_agl_m": 100 } }, """ + Check, Top)[0], "requires a helicopter");
+        ExpectContains(ScenarioFile.List(Templates), "mode=hold alt_agl_m= hdg_deg= [pitch_deg=]");
     }
 
     static void ExpectedErrors()

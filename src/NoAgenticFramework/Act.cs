@@ -360,7 +360,7 @@ internal static class Act
             return Plugin.Refuse($"eject={value}: use eject=true");
         }
 
-        Handoff.GiveBack("act eject");
+        Fly.Release("act eject");
         var pilot = ac.pilots[0];
         ac.StartEjectionSequence();
         if (ac.IsLanded())

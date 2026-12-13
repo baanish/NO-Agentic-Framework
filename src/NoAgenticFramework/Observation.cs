@@ -359,7 +359,8 @@ internal sealed class Observation
         }
         else if (Fly.Engaged && ac != null)
         {
-            if (Fly.HoldsAltitude) Field(w, F.AltErrM, Round(ac.GlobalPosition().y - Fly.AltMslM));
+            if (Fly.Helicopter) Field(w, F.AltErrM, Round(FlightRules.HeightError(ac.radarAlt, Fly.AltAglM)));
+            else if (Fly.HoldsAltitude) Field(w, F.AltErrM, Round(ac.GlobalPosition().y - Fly.AltMslM));
             Field(w, F.HdgErrDeg, Round(Mathf.DeltaAngle(Fly.HdgDeg, (float)heading)));
         }
 

@@ -8,6 +8,8 @@ internal static class FlightRulesTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
+        ("vertical landing cleanup keeps earlier entries and other aircraft in order", LandingQueue),
+        ("helicopter heading holds and takeoff use AGL without throttle, pitch only during hold", Helicopter),
         ("fly's arguments: hold and takeoff take the hold's three numbers, hold also a face or ground point with a height, ai and land an optional target, taxi and off nothing", Args),
         ("a face hold's height is above 0 and at most the game AI's 1,000 m, and its ground point is finite, each as a float", FaceNumbers),
         ("a pitch_deg hold lowers its aim at a set rate, never below the depth under the flight path where AutoAim stays wings level", HoldAimLeadsDive),
@@ -34,7 +36,7 @@ internal static class FlightRulesTests
         string[] ramped = { CommandArgs.Mode, CommandArgs.AltMslM, CommandArgs.HdgDeg, CommandArgs.Throttle, CommandArgs.ThrottleRampS };
         Expect(FlightRules.ArgsError(CommandArgs.ModeHold, ramped) is null
             && FlightRules.ArgsError(CommandArgs.ModeHold, new[] { CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle, CommandArgs.ThrottleRampS }) is null, "an altitude or pitch hold with a ramp");
-        ExpectText(FlightRules.ArgsError(CommandArgs.ModeTakeoff, ramped)!, "mode=takeoff takes alt_msl_m, hdg_deg, throttle, not throttle_ramp_s");
+        ExpectText(FlightRules.ArgsError(CommandArgs.ModeTakeoff, ramped)!, "mode=takeoff takes alt_msl_m, hdg_deg, throttle or alt_agl_m, hdg_deg, not throttle_ramp_s");
     }
 
     static void HoldRollLevelUnderNegativeG()
@@ -121,6 +123,33 @@ internal static class FlightRulesTests
         ExpectText(Error((CommandArgs.X, "1e100"), (CommandArgs.Z, "0"), (CommandArgs.AltAglM, "150"))!, "x=1e100: a global coordinate in metres");
     }
 
+    static void LandingQueue()
+    {
+        var own = new object();
+        var first = new object();
+        var last = new object();
+        var queue = new Queue<object>(new[] { first, own, own, last });
+        FlightRules.LeaveLandingQueue(queue, own, 1);
+        Expect(queue.SequenceEqual(new[] { first, own, last }), "only the added entry leaves");
+        FlightRules.LeaveLandingQueue(queue, own, 0);
+        Expect(queue.SequenceEqual(new[] { first, last }), "the other aircraft keep their order");
+    }
+
+    static void Helicopter()
+    {
+        string[] heading = { "alt_agl_m", "hdg_deg" };
+        foreach (string mode in new[] { "hold", "takeoff" })
+        {
+            Expect(FlightRules.ArgsError(mode, heading) is null, mode);
+            Expect(FlightRules.ArgsError(mode, heading.Append("throttle")) != null, mode + " with throttle");
+            Expect((FlightRules.ArgsError(mode, heading.Append("pitch_deg")) is null) == (mode == "hold"), mode + " with pitch");
+        }
+
+        Expect(FlightRules.HeightError(170, 150) == 20 && FlightRules.HeightError(120, 150) == -30, "positive above, negative below");
+        ExpectText(ObservationRules.PilotWord("AIHeloTakeoffState", false), "takeoff");
+        ExpectText(ObservationRules.PilotWord("AIHeloLandingState", false), "landing");
+    }
+
     static void Args()
     {
         string[] hold = { CommandArgs.Mode, CommandArgs.AltMslM, CommandArgs.HdgDeg, CommandArgs.Throttle };
@@ -130,15 +159,16 @@ internal static class FlightRulesTests
         Expect(FlightRules.ArgsError(CommandArgs.ModeAi, new[] { CommandArgs.Mode }) is null && FlightRules.ArgsError(CommandArgs.ModeAi, new[] { CommandArgs.Mode, CommandArgs.Target }) is null, "ai with or without a target");
         Expect(FlightRules.ArgsError(CommandArgs.ModeLand, new[] { CommandArgs.Mode }) is null && FlightRules.ArgsError(CommandArgs.ModeLand, new[] { CommandArgs.Mode, CommandArgs.Target }) is null, "land with or without a target");
         Expect(FlightRules.ArgsError(CommandArgs.ModeTaxi, new[] { CommandArgs.Mode }) is null && FlightRules.ArgsError(CommandArgs.ModeOff, new string[0]) is null, "taxi and off alone");
-        ExpectText(FlightRules.ArgsError(CommandArgs.ModeTakeoff, new[] { CommandArgs.Mode, CommandArgs.AltMslM })!, "mode=takeoff takes alt_msl_m, hdg_deg, throttle");
-        ExpectText(FlightRules.ArgsError(CommandArgs.ModeTakeoff, new[] { CommandArgs.Points, CommandArgs.Throttle })!, "mode=takeoff takes alt_msl_m, hdg_deg, throttle, not points");
-        const string holdTakes = "mode=hold takes alt_msl_m or pitch_deg with hdg_deg and throttle (and an optional throttle_ramp_s), or alt_agl_m with face or with x and z";
+        const string takeoffTakes = "mode=takeoff takes alt_msl_m, hdg_deg, throttle or alt_agl_m, hdg_deg";
+        ExpectText(FlightRules.ArgsError(CommandArgs.ModeTakeoff, new[] { CommandArgs.Mode, CommandArgs.AltMslM })!, takeoffTakes);
+        ExpectText(FlightRules.ArgsError(CommandArgs.ModeTakeoff, new[] { CommandArgs.Points, CommandArgs.Throttle })!, takeoffTakes + ", not points");
+        const string holdTakes = "mode=hold takes alt_msl_m or pitch_deg with hdg_deg and throttle (and an optional throttle_ramp_s), or alt_agl_m with face or with x and z or with hdg_deg and optional pitch_deg";
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeHold, hold.Append(CommandArgs.Target))!, holdTakes + ", not target");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeHold, new[] { CommandArgs.Mode, CommandArgs.Points, CommandArgs.Throttle })!, holdTakes + ", not points");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeHold, new[] { CommandArgs.Face, CommandArgs.AltAglM, CommandArgs.HdgDeg })!, holdTakes);
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeHold, new[] { CommandArgs.Face, CommandArgs.X, CommandArgs.Z, CommandArgs.AltAglM })!, holdTakes);
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeHold, new[] { CommandArgs.Face })!, holdTakes);
-        ExpectText(FlightRules.ArgsError(CommandArgs.ModeTakeoff, new[] { CommandArgs.Face, CommandArgs.AltAglM })!, "mode=takeoff takes alt_msl_m, hdg_deg, throttle, not face, alt_agl_m");
+        ExpectText(FlightRules.ArgsError(CommandArgs.ModeTakeoff, new[] { CommandArgs.Face, CommandArgs.AltAglM })!, takeoffTakes + ", not face");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeAi, new[] { CommandArgs.Mode, CommandArgs.Throttle })!, "mode=ai takes an optional target, not throttle");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeLand, new[] { CommandArgs.Mode, CommandArgs.Throttle })!, "mode=land takes an optional target, not throttle");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeTaxi, new[] { CommandArgs.Target })!, "mode=taxi takes no other argument, not target");

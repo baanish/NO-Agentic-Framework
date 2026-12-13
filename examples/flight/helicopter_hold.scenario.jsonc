@@ -1,0 +1,29 @@
+// The Chicane needs power in reserve to climb vertically, so start at half fuel.
+{
+  "mission": "helicopter_hold.mission.json",
+  "mods": "clean",
+  "speed": 1,
+  "timeout": 300,
+  "steps": [
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "AttackHelo1" } ] } },
+    { "fly": { "mode": "hold", "hdg_deg": 30, "alt_agl_m": 150 } },
+    { "wait": { "all": [ { "path": "fly.hdg_err_deg", "near": 0, "tol": 3 }, { "path": "fly.alt_err_m", "near": 0, "tol": 10 } ] },
+      "timeout": 30, "hold": 2 },
+    { "record": { "path": "fly.hdg_err_deg" }, "label": "hover heading error in degrees" },
+    { "record": { "path": "fly.alt_err_m" }, "label": "hover height error in metres" },
+    { "fly": { "mode": "hold", "hdg_deg": 30, "pitch_deg": 5, "alt_agl_m": 150 } },
+    { "check": { "all": [ { "path": "own.pitch_deg", "near": 5, "tol": 2 }, { "path": "own.hdg_deg", "near": 30, "tol": 3 },
+      { "path": "own.alt_agl_m", "near": 150, "tol": 10 } ] }, "within": 20, "for": 2 },
+    { "fly": { "mode": "land" } },
+    { "wait": { "path": "own.pilot", "eq": "landing" }, "timeout": 5 },
+    { "wait": { "path": "own.pilot", "eq": "parked" }, "timeout": 150 },
+    { "require": { "path": "own.alive", "eq": true } },
+    { "fly": { "mode": "takeoff", "hdg_deg": 30, "alt_agl_m": 150 } },
+    { "wait": { "path": "own.pilot", "eq": "takeoff" }, "timeout": 5 },
+    { "check": { "all": [ { "path": "own.pilot", "eq": "hold" }, { "path": "own.alive", "eq": true },
+      { "path": "own.hdg_deg", "near": 30, "tol": 3 }, { "path": "own.alt_agl_m", "near": 150, "tol": 10 } ] },
+      "within": 60, "for": 2 },
+    { "record": { "path": "own.alt_agl_m" }, "label": "height after takeoff" },
+    { "record": { "path": "own.gs_mps" }, "label": "speed after takeoff" }
+  ]
+}

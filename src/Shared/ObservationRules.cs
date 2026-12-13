@@ -53,8 +53,8 @@ public static class ObservationRules
     {
         "PilotPlayerState" => holding ? "hold" : "player",
         "AIPilotCombatModes" => "combat",
-        "AIPilotTakeoffState" => "takeoff",
-        "AIPilotLandingState" or "AIPilotShortLandingState" => "landing",
+        "AIPilotTakeoffState" or "AIHeloTakeoffState" => "takeoff",
+        "AIHeloLandingState" or "AIPilotLandingState" or "AIPilotShortLandingState" => "landing",
         "AIPilotTaxiState" => "taxi",
         "PilotParkedState" => "parked",
         _ => "other",
