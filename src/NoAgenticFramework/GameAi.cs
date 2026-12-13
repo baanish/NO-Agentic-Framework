@@ -26,6 +26,7 @@ internal static class GameAi
     /// <summary>The game AI's launchers whose onRegisterMissile writes ai_launch, so each is subscribed once.</summary>
     static readonly HashSet<Unit> launchers = new();
     static readonly HashSet<Aircraft> holdFire = new();
+    static readonly HashSet<Ship> airDefenceOff = new();
     static readonly Dictionary<Aircraft, HeldButtons> orders = new();
 
     static AccessTools.FieldRef<AIPilotCombatModes, Unit>? currentTarget;
@@ -35,6 +36,9 @@ internal static class GameAi
 
     /// <summary>The first game member the pin needs that this build lacks, or empty. A missing member disables only <c>ai</c>.</summary>
     public static string Missing { get; private set; } = "";
+
+    /// <summary>The game member <c>spawn air_defence=false</c> needs that this build lacks, or empty.</summary>
+    public static string AirDefenceMissing { get; private set; } = "WeaponStation.Fire";
 
     public static void Patch(Harmony harmony)
     {
@@ -54,6 +58,11 @@ internal static class GameAi
         else
         {
             Plugin.Log.LogWarning($"ai is disabled: {Missing} is missing in this game build.");
+        }
+
+        if (AccessTools.DeclaredMethod(typeof(WeaponStation), nameof(WeaponStation.Fire), new[] { typeof(Unit), typeof(Unit) }) is { } stationFire)
+        {
+            AirDefenceMissing = Plugin.PatchSite(harmony, "air_defence", () => harmony.Patch(stationFire, prefix: new HarmonyMethod(typeof(GameAi), nameof(StationFirePrefix))), stationFire);
         }
 
         var idle = AccessTools.DeclaredMethod(typeof(AIPilotCombatModes), "NoTarget", new[] { typeof(bool), typeof(bool) });
@@ -98,6 +107,7 @@ internal static class GameAi
         foreach (var held in orders.Values) held.Clear();
         orders.Clear();
         holdFire.Clear();
+        airDefenceOff.Clear();
     }
 
     static bool CanGuide(Pilot pilot)
@@ -134,6 +144,15 @@ internal static class GameAi
     static void IdleFinalizer(Pilot? __state) => route.EndIdle(__state);
 
     static bool FirePrefix(Pilot __instance) => !holdFire.Contains(__instance.aircraft);
+
+    /// <summary>
+    /// A ship's turrets and its fire control both shoot through WeaponStation.Fire (Turret.cs:853, FireControl.cs:130), its
+    /// point defence guns and SAMs alike, so a ship spawned with <c>air_defence=false</c> skips each shot at an aircraft or a
+    /// missile there. Its turrets still pick and track targets, and it still fires at ships and ground units.
+    /// </summary>
+    static bool StationFirePrefix(Unit owner, Unit target) => !(target is Aircraft or Missile && owner is Ship ship && airDefenceOff.Contains(ship));
+
+    internal static void AirDefenceOff(Ship ship) => airDefenceOff.Add(ship);
 
     internal static void HoldFire(Aircraft aircraft, bool held)
     {

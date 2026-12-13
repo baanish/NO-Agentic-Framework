@@ -188,7 +188,8 @@ public static class CommandNames
     /// <c>name</c> keys <c>threats.missiles</c> and the missile events. <c>kind=aircraft|vehicle|ship</c>: a mission unit of
     /// <c>type</c> for <c>faction</c> (an aircraft needs one; a vehicle or ship without one is inert, with no HQ), its <c>name</c>
     /// its UniqueName, so it keys <c>contacts</c> and <c>act target=</c>; an aircraft flies <c>down_m</c> below the player at
-    /// <c>speed_mps</c>, a vehicle sits on the ground and a ship on the sea, both holding position.
+    /// <c>speed_mps</c>, a vehicle sits on the ground and a ship on the sea, both holding position, a ship with <c>air_defence=false</c>
+    /// never firing at aircraft or missiles.
     /// </summary>
     public const string Spawn = "spawn";
 
@@ -313,6 +314,7 @@ public static class CommandNames
         {
             CommandArgs.Kind, CommandArgs.Type, CommandArgs.Faction, CommandArgs.Target, CommandArgs.BackM, CommandArgs.LeftM, CommandArgs.DownM,
             CommandArgs.SpeedMps, CommandArgs.Name, CommandArgs.HoldFire, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.Livery, CommandArgs.NearestSea,
+            CommandArgs.AirDefence,
         },
         [Config] = new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key, CommandArgs.Value },
         [Watch] = new[] { CommandArgs.Ui, CommandArgs.UiContainer, CommandArgs.AbsentOk },
@@ -372,6 +374,8 @@ public static class CommandArgs
     public const string Faction = "faction";
     public const string BackM = "back_m";
     public const string NearestSea = "nearest_sea";
+    /// <summary>A spawned ship's fire at aircraft and missiles: <c>false</c> holds its turrets and launchers off them, so a missile at the ship can land.</summary>
+    public const string AirDefence = "air_defence";
     public const string LeftM = "left_m";
     public const string DownM = "down_m";
     public const string SpeedMps = "speed_mps";

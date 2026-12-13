@@ -149,6 +149,8 @@ A weapon a mod adds, such as a Blueprinter `.nobp` that adds a mount to an aircr
 
 A target beyond the player's sensors, such as a ship tens of kilometres out for a long-range weapon, never becomes a contact on its own, so nothing can target it. Give the player's side its track with `{ "track": { "unit": "S1" } }` after its spawn, then `require` `contacts.S1.live` with a short `within` before targeting it. The track holds the contact live until `{ "track": { "release": "S1" } }`, so a check after the launch still reads a live target. `examples/actions/long_range_ship_track.scenario.jsonc` spawns a ship 55 km ahead, tracks it and fires an anti-ship missile at it from a loadout like the one above.
 
+A ship's own air defence shoots a single missile down, so a check on the hit, or on its time to impact, needs the ship spawned with `"air_defence": false`. Its guns and SAMs then never fire at an aircraft or a missile, and `missile_end` with `"result": "hit"` reads the hit and its `flight_s` the time from launch. `examples/actions/ship_air_defence_off.scenario.jsonc` tracks such a ship 30 km out and checks the hit.
+
 ## Keep a target flying
 
 A target left on the game's combat AI doesn't stay put. With no target for 15 s, the combat AI switches to its landing state (`Joining Pattern`). An unarmed aircraft always does, since a mission objective resets that count only for an aircraft with ammo. The landing state ejects the crew of an intact jet when no runway of its side can take it, as over open sea. The aircraft's bravery plays no part.

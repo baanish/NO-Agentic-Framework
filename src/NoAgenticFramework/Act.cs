@@ -476,6 +476,12 @@ internal static class Act
             && (kind != CommandArgs.KindShip || nearestSea is not ("true" or "false")))
             return Plugin.Refuse("nearest_sea takes true or false for kind=ship; leave it out for other kinds");
 
+        if (args.TryGetValue(CommandArgs.AirDefence, out var airDefence)
+            && (kind != CommandArgs.KindShip || airDefence is not ("true" or "false")))
+            return Plugin.Refuse("air_defence takes true or false for kind=ship; leave it out for other kinds");
+        if (airDefence == "false" && GameAi.AirDefenceMissing.Length > 0)
+            return Plugin.Refuse($"air_defence=false is unavailable: {GameAi.AirDefenceMissing} is missing in this game build");
+
         if (args.TryGetValue(CommandArgs.HoldFire, out var holdFire)
             && (AiRules.HoldFireError(holdFire) is { } || kind != CommandArgs.KindAircraft || GameAi.Missing.Length > 0))
         {
@@ -541,7 +547,7 @@ internal static class Act
         string name = args.TryGetValue(CommandArgs.Name, out var given) ? given : "";
         return kind == CommandArgs.KindMissile ? SpawnMissile(args, (MissileDefinition)definition!, hq!, own, at, forward, speed, name, observation)
             : SpawnUnit(kind, definition!, hq, own, at, forward, speed, name, args.TryGetValue(CommandArgs.HoldFire, out var hold) && hold == "true",
-                args.TryGetValue(CommandArgs.Livery, out var livery) ? livery : null, nearestSea == "true");
+                args.TryGetValue(CommandArgs.Livery, out var livery) ? livery : null, nearestSea == "true", airDefence == "false");
     }
 
     /// <summary>
@@ -584,7 +590,7 @@ internal static class Act
     /// ground and a ship on the sea, both holding position. Ground and sea are told apart by a cast straight down onto the
     /// statics, as the radar altimeter does (Aircraft.cs:1802).
     /// </summary>
-    static Dictionary<string, object?> SpawnUnit(string kind, UnitDefinition definition, FactionHQ? hq, Aircraft own, GlobalPosition at, Vector3 forward, float speed, string name, bool holdFire, string? livery, bool nearestSea)
+    static Dictionary<string, object?> SpawnUnit(string kind, UnitDefinition definition, FactionHQ? hq, Aircraft own, GlobalPosition at, Vector3 forward, float speed, string name, bool holdFire, string? livery, bool nearestSea, bool airDefenceOff)
     {
         // The game's name registry keeps a dead unit's name, and keeps the first unit under a name (UnitRegistry.cs:105-121), so
         // a reused name would have truth.units read the dead one; own already means the player.
@@ -646,6 +652,7 @@ internal static class Act
             return Plugin.Refuse($"the game didn't spawn the {kind} (see LogOutput.log)");
         }
         if (saved.Unit is Aircraft aircraft) GameAi.HoldFire(aircraft, holdFire);
+        if (airDefenceOff && saved.Unit is Ship ship) GameAi.AirDefenceOff(ship);
 
         return Plugin.Ok(
             (ReplyFields.Id, saved.Unit.persistentID.Id),

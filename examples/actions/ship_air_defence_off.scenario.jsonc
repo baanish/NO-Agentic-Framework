@@ -1,0 +1,31 @@
+// Actions: a hostile ship spawned 30 km ahead with its air defence off, tracked, and hit by the player's anti-ship missile.
+// air_defence=false keeps the ship's point defence guns and SAMs off aircraft and missiles, so the shot lands and its
+// flight time is a real time to impact. A ship spawned without it shoots the same missile down.
+// The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/actions/ship_air_defence_off.scenario.jsonc
+{
+  "mission": "anti_ship_loadout.mission.json",   // airborne's start: x 27342, 3,000 m MSL, heading north, 220 m/s; AShM1_single on the inner wing pylons
+  "mods": "clean",
+  "timeout": 300,
+  "steps": [
+    // East, toward the sea: north of the start is land, where a ship spawn is refused
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 90, "throttle": 0.8 } },
+    { "wait": { "all": [ { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, { "path": "own.hdg_deg", "near": 90, "tol": 3 } ] },
+      "timeout": 60, "hold": 2, "label": "level at 3,000 m, heading east" },
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] }, "label": "the KR-67 is up" },
+    { "spawn": { "kind": "ship", "type": "SmallCarrier1", "faction": "Boscali", "back_m": -30000, "name": "S1", "air_defence": false } },
+    { "track": { "unit": "S1" } },
+    { "require": { "path": "contacts.S1.live", "eq": true }, "within": 5, "label": "the player's side tracks S1" },
+    // Stations number each distinct weapon in hardpoint-set order: 0 gun, 1 AAM-29, 2 IRM-S2, 3 the anti-ship missile
+    { "act": { "station": 3 } },
+    { "act": { "target": "S1" } },
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.target", "eq": "S1" }, { "path": "own.station.ammo", "eq": 2 } ] },
+      "label": "the anti-ship station holds 2 and S1 is the only target" },
+    { "mark": { "label": "fire" } },
+    { "act": { "fire": 0.2 } },   // one missile: the hold is shorter than its fire interval
+    { "require": { "event": "own_launch", "type": "AShM1", "target": "S1", "since": "fire" }, "within": 2, "label": "the player launched an AShM1 at S1" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 270, "throttle": 0.8 } },   // turn away, so the shot is the missile's alone
+    { "check": { "event": "missile_end", "type": "AShM1", "result": "hit", "since": "fire" }, "within": 240, "label": "the AShM1 hits S1" },
+    { "record": { "event": "missile_end", "field": "flight_s", "since": "fire" }, "label": "the missile's time from launch to impact" },
+  ],
+}
