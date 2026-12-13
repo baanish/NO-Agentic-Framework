@@ -11,6 +11,22 @@ public static class MissionLint
     const int JsonVersion = 6;
     const int DialogueBox = 7, EndGame = 8;
 
+    public static string? ShipWarning(Scenario scenario)
+    {
+        if (scenario.BuiltIn || scenario.Joined || scenario.Peers.Count > 0) return null;
+        int index = scenario.Steps.TakeWhile(s => s.Kind is "require" or "check" or "mark" or "record" && s.DeadlineS == 0 && s.HoldS == 0).Count();
+        if (scenario.Steps.ElementAtOrDefault(index) is not { Kind: "spawn" } step
+            || !step.Args.Contains("kind=ship") || step.Args.Contains("nearest_sea=true")
+            || step.Args.Any(a => a.Split('=', 2) is ["back_m" or "left_m", not ("0" or "-0")]))
+            return null;
+
+        using var mission = JsonDocument.Parse(File.ReadAllText(scenario.MissionFile));
+        var players = List(mission.RootElement, "aircraft").Where(a => a.TryGetProperty("playerControlled", out var p) && p.ValueKind == JsonValueKind.True).ToList();
+        return players.Count == 1 && players[0].TryGetProperty("startingSpeed", out var speed) && speed.ValueKind == JsonValueKind.Number && speed.GetDouble() == 0
+            ? $"steps[{index}].spawn: the ship starts under a stationary aircraft. If it is parked on land, set nearest_sea=true or move the ship with back_m and left_m"
+            : null;
+    }
+
     /// <summary>
     /// The rules' errors; in a group of <paramref name="peers"/>, rule 3 asks for a playerControlled slot per peer but those in
     /// <paramref name="airbaseJoins"/>, each of which needs its airbase in the mission, held by its faction. A single-peer run

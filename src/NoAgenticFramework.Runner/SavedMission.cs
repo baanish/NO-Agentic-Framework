@@ -120,6 +120,10 @@ public static class SavedMission
                 {
                     leftOut.Add("missile spawn");
                 }
+                else if (args.GetValueOrDefault(CommandArgs.NearestSea) == "true")
+                {
+                    leftOut.Add($"ship {name} (nearest_sea needs the game's terrain)");
+                }
                 else if (taken.Contains(name))
                 {
                     leftOut.Add($"{name} spawned again after a restart");

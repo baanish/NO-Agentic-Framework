@@ -11,6 +11,23 @@ namespace NoAgenticFramework.Shared;
 /// </summary>
 public static class ActRules
 {
+    public const int SeaSearchLimitM = 25000;
+
+    public static (float X, float Z)? NearestSea(System.Func<float, float, bool> isSea)
+    {
+        if (isSea(0, 0)) return (0, 0);
+        for (int radius = 250; radius <= SeaSearchLimitM; radius += 250)
+        {
+            for (int i = 0; i < 64; i++)
+            {
+                double angle = i * (2 * System.Math.PI / 64);
+                float x = (float)(radius * System.Math.Cos(angle)), z = (float)(radius * System.Math.Sin(angle));
+                if (isSea(x, z)) return (x, z);
+            }
+        }
+        return null;
+    }
+
     public static string? PoseError(IReadOnlyDictionary<string, string> args)
     {
         foreach (var key in new[] { CommandArgs.PitchDeg, CommandArgs.HdgDeg })
