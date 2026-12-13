@@ -1485,6 +1485,11 @@ public static class ScenarioFile
                     errors.Add($"{at}.respawn.{key}: needs a nonempty name");
                 else if (key == CommandArgs.Airbase && earlier.Airbases != null && !earlier.Airbases.Contains(name))
                     errors.Add($"{at}.respawn.airbase: no airbase named {name} in the mission");
+                else if (key == CommandArgs.Aircraft)
+                {
+                    earlier.PlayerType = name;
+                    earlier.SelectedType = null;
+                }
             }
         }
 
