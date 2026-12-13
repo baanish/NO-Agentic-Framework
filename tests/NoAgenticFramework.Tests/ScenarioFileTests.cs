@@ -127,6 +127,11 @@ internal static class ScenarioFileTests
         Parse("""{ "act": { "eject": true } }, { "act": { "click": "Fly" } }, """ + taxi + Check, helo);
         Parse(change.Replace("AttackHelo1", "Fighter1") + taxi + Check, helo);
         ExpectContains(Errors(change + """{ "restart": {} }, """ + hold + Check, Top)[0], "requires a helicopter");
+        const string respawn = """{ "respawn": { "airbase": "Sandrift Airbase", "aircraft": "AttackHelo1" } }, """;
+        Parse(respawn + hold + Check, Top);
+        ExpectContains(Errors(respawn + taxi + Check, Top)[0], "no taxi");
+        Parse(respawn.Replace("AttackHelo1", "Multirole1") + taxi + Check, helo);
+        ExpectContains(Errors(respawn + """{ "restart": {} }, """ + hold + Check, Top)[0], "requires a helicopter");
         ExpectContains(Errors("""{ "fly": { "mode": "hold", "x": 0, "z": 0, "alt_agl_m": 100 } }, """ + Check, Top)[0], "requires a helicopter");
         ExpectContains(ScenarioFile.List(Templates), "mode=hold alt_agl_m= hdg_deg= [pitch_deg=]");
     }
