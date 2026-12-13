@@ -1392,6 +1392,19 @@ public static class ScenarioFile
             earlier.SelectedType = null;
         }
 
+        if (kind == CommandNames.Track)
+        {
+            if (CommandArgs.TrackArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrongTrack)
+            {
+                errors.Add($"{at}.track: {wrongTrack}");
+            }
+            else
+            {
+                UnitName(body, CommandArgs.Unit, $"{at}.track", errors, earlier);
+                UnitName(body, CommandArgs.Release, $"{at}.track", errors, earlier);
+            }
+        }
+
         if (kind == CommandNames.Hangar)
         {
             if (HangarRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrongHangar)

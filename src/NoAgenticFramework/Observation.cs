@@ -539,6 +539,7 @@ internal sealed class Observation
     /// <c>TryGetKnownPosition</c>, live while spotted in the last 4 s and frozen after, its own units, live, and every unit
     /// with no HQ, live. Its own buildings and buildings with no HQ it never tracked are left out: an airbase alone brings
     /// dozens (hangars, shelters, helipads), which would crowd every aircraft out of the nearest <see cref="Protocol.MaxContacts"/>.
+    /// A unit <see cref="Tracking"/> holds is written past that cap.
     /// </summary>
     void WriteContacts(JsonTextWriter w, Aircraft ac, FactionHQ hq, double heading)
     {
@@ -572,9 +573,14 @@ internal sealed class Observation
         contacts.Sort(ByRange);
         w.WritePropertyName(F.Contacts);
         w.WriteStartArray();
-        for (int i = 0; i < contacts.Count && i < Protocol.MaxContacts; i++)
+        for (int i = 0; i < contacts.Count; i++)
         {
             var c = contacts[i];
+            if (i >= Protocol.MaxContacts && !Tracking.Holds(c.Unit))
+            {
+                continue;
+            }
+
             var to = c.Pos - own;
             w.WriteStartObject();
             Field(w, F.Id, c.Unit.persistentID.Id);

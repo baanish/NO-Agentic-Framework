@@ -2,6 +2,7 @@
 
   python nobp_manifest.py show <mod.nobp>             summary of one mod
   python nobp_manifest.py show <mod.nobp> --json      its whole manifest as JSON
+  python nobp_manifest.py check-names <mod.nobp> <ExportedProject/Assets>   stock patch names that match a file name, not m_Name
   python nobp_manifest.py diff <mine.nobp> <working.nobp>   the two summaries side by side
 
 A working mod of the same kind is the reference: an aircraft that ships far fewer assets or far more patches
@@ -14,6 +15,7 @@ import lzma
 import re
 import struct
 import sys
+from pathlib import Path
 
 
 def lz4_block(src, size):
@@ -125,6 +127,71 @@ def short_type(full):
     return full.split(",")[0].split(".")[-1] if full else "?"
 
 
+def check_names(doc, assets):
+    from export_query import Export, UnityFile, scalar
+
+    export = Export(assets.resolve())
+    scripts = collections.Counter(path.stem for path in export.by_guid.values()
+                                  if path.suffix.lower() == ".cs")
+    names, stems, uncertain = set(), {}, set()
+    skipped = 0
+    for path in export.files:
+        if len(path.parts) != 2 or not path.match("MonoBehaviour/*.asset"):
+            continue
+        objects = UnityFile(export.read(path), export).objects
+        main_id = export.metadata.get(path, (None, None))[1]
+        obj = next(iter(objects.values())) if len(objects) == 1 else objects.get(main_id)
+        if obj is None:
+            print(f"warning: skipped {path}: cannot identify main object", file=sys.stderr)
+        for candidate in objects.values() if obj is None else (obj,):
+            if candidate.kind != "MonoBehaviour":
+                continue
+            kind = candidate.component_type(export)
+            if kind == "MonoBehaviour" or kind.startswith("Script<"):
+                kind = None
+            match = re.search(r"^  m_Name: *(.*)$", candidate.body, re.MULTILINE)
+            name = scalar(match[1]) if match else None
+            if obj is not None and (kind is None or name in (None, "")):
+                skipped += 1
+            if name in (None, ""):
+                continue
+            key = kind, str(name).casefold()
+            if obj is None or kind is None:
+                uncertain.add(key)
+                continue
+            names.add(key)
+            stems[kind, path.stem.casefold()] = (path, name)
+
+    if not names:
+        raise ValueError(f"{assets}: no typed MonoBehaviour assets with m_Name")
+    if skipped:
+        print(f"warning: skipped {skipped} MonoBehaviour assets with no script type or no m_Name",
+              file=sys.stderr)
+
+    errors = []
+    for patch in doc.get("Patches", []):
+        if patch.get("SourceBundle"):
+            continue
+        asset = patch["GameAsset"]["asset"]
+        name = asset.get("name")
+        if name is None:
+            name = asset.get("locator")
+        if not name:
+            continue
+        kind = short_type(asset["type"])
+        if scripts[kind] > 1:
+            errors.append(f"ambiguous script type {kind}: multiple exported scripts share this name")
+            continue
+        key = kind, name.casefold()
+        if key in stems and key not in names:
+            if key in uncertain or (None, name.casefold()) in uncertain:
+                errors.append(f"{kind} {name!r}: indeterminate, possible match in a skipped asset")
+                continue
+            path, actual = stems[key]
+            errors.append(f"{kind} {name!r}: {path.as_posix()} has m_Name {actual!r}")
+    return errors
+
+
 def summary(path):
     doc, shipped = manifest(path)
     patches = doc.get("Patches", [])
@@ -163,8 +230,16 @@ def main():
     diff = commands.add_parser("diff")
     diff.add_argument("mine")
     diff.add_argument("working")
+    check = commands.add_parser("check-names")
+    check.add_argument("nobp")
+    check.add_argument("assets", type=Path)
     args = parser.parse_args()
     try:
+        if args.command == "check-names":
+            errors = check_names(manifest(args.nobp)[0], args.assets)
+            for error in errors:
+                print(error, file=sys.stderr)
+            sys.exit(1 if errors else 0)
         if args.command == "show":
             rows, doc, shipped = summary(args.nobp)
             if args.json:

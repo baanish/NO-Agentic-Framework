@@ -62,6 +62,7 @@ internal static class ScenarioFileTests
         ("config seeds and steps take their arguments; a seed is a string, a number or true/false", ConfigArguments),
         ("a config step needs a value, and in clean a config GUID must be a plugin the run loads", ConfigLint),
         ("config_menu takes show=true with an optional search, or show=false alone, and lint refuses the rest at its step", ConfigMenuArgs),
+        ("track takes exactly one of unit or release, each naming a mission unit or an earlier spawn, and lint refuses the rest at its step", TrackArgs),
         ("a freeze pairs with an unfreeze after it, nests in none, and holds no time, restart or slices step; its holds count wall seconds in the budget", FreezePairs),
         ("a missing or wrong-shaped ui gets one error naming it; with_text \"\" is refused; a screenshot names one file, unique in any case", UiArgumentsAndShots),
         ("a unit spawn's name keys contacts and act targets until a restart; an act step does one thing", ActsAndUnitSpawns),
@@ -570,6 +571,18 @@ internal static class ScenarioFileTests
             "lint takes an open with a search and a close");
         ExpectText(string.Join(" | ", Errors("{ \"config_menu\": { \"show\": \"open\" } }, " + Check)),
             "steps[0].config_menu: show=open: use show=true to open Configuration Manager's window or show=false to close it");
+    }
+
+    static void TrackArgs()
+    {
+        const string Ship = "{ \"spawn\": { \"kind\": \"ship\", \"type\": \"SmallCarrier1\", \"faction\": \"Boscali\", \"back_m\": -55000, \"name\": \"S1\" } }, ";
+        Expect(Parse(Ship + "{ \"track\": { \"unit\": \"S1\" } }, { \"track\": { \"release\": \"S1\" } }, " + Check).Steps.Count == 4,
+            "lint takes a track of an earlier spawn and its release");
+        ExpectText(string.Join(" | ", Errors(Ship + "{ \"track\": { \"unit\": \"S1\", \"release\": \"S1\" } }, { \"track\": { } }, { \"track\": { \"unit\": \"\" } }, " + Check)),
+            "steps[1].track: takes exactly one of unit=<UniqueName> or release=<UniqueName> | steps[2].track: takes exactly one of unit=<UniqueName> or release=<UniqueName>"
+            + " | steps[3].track: unit= needs a unit's UniqueName");
+        ExpectText(string.Join(" | ", Errors("{ \"track\": { \"unit\": \"S1\" } }, " + Ship + Check)),
+            "steps[0].track.unit: no unit in the mission or an earlier spawn is named \"S1\" (units by name: none)");
     }
 
     static void UiArgumentsAndShots()
