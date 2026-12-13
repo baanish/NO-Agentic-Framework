@@ -6,10 +6,12 @@
 {
   "mission": "anti_ship_loadout.mission.json",   // airborne's start: x 27342, 3,000 m MSL, heading north, 220 m/s; AShM1_single on the inner wing pylons
   "mods": "clean",
-  "timeout": 150,
+  "timeout": 180,
   "steps": [
-    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
-    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    // East, toward the sea: north of the start is land, where a ship spawn is refused
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 90, "throttle": 0.8 } },
+    { "wait": { "all": [ { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, { "path": "own.hdg_deg", "near": 90, "tol": 3 } ] },
+      "timeout": 60, "hold": 2, "label": "level at 3,000 m, heading east" },
     { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] }, "label": "the KR-67 is up" },
     { "spawn": { "kind": "ship", "type": "SmallCarrier1", "faction": "Boscali", "back_m": -55000, "name": "S1" } },
     { "sleep": 10 },
