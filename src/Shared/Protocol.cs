@@ -54,6 +54,8 @@ public static class Protocol
     /// <inheritdoc cref="ThrottleRelativeFlag"/>
     public const string ThrottleNegativeFlag = "-agenticThrottleNegative";
 
+    public const string ImperialFlag = "-agenticImperial";
+
     /// <summary>
     /// <c>--potato</c>: the plugin cuts the game's graphics to the lightest GPU load for this process alone (Potato), never in
     /// PlayerPrefs, so a PC with a weak GPU can run checks. Frame times and pictures then hold only against other potato runs.
@@ -577,6 +579,7 @@ public static class ReplyFields
     /// <summary><c>mass</c>: each attached part of the player's aircraft, its GameObject name, mass and centre of mass in aircraft axes.</summary>
     public const string Parts = "parts";
     public const string Ready = "ready";
+    public const string Units = "units";
     public const string Gate = "gate";
     public const string GameState = "game_state";
     public const string Mission = "mission";

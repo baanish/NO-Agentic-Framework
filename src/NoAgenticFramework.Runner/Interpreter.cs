@@ -14,7 +14,7 @@ namespace NoAgenticFramework.Runner;
 /// </summary>
 public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers, DateTime deadline, Action tick, Action<StepResult> report, Func<bool> cancelled,
     TimeProvider? timeProvider = null, Action<int>? sleep = null, double speed = 1, bool stage = false, double? readyTimeoutS = null,
-    Func<StepResult?>? operatorStop = null)
+    Func<StepResult?>? operatorStop = null, Action<string>? onHudUnits = null)
 {
     const double StallS = 5, HeaderTimeoutS = 60, ScreenshotTimeoutS = 10, RestartTimeoutS = 60;
 
@@ -322,14 +322,6 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 double? clock = MissionClock(reply);
                 if (scenario.Observe ? ObserverReady(reply.GetProperty(ReplyFields.Gate).GetString() ?? "", clockBefore, clock) : reply.GetProperty(ReplyFields.Ready).GetBoolean())
                 {
-                    // Judged at ready, not before: a content addon (Blueprinter) registers its aircraft after the game's own catalog loads.
-                    if (scenario.Aircraft is { } requested && reply.TryGetProperty(ReplyFields.AircraftKeys, out var aircraftKeys))
-                    {
-                        var keys = aircraftKeys.EnumerateArray().Select(k => k.GetString()!).ToList();
-                        if (!keys.Contains(requested))
-                            return Gate(Outcome.Inconclusive, $"setup: aircraft={requested} is absent from the game catalog; use a catalog jsonKey (near matches: {string.Join(", ", ObservationRules.ClosestNames(requested, keys))})");
-                    }
-
                     break;
                 }
 
@@ -370,6 +362,16 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         if (current.Name.Length > 0 && reply.GetProperty(ReplyFields.Pid).ToString() != game.Id.ToString())
         {
             return Gate(Outcome.Inconclusive, $"harness: {current.Name}'s command port {channel.Port} was answered by pid {reply.GetProperty(ReplyFields.Pid)}, not {game.Id}");
+        }
+
+        if (current == peers[0] && reply.TryGetProperty(ReplyFields.Units, out var units)) onHudUnits?.Invoke(units.GetString()!);
+
+        // Judged at ready, not before: a content addon (Blueprinter) registers its aircraft after the game's own catalog loads.
+        if (scenario.Aircraft is { } requested && reply.TryGetProperty(ReplyFields.AircraftKeys, out var aircraftKeys))
+        {
+            var keys = aircraftKeys.EnumerateArray().Select(k => k.GetString()!).ToList();
+            if (!keys.Contains(requested))
+                return Gate(Outcome.Inconclusive, $"setup: aircraft={requested} is absent from the game catalog; use a catalog jsonKey (near matches: {string.Join(", ", ObservationRules.ClosestNames(requested, keys))})");
         }
 
         if (scenario.Aircraft is { } aircraft && reply.GetProperty(ReplyFields.Aircraft).GetString() != aircraft)

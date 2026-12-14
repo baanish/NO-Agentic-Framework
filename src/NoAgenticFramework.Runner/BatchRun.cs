@@ -16,9 +16,6 @@ internal static class BatchRun
     /// <summary>Set on a member's process: the batch folder its run folder goes in, and the member's name (m1, m2, ...).</summary>
     internal const string DirVariable = "NO_AGENTIC_BATCH_DIR", MemberVariable = "NO_AGENTIC_BATCH_MEMBER";
 
-    /// <summary>The flags a member takes from the batch's command line; game-dir and speed carry a value.</summary>
-    static readonly string[] Passed = { "game-dir", "speed", "realtime", "uncapped", "potato", "headless" };
-
     /// <summary>Written in the batch folder on Ctrl+C: each member's game runs without the batch's console, so it watches for this.</summary>
     internal const string CancelFile = "cancel";
 
@@ -113,8 +110,8 @@ internal static class BatchRun
         session.Write(marker);
         Console.WriteLine($"batch of {paths.Count} in {batchDir}");
 
-        var flags = Passed.Where(f => CliArguments.Has(args, f))
-            .SelectMany(f => f is "game-dir" or "speed" ? new[] { "--" + f, CliArguments.Value(args, f)! } : ["--" + f]).ToList();
+        var flags = CliArguments.Flags["batch"].Where(f => CliArguments.Has(args, f))
+            .SelectMany(f => CliArguments.Values.Contains(f) ? new[] { "--" + f, CliArguments.Value(args, f)! } : ["--" + f]).ToList();
         var members = paths.Select((path, i) =>
         {
             string name = $"m{i + 1}", log = Path.Combine(batchDir, $"{name}.log");
