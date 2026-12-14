@@ -53,6 +53,8 @@ internal static class StoryTests
         ExpectContains(Header(Run with { LaunchedBy = LaunchedBy.Steam, GameArgs = ["-force-d3d12", "\"Very High\""] }),
             "\nLaunch: through Steam (steam.exe -applaunch), with Steam's overlay and the player's Steam launch options. Extra game arguments: -force-d3d12 \"Very High\".\n");
         Expect(!Header(Run).Contains("Launch:", StringComparison.Ordinal), "an older run folder has no launch line");
+        ExpectContains(Header(Run with { Units = "imperial" }), "\nHUD units: imperial.\n");
+        Expect(!Header(Run).Contains("HUD units:", StringComparison.Ordinal), "an older run has no recorded units");
         ExpectContains(Header(Run with { LaunchedBy = LaunchedBy.Direct, Exit = "Exit: crashed with 0xC0000409." }), "started by the runner).\nExit: crashed with 0xC0000409.\n");
         Expect(!Header(Run).Contains("Exit:", StringComparison.Ordinal), "an older run folder has no exit line");
     }

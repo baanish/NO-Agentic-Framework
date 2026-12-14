@@ -155,28 +155,40 @@ public sealed class Plugin : BaseUnityPlugin
 
         throttleRelative = FlagSetting(args, Protocol.ThrottleRelativeFlag);
         throttleNegative = FlagSetting(args, Protocol.ThrottleNegativeFlag);
-        if (throttleRelative is not null || throttleNegative is not null)
+        imperial = FlagSetting(args, Protocol.ImperialFlag);
+        if (imperial is not null)
         {
-            // The game reads both from PlayerPrefs at startup and when a settings menu opens (PlayerSettings.cs:342-349), so they
+            var labels = AccessTools.DeclaredMethod(typeof(GameplayMenu), "UpdateLabels");
+            if (labels is null || PatchSite(harmony, "keeping the saved units in the gameplay menu",
+                    () => harmony.Patch(labels, postfix: new HarmonyMethod(typeof(Plugin), nameof(GameplayLabelsPostfix))), labels) != "")
+            {
+                RequestQuit("this game build cannot keep the HUD override out of the gameplay menu");
+                imperial = null;
+            }
+        }
+
+        if (throttleRelative is not null || throttleNegative is not null || imperial is not null)
+        {
+            // The game reads these from PlayerPrefs at startup and when a settings menu opens (PlayerSettings.cs:210-213,342-349), so they
             // are set again after each read, in memory only: PlayerPrefs keep the player's own.
             var loadPrefs = AccessTools.DeclaredMethod(typeof(PlayerSettings), nameof(PlayerSettings.LoadPrefs));
             string? held = null;
             try
             {
-                held = HoldThrottleSettings();
+                held = HoldPlayerSettings();
             }
             catch (MissingFieldException)
             {
             }
 
-            if (held is null || loadPrefs is null || PatchSite(harmony, "holding the scenario's throttle settings",
+            if (held is null || loadPrefs is null || PatchSite(harmony, "holding the run's player settings",
                     () => harmony.Patch(loadPrefs, postfix: new HarmonyMethod(typeof(Plugin), nameof(LoadPrefsPostfix))), loadPrefs) != "")
             {
-                RequestQuit("this game build cannot hold the scenario's throttle settings");
+                RequestQuit("this game build cannot hold the run's player settings");
             }
             else
             {
-                Logger.LogInfo("Throttle settings held for this run: " + held);
+                Logger.LogInfo("Player settings for this run: " + held);
             }
         }
 
@@ -549,6 +561,7 @@ public sealed class Plugin : BaseUnityPlugin
         bool bound = aircraft != null && observation!.IsBound(aircraft);
         var reply = Ok();
         reply[ReplyFields.Ready] = gate == GateStates.Active && bound;
+        reply[ReplyFields.Units] = PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric ? "metric" : "imperial";
         reply[ReplyFields.Gate] = gate;
         reply[ReplyFields.Reason] = gate != GateStates.Active ? why : aircraft == null ? "no player aircraft yet" : bound ? "" : "binding events to the player aircraft";
         reply[ReplyFields.GameState] = GameManager.gameState.ToString();
@@ -1104,19 +1117,24 @@ public sealed class Plugin : BaseUnityPlugin
 
     static bool JoinMessagePrefix() => GameManager.gameState != GameState.SinglePlayer;
 
-    static bool? throttleRelative, throttleNegative;
+    static bool? throttleRelative, throttleNegative, imperial;
 
     static bool? FlagSetting(string[] args, string flag) =>
         Array.IndexOf(args, flag) is int i and >= 0 && i + 1 < args.Length ? args[i + 1] == "1" : null;
 
-    static void LoadPrefsPostfix() => HoldThrottleSettings();
+    static void LoadPrefsPostfix() => HoldPlayerSettings();
 
-    /// <summary>Sets the game's throttle settings the scenario names; a game build without them throws MissingFieldException here, not in Awake.</summary>
-    static string HoldThrottleSettings()
+    // GameplayMenu.cs:85,118 copies the HUD units into the dropdown and saves it even when applying an unrelated change.
+    static void GameplayLabelsPostfix(UnityEngine.UI.Dropdown ___unitSystemDropdown) =>
+        ___unitSystemDropdown.SetValueWithoutNotify(PlayerPrefs.GetInt("UnitSystem", (int)PlayerSettings.UnitSystem.Metric));
+
+    /// <summary>Sets the options the run names; a game build without them throws MissingFieldException here, not in Awake.</summary>
+    static string HoldPlayerSettings()
     {
-        PlayerSettings.throttleUseRelative = throttleRelative ?? PlayerSettings.throttleUseRelative;
-        PlayerSettings.throttleUseNegative = throttleNegative ?? PlayerSettings.throttleUseNegative;
-        return $"relative {PlayerSettings.throttleUseRelative}, negative {PlayerSettings.throttleUseNegative}";
+        if (throttleRelative is bool relative) PlayerSettings.throttleUseRelative = relative;
+        if (throttleNegative is bool negative) PlayerSettings.throttleUseNegative = negative;
+        if (imperial is bool useImperial) PlayerSettings.unitSystem = useImperial ? PlayerSettings.UnitSystem.Imperial : PlayerSettings.UnitSystem.Metric;
+        return $"throttle relative {PlayerSettings.throttleUseRelative}, negative {PlayerSettings.throttleUseNegative}, HUD units {PlayerSettings.unitSystem}";
     }
 
     List<Dictionary<string, object?>> LoadedPlugins()

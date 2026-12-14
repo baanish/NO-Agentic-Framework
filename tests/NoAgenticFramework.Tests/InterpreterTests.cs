@@ -117,20 +117,22 @@ internal static class InterpreterTests
             using var process = Process.GetCurrentProcess();
             var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", [], []), Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
             var results = new List<StepResult>();
+            var readings = new List<string>();
             var interpreter = new Interpreter(new Scenario { MissionName = "long_run", Aircraft = "baanish_icarus" }, new[] { peer },
-                clock.GetUtcNow().UtcDateTime.AddSeconds(60), () => { }, results.Add, () => false, clock, clock.Advance);
+                clock.GetUtcNow().UtcDateTime.AddSeconds(60), () => { }, results.Add, () => false, clock, clock.Advance, onHudUnits: readings.Add);
             int asked = 0;
             interpreter.Run(p =>
             {
                 p.Game = process;
                 p.Trace.ReadNew();
                 p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => true, handle: (command, _) => command != CommandNames.Ready ? null
-                    : ++asked == 1 ? JsonSerializer.SerializeToElement(new { ok = true, ready = false, gate = "loading", reason = "mission loading", aircraft_keys = new[] { "Fighter1" } })
-                    : JsonSerializer.SerializeToElement(new { ok = true, ready = true, aircraft = "baanish_icarus", aircraft_keys = new[] { "Fighter1", "baanish_icarus" },
+                    : ++asked == 1 ? JsonSerializer.SerializeToElement(new { ok = true, ready = false, units = "metric", gate = "loading", reason = "mission loading", aircraft_keys = new[] { "Fighter1" } })
+                    : JsonSerializer.SerializeToElement(new { ok = true, ready = true, units = "imperial", aircraft = "baanish_icarus", aircraft_keys = new[] { "Fighter1", "baanish_icarus" },
                         mission = "_agentic long_run", disabled = Array.Empty<string>(), bound = Array.Empty<string>(), plugins = Array.Empty<string>(),
                         discovered = Array.Empty<string>(), dependency_errors = Array.Empty<string>(), mods = Array.Empty<string>() }));
             });
             Expect(!results.Any(r => r.Detail.Contains("absent from the game catalog")), "a key that appears by ready is accepted: " + string.Join("; ", results.Select(r => r.Detail)));
+            ExpectText(string.Join(",", readings), "imperial");
         }
     }
 

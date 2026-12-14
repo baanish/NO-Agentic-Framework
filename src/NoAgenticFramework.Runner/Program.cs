@@ -36,7 +36,7 @@ internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAft
     (int Width, int Height)? Window = null, IReadOnlyList<string>? ComputerUse = null, bool SteamMp = false, Display? Monitor = null,
     bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Mute = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
     string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false, (int Width, int Height)? Resolution = null,
-    Action<string, bool>? OnAttempt = null);
+    Action<string, bool>? OnAttempt = null, string? Units = null);
 
 internal static class Program
 {
@@ -181,7 +181,8 @@ internal static class Program
             Digest: CliArguments.Has(args, "digest"), Window: window ?? monitor?.Bounds.Size, SteamMp: steamMp, Monitor: monitor,
             Uncapped: CliArguments.Has(args, "uncapped"), Speed: speedFlag, Stage: CliArguments.Has(args, "stage"), Mute: CliArguments.Has(args, "mute"),
             Sound: CliArguments.Has(args, "sound"), Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.NoActivate(args),
-            Potato: CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"), Headless: CliArguments.Has(args, "headless"), Resolution: window);
+            Potato: CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"), Headless: CliArguments.Has(args, "headless"), Resolution: window,
+            Units: CliArguments.Value(args, "units"));
         if (options.Stage && (computerUse is not null || steamMp))
         {
             Console.Error.WriteLine("--stage needs offline single player and hands control to a person; drop --computer-use and --steam-mp");
@@ -1004,6 +1005,16 @@ internal static class Program
         record["lock_changes"] = lockChanges;
 
         var trace = host.Trace;
+        void WriteRecord()
+        {
+            // The foreground watch writes focus from its own thread.
+            lock (focus)
+            lock (foreground)
+            {
+                File.WriteAllText(Path.Combine(runDir, Runs.Record), JsonSerializer.Serialize(record, Runs.Json));
+            }
+        }
+
         var prefsBefore = Game.ReadPrefs();
         var missionsBefore = Game.MissionNames();
         bool prefsSaved = false, missionOwned = false, handedOff = false;
@@ -1042,7 +1053,7 @@ internal static class Program
                 }
             }
 
-            File.WriteAllText(Path.Combine(runDir, Runs.Record), JsonSerializer.Serialize(record, Runs.Json));
+            WriteRecord();
             File.WriteAllText(Path.Combine(runDir, Runs.PrefsJson), JsonSerializer.Serialize(prefsBefore, Runs.Json));
             Game.ExportPrefs(Path.Combine(runDir, Runs.PrefsReg));
             prefsSaved = true;
@@ -1087,6 +1098,7 @@ internal static class Program
                 !peer.Bare && options.NoActivate ? [Protocol.NoActivateFlag] : null, !peer.Bare && options.Potato ? [Protocol.PotatoFlag] : null, !peer.Bare && options.Headless ? [Protocol.HeadlessFlag] : null,
                 peer.Spec.SpawnAt is { } spawnAt ? [Protocol.SpawnAtFlag, spawnAt] : null,
                 peer.Bare ? null : Game.ThrottleArgs(scenario.ThrottleRelative, scenario.ThrottleNegative),
+                !peer.Bare && options.Units is { } units ? [Protocol.ImperialFlag, units == "imperial" ? "1" : "0"] : null,
                 peer.Channel is null ? null : ["-ServerRemoteCommands", $"{peer.Channel.Port}"],
                 group ? GroupRun.NetArgs(peer, missionArg, udp, token, scenario.Lag is not null)
                     : Game.SessionNetArgs(options.SteamMp, recorded ? Game.RecordedJoin(options.Join) : options.Join, missionArg, scenario.HideJoinNotice),
@@ -1162,13 +1174,9 @@ internal static class Program
                     session?.Write(session.Marker! with { ClientPids = peers.Skip(1).Where(p => p.Game is not null).Select(p => p.Game!.Id).ToArray() });
                 }
 
-                // Written at once, so a live run's run.json names its games. The foreground watch writes focus from its own thread.
+                // Written at once, so a live run's run.json names its games.
                 games.Add(RunGame.Launched(group ? peer.Name : null, peer.Game));
-                lock (focus)
-                lock (foreground)
-                {
-                    File.WriteAllText(Path.Combine(runDir, Runs.Record), JsonSerializer.Serialize(record, Runs.Json));
-                }
+                WriteRecord();
 
                 if (group)
                 {
@@ -1367,7 +1375,11 @@ internal static class Program
                     }
                 },
                 Report, Cancelled, speed: speed.Speed, stage: options.Stage, readyTimeoutS: options.Join is not null ? scenario.TimeoutS : null,
-                operatorStop: OperatorStop);
+                operatorStop: OperatorStop, onHudUnits: units =>
+                {
+                    record["units"] = units;
+                    WriteRecord();
+                });
             interpreter.Run(Launch);
             // Before a staged hand-off brings the game to the front, which would read as a grab to undo.
             foregroundWatch.Dispose();
@@ -1388,7 +1400,7 @@ internal static class Program
                 record["loaded"] = host.Loaded.Select(u => new { u.Source, u.Guid, u.FramePrefixes });
                 record["plugin_lines"] = host.PluginLines;
                 record["expected_errors"] = scenario.ExpectedErrors;
-                File.WriteAllText(Path.Combine(runDir, Runs.Record), JsonSerializer.Serialize(record, Runs.Json));
+                WriteRecord();
                 artifactLines.ForEach(Console.Error.WriteLine);
                 if (options.ComputerUse is { } allowed)
                 {
@@ -1484,7 +1496,7 @@ internal static class Program
             NotRun = scenario.Steps.Skip(results.Count(r => StepKinds.IsScenarioStep(r.Kind))).Select(s => $"{s.Kind,-7} {s.Label}".TrimEnd()).ToList(),
         };
         File.WriteAllText(Path.Combine(runDir, Runs.Verdict), JsonSerializer.Serialize(summary, Runs.Json));
-        File.WriteAllText(Path.Combine(runDir, Runs.Record), JsonSerializer.Serialize(record, Runs.Json));
+        WriteRecord();
         File.WriteAllText(Path.Combine(runDir, Runs.Story), Story.Build(new StoryRun
         {
             Scenario = scenario.Name, Tier = scenario.Tier, GameBuild = (string)record["game_build"]!, Folder = runDir,
@@ -1496,6 +1508,7 @@ internal static class Program
             Locked = lockChanges.Count > 0 ? string.Join(", ", lockChanges) + " after launch" : "",
             Install = RunEnding.InstallLine(record.GetValueOrDefault("install_writes") as List<string> ?? new(), (Dictionary<string, object>)record["restore"]!),
             LaunchedBy = (string)record["launched_by"]!, Exit = RunGame.ExitLine(games), GameArgs = options.GameArgs ?? [],
+            Units = record.GetValueOrDefault("units") as string ?? "",
         }, verdict, results, trace.Records));
 
         (options.Digest ? Digest.Lines(summary, runDir) : Digest.VerdictBlock(summary, runDir, files)).ForEach(Console.WriteLine);

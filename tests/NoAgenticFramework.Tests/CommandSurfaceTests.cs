@@ -11,6 +11,7 @@ internal static class CommandSurfaceTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("CLI refuses ignored arguments before any launch", Arguments),
+        ("HUD units accept only metric or imperial and reach the CLI from MCP", HudUnits),
         ("queue reports the full path of a missing queue file", () => MissingInputFile("queue", "missing.queue")),
         ("run reports the full path of a missing scenario file", () => MissingInputFile("run", "missing.scenario.jsonc")),
         ("launch reports the full path of a missing scenario file", () => MissingInputFile("launch", "missing.scenario.jsonc")),
@@ -26,6 +27,19 @@ internal static class CommandSurfaceTests
         ("only a launch a person plays or --activate lets the game window activate", Activation),
         ("doctor reads a game folder with no Steam manifest as ok and blocks on a manifest it can't read or with no build id", DoctorBuildId),
     };
+
+    static void HudUnits()
+    {
+        foreach (string verb in new[] { "run", "launch", "queue", "batch" })
+        {
+            string[] command = verb == "batch" ? [verb, "a", "b"] : [verb, "a"];
+            foreach (string units in new[] { "metric", "imperial" })
+                Expect(CliArguments.Validate([.. command, "--units", units]) is null, $"{verb} accepts {units}");
+            ExpectContains(CliArguments.Validate([.. command, "--units", "feet"]) ?? "", "--units must be imperial or metric");
+            if (verb != "batch")
+                ExpectContains(string.Join(' ', Mcp.Arguments(verb, new JsonObject { ["path"] = "a", ["units"] = "imperial" })), "--units imperial");
+        }
+    }
 
     static void DoctorBuildId()
     {
