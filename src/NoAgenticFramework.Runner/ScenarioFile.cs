@@ -935,6 +935,7 @@ public static class ScenarioFile
         Line("  ai path on a helicopter (AttackHelo1, UtilityHelo1)", new[] { "path=<UniqueName> points=x,z,alt_m;... with no speed", "each point reached within 100 m, then a hover at the last" });
         Line($"  {CommandNames.Time} {CommandArgs.Scale}", new[] { CommandArgs.TimeScaleRange });
         Line($"  {CommandNames.Time} {CommandArgs.Lockstep}", new[] { CommandArgs.LockstepRange, "offline single player; holds after each advance until the next count or off (1x)" });
+        Line("  fly fixed-wing mode=path", new[] { "agl_m=20..5000 throttle=0..1 (hdg_deg=0..360 or turn=left|right or x= z=)", "[bank_deg=1..85] [max_g=1.5..9] [floor_m=10..agl_m]" });
         Line("  fly helicopter", new[] { "mode=hold alt_agl_m= hdg_deg= [pitch_deg=]", "mode=hold alt_agl_m= (face= or x= z=)", "mode=takeoff alt_agl_m= hdg_deg=", "mode=land (nearest vertical point)", "mode=off" });
         Line($"  {CommandNames.Hangar} actions, exactly one a step ({CommandArgs.Weapon} with {CommandArgs.Station}), for a player with no aircraft", HangarRules.Actions);
         Line($"  {CommandNames.Input} actions, exactly one a step (a place is <x>,<y> in screen pixels, unit:<UniqueName>|unit:own for that unit's icon on the open full map, or a UI graphic's name or <Parent>/<name>)", new[] {
@@ -1465,7 +1466,8 @@ public static class ScenarioFile
                 errors.Add($"{at}.{kind}: {poseError}");
             }
 
-            if (kind == CommandNames.Fly && (FlightRules.FaceError(fields) ?? FlightRules.ThrottleRampError(fields)) is { } numbersError)
+            if (kind == CommandNames.Fly && (fields.GetValueOrDefault(CommandArgs.Mode) == CommandArgs.ModePath
+                ? FlightPath.Parse(fields, out _) : FlightRules.FaceError(fields) ?? FlightRules.ThrottleRampError(fields)) is { } numbersError)
             {
                 errors.Add($"{at}.fly: {numbersError}");
             }

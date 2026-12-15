@@ -23,6 +23,7 @@ internal static class Fly
     static AccessTools.FieldRef<PilotBaseState, ControlInputs>? controlInputs;
 
     static Aircraft? target;
+    static FlightPath? path;
     static float altMslM, hdgDeg, throttle;
     static float rampFrom, rampStart, rampS;
     static float? pitchDeg;
@@ -66,10 +67,11 @@ internal static class Fly
 
     public static void CheckPilot()
     {
-        if (assisted is not null && (assisted == null || assisted.disabled || !GameManager.GetLocalAircraft(out var ac)
-            || ac != assisted || ac.pilots.Length == 0 || ac.pilots[0] == null || ac.pilots[0].dead))
+        var held = path != null ? target : assisted;
+        if (held is not null && (held == null || held.disabled || !GameManager.GetLocalAircraft(out var ac)
+            || ac != held || ac.pilots.Length == 0 || ac.pilots[0] == null || ac.pilots[0].dead))
         {
-            Release("lost the player helicopter");
+            Release("lost the player aircraft");
         }
     }
 
@@ -78,8 +80,18 @@ internal static class Fly
 
     /// <summary>Flying a live aircraft: a crashed or abandoned one is the game's again, though the hold stays set until released.</summary>
     public static bool Engaged => target != null && !target.disabled;
+    public static string Mode => Handoff.Mode ?? (!Engaged ? CommandArgs.ModeOff : path != null ? CommandArgs.ModePath : CommandArgs.ModeHold);
+    public static bool Turning => path?.Turn is -1 or 1;
     public static float AltMslM => altMslM;
-    public static float HdgDeg => hdgDeg;
+    public static float HdgDeg
+    {
+        get
+        {
+            if (path == null || !path.Point) return hdgDeg;
+            var here = target!.GlobalPosition();
+            return (float)ObservationRules.CompassDeg(path.X - here.x, path.Z - here.z);
+        }
+    }
     public static bool HoldsAltitude => pitchDeg is null;
 
     /// <summary>A face hold: the nose on a unit or a ground point at a height above the ground, not an altitude and heading.</summary>
@@ -145,6 +157,13 @@ internal static class Fly
         aimClimbDeg = FlightPathDeg(aircraft);
     }
 
+    public static void EngagePath(Aircraft aircraft, FlightPath command)
+    {
+        Engage(aircraft, 0, command.Heading, command.Throttle);
+        AltAglM = command.AglM;
+        path = command;
+    }
+
     /// <summary>Holds a helicopter's nose on <paramref name="unit"/>, or on <paramref name="point"/> when it is null, at <paramref name="aglM"/> above the ground.</summary>
     public static void EngageFacing(Aircraft aircraft, Unit? unit, GlobalPosition point, float aglM)
     {
@@ -172,6 +191,7 @@ internal static class Fly
         if (Helicopter && target.pilots.Length > 0 && target.pilots[0] != null)
             simulatedThrottle!(target.pilots[0].playerState) = StickFor(target, target.GetInputs().throttle);
         target = null;
+        path = null;
         faceUnit = null;
         Faces = false;
         RestoreControls();
@@ -197,6 +217,12 @@ internal static class Fly
         {
             pilotStrength!(__instance) = gloc!(__instance).SimulateGLOC(pilot.gForce);
             var ac = pilot.aircraft;
+            if (path != null)
+            {
+                FollowPath(ac, path, pilotStrength!(__instance));
+                simulatedThrottle!(__instance) = StickFor(ac, path.Throttle);
+                return false;
+            }
             if (Helicopter)
             {
                 if (Faces)
@@ -244,6 +270,43 @@ internal static class Fly
         {
             aiming = false;
         }
+    }
+
+    static void FollowPath(Aircraft ac, FlightPath command, float strength)
+    {
+        var t = ac.transform;
+        var v = ac.rb.velocity;
+        float heading = (float)ObservationRules.CompassDeg(t.forward.x, t.forward.z);
+        float roll = (float)ObservationRules.RollDeg(t.right.y, t.up.y);
+        float rollRate = -Vector3.Dot(ac.rb.angularVelocity, t.forward) * Mathf.Rad2Deg;
+        var horizontal = new Vector3(v.x, 0, v.z);
+        float turnRate = 9.81f * (v.z * ac.accel.x - v.x * ac.accel.z) / Mathf.Max(horizontal.sqrMagnitude, 2500);
+        float clearance = ac.radarAlt;
+        float floorG = ac.radarAlt < command.FloorM ? command.MaxG : -0.5f;
+        for (int i = 1; i <= 8; i++)
+        {
+            float seconds = i * 0.5f;
+            float halfAngle = turnRate * seconds / 2;
+            float chord = Mathf.Abs(halfAngle) < 0.001f ? seconds : seconds * Mathf.Sin(halfAngle) / halfAngle;
+            var ahead = t.position + Quaternion.AngleAxis(halfAngle * Mathf.Rad2Deg, Vector3.up) * horizontal * chord;
+            ahead.y = Datum.LocalSeaY + 10000;
+            float ground = Physics.Raycast(ahead, Vector3.down, out var hit, 10000, PhysicsLayers.StaticsMask) ? hit.point.y : Datum.LocalSeaY;
+            float height = t.position.y - ac.definition.spawnOffset.y - ground;
+            if (i == 4) clearance = height;
+            float gap = command.FloorM - height - v.y * seconds;
+            floorG = Mathf.Max(floorG, 1 + 2 * gap / (9.81f * seconds * seconds));
+        }
+        float vertical = command.VerticalG(clearance, v.y, floorG);
+        float cosPitch = Mathf.Sqrt(Mathf.Max(0, 1 - t.forward.y * t.forward.y));
+        var (bank, load) = command.Demand(Mathf.DeltaAngle(heading, HdgDeg), t.up.y, vertical, cosPitch);
+        float measured = Vector3.Dot(ac.accel + Vector3.up, t.up);
+        var inputs = ac.GetInputs();
+        inputs.pitch = strength < 0.2f || (t.up.y <= 0 && load == 0) ? 0
+            : Mathf.Clamp((t.up.y - load + 0.4f * (measured - load)) / 9, -1, 1);
+        inputs.roll = strength < 0.2f ? 0 : Mathf.Clamp((bank - roll - 0.15f * rollRate) / 40, -1, 1);
+        inputs.yaw = 0;
+        inputs.throttle = command.Throttle;
+        ac.FilterInputs();
     }
 
     static float FlightPathDeg(Aircraft ac) => (float)ObservationRules.PitchDeg(ac.rb.velocity.normalized.y);

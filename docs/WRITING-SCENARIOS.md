@@ -616,6 +616,21 @@ installed.
 
 ## Let the game's AI fly: hold, ai, taxi, takeoff, land
 
+For a low pass over hills, use `fly mode=path` on an airborne fixed-wing aircraft. Give it time
+to descend before measuring. The [example](../examples/flight/terrain_path.scenario.jsonc) starts
+its straight leg within 40 m of 150 m AGL, then asks for a right turn:
+
+```json
+{ "fly": { "mode": "path", "turn": "right", "bank_deg": 75, "max_g": 7,
+           "agl_m": 150, "floor_m": 50, "throttle": 0.8 } }
+```
+
+Read the samples from `straight` until the turn for the height distribution. Compare
+`own.alt_msl_m` minus `own.alt_agl_m` along the leg to check how much the ground changed.
+From `banked`, sum successive `own.hdg_deg` changes wrapped to -180 through 180 and divide by
+elapsed sim seconds. Check `own.roll_deg` over that same interval: the controller can give up
+bank to clear a rise. Use `x` and `z` instead of `turn` to steer back toward a point.
+
 `fly mode=hold` is for exact, repeatable flight: the same altitude, heading and throttle every run,
 on a fixed-wing (`fly` refuses a helicopter or tiltwing). A helicopter takes one hold, `face`, which
 points its nose at a unit or a ground point for a boresight shot (`docs/REFERENCE.md`, "Flight"). To

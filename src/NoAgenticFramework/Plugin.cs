@@ -1038,6 +1038,16 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse($"fly mode={mode} needs {(agl ? "AutopilotHelo" : "AutopilotPlane")}, this {ac.definition.jsonKey} flies with {ac.autopilot?.GetType().Name ?? "no autopilot"}");
         }
 
+        if (mode == CommandArgs.ModePath)
+        {
+            if (FlightPath.Parse(args, out var path) is { } error) return Refuse(error);
+            if (ac.radarAlt <= ac.definition.spawnOffset.y + 1f) return Refuse("fly mode=path starts in the air");
+            if (ac.pilots.Length == 0 || ac.pilots[0] == null || ac.pilots[0].dead) return Refuse("no live pilot");
+            Fly.Release("fly mode=path");
+            Fly.EngagePath(ac, path);
+            return Ok();
+        }
+
         // No default throttle: cruiseThrottle is 0.99 to 1.0, which is afterburner on the Fighter1. FlightRules.ArgsError has
         // already required every number read here, so Act.Number never meets a missing one.
         float alt = 0, hdg = 0, throttle = 0, pitch = 0;

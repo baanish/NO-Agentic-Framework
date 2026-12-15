@@ -9,6 +9,8 @@ internal static class FlightRulesTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("vertical landing cleanup keeps earlier entries and other aircraft in order", LandingQueue),
+        ("path takes one of a heading, turn or complete point, only on fixed wings", PathArguments),
+        ("path limits bank and pull together and gives terrain clearance priority", PathLimits),
         ("helicopter heading holds and takeoff use AGL without throttle, pitch only during hold", Helicopter),
         ("fly's arguments: hold and takeoff take the hold's three numbers, hold also a face or ground point with a height, ai and land an optional target, taxi and off nothing", Args),
         ("a face hold's height is above 0 and at most the game AI's 1,000 m, and its ground point is finite, each as a float", FaceNumbers),
@@ -17,6 +19,35 @@ internal static class FlightRulesTests
         ("under negative g the hold rolls toward wings level, and otherwise keeps AutoAim's roll", HoldRollLevelUnderNegativeG),
         ("a hold's throttle_ramp_s moves the throttle in a straight line over its sim seconds, above 0 and at most 30", ThrottleRamp),
     };
+
+    static void PathArguments()
+    {
+        string? Error(params string[] keys) => FlightRules.ArgsError("path", new[] { "mode", "agl_m", "throttle" }.Concat(keys));
+        Expect(Error("hdg_deg") is null && Error("turn", "bank_deg", "max_g", "floor_m") is null
+            && Error("x", "z") is null, "all three path shapes");
+        Expect(Error("turn", "hdg_deg") != null && Error("x") != null && Error("x", "z", "face") != null
+            && Error() != null, "one complete direction only");
+        Expect(FlightRules.HelicopterError("path", false, false) != null, "no path on a helicopter");
+    }
+
+    static void PathLimits()
+    {
+        var args = new Dictionary<string, string> { ["mode"] = "path", ["turn"] = "left", ["agl_m"] = "150", ["throttle"] = "0.6" };
+        Expect(FlightPath.Parse(args, out var path) == null, "left turn");
+        Expect(path.Demand(0, 0.5f, 1, 1) == (-60, 2), "level turn at the default bank");
+        Expect(path.Demand(0, 0.5f, path.VerticalG(150, 0, 6), 1) == (0, 6), "level the wings for a pull at the g limit");
+        Expect(path.Demand(0, -1, 6, 1) == (0, 0), "roll upright before pulling");
+        Expect(path.Demand(0, 0, 6, 0) == (0, 6), "pull out of a vertical dive even with no vertical lift component");
+        Expect(path.Demand(0, 1, -0.5f, 1) == (0, -0.5f), "no bank during a push");
+        Expect(path.Demand(0, 0.5f, 3, 0.5f) == (0, 6), "at 60 degrees pitch all six g are needed for three vertical");
+        Expect(path.VerticalG(110, 0, 1) > 2 && path.VerticalG(190, 0, 1) == 1, "rise ahead, but no push through the floor");
+        foreach (var (key, value) in new[] { ("floor_m", "151"), ("max_g", "1"), ("bank_deg", "90"), ("turn", "up"),
+            ("agl_m", "NaN"), ("throttle", "1.1"), ("hdg_deg", "-1"), ("x", "1e50") })
+        {
+            var bad = new Dictionary<string, string>(args) { [key] = value };
+            Expect(FlightPath.Parse(bad, out _) != null, key + " out of range");
+        }
+    }
 
     static void ThrottleRamp()
     {
@@ -172,7 +203,7 @@ internal static class FlightRulesTests
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeAi, new[] { CommandArgs.Mode, CommandArgs.Throttle })!, "mode=ai takes an optional target, not throttle");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeLand, new[] { CommandArgs.Mode, CommandArgs.Throttle })!, "mode=land takes an optional target, not throttle");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeTaxi, new[] { CommandArgs.Target })!, "mode=taxi takes no other argument, not target");
-        ExpectText(FlightRules.ArgsError("loiter", new string[0])!, "mode=loiter is not a mode: use mode=hold|ai|takeoff|land|taxi|off");
-        ExpectText(FlightRules.ArgsError(null, new string[0])!, "mode= is not a mode: use mode=hold|ai|takeoff|land|taxi|off");
+        ExpectText(FlightRules.ArgsError("loiter", new string[0])!, "mode=loiter is not a mode: use mode=hold|path|ai|takeoff|land|taxi|off");
+        ExpectText(FlightRules.ArgsError(null, new string[0])!, "mode= is not a mode: use mode=hold|path|ai|takeoff|land|taxi|off");
     }
 }

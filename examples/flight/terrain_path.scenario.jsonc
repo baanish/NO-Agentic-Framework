@@ -1,0 +1,27 @@
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "speed": 1,
+  "measure": true,
+  "timeout": 210,
+  "steps": [
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] } },
+    { "fly": { "mode": "path", "hdg_deg": 320, "agl_m": 150, "floor_m": 50, "throttle": 0.35 } },
+    { "require": { "all": [ { "path": "fly.mode", "eq": "path" }, { "path": "fly.alt_err_m", "near": 0, "tol": 40 },
+      { "path": "fly.hdg_err_deg", "near": 0, "tol": 5 } ] }, "within": 110, "for": 2, "label": "down from 3000 m and on heading" },
+    { "mark": { "label": "straight" } },
+    { "sleep": 35 },
+    { "require": { "path": "own.alive", "eq": true } },
+    { "record": { "path": "own.alt_agl_m" }, "label": "height at the end of the straight leg (m)" },
+    { "fly": { "mode": "path", "turn": "right", "bank_deg": 75, "max_g": 7, "agl_m": 150, "floor_m": 50, "throttle": 0.8 } },
+    { "require": { "path": "own.roll_deg", "near": 75, "tol": 4 }, "within": 15, "for": 1, "label": "at the right bank limit" },
+    { "mark": { "label": "banked" } },
+    { "sleep": 12 },
+    { "require": { "path": "own.alive", "eq": true } },
+    { "record": { "path": "own.hdg_deg" }, "label": "heading after the turn (degrees)" },
+    { "fly": { "mode": "path", "x": 27342, "z": -25992, "agl_m": 200, "throttle": 0.7 } },
+    { "sleep": 5 },
+    { "record": { "path": "fly.hdg_err_deg" }, "label": "heading error toward the starting point (degrees)" },
+    { "fly": { "mode": "off" } }
+  ]
+}
