@@ -165,9 +165,11 @@ The pilot follows the points in `No Target` and still evades. Check `truth.ai.To
 
 For a target that ignores its surroundings, put it on `ai path` within the same 15 s instead:
 
-1. `spawn` the target with a `name` and a `faction`, or use a mission unit's UniqueName. `ai path` flies an airborne fixed-wing aircraft of a faction only: it refuses a helicopter or a tiltwing.
+1. `spawn` the target with a `name` and a `faction`, or use a mission unit's UniqueName. `ai path` flies an airborne fixed-wing aircraft or helicopter of a faction, and refuses a tiltwing.
 2. `ai path=<name> points=x,z,alt_m` flies it to the point, then round it, for as long as the run lasts. Give more points for a route; it circles the last.
 3. `require` `truth.ai.<name>.state` `eq` `"agentic path"`, so a target that isn't on its path reads INCONCLUSIVE `setup:` and not FAIL against the weapon.
+
+A helicopter on a path flies at its own speed, so its points take no speed. It reaches each point within 100 m and hovers at the last one, which holds it low behind terrain for a masking test. Its height at a point varies with the game's autopilot, so record it rather than check it, as [the helicopter path](../examples/ai/helicopter_path.scenario.jsonc) does.
 
 A target on a path never lands, and it ejects only as the combat AI would for a crippled jet. It doesn't fight or evade either, so it suits a shot that should hit, not a test of a missile against a target that evades. `examples/actions/fire_at_target.scenario.jsonc`, `examples/actions/custom_loadout.scenario.jsonc` and `examples/ai/scripted_path.scenario.jsonc` use it.
 

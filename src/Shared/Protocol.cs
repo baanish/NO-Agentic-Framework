@@ -243,8 +243,8 @@ public static class CommandNames
     /// <summary>
     /// <c>ai</c> scripts a game AI aircraft (decision 1), exactly one of: <c>pin=&lt;UniqueName&gt; target=&lt;UniqueName|own&gt;</c>
     /// holds a game AI fighter's target (its combat AI weighs only that one, through a prefix on
-    /// AIPilotCombatModes.AssessHQTargets); <c>path=&lt;UniqueName&gt; points=x,z,alt_m;...</c> flies it through those global
-    /// points in order, then round the last (<see cref="AiRules.ParsePoints"/>); <c>release=&lt;UniqueName&gt;</c> lets go of
+    /// AIPilotCombatModes.AssessHQTargets); <c>path=&lt;UniqueName&gt; points=x,z,alt_m;...</c> flies it, or an AI helicopter,
+    /// through those global points in order, then round the last (<see cref="AiRules.ParsePoints"/>); <c>release=&lt;UniqueName&gt;</c> lets go of
     /// both, a path's aircraft going back to a fresh combat AI. <c>unit=&lt;UniqueName&gt; route=true points=x,z,alt_m;...</c>
     /// guides the stock pilot while idle. <c>route=false</c> cancels guidance.
     /// </summary>
@@ -430,7 +430,7 @@ public static class CommandArgs
     public const string AltAglM = "alt_agl_m";
 
     public const string Route = "route";
-    /// <summary><c>x,z,alt_m;...</c>, global metres, flown in order, each reached within <see cref="AiRules.PointReachedM"/> metres measured level, then round the last.</summary>
+    /// <summary><c>x,z,alt_m;...</c>, global metres, flown in order, each reached within <see cref="AiRules.PointReachedM"/> metres measured level (a helicopter's within <see cref="AiRules.HelicopterPointReachedM"/>), then round the last.</summary>
     public const string Points = "points";
     public const string Pin = "pin";
     public const string Path = "path";
