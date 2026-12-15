@@ -1123,16 +1123,17 @@ score a plan over a fixed set of seeds with several runs each rather than one se
   `slow_updates`, and `missing`, the cosmetic methods this game build lacks, whose draws then stay
   on the game's stream).
 - **Compare two runs.** `python tools/compare_timelines.py <run folder> <run folder>` lists each
-  run's game events (warnings, launches, missile ends, damage, destruction and the like, not the
-  framework's own) by physics step since its `seed` event, and prints the first difference. Exit 0
-  means the recorded events match, not that every intermediate state matched. Compare the same
+  run's game events (warnings, launches, missile ends, damage, destruction, kills and the like, not
+  the framework's own) by physics step since its `seed` event, and prints the first difference.
+  Exit 0 means the recorded events match, not that every intermediate state matched. Compare the same
   scenario and seed over the same window. `examples/determinism/seeded_shot.scenario.jsonc` runs
   for 60 s. `examples/determinism/seeded_escalation.scenario.jsonc` watches for 600 s. Without a
-  player aircraft, this observer compares AI launches, not their impacts or damage.
+  player aircraft, this observer sees AI launches and reported kills, not individual impacts or
+  damage.
 
-With seed 7 and `--headless`, two Escalation runs recorded 384 and 381 AI launches through step
-36000. The first launch had the same shooter, target, type and step (5206), but the ranges were
-9389.9 m and 9392.6 m. The game positions used to compute range had already diverged. The first
+With seed 7 and `--headless`, two Escalation runs before kill tracing recorded 384 and 381 AI
+launches through step 36000. The first launch had the same shooter, target, type and step (5206),
+but the ranges were 9389.9 m and 9392.6 m. The shooter had already moved differently. The first
 difference in the shooter's position at a step sampled in both runs was at step 3261 (54.35 s):
 its x coordinate rounded to 13047.6 m and 13047.7 m. The samples do not show what first changed
 its trajectory.
