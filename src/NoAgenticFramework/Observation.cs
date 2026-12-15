@@ -407,16 +407,16 @@ internal sealed class Observation
         ui.Write(w);
         w.WritePropertyName(F.Fly);
         w.WriteStartObject();
-        Field(w, F.Mode, Handoff.Mode ?? (Fly.Engaged ? CommandArgs.ModeHold : CommandArgs.ModeOff));
+        Field(w, F.Mode, Fly.Mode);
         if (Fly.Engaged && Fly.Faces && ac != null)
         {
             Field(w, F.BoresightErrDeg, Round(Fly.BoresightErrDeg(ac)));
         }
         else if (Fly.Engaged && ac != null)
         {
-            if (Fly.Helicopter) Field(w, F.AltErrM, Round(FlightRules.HeightError(ac.radarAlt, Fly.AltAglM)));
+            if (Fly.Helicopter || Fly.Mode == CommandArgs.ModePath) Field(w, F.AltErrM, Round(FlightRules.HeightError(ac.radarAlt, Fly.AltAglM)));
             else if (Fly.HoldsAltitude) Field(w, F.AltErrM, Round(ac.GlobalPosition().y - Fly.AltMslM));
-            Field(w, F.HdgErrDeg, Round(Mathf.DeltaAngle(Fly.HdgDeg, (float)heading)));
+            if (!Fly.Turning) Field(w, F.HdgErrDeg, Round(Mathf.DeltaAngle(Fly.HdgDeg, (float)heading)));
         }
 
         w.WriteEndObject();

@@ -329,7 +329,8 @@ public static class CommandNames
     public static readonly IReadOnlyDictionary<string, string[]> StepArgs = new Dictionary<string, string[]>
     {
         [Fly] = new[] { CommandArgs.Mode, CommandArgs.AltMslM, CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle, CommandArgs.ThrottleRampS, CommandArgs.Target,
-            CommandArgs.Face, CommandArgs.X, CommandArgs.Z, CommandArgs.AltAglM },
+            CommandArgs.Face, CommandArgs.X, CommandArgs.Z, CommandArgs.AltAglM, CommandArgs.AglM, CommandArgs.Turn,
+            CommandArgs.BankDeg, CommandArgs.MaxG, CommandArgs.FloorM },
         [Mark] = new[] { CommandArgs.Label },
         [Time] = new[] { CommandArgs.Scale, CommandArgs.Lockstep },
         [Catalog] = new[] { CommandArgs.Kind, CommandArgs.Type },
@@ -444,6 +445,11 @@ public static class CommandArgs
 
     /// <summary>A hold's sim seconds to move its throttle from the one held now to <see cref="Throttle"/> in a straight line.</summary>
     public const string ThrottleRampS = "throttle_ramp_s";
+    public const string AglM = "agl_m";
+    public const string Turn = "turn";
+    public const string BankDeg = "bank_deg";
+    public const string MaxG = "max_g";
+    public const string FloorM = "floor_m";
 
     /// <summary>A helicopter hold's nose target: a unit's UniqueName for <see cref="Face"/>, or a ground point by <c>x</c> and <c>z</c>; its height above the ground is <see cref="AltAglM"/>.</summary>
     public const string Face = "face";
@@ -509,6 +515,7 @@ public static class CommandArgs
     public const string KindLoadout = "loadout";
     public const string KindHardpoints = "hardpoints";
     public const string ModeHold = "hold";
+    public const string ModePath = "path";
     public const string ModeAi = "ai";
     public const string ModeTakeoff = "takeoff";
     public const string ModeLand = "land";
@@ -532,7 +539,7 @@ public static class CommandArgs
     /// <summary>The catalog kinds that answer a list of jsonKeys, which the ready gate searches for a content addon's keys.</summary>
     public static readonly string[] KeyCatalogKinds = SpawnKinds.Append(KindLoadout).ToArray();
     public static readonly string[] CatalogKinds = KeyCatalogKinds.Append(KindHardpoints).ToArray();
-    public static readonly string[] FlyModes = { ModeHold, ModeAi, ModeTakeoff, ModeLand, ModeTaxi, ModeOff };
+    public static readonly string[] FlyModes = { ModeHold, ModePath, ModeAi, ModeTakeoff, ModeLand, ModeTaxi, ModeOff };
 
     public static int? LockstepSteps(string text) => text == ModeOff ? 0 :
         int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int steps) && steps > 0 ? steps : null;
@@ -1496,7 +1503,7 @@ public static class SampleFields
     /// <see cref="Pilot"/>'s values: the player's own state (PilotPlayerState), the framework's hold inside it, the game's combat,
     /// takeoff, landing (AIPilotLandingState or AIPilotShortLandingState) and taxi AI, parked, or any other state.
     /// </summary>
-    public static readonly string[] PilotStates = { "player", "hold", "combat", "takeoff", "landing", "taxi", "parked", "other" };
+    public static readonly string[] PilotStates = { "player", "hold", "path", "combat", "takeoff", "landing", "taxi", "parked", "other" };
 
     // Paths the code reads by name.
     public const string OwnType = Own + "." + Type;

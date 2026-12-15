@@ -868,6 +868,28 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   a straight line from the throttle the inputs hold now to `throttle` over that many sim seconds, so
   `fly mode=hold alt_msl_m=3000 hdg_deg=90 throttle=1 throttle_ramp_s=3` after a hold at
   `throttle=0` moves the throttle from idle to full over 3 s.
+- `fly mode=path hdg_deg=320 agl_m=150 throttle=0.35` follows terrain in an airborne fixed-wing
+  aircraft. It drives the player's stick and throttle through the game's input filter each physics
+  step, without AutoAim. It takes a live pilot. The game's blackout still cuts stick authority.
+  - Give `agl_m` (20 to 5000 m above ground), `throttle` (0 to 1, constant, not a speed target)
+    and exactly one direction: `hdg_deg` (0 to 360, nose heading clockwise from north),
+    `turn=left|right` (keep turning at the available bank), or `x` and `z` (global metres,
+    each from -1000000 to 1000000). The point sets a new bearing each step. It does not stop or
+    switch modes on arrival. Wind can move the aircraft off the line.
+  - `bank_deg` caps requested bank (1 to 85 degrees, default 60). `max_g` caps requested normal
+    load (1.5 to 9 g, default 6, with a minimum command of -0.5 g). A level turn needs
+    `1 / cos(bank)` g. When a climb needs more lift, the aircraft banks less, down to wings level
+    for a full pull. Bank and load can overshoot while the aircraft responds.
+  - `floor_m` (10 to `agl_m`, default 20) is the clearance to defend. Every half second of
+    projected travel out to four seconds, the controller samples static ground or sea level along
+    the current turn. It aims for `agl_m` at the two-second point, asking for up to 60 m/s climb
+    or 45 m/s descent. A projected floor crossing takes priority. Below the floor it asks for
+    wings level and `max_g`. This cannot guarantee clearance: steep terrain, obstacles between
+    samples, a stall or too little room to pull out can still cause a crash.
+  - `fly.mode` and `own.pilot` read `path`. `fly.alt_err_m` is `own.alt_agl_m` minus `agl_m`.
+    `fly.hdg_err_deg` is nose heading minus the requested bearing, wrapped to 180 degrees either
+    way and absent in a continuous turn. Another `fly` command replaces the path. `fly mode=off`
+    releases it.
 - On a helicopter, `fly mode=hold hdg_deg=30 alt_agl_m=150` asks the game's hover controller to stay
   over the starting point on heading 030 at 150 m above the ground. The height must be above 0 and
   at most 1,000 m. The controller sets the collective, so leave out `throttle` and
@@ -981,8 +1003,8 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   `.weapon` read the AI's intent (`player controlled` once the pilot is back in its own state).
 - The HUD's weapon display follows the station the AI picks, and the AI's targets are left
   unselected at the give-back.
-- `fly mode=hold|off`, a restart, the end of the run, `act eject=true` and the pilot's death each
-  give the pilot back.
+- `fly mode=hold|path|off`, a restart, the end of the run, `act eject=true` and the pilot's death
+  each give the pilot back.
 - While the AI flies, every ejection is refused (the AI's, a mod's, a mission's, the radial menu's),
   and a Warning names the caller. The taxi's own disembark at its stop is logged as Info. A scenario
   testing a mod's eject gives the pilot back first. The AI's turn home to land in `ai` is refused

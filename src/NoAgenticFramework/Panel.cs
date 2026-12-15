@@ -103,7 +103,7 @@ internal sealed class Panel : MonoBehaviour
 
         GUILayout.EndHorizontal();
         GUILayout.Label("Take over (a scripted run sends no more steps)");
-        GUILayout.Label("Fly: " + (Handoff.Mode ?? (Fly.Engaged ? A.ModeHold : A.ModeOff)));
+        GUILayout.Label("Fly: " + Fly.Mode);
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("Hold here")) TakeOver("Hold here", () => Flight(A.ModeHold));
         if (GUILayout.Button("Takeoff")) TakeOver("Takeoff", () => Flight(A.ModeTakeoff));

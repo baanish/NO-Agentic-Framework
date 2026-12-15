@@ -14,6 +14,15 @@ public static class FlightRules
     /// <summary>Why <paramref name="args"/> fit none of <paramref name="mode"/>'s shapes in the switch below, or null when one fits.</summary>
     public static string? ArgsError(string? mode, IEnumerable<string> args)
     {
+        if (mode == CommandArgs.ModePath)
+        {
+            var keys = args.Where(k => k is not (CommandArgs.Mode or CommandArgs.BankDeg or CommandArgs.MaxG or CommandArgs.FloorM)).ToList();
+            if (keys.Remove(CommandArgs.AglM) && keys.Remove(CommandArgs.Throttle)
+                && (keys.Count == 1 && keys[0] is CommandArgs.HdgDeg or CommandArgs.Turn
+                    || keys.Count == 2 && keys.Contains(CommandArgs.X) && keys.Contains(CommandArgs.Z))) return null;
+            return "mode=path takes agl_m and throttle with hdg_deg, turn or x and z, and optional bank_deg, max_g and floor_m";
+        }
+
         string[] hold = { CommandArgs.AltMslM, CommandArgs.HdgDeg, CommandArgs.Throttle };
         string[] pitchHold = { CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle };
         string[] helicopter = { CommandArgs.AltAglM, CommandArgs.HdgDeg };
@@ -66,6 +75,7 @@ public static class FlightRules
 
     public static string? HelicopterError(string? mode, bool agl, bool named) => mode switch
     {
+        CommandArgs.ModePath => "fly mode=path requires a fixed-wing aircraft",
         CommandArgs.ModeAi => "fly mode=ai is refused on a helicopter: the game's helicopter AI leaves an aircraft event callback attached when it exits",
         CommandArgs.ModeTaxi => "fly mode=taxi is refused on a helicopter: the helicopter pilot has no taxi state",
         CommandArgs.ModeLand when named => "helicopters land at the nearest suitable vertical point and take no target",
