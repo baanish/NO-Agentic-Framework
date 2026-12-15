@@ -904,10 +904,11 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   - The lead point is the game AI's own for its guns: the lead time from the gun's muzzle speed
     and the game's bullet drag model, then the target's velocity and acceleration over that time,
     raised by the bullet's drop. The gun line is the mean direction of the station's guns.
-  - Each physics step banks to put the lead point straight above the gun line and pulls onto it.
-    When that bank is past `bank_deg`, it banks to put the lead straight below and pushes, and
-    when that is past the limit too, it banks to the limit toward the lead and pulls, a slice
-    turn. The pull asks for 1.5 degrees per second of pitch rate per degree of elevation error,
+  - Each physics step banks toward the lead point, up to `bank_deg`, and pulls the gun line
+    onto it, a slice turn when the limit stops the bank short. A lead that stays below the wings
+    even at the limit gets a bank that puts it straight below and a push, when that bank is
+    within the limit. A lead on the wing line at the limit is out of reach of the pull; raise
+    `bank_deg` to track a target that needs more bank. The pull asks for 1.5 degrees per second of pitch rate per degree of elevation error,
     plus an integral within 5 degrees of the lead that removes the steady error of a line of
     sight that keeps turning. Any load up to `max_g` is available for that pull, not only the
     `1 / cos(bank)` of a level turn, which caps a path's turn at 75 degrees of bank to 3.9 g.
