@@ -387,7 +387,7 @@ Every run locks the player's input (`input_locked`, `input_released` in the trac
 
 `no-agentic lint --list` prints every sample path with its type and every event with its fields.
 
-In a `require`, `check` or `wait`, use `{ "path": "contacts.S1.live", "missing": true }` instead of a comparison to test whether the sample omits a field. A value of `false`, `0` or `""` still counts as present. An ordinary comparison on a missing field stays false even under `not`.
+In a `require`, `check` or `wait`, use `{ "path": "contacts.S1.live", "missing": true }` instead of a comparison to test whether the sample omits a field. A value of `false`, `0` or `""` still counts as present, as does a mod key with an object, array or `null` value. An ordinary comparison on a missing field stays false even under `not`.
 
 Use `{ "event": "focus_changed", "focused": false }` for a loss of focus and `true` for a return. The `focused` filter takes a Boolean, not a quoted string.
 

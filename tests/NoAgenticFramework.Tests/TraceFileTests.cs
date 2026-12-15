@@ -10,12 +10,25 @@ internal static class TraceFileTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
+        ("missing distinguishes omitted mod keys from arrays, objects and nulls", MissingModKeys),
         ("a sample's mods_unchanged reads as the block last written for each mod, so a deduplicated trace reads as the full one, compressed too", UnchangedModsCarryForward),
         ("a finished run's trace.jsonl.gz reads as the plain trace it was compressed from, for a sweep's past run too", Compressed),
         ("a judged run's traces are compressed, and a run with a harness: reason keeps its plain trace", CompressTraces),
         ("trace prints the lines of a kind that contain the text, from a peer's compressed or plain trace", Search),
         ("trace leaves out a last record the game has not finished writing", Unfinished),
     };
+
+    static void MissingModKeys()
+    {
+        var sample = TraceFile.Parse("""{"mods":{"example":{"targets":[{"id":1}],"state":{"value":null},"empty":{}}}}""");
+        bool Missing(string key) => new MissingCondition("mods.example." + key).Read(sample, new ConditionScope([], 0)).Ok;
+        foreach (string key in new[] { "targets", "state", "state.value", "empty" })
+        {
+            Expect(!Missing(key), $"{key} is present");
+        }
+
+        Expect(Missing("state.other"), "an omitted child is missing");
+    }
 
     static string Shape(IReadOnlyList<TraceRecord> records) => string.Join(" ", records.Select(r => FormattableString.Invariant($"{r.Kind}@{r.T}")));
 
