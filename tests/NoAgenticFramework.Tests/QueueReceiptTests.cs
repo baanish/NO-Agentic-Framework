@@ -200,6 +200,11 @@ internal static class QueueReceiptTests
         var (appended, _) = RunQueue.Drive([old], () => queue, () => false, () => false,
             _ => { queue += "\nattempt"; return ("runs/new", new Verdict(Outcome.Fail, "failed")); }, _ => { }, stopOnFailure: true, rerun: true);
         Expect(RunQueue.ExitCode(appended, false) == 2, "a refusal added back during a failed run counts at the stop");
+        int reads = 0;
+        var (_, unreadable) = RunQueue.Drive([old], () => ++reads == 1 ? "new" : throw new IOException(), () => false, () => false,
+            _ => ("runs/new", new Verdict(Outcome.Fail, "failed")), _ => { }, stopOnFailure: true, rerun: true);
+        ExpectContains(unreadable ?? "", "could not reread the queue");
+        Expect(RunQueue.IncompleteRestores([], ["unavailable"]).SequenceEqual(["unavailable"]), "an unreadable restore stays tracked");
         RunQueue.Drive([launched], () => "new", () => false, () => false,
             _ => throw new Exception("busy"), rows => saved = rows, () => "busy", rerun: true);
         var state = RunQueue.StateJson("check.queue", saved, RunQueue.IncompleteRestores([launched], []));

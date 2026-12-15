@@ -249,7 +249,12 @@ public static class RunQueue
             save([.. runs, .. pending]);
             if (stopOnFailure && verdict.ExitCode != 0)
             {
-                if (pending.Count > 0 && Evidence(read) is { } current) lines = Lines(current);
+                if (pending.Count > 0)
+                {
+                    if (Evidence(read) is not { } current)
+                        return (runs, $"Stopped after line {line.Number}: could not reread the queue to check pending refusals.");
+                    lines = Lines(current);
+                }
                 return ([.. runs, .. pending.Where(r => lines.Any(l => l.Text == r.Text && l.Occurrence == r.Occurrence))],
                     cancelled() ? $"Stopped after line {line.Number}: Ctrl+C." : null);
             }
@@ -280,8 +285,9 @@ public static class RunQueue
         JsonSerializer.Serialize(new State(Path.GetFullPath(file), runs, incomplete is { Length: > 0 } ? incomplete : null), Runs.Json);
 
     internal static string[] IncompleteRestores(IEnumerable<QueueRun> done, string[] earlier) =>
-        earlier.Concat(done.Select(r => r.Folder).Where(dir => dir.Length > 0)).Distinct(StringComparer.OrdinalIgnoreCase)
-            .Where(dir => Evidence<bool?>(() => Restore(dir)) == false).ToArray();
+        earlier.Where(dir => Evidence<bool?>(() => Restore(dir)) != true)
+            .Union(done.Select(r => r.Folder).Where(dir => dir.Length > 0 && Evidence<bool?>(() => Restore(dir)) == false),
+                StringComparer.OrdinalIgnoreCase).ToArray();
 
     /// <summary>
     /// The process names of <c>--stop-if-running</c>, comma separated, each trimmed and without a trailing <c>.exe</c>, as
