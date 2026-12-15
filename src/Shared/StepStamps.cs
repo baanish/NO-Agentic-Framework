@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace NoAgenticFramework.Shared;
 
@@ -14,6 +16,19 @@ public static class StepStamps
     public const int Limit = 64;
 
     public const string Next = "next";
+
+    /// <summary>
+    /// The act actions a stamp can time: each takes effect inside the command on its step. Fire, countermeasures, holds,
+    /// clicks and damage act through held buttons, virtual input or another peer, which apply on a later frame, so a stamp
+    /// could not hold them to its step.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Acts = new[] { CommandArgs.Station, CommandArgs.Target, CommandArgs.Gear, CommandArgs.Eject };
+
+    /// <summary>Why a <paramref name="kind"/> command with these argument names can't take a stamp, or null.</summary>
+    public static string? Refusal(string kind, IEnumerable<string> argNames) =>
+        kind == CommandNames.Act && argNames.FirstOrDefault(a => !Acts.Contains(a)) is { } action
+            ? $"at_step is refused on act {action}: only act {string.Join(", ", Acts)} take effect on their step"
+            : null;
     public const string Valid = "a whole number of physics steps since the mission started, or next";
 
     /// <summary>

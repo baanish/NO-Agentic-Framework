@@ -407,6 +407,7 @@ public sealed class Plugin : BaseUnityPlugin
         {
             // Told first, so the runner stops before anything else changes.
             trace!.Event(EventNames.OwnerTakeover, (EventFields.TakeoverKey, takeoverKey.Value.ToString()), (EventFields.MissionTimeS, at), (RecordFields.By, EventNames.ByHuman));
+            StepQueue.DropAll("dropped: the owner took over");
             Fly.Release("owner takeover");
             held.Clear();
             VirtualInput.Release();
@@ -1027,6 +1028,11 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         var rest = arguments.Where(a => a != stamp).ToArray();
+        if (StepStamps.Refusal(name, rest.Select(a => a.Split('=')[0])) is { } refused)
+        {
+            return Refuse(refused);
+        }
+
         return StepQueue.Enqueue(stamp.Substring(prefix.Length), step =>
         {
             var reply = Handle(name, rest, handler);

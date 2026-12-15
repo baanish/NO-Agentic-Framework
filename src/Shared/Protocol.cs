@@ -318,11 +318,12 @@ public static class CommandNames
     public const string Track = "track";
 
     /// <summary>
-    /// The commands that take <see cref="CommandArgs.AtStep"/>: those that change the sim or mark the trace, so they can act on a
-    /// physics step rather than the frame their message is read in (<see cref="StepStamps"/>). The stamp is taken off before the
+    /// The commands that take <see cref="CommandArgs.AtStep"/>: those whose effect lands inside the command, so they can act on
+    /// a physics step rather than the frame their message is read in (<see cref="StepStamps"/>, which limits act further).
+    /// Time, freeze and unfreeze are left out since a paused game runs no physics step to run them on. The stamp is taken off before the
     /// command's own arguments are checked, so it is not in <see cref="StepArgs"/>.
     /// </summary>
-    public static readonly IReadOnlyList<string> Stamped = new[] { Fly, Act, Spawn, Ai, Config, Time, Freeze, Unfreeze, Mark, Track, Input, Respawn };
+    public static readonly IReadOnlyList<string> Stamped = new[] { Fly, Act, Mark };
 
     /// <summary>The commands a scenario step may send and the arguments each takes; the plugin refuses any other argument.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> StepArgs = new Dictionary<string, string[]>

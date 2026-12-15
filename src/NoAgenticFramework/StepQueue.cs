@@ -44,12 +44,15 @@ internal sealed class StepQueue : MonoBehaviour
     static void StartMissionPrefix()
     {
         start = Time.fixedTimeAsDouble;
-        foreach (var p in pending)
-        {
-            p.Drop($"dropped: the mission started again before step {p.Step}");
-        }
+        DropAll("dropped: the mission started again before its step");
+    }
 
+    /// <summary>Drops every pending command unrun, each traced as refused with <paramref name="why"/>.</summary>
+    internal static void DropAll(string why)
+    {
+        var dropped = pending.ToList();
         pending.Clear();
+        dropped.ForEach(p => p.Drop(why));
     }
 
     /// <summary>
@@ -86,6 +89,16 @@ internal sealed class StepQueue : MonoBehaviour
 
         var due = pending.Where(p => p.Step <= now).OrderBy(p => p.Step).ThenBy(p => p.Order).ToList();
         pending.RemoveAll(due.Contains);
-        due.ForEach(p => p.Run());
+        foreach (var p in due)
+        {
+            try
+            {
+                p.Run();
+            }
+            catch (Exception e)
+            {
+                p.Drop($"failed on step {p.Step}: {e.Message}");
+            }
+        }
     }
 }

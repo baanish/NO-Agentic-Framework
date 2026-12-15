@@ -1185,10 +1185,24 @@ public static class ScenarioFile
                 errors.Add($"{at}.{kind}.{CommandArgs.AtStep}: {StepStamps.Valid}");
             }
 
-            var unstamped = JsonSerializer.SerializeToElement(body.EnumerateObject().Where(p => p.Name != CommandArgs.AtStep).ToDictionary(p => p.Name, p => p.Value));
-            return ParseCommand(kind, s, unstamped, at, errors, earlier) is { } step
-                ? step with { Args = [.. step.Args, $"{CommandArgs.AtStep}={text}"], Label = $"{step.Label} {CommandArgs.AtStep}={text}".TrimStart() }
-                : null;
+            var fields = body.EnumerateObject().Where(p => p.Name != CommandArgs.AtStep).ToDictionary(p => p.Name, p => p.Value);
+            if (StepStamps.Refusal(kind, fields.Keys) is { } stampRefused)
+            {
+                errors.Add($"{at}.{kind}.{CommandArgs.AtStep}: {stampRefused}");
+            }
+
+            if (ParseCommand(kind, s, JsonSerializer.SerializeToElement(fields), at, errors, earlier) is not { } step)
+            {
+                return null;
+            }
+
+            string[] stamped = [.. step.Args, $"{CommandArgs.AtStep}={text}"];
+            if (Channel.SizeError(kind, stamped) is { } size)
+            {
+                errors.Add($"{at}.{kind}: {size}");
+            }
+
+            return step with { Args = stamped, Label = $"{step.Label} {CommandArgs.AtStep}={text}".TrimStart() };
         }
 
         var valid = CommandNames.StepArgs[kind];
