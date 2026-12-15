@@ -50,6 +50,11 @@ internal static class StepStampsTests
         Refused("invalid physics step", first, second.Replace("486", "91"));
         Refused("between physics steps", first.Replace("\"at_step\":245", "\"at_step\":null"), second);
         Refused("outside the scenario", first, second, second);
+        Step mark = new() { Kind = "mark", Args = ["label=start", "at_step=next"] };
+        const string row = """{"name":"mark","args":["label=start"],"step":14,"at_step":14}""";
+        try { Replay.Stamp([mark, mark], [row, row]); }
+        catch (ScenarioException e) { ExpectContains(e.Message, "unique label"); return; }
+        throw new Exception("a later mark could reset an earlier since check");
     }
 
     static void Resolve()

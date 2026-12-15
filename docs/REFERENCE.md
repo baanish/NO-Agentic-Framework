@@ -1111,7 +1111,7 @@ Reads and frame cap changes do not change the sim.
   path. Replay requires a known matching game build and checks the runner, plugin, scenario and
   mission hashes before launch.
 - Stamp every `mark`, `fly` and `act` (`gear`, `station`, `target` or `eject`). Replay refuses other
-  sim commands, such as `spawn`, `restart` or held input, and unstamped commands: moving a command
+  sim commands, duplicate mark labels and unstamped commands: moving a command
   from between steps into a physics step can change its effect.
 - Replay queues up to 64 recorded commands at ready, in order. Leave time before the first one.
   A late or refused command makes the run INCONCLUSIVE. The original checks and waits still run,

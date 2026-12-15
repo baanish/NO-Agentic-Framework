@@ -108,6 +108,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             }
             int? commandFrom = null;
             Handoff? handoff = null;
+            int watchedThrough = 0;
             for (int index = 0; index < scenario.Steps.Count; index++)
             {
                 CheckStop();
@@ -171,13 +172,14 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     return;
                 }
 
+                if (watch && handoff is not null) watchedThrough = handoff.Samples;
                 if (step.Replayed)
                 {
                     int start = replayFrom - 1;
                     var frame = trace.Records[start].Text(RecordFields.Frame);
                     while (start > 0 && trace.Records[start - 1].Text(RecordFields.Frame) == frame) start--;
                     commandFrom = Math.Min(commandFrom ?? from, start);
-                    handoff = new Handoff(current, replayFrom, commandFrom.Value);
+                    handoff = new Handoff(current, Math.Max(watchedThrough, replayFrom), commandFrom.Value);
                 }
                 commandFrom = CommandWindow(step, commandFrom, from);
                 if (!FinishVideos(wait: false))

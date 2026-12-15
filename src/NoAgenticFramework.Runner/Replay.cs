@@ -26,7 +26,7 @@ internal static class Replay
                 || !run.TryGetProperty("replay_ready", out var ready) || !ready.GetBoolean())
                 throw Refuse("use a completed offline run with one seed pin, no takeover, no recording errors and no extra game arguments");
             if (install is null || run.GetProperty("game_build").GetString() is not { } build
-                || build == "unknown (unknown)" || build != Game.Build(install))
+                || build is "unknown (unknown)" or "unknown ()" || build != Game.Build(install))
                 throw Refuse("the game build is unknown or differs from the source; use --game-dir to select the original installation");
             var artifacts = run.GetProperty("artifacts").GetProperty("own");
             if (artifacts.GetProperty("runner").GetProperty("sha256").GetString() != ArtifactManifest.Identify(typeof(Replay).Assembly.Location).Sha256
@@ -46,7 +46,7 @@ internal static class Replay
                 options = options with { Window = (width, height) };
             }
             string path = run.GetProperty("scenario_file").GetString()!;
-            if (ScenarioFile.ParseRoot(File.ReadAllText(path)).TryGetProperty("checks", out _))
+            if (ScenarioFile.ParseRoot(File.ReadAllText(path)).TryGetProperty("checks", out var checks) && checks.GetArrayLength() != 0)
                 throw Refuse("scenario-local C# checks can change outside the scenario file");
             var scenario = load(path, options);
             if (scenario.Tier != Profile.Clean || scenario.Plugins.Count != 0 || scenario.Peers.Count != 0)
@@ -68,11 +68,14 @@ internal static class Replay
         using var rows = lines.GetEnumerator();
         long last = 0;
         int count = 0;
+        var marks = new HashSet<string>();
         for (int i = 0; i < result.Length; i++)
         {
             var step = result[i];
             if (!StepStamps.Recorded(step.Kind, step.Args)) continue;
             string[] args = step.Args.Where(a => !a.StartsWith(CommandArgs.AtStep + "=", StringComparison.Ordinal)).ToArray();
+            if (step.Kind == CommandNames.Mark && !marks.Add(args.Single()))
+                throw Refuse("give each mark a unique label so a queued mark cannot reset an earlier since check");
             if (!CommandNames.Stamped.Contains(step.Kind)) throw Refuse($"{step.Kind} cannot run on a physics step");
             if (StepStamps.Refusal(step.Kind, args.Select(a => a.Split('=')[0])) is { } why) throw Refuse(why);
             if (++count > StepStamps.Limit) throw Refuse($"at most {StepStamps.Limit} commands can be queued together");
