@@ -192,6 +192,15 @@ internal static class QueueReceiptTests
         RunQueue.Drive([old], () => "attempt", () => false, () => false,
             _ => ("", new Verdict(Outcome.Inconclusive, "recovery failed")), rows => saved = rows, rerun: true);
         ExpectContains(RunQueue.Receipt("checks", saved, null), "1 incomplete");
+        var launched = old with { Folder = old.RefusedFolder!, RefusedFolder = null };
+        var (failed, _) = RunQueue.Drive([old, launched], () => "new", () => false, () => false,
+            _ => ("runs/new", new Verdict(Outcome.Fail, "failed")), rows => saved = rows, stopOnFailure: true, rerun: true);
+        Expect(RunQueue.ExitCode(failed, false) == 1, "a removed refusal cannot change the new failure's exit code");
+        RunQueue.Drive([launched], () => "new", () => false, () => false,
+            _ => throw new Exception("busy"), rows => saved = rows, () => "busy", rerun: true);
+        var state = RunQueue.StateJson("check.queue", saved, RunQueue.IncompleteRestores([launched], []));
+        var resumed = RunQueue.ParseState(state, "check.queue", out var incomplete);
+        ExpectContains(RunQueue.Receipt("checks", resumed, "busy", incomplete: incomplete), "1 incomplete");
         var previous = new[] { old with { Text = "pending" }, old with { Text = "removed" } };
         var pending = RunQueue.Receipt("checks", [.. runs, .. previous], "PC busy", previous, () => "attempt\npending");
         ExpectContains(pending, "2 refused");

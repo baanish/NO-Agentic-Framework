@@ -39,7 +39,7 @@ public static class RunQueue
     public const string SummaryFile = "summary.md";
     internal const string OutputFile = "output.log";
 
-    sealed record State(string File, List<QueueRun> Runs);
+    sealed record State(string File, List<QueueRun> Runs, string[]? IncompleteRestores = null);
 
     /// <summary>The queue's folder: one per queue file name under <c>.agentic/queues/</c>, beside the run root, so a restarted queue finds its state.</summary>
     public static string Folder(string cwd, string file) => Path.Combine(cwd, ".agentic", "queues", Path.GetFileName(file));
@@ -248,7 +248,8 @@ public static class RunQueue
             if (prior is not null) pending.Remove(prior);
             save([.. runs, .. pending]);
             if (stopOnFailure && verdict.ExitCode != 0)
-                return ([.. runs, .. pending], cancelled() ? $"Stopped after line {line.Number}: Ctrl+C." : null);
+                return ([.. runs, .. pending.Where(r => lines.Any(l => l.Text == r.Text && l.Occurrence == r.Occurrence))],
+                    cancelled() ? $"Stopped after line {line.Number}: Ctrl+C." : null);
         }
 
         if (cancelled()) return (runs, "Stopped after the last line: Ctrl+C.");
@@ -259,16 +260,25 @@ public static class RunQueue
     }
 
     /// <summary>The attempts a queue folder's state holds, none when it has no state yet; refused when the state is another queue file's.</summary>
-    public static List<QueueRun> ParseState(string? json, string file)
+    public static List<QueueRun> ParseState(string? json, string file) => ParseState(json, file, out _);
+
+    internal static List<QueueRun> ParseState(string? json, string file, out string[] incomplete)
     {
+        incomplete = [];
         if (json is null) return [];
         var state = JsonSerializer.Deserialize<State>(json, Runs.Json) ?? throw new InvalidDataException("the queue state is empty");
         if (!string.Equals(Path.GetFullPath(state.File), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"the queue folder holds the state of {state.File}, another queue file of the same name; rename this one");
+        incomplete = state.IncompleteRestores ?? [];
         return state.Runs;
     }
 
-    public static string StateJson(string file, List<QueueRun> runs) => JsonSerializer.Serialize(new State(Path.GetFullPath(file), runs), Runs.Json);
+    public static string StateJson(string file, List<QueueRun> runs, string[]? incomplete = null) =>
+        JsonSerializer.Serialize(new State(Path.GetFullPath(file), runs, incomplete is { Length: > 0 } ? incomplete : null), Runs.Json);
+
+    internal static string[] IncompleteRestores(IEnumerable<QueueRun> done, string[] earlier) =>
+        earlier.Concat(done.Select(r => r.Folder).Where(dir => dir.Length > 0)).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(dir => Evidence<bool?>(() => Restore(dir)) == false).ToArray();
 
     /// <summary>
     /// The process names of <c>--stop-if-running</c>, comma separated, each trimmed and without a trailing <c>.exe</c>, as
@@ -346,7 +356,7 @@ public static class RunQueue
         return true;
     }
 
-    internal static string Receipt(string folder, IReadOnlyList<QueueRun> state, string? stopped, IReadOnlyList<QueueRun>? prior = null, Func<string>? read = null, string? lastRead = null)
+    internal static string Receipt(string folder, IReadOnlyList<QueueRun> state, string? stopped, IReadOnlyList<QueueRun>? prior = null, Func<string>? read = null, string? lastRead = null, string[]? incomplete = null)
     {
         // Budget each field separately so a long reason cannot crowd out the reading or paths.
         static string Clip(string value, int limit) => value.Length <= limit ? value : value[..(limit - 3)] + "...";
@@ -361,7 +371,8 @@ public static class RunQueue
         var text = new StringBuilder();
         text.AppendLine($"{launched.Count} runs: {Count("PASS")} PASS, {Count("MEASURED")} MEASURED, {Count("FAIL")} FAIL, {Count("INCONCLUSIVE")} INCONCLUSIVE, {runs.Count - launched.Count} refused");
         if (stopped is not null) text.AppendLine(Clip(stopped, 180));
-        var restores = state.Select(r => r.RefusedFolder ?? r.Folder).Where(dir => dir.Length > 0).Select(dir => Evidence<bool?>(() => Restore(dir))).ToList();
+        var restores = state.Select(r => r.RefusedFolder ?? r.Folder).Where(dir => dir.Length > 0).Concat(incomplete ?? [])
+            .Select(dir => Evidence<bool?>(() => Restore(dir))).ToList();
         text.AppendLine($"Restore: {restores.Count(x => x == true)} complete, {restores.Count(x => x == false)} incomplete, {restores.Count(x => x is null)} unknown");
         var first = runs.FirstOrDefault(r => r.Verdict == "FAIL") ?? runs.FirstOrDefault(r => r.Verdict == "INCONCLUSIVE");
         if (first is not null)
