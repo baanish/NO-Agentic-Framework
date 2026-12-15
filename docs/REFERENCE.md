@@ -4,6 +4,8 @@ Every command, option, step and sample path `no-agentic` offers, and what the fr
 
 ## Install and run
 
+Relative `-GameDir` and recording `-Out` paths start at the current PowerShell location. On Windows, give the runner drive paths like `--root C:/runs`, not `--root /c/runs`.
+
 - `pwsh -File tools/Install-Local.ps1` (game closed) builds against the installed game, runs the unit tests and installs the tool into `.cache/tools`, nothing global. Pass `-GameDir '<game folder>'` if the Steam lookup fails.
 - Reinstall with the same script after pulling changes. A connected MCP server may keep running on the copy it started with; new processes get the new build.
 - Requirements: Windows, Steam running, and BepInEx 5.4.22 or later in the game. The tool finds the game in any Steam library, else at `--game-dir <dir>` or `NUCLEAR_OPTION_DIR`. On another OS only `lint` (without `--save-mission`), `digest` and `mcp` run; every other command exits 2 with `no-agentic <command> needs Windows` before it writes anything.

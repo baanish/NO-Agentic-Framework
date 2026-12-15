@@ -11,6 +11,7 @@ internal static class CommandSurfaceTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("CLI refuses ignored arguments before any launch", Arguments),
+        ("Windows path arguments suggest a drive letter for Git Bash paths", DrivePaths),
         ("HUD units accept only metric or imperial and reach the CLI from MCP", HudUnits),
         ("queue reports the full path of a missing queue file", () => MissingInputFile("queue", "missing.queue")),
         ("run reports the full path of a missing scenario file", () => MissingInputFile("run", "missing.scenario.jsonc")),
@@ -27,6 +28,17 @@ internal static class CommandSurfaceTests
         ("only a launch a person plays or --activate lets the game window activate", Activation),
         ("doctor reads a game folder with no Steam manifest as ok and blocks on a manifest it can't read or with no build id", DoctorBuildId),
     };
+
+    static void DrivePaths()
+    {
+        WindowsOnly("Windows interprets /c/ as a folder on the current drive");
+        ExpectContains(CliArguments.Validate(["prune", "--root", "/c/runs"]) ?? "", "C:/runs");
+        ExpectContains(CliArguments.Validate(["doctor", "--game-dir", "/d/game"]) ?? "", "D:/game");
+        ExpectContains(CliArguments.Validate(["run", "a", "--join", "@/e/address"]) ?? "", "@E:/address");
+        ExpectContains(CliArguments.Validate(["batch", "a", "/f/b"]) ?? "", "F:/b");
+        ExpectContains(CliArguments.Validate(["smoke", "content:/c/mod.nobp host=x keys=y"]) ?? "", "content:C:/mod.nobp");
+        Expect(CliArguments.Validate(["trace", "C:/runs", "--grep", "/c/runs"]) is null, "grep takes literal text");
+    }
 
     static void HudUnits()
     {

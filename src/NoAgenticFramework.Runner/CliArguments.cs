@@ -221,6 +221,12 @@ internal static class CliArguments
         return args;
     }
 
+    static string? DrivePathError(string path, string prefix = "")
+    {
+        if (!OperatingSystem.IsWindows() || path is not ['/', var drive, '/', ..] || !char.IsAsciiLetter(drive)) return null;
+        return $"Use a Windows drive path: {prefix}{char.ToUpperInvariant(drive)}:{path[2..]} instead of {prefix}{path}";
+    }
+
     internal static string? Validate(string[] args)
     {
         if (args.Length == 0 || !Flags.TryGetValue(args[0], out var flags))
@@ -238,7 +244,12 @@ internal static class CliArguments
         if (args[0] == "batch" && positional < 2) return "a batch needs two or more scenarios; " + valid;
         if (positional == 1 && (args.Length < 2 || args[1].StartsWith("--"))) return "missing argument; " + valid;
         var seen = new HashSet<string>();
-        if (args[0] == "status" && args.Length == 2 && !args[1].StartsWith("--")) return null;
+        if (args[0] == "status" && args.Length == 2 && !args[1].StartsWith("--")) return DrivePathError(args[1]);
+        for (int i = 1; i <= positional && args[0] != "call"; i++)
+        {
+            string prefix = args[0] == "smoke" && args[i].StartsWith("content:", StringComparison.Ordinal) ? "content:" : "";
+            if (DrivePathError(args[i][prefix.Length..], prefix) is { } error) return error;
+        }
         for (int i = 1 + positional; i < args.Length; i++)
         {
             if (args[0] == "call" && !args[i].StartsWith("--") && args[i].Contains('=')) continue;
@@ -246,6 +257,8 @@ internal static class CliArguments
             if (!flags.Contains(flag) || !seen.Add(flag) && flag != GameArg) return $"unknown or repeated argument '{args[i]}'; {valid}";
             if (Values.Contains(flag) && (++i == args.Length || args[i].StartsWith("--") && flag != GameArg)) return $"--{flag} needs a value; {valid}";
             if (flag == "units" && args[i] is not ("imperial" or "metric")) return "--units must be imperial or metric";
+            if (flag is "root" or "game-dir" or "presentmon" && DrivePathError(args[i]) is { } error) return error;
+            if (flag == "join" && args[i].StartsWith('@') && DrivePathError(args[i][1..], "@") is { } joinError) return joinError;
         }
         if (args is ["call", CommandNames.Ai, ..] && args.Skip(2).Any(a => a.StartsWith(CommandArgs.Route + "=", StringComparison.Ordinal)))
         {

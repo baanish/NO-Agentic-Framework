@@ -125,7 +125,7 @@ elseif ($Action -eq 'record') {
     [NoWindowInput]::GetClientRect($window, [ref]$client) | Out-Null
     $origin = New-Object NoWindowInput+POINT
     [NoWindowInput]::ClientToScreen($window, [ref]$origin) | Out-Null
-    $path = [IO.Path]::GetFullPath($Out)
+    $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
     New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
     # gdigrab's window mode (-i title=...) returned stale frames from the game; a desktop region over the window is live.
     Assert-GameForeground
