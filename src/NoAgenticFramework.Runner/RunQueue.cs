@@ -48,10 +48,10 @@ public static class RunQueue
     /// The run flags a queue line may carry after its path: those that change how one run plays. The queue's display and output
     /// flags and stop conditions hold for the whole queue.
     /// </summary>
-    public static readonly string[] LineFlags = ["speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless"];
+    public static readonly string[] LineFlags = ["speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "seed"];
 
     /// <summary>Line flags that set one thing between them: a line giving any of a group replaces the queue's flags of that group.</summary>
-    static readonly string[][] FlagGroups = [["speed", "realtime"], ["potato", "headless"], ["activate", "no-activate"], ["game-arg"], ["uncapped"], ["steam"], ["sound"]];
+    static readonly string[][] FlagGroups = [["speed", "realtime"], ["potato", "headless"], ["activate", "no-activate"], ["game-arg"], ["uncapped"], ["steam"], ["sound"], ["seed"]];
 
     /// <summary>
     /// The scenario lines of a queue file: every line but blank ones and those starting with #, each a scenario path and then its
@@ -128,7 +128,8 @@ public static class RunQueue
             var speed = SpeedPlan.Choose(scenario, speedFlag);
             string? refusal = ScenarioFile.HeadlessRefusal(scenario, CliArguments.Has(args, "headless"))
                 ?? GroupRun.SteamRefusal(group, CliArguments.Has(args, "steam"))
-                ?? GroupRun.SpeedRefusal(group, speed);
+                ?? GroupRun.SpeedRefusal(group, speed)
+                ?? ScenarioFile.SeedRefusal(scenario, CliArguments.Seed(args), CliArguments.Has(args, "uncapped"), online: false);
             if (refusal is not null) errors.Add($"{at}: {refusal}");
         }
 
@@ -178,6 +179,7 @@ public static class RunQueue
             if (!seen.Add(flag) && flag != CliArguments.GameArg) return $"{flags[i]} is given twice";
             if (CliArguments.Values.Contains(flag) && ++i == flags.Length) return $"--{flag} needs a value";
             if (flag == "game-arg" && Game.GameArgError(flags[i]) is { } gameArgError) return gameArgError;
+            if (flag == "seed" && CliArguments.Validate(["run", "a", "--seed", flags[i]]) is { } seedError) return seedError;
         }
 
         if (seen.Contains("activate") && seen.Contains("no-activate")) return "--activate and --no-activate contradict each other; give one";

@@ -49,7 +49,7 @@ internal sealed class Trace : ILogListener
     public Trace(string path, int hz)
     {
         writer = new StreamWriter(path, append: false, new UTF8Encoding(false)) { AutoFlush = true };
-        lastScale = Time.timeScale;
+        lastScale = SeededRun.Speed;
         this.hz = Math.Max(1, Math.Min(hz, Mathf.RoundToInt(1f / Time.fixedDeltaTime)));
     }
 
@@ -121,9 +121,9 @@ internal sealed class Trace : ILogListener
         }
 
         // The time command records its own writes through TimeScale, so any change seen here is the game's (a pause menu, say).
-        if (Time.timeScale != lastScale)
+        if (SeededRun.Speed != lastScale)
         {
-            TimeScale(lastScale, Time.timeScale, EventNames.ByGame);
+            TimeScale(lastScale, SeededRun.Speed, EventNames.ByGame);
         }
 
         float now = Time.realtimeSinceStartup;

@@ -143,6 +143,7 @@ public sealed class Plugin : BaseUnityPlugin
         Observation.Patch(harmony);
         FlightTelemetry.Patch(harmony);
         GameAi.Patch(harmony);
+        SeededRun.Install(args, harmony, trace, RequestQuit);
         if (group is null && !steamMp && args.Contains(Protocol.HideJoinNoticeFlag))
         {
             var joinMessage = AccessTools.DeclaredMethod(typeof(MessageManager), nameof(MessageManager.JoinMessage), new[] { typeof(Player) });
@@ -288,6 +289,7 @@ public sealed class Plugin : BaseUnityPlugin
         notice.Tick();
         VirtualInput.Tick();
         Tracking.Tick();
+        SeededRun.Tick();
         string gate = Gate(out string why);
         if (steamMp && group is null && !multiplayerTold && GameManager.gameState is GameState.Multiplayer or GameState.ServerWaiting)
         {
@@ -414,10 +416,10 @@ public sealed class Plugin : BaseUnityPlugin
             noActivate = null;
             AudioListener.volume = 1f;
             frozenFrom = null;
-            if (Time.timeScale != 1f)
+            if (SeededRun.Speed != 1f)
             {
-                float from = Time.timeScale;
-                TimeScaleManager.Scale = 1f;
+                float from = SeededRun.Speed;
+                SeededRun.SetSpeed(1f);
                 trace.TimeScale(from, 1f, EventNames.ByHuman);
             }
 
@@ -450,8 +452,8 @@ public sealed class Plugin : BaseUnityPlugin
         camera.transform.SetPositionAndRotation(position, rotation);
         camera.cameraVelocity = Vector3.zero;
         camera.allowInputs = true;
-        float from = Time.timeScale;
-        TimeScaleManager.Scale = 0f;
+        float from = SeededRun.Speed;
+        SeededRun.SetSpeed(0f);
         frozenFrom = null;
         trace!.TimeScale(from, 0f, EventNames.ByAgentic);
         inputLock?.Release();
@@ -769,8 +771,8 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse("time is refused while frozen: unfreeze first, which puts back the scale the freeze found");
         }
 
-        float from = Time.timeScale;
-        TimeScaleManager.Scale = to;
+        float from = SeededRun.Speed;
+        SeededRun.SetSpeed(to);
         trace!.TimeScale(from, to, EventNames.ByAgentic);
         return Ok();
     }
@@ -786,9 +788,9 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse("already frozen: unfreeze first");
         }
 
-        float from = Time.timeScale;
+        float from = SeededRun.Speed;
         frozenFrom = from;
-        TimeScaleManager.Scale = 0f;
+        SeededRun.SetSpeed(0f);
         trace!.TimeScale(from, 0f, EventNames.ByAgentic);
         return Ok();
     }
@@ -800,9 +802,9 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse("not frozen: no freeze to end");
         }
 
-        float from = Time.timeScale;
+        float from = SeededRun.Speed;
         frozenFrom = null;
-        TimeScaleManager.Scale = to;
+        SeededRun.SetSpeed(to);
         trace!.TimeScale(from, to, EventNames.ByAgentic);
         return Ok();
     }

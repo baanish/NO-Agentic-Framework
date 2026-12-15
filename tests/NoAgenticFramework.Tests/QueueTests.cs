@@ -66,8 +66,8 @@ internal static class QueueTests
         var lines = RunQueue.Lines(Queue("refused.queue"));
         ExpectText(string.Join("\n", lines.Select(l => $"{l.Number} {l.Text} #{l.Occurrence} [{string.Join(" ", l.Flags)}] {l.Error}")), string.Join("\n",
             "2 own_aircraft.scenario.jsonc #1 [] --monitor holds for the whole queue; give it on the queue command",
-            "3 own_aircraft.scenario.jsonc #2 [] --steam-mp is not a run flag a queue line takes; a queue line takes --speed, --realtime, --uncapped, --steam, --game-arg, --activate, --no-activate, --sound, --potato, --headless",
-            "4 own_aircraft.scenario.jsonc #3 [] --fast is not a run flag a queue line takes; a queue line takes --speed, --realtime, --uncapped, --steam, --game-arg, --activate, --no-activate, --sound, --potato, --headless",
+            "3 own_aircraft.scenario.jsonc #2 [] --steam-mp is not a run flag a queue line takes; a queue line takes --speed, --realtime, --uncapped, --steam, --game-arg, --activate, --no-activate, --sound, --potato, --headless, --seed",
+            "4 own_aircraft.scenario.jsonc #3 [] --fast is not a run flag a queue line takes; a queue line takes --speed, --realtime, --uncapped, --steam, --game-arg, --activate, --no-activate, --sound, --potato, --headless, --seed",
             "5 my #1 [] 'checks/hud.scenario.jsonc' is not a flag; a path that holds spaces goes in double quotes",
             "6 \"my checks/hud.scenario.jsonc --realtime #1 [] a double quote is not closed",
             "7 --realtime own_aircraft.scenario.jsonc #1 [] a queue line starts with its scenario path, then the run's flags",
@@ -78,6 +78,8 @@ internal static class QueueTests
             "12 own_aircraft.scenario.jsonc #8 [] --activate and --no-activate contradict each other; give one",
             "13 own_aircraft.scenario.jsonc #9 [] " + Game.GameArgError("-mission"),
             "14 \"\" --realtime #1 [] a queue line starts with its scenario path, then the run's flags"));
+        ExpectText(RunQueue.Lines("a.scenario.jsonc --seed x")[0].Error ?? "", "--seed must be a whole number from 0 to 2147483647");
+        Expect(RunQueue.Lines("a.scenario.jsonc --seed 3")[0].Error is null, "a line takes a whole-number seed");
     }
 
     static void LintArguments()
@@ -129,6 +131,7 @@ internal static class QueueTests
         ExpectText(string.Join(" ", RunQueue.RunFlags(queue, ["--game-arg", "-b", "--game-arg", "-c", "--uncapped"])),
             "--speed 4 --headless --sound --show --game-dir C:\\game --resolution 1280x720 --game-arg -b --game-arg -c --uncapped");
         ExpectText(string.Join(" ", RunQueue.RunFlags(["--no-activate"], ["--activate"])), "--activate");
+        ExpectText(string.Join(" ", RunQueue.RunFlags(["--seed", "1", "--sound"], ["--seed", "2"])), "--sound --seed 2");
         ExpectText(string.Join(" ", RunQueue.RunFlags(["--speed", "4"], ["--game-arg", "--realtime"])), "--speed 4 --game-arg --realtime");
     }
 

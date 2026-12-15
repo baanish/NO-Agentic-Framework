@@ -60,6 +60,9 @@ public sealed record StoryRun
     public string LaunchedBy { get; init; } = "";
     public string Units { get; init; } = "";
 
+    /// <summary>The <c>--seed</c> the run was given; null without one.</summary>
+    public int? Seed { get; init; }
+
     /// <summary>How each game ended, with a crash's code named; empty for a run folder from before the runner recorded it.</summary>
     public string Exit { get; init; } = "";
 
@@ -107,6 +110,23 @@ public static class Story
             : "Launch: direct (NuclearOption.exe started by the runner).")
         + (gameArgs.Count > 0 ? " Extra game arguments: " + string.Join(" ", gameArgs) + "." : "");
 
+    /// <summary>
+    /// A <c>--seed</c> run's header line: the seed, where it was pinned (each mission start's seed event), and the cosmetic
+    /// methods the game build lacked, whose draws stayed on the game's stream.
+    /// </summary>
+    public static string SeedLine(int seed, IReadOnlyList<TraceRecord> trace)
+    {
+        var pins = trace.Where(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == EventNames.Seed).ToList();
+        if (pins.Count == 0)
+        {
+            return $"Seed: {seed} (--seed), never pinned: no mission started.";
+        }
+
+        string missing = pins[^1].Text(EventFields.Missing);
+        return $"Seed: {seed} (--seed), pinned at t={string.Join(", ", pins.Select(p => Format.Number(p.T)))}, one physics step a frame. A run of the same seed repeats this one until a split point (docs/REFERENCE.md, \"Seeded runs\")."
+            + (missing.Length > 0 ? $" Left on the game's stream, missing in this build: {missing.Replace(",", ", ")}." : "");
+    }
+
     /// <summary>A null <paramref name="verdict"/> tells an interactive session, which checks nothing: it says how it ended instead.</summary>
     public static string Build(StoryRun run, Verdict? verdict, IReadOnlyList<StepResult> results, IReadOnlyList<TraceRecord> trace)
     {
@@ -127,6 +147,11 @@ public static class Story
         if (run.Units.Length > 0)
         {
             head.Add($"HUD units: {run.Units}.");
+        }
+
+        if (run.Seed is { } seed)
+        {
+            head.Add(SeedLine(seed, trace));
         }
 
         if (run.Exit.Length > 0)

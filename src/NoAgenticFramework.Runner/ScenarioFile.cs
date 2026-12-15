@@ -221,6 +221,18 @@ public static class ScenarioFile
             ? $"--headless draws no scene, so the {capture.Kind} step {capture.Label} would capture an empty frame; run without --headless"
             : null;
 
+    /// <summary>
+    /// Why a <c>--seed</c> run can't play <paramref name="scenario"/>, or null: the seed pins one offline game's frames, so it
+    /// refuses a group or an online session, and a frame cap of its own (<c>--uncapped</c>) or a frame-time measurement.
+    /// </summary>
+    internal static string? SeedRefusal(Scenario scenario, int? seed, bool uncapped, bool online) =>
+        seed is null ? null
+        : scenario.Peers.Count > 0 || online ? "--seed needs offline single player: it pins one game's frames; drop it, or the peers, --steam-mp or --join"
+        : uncapped ? "--seed sets the frame cap from the sim speed; drop --uncapped"
+        : scenario.Steps.FirstOrDefault(s => s.Kind is CommandNames.Perf or StepKinds.Slices) is { } timed
+            ? $"--seed caps frames at the sim speed, so its {timed.Kind} steps would measure the cap; run it without --seed"
+        : null;
+
     static string? ClientRefusal(Step step) =>
         CommandNames.ClientRefusal(step.Kind, step.Args.Contains($"{CommandArgs.Service}=true"));
 

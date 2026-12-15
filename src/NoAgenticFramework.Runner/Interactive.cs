@@ -256,6 +256,7 @@ internal static class Interactive
             Repo = Field("repo").GetString()!, Plugins = Field("plugin_lines").EnumerateArray().Select(p => p.GetString()!).ToList(),
             LaunchedBy = Field("launched_by") is { ValueKind: JsonValueKind.String } by ? by.GetString()! : "", Exit = RunGame.ExitLine(games),
             Units = Field("units") is { ValueKind: JsonValueKind.String } units ? units.GetString()! : "",
+            Seed = Field("seed") is { ValueKind: JsonValueKind.Number } seed ? seed.GetInt32() : null,
             GameArgs = Field("game_args") is { ValueKind: JsonValueKind.Array } ga ? ga.EnumerateArray().Select(a => a.GetString()!).ToList() : new(),
             TestedSources = underTest.Select(u => (u.Source, u.FramePrefixes)).ToList(), Files = files, Noise = noise, Ended = ended,
             FrameworkFrames = loaded.FirstOrDefault(p => p.Guid == Protocol.PluginGuid).FramePrefixes ?? Verdict.FrameworkPrefixes,

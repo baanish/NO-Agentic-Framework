@@ -28,6 +28,7 @@ internal static class ScenarioFileTests
         ("lint points to the last require when no assertion is a check", RequireWithoutCheck),
         ("saved loadouts validate their shape offline and their count against the game's hardpoint sets", SavedLoadoutCounts),
         ("mods defaults to mirror; a tier this build doesn't run is refused", Tiers),
+        ("--seed refuses a group, an online session, --uncapped and a frame-time step, and passes an offline scenario or no seed", SeedRefusal),
         ("a wait or log without a timeout is refused", WaitWithoutTimeout),
         ("sleep counts sim seconds from its first sample without a condition", Sleep),
         ("every error is reported, not only the first", AllErrors),
@@ -1023,6 +1024,25 @@ internal static class ScenarioFileTests
             "aircraft Three (mod_jet).savedLoadout.Selected: 3 entries, but the aircraft has 4 hardpoint sets; supply one entry per hardpoint set, or [] for the default loadout");
         Expect(MissionLint.LoadoutErrors(json, _ => 3).Count == 0, "matching counts and default selections pass");
         ExpectContains(MissionLint.Errors(File.ReadAllText(Fixture("malformed_loadout.mission.json"))).Single(), "needs an array");
+    }
+
+    static void SeedRefusal()
+    {
+        Scenario Read(string steps) => ScenarioFile.Parse($$"""
+            { "mission": "airborne", "mods": "clean", "steps": [ {{steps}} { "check": { "path": "own.alive", "eq": true } } ] }
+            """, Templates, "seeded", Templates);
+        var plain = Read("");
+        Expect(ScenarioFile.SeedRefusal(plain, seed: 1, uncapped: false, online: false) is null, "an offline scenario takes a seed");
+        Expect(ScenarioFile.SeedRefusal(Read("""{ "perf": { "label": "x" } },"""), seed: null, uncapped: true, online: true) is null, "without a seed nothing is refused");
+        ExpectText(ScenarioFile.SeedRefusal(plain, 1, uncapped: false, online: true)!, "--seed needs offline single player: it pins one game's frames; drop it, or the peers, --steam-mp or --join");
+        ExpectText(ScenarioFile.SeedRefusal(plain, 1, uncapped: true, online: false)!, "--seed sets the frame cap from the sim speed; drop --uncapped");
+        ExpectText(ScenarioFile.SeedRefusal(Read("""{ "perf": {} }, { "perf": { "label": "flight" } },"""), 1, uncapped: false, online: false)!,
+            "--seed caps frames at the sim speed, so its perf steps would measure the cap; run it without --seed");
+        var group = ScenarioFile.Parse("""
+            { "mission": "group_airborne", "peers": { "host": { "role": "host", "mods": "clean" }, "client": { "role": "client", "mods": "clean" } },
+              "steps": [ { "check": { "path": "own.alive", "eq": true } } ] }
+            """, Templates, "seeded_group", Templates);
+        ExpectContains(ScenarioFile.SeedRefusal(group, 1, uncapped: false, online: false) ?? "", "--seed needs offline single player");
     }
 
     static void Tiers()

@@ -90,7 +90,7 @@ internal sealed class VideoRecorder : MonoBehaviour
         var output = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         output.Create();
         var previousTarget = cam.targetTexture;
-        int previousCapture = Time.captureFramerate;
+        float previousCapture = Time.captureDeltaTime;
         cam.targetTexture = target;
         cam.ResetAspect();
         Time.captureFramerate = fps;
@@ -204,7 +204,7 @@ internal sealed class VideoRecorder : MonoBehaviour
             cam.ResetAspect();
         }
 
-        Time.captureFramerate = previousCapture;
+        Time.captureDeltaTime = previousCapture;
         AsyncGPUReadback.WaitAllRequests();
         full.CompleteAdding();
         while (writer.IsAlive)
