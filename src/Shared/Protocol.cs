@@ -997,7 +997,8 @@ public static class EventFields
 
     /// <summary>
     /// missile_end: the unit whose collider the missile last struck, named as ai_launch names a target, from the damageable part
-    /// its impact fuse hit (Missile.PenetrateObject); empty when it struck none, as on a proximity fuse.
+    /// its impact fuse hit (Missile.PenetrateObject); empty when it struck none, as on a proximity fuse, and absent in a game
+    /// build the plugin couldn't patch there, so no filter on it matches.
     /// </summary>
     public const string Struck = "struck";
 

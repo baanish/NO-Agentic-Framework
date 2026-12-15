@@ -28,6 +28,9 @@ internal sealed class Observation
 
     static bool detonatePatched;
 
+    /// <summary>Missile.PenetrateObject is patched; without it missile_end leaves struck out, so no filter on it can match.</summary>
+    static bool penetratePatched;
+
     /// <summary>The missile inside Missile.TakeDamage, so a detonation there reads as shot down.</summary>
     static Missile? damaging;
 
@@ -193,7 +196,7 @@ internal sealed class Observation
         }
         else
         {
-            Plugin.PatchSite(harmony, "naming the unit a missile struck", () => harmony.Patch(penetrate, prefix: new HarmonyMethod(typeof(Observation), nameof(PenetratePrefix))), penetrate);
+            penetratePatched = Plugin.PatchSite(harmony, "naming the unit a missile struck", () => harmony.Patch(penetrate, prefix: new HarmonyMethod(typeof(Observation), nameof(PenetratePrefix))), penetrate).Length == 0;
         }
 
         var detonate = AccessTools.DeclaredMethod(typeof(Missile), nameof(Missile.Detonate), new[] { typeof(Vector3), typeof(bool), typeof(bool) });
@@ -965,9 +968,13 @@ internal sealed class Observation
         double? range = UnitRegistry.TryGetUnit(missile.targetID, out var target) && target != null
             ? FastMath.Distance(missile.GlobalPosition(), target.GlobalPosition()) : null;
         string reason = Rules.MissileReason(detonated, range);
-        string hit = struck.Remove(missile, out var unit) && unit != null ? GameAi.ShownName(unit) : "";
-        MissileEvent(EventNames.MissileEnd, missile, (E.Result, Rules.MissileResult(range, reason)), (E.Reason, reason),
-            (E.FlightS, Round(missile.timeSinceSpawn)), (E.Struck, hit));
+        var fields = new List<(string Field, object Value)> { (E.Result, Rules.MissileResult(range, reason)), (E.Reason, reason), (E.FlightS, Round(missile.timeSinceSpawn)) };
+        if (penetratePatched)
+        {
+            fields.Add((E.Struck, struck.Remove(missile, out var unit) && unit != null ? GameAi.ShownName(unit) : ""));
+        }
+
+        MissileEvent(EventNames.MissileEnd, missile, fields.ToArray());
         missile.onDisableUnit -= MissileDisabled;
     }
 

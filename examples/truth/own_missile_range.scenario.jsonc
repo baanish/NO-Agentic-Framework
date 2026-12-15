@@ -1,6 +1,7 @@
 // Truth: the player's anti-ship missile on its way to a ship spawned 30 km ahead with its air defence off. The run records
-// the missile's range to its target and closing speed at launch and again 10 km out, the inputs of a time to impact, then
-// checks that the missile struck the ship.
+// the missile's range to its target and closing speed just after launch and again 10 km out, then checks that the missile
+// struck the ship. Each record reads its own truth record, so a range and a closing speed recorded one after the other
+// come from consecutive records; for both from one instant, read that truth line in the trace.
 // The vanilla game alone: clean tier.
 // From the repo root: no-agentic run examples/truth/own_missile_range.scenario.jsonc
 {
@@ -29,6 +30,7 @@
     { "record": { "path": "truth.own_missiles.1.range_m" }, "label": "range to S1 just after launch (m)" },
     { "record": { "path": "truth.own_missiles.1.closing_mps" }, "label": "closing speed just after launch (m/s)" },
     { "wait": { "path": "truth.own_missiles.1.range_m", "lt": 10000 }, "timeout": 120, "label": "the missile is 10 km from S1" },
+    { "record": { "path": "truth.own_missiles.1.range_m" }, "label": "range to S1 10 km out (m)" },
     { "record": { "path": "truth.own_missiles.1.closing_mps" }, "label": "closing speed 10 km out (m/s)" },
     { "record": { "path": "truth.own_missiles.1.pos.y" }, "label": "the missile's altitude 10 km out (m)" },
     { "check": { "event": "missile_end", "type": "AShM1", "reason": "impact", "struck": "S1", "since": "fire" }, "within": 120, "label": "the AShM1 struck S1" },
