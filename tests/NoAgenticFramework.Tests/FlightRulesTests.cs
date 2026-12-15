@@ -11,6 +11,8 @@ internal static class FlightRulesTests
         ("vertical landing cleanup keeps earlier entries and other aircraft in order", LandingQueue),
         ("path takes one of a heading, turn or complete point, only on fixed wings", PathArguments),
         ("path limits bank and pull together and gives terrain clearance priority", PathLimits),
+        ("gun takes a target and throttle with the path's limits, only on fixed wings", GunArguments),
+        ("gun rolls the lead into the lift plane and pulls it onto the gun line within the bank and g limits", GunSteering),
         ("helicopter heading holds and takeoff use AGL without throttle, pitch only during hold", Helicopter),
         ("fly's arguments: hold and takeoff take the hold's three numbers, hold also a face or ground point with a height, ai and land an optional target, taxi and off nothing", Args),
         ("a face hold's height is above 0 and at most the game AI's 1,000 m, and its ground point is finite, each as a float", FaceNumbers),
@@ -47,6 +49,33 @@ internal static class FlightRulesTests
             var bad = new Dictionary<string, string>(args) { [key] = value };
             Expect(FlightPath.Parse(bad, out _) != null, key + " out of range");
         }
+    }
+
+    static void GunArguments()
+    {
+        string? Error(params string[] keys) => FlightRules.ArgsError("gun", new[] { "mode" }.Concat(keys));
+        Expect(Error("target", "throttle") is null && Error("target", "throttle", "bank_deg", "max_g", "floor_m") is null, "a target, a throttle and the limits");
+        Expect(Error("throttle") != null && Error("target") != null && Error("target", "throttle", "agl_m") != null
+            && Error("target", "throttle", "hdg_deg") != null, "no missing target or throttle, and no path direction or height");
+        Expect(FlightRules.HelicopterError("gun", false, true) != null, "no gun aim on a helicopter");
+        var args = new Dictionary<string, string> { ["mode"] = "gun", ["target"] = "bandit", ["throttle"] = "1", ["floor_m"] = "300" };
+        Expect(FlightPath.Parse(args, out var gun) == null && gun.Gun && gun.Target == "bandit" && gun.FloorM == 300, "a floor above the path's default height");
+        Expect(FlightPath.Parse(new Dictionary<string, string>(args) { ["floor_m"] = "5001" }, out _) != null, "floor_m at most 5000");
+    }
+
+    static void GunSteering()
+    {
+        var args = new Dictionary<string, string> { ["mode"] = "gun", ["target"] = "bandit", ["throttle"] = "1", ["bank_deg"] = "70", ["max_g"] = "7" };
+        Expect(FlightPath.Parse(args, out var gun) == null, "gun");
+        Expect(gun.GunBank(10, 1, 1) == 10, "the bank holds near the gun line");
+        Expect(MathF.Abs(gun.GunBank(0, 10, 10) - 45) < 1e-3f && MathF.Abs(gun.GunBank(0, -10, -10) + 45) < 1e-3f, "roll toward the lead's side, above or below");
+        Expect(gun.GunBank(50, 0, 30) == 70 && gun.GunBank(-60, 0, -30) == -70, "never past bank_deg");
+        Expect(gun.GunLoad(1, 250, 0, 0) == 1, "on the lead, hold the gravity the wings carry");
+        Expect(MathF.Abs(gun.GunLoad(1, 250, 1, 0) - (1 + 250 * FlightPath.GunRatePerS * MathF.PI / 180 / 9.81f)) < 1e-4f, "one degree above asks for its pitch rate");
+        Expect(gun.GunLoad(0.5f, 250, 30, 0) == 7 && gun.GunLoad(1, 250, -30, 0) == -0.5f, "the full max_g to track, a -0.5 g push");
+        Expect(gun.GunLoad(1, 250, -170, 0) == 7, "a lead behind and below gets a pull");
+        Expect(FlightPath.GunIntegral(0, 2, 1) > 0 && FlightPath.GunIntegral(0.1f, 6, 1) == 0
+            && FlightPath.GunIntegral(0.15f, 5, 10) == FlightPath.GunIntegralLimitRps, "the integral runs near the lead, resets away from it and is capped");
     }
 
     static void ThrottleRamp()
@@ -203,7 +232,7 @@ internal static class FlightRulesTests
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeAi, new[] { CommandArgs.Mode, CommandArgs.Throttle })!, "mode=ai takes an optional target, not throttle");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeLand, new[] { CommandArgs.Mode, CommandArgs.Throttle })!, "mode=land takes an optional target, not throttle");
         ExpectText(FlightRules.ArgsError(CommandArgs.ModeTaxi, new[] { CommandArgs.Target })!, "mode=taxi takes no other argument, not target");
-        ExpectText(FlightRules.ArgsError("loiter", new string[0])!, "mode=loiter is not a mode: use mode=hold|path|ai|takeoff|land|taxi|off");
-        ExpectText(FlightRules.ArgsError(null, new string[0])!, "mode= is not a mode: use mode=hold|path|ai|takeoff|land|taxi|off");
+        ExpectText(FlightRules.ArgsError("loiter", new string[0])!, "mode=loiter is not a mode: use mode=hold|path|gun|ai|takeoff|land|taxi|off");
+        ExpectText(FlightRules.ArgsError(null, new string[0])!, "mode= is not a mode: use mode=hold|path|gun|ai|takeoff|land|taxi|off");
     }
 }

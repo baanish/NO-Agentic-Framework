@@ -631,6 +631,21 @@ From `banked`, sum successive `own.hdg_deg` changes wrapped to -180 through 180 
 elapsed sim seconds. Check `own.roll_deg` over that same interval: the controller can give up
 bank to clear a rise. Use `x` and `z` instead of `turn` to steer back toward a point.
 
+To test a gun, aim it with `fly mode=gun` and fire it yourself. The
+[example](../examples/flight/gun_aim.scenario.jsonc) selects the gun, names the target to
+`analyze` for the gun's `max_range_m`, then hands the stick to the aim:
+
+```json
+{ "act": { "station": 0 } },
+{ "fly": { "mode": "gun", "target": "T1", "throttle": 0.5, "bank_deg": 80,
+           "max_g": 7, "floor_m": 500 } }
+```
+
+Measure the aim, don't check it: an AI target varies its flight run to run. From the `tracking`
+mark, take `fly.boresight_err_deg` from the samples whose `contacts.T1.range_m` is within the
+gun's range, and report its quantiles. To test hits, wait for a small error inside the range,
+then `act fire=` a burst and check for `kill` or the target's damage.
+
 `fly mode=hold` is for exact, repeatable flight: the same altitude, heading and throttle every run,
 on a fixed-wing (`fly` refuses a helicopter or tiltwing). A helicopter takes one hold, `face`, which
 points its nose at a unit or a ground point for a boresight shot (`docs/REFERENCE.md`, "Flight"). To

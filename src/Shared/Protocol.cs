@@ -516,6 +516,7 @@ public static class CommandArgs
     public const string KindHardpoints = "hardpoints";
     public const string ModeHold = "hold";
     public const string ModePath = "path";
+    public const string ModeGun = "gun";
     public const string ModeAi = "ai";
     public const string ModeTakeoff = "takeoff";
     public const string ModeLand = "land";
@@ -539,7 +540,7 @@ public static class CommandArgs
     /// <summary>The catalog kinds that answer a list of jsonKeys, which the ready gate searches for a content addon's keys.</summary>
     public static readonly string[] KeyCatalogKinds = SpawnKinds.Append(KindLoadout).ToArray();
     public static readonly string[] CatalogKinds = KeyCatalogKinds.Append(KindHardpoints).ToArray();
-    public static readonly string[] FlyModes = { ModeHold, ModePath, ModeAi, ModeTakeoff, ModeLand, ModeTaxi, ModeOff };
+    public static readonly string[] FlyModes = { ModeHold, ModePath, ModeGun, ModeAi, ModeTakeoff, ModeLand, ModeTaxi, ModeOff };
 
     public static int? LockstepSteps(string text) => text == ModeOff ? 0 :
         int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int steps) && steps > 0 ? steps : null;
@@ -1420,7 +1421,7 @@ public static class SampleFields
     public const string Mode = "mode";
     public const string AltErrM = "alt_err_m";
     public const string HdgErrDeg = "hdg_err_deg";
-    /// <summary>A face hold's degrees between the aircraft's nose and the line to what it faces.</summary>
+    /// <summary>A face hold's degrees between the aircraft's nose and the line to what it faces; a gun aim's between the gun line and the line from the gun to its lead point.</summary>
     public const string BoresightErrDeg = "boresight_err_deg";
 
     /// <summary>The game holds the Windows foreground, so a person's keys and clicks would reach it.</summary>
@@ -1503,7 +1504,7 @@ public static class SampleFields
     /// <see cref="Pilot"/>'s values: the player's own state (PilotPlayerState), the framework's hold inside it, the game's combat,
     /// takeoff, landing (AIPilotLandingState or AIPilotShortLandingState) and taxi AI, parked, or any other state.
     /// </summary>
-    public static readonly string[] PilotStates = { "player", "hold", "path", "combat", "takeoff", "landing", "taxi", "parked", "other" };
+    public static readonly string[] PilotStates = { "player", "hold", "path", "gun", "combat", "takeoff", "landing", "taxi", "parked", "other" };
 
     // Paths the code reads by name.
     public const string OwnType = Own + "." + Type;

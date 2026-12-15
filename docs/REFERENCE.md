@@ -893,6 +893,32 @@ since the lock keeps it off the aircraft. `examples/actions/` and
     `fly.hdg_err_deg` is nose heading minus the requested bearing, wrapped to 180 degrees either
     way and absent in a continuous turn. Another `fly` command replaces the path. `fly mode=off`
     releases it.
+- `fly mode=gun target=T1 throttle=0.5` points the selected gun's lead on a unit, through the same
+  stick, throttle and limits as `mode=path`, in an airborne fixed-wing aircraft with a live pilot.
+  It never fires: fire with `act fire=`. Select the gun first with `act station=<i>`. The command
+  refuses a station that is not a fixed forward gun (a missile, a bomb, a turret).
+  - Give `target` (a live unit's UniqueName, not the player's own aircraft) and `throttle` (0 to
+    1, constant). `bank_deg` (1 to 85, default 60), `max_g` (1.5 to 9, default 6, with a
+    minimum command of -0.5 g) and `floor_m` (10 to 5000 m above the ground, default 20) work as
+    in `mode=path`.
+  - The lead point is the game AI's own for its guns: the lead time from the gun's muzzle speed
+    and the game's bullet drag model, then the target's velocity and acceleration over that time,
+    raised by the bullet's drop. The gun line is the mean direction of the station's guns.
+  - Each physics step rolls the lead point into the lift plane, up to `bank_deg`, and pulls the
+    gun line onto it. The pull asks for 1.5 degrees per second of pitch rate per degree of
+    elevation error, plus an integral within 5 degrees of the lead that removes the steady error
+    of a line of sight that keeps turning. Any load up to `max_g` is available for that pull,
+    not only the `1 / cos(bank)` of a level turn, which caps a path's turn at 75 degrees of bank
+    to 3.9 g. Within 2 degrees the bank holds, and within 5 the rudder
+    trims the last error sideways. A lead point more than 90 degrees below the gun line gets a
+    pull, not a push.
+  - A projected floor crossing takes priority, with the path's wings level pull. The floor is a
+    recovery, as in `mode=path`, not a clearance guarantee.
+  - `fly.mode` and `own.pilot` read `gun`. `fly.boresight_err_deg` reads the degrees between
+    the gun line and the line from the gun to the lead point, from the last physics step. Read
+    the range from `contacts.<name>.range_m`, and the gun's range from `analyze`'s
+    `max_range_m`. When the target is destroyed or disabled, the aim lets go and `fly.mode`
+    reads `off`. Another `fly` command replaces it.
 - On a helicopter, `fly mode=hold hdg_deg=30 alt_agl_m=150` asks the game's hover controller to stay
   over the starting point on heading 030 at 150 m above the ground. The height must be above 0 and
   at most 1,000 m. The controller sets the collective, so leave out `throttle` and
@@ -940,7 +966,7 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   - Pointing the nose down at the target also tilts the rotor toward it, so the helicopter drifts
     forward while it faces. A compound helicopter's pusher propeller drives it forward too.
   - `fly.boresight_err_deg` reads the degrees between the nose and the line to the target, present
-    only during a face hold. Require it under a tolerance before `act fire`.
+    only during a face hold (and during `fly mode=gun`, for its gun line and lead point). Require it under a tolerance before `act fire`.
     `examples/flight/face_target` turns a Chicane's nose onto a truck about 100 degrees off it, then
     onto a ground point, and holds each within 3 degrees.
 - For fixed-wing aircraft, `fly mode=ai [target=<UniqueName>]`,

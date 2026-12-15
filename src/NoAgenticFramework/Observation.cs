@@ -412,6 +412,10 @@ internal sealed class Observation
         {
             Field(w, F.BoresightErrDeg, Round(Fly.BoresightErrDeg(ac)));
         }
+        else if (Fly.Engaged && Fly.Mode == CommandArgs.ModeGun)
+        {
+            Field(w, F.BoresightErrDeg, Round(Fly.AimErrDeg));
+        }
         else if (Fly.Engaged && ac != null)
         {
             if (Fly.Helicopter || Fly.Mode == CommandArgs.ModePath) Field(w, F.AltErrM, Round(FlightRules.HeightError(ac.radarAlt, Fly.AltAglM)));

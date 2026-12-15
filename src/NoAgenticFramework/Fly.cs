@@ -24,6 +24,10 @@ internal static class Fly
 
     static Aircraft? target;
     static FlightPath? path;
+    static Unit? gunTarget;
+    static WeaponStation? gunStation;
+    static Vector3 gunTargetVelPrev;
+    static float gunIntegral;
     static float altMslM, hdgDeg, throttle;
     static float rampFrom, rampStart, rampS;
     static float? pitchDeg;
@@ -80,7 +84,7 @@ internal static class Fly
 
     /// <summary>Flying a live aircraft: a crashed or abandoned one is the game's again, though the hold stays set until released.</summary>
     public static bool Engaged => target != null && !target.disabled;
-    public static string Mode => Handoff.Mode ?? (!Engaged ? CommandArgs.ModeOff : path != null ? CommandArgs.ModePath : CommandArgs.ModeHold);
+    public static string Mode => Handoff.Mode ?? (!Engaged ? CommandArgs.ModeOff : path == null ? CommandArgs.ModeHold : path.Gun ? CommandArgs.ModeGun : CommandArgs.ModePath);
     public static bool Turning => path?.Turn is -1 or 1;
     public static float AltMslM => altMslM;
     public static float HdgDeg
@@ -93,6 +97,9 @@ internal static class Fly
         }
     }
     public static bool HoldsAltitude => pitchDeg is null;
+
+    /// <summary>A gun aim's degrees from the gun line to the lead point at its last physics step.</summary>
+    public static float AimErrDeg { get; private set; }
 
     /// <summary>A face hold: the nose on a unit or a ground point at a height above the ground, not an altitude and heading.</summary>
     public static bool Faces { get; private set; }
@@ -164,6 +171,17 @@ internal static class Fly
         path = command;
     }
 
+    /// <summary>Points <paramref name="station"/>, a fixed forward gun, at its lead on <paramref name="unit"/>; firing stays with <c>act fire=</c>.</summary>
+    public static void EngageGun(Aircraft aircraft, FlightPath command, Unit unit, WeaponStation station)
+    {
+        EngagePath(aircraft, command);
+        gunTarget = unit;
+        gunStation = station;
+        gunTargetVelPrev = unit.rb != null ? unit.rb.velocity : Vector3.zero;
+        gunIntegral = 0;
+        AimErrDeg = Vector3.Angle(GunLine(station, out var muzzle), unit.transform.position - muzzle);
+    }
+
     /// <summary>Holds a helicopter's nose on <paramref name="unit"/>, or on <paramref name="point"/> when it is null, at <paramref name="aglM"/> above the ground.</summary>
     public static void EngageFacing(Aircraft aircraft, Unit? unit, GlobalPosition point, float aglM)
     {
@@ -192,6 +210,8 @@ internal static class Fly
             simulatedThrottle!(target.pilots[0].playerState) = StickFor(target, target.GetInputs().throttle);
         target = null;
         path = null;
+        gunTarget = null;
+        gunStation = null;
         faceUnit = null;
         Faces = false;
         RestoreControls();
@@ -219,7 +239,13 @@ internal static class Fly
             var ac = pilot.aircraft;
             if (path != null)
             {
-                FollowPath(ac, path, pilotStrength!(__instance));
+                if (path.Gun && (gunTarget == null || gunTarget.disabled))
+                {
+                    Release("fly mode=gun lost its target");
+                    return true;
+                }
+                if (path.Gun) FollowGun(ac, path, pilotStrength!(__instance));
+                else FollowPath(ac, path, pilotStrength!(__instance));
                 simulatedThrottle!(__instance) = StickFor(ac, path.Throttle);
                 return false;
             }
@@ -277,11 +303,41 @@ internal static class Fly
         var t = ac.transform;
         var v = ac.rb.velocity;
         float heading = (float)ObservationRules.CompassDeg(t.forward.x, t.forward.z);
+        float floorG = FloorG(ac, command, out float clearance);
+        float vertical = command.VerticalG(clearance, v.y, floorG);
+        float cosPitch = Mathf.Sqrt(Mathf.Max(0, 1 - t.forward.y * t.forward.y));
+        var (bank, load) = command.Demand(Mathf.DeltaAngle(heading, HdgDeg), t.up.y, vertical, cosPitch);
+        Steer(ac, bank, load, 0, command.Throttle, strength);
+    }
+
+    /// <summary>The stick toward <paramref name="bank"/> and normal <paramref name="load"/>, through the game's input filter; none while the pilot blacks out.</summary>
+    static void Steer(Aircraft ac, float bank, float load, float yaw, float throttle, float strength)
+    {
+        var t = ac.transform;
         float roll = (float)ObservationRules.RollDeg(t.right.y, t.up.y);
         float rollRate = -Vector3.Dot(ac.rb.angularVelocity, t.forward) * Mathf.Rad2Deg;
+        float measured = Vector3.Dot(ac.accel + Vector3.up, t.up);
+        var inputs = ac.GetInputs();
+        inputs.pitch = strength < 0.2f || (t.up.y <= 0 && load == 0) ? 0
+            : Mathf.Clamp((t.up.y - load + 0.4f * (measured - load)) / 9, -1, 1);
+        inputs.roll = strength < 0.2f ? 0 : Mathf.Clamp((bank - roll - 0.15f * rollRate) / 40, -1, 1);
+        inputs.yaw = strength < 0.2f ? 0 : yaw;
+        inputs.throttle = throttle;
+        ac.FilterInputs();
+    }
+
+    /// <summary>
+    /// The vertical load that keeps the projected flight above <see cref="FlightPath.FloorM"/>: every half second out to
+    /// four along the current turn, the static ground or sea level below. Above 1 only for a projected floor crossing, or
+    /// <see cref="FlightPath.MaxG"/> below the floor. <paramref name="clearance"/> is the height over the ground at two seconds.
+    /// </summary>
+    static float FloorG(Aircraft ac, FlightPath command, out float clearance)
+    {
+        var t = ac.transform;
+        var v = ac.rb.velocity;
         var horizontal = new Vector3(v.x, 0, v.z);
         float turnRate = 9.81f * (v.z * ac.accel.x - v.x * ac.accel.z) / Mathf.Max(horizontal.sqrMagnitude, 2500);
-        float clearance = ac.radarAlt;
+        clearance = ac.radarAlt;
         float floorG = ac.radarAlt < command.FloorM ? command.MaxG : -0.5f;
         for (int i = 1; i <= 8; i++)
         {
@@ -296,17 +352,64 @@ internal static class Fly
             float gap = command.FloorM - height - v.y * seconds;
             floorG = Mathf.Max(floorG, 1 + 2 * gap / (9.81f * seconds * seconds));
         }
-        float vertical = command.VerticalG(clearance, v.y, floorG);
-        float cosPitch = Mathf.Sqrt(Mathf.Max(0, 1 - t.forward.y * t.forward.y));
-        var (bank, load) = command.Demand(Mathf.DeltaAngle(heading, HdgDeg), t.up.y, vertical, cosPitch);
-        float measured = Vector3.Dot(ac.accel + Vector3.up, t.up);
-        var inputs = ac.GetInputs();
-        inputs.pitch = strength < 0.2f || (t.up.y <= 0 && load == 0) ? 0
-            : Mathf.Clamp((t.up.y - load + 0.4f * (measured - load)) / 9, -1, 1);
-        inputs.roll = strength < 0.2f ? 0 : Mathf.Clamp((bank - roll - 0.15f * rollRate) / 40, -1, 1);
-        inputs.yaw = 0;
-        inputs.throttle = command.Throttle;
-        ac.FilterInputs();
+        return floorG;
+    }
+
+    /// <summary>The station's mean gun direction, and in <paramref name="muzzle"/> its mean gun position.</summary>
+    static Vector3 GunLine(WeaponStation station, out Vector3 muzzle)
+    {
+        Vector3 axis = Vector3.zero;
+        muzzle = Vector3.zero;
+        foreach (var weapon in station.Weapons)
+        {
+            axis += weapon.transform.forward;
+            muzzle += weapon.transform.position;
+        }
+        muzzle /= Mathf.Max(1, station.Weapons.Count);
+        return axis.normalized;
+    }
+
+    /// <summary>
+    /// Turns the gun line onto the game AI's own gun lead (AIPilotCombatModes.cs:696-728): the lead time from the game's
+    /// bullet drag model (TargetCalc.TargetLeadTime), then the target's velocity and acceleration over it, raised by the
+    /// bullet's drop. The bank rolls the lead into the lift plane and the load pulls the gun line onto it, each under the
+    /// command's limits (<see cref="FlightPath.GunBank"/>, <see cref="FlightPath.GunLoad"/>); a projected floor crossing
+    /// takes priority with the path's wings level pull. Rudder trims the last 5 degrees sideways.
+    /// </summary>
+    static void FollowGun(Aircraft ac, FlightPath command, float strength)
+    {
+        var t = ac.transform;
+        var station = gunStation!;
+        var unit = gunTarget!;
+        var info = station.WeaponInfo;
+        var axis = GunLine(station, out var muzzle);
+        var velocity = unit.rb != null ? unit.rb.velocity : Vector3.zero;
+        var accel = (velocity - gunTargetVelPrev) / Time.fixedDeltaTime;
+        gunTargetVelPrev = velocity;
+        float lead = TargetCalc.TargetLeadTime(unit, ac.gameObject, ac.rb, info.muzzleVelocity, info.dragCoef, 2);
+        var aim = unit.transform.position + velocity * lead + 0.5f * lead * lead * (accel + Vector3.up * 9.81f);
+        var line = (aim - muzzle).normalized;
+        AimErrDeg = Vector3.Angle(axis, line);
+
+        var gun = t.InverseTransformDirection(axis);
+        var to = t.InverseTransformDirection(line);
+        float elev = Mathf.DeltaAngle(Mathf.Atan2(gun.y, gun.z) * Mathf.Rad2Deg, Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg);
+        float az = Mathf.DeltaAngle(Mathf.Atan2(gun.x, gun.z) * Mathf.Rad2Deg, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
+        float floorG = FloorG(ac, command, out _);
+        float bank, load;
+        if (floorG > 1)
+        {
+            float cosPitch = Mathf.Sqrt(Mathf.Max(0, 1 - t.forward.y * t.forward.y));
+            (bank, load) = command.Demand(0, t.up.y, floorG, cosPitch);
+            gunIntegral = 0;
+        }
+        else
+        {
+            gunIntegral = FlightPath.GunIntegral(gunIntegral, elev, Time.fixedDeltaTime);
+            bank = command.GunBank((float)ObservationRules.RollDeg(t.right.y, t.up.y), elev, az);
+            load = command.GunLoad(t.up.y, ac.rb.velocity.magnitude, elev, gunIntegral);
+        }
+        Steer(ac, bank, load, AimErrDeg > 5 ? 0 : Mathf.Clamp(az * Mathf.Deg2Rad * 2, -0.2f, 0.2f), command.Throttle, strength);
     }
 
     static float FlightPathDeg(Aircraft ac) => (float)ObservationRules.PitchDeg(ac.rb.velocity.normalized.y);
