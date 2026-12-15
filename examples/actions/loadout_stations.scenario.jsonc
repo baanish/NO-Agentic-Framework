@@ -1,5 +1,5 @@
 // Every station of a loaded stock aircraft, read from own.stations with no station selected: the custom loadout's KR-67
-// (custom_loadout.mission.json) holds the gun, AAM-29 x6, IRM-S2 x2 and MMR-S3 x4, numbered as act station= takes them.
+// (custom_loadout.mission.json) holds the gun, AAM-29 Scythe x6, IRM-S2 x2 and MMR-S3 x4, numbered as act station= takes them.
 // One MMR-S3 shot then shows the list follows the ammo, and loadout_stations.cs holds every sample to the whole list and
 // the sample's cost to a p95 budget. The vanilla game alone: clean tier, no mod under test.
 // From the repo root: no-agentic run examples/actions/loadout_stations.scenario.jsonc
@@ -16,7 +16,7 @@
     { "check": { "all": [
         { "path": "own.stations.count", "eq": 4 },
         { "path": "own.stations.0.weapon", "eq": "27mm Autocannon" }, { "path": "own.stations.0.ammo", "eq": 540 },
-        { "path": "own.stations.1.weapon", "eq": "AAM-29" }, { "path": "own.stations.1.ammo", "eq": 6 },
+        { "path": "own.stations.1.weapon", "eq": "AAM-29 Scythe" }, { "path": "own.stations.1.ammo", "eq": 6 },
         { "path": "own.stations.2.weapon", "eq": "IRM-S2" }, { "path": "own.stations.2.ammo", "eq": 2 },
         { "path": "own.stations.3.weapon", "eq": "MMR-S3" }, { "path": "own.stations.3.ammo", "eq": 4 },
         { "path": "own.stations.3.ready", "eq": true },
