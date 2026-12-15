@@ -20,7 +20,7 @@ internal static class TraceFileTests
 
     static void MissingModKeys()
     {
-        var sample = TraceFile.Parse("""{"mods":{"example":{"targets":[{"id":1}],"state":{"value":null},"empty":{}}}}""");
+        var sample = TraceFile.Parse("""{"mods":{"example":{"targets":[{"id":1}],"state":{"value":null},"empty":{}},"example.feature":{}}}""");
         bool Missing(string key) => new MissingCondition("mods.example." + key).Read(sample, new ConditionScope([], 0)).Ok;
         foreach (string key in new[] { "targets", "state", "state.value", "empty" })
         {
@@ -28,6 +28,7 @@ internal static class TraceFileTests
         }
 
         Expect(Missing("state.other"), "an omitted child is missing");
+        Expect(Missing("feature"), "another plugin's GUID is not a key in example");
     }
 
     static string Shape(IReadOnlyList<TraceRecord> records) => string.Join(" ", records.Select(r => FormattableString.Invariant($"{r.Kind}@{r.T}")));

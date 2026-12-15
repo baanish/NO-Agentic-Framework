@@ -259,17 +259,18 @@ public sealed class TraceFile(string path)
         foreach (var p in properties)
         {
             string path = prefix + p.Name;
+            if (nonScalarPaths is not null && prefix != SampleFields.Mods + "."
+                && p.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.Array)
+            {
+                nonScalarPaths.Add(path);
+            }
+
             switch (p.Value.ValueKind)
             {
                 case JsonValueKind.Object:
-                    nonScalarPaths?.Add(path);
                     Flatten(p.Value.EnumerateObject(), path + ".", into, lists, nonScalarPaths);
                     break;
-                case JsonValueKind.Null:
-                    nonScalarPaths?.Add(path);
-                    break;
                 case JsonValueKind.Array:
-                    nonScalarPaths?.Add(path);
                     var items = p.Value.EnumerateArray().ToList();
                     var objects = items.Where(i => i.ValueKind == JsonValueKind.Object).ToList();
                     bool ui = prefix == SampleFields.Ui + ".";
