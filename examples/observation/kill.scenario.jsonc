@@ -13,8 +13,8 @@
     { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
     { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
     { "mark": { "label": "start" } },
-    { "spawn": { "kind": "aircraft", "type": "Multirole1", "faction": "Primeva", "left_m": 15000, "back_m": -5000, "name": "Blue1" } },
-    { "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "left_m": 15000, "back_m": -13000, "name": "Red1" } },
+    { "spawn": { "kind": "aircraft", "type": "Multirole1", "faction": "Primeva", "left_m": 15000, "back_m": -5000, "speed_mps": 200, "name": "Blue1" } },
+    { "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "left_m": 15000, "back_m": -13000, "speed_mps": 150, "name": "Red1" } },
     { "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "back_m": -2500, "speed_mps": 150, "name": "T1" } },   // 2.5 km ahead
     { "ai": { "path": "T1", "points": "27342,40000,3000" } },   // straight north
     { "wait": { "path": "contacts.T1.live", "eq": true }, "timeout": 10, "label": "the player's HQ tracks T1" },

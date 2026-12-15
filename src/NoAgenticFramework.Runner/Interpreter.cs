@@ -431,8 +431,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             }
         }
 
-        // An observer has no aircraft yet, so nothing is bound at ready: its steps are checked once a hangar fly gives it one (FlownUnbound).
-        if (!scenario.Observe && Unbound(reply, scenario.Steps) is { } unbound)
+        // An observer has no aircraft yet, so only the mission's own events are bound at ready: its steps' other events are checked once a
+        // hangar fly gives it one (FlownUnbound). Each peer's ready gate checks its own steps, since only the host reports kills.
+        if (Unbound(reply, scenario.Steps.Where(s => s.On == current.Name), scenario.Observe) is { } unbound)
         {
             return Gate(Outcome.Inconclusive, unbound);
         }
@@ -586,12 +587,13 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// <summary>
     /// The subscribed events, mission_end and kill <paramref name="steps"/> wait on or check that a ready reply does not list as bound, as a harness
     /// reason, or null: an unbound subscription is silence, which a wait or check would read as the event never happening.
+    /// <paramref name="observing"/> checks mission_end and kill alone, the events bound before an aircraft is.
     /// </summary>
-    static string? Unbound(JsonElement reply, IEnumerable<Step> steps)
+    static string? Unbound(JsonElement reply, IEnumerable<Step> steps, bool observing = false)
     {
         var bound = reply.GetProperty(ReplyFields.Bound).EnumerateArray().Select(e => e.GetString()!).ToList();
         var named = new[] { EventNames.MissionEnd, EventNames.Kill }.Where(e => steps.Any(s => s.Condition?.Events.Contains(e) == true));
-        var unbound = SubscribedEvents(steps).Concat(named).Where(e => !bound.Contains(e)).ToList();
+        var unbound = (observing ? new List<string>() : SubscribedEvents(steps)).Concat(named).Where(e => !bound.Contains(e)).ToList();
         return unbound.Count > 0 ? $"harness: the steps wait on {string.Join(", ", unbound)}, which the plugin couldn't bind (bound: {string.Join(", ", bound)}; see LogOutput.log)" : null;
     }
 

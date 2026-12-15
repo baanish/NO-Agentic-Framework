@@ -81,6 +81,12 @@ internal sealed class Observation
 
     int ownLaunches;
 
+    /// <summary>The names kill gave units killed in this mission, for a later kill credited to one whose GameObject is gone since.</summary>
+    readonly Dictionary<PersistentID, string> killedNames = new();
+
+    /// <summary>The mission a restart is leaving, whose kills in the frames before its reload stay out of the new mission's trace.</summary>
+    MissionManager? leftMission;
+
     Aircraft? bound;
     MissileWarning? warning;
     float damage;
@@ -127,6 +133,8 @@ internal sealed class Observation
         watched.Clear();
         names.Clear();
         struck.Clear();
+        killedNames.Clear();
+        leftMission = NetworkSceneSingleton<MissionManager>.i;
         Unbind();
         damage = 0;
         damagedParts = 0;
@@ -999,15 +1007,18 @@ internal sealed class Observation
     /// </summary>
     static void KillMessagePrefix(PersistentID killerID, PersistentID killedID)
     {
-        if (current != null && UnitRegistry.TryGetPersistentUnit(killedID, out var killed))
+        if (current != null && NetworkSceneSingleton<MissionManager>.i != current.leftMission && UnitRegistry.TryGetPersistentUnit(killedID, out var killed))
         {
-            current.trace.Event(EventNames.Kill, (CommandArgs.Unit, KillName(killed)), (E.Type, killed.definition.jsonKey),
-                (RecordFields.By, UnitRegistry.TryGetPersistentUnit(killerID, out var killer) ? KillName(killer) : ""));
+            string name = current.KillName(killedID, killed);
+            current.killedNames[killedID] = name;
+            current.trace.Event(EventNames.Kill, (CommandArgs.Unit, name), (E.Type, killed.definition.jsonKey),
+                (RecordFields.By, UnitRegistry.TryGetPersistentUnit(killerID, out var killer) ? current.KillName(killerID, killer) : ""));
         }
     }
 
-    /// <summary>A unit as missile_end's struck names it, or, once the unit is gone, its kill feed name and type.</summary>
-    static string KillName(PersistentUnit unit) => unit.unit != null ? GameAi.ShownName(unit.unit) : $"{unit.unitName} ({unit.definition.jsonKey})";
+    /// <summary>A unit as missile_end's struck names it, or once its GameObject is gone, as its own kill named it, else its kill feed name and type.</summary>
+    string KillName(PersistentID id, PersistentUnit unit) => unit.unit != null ? GameAi.ShownName(unit.unit)
+        : killedNames.TryGetValue(id, out var name) ? name : $"{unit.unitName} ({unit.definition.jsonKey})";
 
     static void DetonatePrefix(Missile __instance, bool hitArmor, bool hitTerrain)
     {
