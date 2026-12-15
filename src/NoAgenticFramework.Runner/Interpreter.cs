@@ -817,6 +817,10 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 reply = channel.Send(step.Kind, step.Args);
             }
             trace.ReadNew();
+            if (step.IsLockstep && Interrupted() is { } interruption)
+            {
+                return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, interruption);
+            }
 
             // The plugin refuses a name no Graphic carries yet, and a clone a mod makes in the frame the runner reacted in can
             // land just after the watch did; a name is judged at the first sample after the watch.

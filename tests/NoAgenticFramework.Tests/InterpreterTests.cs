@@ -39,6 +39,7 @@ internal static class InterpreterTests
         ("a recording that holds the game's frame past the stall limit is no stall: the wait after it passes once sim time moves again", RecordingHoldsFrame),
         ("while frozen a hold counts wall seconds on samples at one sim time, the speed plan sends nothing, and unfreeze puts back the scale the freeze found", FrozenWallClock),
         ("a lockstep check counts wall seconds at a stop and returns to sim time after off", LockstepClock),
+        ("a takeover or timeout during the final advance stops a passing run", LockstepInterrupted),
         ("require, wait and check distinguish a missing field from a present false value", MissingPath),
         ("a freeze a failed step leaves standing is ended after the steps", ThawAfterFailure),
         ("a watch step starts at the sample after the previous one decided, so an excursion in the rest of that batch fails it, an event the previous one read is not read again but a touch is, and a bare peer's log is still read whole", WatchHandoff),
@@ -472,6 +473,17 @@ internal static class InterpreterTests
         ExpectText(string.Join(" ", SpeedPlan.Switches(trace).Select(s => $"{s.From}>{s.To}")), "1>4 4>0 0>4");
     }
 
+    static void LockstepInterrupted()
+    {
+        const string steps = """{ "check": { "path": "own.alive", "eq": true } }, { "time": { "lockstep": 1 } }""";
+        var owner = RunSteps(steps, 1, duringAdvance: (_, records) =>
+            records.Add(Record(RecordKinds.Event, 1, (RecordFields.Name, EventNames.OwnerTakeover), (EventFields.Button, "Hold"))));
+        var timeout = RunSteps(steps, 1, duringAdvance: (clock, _) => clock.Advance(61000));
+        ExpectText(string.Join(", ", new[] { owner, timeout }.Select(run => run.Results.Last()).Select(r => $"{r.Outcome} {r.Detail.Split(':')[0]}")),
+            "Inconclusive owner, Inconclusive harness");
+        ExpectContains(timeout.Results.Last().Detail, "60 s timeout");
+    }
+
     static void LockstepClock()
     {
         const string steps = """
@@ -636,7 +648,8 @@ internal static class InterpreterTests
     }
 
     static (List<string> Sent, List<StepResult> Results, IReadOnlyList<TraceRecord> Trace) RunSteps(string steps, double speed, int vsync = 0, int cap = 1000, bool stage = false, Action<Interpreter>? finished = null,
-        double recordingHoldS = 0, bool stopAfterScreenshot = false, string[]? respawnEvents = null, bool endScreenAfterFirst = false, bool? stampRuns = null)
+        double recordingHoldS = 0, bool stopAfterScreenshot = false, string[]? respawnEvents = null, bool endScreenAfterFirst = false, bool? stampRuns = null,
+        Action<TestClock, List<TraceRecord>>? duringAdvance = null)
     {
         var clock = new TestClock();
         using var process = Process.GetCurrentProcess();
@@ -675,6 +688,8 @@ internal static class InterpreterTests
                 var latest = records.LastOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == EventNames.TimeScale);
                 double from = latest?.Fields[RecordFields.To] is double to ? to : 1.0;
                 bool lockstep = command == CommandNames.Time && args[0].StartsWith("lockstep=", StringComparison.Ordinal);
+                if (lockstep)
+                    duringAdvance?.Invoke(clock, records);
                 frozenFrom = command == CommandNames.Freeze || lockstep && args[0] != "lockstep=off" ? from : null;
                 double scale = frozenFrom != null ? 0 : lockstep ? 1 :
                     command == CommandNames.Time ? double.Parse(args[0][(CommandArgs.Scale.Length + 1)..]) : unfreezeTo;

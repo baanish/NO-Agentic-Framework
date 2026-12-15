@@ -269,7 +269,15 @@ public sealed class Plugin : BaseUnityPlugin
         takeoverKey = Config.Bind("Keys", "Takeover", KeyCode.F6, "Takes the run over in the game window, handing the owner the controls and the game's sound, and hands it back");
         var panelKey = Config.Bind("Keys", "Panel", KeyCode.F8, "Shows and hides the owner's panel in the game window");
         Logger.LogInfo($"Takeover key {takeoverKey.Value}, panel key {panelKey.Value}");
-        Panel.Install(gameObject, args, trace, panelKey, () => respawn?.Fail("the owner took over at the panel"));
+        Panel.Install(gameObject, args, trace, panelKey, () =>
+        {
+            respawn?.Fail("the owner took over at the panel");
+            if (lockstep)
+            {
+                EndLockstep("the owner took over at the panel");
+                SetSpeed(1f, EventNames.ByHuman);
+            }
+        });
         gameObject.AddComponent<ScreenshotCamera.AttachedCamera>();
         gameObject.AddComponent<StepQueue>();
         video = gameObject.AddComponent<VideoRecorder>();
@@ -349,13 +357,14 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         long tickStart = System.Diagnostics.Stopwatch.GetTimestamp();
-        bool reached = TickLockstep(gate == GateStates.Active);
+        long? stopped = TickLockstep(gate == GateStates.Active);
         string? previous = trace.LastSample;
-        trace.Tick(gate == GateStates.Active, writeSample!, writeTruth, reached);
-        if (reached)
+        trace.Tick(gate == GateStates.Active, writeSample!, writeTruth, stopped != null);
+        if (stopped is { } step)
         {
-            FinishAdvance(ReferenceEquals(previous, trace.LastSample) ? Refuse($"no sample at step {advanceTo}")
-                : Ok(("from_step", advanceFrom), (SampleFields.Step, advanceTo)));
+            FinishAdvance(ReferenceEquals(previous, trace.LastSample) ? Refuse($"no sample at step {step}")
+                : step != advanceTo ? Refuse($"lockstep timed out advancing from {advanceFrom} to {advanceTo}: held at {step}; use fewer steps or time lockstep=off")
+                : Ok(("from_step", advanceFrom), (SampleFields.Step, step)));
         }
         frameMs?.Add(Time.unscaledDeltaTime * 1000f);
         traceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - tickStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -812,6 +821,7 @@ public sealed class Plugin : BaseUnityPlugin
 
             advanceFrom = now;
             advanceTo = now + steps;
+            advanceStarted = Time.realtimeSinceStartup;
             advance = new();
             lockstep = true;
             perfInterrupted |= frameMs != null;
@@ -839,36 +849,33 @@ public sealed class Plugin : BaseUnityPlugin
         return Ok();
     }
 
-    void SetSpeed(float to)
+    void SetSpeed(float to, string by = EventNames.ByAgentic)
     {
         float from = SeededRun.Speed;
         SeededRun.SetSpeed(to);
-        trace!.TimeScale(from, to, EventNames.ByAgentic);
+        trace!.TimeScale(from, to, by);
     }
 
     bool lockstep;
     long advanceFrom, advanceTo;
+    float advanceStarted;
     TaskCompletionSource<string>? advance;
 
-    bool TickLockstep(bool active)
+    long? TickLockstep(bool active)
     {
         if (!lockstep)
-            return false;
+            return null;
         if (!active || !MissionManager.IsRunning || StepQueue.Step is not { } now || now < advanceFrom || now > advanceTo
             || SeededRun.Speed != (advance == null ? 0f : 1f))
         {
             EndLockstep("the mission or its clock changed during lockstep");
-            return false;
+            return null;
         }
-        if (advance == null || now < advanceTo && Time.realtimeSinceStartup - lastCommandAt < 12f)
-            return false;
+        if (advance == null || now < advanceTo && Time.realtimeSinceStartup - advanceStarted < 12f)
+            return null;
 
         SetSpeed(0f);
-        if (now == advanceTo)
-            return true;
-
-        FinishAdvance(Refuse($"lockstep timed out advancing from {advanceFrom} to {advanceTo}: held at {now}; use fewer steps or time lockstep=off"));
-        return false;
+        return now;
     }
 
     void EndLockstep(string why)
