@@ -918,6 +918,7 @@ public static class ScenarioFile
         Line($"  {StepKinds.Slices} fields (count a multiple of 4; label as a modifier)", SliceFields);
         Line("Conditions", ConditionKinds);
         Line("  path comparators", Comparators.Append("tol"));
+        Line("  instead of a comparator", new[] { """{ "path": "contacts.S1.live", "missing": true }""" });
         Line("  event fields", new[] { "since" }.Concat(EventNames.Fields.Values.SelectMany(f => f)).Distinct());
         Line("  a number event field takes a number, or an object of one comparator", BoundKeys);
         Line("  log fields", LogKeys.Skip(1));
@@ -1913,12 +1914,23 @@ public static class ScenarioFile
         return errors.Count > before ? null : new LogValueCondition { Pattern = pattern!, Source = source ?? "", Since = since, Bound = bound };
     }
 
-    static FieldCondition? ParseField(JsonElement c, string at, List<string> errors, Earlier earlier)
+    static Condition? ParseField(JsonElement c, string at, List<string> errors, Earlier earlier)
     {
         int before = errors.Count;
-        Unknown(c, FieldKeys, at, errors);
+        bool testsMissing = c.TryGetProperty("missing", out var missing);
+        Unknown(c, testsMissing ? new[] { "path", "missing" } : FieldKeys, at, errors);
         string? path = Str(c, "path", $"{at}.path", errors);
         string catalogPath = path is null ? "" : CatalogPath(path, at, errors, earlier);
+        if (testsMissing)
+        {
+            if (missing.ValueKind != JsonValueKind.True)
+            {
+                errors.Add($"{at}.missing: expected true");
+            }
+
+            return errors.Count > before ? null : new MissingCondition(path!);
+        }
+
         return Bound(c, path ?? "", catalogPath, at, errors, before);
     }
 

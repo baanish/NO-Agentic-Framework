@@ -17,6 +17,8 @@ public sealed class TraceRecord
     /// <summary>Values are double, bool or string.</summary>
     public IReadOnlyDictionary<string, object> Fields { get; init; } = new Dictionary<string, object>();
 
+    public IReadOnlyList<string> NonScalarModPaths { get; init; } = Array.Empty<string>();
+
     /// <summary>Every list of objects by its path ("ui.NoMissileIndicator", "threats.missiles"), each item's fields flattened like <see cref="Fields"/>; named checks read these.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> Lists { get; init; } =
         new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>>();
@@ -170,6 +172,23 @@ public abstract class Condition
 
     /// <summary>The log sources this condition names, which the ready gate needs to exist: a source no log carries matches nothing, which <c>not</c> would read as a pass.</summary>
     public virtual IEnumerable<string> Sources => Array.Empty<string>();
+}
+
+public sealed class MissingCondition(string path) : Condition
+{
+    public override IEnumerable<string> Paths => new[] { path };
+
+    public override Reading Read(TraceRecord sample, ConditionScope scope)
+    {
+        if (sample.Fields.TryGetValue(path, out var value))
+        {
+            return new Reading(false, -1, $"{path} {Format.Value(value)} (expected missing)");
+        }
+
+        return sample.NonScalarModPaths.Contains(path)
+            ? new Reading(false, -1, $"{path} present (expected missing)")
+            : new Reading(true, 0, $"{path} missing");
+    }
 }
 
 /// <summary>A condition on one sample field. <c>near</c> on a <c>_deg</c> field compares with angle wrap.</summary>

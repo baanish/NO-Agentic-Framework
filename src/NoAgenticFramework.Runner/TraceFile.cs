@@ -194,6 +194,7 @@ public sealed class TraceFile(string path)
         using var doc = JsonDocument.Parse(line);
         var fields = new Dictionary<string, object>();
         var lists = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>>();
+        List<string>? nonScalarModPaths = null;
         var root = doc.RootElement;
         foreach (var p in root.EnumerateObject())
         {
@@ -202,8 +203,8 @@ public sealed class TraceFile(string path)
                 foreach (var mod in p.Value.EnumerateObject())
                 {
                     var block = modsWritten[mod.Name] = new ModBlock(new(), new());
-                    Flatten(new[] { mod }, SampleFields.Mods + ".", block.Fields, block.Lists);
-                    block.CopyTo(fields, lists);
+                    Flatten(new[] { mod }, SampleFields.Mods + ".", block.Fields, block.Lists, block.NonScalarPaths);
+                    block.CopyTo(fields, lists, nonScalarModPaths ??= new());
                 }
             }
             else if (p.Name == SampleFields.ModsUnchanged && p.Value.ValueKind == JsonValueKind.Array)
@@ -212,7 +213,7 @@ public sealed class TraceFile(string path)
                 {
                     if (guid.GetString() is { } g && modsWritten.TryGetValue(g, out var block))
                     {
-                        block.CopyTo(fields, lists);
+                        block.CopyTo(fields, lists, nonScalarModPaths ??= new());
                     }
                 }
             }
@@ -228,6 +229,7 @@ public sealed class TraceFile(string path)
             T = root.TryGetProperty(RecordFields.SimTime, out var t) ? t.GetDouble() : 0,
             Fields = fields,
             Lists = lists,
+            NonScalarModPaths = nonScalarModPaths is null ? Array.Empty<string>() : nonScalarModPaths,
         };
     }
 
@@ -251,15 +253,22 @@ public sealed class TraceFile(string path)
     static void Flatten(JsonElement e, string prefix, Dictionary<string, object> into, Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> lists) =>
         Flatten(e.EnumerateObject(), prefix, into, lists);
 
-    static void Flatten(IEnumerable<JsonProperty> properties, string prefix, Dictionary<string, object> into, Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> lists)
+    static void Flatten(IEnumerable<JsonProperty> properties, string prefix, Dictionary<string, object> into, Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> lists,
+        List<string>? nonScalarPaths = null)
     {
         foreach (var p in properties)
         {
             string path = prefix + p.Name;
+            if (nonScalarPaths is not null && prefix != SampleFields.Mods + "."
+                && p.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.Array)
+            {
+                nonScalarPaths.Add(path);
+            }
+
             switch (p.Value.ValueKind)
             {
                 case JsonValueKind.Object:
-                    Flatten(p.Value, path + ".", into, lists);
+                    Flatten(p.Value.EnumerateObject(), path + ".", into, lists, nonScalarPaths);
                     break;
                 case JsonValueKind.Array:
                     var items = p.Value.EnumerateArray().ToList();
@@ -312,8 +321,11 @@ public sealed class TraceFile(string path)
     /// <summary>One mod's state block as flattened paths under <c>mods.&lt;guid&gt;</c>, and its lists.</summary>
     sealed record ModBlock(Dictionary<string, object> Fields, Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> Lists)
     {
-        public void CopyTo(Dictionary<string, object> fields, Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> lists)
+        public List<string> NonScalarPaths { get; } = new();
+
+        public void CopyTo(Dictionary<string, object> fields, Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> lists, List<string> nonScalarPaths)
         {
+            nonScalarPaths.AddRange(NonScalarPaths);
             foreach (var (path, value) in Fields)
             {
                 fields[path] = value;
