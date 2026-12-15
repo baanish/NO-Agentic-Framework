@@ -28,6 +28,9 @@ internal sealed class Observation
 
     static bool detonatePatched;
 
+    /// <summary>Missile.PenetrateObject is patched; without it missile_end leaves struck out, so no filter on it can match.</summary>
+    static bool penetratePatched;
+
     /// <summary>The missile inside Missile.TakeDamage, so a detonation there reads as shot down.</summary>
     static Missile? damaging;
 
@@ -65,6 +68,9 @@ internal sealed class Observation
 
     /// <summary>The names spawns gave their missiles, kept past missile_end for the warning_off that follows it.</summary>
     readonly Dictionary<Missile, string> names = new();
+
+    /// <summary>The unit each watched missile last struck, for missile_end's struck; dropped at its missile_end.</summary>
+    readonly Dictionary<Missile, Unit> struck = new();
 
     /// <summary>The player's launches in this mission, each with its launch number and launch speed and Mach, for <see cref="SampleFields.OwnMissiles"/>.</summary>
     readonly List<(Missile Missile, string Key, double LaunchSpeed, double LaunchMach)> ownMissiles = new();
@@ -114,6 +120,7 @@ internal sealed class Observation
 
         watched.Clear();
         names.Clear();
+        struck.Clear();
         Unbind();
         damage = 0;
         damagedParts = 0;
@@ -182,6 +189,16 @@ internal sealed class Observation
                 finalizer: new HarmonyMethod(typeof(Observation), nameof(TakeDamageFinalizer))), takeDamage);
         }
 
+        var penetrate = AccessTools.DeclaredMethod(typeof(Missile), "PenetrateObject", new[] { typeof(IDamageable), typeof(Vector3), typeof(Vector3) });
+        if (penetrate == null)
+        {
+            Plugin.Log.LogWarning("missile_end can't name the unit struck: Missile.PenetrateObject is missing in this game build.");
+        }
+        else
+        {
+            penetratePatched = Plugin.PatchSite(harmony, "naming the unit a missile struck", () => harmony.Patch(penetrate, prefix: new HarmonyMethod(typeof(Observation), nameof(PenetratePrefix))), penetrate).Length == 0;
+        }
+
         var detonate = AccessTools.DeclaredMethod(typeof(Missile), nameof(Missile.Detonate), new[] { typeof(Vector3), typeof(bool), typeof(bool) });
         if (detonate == null)
         {
@@ -218,6 +235,10 @@ internal sealed class Observation
             BindParts(bound);
         }
     }
+
+    /// <summary>The player's missiles from their first physics step until they detonate or are destroyed, each with its launch number.</summary>
+    public IEnumerable<(Missile Missile, string Key)> OwnMissilesInFlight() =>
+        ownMissiles.Where(m => m.Missile != null && !m.Missile.disabled && m.Missile.timeSinceSpawn > 0f).Select(m => (m.Missile, m.Key));
 
     /// <summary>The name a spawn gave this missile, or null; the truth tier keys a missile by it.</summary>
     public string? SpawnName(Missile missile) => names.TryGetValue(missile, out var name) ? name : null;
@@ -912,6 +933,18 @@ internal sealed class Observation
     static void TakeDamageFinalizer(Missile? __state) => damaging = __state;
 
     /// <summary>
+    /// Every impact on a damageable collider goes through Missile.PenetrateObject before the impact fuse detonates, at once or
+    /// after its delay (Missile.cs:1361, 1386, 1426), so the part it hit names the unit; a map building has none (MapBuilding.GetUnit).
+    /// </summary>
+    static void PenetratePrefix(Missile __instance, IDamageable damageable)
+    {
+        if (current != null && current.watched.Contains(__instance) && damageable?.GetUnit() is { } unit && unit != null)
+        {
+            current.struck[__instance] = unit;
+        }
+    }
+
+    /// <summary>
     /// Runs as Missile.Detonate starts, before the missile disables, with the arguments that say what it hit. The game passes
     /// hitTerrain false for the sea: below its surface (Missile.cs:1319) and within 0.2 m of a hit below it (Missile.cs:1381).
     /// </summary>
@@ -935,8 +968,13 @@ internal sealed class Observation
         double? range = UnitRegistry.TryGetUnit(missile.targetID, out var target) && target != null
             ? FastMath.Distance(missile.GlobalPosition(), target.GlobalPosition()) : null;
         string reason = Rules.MissileReason(detonated, range);
-        MissileEvent(EventNames.MissileEnd, missile, (E.Result, Rules.MissileResult(range, reason)), (E.Reason, reason),
-            (E.FlightS, Round(missile.timeSinceSpawn)));
+        var fields = new List<(string Field, object Value)> { (E.Result, Rules.MissileResult(range, reason)), (E.Reason, reason), (E.FlightS, Round(missile.timeSinceSpawn)) };
+        if (penetratePatched)
+        {
+            fields.Add((E.Struck, struck.Remove(missile, out var unit) && unit != null ? GameAi.ShownName(unit) : ""));
+        }
+
+        MissileEvent(EventNames.MissileEnd, missile, fields.ToArray());
         missile.onDisableUnit -= MissileDisabled;
     }
 

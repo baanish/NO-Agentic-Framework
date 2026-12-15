@@ -77,6 +77,7 @@ internal static class ScenarioFileTests
         ("a named value takes its fields and in a condition one comparator; a record of one, or on_minus_off or change anywhere, needs since; log_value needs a group; change reads a number path", NamedValues),
         ("sample_hz is a whole number from 1 to 100, and an engine path keys an engine by its index", SampleRateAndEngines),
         ("an own missile path keys a missile by its launch number from 1, and max reads its peak as a record", OwnMissiles),
+        ("truth.own_missiles keys the player's missile by its launch number, an observer can't read it, and missile_end filters on the unit struck", OwnMissileTruth),
         ("a catalog path written with * for its key is refused in every step that reads a path, naming the key a run reads and the list's count, unless a step declared * as the key", KeyPlaceholderPaths),
         ("time accepts numeric scales from 0 to 4 and refuses missing, nonnumeric or out-of-range scales", TimeScaleRange),
         ("the minimum wall-time budget follows requested acceleration, resume and restart", AcceleratedTimeoutBudget),
@@ -303,6 +304,18 @@ internal static class ScenarioFileTests
         ExpectContains(Errors("{ \"mark\": { \"label\": \"fire\" } }, { \"check\": { \"max\": { \"path\": \"own.missiles.1.type\", \"since\": \"fire\", \"gt\": 1 } } }")[0],
             "steps[1].check.max.path: own.missiles.1.type is not a number, so it has no max");
         ExpectContains(Errors("{ \"check\": { \"max\": { \"path\": \"own.missiles.1.mach\", \"gt\": 1 } } }")[0], "steps[0].check.max: needs \"since\", the mark it counts from");
+    }
+
+    static void OwnMissileTruth()
+    {
+        var s = Parse("{ \"check\": { \"all\": [ { \"path\": \"truth.own_missiles.1.range_m\", \"lt\": 500 }, { \"path\": \"truth.own_missiles.2.closing_mps\", \"gt\": 0 },"
+            + " { \"path\": \"truth.own_missiles.1.target\", \"eq\": \"T1\" }, { \"path\": \"truth.own_missiles.1.pos.y\", \"gt\": 0 } ] } }");
+        ExpectText(string.Join(", ", s.Steps[0].Condition!.Paths), "truth.own_missiles.1.range_m, truth.own_missiles.2.closing_mps, truth.own_missiles.1.target, truth.own_missiles.1.pos.y");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"truth.own_missiles.m1.range_m\", \"lt\": 500 } }")[0],
+            "steps[0].check.path: an own missile is keyed by its launch number, 1 for the player's first in the mission, never \"m1\"");
+        ExpectContains(Errors("{ \"check\": { \"path\": \"truth.own_missiles.1.range_m\", \"lt\": 500 } }", Observer)[0],
+            "truth.own_missiles.1.range_m reads the player's aircraft, and an observer has none");
+        Parse("{ \"check\": { \"event\": \"missile_end\", \"struck\": \"T1\" } }");
     }
 
     static void KeyPlaceholderPaths()

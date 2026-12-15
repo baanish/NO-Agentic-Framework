@@ -904,7 +904,7 @@ public static class EventNames
         [WarningOn] = new[] { EventFields.Missile, EventFields.MissileId, EventFields.Type, EventFields.RangeM, EventFields.BearingDeg },
         [WarningOff] = new[] { EventFields.Missile, EventFields.MissileId, EventFields.Type },
         [OwnLaunch] = new[] { EventFields.MissileId, EventFields.Type, EventFields.Target },
-        [MissileEnd] = new[] { EventFields.Missile, EventFields.MissileId, EventFields.Type, EventFields.Result, EventFields.Reason, EventFields.FlightS },
+        [MissileEnd] = new[] { EventFields.Missile, EventFields.MissileId, EventFields.Type, EventFields.Result, EventFields.Reason, EventFields.FlightS, EventFields.Struck },
         [Damage] = new[] { EventFields.Amount, EventFields.Parts, EventFields.HpFrac },
         [Destroyed] = new[] { EventFields.HpFrac },
         [Eject] = new string[0],
@@ -996,6 +996,13 @@ public static class EventFields
 
     /// <summary>The missile's own clock (Missile.timeSinceSpawn), sim seconds.</summary>
     public const string FlightS = "flight_s";
+
+    /// <summary>
+    /// missile_end: the unit whose collider the missile last struck, named as ai_launch names a target, from the damageable part
+    /// its impact fuse hit (Missile.PenetrateObject); empty when it struck none, as on a proximity fuse, and absent in a game
+    /// build the plugin couldn't patch there, so no filter on it matches.
+    /// </summary>
+    public const string Struck = "struck";
 
     /// <summary>Damage summed over the parts hit, in part hit points (a fresh part has 100).</summary>
     public const string Amount = "amount";
@@ -1448,6 +1455,7 @@ public static class SampleFields
     public static readonly IReadOnlyDictionary<string, string> KeyedLists = new Dictionary<string, string>
     {
         [ThreatsMissiles] = Name, [Contacts] = Name, [OwnEngines] = Name, [OwnMissiles] = Name, [TruthFields.AiList] = Name, [TruthFields.UnitList] = Name, [TruthFields.MissileList] = Name,
+        [TruthFields.OwnMissileList] = Name,
     };
 
     /// <summary>Paths written as true/false.</summary>
@@ -1533,6 +1541,7 @@ public static class TruthFields
     public const string Ai = "ai";
     public const string Units = "units";
     public const string Missiles = "missiles";
+    public const string OwnMissiles = "own_missiles";
     public const string Factions = "factions";
     public const string Supply = "supply";
 
@@ -1585,6 +1594,15 @@ public static class TruthFields
     /// <summary>The missile list's path: <c>truth.missiles.m1.seeker_mode</c> is the missile spawned as m1.</summary>
     public const string MissileList = Truth + "." + Missiles;
 
+    /// <summary>
+    /// The player's missiles in flight, keyed by launch number as <see cref="SampleFields.OwnMissiles"/> is:
+    /// <c>truth.own_missiles.1.range_m</c> is the first's range to its current target.
+    /// </summary>
+    public const string OwnMissileList = Truth + "." + OwnMissiles;
+
+    /// <summary>How fast a missile's range to its target shrinks, m/s, negative while it opens: the relative velocity along the line between them.</summary>
+    public const string ClosingMps = "closing_mps";
+
     /// <summary>The faction block's path: <c>truth.factions.Primeva.alive.FleetCarrier1</c> counts Primeva's live fleet carriers.</summary>
     public const string FactionList = Truth + "." + Factions;
 
@@ -1603,7 +1621,7 @@ public static class TruthFields
         P(AiList, SampleFields.Name), P(AiList, SampleFields.Type), P(AiList, State), P(AiList, Target), P(AiList, Weapon),
         P(UnitList, SampleFields.Name), P(UnitList, SampleFields.Type), P(UnitList, SampleFields.Side),
         P(MissileList, SampleFields.Name), P(MissileList, SampleFields.Type), P(MissileList, Owner), P(MissileList, Target), P(MissileList, Seeker),
-        P(MissileList, SeekerMode),
+        P(MissileList, SeekerMode), P(OwnMissileList, SampleFields.Name), P(OwnMissileList, Target),
     };
 
     /// <summary>Truth paths written as true/false.</summary>
@@ -1618,6 +1636,8 @@ public static class TruthFields
         P(UnitList, SampleFields.Pos, SampleFields.Z), P(UnitList, SampleFields.VelMps, SampleFields.X), P(UnitList, SampleFields.VelMps, SampleFields.Y),
         P(UnitList, SampleFields.VelMps, SampleFields.Z), P(UnitList, SampleFields.RangeM), P(UnitList, TrackErrorM), P(UnitList, SeenByEnemyAgeS),
         MissileList + "." + SampleFields.Count, P(MissileList, SampleFields.Id), P(MissileList, SampleFields.RangeM), SeenByEnemyAgePath,
+        OwnMissileList + "." + SampleFields.Count, P(OwnMissileList, SampleFields.Id), P(OwnMissileList, SampleFields.Pos, SampleFields.X),
+        P(OwnMissileList, SampleFields.Pos, SampleFields.Y), P(OwnMissileList, SampleFields.Pos, SampleFields.Z), P(OwnMissileList, SampleFields.RangeM), P(OwnMissileList, ClosingMps),
         P(FactionList, Supply, SampleFields.AnyKey), P(FactionList, SampleFields.Alive, SampleFields.AnyKey),
     };
 

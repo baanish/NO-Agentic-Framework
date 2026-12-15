@@ -1,0 +1,39 @@
+// Truth: the player's anti-ship missile on its way to a ship spawned 30 km ahead with its air defence off. The run records
+// the missile's range to its target and closing speed just after launch and again 10 km out, then checks that the missile
+// struck the ship. Each record reads its own truth record, so a range and a closing speed recorded one after the other
+// come from consecutive records; for both from one instant, read that truth line in the trace.
+// The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/truth/own_missile_range.scenario.jsonc
+{
+  "mission": "../actions/anti_ship_loadout.mission.json",   // airborne's start: x 27342, 3,000 m MSL, heading north, 220 m/s; AShM1_single on the inner wing pylons
+  "mods": "clean",
+  "timeout": 300,
+  "steps": [
+    // East, toward the sea: north of the start is land, where a ship spawn is refused
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 90, "throttle": 0.8 } },
+    { "wait": { "all": [ { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, { "path": "own.hdg_deg", "near": 90, "tol": 3 } ] },
+      "timeout": 60, "hold": 2, "label": "level at 3,000 m, heading east" },
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] }, "label": "the KR-67 is up" },
+    { "spawn": { "kind": "ship", "type": "SmallCarrier1", "faction": "Boscali", "back_m": -30000, "name": "S1", "air_defence": false } },
+    { "track": { "unit": "S1" } },
+    { "require": { "path": "contacts.S1.live", "eq": true }, "within": 5, "label": "the player's side tracks S1" },
+    // Stations number each distinct weapon in hardpoint-set order: 0 gun, 1 AAM-29, 2 IRM-S2, 3 the anti-ship missile
+    { "act": { "station": 3 } },
+    { "act": { "target": "S1" } },
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.target", "eq": "S1" }, { "path": "own.station.ammo", "eq": 2 } ] },
+      "label": "the anti-ship station holds 2 and S1 is the only target" },
+    { "mark": { "label": "fire" } },
+    { "act": { "fire": 0.2 } },   // one missile: the hold is shorter than its fire interval
+    { "require": { "event": "own_launch", "type": "AShM1", "target": "S1", "since": "fire" }, "within": 2, "label": "the player launched an AShM1 at S1" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 270, "throttle": 0.8 } },   // turn away, so the shot is the missile's alone
+    { "require": { "path": "truth.own_missiles.1.target", "eq": "S1" }, "within": 2, "label": "the player's first missile flies at S1" },
+    { "record": { "path": "truth.own_missiles.1.range_m" }, "label": "range to S1 just after launch (m)" },
+    { "record": { "path": "truth.own_missiles.1.closing_mps" }, "label": "closing speed just after launch (m/s)" },
+    { "wait": { "path": "truth.own_missiles.1.range_m", "lt": 10000 }, "timeout": 120, "label": "the missile is 10 km from S1" },
+    { "record": { "path": "truth.own_missiles.1.range_m" }, "label": "range to S1 10 km out (m)" },
+    { "record": { "path": "truth.own_missiles.1.closing_mps" }, "label": "closing speed 10 km out (m/s)" },
+    { "record": { "path": "truth.own_missiles.1.pos.y" }, "label": "the missile's altitude 10 km out (m)" },
+    { "check": { "event": "missile_end", "type": "AShM1", "reason": "impact", "struck": "S1", "since": "fire" }, "within": 120, "label": "the AShM1 struck S1" },
+    { "record": { "event": "missile_end", "field": "flight_s", "since": "fire" }, "label": "the missile's time from launch to the hit (s)" },
+  ],
+}

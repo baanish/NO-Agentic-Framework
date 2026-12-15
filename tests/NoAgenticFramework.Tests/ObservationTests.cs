@@ -15,6 +15,7 @@ internal static class ObservationTests
         ("pitch is nose up positive and roll is right wing down positive", Attitude),
         ("the gear's game states read as up, down, extending, retracting or unknown", Gear),
         ("a missile ends as a hit only within 200 m of its target, and its reason follows Detonate's arguments", MissileEnd),
+        ("a missile's closing speed is its velocity relative to its target along the line to it, negative while the range opens", ClosingSpeed),
         ("a part counts by its hit points as a fraction of new, and none once detached", PartHealth),
         ("a list of strings reads as one string and its count, a keyed list keys only the items with a name, and a watched name counts its visible instances", Flattening),
         ("every field a recorded sample holds is in the catalog", RecordedSampleMatchesCatalog),
@@ -224,6 +225,19 @@ internal static class ObservationTests
         };
         ExpectText(string.Join(" ", reasons), "proximity impact terrain terrain self_destruct self_destruct removed shot_down shot_down");
         Expect(reasons.All(EventNames.Choices[EventFields.Reason].Contains), "every reason is one lint knows");
+    }
+
+    static void ClosingSpeed()
+    {
+        var closing = new[]
+        {
+            Rules.ClosingMps((0, 0, 1000), (0, 0, 600 - -200)),
+            Rules.ClosingMps((0, 0, 1000), (0, 0, 600 - 250)),
+            Rules.ClosingMps((3000, 0, 4000), (0, 0, 600)),
+            Rules.ClosingMps((0, 0, -1000), (0, 0, 600)),
+            Rules.ClosingMps((0, 0, 0), (0, 0, 600)),
+        };
+        ExpectText(string.Join(" ", closing.Select(Number)), "800 350 480 -600 0");
     }
 
     static void NameSweep()
