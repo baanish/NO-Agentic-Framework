@@ -137,12 +137,15 @@ internal static class SeededRun
         seed = value;
         trace = runTrace;
         CosmeticRandom.Reset(value);
-        Time.captureDeltaTime = Time.fixedDeltaTime;
         Tick();
         Plugin.Log.LogInfo(FormattableString.Invariant($"Seed {value}: one physics step of {Time.fixedDeltaTime} s a frame, {cosmeticSites.Values.Sum()} cosmetic call sites on their own stream"));
     }
 
-    /// <summary>Holds the frame cap at the sim speed and vsync off, each frame, since the game sets both again on a state change or a settings apply.</summary>
+    /// <summary>
+    /// Holds one physics step a frame, the frame cap at the sim speed and vsync off, each frame: the engine clears
+    /// captureDeltaTime as its first frame starts, after the plugin loads, and the game sets the cap and vsync again on a
+    /// state change or a settings apply.
+    /// </summary>
     internal static void Tick()
     {
         if (!Active)
@@ -159,6 +162,11 @@ internal static class SeededRun
         if (QualitySettings.vSyncCount != 0)
         {
             QualitySettings.vSyncCount = 0;
+        }
+
+        if (Time.captureDeltaTime != Time.fixedDeltaTime)
+        {
+            Time.captureDeltaTime = Time.fixedDeltaTime;
         }
     }
 

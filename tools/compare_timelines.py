@@ -3,7 +3,7 @@
 Usage: python tools/compare_timelines.py <run folder> <run folder>
 
 Each run's game events (the ones the game raises, not the framework's own such as time_scale or mark) are listed with
-their sim time since the run's first seed event and their fields. Exit 0 when both lists match, 1 at the first
+the physics steps since the run's first seed event, one a frame under --seed, and their fields. Exit 0 when both lists match, 1 at the first
 difference, 2 when a run has no trace, a malformed trace line or no seed event.
 """
 
@@ -43,7 +43,7 @@ def timeline(folder):
         print(f"{folder}: no seed event; was it run with --seed?")
         sys.exit(2)
     return pin.get("seed"), [
-        f"{r['t'] - pin['t']:.3f} {r['name']} " + " ".join(f"{k}={v}" for k, v in sorted(r.items()) if k not in SKIP_FIELDS | {"name"})
+        f"step {r['f'] - pin['f']} {r['name']} " + " ".join(f"{k}={v}" for k, v in sorted(r.items()) if k not in SKIP_FIELDS | {"name"})
         for r in events if r.get("name") in GAME_EVENTS and r["t"] >= pin["t"]]
 
 
