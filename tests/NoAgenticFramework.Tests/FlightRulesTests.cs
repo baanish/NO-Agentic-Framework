@@ -68,16 +68,21 @@ internal static class FlightRulesTests
     {
         var args = new Dictionary<string, string> { ["mode"] = "gun", ["target"] = "bandit", ["throttle"] = "1", ["bank_deg"] = "70", ["max_g"] = "7" };
         Expect(FlightPath.Parse(args, out var gun) == null, "gun");
-        Expect(gun.GunBank(10, 1, 45) == 10, "the bank holds near the gun line");
-        Expect(gun.GunBank(0, 14, 45) == 45 && gun.GunBank(0, 14, -45) == -45, "roll the lead into the lift plane");
-        Expect(gun.GunBank(50, 30, 90) == 70 && gun.GunBank(0, 30, -160) == -70, "never past bank_deg, a lead below the wings toward its side");
-        Expect(gun.GunLoad(1, 250, 0, 0, 0) == 1, "on the lead, hold the gravity the wings carry");
-        Expect(MathF.Abs(gun.GunLoad(1, 250, 1, 0, 0) - (1 + 250 * FlightPath.GunRatePerS * MathF.PI / 180 / 9.81f)) < 1e-4f, "one degree above asks for its pitch rate");
-        Expect(gun.GunLoad(0.5f, 250, 30, 0, 0) == 7 && gun.GunLoad(1, 1000, 2, 180, 0) == -0.5f, "the full max_g to track, a -0.5 g push");
-        Expect(gun.GunLoad(1, 250, 1, 180, 0) < 1, "a lead just below the gun line gets a push");
-        Expect(gun.GunLoad(1, 250, 31.6f, 161.6f, 0) == 1 && gun.GunLoad(1, 250, 30, 170, 0) == 1, "no push in a bank toward a lead well below, which would turn away from it");
-        Expect(FlightPath.GunIntegral(0, 2, 0, 1) > 0 && FlightPath.GunIntegral(0.1f, 6, 0, 1) == 0 && FlightPath.GunIntegral(0.1f, 6, 90, 1) == 0
-            && FlightPath.GunIntegral(0.15f, 5, 0, 10) == FlightPath.GunIntegralLimitRps, "the integral runs near the lead, resets away from it on any side and is capped");
+        static bool Near(float a, float b) => MathF.Abs(a - b) < 1e-3f;
+        var (bank, elev) = gun.GunSteer(10, 1, 45);
+        Expect(bank == 10 && Near(elev, MathF.Cos(MathF.PI / 4)), "near the gun line the bank holds and the pitch takes the lead's height");
+        (bank, elev) = gun.GunSteer(0, 14, -45);
+        Expect(Near(bank, -45) && Near(elev, 14), "roll the lead above the gun line, then pull all of it");
+        (bank, elev) = gun.GunSteer(0, 31.6f, 161.6f);
+        Expect(Near(bank, -18.4f) && Near(elev, -31.6f), "a lead below that no bank within the limit puts above: roll it below and push");
+        (bank, elev) = gun.GunSteer(0, 30, 90);
+        Expect(bank == 70 && elev > 0, "a lead abeam: bank to the limit toward it and pull, as a slice turn");
+        Expect(MathF.Abs(gun.GunSteer(5, 30, 179).Bank - gun.GunSteer(5, 30, -179).Bank) < 3, "a lead straight below gives one bank, not a flip between sides");
+        Expect(gun.GunLoad(1, 250, 0, 0) == 1, "on the lead, hold the gravity the wings carry");
+        Expect(MathF.Abs(gun.GunLoad(1, 250, 1, 0) - (1 + 250 * FlightPath.GunRatePerS * MathF.PI / 180 / 9.81f)) < 1e-4f, "one degree above asks for its pitch rate");
+        Expect(gun.GunLoad(0.5f, 250, 30, 0) == 7 && gun.GunLoad(1, 250, -30, 0) == -0.5f, "the full max_g to track, a -0.5 g push");
+        Expect(FlightPath.GunIntegral(0, 2, 2, 1) > 0 && FlightPath.GunIntegral(0.1f, 6, 0, 1) == 0
+            && FlightPath.GunIntegral(0.15f, 5, 5, 10) == FlightPath.GunIntegralLimitRps, "the integral runs near the lead, resets away from it on any side and is capped");
     }
 
     static void ThrottleRamp()

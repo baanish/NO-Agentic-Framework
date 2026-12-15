@@ -904,14 +904,14 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   - The lead point is the game AI's own for its guns: the lead time from the gun's muzzle speed
     and the game's bullet drag model, then the target's velocity and acceleration over that time,
     raised by the bullet's drop. The gun line is the mean direction of the station's guns.
-  - Each physics step rolls the lead point into the lift plane, up to `bank_deg`, and pulls the
-    gun line onto it. The pull asks for 1.5 degrees per second of pitch rate per degree of
-    elevation error, plus an integral within 5 degrees of the lead that removes the steady error
-    of a line of sight that keeps turning. Any load up to `max_g` is available for that pull,
-    not only the `1 / cos(bank)` of a level turn, which caps a path's turn at 75 degrees of bank
-    to 3.9 g. Within 2 degrees the bank holds, and within 5 the rudder trims the last error
-    sideways. A lead just below the gun line gets a push. One well below the wings gets a bank
-    toward its side and a pull, a slice turn, since `bank_deg` never rolls the aircraft over.
+  - Each physics step banks to put the lead point straight above the gun line and pulls onto it.
+    When that bank is past `bank_deg`, it banks to put the lead straight below and pushes, and
+    when that is past the limit too, it banks to the limit toward the lead and pulls, a slice
+    turn. The pull asks for 1.5 degrees per second of pitch rate per degree of elevation error,
+    plus an integral within 5 degrees of the lead that removes the steady error of a line of
+    sight that keeps turning. Any load up to `max_g` is available for that pull, not only the
+    `1 / cos(bank)` of a level turn, which caps a path's turn at 75 degrees of bank to 3.9 g.
+    Within 2 degrees the bank holds, and within 5 the rudder trims the last error sideways.
   - A projected floor crossing takes priority, with the path's wings level pull. The floor is a
     recovery, as in `mode=path`, not a clearance guarantee.
   - `fly.mode` and `own.pilot` read `gun`. `fly.boresight_err_deg` reads the degrees between

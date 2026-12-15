@@ -373,7 +373,7 @@ internal static class Fly
     /// Turns the gun line onto the game AI's own gun lead (AIPilotCombatModes.cs:696-728): the lead time from the game's
     /// bullet drag model (TargetCalc.TargetLeadTime), then the target's velocity and acceleration over it, raised by the
     /// bullet's drop. The bank rolls the lead into the lift plane and the load pulls the gun line onto it, each under the
-    /// command's limits (<see cref="FlightPath.GunBank"/>, <see cref="FlightPath.GunLoad"/>); a projected floor crossing
+    /// command's limits (<see cref="FlightPath.GunSteer"/>, <see cref="FlightPath.GunLoad"/>); a projected floor crossing
     /// takes priority with the path's wings level pull. Rudder trims the last 5 degrees sideways.
     /// </summary>
     static void FollowGun(Aircraft ac, FlightPath command, float strength)
@@ -404,9 +404,9 @@ internal static class Fly
         }
         else
         {
-            gunIntegral = FlightPath.GunIntegral(gunIntegral, AimErrDeg, rollTo, Time.fixedDeltaTime);
-            bank = command.GunBank((float)ObservationRules.RollDeg(t.right.y, t.up.y), AimErrDeg, rollTo);
-            load = command.GunLoad(t.up.y, ac.rb.velocity.magnitude, AimErrDeg, rollTo, gunIntegral);
+            (bank, float elev) = command.GunSteer((float)ObservationRules.RollDeg(t.right.y, t.up.y), AimErrDeg, rollTo);
+            gunIntegral = FlightPath.GunIntegral(gunIntegral, AimErrDeg, elev, Time.fixedDeltaTime);
+            load = command.GunLoad(t.up.y, ac.rb.velocity.magnitude, elev, gunIntegral);
         }
         float side = AimErrDeg * Mathf.Sin(rollTo * Mathf.Deg2Rad);
         Steer(ac, bank, load, AimErrDeg > 5 ? 0 : Mathf.Clamp(side * Mathf.Deg2Rad * 2, -0.2f, 0.2f), command.Throttle, strength);
