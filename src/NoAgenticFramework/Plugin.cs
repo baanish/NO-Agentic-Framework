@@ -113,6 +113,7 @@ public sealed class Plugin : BaseUnityPlugin
         airbaseSpawn = AirbaseSpawn.Load(args);
         int hz = Array.IndexOf(args, Protocol.SampleHzFlag) is int i and >= 0 && i + 1 < args.Length && int.TryParse(args[i + 1], out var asked) ? asked : Protocol.TraceHz;
         trace = new Trace(Path.Combine(runDir, Protocol.TraceFileName), hz);
+        File.WriteAllText(Path.Combine(runDir, StepStamps.ReplayFile), "");
         observation = new Observation(trace, ui);
         writeSample = observation.WriteSample;
         BepInEx.Logging.Logger.Listeners.Add(trace);
@@ -1048,13 +1049,13 @@ public sealed class Plugin : BaseUnityPlugin
 
         return StepQueue.Enqueue(stamp.Substring(prefix.Length), step =>
         {
-            var reply = Handle(name, rest, handler);
+            var reply = Handle(name, rest, handler, step);
             reply[ReplyFields.RanAtStep] = step;
             trace!.Command(name, arguments, JsonConvert.SerializeObject(reply));
         }, why => trace!.Command(name, arguments, JsonConvert.SerializeObject(Refuse(why))));
     }
 
-    Dictionary<string, object?> Handle(string name, string[] arguments, Func<Dictionary<string, string>, Dictionary<string, object?>> handler)
+    Dictionary<string, object?> Handle(string name, string[] arguments, Func<Dictionary<string, string>, Dictionary<string, object?>> handler, long? stamped = null)
     {
         var args = new Dictionary<string, string>();
         foreach (var a in arguments)
@@ -1115,7 +1116,13 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse($"--headless draws no scene, so {name} would capture an empty frame; run without --headless");
         }
 
-        return handler(args);
+        var result = handler(args);
+        if ((StepStamps.ChangesSim(name, arguments) || name == CommandNames.Time && !SeededRun.Active) && result[ReplyFields.Ok] is true)
+        {
+            var row = new { name, args = arguments, step = stamped ?? StepQueue.Step, at_step = stamped };
+            File.AppendAllText(Path.Combine(runDir, StepStamps.ReplayFile), JsonConvert.SerializeObject(row) + "\n");
+        }
+        return result;
     }
 
     internal static Dictionary<string, object?> Ok() => new() { [ReplyFields.Ok] = true };

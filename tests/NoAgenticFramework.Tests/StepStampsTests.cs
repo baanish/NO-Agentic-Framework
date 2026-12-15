@@ -10,8 +10,46 @@ internal static class StepStampsTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("a stamp runs on its own step when ahead, on the next step for next or a step already past (late), and refuses anything else", Resolve),
+        ("replay takes a run folder and cannot override its seed", ReplayCli),
+        ("replay replaces next with execution steps and refuses a missing, reordered or wall-clock command", ReplaySteps),
         ("lint takes at_step on a stamped command as a whole number or next, and refuses another value, an act that takes effect on a later frame, or a command that takes no stamp", Lint),
     };
+
+    static void ReplayCli()
+    {
+        Expect(CliArguments.Validate(["replay", "source"]) is null, "replay takes a run folder");
+        Expect(CliArguments.Validate(["replay"]) is not null, "missing source");
+        Expect(CliArguments.Validate(["replay", "source", "--seed", "2"]) is not null, "the source owns its seed");
+    }
+
+    static void ReplaySteps()
+    {
+        Expect(StepStamps.ChangesSim("time", ["scale=0.0"]), "a pause stops physics");
+        Expect(!StepStamps.ChangesSim("time", ["scale=4"]), "a seeded frame cap does not change physics");
+        Expect(!StepStamps.ChangesSim("config", ["key=a"]), "reading config does not change it");
+        Expect(!StepStamps.ChangesSim("config", ["value=b", "dry_run=true"]), "a config probe writes nothing");
+        Expect(StepStamps.ChangesSim("config", ["value=b"]), "a config write changes the run");
+        Step down = new() { Kind = "act", Args = ["gear=down", "at_step=next"] };
+        Step up = down with { Args = ["gear=up", "at_step=next"] };
+        const string first = """{"name":"act","args":["gear=down"],"step":245,"at_step":245}""";
+        const string second = """{"name":"act","args":["gear=up"],"step":486,"at_step":486}""";
+        var steps = Replay.Stamp([down, new Step { Kind = "sleep" }, up], [first, second]);
+        Expect(steps[0].Replayed && !steps[1].Replayed && steps[2].Replayed, "only the logged commands are prequeued");
+        ExpectText(string.Join(" ", steps[0].Args), "gear=down at_step=245");
+        ExpectText(steps[1].Kind, "sleep");
+        ExpectText(string.Join(" ", steps[2].Args), "gear=up at_step=486");
+        void Refused(string reason, params string[] rows)
+        {
+            try { Replay.Stamp([down, up], rows); }
+            catch (ScenarioException e) { ExpectContains(e.Message, reason); return; }
+            throw new Exception($"expected refusal: {reason}");
+        }
+        Refused("missing act", first);
+        Refused("does not match", second, first);
+        Refused("invalid physics step", first, second.Replace("486", "91"));
+        Refused("between physics steps", first.Replace("\"at_step\":245", "\"at_step\":null"), second);
+        Refused("outside the scenario", first, second, second);
+    }
 
     static void Resolve()
     {

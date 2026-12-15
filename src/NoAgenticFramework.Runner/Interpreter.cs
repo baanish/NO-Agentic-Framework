@@ -94,6 +94,18 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
             Ready = true;
             tick();
+            replayFrom = trace.Records.Count;
+            foreach (var step in scenario.Steps.Where(s => s.Replayed))
+            {
+                CheckStop();
+                var queued = Command(step, queueOnly: true);
+                if (queued.Outcome != Outcome.Pass)
+                {
+                    Gate(Outcome.Inconclusive, queued.Detail);
+                    AwaitOwner();
+                    return;
+                }
+            }
             int? commandFrom = null;
             Handoff? handoff = null;
             for (int index = 0; index < scenario.Steps.Count; index++)
@@ -159,6 +171,13 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     return;
                 }
 
+                if (step.Replayed)
+                {
+                    int start = replayFrom - 1;
+                    var frame = trace.Records[start].Text(RecordFields.Frame);
+                    while (start > 0 && trace.Records[start - 1].Text(RecordFields.Frame) == frame) start--;
+                    commandFrom = Math.Min(commandFrom ?? from, start);
+                }
                 commandFrom = CommandWindow(step, commandFrom, from);
                 if (!FinishVideos(wait: false))
                 {
@@ -787,7 +806,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         return result.Outcome == Outcome.Pass || Gate(Outcome.Inconclusive, result.Detail);
     }
 
-    StepResult Command(Step step, bool clientDamage = false)
+    int replayFrom;
+
+    StepResult Command(Step step, bool clientDamage = false, bool queueOnly = false)
     {
         if (Takeover() is not null)
         {
@@ -797,6 +818,11 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         int from = trace.Records.Count;
         try
         {
+            if (step.Replayed && !queueOnly)
+            {
+                var error = AwaitStamped(step, replayFrom);
+                return new StepResult(step.Kind, step.Label, error is null ? Outcome.Pass : Outcome.Inconclusive, trace.LatestT, error ?? "replayed");
+            }
             JsonElement reply;
             if (clientDamage)
             {
@@ -837,7 +863,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     $"setup: {step.Kind} reached the game after its step had passed, so it runs late on step {reply.GetProperty(CommandArgs.AtStep)}; stamp a later step");
             }
 
-            if (reply.TryGetProperty(ReplyFields.Queued, out _) && AwaitStamped(step, from) is { } unrun)
+            if (!queueOnly && reply.TryGetProperty(ReplyFields.Queued, out _) && AwaitStamped(step, from) is { } unrun)
             {
                 return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, unrun);
             }
@@ -1075,15 +1101,17 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         while (true)
         {
             trace.ReadNew();
-            var ran = trace.Records.Skip(seen).FirstOrDefault(r => r.Kind == RecordKinds.Command && r.Text(RecordFields.Name) == step.Kind
-                && (r.Fields.ContainsKey(RecordFields.Reply + "." + ReplyFields.RanAtStep) || r.Fields.GetValueOrDefault(RecordFields.Reply + "." + ReplyFields.Ok) is false));
-            if (ran is not null)
+            for (; seen < trace.Records.Count; seen++)
             {
+                var ran = trace.Records[seen];
+                if (ran.Kind != RecordKinds.Command || ran.Text(RecordFields.Name) != step.Kind
+                    || (!ran.Fields.ContainsKey(RecordFields.Reply + "." + ReplyFields.RanAtStep) && ran.Fields.GetValueOrDefault(RecordFields.Reply + "." + ReplyFields.Ok) is not false))
+                    continue;
+                if (step.Replayed) replayFrom = seen + 1;
                 return ran.Fields.GetValueOrDefault(RecordFields.Reply + "." + ReplyFields.Ok) is true ? null
                     : $"setup: {step.Kind} refused on its step: {ran.Text(RecordFields.Reply + "." + ReplyFields.Refused)}";
             }
 
-            seen = trace.Records.Count;
             if (Halted(ref lastT, ref lastAdvance) is { } why)
             {
                 return why;

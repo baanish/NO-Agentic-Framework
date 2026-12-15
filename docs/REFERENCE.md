@@ -1082,8 +1082,7 @@ Where two runs of one seed still split:
 
 - **A command that changes the sim.** The runner's message lands on whatever frame the game reads it
   in, so `fly`, `act`, `spawn`, `ai`, `config`, `respawn`, `restart`, `freeze` and the like act on a
-  different step each run. Until a command can name its step, write a seeded scenario that only
-  waits, sleeps, checks, records and marks after the mission starts.
+  different step each run unless the command takes `at_step` and names the same step each time.
 - **AI input reads.** An AI aircraft's inputs can differ a few steps before any physics differs,
   typically from about 40 s in. Two known causes are outside the seed's reach: the framework's
   samples read the player's side's tracks on wall-clock frames, and the game stores a live track's
@@ -1092,6 +1091,29 @@ Where two runs of one seed still split:
   phase drawn while loading.
 - **The ground collision line test.** With both of those held still, the next known split is a line
   test against the terrain that returns a different hit from the same position, at about 13 to 15 s.
+
+## Replay a seeded run
+
+`no-agentic replay <run folder>` runs the original scenario again with its seed and graphics mode.
+It writes a new run folder and returns the new verdict. Compare the game events separately with
+`python tools/compare_timelines.py <source run folder> <replay run folder>`. Matching commands do not
+pin AI track reads, radar sweeps or terrain hits (see "Seeded runs").
+
+The game writes `replay.jsonl` beside the trace, one row per successful sim command in execution
+order. `name` and `args` omit the request's stamp. `step` counts physics steps since mission start,
+null before it. `at_step` is the step that ran the command, including for `next`, or null for a
+command between steps. A queued reply is not an execution. Reads, marks and frame cap changes do
+not change the sim.
+
+- Use a finished `run` with `--seed`, one mission start, `"mods": "clean"`, no plugins, no takeover
+  and no Steam launch or extra game arguments. Keep the scenario at its original path. Replay
+  checks the game build, framework version, scenario and mission before launch.
+- Stamp every `fly` and `act` (`gear`, `station`, `target` or `eject`). Replay refuses other sim
+  commands, such as `spawn`, `restart` or held input, and unstamped commands: moving a command
+  from between steps into a physics step can change its effect.
+- Replay queues up to 64 recorded commands at ready, in order. Leave time before the first one.
+  A late or refused command makes the run INCONCLUSIVE. The original checks and waits still run,
+  but they no longer decide when a queued command fires.
 
 ## Measurements
 
