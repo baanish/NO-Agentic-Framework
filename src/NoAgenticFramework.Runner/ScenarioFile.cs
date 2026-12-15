@@ -902,7 +902,7 @@ public static class ScenarioFile
             $"{CommandArgs.Pointer}=<place>|{CommandArgs.ModeOff}", $"{CommandArgs.Drag}=<place> with {CommandArgs.From}=<place> and an optional {CommandArgs.Button}",
             $"{CommandArgs.Anchor}=<x>,<y> for a named UI pointer or drag end, {CommandArgs.FromAnchor}=<x>,<y> for a named UI drag start (rect fractions from 0 to 1, bottom left to top right)",
             $"{CommandArgs.Scroll}=<notches>", $"{CommandArgs.Text}=<characters>", $"a tap and a drag take {CommandArgs.Frames}=<count> or {CommandArgs.Seconds}=<sim seconds>" });
-        Line($"  {CommandNames.ConfigMenu} {CommandArgs.Show} (Configuration Manager's window)", new[] { $"true, with an optional {CommandArgs.Search}", "false" });
+        Line($"  {CommandNames.ConfigMenu} {CommandArgs.Show} (Configuration Manager's window)", new[] { $"true, with optional {CommandArgs.Search} and {CommandArgs.Hover} (setting name)", "false" });
         Line($"  {CommandNames.Freeze} and {CommandNames.Unfreeze} (single player)", new[] { "a pair around a capture: time stands still between them and the scale before the freeze comes back at the unfreeze",
             "hold, for, within and timeout between them count wall seconds", $"{CommandNames.Time}, {CommandNames.Restart}, {StepKinds.Sleep} and {StepKinds.Slices} between them are refused" });
         Line($"  {CommandNames.Camera} modes, each with all of its arguments", CameraRules.Shapes.Select(m => m.Value.Length > 0 ? $"{m.Key} ({string.Join(" ", m.Value)}"

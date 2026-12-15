@@ -1,0 +1,16 @@
+// Build the fixture mod first. This example uses Configuration Manager enabled in the install.
+// In shots/busy-ms.png, look for the description beginning "Milliseconds the mod busy-waits".
+{
+  "mission": "airborne",
+  "mods": "mirror",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "config_menu": { "show": true, "search": "agenticfixture BusyMs", "hover": "BusyMs" } },
+    { "wait": { "path": "own.alive", "eq": true }, "hold": 1, "timeout": 5, "label": "let the menu draw the tooltip" },
+    { "screenshot": { "name": "busy-ms" } },
+    { "config_menu": { "show": false } },
+    { "check": { "path": "own.alive", "eq": true } }
+  ]
+}

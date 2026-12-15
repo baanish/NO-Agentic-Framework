@@ -236,6 +236,10 @@ A mod that reads the keyboard or mouse itself (a hotkey through `Input.GetKeyDow
 
 `examples/fixture/input_keys_and_pointer.scenario.jsonc` drives a key, a combo read by name, a hover, scroll, a drag and typed text against the fixture mod.
 
+## Capture a setting's tooltip
+
+Use `{ "config_menu": { "show": true, "search": "agenticfixture BusyMs", "hover": "BusyMs" } }`. The virtual pointer from `input` does not reach this IMGUI window. Search by plugin and setting to bring the label into view, then give the menu time to draw before `screenshot`. Inspect the picture: opening the window does not prove the label matched or had a tooltip. See `examples/fixture/config_menu_hover.scenario.jsonc`.
+
 ## Drive a UI no command reaches with computer use
 
 Some interactions have no command: a mod's mouse-driven map tool, an IMGUI window such as NO-Autopilot's F8 window, a menu or settings flow. Look for an in-process seam first (`config` sets what a Configuration Manager window would); for the rest, run a computer-use session, in which Codex's own computer use drives that one interaction and the framework sets up and judges. Never use it for flight or timed input: OS input arrives as taps rather than held keys, and Escape and the lock screen stop it.

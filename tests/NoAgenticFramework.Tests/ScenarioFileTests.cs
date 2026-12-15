@@ -61,7 +61,7 @@ internal static class ScenarioFileTests
         ("a container watch supplies combined text to ordinary visible checks", UiContainerWatch),
         ("config seeds and steps take their arguments; a seed is a string, a number or true/false", ConfigArguments),
         ("a config step needs a value, and in clean a config GUID must be a plugin the run loads", ConfigLint),
-        ("config_menu takes show=true with an optional search, or show=false alone, and lint refuses the rest at its step", ConfigMenuArgs),
+        ("config_menu takes show=true with optional search and hover, or show=false alone", ConfigMenuArgs),
         ("track takes exactly one of unit or release, each naming a mission unit or an earlier spawn, and lint refuses the rest at its step", TrackArgs),
         ("a freeze pairs with an unfreeze after it, nests in none, and holds no time, restart or slices step; its holds count wall seconds in the budget", FreezePairs),
         ("a missing or wrong-shaped ui gets one error naming it; with_text \"\" is refused; a screenshot names one file, unique in any case", UiArgumentsAndShots),
@@ -632,6 +632,10 @@ internal static class ScenarioFileTests
 
         Expect(Parse("{ \"config_menu\": { \"show\": true, \"search\": \"com.example.mymod\" } }, { \"config_menu\": { \"show\": false } }, " + Check).Steps.Count == 3,
             "lint takes an open with a search and a close");
+        Expect(Parse("{ \"config_menu\": { \"show\": true, \"search\": \"com.example.mymod\", \"hover\": \"Show hints\" } }, " + Check).Steps.Count == 2,
+            "lint takes a setting name with spaces alongside the search");
+        ExpectText(string.Join(" | ", Errors("{ \"config_menu\": { \"show\": false, \"hover\": \"Hints\" } }, { \"config_menu\": { \"show\": true, \"hover\": \"  \" } }, " + Check)),
+            "steps[0].config_menu: hover= goes with show=true only | steps[1].config_menu: hover= needs a setting name");
         ExpectText(string.Join(" | ", Errors("{ \"config_menu\": { \"show\": \"open\" } }, " + Check)),
             "steps[0].config_menu: show=open: use show=true to open Configuration Manager's window or show=false to close it");
     }

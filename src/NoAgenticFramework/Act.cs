@@ -770,6 +770,12 @@ internal static class Act
             return Plugin.Refuse($"Configuration Manager {info.Metadata.Version} has no settable SearchString");
         }
 
+        args.TryGetValue(CommandArgs.Hover, out var hover);
+        if (!ConfigMenuHover.Set(type, hover))
+        {
+            return Plugin.Refuse($"Configuration Manager {info.Metadata.Version} does not support hovering a setting");
+        }
+
         window.SetValue(info.Instance, args[CommandArgs.Show] == "true", null);
         if (searching)
         {
