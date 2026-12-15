@@ -33,8 +33,8 @@
     { "act": { "fire": 0.2 } },   // one missile: the hold is shorter than its fire interval
     { "wait": { "event": "own_launch", "type": "AAM1", "target": "T1" }, "timeout": 2, "label": "the player launched an MMR-S3 (AAM1) at T1" },
     { "check": { "all": [ { "path": "own.stations.3.ammo", "eq": 3 }, { "path": "own.stations.1.ammo", "eq": 6 },
-                          { "path": "own.stations.2.ammo", "eq": 2 } ] },
+                          { "path": "own.stations.2.ammo", "eq": 2 }, { "path": "own.stations.0.ammo", "eq": 540 } ] },
       "within": 1, "label": "station 3 lost one MMR-S3 and the other stations kept theirs" },
-    { "check": { "custom": { "name": "StationSamples" } }, "label": "every sample since listed holds all four stations, p95 cost at most 2 ms" },
+    { "check": { "custom": { "name": "StationSamples" } }, "within": 10, "label": "every sample since listed holds all four stations, p95 cost at most 2 ms" },
   ],
 }
