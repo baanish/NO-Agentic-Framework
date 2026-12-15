@@ -624,7 +624,7 @@ public static class ReplyFields
     public const string Count = "count";
     public const string Launches = "launches";
 
-    /// <summary>The events whose game subscriptions are bound to the current player aircraft.</summary>
+    /// <summary>The events whose game subscriptions are bound to the current player aircraft, then mission_end once its patch holds.</summary>
     public const string Bound = "bound";
 
     // A spawn's reply: the missile's or unit's id and its range from the player as placed.
@@ -847,6 +847,13 @@ public static class EventNames
     /// <c>bound</c> lists the subscribed events bound on the new aircraft, space-separated.
     /// </summary>
     public const string MissionReady = "mission_ready";
+
+    /// <summary>
+    /// The game decided the mission (GameManager.FinishGame): <c>resolution</c> victory or defeat, at <c>mission_time_s</c>. The end
+    /// screen after it pauses single player (LeaderboardMenu.cs:119): at once for an objective's end (FactionHQ.cs:2080), 5 s
+    /// after the player's aircraft is lost for a defeat with no respawn (Player.cs:1120), so sim time stops after it.
+    /// </summary>
+    public const string MissionEnd = "mission_end";
     public const string Respawned = "respawned";
     public const string RespawnFailed = "respawn_failed";
 
@@ -930,6 +937,7 @@ public static class EventNames
         [Respawned] = new[] { CommandArgs.Airbase, EventFields.Type, EventFields.Bound },
         [RespawnFailed] = new[] { CommandArgs.Airbase, EventFields.Type, ReplyFields.Refused },
         [MissionReady] = new[] { EventFields.Mission, EventFields.Type, EventFields.Bound },
+        [MissionEnd] = new[] { EventFields.Resolution, EventFields.MissionTimeS },
         [HumanInput] = new[] { EventFields.Device },
         [FocusChanged] = new[] { SampleFields.Focused },
         [InputLocked] = new[] { EventFields.Maps },
@@ -975,6 +983,7 @@ public static class EventNames
     {
         [RecordFields.By] = new[] { ByGame, ByAgentic, ByHuman },
         [EventFields.Result] = new[] { EventFields.Hit, EventFields.Miss },
+        [EventFields.Resolution] = new[] { EventFields.Victory, EventFields.Defeat },
         [EventFields.Reason] = new[] { EventFields.ShotDown, EventFields.Terrain, EventFields.Impact, EventFields.Proximity, EventFields.SelfDestruct, EventFields.Removed },
         [EventFields.State] = SampleFields.GearStates,
         [EventFields.Device] = new[] { EventFields.Key, EventFields.Mouse },
@@ -1032,6 +1041,9 @@ public static class EventFields
     public const string State = "state";
 
     public const string Hit = "hit";
+
+    /// <summary>mission_end: how the game decided the mission for the player's side.</summary>
+    public const string Resolution = "resolution", Victory = "victory", Defeat = "defeat";
     public const string Miss = "miss";
 
     // Why a missile ended: whether damage set it off, the arguments of Missile.Detonate, then how near its target it was.
@@ -1060,7 +1072,7 @@ public static class EventFields
     /// <summary>The loaded mission's name, as <c>ready</c> reports it.</summary>
     public const string Mission = "mission";
 
-    /// <summary>The subscribed events bound on the player's aircraft, space-separated in <see cref="EventNames.Subscribed"/> order.</summary>
+    /// <summary>The subscribed events bound on the player's aircraft, space-separated in <see cref="EventNames.Subscribed"/> order, then mission_end once its patch holds.</summary>
     public const string Bound = "bound";
 
     /// <summary>What a person pressed: <see cref="Key"/> (a keyboard or joystick button) or <see cref="Mouse"/>.</summary>

@@ -401,13 +401,14 @@ public sealed record Verdict(Outcome Outcome, string Reason)
     /// What touched the run from outside the scenario (decision 7): a time-scale write by the game between
     /// <paramref name="from"/> and <paramref name="to"/> (a pause menu, a dialogue box). The scenario's own <c>time</c> steps are
     /// tagged <c>agentic</c>, and a restart's own writes fall between its accepted command and the <c>mission_ready</c> after
-    /// it; neither counts. A key or mouse press (<c>human_input</c>) is not one: the input lock keeps it off the aircraft, so
+    /// it; neither counts, nor does the end screen's pause, the game's first write of 0 after a <c>mission_end</c> and before
+    /// the next <c>mission_ready</c>. A key or mouse press (<c>human_input</c>) is not one: the input lock keeps it off the aircraft, so
     /// the story tells it and the verdict never reads it.
     /// </summary>
     public static List<string> OutsideTouches(IReadOnlyList<TraceRecord> trace, double from, double to)
     {
         var touches = new List<string>();
-        bool restarting = false;
+        bool restarting = false, endScreen = false;
         foreach (var r in trace)
         {
             string name = r.Text(RecordFields.Name);
@@ -423,11 +424,22 @@ public sealed record Verdict(Outcome Outcome, string Reason)
 
             if (name == EventNames.MissionReady)
             {
-                restarting = false;
+                restarting = endScreen = false;
             }
-            else if (name == EventNames.TimeScale && r.Text(RecordFields.By) == EventNames.ByGame && !restarting && r.T >= from)
+            else if (name == EventNames.MissionEnd)
             {
-                touches.Add($"the game changed the time scale from {r.Text(RecordFields.From)} to {r.Text(RecordFields.To)} at t={Format.Number(r.T)} (a pause menu?)");
+                endScreen = true;
+            }
+            else if (name == EventNames.TimeScale && r.Text(RecordFields.By) == EventNames.ByGame && !restarting)
+            {
+                if (endScreen && r.Fields.GetValueOrDefault(RecordFields.To) is 0.0)
+                {
+                    endScreen = false;
+                }
+                else if (r.T >= from)
+                {
+                    touches.Add($"the game changed the time scale from {r.Text(RecordFields.From)} to {r.Text(RecordFields.To)} at t={Format.Number(r.T)} (a pause menu?)");
+                }
             }
         }
 

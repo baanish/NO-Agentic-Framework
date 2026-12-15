@@ -1,0 +1,16 @@
+// The mission's end reaches the trace: with respawn off, the player's eject ends the mission in defeat (Aircraft.cs:2800), and
+// mission_end tells it with the mission time. The end screen that follows pauses the game, and the check ends before it.
+// The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/observation/mission_end.scenario.jsonc
+{
+  "mission": "mission_end.mission.json",   // airborne's start with respawn off
+  "mods": "clean",
+  "timeout": 120,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "mark": { "label": "eject" } },
+    { "act": { "eject": true } },
+    { "check": { "event": "mission_end", "resolution": "defeat", "since": "eject" }, "within": 5, "label": "the game ends the mission in defeat" },
+  ],
+}

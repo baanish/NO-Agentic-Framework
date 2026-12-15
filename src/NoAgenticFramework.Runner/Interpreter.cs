@@ -215,8 +215,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
     /// <summary>
     /// Before step <paramref name="index"/>, sends <c>time scale=</c> when the plan wants another scale than the trace's latest
-    /// time_scale event (the game's own writes count: a restart may drop it). Not a scenario step, so it reports nothing unless
-    /// it fails: the INCONCLUSIVE gate result then.
+    /// time_scale event (the game's own writes count: a restart may drop it), but leaves an end screen's pause standing, so a
+    /// step that needs no sim time still runs and one that does stalls on the end. Not a scenario step, so it reports nothing
+    /// unless it fails: the INCONCLUSIVE gate result then.
     /// </summary>
     StepResult? SwitchSpeed(int index)
     {
@@ -228,6 +229,11 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         var latest = trace.Records.LastOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == EventNames.TimeScale);
         double now = latest?.Fields.GetValueOrDefault(RecordFields.To) is double to ? to : 1;
         if (Math.Abs(now - want) < 1e-6)
+        {
+            return null;
+        }
+
+        if (EndScreen() is not null)
         {
             return null;
         }
@@ -578,13 +584,14 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     }
 
     /// <summary>
-    /// The subscribed events <paramref name="steps"/> wait on or check that a ready reply does not list as bound, as a harness
+    /// The subscribed events and mission_end <paramref name="steps"/> wait on or check that a ready reply does not list as bound, as a harness
     /// reason, or null: an unbound subscription is silence, which a wait or check would read as the event never happening.
     /// </summary>
     static string? Unbound(JsonElement reply, IEnumerable<Step> steps)
     {
         var bound = reply.GetProperty(ReplyFields.Bound).EnumerateArray().Select(e => e.GetString()!).ToList();
-        var unbound = SubscribedEvents(steps).Where(e => !bound.Contains(e)).ToList();
+        var named = steps.Any(s => s.Condition?.Events.Contains(EventNames.MissionEnd) == true) ? new[] { EventNames.MissionEnd } : Array.Empty<string>();
+        var unbound = SubscribedEvents(steps).Concat(named).Where(e => !bound.Contains(e)).ToList();
         return unbound.Count > 0 ? $"harness: the steps wait on {string.Join(", ", unbound)}, which the plugin couldn't bind (bound: {string.Join(", ", bound)}; see LogOutput.log)" : null;
     }
 
@@ -1183,7 +1190,26 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         }
 
         return Interrupted() ?? ((Now - lastAdvance).TotalSeconds <= StallS ? null
-            : frozen ? $"harness: no trace record for {StallS} s while frozen (hung)" : $"harness: sim time stopped at t={Format.Number(lastT)} for {StallS} s (paused or hung)");
+            : frozen ? $"harness: no trace record for {StallS} s while frozen (hung)"
+            : EndScreen() is { } end ? $"setup: the mission ended ({end.Text(EventFields.Resolution)} at mission time {end.Text(EventFields.MissionTimeS)} s) and its end screen stopped sim time at t={Format.Number(lastT)}; end the steps with a wait on mission_end"
+            : $"harness: sim time stopped at t={Format.Number(lastT)} for {StallS} s (paused or hung)");
+    }
+
+    /// <summary>
+    /// The mission_end whose end screen holds the game paused now, or null: the latest time-scale write is the game's own to 0,
+    /// and the latest of mission_end and mission_ready before it is a mission_end, so of the mission running now.
+    /// </summary>
+    TraceRecord? EndScreen()
+    {
+        var events = trace.Records.Where(r => r.Kind == RecordKinds.Event).ToList();
+        int pause = events.FindLastIndex(r => r.Text(RecordFields.Name) == EventNames.TimeScale);
+        if (pause < 0 || events[pause].Text(RecordFields.By) != EventNames.ByGame || events[pause].Fields.GetValueOrDefault(RecordFields.To) is not 0.0)
+        {
+            return null;
+        }
+
+        var last = events.Take(pause).LastOrDefault(r => r.Text(RecordFields.Name) is EventNames.MissionEnd or EventNames.MissionReady);
+        return last?.Text(RecordFields.Name) == EventNames.MissionEnd ? last : null;
     }
 
     /// <summary>

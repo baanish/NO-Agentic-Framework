@@ -26,7 +26,7 @@ internal sealed class Observation
     /// <summary>The live instance, for the static patches on Missile.</summary>
     static Observation? current;
 
-    static bool detonatePatched;
+    static bool detonatePatched, finishPatched;
 
     /// <summary>Missile.PenetrateObject is patched; without it missile_end leaves struck out, so no filter on it can match.</summary>
     static bool penetratePatched;
@@ -98,9 +98,10 @@ internal sealed class Observation
         current = this;
     }
 
-    /// <summary>The events bound to the current player aircraft, for <c>ready</c>.</summary>
-    public IEnumerable<string> Bound => bound is null ? Enumerable.Empty<string>()
-        : EventNames.Subscribed.Where(n => (n != EventNames.MissileEnd || detonatePatched) && (n is not (EventNames.Damage or EventNames.PartDetached) || parts.Count > 0));
+    /// <summary>The events bound to the current player aircraft, then mission_end once its patch holds, for <c>ready</c>.</summary>
+    public IEnumerable<string> Bound => (bound is null ? Enumerable.Empty<string>()
+        : EventNames.Subscribed.Where(n => (n != EventNames.MissileEnd || detonatePatched) && (n is not (EventNames.Damage or EventNames.PartDetached) || parts.Count > 0)))
+        .Concat(finishPatched ? new[] { EventNames.MissionEnd } : Enumerable.Empty<string>());
 
     /// <summary>The subscriptions are on this aircraft, its parts included; <c>ready</c> waits for it.</summary>
     public bool IsBound(Aircraft aircraft) => bound == aircraft && parts.Count > 0;
@@ -197,6 +198,16 @@ internal sealed class Observation
         else
         {
             penetratePatched = Plugin.PatchSite(harmony, "naming the unit a missile struck", () => harmony.Patch(penetrate, prefix: new HarmonyMethod(typeof(Observation), nameof(PenetratePrefix))), penetrate).Length == 0;
+        }
+
+        var finish = AccessTools.DeclaredMethod(typeof(GameManager), nameof(GameManager.FinishGame), new[] { typeof(GameResolution) });
+        if (finish == null)
+        {
+            Plugin.Log.LogWarning("mission_end is unbound: GameManager.FinishGame(GameResolution) is missing in this game build.");
+        }
+        else
+        {
+            finishPatched = Plugin.PatchSite(harmony, "mission_end", () => harmony.Patch(finish, prefix: new HarmonyMethod(typeof(Observation), nameof(FinishGamePrefix))), finish).Length == 0;
         }
 
         var detonate = AccessTools.DeclaredMethod(typeof(Missile), nameof(Missile.Detonate), new[] { typeof(Vector3), typeof(bool), typeof(bool) });
@@ -948,6 +959,19 @@ internal sealed class Observation
     /// Runs as Missile.Detonate starts, before the missile disables, with the arguments that say what it hit. The game passes
     /// hitTerrain false for the sea: below its surface (Missile.cs:1319) and within 0.2 m of a hit below it (Missile.cs:1381).
     /// </summary>
+    /// <summary>
+    /// mission_end as the game decides the mission (GameManager.cs:181): once, since the game ignores a second FinishGame until
+    /// the next mission resets it. Its log line is at Info, which never reaches the trace.
+    /// </summary>
+    static void FinishGamePrefix(GameResolution resolution)
+    {
+        if (GameManager.gameResolution == GameResolution.Ongoing && resolution != GameResolution.Ongoing)
+        {
+            current?.trace.Event(EventNames.MissionEnd, (EventFields.Resolution, resolution == GameResolution.Victory ? EventFields.Victory : EventFields.Defeat),
+                (EventFields.MissionTimeS, MissionTimeS() ?? 0));
+        }
+    }
+
     static void DetonatePrefix(Missile __instance, bool hitArmor, bool hitTerrain)
     {
         if (!__instance.disabled)

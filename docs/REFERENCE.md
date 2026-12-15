@@ -425,6 +425,7 @@ The list writes a keyed list's key as `*`, as in `own.missiles.*.mach`. A run re
   - Read its peak with the named value `max` ("Measurements"; `examples/actions/missile_speed.scenario.jsonc`).
 - Every sample carries `sample_ms`, the plugin's own cost.
 - `map_open` is true while the full map is open, and `map_zoom` reads its zoom level, 1 to 40.
+- `mission_end` comes once as the game decides the mission: `resolution` `victory` or `defeat`, at `mission_time_s`. The end screen after it pauses single player, at once for an objective's end and 5 s after the player's aircraft is lost for a defeat with no respawn. That one pause is not an outside touch, and the run's speed switch never resumes it. `ready` lists `mission_end` in `bound` once its hook holds, and a scenario that waits on it is refused INCONCLUSIVE `harness:` otherwise. A step still waiting once the paused mission stops sim time ends INCONCLUSIVE `setup:`, naming the end, so end the steps with a wait on `mission_end` and the records after it (`examples/observation/mission_end.scenario.jsonc`).
 
 ### A new sample path
 

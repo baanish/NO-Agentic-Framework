@@ -46,6 +46,7 @@ internal static class VerdictTests
         ("other mods' errors are noise, collapsed with counts, never judged", OtherModErrorsAreNoise),
         ("the scenario's own pause is not an outside touch; the game's is", AgenticPauseIsNotOutside),
         ("a restart's own time-scale writes are not outside touches, and a key or mouse press never is one", RestartAndHumanInput),
+        ("the end screen's one pause after mission_end is not an outside touch, and a later game write is", EndScreenPause),
         ("a measurement whose steps all held is MEASURED, exit 0, its reason listing what each record read", MeasuredRun),
         ("in a measurement a failed check is FAIL, a failed require or wait INCONCLUSIVE, and no record or an early stop never MEASURED", MeasuredFailsClosed),
         ("a player loss before a step that did not pass is told as before it began or during its window, and a restart in between clears it", PlayerLoss),
@@ -565,6 +566,15 @@ internal static class VerdictTests
 
         var pressed = new[] { Event(0.5, EventNames.HumanInput, (EventFields.Device, EventFields.Mouse)), Event(5, EventNames.HumanInput, (EventFields.Device, EventFields.Key)) };
         Expect(Verdict.OutsideTouches(pressed, 3, 10).Count == 0, "a press inside the steps' window is the owner's, held off the aircraft by the input lock");
+    }
+
+    static void EndScreenPause()
+    {
+        var ended = new[] { Event(4, EventNames.MissionEnd, (EventFields.Resolution, EventFields.Victory), (EventFields.MissionTimeS, 120.5)), Scale(5, EventNames.ByGame) };
+        Expect(Verdict.OutsideTouches(ended, 0, 10).Count == 0, "the end screen's pause");
+        ExpectText(Verdict.OutsideTouches(ended.Append(Scale(6, EventNames.ByGame)).ToArray(), 0, 10).Single(), "the game changed the time scale from 1 to 0 at t=6 (a pause menu?)");
+        var restarted = ended.Append(Event(7, EventNames.MissionReady)).Append(Scale(8, EventNames.ByGame)).ToArray();
+        ExpectText(Verdict.OutsideTouches(restarted, 0, 10).Single(), "the game changed the time scale from 1 to 0 at t=8 (a pause menu?)");
     }
 
     static void ShotDownDuringCheck()
