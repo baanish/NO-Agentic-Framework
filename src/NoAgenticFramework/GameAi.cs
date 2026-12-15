@@ -31,6 +31,7 @@ internal static class GameAi
 
     static AccessTools.FieldRef<AIPilotCombatModes, Unit>? currentTarget;
     static MethodInfo? assess;
+    static readonly MethodInfo? heloMissileAlert = AccessTools.DeclaredMethod(typeof(AIHeloCombatState), "AIHeloCombatState_OnMissileAlert");
     static readonly AiRules.Route<Pilot> route = new();
     public static string RouteMissing { get; private set; } = "AIPilotCombatModes.NoTarget";
 
@@ -353,8 +354,8 @@ internal static class GameAi
     /// Lets go of a pin and a path. A path's aircraft gets a new AIPilotCombatModes: the old one's LeaveState dropped its
     /// missile-warning handler, which only its constructor adds (AIPilotCombatModes.cs:128, 255). Reused, it would still evade
     /// but skip the handler's 1 to 4 s reaction delay. A helicopter goes back to its own AIHeloCombatState, whose EnterState
-    /// adds that handler again without its LeaveState dropping it; the second copy changes nothing, since the handler only sets
-    /// a reaction delay when none is set (AIHeloCombatState.cs:101, 128-135).
+    /// adds its missile-warning handler again while its LeaveState never drops it (AIHeloCombatState.cs:101, 652-657), so the
+    /// handler is dropped here first and each path and release leaves the one copy.
     /// </summary>
     static Dictionary<string, object?> Release(string name)
     {
@@ -375,6 +376,12 @@ internal static class GameAi
         {
             if (ac.autopilot is AutopilotHelo)
             {
+                if (heloMissileAlert != null)
+                {
+                    ac.GetMissileWarningSystem().onMissileWarning -=
+                        AccessTools.MethodDelegate<Action<MissileWarning.OnMissileWarning>>(heloMissileAlert, pilot.AIHeloCombatState);
+                }
+
                 pilot.SwitchState(pilot.AIHeloCombatState);
             }
             else
