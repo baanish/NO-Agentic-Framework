@@ -27,12 +27,20 @@ internal static class ConditionsTests
     {
         var scope = new ConditionScope([
             Event(1, EventNames.TrackEnd, (CommandArgs.Unit, "S1"), (EventFields.Reason, "restart")),
+            Record(RecordKinds.Command, 1, (RecordFields.Name, CommandNames.Restart)),
             Event(2, EventNames.MissionReady),
             Event(4, EventNames.TrackEnd, (CommandArgs.Unit, "S1"), (EventFields.Reason, "disabled"))
         ], 0);
         var end = new EventCondition { Name = EventNames.TrackEnd };
         Expect(!end.Read(Sample(3), scope).Ok, "the previous hold ended, not the current one");
         Expect(end.Latest(Sample(5), scope) is { Count: 1, Latest.T: 4 }, "only the new loss counts");
+        var observer = new ConditionScope([
+            Event(1, EventNames.Mark, (RecordFields.Label, "watch")),
+            Event(2, EventNames.TrackEnd, (EventFields.Reason, "disabled")),
+            Event(3, EventNames.MissionReady)
+        ], 0);
+        var watched = new EventCondition { Name = EventNames.TrackEnd, Since = "watch" };
+        Expect(watched.Read(Sample(4), observer).Ok, "taking an aircraft does not restart the mission");
     }
 
     static void RecordReadings()
