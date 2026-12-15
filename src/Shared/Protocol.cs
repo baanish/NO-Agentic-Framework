@@ -1369,6 +1369,16 @@ public static class SampleFields
     public const string Ready = "ready";
     public const string Safety = "safety";
 
+    /// <summary>
+    /// Every weapon station of the player's aircraft (Unit.weaponStations), keyed by its index from 0 as a string, the number
+    /// <c>act station=</c> takes and WeaponStation.Number holds: <c>own.stations.1.ammo</c>. Each holds its weapon's name, its
+    /// ammo and whether it can fire now, as <see cref="Station"/> reads the selected one.
+    /// </summary>
+    public const string Stations = "stations";
+
+    /// <summary>A station's WeaponInfo.weaponName, as <c>own.station.name</c> reads the selected one.</summary>
+    public const string Weapon = "weapon";
+
     /// <summary>The target list's UniqueNames in order, space-separated once read; the first is the primary.</summary>
     public const string Target = "target";
 
@@ -1496,6 +1506,7 @@ public static class SampleFields
     public const string ThreatsMissiles = Threats + "." + Missiles;
     public const string OwnPilot = Own + "." + Pilot;
     public const string OwnEngines = Own + "." + Engines;
+    public const string OwnStations = Own + "." + Stations;
 
     /// <summary>
     /// The player's missiles in flight, keyed by launch number: <c>own.missiles.1</c> is the first the player launched in the
@@ -1521,19 +1532,19 @@ public static class SampleFields
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> KeyedLists = new Dictionary<string, string>
     {
-        [ThreatsMissiles] = Name, [Contacts] = Name, [OwnEngines] = Name, [OwnMissiles] = Name, [TruthFields.AiList] = Name, [TruthFields.UnitList] = Name, [TruthFields.MissileList] = Name,
+        [ThreatsMissiles] = Name, [Contacts] = Name, [OwnEngines] = Name, [OwnStations] = Name, [OwnMissiles] = Name, [TruthFields.AiList] = Name, [TruthFields.UnitList] = Name, [TruthFields.MissileList] = Name,
         [TruthFields.OwnMissileList] = Name,
     };
 
     /// <summary>Paths written as true/false.</summary>
-    public static readonly IReadOnlyList<string> Bools = new[] { OwnAlive, P(Own, Station, Ready), P(Own, Station, Safety), P(Contacts, AnyKey, Live), Focused, MapOpen }.Concat(HangarRules.Bools).ToArray();
+    public static readonly IReadOnlyList<string> Bools = new[] { OwnAlive, P(Own, Station, Ready), P(Own, Station, Safety), P(OwnStations, AnyKey, Ready), P(Contacts, AnyKey, Live), Focused, MapOpen }.Concat(HangarRules.Bools).ToArray();
 
     /// <summary>Paths written as strings.</summary>
     public static readonly IReadOnlyList<string> Strings = new[]
     {
         OwnName, OwnType, OwnGear, P(Own, Station, Name), P(Own, Target), P(Contacts, AnyKey, Name), P(Contacts, AnyKey, Type), P(Contacts, AnyKey, Side),
         P(ThreatsMissiles, AnyKey, Name), P(ThreatsMissiles, AnyKey, Type), P(ThreatsMissiles, AnyKey, Marker), FlyMode,
-        OwnPilot, P(OwnEngines, AnyKey, Name), P(OwnEngines, AnyKey, Type), P(OwnEngines, AnyKey, Part), P(OwnMissiles, AnyKey, Name), P(OwnMissiles, AnyKey, Type), P(Camera, Mode), P(Camera, Target),
+        OwnPilot, P(OwnEngines, AnyKey, Name), P(OwnEngines, AnyKey, Type), P(OwnEngines, AnyKey, Part), P(OwnStations, AnyKey, Name), P(OwnStations, AnyKey, Weapon), P(OwnMissiles, AnyKey, Name), P(OwnMissiles, AnyKey, Type), P(Camera, Mode), P(Camera, Target),
     }.Concat(HangarRules.Strings).ToArray();
 
     /// <summary>Paths written as numbers.</summary>
@@ -1553,6 +1564,7 @@ public static class SampleFields
         P(Own, Ap, AimAltMslM), P(Own, Ap, AimRangeM), P(Own, Ap, SteerClimbDeg), P(Own, Ap, PitchErrDeg), P(Own, Ap, YawErrDeg), P(Own, Ap, RollErrDeg),
         P(Own, Land, LateralM), P(Own, Land, GlideslopeM), P(Own, Land, ToTouchdownM),
         P(OwnEngines, Count), P(OwnEngines, AnyKey, ThrustN), P(OwnEngines, AnyKey, MaxThrustN), P(OwnEngines, AnyKey, RpmFrac), P(OwnEngines, AnyKey, Throttle),
+        P(OwnStations, Count), P(OwnStations, AnyKey, Ammo),
         P(OwnMissiles, Count), P(OwnMissiles, AnyKey, Id), P(OwnMissiles, AnyKey, SpeedMps), P(OwnMissiles, AnyKey, Mach), P(OwnMissiles, AnyKey, AltMslM),
         P(OwnMissiles, AnyKey, LaunchSpeedMps), P(OwnMissiles, AnyKey, LaunchMach),
         P(Camera, DistanceM), P(Camera, HdgDeg), P(Camera, PitchDeg), P(Camera, FovDeg), MissionTimeS, MissionStep,

@@ -79,6 +79,7 @@ internal static class ScenarioFileTests
         ("a named value takes its fields and in a condition one comparator; a record of one, or on_minus_off or change anywhere, needs since; log_value needs a group; change reads a number path", NamedValues),
         ("sample_hz is a whole number from 1 to 100, and an engine path keys an engine by its index", SampleRateAndEngines),
         ("an own missile path keys a missile by its launch number from 1, and max reads its peak as a record", OwnMissiles),
+        ("a station path keys a station by its index from 0", OwnStations),
         ("truth.own_missiles keys the player's missile by its launch number, an observer can't read it, and missile_end filters on the unit struck", OwnMissileTruth),
         ("a catalog path written with * for its key is refused in every step that reads a path, naming the key a run reads and the list's count, unless a step declared * as the key", KeyPlaceholderPaths),
         ("time accepts numeric scales from 0 to 4 and refuses missing, nonnumeric or out-of-range scales", TimeScaleRange),
@@ -288,6 +289,18 @@ internal static class ScenarioFileTests
         ExpectText(string.Join(", ", s.Steps[0].Condition!.Paths), "own.engines.0.thrust_n, own.engines.15.type");
         ExpectContains(Errors("{ \"check\": { \"path\": \"own.engines.fan_1.thrust_n\", \"gt\": 0 } }")[0], "an engine is keyed by its index, never \"fan_1\" (keys: 0, 1, 2");
         ExpectContains(Errors("{ \"check\": { \"path\": \"own.engines.16.thrust_n\", \"gt\": 0 } }")[0], "never \"16\"");
+    }
+
+    static void OwnStations()
+    {
+        var s = Parse("{ \"check\": { \"all\": [ { \"path\": \"own.stations.0.weapon\", \"eq\": \"27mm\" }, { \"path\": \"own.stations.12.ammo\", \"eq\": 6 },"
+            + " { \"path\": \"own.stations.1.ready\", \"eq\": true }, { \"path\": \"own.stations.count\", \"eq\": 4 } ] } }");
+        ExpectText(string.Join(", ", s.Steps[0].Condition!.Paths), "own.stations.0.weapon, own.stations.12.ammo, own.stations.1.ready, own.stations.count");
+        foreach (var bad in new[] { "01", "-1", "gun" })
+        {
+            ExpectContains(Errors($"{{ \"check\": {{ \"path\": \"own.stations.{bad}.ammo\", \"gt\": 0 }} }}")[0],
+                $"steps[0].check.path: a station is keyed by its index from 0, the number act station= takes, never \"{bad}\"");
+        }
     }
 
     static void OwnMissiles()

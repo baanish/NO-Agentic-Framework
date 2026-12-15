@@ -312,9 +312,10 @@ tested by giving the player's jet a loadout that carries it and firing it:
    `aircraft`, `vehicles`, `ships` or `all`, refused when none are marked; every named target also
    needs a HUD marker), `act fire=<s>`, then check `own_launch` with the mount's `launches` type and
    `missile_end` with `"result": "hit"`. Stations number each distinct weapon in hardpoint-set order
-   from 0, a set whose weapon an earlier set already carries joining that station; `act station=99`
-   lists them, and a check on `own.station.name` and `own.station.ammo` proves the loadout loaded
-   before the shot.
+   from 0, a set whose weapon an earlier set already carries joining that station; every sample
+   lists them under `own.stations` (`own.stations.3.weapon`, `own.stations.3.ammo`), so a check
+   proves the loadout loaded before the shot without selecting a station or probing with
+   `act station=99`.
 
 `examples/actions/custom_loadout.scenario.jsonc` does this on the vanilla game: its mission is the
 airborne template with the loadout above, MMR-S3 x2 on the outer wing pylons where the default has

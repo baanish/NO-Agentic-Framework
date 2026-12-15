@@ -955,7 +955,7 @@ public static class ScenarioFile
         Line($"Mod state paths (what a loaded plugin's public {SampleFields.AgenticState}() returns, of any type)", new[] { $"{SampleFields.Mods}.<guid>.<key>" });
         Line($"Paths ({SampleFields.AnyKey} is a spawn step's name under {SampleFields.ThreatsMissiles}, a mission unit's UniqueName under {SampleFields.Contacts},"
             + $" a watched UI name under {SampleFields.Ui}, an engine's index from 0 under {SampleFields.OwnEngines},"
-            + $" a launch number from 1 under {SampleFields.OwnMissiles})", SampleFields.All.Select(p => p + Kind(p)));
+            + $" a station's index from 0, the number act station= takes, under {SampleFields.OwnStations}, a launch number from 1 under {SampleFields.OwnMissiles})", SampleFields.All.Select(p => p + Kind(p)));
         Line($"Truth paths ({SampleFields.AnyKey} is an AI aircraft's UniqueName or {TruthFields.Own} for the player's own pilot under {TruthFields.AiList}, a mission unit's UniqueName"
             + $" under {TruthFields.UnitList}, a missile spawn step's name under {TruthFields.MissileList}, a launch number from 1 under {TruthFields.OwnMissileList}, a faction's name then a unit type under {TruthFields.FactionList}; a condition reads player paths or truth paths, never both, and a run records"
             + $" truth, the {EventNames.AiLaunch} event included, only when a step reads a truth path or waits on {EventNames.AiLaunch})", TruthFields.All.Select(p => p + Kind(p)));
@@ -2043,8 +2043,8 @@ public static class ScenarioFile
     /// <summary>
     /// The catalog path <paramref name="path"/> reads: itself, or for a keyed item its path with <see cref="SampleFields.AnyKey"/>
     /// for the key, which must be an earlier spawn's name under threats.missiles, a mission unit's UniqueName under contacts,
-    /// an aircraft's or own under truth.ai (the truth block lists aircraft only), a watched name under ui, or a launch number
-    /// under own.missiles or truth.own_missiles. A truth path is checked
+    /// an aircraft's or own under truth.ai (the truth block lists aircraft only), a watched name under ui, a station's index from 0
+    /// under own.stations, or a launch number under own.missiles or truth.own_missiles. A truth path is checked
     /// against the truth catalog. Empty, with an error, when unknown.
     /// </summary>
     static string CatalogPath(string path, string at, List<string> errors, Earlier earlier)
@@ -2084,7 +2084,7 @@ public static class ScenarioFile
         var keyed = new (string List, Ref? Names)[]
         {
             (SampleFields.ThreatsMissiles, Ref.Spawn), (SampleFields.Contacts, Ref.Unit), (SampleFields.Ui, Ref.Ui), (SampleFields.OwnEngines, Ref.Engine),
-            (SampleFields.OwnMissiles, null), (TruthFields.AiList, Ref.Aircraft), (TruthFields.UnitList, Ref.Unit), (TruthFields.MissileList, Ref.Spawn),
+            (SampleFields.OwnStations, null), (SampleFields.OwnMissiles, null), (TruthFields.AiList, Ref.Aircraft), (TruthFields.UnitList, Ref.Unit), (TruthFields.MissileList, Ref.Spawn),
             (TruthFields.OwnMissileList, null),
         };
         var (list, names) = keyed.FirstOrDefault(k => path.StartsWith(k.List + ".", StringComparison.Ordinal));
@@ -2115,6 +2115,13 @@ public static class ScenarioFile
         {
             Known(known, key, $"{at}.path", errors, earlier);
         }
+        else if (list == SampleFields.OwnStations)
+        {
+            if (!int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out int index) || key != index.ToString(CultureInfo.InvariantCulture))
+            {
+                errors.Add($"{at}.path: a station is keyed by its index from 0, the number act station= takes, never \"{key}\"");
+            }
+        }
         else if (!int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out int launch) || launch < 1 || key != launch.ToString(CultureInfo.InvariantCulture))
         {
             errors.Add($"{at}.path: an own missile is keyed by its launch number, 1 for the player's first in the mission, never \"{key}\"");
@@ -2127,7 +2134,7 @@ public static class ScenarioFile
     static readonly Dictionary<string, string> KeyNames = new()
     {
         [SampleFields.ThreatsMissiles] = "<spawn name>", [SampleFields.Contacts] = "<unit name>", [SampleFields.Ui] = "<watched name>",
-        [SampleFields.OwnEngines] = "<engine index>", [SampleFields.OwnMissiles] = "<launch number>", [TruthFields.AiList] = "<aircraft name>",
+        [SampleFields.OwnEngines] = "<engine index>", [SampleFields.OwnStations] = "<station index>", [SampleFields.OwnMissiles] = "<launch number>", [TruthFields.AiList] = "<aircraft name>",
         [TruthFields.UnitList] = "<unit name>", [TruthFields.MissileList] = "<spawn name>", [TruthFields.OwnMissileList] = "<launch number>", [TruthFields.FactionList] = "<faction>",
         [$"{TruthFields.FactionList}.{SampleFields.AnyKey}.{TruthFields.Supply}"] = "<unit type>",
         [$"{TruthFields.FactionList}.{SampleFields.AnyKey}.{SampleFields.Alive}"] = "<unit type>",
