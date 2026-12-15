@@ -1241,7 +1241,8 @@ frame, so two runs of one seed repeat each other up to a known split point (`doc
 - Use `wait`, `sleep`, `check`, `record` and `mark`, or stamp sim commands with `at_step`.
   Speed switches under a seed change only how fast the frames pass.
 - Check the window you need. With seed 7, two runs of `seeded_shot` matched on all 33 game events
-  over 60 s. That tells you nothing about the next minute or a different mission.
+  over 60 s. In two ten-minute runs of `seeded_escalation`, the first launch came at step 5206
+  (86.77 s) in both runs, but its range differed by 2.7 m.
 - For a longer comparison, run
   `no-agentic run examples/determinism/seeded_escalation.scenario.jsonc --seed 7 --headless`
   twice. Each run watches ten minutes of Escalation without a player aircraft.

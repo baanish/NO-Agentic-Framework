@@ -1130,7 +1130,14 @@ score a plan over a fixed set of seeds with several runs each rather than one se
   for 60 s. `examples/determinism/seeded_escalation.scenario.jsonc` watches for 600 s. Without a
   player aircraft, this observer compares AI launches, not their impacts or damage.
 
-Where two runs of one seed still split:
+With seed 7 and `--headless`, two Escalation runs recorded 384 and 381 AI launches through step
+36000. The first launch had the same shooter, target, type and step (5206), but the ranges were
+9389.9 m and 9392.6 m. The game positions used to compute range had already diverged. The first
+difference in the shooter's position at a step sampled in both runs was at step 3261 (54.35 s):
+its x coordinate rounded to 13047.6 m and 13047.7 m. The samples do not show what first changed
+its trajectory.
+
+Where two runs of one seed can split:
 
 - **A command that changes the sim.** The runner's message lands on whatever frame the game reads it
   in, so `fly`, `act`, `spawn`, `ai`, `config`, `respawn`, `restart`, `freeze` and the like act on a
