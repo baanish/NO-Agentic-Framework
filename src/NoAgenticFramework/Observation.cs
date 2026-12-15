@@ -414,7 +414,7 @@ internal sealed class Observation
         }
         else if (Fly.Engaged && Fly.Mode == CommandArgs.ModeGun)
         {
-            Field(w, F.BoresightErrDeg, Round(Fly.AimErrDeg));
+            if (!float.IsNaN(Fly.AimErrDeg)) Field(w, F.BoresightErrDeg, Round(Fly.AimErrDeg));
         }
         else if (Fly.Engaged && ac != null)
         {

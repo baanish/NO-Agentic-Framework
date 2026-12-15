@@ -98,7 +98,7 @@ internal static class Fly
     }
     public static bool HoldsAltitude => pitchDeg is null;
 
-    /// <summary>A gun aim's degrees from the gun line to the lead point at its last physics step.</summary>
+    /// <summary>A gun aim's degrees from the gun line to the lead point at its last physics step; NaN before its first.</summary>
     public static float AimErrDeg { get; private set; }
 
     /// <summary>A face hold: the nose on a unit or a ground point at a height above the ground, not an altitude and heading.</summary>
@@ -179,7 +179,7 @@ internal static class Fly
         gunStation = station;
         gunTargetVelPrev = unit.rb != null ? unit.rb.velocity : Vector3.zero;
         gunIntegral = 0;
-        AimErrDeg = Vector3.Angle(GunLine(station, out var muzzle), unit.transform.position - muzzle);
+        AimErrDeg = float.NaN;
     }
 
     /// <summary>Holds a helicopter's nose on <paramref name="unit"/>, or on <paramref name="point"/> when it is null, at <paramref name="aglM"/> above the ground.</summary>
@@ -239,9 +239,9 @@ internal static class Fly
             var ac = pilot.aircraft;
             if (path != null)
             {
-                if (path.Gun && (gunTarget == null || gunTarget.disabled))
+                if (path.Gun && (gunTarget == null || gunTarget.disabled || ac.weaponManager.currentWeaponStation != gunStation))
                 {
-                    Release("fly mode=gun lost its target");
+                    Release(gunTarget == null || gunTarget.disabled ? "fly mode=gun lost its target" : "fly mode=gun's gun station was deselected");
                     return true;
                 }
                 if (path.Gun) FollowGun(ac, path, pilotStrength!(__instance));
@@ -392,9 +392,8 @@ internal static class Fly
         AimErrDeg = Vector3.Angle(axis, line);
 
         var gun = t.InverseTransformDirection(axis);
-        var to = t.InverseTransformDirection(line);
-        float elev = Mathf.DeltaAngle(Mathf.Atan2(gun.y, gun.z) * Mathf.Rad2Deg, Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg);
-        float az = Mathf.DeltaAngle(Mathf.Atan2(gun.x, gun.z) * Mathf.Rad2Deg, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
+        var to = Quaternion.FromToRotation(gun, Vector3.forward) * t.InverseTransformDirection(line);
+        float rollTo = Mathf.Atan2(to.x, to.y) * Mathf.Rad2Deg;
         float floorG = FloorG(ac, command, out _);
         float bank, load;
         if (floorG > 1)
@@ -405,11 +404,12 @@ internal static class Fly
         }
         else
         {
-            gunIntegral = FlightPath.GunIntegral(gunIntegral, elev, Time.fixedDeltaTime);
-            bank = command.GunBank((float)ObservationRules.RollDeg(t.right.y, t.up.y), elev, az);
-            load = command.GunLoad(t.up.y, ac.rb.velocity.magnitude, elev, gunIntegral);
+            gunIntegral = FlightPath.GunIntegral(gunIntegral, AimErrDeg, rollTo, Time.fixedDeltaTime);
+            bank = command.GunBank((float)ObservationRules.RollDeg(t.right.y, t.up.y), AimErrDeg, rollTo);
+            load = command.GunLoad(t.up.y, ac.rb.velocity.magnitude, AimErrDeg, rollTo, gunIntegral);
         }
-        Steer(ac, bank, load, AimErrDeg > 5 ? 0 : Mathf.Clamp(az * Mathf.Deg2Rad * 2, -0.2f, 0.2f), command.Throttle, strength);
+        float side = AimErrDeg * Mathf.Sin(rollTo * Mathf.Deg2Rad);
+        Steer(ac, bank, load, AimErrDeg > 5 ? 0 : Mathf.Clamp(side * Mathf.Deg2Rad * 2, -0.2f, 0.2f), command.Throttle, strength);
     }
 
     static float FlightPathDeg(Aircraft ac) => (float)ObservationRules.PitchDeg(ac.rb.velocity.normalized.y);

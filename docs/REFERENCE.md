@@ -909,16 +909,17 @@ since the lock keeps it off the aircraft. `examples/actions/` and
     elevation error, plus an integral within 5 degrees of the lead that removes the steady error
     of a line of sight that keeps turning. Any load up to `max_g` is available for that pull,
     not only the `1 / cos(bank)` of a level turn, which caps a path's turn at 75 degrees of bank
-    to 3.9 g. Within 2 degrees the bank holds, and within 5 the rudder
-    trims the last error sideways. A lead point more than 90 degrees below the gun line gets a
-    pull, not a push.
+    to 3.9 g. Within 2 degrees the bank holds, and within 5 the rudder trims the last error
+    sideways. A lead just below the gun line gets a push. One well below the wings gets a bank
+    toward its side and a pull, a slice turn, since `bank_deg` never rolls the aircraft over.
   - A projected floor crossing takes priority, with the path's wings level pull. The floor is a
     recovery, as in `mode=path`, not a clearance guarantee.
   - `fly.mode` and `own.pilot` read `gun`. `fly.boresight_err_deg` reads the degrees between
     the gun line and the line from the gun to the lead point, from the last physics step. Read
     the range from `contacts.<name>.range_m`, and the gun's range from `analyze`'s
-    `max_range_m`. When the target is destroyed or disabled, the aim lets go and `fly.mode`
-    reads `off`. Another `fly` command replaces it.
+    `max_range_m`. Count a sample only while `contacts.<name>.live` is true, since a lost
+    track keeps its last range. When the target is destroyed or disabled, or another station is
+    selected, the aim lets go and `fly.mode` reads `off`. Another `fly` command replaces it.
 - On a helicopter, `fly mode=hold hdg_deg=30 alt_agl_m=150` asks the game's hover controller to stay
   over the starting point on heading 030 at 150 m above the ground. The height must be above 0 and
   at most 1,000 m. The controller sets the collective, so leave out `throttle` and

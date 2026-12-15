@@ -37,6 +37,7 @@ public sealed class FlightPath
         path.MaxG = Number(A.MaxG, 6, 1.5f, 9);
         path.Gun = args.TryGetValue(A.Mode, out var mode) && mode == A.ModeGun;
         path.Target = args.TryGetValue(A.Target, out var target) ? target : "";
+        if (path.Gun && path.Target.Length == 0) error = "target names a live unit's UniqueName";
         path.FloorM = Number(A.FloorM, 20, 10, path.Gun ? 5000 : path.AglM);
         path.Heading = Number(A.HdgDeg, 0, 0, 360);
         path.Point = args.ContainsKey(A.X);
@@ -68,30 +69,34 @@ public sealed class FlightPath
     }
 
     /// <summary>
-    /// The bank that rolls the lead point into the lift plane: toward its side of the gun line, never past
-    /// <see cref="BankDeg"/>. Within 2 degrees the bank holds, and it blends in fully by 8, so the roll does not hunt
-    /// around a point on the gun line. A point below the gun line rolls toward its side too, while the pitch loop pushes.
+    /// The bank that rolls the lead point into the lift plane. The lead sits <paramref name="errDeg"/> off the gun line at
+    /// <paramref name="rollToDeg"/>, the roll that would put it straight above the gun line (0 above, 90 right, 180
+    /// below). Within 2 degrees the bank holds, and it blends in fully by 8, so the roll does not hunt around a point on
+    /// the gun line. The bank never passes <see cref="BankDeg"/>, so a lead below the wings is reached by a bank toward
+    /// its side and a pull, as a slice turn.
     /// </summary>
-    public float GunBank(float rollDeg, float elevDeg, float azDeg)
-    {
-        float error = MathF.Sqrt(elevDeg * elevDeg + azDeg * azDeg);
-        float weight = Math.Clamp((error - 2) / 6, 0, 1);
-        float toward = MathF.Atan2(azDeg, Math.Abs(elevDeg)) * 180 / MathF.PI;
-        return Math.Clamp(rollDeg + toward * weight, -BankDeg, BankDeg);
-    }
+    public float GunBank(float rollDeg, float errDeg, float rollToDeg) =>
+        Math.Clamp(rollDeg + rollToDeg * GunRollWeight(errDeg), -BankDeg, BankDeg);
 
     /// <summary>
     /// The normal load that turns the gun line onto the lead point at <see cref="GunRatePerS"/> plus the integral, on top
     /// of the gravity the wings already hold (<paramref name="upY"/>), between -0.5 g and <see cref="MaxG"/>. Unlike a
-    /// level turn, whose load is capped at 1 / cos(bank), the whole of <see cref="MaxG"/> is there to track. A point more
-    /// than 90 degrees below the gun line, behind the aircraft, gets a pull, since a push turns too slowly to reach it.
+    /// level turn, whose load is capped at 1 / cos(bank), the whole of <see cref="MaxG"/> is there to track. A lead just
+    /// below the gun line gets a push; one well below the wings gets none, since the bank toward its side and a pull
+    /// reach it, and a push in that bank would turn away from it.
     /// </summary>
-    public float GunLoad(float upY, float speedMps, float elevDeg, float integralRps)
-    {
-        float elev = elevDeg < -90 ? -elevDeg : elevDeg;
-        return Math.Clamp(upY + speedMps * (GunRatePerS * elev * MathF.PI / 180 + integralRps) / 9.81f, -0.5f, MaxG);
-    }
+    public float GunLoad(float upY, float speedMps, float errDeg, float rollToDeg, float integralRps) =>
+        Math.Clamp(upY + speedMps * (GunRatePerS * GunElevationDeg(errDeg, rollToDeg) * MathF.PI / 180 + integralRps) / 9.81f, -0.5f, MaxG);
 
-    public static float GunIntegral(float integralRps, float elevDeg, float dtS) => Math.Abs(elevDeg) > GunIntegralDeg ? 0
-        : Math.Clamp(integralRps + GunIntegralPerS2 * elevDeg * MathF.PI / 180 * dtS, -GunIntegralLimitRps, GunIntegralLimitRps);
+    public static float GunIntegral(float integralRps, float errDeg, float rollToDeg, float dtS) => errDeg > GunIntegralDeg ? 0
+        : Math.Clamp(integralRps + GunIntegralPerS2 * GunElevationDeg(errDeg, rollToDeg) * MathF.PI / 180 * dtS, -GunIntegralLimitRps, GunIntegralLimitRps);
+
+    static float GunRollWeight(float errDeg) => Math.Clamp((errDeg - 2) / 6, 0, 1);
+
+    /// <summary>The lead's height above the gun line in the lift plane, faded out below the wings as the bank takes over.</summary>
+    static float GunElevationDeg(float errDeg, float rollToDeg)
+    {
+        float elev = errDeg * MathF.Cos(rollToDeg * MathF.PI / 180);
+        return elev < 0 ? elev * (1 - GunRollWeight(errDeg)) : elev;
+    }
 }

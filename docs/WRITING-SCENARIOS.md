@@ -642,9 +642,9 @@ To test a gun, aim it with `fly mode=gun` and fire it yourself. The
 ```
 
 Measure the aim, don't check it: an AI target varies its flight run to run. From the `tracking`
-mark, take `fly.boresight_err_deg` from the samples whose `contacts.T1.range_m` is within the
-gun's range, and report its quantiles. To test hits, wait for a small error inside the range,
-then `act fire=` a burst and check for `kill` or the target's damage.
+mark, take `fly.boresight_err_deg` from the samples whose `contacts.T1.live` is true and whose
+`contacts.T1.range_m` is within the gun's range, and report its quantiles. To test hits, wait for a small error inside the range,
+then `act fire=` a burst and check for its `kill` event.
 
 `fly mode=hold` is for exact, repeatable flight: the same altitude, heading and throttle every run,
 on a fixed-wing (`fly` refuses a helicopter or tiltwing). A helicopter takes one hold, `face`, which
