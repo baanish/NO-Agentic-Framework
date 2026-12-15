@@ -39,7 +39,7 @@ public static class RunQueue
     public const string SummaryFile = "summary.md";
     internal const string OutputFile = "output.log";
 
-    sealed record State(string File, List<QueueRun> Runs);
+    sealed record State(string File, List<QueueRun> Runs, string[]? IncompleteRestores = null);
 
     /// <summary>The queue's folder: one per queue file name under <c>.agentic/queues/</c>, beside the run root, so a restarted queue finds its state.</summary>
     public static string Folder(string cwd, string file) => Path.Combine(cwd, ".agentic", "queues", Path.GetFileName(file));
@@ -224,14 +224,15 @@ public static class RunQueue
     /// A queue started again that runs nothing, every line already run or none listed, ends with why too, so its exit code is 2 and not the earlier runs'.
     /// </summary>
     public static (List<QueueRun> Runs, string? Stopped) Drive(IEnumerable<QueueRun> done, Func<string> read, Func<bool> stopRequested, Func<bool> cancelled,
-        Func<QueueLine, (string Folder, Verdict Verdict)> run, Action<List<QueueRun>> save, Func<string?>? pcBusy = null, bool stopOnFailure = false, Func<string?>? prepared = null)
+        Func<QueueLine, (string Folder, Verdict Verdict)> run, Action<List<QueueRun>> save, Func<string?>? pcBusy = null, bool stopOnFailure = false, Func<string?>? prepared = null, bool rerun = false)
     {
-        var runs = done.Where(r => r.Folder.Length > 0).ToList();
+        var runs = rerun ? [] : done.Where(r => r.Folder.Length > 0).ToList();
         var pending = done.Where(r => r.Folder.Length == 0).ToList();
         int earlier = runs.Count;
         List<QueueLine> lines;
         while (Next(lines = Lines(read()), runs) is { } line)
         {
+            if (rerun && runs.Count == 0) save([.. pending]);
             if (stopRequested()) return (runs, $"Stopped before line {line.Number}: the queue folder holds a {StopFile} file.");
             if (pcBusy?.Invoke() is { } busy) return (runs, $"Stopped before line {line.Number}: {busy}.");
             if (cancelled()) return (runs, $"Stopped before line {line.Number}: Ctrl+C.");
@@ -247,27 +248,46 @@ public static class RunQueue
             if (prior is not null) pending.Remove(prior);
             save([.. runs, .. pending]);
             if (stopOnFailure && verdict.ExitCode != 0)
-                return ([.. runs, .. pending], cancelled() ? $"Stopped after line {line.Number}: Ctrl+C." : null);
+            {
+                if (pending.Count > 0)
+                {
+                    if (Evidence(read) is not { } current)
+                        return (runs, $"Stopped after line {line.Number}: could not reread the queue to check pending refusals.");
+                    lines = Lines(current);
+                }
+                return ([.. runs, .. pending.Where(r => lines.Any(l => l.Text == r.Text && l.Occurrence == r.Occurrence))],
+                    cancelled() ? $"Stopped after line {line.Number}: Ctrl+C." : null);
+            }
         }
 
         if (cancelled()) return (runs, "Stopped after the last line: Ctrl+C.");
         if (runs.Count > earlier) return (runs, null);
         return (runs, lines.Count == 0 ? "Ran nothing: the queue file lists no scenario."
             : $"Ran nothing: every line had already run in an earlier start of this queue, as {StateFile} lists. "
-            + $"A line is matched by its path, never by its flags or the queue's, so to run them again, with these flags or others, delete {StateFile}.");
+            + "Changing flags does not reset progress. Use --rerun to start from the first line.");
     }
 
     /// <summary>The attempts a queue folder's state holds, none when it has no state yet; refused when the state is another queue file's.</summary>
-    public static List<QueueRun> ParseState(string? json, string file)
+    public static List<QueueRun> ParseState(string? json, string file) => ParseState(json, file, out _);
+
+    internal static List<QueueRun> ParseState(string? json, string file, out string[] incomplete)
     {
+        incomplete = [];
         if (json is null) return [];
         var state = JsonSerializer.Deserialize<State>(json, Runs.Json) ?? throw new InvalidDataException("the queue state is empty");
         if (!string.Equals(Path.GetFullPath(state.File), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"the queue folder holds the state of {state.File}, another queue file of the same name; rename this one");
+        incomplete = state.IncompleteRestores ?? [];
         return state.Runs;
     }
 
-    public static string StateJson(string file, List<QueueRun> runs) => JsonSerializer.Serialize(new State(Path.GetFullPath(file), runs), Runs.Json);
+    public static string StateJson(string file, List<QueueRun> runs, string[]? incomplete = null) =>
+        JsonSerializer.Serialize(new State(Path.GetFullPath(file), runs, incomplete is { Length: > 0 } ? incomplete : null), Runs.Json);
+
+    internal static string[] IncompleteRestores(IEnumerable<QueueRun> done, string[] earlier) =>
+        earlier.Where(dir => Evidence<bool?>(() => Restore(dir)) != true)
+            .Union(done.Select(r => r.Folder).Where(dir => dir.Length > 0 && Evidence<bool?>(() => Restore(dir)) == false),
+                StringComparer.OrdinalIgnoreCase).ToArray();
 
     /// <summary>
     /// The process names of <c>--stop-if-running</c>, comma separated, each trimmed and without a trailing <c>.exe</c>, as
@@ -345,7 +365,7 @@ public static class RunQueue
         return true;
     }
 
-    internal static string Receipt(string folder, IReadOnlyList<QueueRun> state, string? stopped, IReadOnlyList<QueueRun>? prior = null, Func<string>? read = null, string? lastRead = null)
+    internal static string Receipt(string folder, IReadOnlyList<QueueRun> state, string? stopped, IReadOnlyList<QueueRun>? prior = null, Func<string>? read = null, string? lastRead = null, string[]? incomplete = null)
     {
         // Budget each field separately so a long reason cannot crowd out the reading or paths.
         static string Clip(string value, int limit) => value.Length <= limit ? value : value[..(limit - 3)] + "...";
@@ -360,7 +380,8 @@ public static class RunQueue
         var text = new StringBuilder();
         text.AppendLine($"{launched.Count} runs: {Count("PASS")} PASS, {Count("MEASURED")} MEASURED, {Count("FAIL")} FAIL, {Count("INCONCLUSIVE")} INCONCLUSIVE, {runs.Count - launched.Count} refused");
         if (stopped is not null) text.AppendLine(Clip(stopped, 180));
-        var restores = state.Select(r => r.RefusedFolder ?? r.Folder).Where(dir => dir.Length > 0).Select(dir => Evidence<bool?>(() => Restore(dir))).ToList();
+        var restores = state.Select(r => r.RefusedFolder ?? r.Folder).Where(dir => dir.Length > 0).Concat(incomplete ?? [])
+            .Select(dir => Evidence<bool?>(() => Restore(dir))).ToList();
         text.AppendLine($"Restore: {restores.Count(x => x == true)} complete, {restores.Count(x => x == false)} incomplete, {restores.Count(x => x is null)} unknown");
         var first = runs.FirstOrDefault(r => r.Verdict == "FAIL") ?? runs.FirstOrDefault(r => r.Verdict == "INCONCLUSIVE");
         if (first is not null)

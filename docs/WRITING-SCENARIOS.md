@@ -6,6 +6,8 @@ An agent in an MCP client drives the same commands as tools through `no-agentic 
 
 Keep each game command within 2,048 UTF-8 bytes, including JSON and escapes. If `lint` or `call` reports an oversized command, shorten its arguments or split a long list of UI names across `watch` steps.
 
+Use `no-agentic queue checks.queue --rerun` to repeat a queue after changing a scenario or its flags. Omit `--rerun` to resume instead.
+
 ## Run longer than ten minutes
 
 Set `"timeout"` in wall seconds, including boot and settling time, up to 18,000 s, five hours. Groups with a bare peer remain capped at 540 s. While the interpreter waits, it sends an internal no-op `ping` to every launched framework peer every 240 wall seconds. The plugin's 600 s idle watchdog still ends an abandoned run, launch or computer-use session; a `launch --input` session, where a person flies, never idle-quits. `-closeafter` follows the scenario timeout with 60 s of cleanup margin for framework peers.

@@ -277,7 +277,7 @@ internal static class Program
                 return RunScenario(path, options)?.ExitCode ?? 2;
             case ["queue", var path, ..]:
                 return RunQueueFile(path, install, CliArguments.Has(args, "receipt"), RunQueue.ProcessNames(CliArguments.Value(args, "stop-if-running")),
-                    CliArguments.Has(args, "stop-on-failure"),
+                    CliArguments.Has(args, "stop-on-failure"), CliArguments.Has(args, "rerun"),
                     (scenario, flags, attempt) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags)) with { OnAttempt = attempt }));
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
@@ -705,7 +705,7 @@ internal static class Program
     /// queue cut short keeps what ran. Before each run it checks the PC is free (<see cref="RunQueue.PcBusy"/>) and stops if not.
     /// Prints and writes the summary at the end or on a stop.
     /// </summary>
-    static int RunQueueFile(string path, string? install, bool receipt, IReadOnlyList<string> stopIfRunning, bool stopOnFailure, Func<string, IReadOnlyList<string>, Action<string, bool>, Verdict?> run)
+    static int RunQueueFile(string path, string? install, bool receipt, IReadOnlyList<string> stopIfRunning, bool stopOnFailure, bool rerun, Func<string, IReadOnlyList<string>, Action<string, bool>, Verdict?> run)
     {
         string file = Path.GetFullPath(path);
         string cwd = Directory.GetCurrentDirectory();
@@ -722,17 +722,6 @@ internal static class Program
         }
 
         string folder = RunQueue.Folder(cwd, file), state = Path.Combine(folder, RunQueue.StateFile);
-        List<QueueRun> done;
-        try
-        {
-            done = RunQueue.ParseState(File.Exists(state) ? File.ReadAllText(state) : null, file);
-        }
-        catch (Exception e) when (e is InvalidDataException or JsonException)
-        {
-            Console.WriteLine($"INCONCLUSIVE setup: {state}: {e.Message}");
-            return 2;
-        }
-
         if (RunQueue.StopRequested(folder))
         {
             Console.WriteLine($"INCONCLUSIVE setup: {Path.Combine(folder, RunQueue.StopFile)} is left from an earlier stop; delete it to run the queue");
@@ -748,8 +737,20 @@ internal static class Program
             return 2;
         }
 
+        List<QueueRun> done;
+        string[] incomplete;
+        try
+        {
+            done = RunQueue.ParseState(File.Exists(state) ? File.ReadAllText(state) : null, file, out incomplete);
+        }
+        catch (Exception e) when (e is InvalidDataException or JsonException)
+        {
+            Console.WriteLine($"INCONCLUSIVE setup: {state}: {e.Message}");
+            return 2;
+        }
+
         Session.CommandFolder = folder;
-        int skipped = done.Count(r => r.Folder.Length > 0);
+        int skipped = rerun ? 0 : done.Count(r => r.Folder.Length > 0);
         if (!receipt) Console.WriteLine($"queue folder {folder}: a {RunQueue.StopFile} file there ends the queue before its next run"
             + (skipped > 0 ? $"; {skipped} line(s) already ran and are skipped" : ""));
         string? prepared = null;
@@ -778,16 +779,17 @@ internal static class Program
             },
             runs =>
             {
-                File.WriteAllText(state + ".tmp", RunQueue.StateJson(file, runs));
+                if (rerun && saved == done) incomplete = RunQueue.IncompleteRestores(done, incomplete);
+                File.WriteAllText(state + ".tmp", RunQueue.StateJson(file, runs, incomplete));
                 File.Move(state + ".tmp", state, overwrite: true);
                 saved = runs;
             },
-            () => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId), stopOnFailure, () => prepared);
+            () => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId), stopOnFailure, () => prepared, rerun);
 
         var (runs, stopped) = receipt ? RunQueue.LogOutput(folder, Drive) : Drive();
         string summary = RunQueue.Summary(file, runs, stopped);
         File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);
-        if (receipt) Console.Write(RunQueue.Receipt(folder, saved, stopped, done, () => ReadQueueFile(file), lastRead));
+        if (receipt) Console.Write(RunQueue.Receipt(folder, saved, stopped, done, () => stopped is null ? lastRead! : ReadQueueFile(file), lastRead, incomplete));
         else
         {
             Console.WriteLine(summary);
