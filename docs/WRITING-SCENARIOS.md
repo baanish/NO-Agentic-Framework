@@ -1241,13 +1241,18 @@ frame, so two runs of one seed repeat each other up to a known split point (`doc
 
 - Use `wait`, `sleep`, `check`, `record` and `mark`, or stamp sim commands with `at_step`.
   Speed switches under a seed change only how fast the frames pass.
-- Keep the window short. Expect the AI's fight to split from about 40 s in; what happens before that
-  repeats.
-- Run the pair in one batch, `no-agentic batch a.scenario.jsonc a.scenario.jsonc --seed 7`, and
-  compare them with `python tools/compare_timelines.py <run folder> <run folder>`. Its timeline
-  holds each `kill` with the unit, its type and the unit credited, so a split in who killed whom
-  shows as the first difference.
-  `examples/determinism/seeded_shot.scenario.jsonc` is such a pair.
+- Check the window you need. With seed 7, two runs of `seeded_shot` matched on all 33 game events
+  over 60 s. In two ten-minute runs of `seeded_escalation`, the first launch came at step 5206
+  (86.77 s) in both runs, but its range differed by 2.7 m.
+- For a longer comparison, run
+  `no-agentic run examples/determinism/seeded_escalation.scenario.jsonc --seed 7 --headless`
+  twice. Each run watches ten minutes of Escalation without a player aircraft.
+  Confirm both runs returned MEASURED and recorded `mission.step` of at least 36000.
+- Compare the runs with `python tools/compare_timelines.py <run folder> <run folder>`. For
+  Escalation, verify that each timeline contains at least one `ai_launch` by step 36000. The
+  script includes events up to exit, so ignore differences after step 36000.
+- Before comparing kill credits, verify that `ready` lists `kill` in `bound` in both traces.
+  Each `kill` includes the unit, its type and the unit credited.
 - Score a change over a fixed set of seeds, several runs each (a queue whose lines each carry
   `--seed`), never one seed's best run.
 

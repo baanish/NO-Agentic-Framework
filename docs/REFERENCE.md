@@ -1124,16 +1124,27 @@ score a plan over a fixed set of seeds with several runs each rather than one se
   on the game's stream).
 - **Compare two runs.** `python tools/compare_timelines.py <run folder> <run folder>` lists each
   run's game events (warnings, launches, missile ends, damage, destruction, kills and the like, not
-  the framework's own) by sim time since its `seed` event, and prints the first difference; exit 0
-  when they match. `examples/determinism/seeded_shot.scenario.jsonc` is a pair to run in one batch.
+  the framework's own) by physics step since its `seed` event, and prints the first difference.
+  Exit 0 means the recorded events match, not that every intermediate state matched. Compare the same
+  scenario and seed over the same window. `examples/determinism/seeded_shot.scenario.jsonc` runs
+  for 60 s. `examples/determinism/seeded_escalation.scenario.jsonc` watches for 600 s. Without a
+  player aircraft, this observer sees AI launches and reported kills, not individual impacts or
+  damage.
 
-Where two runs of one seed still split:
+With seed 7 and `--headless`, two Escalation runs before kill tracing recorded 384 and 381 AI
+launches through step 36000. The first launch had the same shooter, target, type and step (5206),
+but the ranges were 9389.9 m and 9392.6 m. The shooter had already moved differently. The first
+difference in the shooter's position at a step sampled in both runs was at step 3261 (54.35 s):
+its x coordinate rounded to 13047.6 m and 13047.7 m. The samples do not show what first changed
+its trajectory.
+
+Where two runs of one seed can split:
 
 - **A command that changes the sim.** The runner's message lands on whatever frame the game reads it
   in, so `fly`, `act`, `spawn`, `ai`, `config`, `respawn`, `restart`, `freeze` and the like act on a
   different step each run unless the command takes `at_step` and names the same step each time.
-- **AI input reads.** An AI aircraft's inputs can differ a few steps before any physics differs,
-  typically from about 40 s in. Two known causes are outside the seed's reach: the framework's
+- **AI input reads.** An AI aircraft's inputs can differ a few steps before any physics differs.
+  Two sources of variation are outside the seed's reach: the framework's
   samples read the player's side's tracks on wall-clock frames, and the game stores a live track's
   position whenever it is read, which is where the track freezes once it goes stale
   (TrackingInfo.GetPosition); and map radars that exist before the mission start their sweeps at a
