@@ -82,6 +82,7 @@ internal static class ScenarioFileTests
         ("truth.own_missiles keys the player's missile by its launch number, an observer can't read it, and missile_end filters on the unit struck", OwnMissileTruth),
         ("a catalog path written with * for its key is refused in every step that reads a path, naming the key a run reads and the list's count, unless a step declared * as the key", KeyPlaceholderPaths),
         ("time accepts numeric scales from 0 to 4 and refuses missing, nonnumeric or out-of-range scales", TimeScaleRange),
+        ("lockstep takes positive step counts or off, and a held scenario cannot wait for a stamped command", Lockstep),
         ("the minimum wall-time budget follows requested acceleration, resume and restart", AcceleratedTimeoutBudget),
         ("speed is a number above 0 up to 4; a group takes only 1, and a speed beside the scenario's own time steps is refused", SpeedField),
         ("builtin:<name> runs one of the game's own missions as an observer, which reads faction counts and refuses every step on the player's aircraft", BuiltInObserver),
@@ -240,6 +241,23 @@ internal static class ScenarioFileTests
             ExpectText(Errors("{ \"time\": { \"scale\": " + scale + " } }, { \"check\": { \"path\": \"own.alive\", \"eq\": true }, \"for\": 60 }", Top + " \"timeout\": 60,")[0],
                 "timeout: 60 s can't fit the steps' 60 s of hold and for windows, plus boot; raise it");
         }
+    }
+
+    static void Lockstep()
+    {
+        const string advance = """{ "time": { "lockstep": 7 } }, """;
+        const string resume = """{ "time": { "lockstep": "off" } }, """;
+        const string stamp = """{ "mark": { "label": "next", "at_step": "next" } }, """;
+        var scenario = Parse(advance + advance + resume + stamp + Check);
+        ExpectText(scenario.Steps[0].Args.Single(), "lockstep=7");
+        ExpectText(scenario.Steps[2].Args.Single(), "lockstep=off");
+        foreach (var value in new[] { "0", "-1", "1.5", "\"2\"", "true", "2147483648", "2, \"scale\": 1" })
+        {
+            ExpectContains(Errors("{ \"time\": { \"lockstep\": " + value + " } }, " + Check)[0], "time.lockstep:");
+        }
+        ExpectContains(Errors(advance + stamp + Check)[0], "at_step");
+        ExpectContains(Errors(advance + """{ "time": { "scale": 1 } }, """ + Check)[0], "lockstep=off");
+        ExpectContains(ScenarioFile.List(Templates), "time lockstep:");
     }
 
     static void TimeScaleRange()
@@ -1271,7 +1289,7 @@ internal static class ScenarioFileTests
 
     static void UnknownCommandArgument()
     {
-        ExpectContains(Errors("{ \"time\": { \"speed\": 0 } }, " + Check)[0], "steps[0].time: unknown field \"speed\" (valid: scale)");
+        ExpectContains(Errors("{ \"time\": { \"speed\": 0 } }, " + Check)[0], "steps[0].time: unknown field \"speed\" (valid: scale, lockstep)");
         ExpectContains(Errors("{ \"fly\": { \"mode\": \"hold\" }, \"label\": \"x\" }, " + Check)[0], "steps[0]: unknown field \"label\" (valid: fly)");
     }
 

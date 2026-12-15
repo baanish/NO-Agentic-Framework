@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading.Tasks;
 using BepInEx;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
@@ -82,6 +83,7 @@ public sealed class Plugin : BaseUnityPlugin
     /// work over them, and the garbage collection count at that command.
     /// </summary>
     List<float>? frameMs;
+    bool perfInterrupted;
     double traceMs;
     int gcCountAtPerf;
 
@@ -347,7 +349,14 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         long tickStart = System.Diagnostics.Stopwatch.GetTimestamp();
-        trace.Tick(gate == GateStates.Active, writeSample!, writeTruth);
+        bool reached = TickLockstep(gate == GateStates.Active);
+        string? previous = trace.LastSample;
+        trace.Tick(gate == GateStates.Active, writeSample!, writeTruth, reached);
+        if (reached)
+        {
+            FinishAdvance(ReferenceEquals(previous, trace.LastSample) ? Refuse($"no sample at step {advanceTo}")
+                : Ok(("from_step", advanceFrom), (SampleFields.Step, advanceTo)));
+        }
         frameMs?.Add(Time.unscaledDeltaTime * 1000f);
         traceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - tickStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
@@ -424,6 +433,7 @@ public sealed class Plugin : BaseUnityPlugin
             noActivate = null;
             AudioListener.volume = 1f;
             frozenFrom = null;
+            EndLockstep("the owner took over");
             if (SeededRun.Speed != 1f)
             {
                 float from = SeededRun.Speed;
@@ -536,6 +546,7 @@ public sealed class Plugin : BaseUnityPlugin
     // what flushes those to LogOutput.log.
     void OnDestroy()
     {
+        EndLockstep("session ended");
         Fly.Release("plugin unloaded");
         noActivate?.Dispose();
         respawn?.Fail("session ended");
@@ -672,6 +683,9 @@ public sealed class Plugin : BaseUnityPlugin
     /// </summary>
     Dictionary<string, object?> PerfCommand(Dictionary<string, string> args)
     {
+        if (perfInterrupted && args.ContainsKey(CommandArgs.Label))
+            return Refuse("lockstep changed the frame clock: start a new perf window without a label");
+        perfInterrupted = false;
         int gcCount = GC.CollectionCount(0);
         if (frameMs is { Count: > 0 } && args.TryGetValue(CommandArgs.Label, out var label))
         {
@@ -776,15 +790,44 @@ public sealed class Plugin : BaseUnityPlugin
     /// <summary>Set sim speed through the game's own TimeScaleManager, traced as the framework's write so the verdict doesn't count it as outside.</summary>
     Dictionary<string, object?> TimeCommand(Dictionary<string, string> args)
     {
+        if (frozenFrom is not null)
+        {
+            return Refuse("time is refused while frozen: unfreeze first, which puts back the scale the freeze found");
+        }
+
+        if (args.TryGetValue(CommandArgs.Lockstep, out var count))
+        {
+            if (steamMp || takenOver || !MissionManager.IsRunning || StepQueue.Step is not { } now)
+                return Refuse("lockstep needs a running offline single-player mission under framework control");
+            if (args.Count != 1 || CommandArgs.LockstepSteps(count) is not { } steps)
+                return Refuse($"lockstep={count} is refused: use {CommandArgs.LockstepRange}");
+            if (steps == 0)
+            {
+                EndLockstep("lockstep ended");
+                SetSpeed(1f);
+                return Ok();
+            }
+            if (!SeededRun.Active && Time.captureDeltaTime != 0f)
+                return Refuse("lockstep needs the frame clock: end the capture first");
+
+            advanceFrom = now;
+            advanceTo = now + steps;
+            advance = new();
+            lockstep = true;
+            perfInterrupted |= frameMs != null;
+            frameMs = null;
+            Time.captureDeltaTime = Time.fixedDeltaTime;
+            SetSpeed(1f);
+            return Ok();
+        }
+
+        if (lockstep)
+            return Refuse("use time lockstep=off before setting scale");
+
         args.TryGetValue(CommandArgs.Scale, out var text);
         if (!CommandArgs.TryTimeScale(text, out float to))
         {
             return Refuse($"scale={text} is refused: use {CommandArgs.TimeScaleRange}");
-        }
-
-        if (frozenFrom is not null)
-        {
-            return Refuse("time is refused while frozen: unfreeze first, which puts back the scale the freeze found");
         }
 
         if (SeededRun.SpeedError(to) is { } slow)
@@ -792,10 +835,57 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse(slow);
         }
 
+        SetSpeed(to);
+        return Ok();
+    }
+
+    void SetSpeed(float to)
+    {
         float from = SeededRun.Speed;
         SeededRun.SetSpeed(to);
         trace!.TimeScale(from, to, EventNames.ByAgentic);
-        return Ok();
+    }
+
+    bool lockstep;
+    long advanceFrom, advanceTo;
+    TaskCompletionSource<string>? advance;
+
+    bool TickLockstep(bool active)
+    {
+        if (!lockstep)
+            return false;
+        if (!active || !MissionManager.IsRunning || StepQueue.Step is not { } now || now < advanceFrom || now > advanceTo
+            || SeededRun.Speed != (advance == null ? 0f : 1f))
+        {
+            EndLockstep("the mission or its clock changed during lockstep");
+            return false;
+        }
+        if (advance == null || now < advanceTo && Time.realtimeSinceStartup - lastCommandAt < 12f)
+            return false;
+
+        SetSpeed(0f);
+        if (now == advanceTo)
+            return true;
+
+        FinishAdvance(Refuse($"lockstep timed out advancing from {advanceFrom} to {advanceTo}: held at {now}; use fewer steps or time lockstep=off"));
+        return false;
+    }
+
+    void EndLockstep(string why)
+    {
+        lockstep = false;
+        if (advance != null)
+            FinishAdvance(Refuse(why));
+    }
+
+    void FinishAdvance(Dictionary<string, object?> result)
+    {
+        if (!SeededRun.Active)
+            Time.captureDeltaTime = 0f;
+        string reply = JsonConvert.SerializeObject(result);
+        trace!.Command(CommandNames.Time, new[] { $"lockstep={advanceTo - advanceFrom}" }, reply);
+        advance!.SetResult(reply);
+        advance = null;
     }
 
     /// <summary>The time scale a freeze found, which unfreeze puts back; null while not frozen. A takeover or a hand-off clears it.</summary>
@@ -1014,17 +1104,26 @@ public sealed class Plugin : BaseUnityPlugin
         new(Protocol.CommandPrefix + name, (server, arguments) =>
         {
             arguments ??= new string[0];
+            Task<string>? completion = null;
+            int caller = Environment.CurrentManagedThreadId;
             var (ran, body) = server.RunOnMainThreadBlocking(() =>
             {
+                if (name == CommandNames.Time && advance != null)
+                    return (true, JsonConvert.SerializeObject(Refuse("a lockstep advance is already running")));
+                if (name == CommandNames.Time && caller == Environment.CurrentManagedThreadId && arguments.Any(a => a.StartsWith(CommandArgs.Lockstep + "=", StringComparison.Ordinal)))
+                    return (true, JsonConvert.SerializeObject(Refuse("lockstep needs a remote command")));
                 lastCommandAt = Time.realtimeSinceStartup;
                 string reply = JsonConvert.SerializeObject(Stamped(name, arguments, handler) ?? Handle(name, arguments, handler));
-                trace!.Command(name, arguments, reply, Panel.Sending ? EventNames.ByHuman : null);
+                if (name == CommandNames.Time && advance != null)
+                    completion = advance.Task;
+                else
+                    trace!.Command(name, arguments, reply, Panel.Sending ? EventNames.ByHuman : null);
                 return (true, reply);
             });
             return new CommandResponse
             {
                 StatusCode = ran ? StatusCode.Success : StatusCode.CommandError,
-                Body = Encoding.UTF8.GetBytes(body ?? ""),
+                Body = Encoding.UTF8.GetBytes(completion?.Result ?? body ?? ""),
             };
         });
 
@@ -1104,6 +1203,9 @@ public sealed class Plugin : BaseUnityPlugin
         {
             return Refuse($"the owner took over with {takeoverKey.Value}, so {name} would fight their input; it answers again once they press {takeoverKey.Value} to hand back");
         }
+
+        if (lockstep && name is CommandNames.Freeze or CommandNames.Restart or CommandNames.Video or CommandNames.Handoff or CommandNames.Perf)
+            return Refuse($"use time lockstep=off before {name}");
 
         if (SeededRun.Active && name == CommandNames.Video)
         {
