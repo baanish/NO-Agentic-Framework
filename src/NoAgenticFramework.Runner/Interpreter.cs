@@ -584,13 +584,13 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     }
 
     /// <summary>
-    /// The subscribed events and mission_end <paramref name="steps"/> wait on or check that a ready reply does not list as bound, as a harness
+    /// The subscribed events, mission_end and kill <paramref name="steps"/> wait on or check that a ready reply does not list as bound, as a harness
     /// reason, or null: an unbound subscription is silence, which a wait or check would read as the event never happening.
     /// </summary>
     static string? Unbound(JsonElement reply, IEnumerable<Step> steps)
     {
         var bound = reply.GetProperty(ReplyFields.Bound).EnumerateArray().Select(e => e.GetString()!).ToList();
-        var named = steps.Any(s => s.Condition?.Events.Contains(EventNames.MissionEnd) == true) ? new[] { EventNames.MissionEnd } : Array.Empty<string>();
+        var named = new[] { EventNames.MissionEnd, EventNames.Kill }.Where(e => steps.Any(s => s.Condition?.Events.Contains(e) == true));
         var unbound = SubscribedEvents(steps).Concat(named).Where(e => !bound.Contains(e)).ToList();
         return unbound.Count > 0 ? $"harness: the steps wait on {string.Join(", ", unbound)}, which the plugin couldn't bind (bound: {string.Join(", ", bound)}; see LogOutput.log)" : null;
     }

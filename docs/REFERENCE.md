@@ -1074,9 +1074,9 @@ score a plan over a fixed set of seeds with several runs each rather than one se
   `slow_updates`, and `missing`, the cosmetic methods this game build lacks, whose draws then stay
   on the game's stream).
 - **Compare two runs.** `python tools/compare_timelines.py <run folder> <run folder>` lists each
-  run's game events (warnings, launches, missile ends, damage, destruction and the like, not the
-  framework's own) by sim time since its `seed` event, and prints the first difference; exit 0 when
-  they match. `examples/determinism/seeded_shot.scenario.jsonc` is a pair to run in one batch.
+  run's game events (warnings, launches, missile ends, damage, destruction, kills and the like, not
+  the framework's own) by sim time since its `seed` event, and prints the first difference; exit 0
+  when they match. `examples/determinism/seeded_shot.scenario.jsonc` is a pair to run in one batch.
 
 Where two runs of one seed still split:
 
@@ -1365,6 +1365,17 @@ under `mods` is the mod's own to shape, so a `*` there is read as written.
   A step still waiting once the paused mission stops sim time ends INCONCLUSIVE `setup:`, naming the
   end, so end the steps with a wait on `mission_end` and the records after it
   (`examples/observation/mission_end.scenario.jsonc`).
+- `kill` comes from the game's own kill report, the one its kill feed shows, for every unit the
+  mission loses: aircraft, vehicles, buildings, ships and missiles, the player's kills and AI units
+  killing each other alike. `unit` names the unit killed and `by` the unit the game credits with
+  the kill, the one that did it the most damage, both as `missile_end`'s `struck` names a unit (a
+  spawn's name, a mission unit's UniqueName), and `by` is empty when the game credits none, as for a
+  crash with no damage from another unit. `type` is the killed unit's jsonKey. `by` here is a
+  unit's name, never `game`, `agentic` or `human`:
+  `{ "event": "kill", "unit": "Red1", "by": "Blue1" }`. Only the game that hosts the mission reports
+  kills, so a group's client writes none; `ready` lists `kill` in `bound` once its hook holds on
+  the host, and a scenario that waits on it is refused INCONCLUSIVE `harness:` otherwise
+  (`examples/observation/kill.scenario.jsonc`).
 
 ### A new sample path
 

@@ -292,6 +292,9 @@ internal static class InterpreterTests
         var unbound = Run(Fly + ScenarioFileTests.ObserverCheck, flownBound: new[] { "damage" });
         ExpectText(Details(unbound.Results.Skip(3).ToList()),
             "gate Inconclusive harness: the steps wait on touchdown, which the plugin couldn't bind (bound: damage; see LogOutput.log)");
+        var unboundKill = Run(Fly + "{ \"check\": { \"not\": { \"event\": \"kill\" } } }, " + ScenarioFileTests.ObserverCheck, flownBound: new[] { "damage", "touchdown" });
+        ExpectText(Details(unboundKill.Results.Skip(3).ToList()),
+            "gate Inconclusive harness: the steps wait on kill, which the plugin couldn't bind (bound: damage, touchdown; see LogOutput.log)");
 
         // A spawn the server refuses never reports the aircraft: an event the later steps read can't be checked as bound, so the run
         // stops; with no event after Fly, the steps go on after the bound and the scenario's own wait reports it.

@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 GAME_EVENTS = {"warning_on", "warning_off", "own_launch", "missile_end", "damage", "destroyed", "eject", "returned",
-               "touchdown", "gear", "part_detached", "ai_launch", "respawned", "respawn_failed"}
+               "touchdown", "gear", "part_detached", "ai_launch", "respawned", "respawn_failed", "kill"}
 SKIP_FIELDS = {"k", "t", "rt", "f"}
 
 
