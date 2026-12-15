@@ -1245,8 +1245,10 @@ frame, so two runs of one seed repeat each other up to a known split point (`doc
 - For a longer comparison, run
   `no-agentic run examples/determinism/seeded_escalation.scenario.jsonc --seed 7 --headless`
   twice. Each run watches ten minutes of Escalation without a player aircraft.
-- Compare the runs with `python tools/compare_timelines.py <run folder> <run folder>`. If one
-  timeline has extra events at the end, check whether the other run had already stopped.
+  Confirm both runs returned MEASURED and recorded `mission.step` of at least 36000.
+- Compare the runs with `python tools/compare_timelines.py <run folder> <run folder>`. For
+  Escalation, count only AI launches through step 36000. The script includes events up to exit,
+  so a first difference after that step falls outside the ten minutes.
 - Score a change over a fixed set of seeds, several runs each (a queue whose lines each carry
   `--seed`), never one seed's best run.
 

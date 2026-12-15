@@ -8,7 +8,8 @@
   "timeout": 1200,
   "steps": [
     { "mark": { "label": "start" } },
-    { "sleep": 600, "label": "watch ten minutes without sending any input" },
+    { "wait": { "path": "mission.step", "gt": 35999 }, "timeout": 630,
+      "label": "watch ten minutes from mission start at 60 physics steps per second" },
     { "require": { "event": "ai_launch", "since": "start" }, "label": "the AI launched at least once" },
     { "record": { "path": "mission.step" }, "label": "physics steps at the end of the watch" },
   ],

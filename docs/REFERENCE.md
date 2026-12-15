@@ -1127,7 +1127,8 @@ score a plan over a fixed set of seeds with several runs each rather than one se
   framework's own) by physics step since its `seed` event, and prints the first difference. Exit 0
   means the recorded events match, not that every intermediate state matched. Compare the same
   scenario and seed over the same window. `examples/determinism/seeded_shot.scenario.jsonc` runs
-  for 60 s. `examples/determinism/seeded_escalation.scenario.jsonc` watches for 600 s.
+  for 60 s. `examples/determinism/seeded_escalation.scenario.jsonc` watches for 600 s. Without a
+  player aircraft, this observer compares AI launches, not their impacts or damage.
 
 Where two runs of one seed still split:
 
