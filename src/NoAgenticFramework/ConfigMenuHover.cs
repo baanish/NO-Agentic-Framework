@@ -55,11 +55,13 @@ internal static class ConfigMenuHover
         if (target == null || Event.current.type != EventType.Repaint || tooltip?.Frame == Time.frameCount
             || (displayName.GetValue(__0) as string)?.TrimStart('!') != target || hidden.GetValue(__0) is true) return;
 
-        var centre = GUILayoutUtility.GetLastRect().center;
-        if (((Rect)visibleRect.GetValue(null)).Contains(centre))
-        {
-            tooltip = (Time.frameCount, GUIUtility.GUIToScreenPoint(centre), description.GetValue(__0) as string ?? "");
-        }
+        var label = GUILayoutUtility.GetLastRect();
+        var clip = (Rect)visibleRect.GetValue(null);
+        if (!label.Overlaps(clip)) return;
+
+        var visible = Rect.MinMaxRect(Math.Max(label.xMin, clip.xMin), Math.Max(label.yMin, clip.yMin),
+            Math.Min(label.xMax, clip.xMax), Math.Min(label.yMax, clip.yMax));
+        tooltip = (Time.frameCount, GUIUtility.GUIToScreenPoint(visible.center), description.GetValue(__0) as string ?? "");
     }
 
     static void BeforeTooltip(out (Vector2 Pointer, string Text)? __state)
