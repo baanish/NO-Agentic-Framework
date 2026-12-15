@@ -32,12 +32,12 @@ internal static class CommandSurfaceTests
     static void DrivePaths()
     {
         WindowsOnly("Windows interprets /c/ as a folder on the current drive");
-        ExpectContains(CliArguments.Validate(["prune", "--root", "/c/runs"]) ?? "", "C:/runs");
-        ExpectContains(CliArguments.Validate(["prune", "--root", "/c/runs"]) ?? "", Path.GetFullPath("/c/runs").Replace('\\', '/'));
-        ExpectContains(CliArguments.Validate(["doctor", "--game-dir", "/d/game"]) ?? "", "D:/game");
-        ExpectContains(CliArguments.Validate(["run", "a", "--join", "@/e/address"]) ?? "", "@E:/address");
-        ExpectContains(CliArguments.Validate(["batch", "a", "/f/b"]) ?? "", "F:/b");
-        ExpectContains(CliArguments.Validate(["smoke", "content:/c/mod.nobp host=x keys=y"]) ?? "", "content:C:/mod.nobp");
+        ExpectText(CliArguments.Validate(["prune", "--root", @"/c/runs\archive"]) ?? "",
+            $"Ambiguous /c/ prefix: use C:/ for the drive or {Path.GetPathRoot(Environment.CurrentDirectory)!.Replace('\\', '/').TrimEnd('/')}/c/ for the folder on the current drive");
+        ExpectContains(CliArguments.Validate(["doctor", "--game-dir", "/d/game"]) ?? "", "D:/");
+        ExpectContains(CliArguments.Validate(["run", "a", "--join", "@/e/address"]) ?? "", "@E:/");
+        ExpectContains(CliArguments.Validate(["batch", "a", "/f/b"]) ?? "", "F:/");
+        ExpectContains(CliArguments.Validate(["smoke", "content:/c/mod.nobp host=x keys=y"]) ?? "", "content:C:/");
         Expect(CliArguments.Validate(["trace", "C:/runs", "--grep", "/c/runs"]) is null, "grep takes literal text");
     }
 
