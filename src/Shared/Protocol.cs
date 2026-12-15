@@ -317,6 +317,13 @@ public static class CommandNames
     /// </summary>
     public const string Track = "track";
 
+    /// <summary>
+    /// The commands that take <see cref="CommandArgs.AtStep"/>: those that change the sim or mark the trace, so they can act on a
+    /// physics step rather than the frame their message is read in (<see cref="StepStamps"/>). The stamp is taken off before the
+    /// command's own arguments are checked, so it is not in <see cref="StepArgs"/>.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Stamped = new[] { Fly, Act, Spawn, Ai, Config, Time, Freeze, Unfreeze, Mark, Track, Input, Respawn };
+
     /// <summary>The commands a scenario step may send and the arguments each takes; the plugin refuses any other argument.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> StepArgs = new Dictionary<string, string[]>
     {
@@ -380,6 +387,12 @@ public static class CommandNames
 /// </summary>
 public static class CommandArgs
 {
+    /// <summary>
+    /// <c>at_step=&lt;n&gt;|next</c> on a <see cref="CommandNames.Stamped"/> command: the plugin queues it and runs it on that physics
+    /// step since the mission started (<see cref="SampleFields.MissionStep"/>), before the game's own physics code on that step.
+    /// </summary>
+    public const string AtStep = "at_step";
+
     public const string Damage = "damage";
     public const string Amount = "amount";
     public const string Unit = "unit";
@@ -587,6 +600,12 @@ public static class ReplyFields
     /// <summary><c>mass</c>: each attached part of the player's aircraft, its GameObject name, mass and centre of mass in aircraft axes.</summary>
     public const string Parts = "parts";
     public const string Ready = "ready";
+
+    /// <summary>A stamped command's reply (<see cref="StepStamps"/>): queued for its step, and late when that step had already passed, so it runs on the next.</summary>
+    public const string Queued = "queued", Late = "late";
+
+    /// <summary>A stamped command's own reply, as the trace records it when it runs: the step it ran on.</summary>
+    public const string RanAtStep = "ran_at_step";
     public const string Units = "units";
     public const string Gate = "gate";
     public const string GameState = "game_state";
@@ -1476,6 +1495,13 @@ public static class SampleFields
     public const string OwnMissiles = Own + "." + Missiles;
     public const string MissionTimeS = Mission + "." + TimeS;
 
+    /// <summary>
+    /// The physics steps the running mission has completed since MissionManager.StartMission, the clock <c>at_step</c> counts on:
+    /// a pilot that reads step s from a sample stamps s + k to act k steps on.
+    /// </summary>
+    public const string MissionStep = Mission + "." + Step;
+    public const string Step = "step";
+
     /// <summary>Stands for an item's key in a catalog path.</summary>
     public const string AnyKey = "*";
 
@@ -1519,7 +1545,7 @@ public static class SampleFields
         P(OwnEngines, Count), P(OwnEngines, AnyKey, ThrustN), P(OwnEngines, AnyKey, MaxThrustN), P(OwnEngines, AnyKey, RpmFrac), P(OwnEngines, AnyKey, Throttle),
         P(OwnMissiles, Count), P(OwnMissiles, AnyKey, Id), P(OwnMissiles, AnyKey, SpeedMps), P(OwnMissiles, AnyKey, Mach), P(OwnMissiles, AnyKey, AltMslM),
         P(OwnMissiles, AnyKey, LaunchSpeedMps), P(OwnMissiles, AnyKey, LaunchMach),
-        P(Camera, DistanceM), P(Camera, HdgDeg), P(Camera, PitchDeg), P(Camera, FovDeg), MissionTimeS,
+        P(Camera, DistanceM), P(Camera, HdgDeg), P(Camera, PitchDeg), P(Camera, FovDeg), MissionTimeS, MissionStep,
     }.Concat(HangarRules.Numbers).ToArray();
 
     /// <summary>Every path a condition may read; a keyed list's item paths with <see cref="AnyKey"/> for the key.</summary>

@@ -1,0 +1,37 @@
+using System.Globalization;
+
+namespace NoAgenticFramework.Shared;
+
+/// <summary>
+/// <c>at_step</c> (<see cref="CommandArgs.AtStep"/>): a command stamped with a physics step runs on that step rather than on the
+/// frame its message is read in, so two runs of one seed that send the same stamps get the same inputs on the same steps.
+/// Steps count from MissionManager.StartMission (<see cref="SampleFields.MissionStep"/>); a restart starts the count again and
+/// drops every stamp still pending.
+/// </summary>
+public static class StepStamps
+{
+    /// <summary>Stamps pending at once; one more is refused, since a pilot that far ahead has lost track of the clock.</summary>
+    public const int Limit = 64;
+
+    public const string Next = "next";
+    public const string Valid = "a whole number of physics steps since the mission started, or next";
+
+    /// <summary>
+    /// The step a stamp runs on, given the last step the mission completed: its own step, or for <see cref="Next"/> or a step
+    /// already past (late), the next one. Null when the stamp is neither a whole number nor next.
+    /// </summary>
+    public static (long Step, bool Late)? Resolve(string text, long completed)
+    {
+        if (text == Next)
+        {
+            return (completed + 1, false);
+        }
+
+        if (!long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out long step))
+        {
+            return null;
+        }
+
+        return step > completed ? (step, false) : (completed + 1, true);
+    }
+}

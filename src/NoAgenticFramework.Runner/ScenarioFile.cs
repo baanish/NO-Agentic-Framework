@@ -1177,6 +1177,20 @@ public static class ScenarioFile
     /// </summary>
     static Step? ParseCommand(string kind, JsonElement s, JsonElement body, string at, List<string> errors, Earlier earlier)
     {
+        if (body.ValueKind == JsonValueKind.Object && CommandNames.Stamped.Contains(kind) && body.TryGetProperty(CommandArgs.AtStep, out var stamp))
+        {
+            string text = ArgText(stamp);
+            if (StepStamps.Resolve(text, 0) is null)
+            {
+                errors.Add($"{at}.{kind}.{CommandArgs.AtStep}: {StepStamps.Valid}");
+            }
+
+            var unstamped = JsonSerializer.SerializeToElement(body.EnumerateObject().Where(p => p.Name != CommandArgs.AtStep).ToDictionary(p => p.Name, p => p.Value));
+            return ParseCommand(kind, s, unstamped, at, errors, earlier) is { } step
+                ? step with { Args = [.. step.Args, $"{CommandArgs.AtStep}={text}"], Label = $"{step.Label} {CommandArgs.AtStep}={text}".TrimStart() }
+                : null;
+        }
+
         var valid = CommandNames.StepArgs[kind];
         Unknown(s, earlier.Fields(kind), at, errors);
         if (earlier.Peer is { } peer && GroupRules.Refusal(peer.Role, kind) is { } refused)
