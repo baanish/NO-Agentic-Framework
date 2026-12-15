@@ -1400,6 +1400,12 @@ under `mods` is the mod's own to shape, so a `*` there is read as written.
   old; a unit with no faction is marked, live, from the start. They hold the 32 nearest, and a unit
   a `track` step holds beyond them.
 - `own.type` names the player's aircraft type.
+- `own.stations` lists every weapon station of the player's aircraft, keyed by its index from 0,
+  the number `act station=` takes: `own.stations.1.ammo`. Each holds `weapon` (the weapon's name,
+  as `own.station.name` reads the selected one), `ammo` and `ready` (it can fire now: its fire
+  interval has passed since its last shot and it has ammo); `own.stations.count` counts them. A
+  check reads the loadout from it without selecting a station first
+  (`examples/actions/loadout_stations.scenario.jsonc`).
 - `own.airbrake` reads how far the player's air brake is open, 0 to 1: the most open of its Airbrake
   components and split control surfaces, absent for an aircraft with neither. The game opens either
   only at a throttle of exactly 0, so it tells a closed throttle from an idle just above 0, which
@@ -1466,10 +1472,10 @@ under `mods` is the mod's own to shape, so a `*` there is read as written.
   with a `<text>` only a sample holding the new path contains (`--grep` matches raw text, so a field
   name another path shares can pick a sample without it). Check the line holds no player's name, and
   add the file to the list in `ObservationTests.RecordedSampleMatchesCatalog`. A path under a keyed
-  list (`contacts`, `threats.missiles`, `ui`, `own.engines`, `own.missiles`) is recorded under its
-  item's key, which that test's keyed list must name too, as it names the contact `m1`. Before
-  merge, `dotnet run --project tests/NoAgenticFramework.Tests -c Release`, without the switch, must
-  pass; its catalog test fails while the fixture lacks the path.
+  list (`contacts`, `threats.missiles`, `ui`, `own.engines`, `own.stations`, `own.missiles`) is
+  recorded under its item's key, which that test's keyed list must name too, as it names the contact
+  `m1`. Before merge, `dotnet run --project tests/NoAgenticFramework.Tests -c Release`, without the
+  switch, must pass; its catalog test fails while the fixture lacks the path.
 
 ### Truth paths
 

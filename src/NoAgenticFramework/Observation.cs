@@ -538,6 +538,20 @@ internal sealed class Observation
             w.WriteEndObject();
         }
 
+        w.WritePropertyName(F.Stations);
+        w.WriteStartArray();
+        for (int i = 0; i < ac.weaponStations.Count; i++)
+        {
+            var each = ac.weaponStations[i];
+            w.WriteStartObject();
+            Field(w, F.Name, i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Field(w, F.Weapon, each.WeaponInfo != null ? each.WeaponInfo.weaponName : "");
+            Field(w, F.Ammo, each.Ammo);
+            Field(w, F.Ready, each.WeaponInfo != null && each.Ready());
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
         w.WritePropertyName(F.Target);
         w.WriteStartArray();
         var targets = weapons != null ? weapons.GetTargetList() : null;
