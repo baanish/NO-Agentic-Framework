@@ -1,0 +1,15 @@
+// Run twice: no-agentic run examples/determinism/seeded_escalation.scenario.jsonc --seed 7 --headless
+// Compare: python tools/compare_timelines.py <first run folder> <second run folder>
+{
+  "mission": "builtin:Escalation",
+  "observe": true,
+  "mods": "clean",
+  "measure": true,
+  "timeout": 1200,
+  "steps": [
+    { "mark": { "label": "start" } },
+    { "sleep": 600, "label": "watch ten minutes without sending any input" },
+    { "require": { "event": "ai_launch", "since": "start" }, "label": "the AI launched at least once" },
+    { "record": { "path": "mission.step" }, "label": "physics steps at the end of the watch" },
+  ],
+}

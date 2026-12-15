@@ -1123,17 +1123,19 @@ score a plan over a fixed set of seeds with several runs each rather than one se
   `slow_updates`, and `missing`, the cosmetic methods this game build lacks, whose draws then stay
   on the game's stream).
 - **Compare two runs.** `python tools/compare_timelines.py <run folder> <run folder>` lists each
-  run's game events (warnings, launches, missile ends, damage, destruction, kills and the like, not
-  the framework's own) by sim time since its `seed` event, and prints the first difference; exit 0
-  when they match. `examples/determinism/seeded_shot.scenario.jsonc` is a pair to run in one batch.
+  run's game events (warnings, launches, missile ends, damage, destruction and the like, not the
+  framework's own) by physics step since its `seed` event, and prints the first difference. Exit 0
+  means the recorded events match, not that every intermediate state matched. Compare the same
+  scenario and seed over the same window. `examples/determinism/seeded_shot.scenario.jsonc` runs
+  for 60 s. `examples/determinism/seeded_escalation.scenario.jsonc` watches for 600 s.
 
 Where two runs of one seed still split:
 
 - **A command that changes the sim.** The runner's message lands on whatever frame the game reads it
   in, so `fly`, `act`, `spawn`, `ai`, `config`, `respawn`, `restart`, `freeze` and the like act on a
   different step each run unless the command takes `at_step` and names the same step each time.
-- **AI input reads.** An AI aircraft's inputs can differ a few steps before any physics differs,
-  typically from about 40 s in. Two known causes are outside the seed's reach: the framework's
+- **AI input reads.** An AI aircraft's inputs can differ a few steps before any physics differs.
+  Two sources of variation are outside the seed's reach: the framework's
   samples read the player's side's tracks on wall-clock frames, and the game stores a live track's
   position whenever it is read, which is where the track freezes once it goes stale
   (TrackingInfo.GetPosition); and map radars that exist before the mission start their sweeps at a
