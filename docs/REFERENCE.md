@@ -921,6 +921,8 @@ since the lock keeps it off the aircraft. `examples/actions/` and
     `max_range_m`. Count a sample only while `contacts.<name>.live` is true, since a lost
     track keeps its last range. When the target is destroyed or disabled, or another station is
     selected, the aim lets go and `fly.mode` reads `off`. Another `fly` command replaces it.
+  - The aim never avoids the target. Chasing a slower one closes to a collision, so end it at a
+    minimum range with another `fly` command, as the example does at 300 m.
 - On a helicopter, `fly mode=hold hdg_deg=30 alt_agl_m=150` asks the game's hover controller to stay
   over the starting point on heading 030 at 150 m above the ground. The height must be above 0 and
   at most 1,000 m. The controller sets the collective, so leave out `throttle` and
