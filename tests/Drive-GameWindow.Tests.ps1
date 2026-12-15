@@ -33,3 +33,15 @@ try { Assert-GameForeground } catch { $failure = $_.Exception.Message }
 $expected = "Cannot capture Nuclear Option: foreground window 'Covering editor' (handle 456) covers the game. Bring the game to the front and retry."
 if ($failure -ne $expected) { throw "Expected covering window refusal, got: $failure" }
 'PASS capture refuses another foreground window and names its title and handle'
+
+$assignment = $ast.Find({ param($node)
+    $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$path'
+}, $true)
+Push-Location $PSScriptRoot
+try {
+    $Out = 'clips/take.mp4'
+    Invoke-Expression $assignment.Extent.Text
+    $expected = Join-Path $PSScriptRoot 'clips/take.mp4'
+    if ($path -ne $expected) { throw "Expected recording path '$expected', got '$path'" }
+    'PASS relative -Out follows the PowerShell location'
+} finally { Pop-Location }

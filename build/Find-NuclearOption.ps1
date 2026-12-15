@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 
 function Add-Candidate([System.Collections.Generic.List[string]]$List, [string]$Path) {
     if ([string]::IsNullOrWhiteSpace($Path)) { return }
-    try { $full = [IO.Path]::GetFullPath($Path.Trim().Trim('"')) } catch { return }
+    try { $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path.Trim().Trim('"')) } catch { return }
     if (-not $List.Contains($full)) { [void]$List.Add($full) }
 }
 
@@ -16,14 +16,14 @@ function Test-Game([string]$Path) {
     $assembly = Join-Path $Path 'NuclearOption_Data\Managed\Assembly-CSharp.dll'
     if ((Test-Path -LiteralPath $exe -PathType Leaf) -and
         (Test-Path -LiteralPath $assembly -PathType Leaf)) {
-        return [IO.Path]::GetFullPath($Path)
+        return $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
     }
     return $null
 }
 
 function Resolve-ExplicitGame([string]$Override, [string]$Source) {
     if ([string]::IsNullOrWhiteSpace($Override)) { return $null }
-    try { $full = [IO.Path]::GetFullPath($Override.Trim().Trim('"')) }
+    try { $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Override.Trim().Trim('"')) }
     catch { throw "Invalid $Source override '$Override'." }
     $valid = Test-Game $full
     if (-not $valid) {
