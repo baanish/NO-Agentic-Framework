@@ -1249,8 +1249,9 @@ frame, so two runs of one seed repeat each other up to a known split point (`doc
   Confirm both runs returned MEASURED and recorded `mission.step` of at least 36000.
 - Compare the runs with `python tools/compare_timelines.py <run folder> <run folder>`. For
   Escalation, verify that each timeline contains at least one `ai_launch` by step 36000. The
-  script includes events up to exit, so ignore differences after step 36000. Each `kill` includes
-  the unit, its type and the unit credited, so a change in kill credit can also split the timeline.
+  script includes events up to exit, so ignore differences after step 36000.
+- Before comparing kill credits, verify that `ready` lists `kill` in `bound` in both traces.
+  Each `kill` includes the unit, its type and the unit credited.
 - Score a change over a fixed set of seeds, several runs each (a queue whose lines each carry
   `--seed`), never one seed's best run.
 
