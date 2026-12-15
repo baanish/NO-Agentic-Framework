@@ -248,8 +248,11 @@ public static class RunQueue
             if (prior is not null) pending.Remove(prior);
             save([.. runs, .. pending]);
             if (stopOnFailure && verdict.ExitCode != 0)
+            {
+                if (pending.Count > 0 && Evidence(read) is { } current) lines = Lines(current);
                 return ([.. runs, .. pending.Where(r => lines.Any(l => l.Text == r.Text && l.Occurrence == r.Occurrence))],
                     cancelled() ? $"Stopped after line {line.Number}: Ctrl+C." : null);
+            }
         }
 
         if (cancelled()) return (runs, "Stopped after the last line: Ctrl+C.");
