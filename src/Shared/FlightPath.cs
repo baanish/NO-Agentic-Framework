@@ -69,20 +69,21 @@ public sealed class FlightPath
     }
 
     /// <summary>
-    /// The bank that lines the lift up with the lead point, and the lead's height above the gun line once rolled there,
-    /// which the pitch loop pulls (or, negative, pushes) onto. The lead sits <paramref name="errDeg"/> off the gun line at
-    /// <paramref name="rollToDeg"/>, the roll that would put it straight above the gun line (0 above, 90 right, 180
-    /// below). The bank puts the lead straight above when that bank is within <see cref="BankDeg"/>, else straight below
-    /// for a push when that one is, else as far toward it as the limit allows. The choice depends on the current roll, so
-    /// a lead straight below gives one bank, not a flip between the two sides. Within 2 degrees the bank holds, and it
-    /// blends in fully by 8, so the roll does not hunt around a point on the gun line.
+    /// The bank that lines the lift up with the lead point, and the lead's height above the gun line in the current lift
+    /// plane, which the pitch loop pulls (or, negative, pushes) onto. The lead sits <paramref name="errDeg"/> off the gun
+    /// line at <paramref name="rollToDeg"/>, the roll that would put it straight above the gun line (0 above, 90 right,
+    /// 180 below). The bank rolls toward the lead, up to <see cref="BankDeg"/>, while that leaves the lead above the wings.
+    /// A lead that stays below the wings even at the limit is rolled straight below for a push instead, when that bank is
+    /// within the limit. The choice depends on the current roll, so a lead straight below gives one bank, not a flip
+    /// between the two sides. Within 2 degrees the bank holds, and it blends in fully by 8, so the roll does not hunt
+    /// around a point on the gun line.
     /// </summary>
     public (float Bank, float ElevDeg) GunSteer(float rollDeg, float errDeg, float rollToDeg)
     {
         float pull = rollDeg + rollToDeg, push = pull - 180 * MathF.Sign(rollToDeg);
-        float wanted = Math.Abs(pull) <= BankDeg || Math.Abs(push) > BankDeg ? pull : push;
+        float wanted = Math.Abs(pull) - BankDeg < 90 || Math.Abs(push) > BankDeg ? pull : push;
         float bank = Math.Clamp(rollDeg + (wanted - rollDeg) * GunRollWeight(errDeg), -BankDeg, BankDeg);
-        return (bank, errDeg * MathF.Cos((rollToDeg - (bank - rollDeg)) * MathF.PI / 180));
+        return (bank, errDeg * MathF.Cos(rollToDeg * MathF.PI / 180));
     }
 
     /// <summary>

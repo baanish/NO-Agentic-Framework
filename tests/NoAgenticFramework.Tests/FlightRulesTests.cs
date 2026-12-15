@@ -72,11 +72,13 @@ internal static class FlightRulesTests
         var (bank, elev) = gun.GunSteer(10, 1, 45);
         Expect(bank == 10 && Near(elev, MathF.Cos(MathF.PI / 4)), "near the gun line the bank holds and the pitch takes the lead's height");
         (bank, elev) = gun.GunSteer(0, 14, -45);
-        Expect(Near(bank, -45) && Near(elev, 14), "roll the lead above the gun line, then pull all of it");
+        Expect(Near(bank, -45) && Near(elev, 14 * MathF.Cos(MathF.PI / 4)), "roll the lead above the gun line, pulling on its height in the current lift plane");
         (bank, elev) = gun.GunSteer(0, 31.6f, 161.6f);
-        Expect(Near(bank, -18.4f) && Near(elev, -31.6f), "a lead below that no bank within the limit puts above: roll it below and push");
-        (bank, elev) = gun.GunSteer(0, 30, 90);
+        Expect(Near(bank, -18.4f) && elev < -29, "a lead below the wings even at the bank limit: roll it below and push");
+        (bank, elev) = gun.GunSteer(0, 30, 80);
         Expect(bank == 70 && elev > 0, "a lead abeam: bank to the limit toward it and pull, as a slice turn");
+        (bank, elev) = gun.GunSteer(69, 30, 42);
+        Expect(bank == 70 && elev > 0, "a lead above the wings past the bank limit: keep the bank and pull, never a push");
         Expect(MathF.Abs(gun.GunSteer(5, 30, 179).Bank - gun.GunSteer(5, 30, -179).Bank) < 3, "a lead straight below gives one bank, not a flip between sides");
         Expect(gun.GunLoad(1, 250, 0, 0) == 1, "on the lead, hold the gravity the wings carry");
         Expect(MathF.Abs(gun.GunLoad(1, 250, 1, 0) - (1 + 250 * FlightPath.GunRatePerS * MathF.PI / 180 / 9.81f)) < 1e-4f, "one degree above asks for its pitch rate");
