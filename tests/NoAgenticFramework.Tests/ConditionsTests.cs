@@ -15,12 +15,38 @@ internal static class ConditionsTests
         ("eq compares strings exactly", EqOnStrings),
         ("all needs every part, any needs one, not inverts", Combinators),
         ("an event matches only inside its window and with every filter", EventWindowAndFilters),
+        ("track_end checks and records ignore holds lost in the previous mission", TrackWindow),
         ("a negated focus loss check fails when the game loses focus", FocusLoss),
         ("since opens the window at the latest mark with that label", SinceMark),
         ("a log condition matches per line, from one source, or any but the framework's", LogPerLine),
         ("a number event filter may compare, and a miss names the closest event's value", EventNumberBound),
         ("a record reads a path's value, or a field of the latest matching event since its mark, and says so when either is absent", RecordReadings),
     };
+
+    static void TrackWindow()
+    {
+        var scope = new ConditionScope([
+            Event(1, EventNames.TrackEnd, (CommandArgs.Unit, "S1"), (EventFields.Reason, "restart")),
+            Event(1, "mission_restart"),
+            Event(2, EventNames.MissionReady),
+            Event(4, EventNames.TrackEnd, (CommandArgs.Unit, "S1"), (EventFields.Reason, "disabled"))
+        ], 0);
+        var end = new EventCondition { Name = EventNames.TrackEnd };
+        Expect(!end.Read(Sample(3), scope).Ok, "the previous hold ended, not the current one");
+        Expect(end.Latest(Sample(5), scope) is { Count: 1, Latest.T: 4 }, "only the new loss counts");
+        var observer = new ConditionScope([
+            Event(1, EventNames.Mark, (RecordFields.Label, "watch")),
+            Event(2, EventNames.TrackEnd, (EventFields.Reason, "disabled")),
+            Event(3, EventNames.MissionReady)
+        ], 0);
+        var watched = new EventCondition { Name = EventNames.TrackEnd, Since = "watch" };
+        Expect(watched.Read(Sample(4), observer).Ok, "taking an aircraft does not restart the mission");
+        var menu = new ConditionScope([.. observer.Records, Event(4, "mission_restart"), Event(5, EventNames.MissionReady)], 0);
+        Expect(!watched.Read(Sample(6), menu).Ok, "a menu restart clears the marked loss even with no holds left");
+        var before = Sample(4, (RecordFields.Frame, 40d));
+        var sameFrame = new ConditionScope([.. observer.Records, before, Event(4, "mission_restart", (RecordFields.Frame, 40d))], 0);
+        Expect(watched.Read(before, sameFrame).Ok, "a later restart in the same frame cannot erase the loss");
+    }
 
     static void RecordReadings()
     {

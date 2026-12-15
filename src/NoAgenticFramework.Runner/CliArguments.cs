@@ -14,7 +14,7 @@ internal static class CliArguments
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
         ["sweep"] = ["game-dir", "monitor", "presentmon", "potato"],
         ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "units", "seed", "stop-if-running", "stop-on-failure", "rerun", "receipt"],
-        ["batch"] = ["game-dir", "speed", "realtime", "uncapped", "potato", "headless", "units", "seed"],
+        ["batch"] = ["game-dir", "resolution", "speed", "realtime", "uncapped", "potato", "headless", "units", "seed"],
         ["prune"] = ["root", "older-than", "media", "all", "apply"],
         ["doctor"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = [], ["mcp"] = [], ["version"] = [],
     };
@@ -28,7 +28,7 @@ internal static class CliArguments
                no-agentic queue <queue file> [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt] [--speed <n>|--realtime]
                                  [--uncapped] [--steam] [--game-arg <arg> ...] [--sound] [--activate|--no-activate] [--potato|--headless] [--units imperial|metric]
                                  [--seed <n>] [--stop-if-running <name>[,<name>...]] [--stop-on-failure] [--rerun]
-               no-agentic batch <check>.scenario.jsonc <check>.scenario.jsonc ... [--game-dir <dir>] [--speed <n>|--realtime] [--uncapped] [--potato|--headless] [--units imperial|metric] [--seed <n>]
+               no-agentic batch <check>.scenario.jsonc ... [--game-dir <dir>] [--resolution <w>x<h>] [--speed <n>|--realtime] [--uncapped] [--potato|--headless] [--units imperial|metric] [--seed <n>]
                no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--potato]
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
                no-agentic lint <file>.queue [--game-dir <dir>]
@@ -50,7 +50,7 @@ internal static class CliArguments
         Exit code 0 PASS (or MEASURED), 1 FAIL, 2 INCONCLUSIVE; lint exits 0 when clean, 2 on errors. Run folders go
         under .agentic/runs/ in the current directory. smoke runs in mirror; smoke installed:<id> --live runs the real install in live. The game window is minimized as soon as it appears,
         without activating another; --show keeps it restored and hands focus back to the window that had it, as does a monitor that shows
-        no other app's window. The window is 1280x720; --resolution <w>x<h> on run, smoke, selftest or launch requests a
+        no other app's window. The window is 1280x720; --resolution <w>x<h> on run, batch, queue, smoke, selftest or launch requests a
         borderless window of that size instead. Unity can clamp sizes that exceed the monitor.
         --monitor <w>x<h> (the one monitor of that size and orientation, such as
         2560x1440) or --monitor primary moves the window onto that monitor, borderless at its full size unless --resolution
@@ -246,12 +246,12 @@ internal static class CliArguments
 
         bool queueLint = args is ["lint", var path, ..] && RunQueue.IsQueuePath(path);
         if (queueLint) flags = ["game-dir"];
-        string valid = $"valid arguments for {args[0]}: " + (queueLint ? "<file>.queue " : args[0] is "run" or "launch" or "lint" ? "<scenario> " : args[0] == "batch" ? "<scenario> <scenario> ... "
+        string valid = $"valid arguments for {args[0]}: " + (queueLint ? "<file>.queue " : args[0] is "run" or "launch" or "lint" ? "<scenario> " : args[0] == "batch" ? "<scenario> ... "
             : args[0] == "smoke" ? "<entry> " : args[0] == "sweep" ? "<sweep file> " : args[0] == "queue" ? "<queue file> " : args[0] is "digest" or "trace" ? "<run folder> " : args[0] == "call" ? "<command> key=value ... " : "")
             + string.Join(", ", flags.Select(f => "--" + f));
         int positional = args[0] is "run" or "launch" or "smoke" or "sweep" or "queue" or "digest" or "trace" or "call" || args[0] == "lint" && (queueLint || !args.Contains("--list")) ? 1 : 0;
         if (args[0] == "batch") positional = args.Skip(1).TakeWhile(a => !a.StartsWith("--")).Count();
-        if (args[0] == "batch" && positional < 2) return "a batch needs two or more scenarios; " + valid;
+        if (args[0] == "batch" && positional == 0) return "a batch needs at least one scenario; " + valid;
         if (positional == 1 && (args.Length < 2 || args[1].StartsWith("--"))) return "missing argument; " + valid;
         var seen = new HashSet<string>();
         if (args[0] == "status" && args.Length == 2 && !args[1].StartsWith("--")) return DrivePathError(args[1]);

@@ -66,6 +66,7 @@ public sealed class Plugin : BaseUnityPlugin
 
     /// <summary>A restart was accepted and the old mission is still running; the gate reads not ready from the command on.</summary>
     bool restarting;
+    static Plugin? restartListener;
 
     /// <summary>mission_ready was written for the mission now loaded.</summary>
     bool missionReadyTold;
@@ -145,6 +146,10 @@ public sealed class Plugin : BaseUnityPlugin
         GameAi.Patch(harmony);
         SeededRun.Install(args, harmony, trace, RequestQuit);
         StepQueue.Patch(harmony);
+        var restart = AccessTools.DeclaredMethod(typeof(MissionManager), nameof(MissionManager.RestartMission));
+        if (PatchSite(harmony, "reporting tracks lost to a menu restart",
+            () => harmony.Patch(restart, prefix: new HarmonyMethod(typeof(Plugin), nameof(RestartPrefix))), restart) == "")
+            restartListener = this;
         if (group is null && !steamMp && args.Contains(Protocol.HideJoinNoticeFlag))
         {
             var joinMessage = AccessTools.DeclaredMethod(typeof(MessageManager), nameof(MessageManager.JoinMessage), new[] { typeof(Player) });
@@ -290,7 +295,7 @@ public sealed class Plugin : BaseUnityPlugin
         remote?.Tick();
         notice.Tick();
         VirtualInput.Tick();
-        Tracking.Tick();
+        Tracking.Tick(trace);
         SeededRun.Tick();
         string gate = Gate(out string why);
         if (steamMp && group is null && !multiplayerTold && GameManager.gameState is GameState.Multiplayer or GameState.ServerWaiting)
@@ -514,10 +519,17 @@ public sealed class Plugin : BaseUnityPlugin
         held.Clear();
         observation!.Forget();
         GameAi.Forget();
-        Tracking.Forget();
-        restarting = true;
+        if (restartListener is null) BeginRestart();
         MissionManager.RestartMission().Forget();
         return Ok((ReplyFields.Accepted, true));
+    }
+
+    static void RestartPrefix() => restartListener?.BeginRestart();
+
+    void BeginRestart()
+    {
+        restarting = true;
+        Tracking.Forget(trace!);
     }
 
     // The trace stays a log listener: plugins destroyed after this one still log their quit errors, and its LogEvent is
@@ -527,6 +539,7 @@ public sealed class Plugin : BaseUnityPlugin
         Fly.Release("plugin unloaded");
         noActivate?.Dispose();
         respawn?.Fail("session ended");
+        restartListener = null;
         trace?.Dispose();
     }
 

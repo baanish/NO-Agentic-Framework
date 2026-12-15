@@ -16,11 +16,16 @@ internal static class Tracking
 {
     const float ReportEveryS = 1f;
 
-    static readonly HashSet<Unit> held = new();
+    static readonly List<(Unit Unit, string Name)> held = new();
     static float reportedAt = float.NegativeInfinity;
 
     /// <summary>Whether the player's side holds this unit through <c>track</c>, so its contact is written past the sample's cap.</summary>
-    public static bool Holds(Unit unit) => held.Contains(unit);
+    public static bool Holds(Unit unit)
+    {
+        foreach (var track in held)
+            if (track.Unit == unit) return true;
+        return false;
+    }
 
     /// <summary><c>track unit=&lt;UniqueName&gt;</c> holds a track from now on; <c>track release=&lt;UniqueName&gt;</c> lets it go outdated.</summary>
     public static Dictionary<string, object?> Command(Dictionary<string, string> args)
@@ -28,7 +33,7 @@ internal static class Tracking
         if (CommandArgs.TrackArgsError(args) is { } wrong) return Plugin.Refuse("track " + wrong);
         if (args.TryGetValue(CommandArgs.Release, out var released))
         {
-            return held.RemoveWhere(u => u != null && u.UniqueName == released) > 0 ? Plugin.Ok()
+            return held.RemoveAll(t => t.Unit != null && t.Name == released) > 0 ? Plugin.Ok()
                 : Plugin.Refuse($"release={released} is not a unit track holds");
         }
 
@@ -39,7 +44,7 @@ internal static class Tracking
         if (unit is Scenery) return Plugin.Refuse($"unit={name} is scenery, which is never a contact");
         if (unit.NetworkHQ == hq || unit.NetworkHQ == null)
             return Plugin.Refuse($"unit={name} {(unit.NetworkHQ == null ? "has no faction" : "is on the player's side")}, so it is always a live contact");
-        held.Add(unit);
+        if (!Holds(unit)) held.Add((unit, name));
         hq.CmdUpdateTrackingInfo(unit.persistentID);
         return Plugin.Ok();
     }
@@ -48,22 +53,34 @@ internal static class Tracking
     /// Once per frame: reports each held unit to the player's side once a sim second, dropping the destroyed. A level clock
     /// behind the last report means a mission loaded since, as the game's own restart does, so it reports at once.
     /// </summary>
-    public static void Tick()
+    public static void Tick(Trace trace)
     {
-        held.RemoveWhere(u => u == null || u.disabled);
+        for (int i = held.Count - 1; i >= 0; i--)
+        {
+            var unit = held[i].Unit;
+            if (unit == null) End(trace, i, "despawned");
+            else if (unit.disabled) End(trace, i, unit.unitState == Unit.UnitState.Destroyed ? EventNames.Destroyed : "disabled");
+        }
         float now = Time.timeSinceLevelLoad;
         if (held.Count == 0 || (now >= reportedAt && now - reportedAt < ReportEveryS) || !GameManager.GetLocalHQ(out var hq)) return;
         reportedAt = now;
-        foreach (var unit in held)
+        foreach (var track in held)
         {
-            hq.CmdUpdateTrackingInfo(unit.persistentID);
+            hq.CmdUpdateTrackingInfo(track.Unit.persistentID);
         }
     }
 
-    /// <summary>For a restart: the held units are the old mission's.</summary>
-    public static void Forget()
+    static void End(Trace trace, int index, string reason)
     {
-        held.Clear();
+        trace.Event(EventNames.TrackEnd, (CommandArgs.Unit, held[index].Name), (EventFields.Reason, reason));
+        held.RemoveAt(index);
+    }
+
+    /// <summary>For a restart: the held units are the old mission's.</summary>
+    public static void Forget(Trace trace)
+    {
+        while (held.Count > 0) End(trace, held.Count - 1, CommandNames.Restart);
+        trace.Event(EventNames.MissionRestart);
         reportedAt = float.NegativeInfinity;
     }
 }

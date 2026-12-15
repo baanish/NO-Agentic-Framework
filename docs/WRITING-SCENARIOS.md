@@ -81,6 +81,8 @@ A verdict is about the mod only when the window it reads holds the mod's behavio
 
 ## Confirm the stimulus happened
 
+If a `track release` says the unit is no longer held, look for `track_end` in the trace. Filter on `unit` and `reason` as in `examples/actions/track_end.scenario.jsonc`. A contact can stay live after release, so check `contacts.<name>.live` separately.
+
 A check on a reaction means something only when the thing it reacts to happened. A shooter that missed, a pinned AI that never fired, a base that couldn't take the aircraft or a SAM that killed the subject tests none of the mod.
 
 1. Before queueing or handing over a mission with targets, run it alone once through the whole engagement from the test's player aircraft. Confirm in `truth.units` that each target is alive, on supported ground or sea, at the intended altitude and speed when the firing window opens.
