@@ -1,0 +1,17 @@
+// A command stamped with a physics step acts on that step, not on the frame its message is read in: the hold below is sent
+// at once but engages on step 1800 since the mission started (30 s at the game's 60 physics steps a second), which every
+// run of this scenario shares. The step ends when the hold has run, and mission.step in each sample is the clock a stamp
+// counts on.
+// The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/flight/stamped_hold.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
+  "mods": "clean",
+  "timeout": 180,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 90, "throttle": 0.8, "at_step": 1800 } },
+    { "check": { "path": "mission.step", "gt": 1799 }, "label": "the step ended once the mission reached step 1800" },
+    { "check": { "path": "fly.mode", "eq": "hold" }, "within": 1, "label": "the hold engaged" },
+  ],
+}
