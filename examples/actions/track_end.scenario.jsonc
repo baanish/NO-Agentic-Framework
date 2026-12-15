@@ -1,0 +1,19 @@
+// A held track ends when the aircraft goes down, without a track release.
+// From the repo root: no-agentic batch examples/actions/track_end.scenario.jsonc
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 180,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "name": "Test1", "back_m": -3500, "speed_mps": 150, "hold_fire": true } },
+    { "track": { "unit": "Test1" } },
+    { "require": { "path": "contacts.Test1.live", "eq": true }, "within": 5 },
+    { "ai": { "unit": "Test1", "damage": "all", "amount": 1 } },
+    { "check": { "any": [
+      { "event": "track_end", "unit": "Test1", "reason": "destroyed" },
+      { "event": "track_end", "unit": "Test1", "reason": "disabled" },
+      { "event": "track_end", "unit": "Test1", "reason": "despawned" }
+    ] }, "within": 45, "label": "the trace says why Test1 left the held tracks" }
+  ]
+}

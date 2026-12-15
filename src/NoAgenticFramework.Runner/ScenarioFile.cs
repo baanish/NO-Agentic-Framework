@@ -960,7 +960,7 @@ public static class ScenarioFile
             + $" under {TruthFields.UnitList}, a missile spawn step's name under {TruthFields.MissileList}, a launch number from 1 under {TruthFields.OwnMissileList}, a faction's name then a unit type under {TruthFields.FactionList}; a condition reads player paths or truth paths, never both, and a run records"
             + $" truth, the {EventNames.AiLaunch} event included, only when a step reads a truth path or waits on {EventNames.AiLaunch})", TruthFields.All.Select(p => p + Kind(p)));
         Line("Events", EventNames.Fields.Select(e => $"{e.Key} ({string.Join(", ", e.Value.Select(f => f + (EventNames.NumberFields.Contains(f) ? " (number)" : EventNames.BoolFields.Contains(f) ? " (boolean)" : "")
-            + (EventNames.Choices.TryGetValue(f, out var values) ? $" (one of {string.Join(" ", values)})" : "")))})"));
+            + (EventNames.FieldChoices(e.Key, f) is { } values ? $" (one of {string.Join(" ", values)})" : "")))})"));
         Line("Spawn kinds", CommandArgs.SpawnKinds);
         Line($"Catalog kinds ({CommandArgs.KindHardpoints} takes {CommandArgs.Type}=<aircraft jsonKey>)", CommandArgs.CatalogKinds);
         Line($"Held actions (act {CommandArgs.Hold}=<action> {CommandArgs.Dir}=+|- {CommandArgs.Seconds}=<s>)", ActRules.GameActions);
@@ -2231,7 +2231,7 @@ public static class ScenarioFile
             {
                 errors.Add($"{at}.{field}: {field} is {(number ? "a number" : boolean ? "a boolean" : "a string")}");
             }
-            else if (EventNames.Choices.TryGetValue(field, out var values) && !values.Contains((string)value))
+            else if (EventNames.FieldChoices(name, field) is { } values && !values.Contains((string)value))
             {
                 errors.Add($"{at}.{field}: {field} is one of {string.Join(", ", values)}, never \"{value}\"");
             }

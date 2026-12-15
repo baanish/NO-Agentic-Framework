@@ -106,8 +106,10 @@ internal static class CommandSurfaceTests
         foreach (string[] args in new string[][] { ["run", "x", "--realtime", "--uncapped"], ["launch", "x", "--input"], ["sweep", "x", "--potato"], ["queue", "x", "--realtime", "--headless"], ["run", "x", "--headless"], ["launch", "x", "--headless"], ["doctor", "--game-dir", "x"], ["status"], ["status", "folder"], ["call", "state", "tier=truth"], ["trace", "x", "--kind", "s", "--grep", "fly", "--peer", "host"] })
             Expect(CliArguments.Validate(args) is null, string.Join(' ', args));
         ExpectContains(CliArguments.Validate(["bogus"])!, "valid commands");
-        foreach (string[] args in new string[][] { ["batch"], ["batch", "x"], ["batch", "x", "--headless", "y"] })
-            ExpectContains(CliArguments.Validate(args) ?? "", "a batch needs two or more scenarios");
+        ExpectContains(CliArguments.Validate(["batch"]) ?? "", "a batch needs at least one scenario");
+        Expect(CliArguments.Validate(["batch", "x"]) is null, "one scenario runs alone");
+        ExpectContains(CliArguments.Validate(["batch", "x", "--headless", "y"]) ?? "", "unknown or repeated argument 'y'");
+        Expect(CliArguments.Validate(["batch", "x", "y", "--resolution", "1280x720"]) is null, "batch window size");
         ExpectContains(CliArguments.Validate(["batch", "x", "y", "--steam"]) ?? "", "valid arguments");
         Expect(CliArguments.Validate(["batch", "x", "y", "z", "--speed", "4", "--uncapped", "--headless"]) is null, "batch of three");
         string[] shadowed = ["run", "x", "--game-arg", "--steam-mp", "--game-arg", "--live", "--digest"];

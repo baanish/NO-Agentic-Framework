@@ -290,7 +290,7 @@ public sealed class Plugin : BaseUnityPlugin
         remote?.Tick();
         notice.Tick();
         VirtualInput.Tick();
-        Tracking.Tick();
+        Tracking.Tick(trace);
         SeededRun.Tick();
         string gate = Gate(out string why);
         if (steamMp && group is null && !multiplayerTold && GameManager.gameState is GameState.Multiplayer or GameState.ServerWaiting)
@@ -514,7 +514,7 @@ public sealed class Plugin : BaseUnityPlugin
         held.Clear();
         observation!.Forget();
         GameAi.Forget();
-        Tracking.Forget();
+        Tracking.Forget(trace!);
         restarting = true;
         MissionManager.RestartMission().Forget();
         return Ok((ReplyFields.Accepted, true));

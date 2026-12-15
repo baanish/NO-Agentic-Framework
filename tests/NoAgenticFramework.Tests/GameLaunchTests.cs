@@ -13,6 +13,7 @@ internal static class GameLaunchTests
         ("a Steam launch hands steam.exe the game's arguments unchanged after -applaunch and the app id", SteamArguments),
         ("a direct and a Steam launch pass each argument whole, one with a space and a trailing backslash included", StartInfoArguments),
         ("a batch member refuses a scenario changed from clean to live before writing anything", BatchChangedToLive),
+        ("batch windows fit only in whole rows and columns", BatchWindows),
         ("the launch flag for hiding the join notice goes only to the opted-in offline game", HideJoinNotice),
         ("each throttle setting a scenario names becomes its flag with 1 or 0, and one it leaves out adds nothing", ThrottleSettings),
         ("a Steam launch's game is the first NuclearOption process not running before it, or a harness error after the bounded wait", NewGamePid),
@@ -24,6 +25,14 @@ internal static class GameLaunchTests
         ("status reports how the game was started and its extra arguments", Status),
         ("the session rule refuses session 0, where ssh shells run, naming the desktop session to run from, and passes any other session id", DesktopSession),
     };
+
+    static void BatchWindows()
+    {
+        var screen = new Rect(0, 0, 2560, 1440);
+        Expect(BatchRun.WindowsFit(screen, (1280, 720), 4), "four exact cells");
+        Expect(!BatchRun.WindowsFit(screen, (1300, 720), 3), "only two whole rows fit");
+        Expect(!BatchRun.WindowsFit(screen, (2560, 1440), 2), "two full-screen windows overlap");
+    }
 
     static void BatchChangedToLive()
     {

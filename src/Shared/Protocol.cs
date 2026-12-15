@@ -875,6 +875,7 @@ public static class EventNames
     /// </summary>
     public const string MissionEnd = "mission_end";
     public const string Respawned = "respawned";
+    public const string TrackEnd = "track_end";
     public const string RespawnFailed = "respawn_failed";
 
     /// <summary>
@@ -955,6 +956,7 @@ public static class EventNames
         [ConfigSet] = new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key, CommandArgs.Value },
         [Screenshot] = new[] { EventFields.File, EventFields.WPx, EventFields.HPx },
         [Respawned] = new[] { CommandArgs.Airbase, EventFields.Type, EventFields.Bound },
+        [TrackEnd] = new[] { CommandArgs.Unit, EventFields.Reason },
         [RespawnFailed] = new[] { CommandArgs.Airbase, EventFields.Type, ReplyFields.Refused },
         [MissionReady] = new[] { EventFields.Mission, EventFields.Type, EventFields.Bound },
         [MissionEnd] = new[] { EventFields.Resolution, EventFields.MissionTimeS },
@@ -1009,6 +1011,11 @@ public static class EventNames
         [EventFields.Device] = new[] { EventFields.Key, EventFields.Mouse },
         [EventFields.Physics] = new[] { EventFields.Simple, EventFields.Complex },
     };
+
+    static readonly string[] TrackReasons = { Destroyed, "despawned", "disabled", CommandNames.Restart };
+
+    public static string[]? FieldChoices(string name, string field) =>
+        name == TrackEnd && field == EventFields.Reason ? TrackReasons : Choices.GetValueOrDefault(field);
 }
 
 /// <summary>Fields of the observation events. <c>missile</c> is a spawn's name, written only for a missile the run named.</summary>

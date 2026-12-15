@@ -306,6 +306,13 @@ internal static class Program
 
                 try
                 {
+                    if (members.Count == 1) return Execute(members[0], options).ExitCode;
+                    if (!options.Headless && options.Resolution is { } size)
+                    {
+                        var display = WindowLayout.Displays().FirstOrDefault(d => d.Primary);
+                        if (display.Primary && !BatchRun.WindowsFit(display.Bounds, size, members.Count))
+                            Console.Error.WriteLine($"warning: {members.Count} windows at {size.Width}x{size.Height} cannot fit without overlap on the {display.Bounds.Width}x{display.Bounds.Height} primary monitor.");
+                    }
                     return BatchRun.Run(paths, members, args, Game.FindGameDir(options.GameDir), () => cancelled);
                 }
                 catch (HarnessException e)

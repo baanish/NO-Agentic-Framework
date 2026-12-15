@@ -64,6 +64,7 @@ internal static class ScenarioFileTests
         ("a config step needs a value, and in clean a config GUID must be a plugin the run loads", ConfigLint),
         ("config_menu takes show=true with optional search and hover, or show=false alone", ConfigMenuArgs),
         ("track takes exactly one of unit or release, each naming a mission unit or an earlier spawn, and lint refuses the rest at its step", TrackArgs),
+        ("track_end and missile_end accept only their own reasons", TrackEnd),
         ("a freeze pairs with an unfreeze after it, nests in none, and holds no time, restart or slices step; its holds count wall seconds in the budget", FreezePairs),
         ("a missing or wrong-shaped ui gets one error naming it; with_text \"\" is refused; a screenshot names one file, unique in any case", UiArgumentsAndShots),
         ("a unit spawn's name keys contacts and act targets until a restart; an act step does one thing", ActsAndUnitSpawns),
@@ -652,6 +653,14 @@ internal static class ScenarioFileTests
             "steps[0].config_menu: hover= goes with show=true only | steps[1].config_menu: hover= needs a setting name");
         ExpectText(string.Join(" | ", Errors("{ \"config_menu\": { \"show\": \"open\" } }, " + Check)),
             "steps[0].config_menu: show=open: use show=true to open Configuration Manager's window or show=false to close it");
+    }
+
+    static void TrackEnd()
+    {
+        foreach (string reason in new[] { "destroyed", "despawned", "disabled", "restart" })
+            Parse($$"""{ "check": { "event": "track_end", "unit": "S1", "reason": "{{reason}}" } }""");
+        ExpectContains(Errors("""{ "check": { "event": "track_end", "reason": "impact" } }""")[0], "never \"impact\"");
+        ExpectContains(Errors("""{ "check": { "event": "missile_end", "reason": "restart" } }""")[0], "never \"restart\"");
     }
 
     static void TrackArgs()

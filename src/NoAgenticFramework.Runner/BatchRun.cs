@@ -22,6 +22,9 @@ internal static class BatchRun
     const string GamesFile = Session.BatchGamesFile;
     internal const string Summary = "batch.json";
 
+    internal static bool WindowsFit(Rect screen, (int Width, int Height) size, int count) =>
+        (long)(screen.Width / size.Width) * (screen.Height / size.Height) >= count;
+
     /// <summary>
     /// Launches a member's game, one member at a time: the launch refuses a Nuclear Option it did not start, so it is told
     /// every sibling's game, which each launch adds to the batch's games file while it still holds the lock.
