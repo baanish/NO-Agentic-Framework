@@ -189,7 +189,8 @@ the subject tests none of the mod.
    engagement from the test's player aircraft. Confirm in `truth.units` that each target is alive,
    on supported ground or sea, at the intended altitude and speed when the firing window opens.
 2. In the scenario, `require` or `wait` on the stimulus before the check that judges the reaction:
-   the `ai_launch`, the `missile_end` with `"result": "hit"` and its geometry, the `damage` event.
+   the `ai_launch`, the `missile_end` with `"result": "hit"` and its geometry, the `damage` event,
+   the `kill` of the unit the check is about.
 3. Count a damage assertion or comparison take only when the trace confirms the hit. A run with no
    stall, launch or hit tests none of them.
 4. Reuse shooter geometry that has already produced hits, and count every attempt against one retry
@@ -1208,7 +1209,9 @@ frame, so two runs of one seed repeat each other up to a known split point (`doc
 - Keep the window short. Expect the AI's fight to split from about 40 s in; what happens before that
   repeats.
 - Run the pair in one batch, `no-agentic batch a.scenario.jsonc a.scenario.jsonc --seed 7`, and
-  compare them with `python tools/compare_timelines.py <run folder> <run folder>`.
+  compare them with `python tools/compare_timelines.py <run folder> <run folder>`. Its timeline
+  holds each `kill` with the unit, its type and the unit credited, so a split in who killed whom
+  shows as the first difference.
   `examples/determinism/seeded_shot.scenario.jsonc` is such a pair.
 - Score a change over a fixed set of seeds, several runs each (a queue whose lines each carry
   `--seed`), never one seed's best run.

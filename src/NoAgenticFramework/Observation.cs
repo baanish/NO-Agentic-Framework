@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using HarmonyLib;
 using Newtonsoft.Json;
 using NoAgenticFramework.Shared;
+using NuclearOption.Networking;
 using UnityEngine;
 using Contact = (Unit Unit, GlobalPosition Pos, float RangeM, bool Live);
 using E = NoAgenticFramework.Shared.EventFields;
@@ -26,7 +27,7 @@ internal sealed class Observation
     /// <summary>The live instance, for the static patches on Missile.</summary>
     static Observation? current;
 
-    static bool detonatePatched, finishPatched;
+    static bool detonatePatched, finishPatched, killPatched;
 
     /// <summary>Missile.PenetrateObject is patched; without it missile_end leaves struck out, so no filter on it can match.</summary>
     static bool penetratePatched;
@@ -80,6 +81,12 @@ internal sealed class Observation
 
     int ownLaunches;
 
+    /// <summary>The names kill gave units killed in this mission, for a later kill credited to one whose GameObject is gone since.</summary>
+    readonly Dictionary<PersistentID, string> killedNames = new();
+
+    /// <summary>The mission a restart is leaving, whose kills in the frames before its reload stay out of the new mission's trace.</summary>
+    MissionManager? leftMission;
+
     Aircraft? bound;
     MissileWarning? warning;
     float damage;
@@ -98,10 +105,14 @@ internal sealed class Observation
         current = this;
     }
 
-    /// <summary>The events bound to the current player aircraft, then mission_end once its patch holds, for <c>ready</c>.</summary>
+    /// <summary>
+    /// The events bound to the current player aircraft, then mission_end once its patch holds, and kill once its patch holds in
+    /// the game that hosts the mission, the only one that reports kills, for <c>ready</c>.
+    /// </summary>
     public IEnumerable<string> Bound => (bound is null ? Enumerable.Empty<string>()
         : EventNames.Subscribed.Where(n => (n != EventNames.MissileEnd || detonatePatched) && (n is not (EventNames.Damage or EventNames.PartDetached) || parts.Count > 0)))
-        .Concat(finishPatched ? new[] { EventNames.MissionEnd } : Enumerable.Empty<string>());
+        .Concat(finishPatched ? new[] { EventNames.MissionEnd } : Enumerable.Empty<string>())
+        .Concat(killPatched && NetworkManagerNuclearOption.i != null && NetworkManagerNuclearOption.i.Server.Active ? new[] { EventNames.Kill } : Enumerable.Empty<string>());
 
     /// <summary>The subscriptions are on this aircraft, its parts included; <c>ready</c> waits for it.</summary>
     public bool IsBound(Aircraft aircraft) => bound == aircraft && parts.Count > 0;
@@ -122,6 +133,8 @@ internal sealed class Observation
         watched.Clear();
         names.Clear();
         struck.Clear();
+        killedNames.Clear();
+        leftMission = NetworkSceneSingleton<MissionManager>.i;
         Unbind();
         damage = 0;
         damagedParts = 0;
@@ -208,6 +221,16 @@ internal sealed class Observation
         else
         {
             finishPatched = Plugin.PatchSite(harmony, "mission_end", () => harmony.Patch(finish, prefix: new HarmonyMethod(typeof(Observation), nameof(FinishGamePrefix))), finish).Length == 0;
+        }
+
+        var killMessage = AccessTools.DeclaredMethod(typeof(MessageManager), nameof(MessageManager.RpcKillMessage), new[] { typeof(PersistentID), typeof(PersistentID), typeof(KillType) });
+        if (killMessage == null)
+        {
+            Plugin.Log.LogWarning("kill is unbound: MessageManager.RpcKillMessage(PersistentID, PersistentID, KillType) is missing in this game build.");
+        }
+        else
+        {
+            killPatched = Plugin.PatchSite(harmony, "kill", () => harmony.Patch(killMessage, prefix: new HarmonyMethod(typeof(Observation), nameof(KillMessagePrefix))), killMessage).Length == 0;
         }
 
         var detonate = AccessTools.DeclaredMethod(typeof(Missile), nameof(Missile.Detonate), new[] { typeof(Vector3), typeof(bool), typeof(bool) });
@@ -976,6 +999,26 @@ internal sealed class Observation
                 (EventFields.MissionTimeS, MissionTimeS() ?? 0));
         }
     }
+
+    /// <summary>
+    /// kill from the game's kill report: Unit.ReportKilled (Unit.cs:1535) credits the unit with the most damage and sends
+    /// RpcKillMessage for every unit killed (Unit.cs:1602), on the host only. The kill feed names both units the same way
+    /// (MessageManager.cs:331), through the registry, which keeps a killer already gone.
+    /// </summary>
+    static void KillMessagePrefix(PersistentID killerID, PersistentID killedID)
+    {
+        if (current != null && NetworkSceneSingleton<MissionManager>.i != current.leftMission && UnitRegistry.TryGetPersistentUnit(killedID, out var killed))
+        {
+            string name = current.KillName(killedID, killed);
+            current.killedNames[killedID] = name;
+            current.trace.Event(EventNames.Kill, (CommandArgs.Unit, name), (E.Type, killed.definition.jsonKey),
+                (RecordFields.By, UnitRegistry.TryGetPersistentUnit(killerID, out var killer) ? current.KillName(killerID, killer) : ""));
+        }
+    }
+
+    /// <summary>A unit as missile_end's struck names it, or once its GameObject is gone, as its own kill named it, else its kill feed name and type.</summary>
+    string KillName(PersistentID id, PersistentUnit unit) => unit.unit != null ? GameAi.ShownName(unit.unit)
+        : killedNames.TryGetValue(id, out var name) ? name : $"{unit.unitName} ({unit.definition.jsonKey})";
 
     static void DetonatePrefix(Missile __instance, bool hitArmor, bool hitTerrain)
     {

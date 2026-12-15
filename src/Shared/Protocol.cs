@@ -876,6 +876,15 @@ public static class EventNames
     public const string MissionEnd = "mission_end";
     public const string Respawned = "respawned";
     public const string TrackEnd = "track_end";
+
+    /// <summary>
+    /// The game reported a unit killed (Unit.ReportKilled, which sends MessageManager.RpcKillMessage for its kill feed): any
+    /// aircraft, vehicle, building, ship or missile, the player's and AI-on-AI alike. <c>unit</c> and <c>by</c> name the killed
+    /// unit and the unit the game credits with the most damage, as missile_end's <c>struck</c> names a unit; <c>by</c> is empty
+    /// when the game credits none (a crash with no damage from another unit). <c>type</c> is the killed unit's jsonKey. Only
+    /// the game that hosts the mission reports kills, so a group's client writes none.
+    /// </summary>
+    public const string Kill = "kill";
     public const string MissionRestart = "mission_restart";
     public const string RespawnFailed = "respawn_failed";
 
@@ -958,6 +967,7 @@ public static class EventNames
         [Screenshot] = new[] { EventFields.File, EventFields.WPx, EventFields.HPx },
         [Respawned] = new[] { CommandArgs.Airbase, EventFields.Type, EventFields.Bound },
         [TrackEnd] = new[] { CommandArgs.Unit, EventFields.Reason },
+        [Kill] = new[] { CommandArgs.Unit, EventFields.Type, RecordFields.By },
         [MissionRestart] = Array.Empty<string>(),
         [RespawnFailed] = new[] { CommandArgs.Airbase, EventFields.Type, ReplyFields.Refused },
         [MissionReady] = new[] { EventFields.Mission, EventFields.Type, EventFields.Bound },
@@ -1016,8 +1026,9 @@ public static class EventNames
 
     static readonly string[] TrackReasons = { Destroyed, "despawned", "disabled", CommandNames.Restart };
 
+    /// <summary>The choices a filter on the field may take, or null for any value; kill's <c>by</c> names a unit, not a writer.</summary>
     public static string[]? FieldChoices(string name, string field) =>
-        name == TrackEnd && field == EventFields.Reason ? TrackReasons : Choices.GetValueOrDefault(field);
+        name == TrackEnd && field == EventFields.Reason ? TrackReasons : name == Kill && field == RecordFields.By ? null : Choices.GetValueOrDefault(field);
 }
 
 /// <summary>Fields of the observation events. <c>missile</c> is a spawn's name, written only for a missile the run named.</summary>

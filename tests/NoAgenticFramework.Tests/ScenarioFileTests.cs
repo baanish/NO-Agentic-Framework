@@ -65,6 +65,7 @@ internal static class ScenarioFileTests
         ("config_menu takes show=true with optional search and hover, or show=false alone", ConfigMenuArgs),
         ("track takes exactly one of unit or release, each naming a mission unit or an earlier spawn, and lint refuses the rest at its step", TrackArgs),
         ("track_end and missile_end accept only their own reasons", TrackEnd),
+        ("kill's by takes a unit's name, not one of the writers time_scale's by names", KillBy),
         ("a freeze pairs with an unfreeze after it, nests in none, and holds no time, restart or slices step; its holds count wall seconds in the budget", FreezePairs),
         ("a missing or wrong-shaped ui gets one error naming it; with_text \"\" is refused; a screenshot names one file, unique in any case", UiArgumentsAndShots),
         ("a unit spawn's name keys contacts and act targets until a restart; an act step does one thing", ActsAndUnitSpawns),
@@ -661,6 +662,12 @@ internal static class ScenarioFileTests
             Parse($$"""{ "check": { "event": "track_end", "unit": "S1", "reason": "{{reason}}" } }""");
         ExpectContains(Errors("""{ "check": { "event": "track_end", "reason": "impact" } }""")[0], "never \"impact\"");
         ExpectContains(Errors("""{ "check": { "event": "missile_end", "reason": "restart" } }""")[0], "never \"restart\"");
+    }
+
+    static void KillBy()
+    {
+        Parse("""{ "check": { "event": "kill", "unit": "SAM1", "type": "Multirole1", "by": "Red 1" } }""");
+        ExpectContains(Errors("""{ "check": { "event": "time_scale", "by": "Red 1" } }""")[0], "never \"Red 1\"");
     }
 
     static void TrackArgs()

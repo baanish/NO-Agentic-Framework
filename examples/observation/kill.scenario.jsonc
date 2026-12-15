@@ -1,0 +1,30 @@
+// Observation: the game's kill report reaches the trace as kill, for the player's own kill and for AI units killing each
+// other. The player shoots down T1, a COIN on a straight scripted path, as examples/actions/fire_at_target.scenario.jsonc
+// does. 15 km to the left, Blue1, a Primeva Multirole1, and Red1, a Boscali COIN, fight on their own combat AI. Each kill
+// names the unit killed, its jsonKey, and in by the unit the game credits with it.
+// The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/observation/kill.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 at x 27342, 3,000 m MSL, heading north, 220 m/s: stations 0 gun, 1 AAM-29 (AAM2, radar), 2 IRM-S2 (AAM3, IR)
+  "mods": "clean",
+  "timeout": 240,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "mark": { "label": "start" } },
+    { "spawn": { "kind": "aircraft", "type": "Multirole1", "faction": "Primeva", "left_m": 15000, "back_m": -5000, "speed_mps": 200, "name": "Blue1" } },
+    { "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "left_m": 15000, "back_m": -13000, "speed_mps": 150, "name": "Red1" } },
+    { "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "back_m": -2500, "speed_mps": 150, "name": "T1" } },   // 2.5 km ahead
+    { "ai": { "path": "T1", "points": "27342,40000,3000" } },   // straight north
+    { "wait": { "path": "contacts.T1.live", "eq": true }, "timeout": 10, "label": "the player's HQ tracks T1" },
+    { "act": { "station": 2 } },
+    { "act": { "target": "T1" } },
+    { "require": { "path": "own.target", "eq": "T1" }, "label": "T1 is the player's target" },
+    { "mark": { "label": "fire" } },
+    { "act": { "fire": 0.2 } },
+    { "check": { "event": "kill", "unit": "T1", "type": "COIN", "since": "fire" }, "within": 30, "label": "the game reports T1 killed" },
+    { "check": { "event": "kill", "unit": "Red1", "type": "COIN", "by": "Blue1", "since": "start" }, "within": 180,
+      "label": "the game reports Red1 killed by Blue1" },
+  ],
+}
