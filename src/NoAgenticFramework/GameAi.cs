@@ -800,8 +800,10 @@ internal sealed class AgenticPathState : PilotBaseState
 
         if (helicopter)
         {
-            // With followTerrain off, the height held is the point's own, raised by altitudeHold (AutopilotHelo.cs:160).
-            aircraft.autopilot.AutoAim(points[Math.Min(Reached, points.Count - 1)], 0f, Vector3.zero, Vector3.zero, followTerrain: false);
+            // Followed terrain, the collective holds altitudeHold above the ground here and the nose aims that high above the
+            // ground ahead (AutopilotHelo.cs:151, 160), so the point's height above the ground here holds its height above sea.
+            var point = points[Math.Min(Reached, points.Count - 1)];
+            aircraft.autopilot.AutoAim(point, point.y - (at.y - aircraft.radarAlt), Vector3.zero, Vector3.zero, followTerrain: true);
             return;
         }
 
