@@ -15,12 +15,25 @@ internal static class ConditionsTests
         ("eq compares strings exactly", EqOnStrings),
         ("all needs every part, any needs one, not inverts", Combinators),
         ("an event matches only inside its window and with every filter", EventWindowAndFilters),
+        ("track_end checks and records ignore holds lost in the previous mission", TrackWindow),
         ("a negated focus loss check fails when the game loses focus", FocusLoss),
         ("since opens the window at the latest mark with that label", SinceMark),
         ("a log condition matches per line, from one source, or any but the framework's", LogPerLine),
         ("a number event filter may compare, and a miss names the closest event's value", EventNumberBound),
         ("a record reads a path's value, or a field of the latest matching event since its mark, and says so when either is absent", RecordReadings),
     };
+
+    static void TrackWindow()
+    {
+        var scope = new ConditionScope([
+            Event(1, EventNames.TrackEnd, (CommandArgs.Unit, "S1"), (EventFields.Reason, "restart")),
+            Event(2, EventNames.MissionReady),
+            Event(4, EventNames.TrackEnd, (CommandArgs.Unit, "S1"), (EventFields.Reason, "disabled"))
+        ], 0);
+        var end = new EventCondition { Name = EventNames.TrackEnd };
+        Expect(!end.Read(Sample(3), scope).Ok, "the previous hold ended, not the current one");
+        Expect(end.Latest(Sample(5), scope) is { Count: 1, Latest.T: 4 }, "only the new loss counts");
+    }
 
     static void RecordReadings()
     {

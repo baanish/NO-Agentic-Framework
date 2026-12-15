@@ -145,6 +145,9 @@ public sealed class Plugin : BaseUnityPlugin
         GameAi.Patch(harmony);
         SeededRun.Install(args, harmony, trace, RequestQuit);
         StepQueue.Patch(harmony);
+        var restart = AccessTools.DeclaredMethod(typeof(MissionManager), nameof(MissionManager.RestartMission));
+        PatchSite(harmony, "reporting tracks lost to a menu restart",
+            () => harmony.Patch(restart, prefix: new HarmonyMethod(typeof(Tracking), nameof(Tracking.RestartPrefix))), restart);
         if (group is null && !steamMp && args.Contains(Protocol.HideJoinNoticeFlag))
         {
             var joinMessage = AccessTools.DeclaredMethod(typeof(MessageManager), nameof(MessageManager.JoinMessage), new[] { typeof(Player) });

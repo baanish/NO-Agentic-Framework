@@ -229,7 +229,7 @@ After a change to the runner, the plugin or the verdict rules that can change a 
 
 For a stale-track check, try a ship about 55 km away. At 30 km the player's own sensors can keep `SmallCarrier1` live after release.
 
-When a held track ends without a release, `track_end` records `unit` and `reason`: `destroyed` if the disabled unit reports that state, `disabled` otherwise, `despawned` if the unit is already gone, or `restart` when the mission reloads. An explicit release writes no `track_end`.
+When a held track ends without a release, `track_end` records `unit` and `reason`: `destroyed` if the disabled unit reports that state, `disabled` otherwise, `despawned` if the unit is already gone, or `restart` when a restart is requested. An explicit release writes no `track_end`. A restart stays in the trace but checks and records after `mission_ready` see only the new mission's track losses.
 
 After leaving the aircraft, `respawn` puts the player in a new one at a friendly airbase. Use `no-agentic call respawn "airbase=Sandrift Airbase" aircraft=Multirole1`, or this scenario step:
 
