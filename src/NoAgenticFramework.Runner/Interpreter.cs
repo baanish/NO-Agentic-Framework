@@ -831,6 +831,12 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, $"setup: {step.Kind} refused: {reply.GetProperty(ReplyFields.Refused)}");
             }
 
+            if (reply.TryGetProperty(ReplyFields.Late, out var late) && late.GetBoolean())
+            {
+                return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT,
+                    $"setup: {step.Kind} reached the game after its step had passed, so it runs late on step {reply.GetProperty(CommandArgs.AtStep)}; stamp a later step");
+            }
+
             if (reply.TryGetProperty(ReplyFields.Queued, out _) && AwaitStamped(step, from) is { } unrun)
             {
                 return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, unrun);
@@ -1065,10 +1071,11 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     {
         double lastT = LatestClock;
         var lastAdvance = Now;
+        int seen = from;
         while (true)
         {
             trace.ReadNew();
-            var ran = trace.Records.Skip(from).FirstOrDefault(r => r.Kind == RecordKinds.Command && r.Text(RecordFields.Name) == step.Kind
+            var ran = trace.Records.Skip(seen).FirstOrDefault(r => r.Kind == RecordKinds.Command && r.Text(RecordFields.Name) == step.Kind
                 && (r.Fields.ContainsKey(RecordFields.Reply + "." + ReplyFields.RanAtStep) || r.Fields.GetValueOrDefault(RecordFields.Reply + "." + ReplyFields.Ok) is false));
             if (ran is not null)
             {
@@ -1076,6 +1083,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     : $"setup: {step.Kind} refused on its step: {ran.Text(RecordFields.Reply + "." + ReplyFields.Refused)}";
             }
 
+            seen = trace.Records.Count;
             if (Halted(ref lastT, ref lastAdvance) is { } why)
             {
                 return why;

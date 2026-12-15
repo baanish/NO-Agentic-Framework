@@ -26,7 +26,7 @@ internal static class InterpreterTests
         ("a ping the game doesn't answer leaves the window running and the next keepalive on schedule", DroppedPing),
         ("at 4x the runner sends time scale before the step the plan names, in the trace as the framework's own write, and nothing at 1x", SpeedSwitches),
         ("the speed plan never resumes the end screen's pause, and steps that need no sim time still run", EndScreenKeepsItsPause),
-        ("a stamped step ends when its command runs on its step, and a refusal there makes it INCONCLUSIVE", StampedStepAwaitsItsRun),
+        ("a stamped step ends when its command runs on its step, and a refusal there or a late stamp makes it INCONCLUSIVE", StampedStepAwaitsItsRun),
         ("an observer is ready once the mission's clock runs, with no aircraft and no bound events, in the game's own mission of the scenario's name, and its later steps' events are checked once a hangar fly gives it an aircraft", ObserverGate),
         ("perf brackets reject VSync and frame caps with the slices setup message, and accept uncapped frames", PerfPacing),
         ("physical input marks the runner's record window while the following check still passes", MeasurementInput),
@@ -428,6 +428,8 @@ internal static class InterpreterTests
         Expect(fly.T > 2, $"the fly step ends on its step, at t={fly.T}, not on the queued reply");
         var dropped = RunSteps(steps, 1, stampRuns: false).Results.First(r => r.Kind == CommandNames.Fly);
         ExpectText(dropped.Detail, "setup: fly refused on its step: dropped: the owner took over");
+        var late = RunSteps(steps.Replace("\"at_step\": 150", "\"at_step\": 3"), 1, stampRuns: true).Results.First(r => r.Kind == CommandNames.Fly);
+        ExpectText(late.Detail, "setup: fly reached the game after its step had passed, so it runs late on step 151; stamp a later step");
     }
 
     static void SpeedSwitches()
@@ -642,7 +644,7 @@ internal static class InterpreterTests
             {
                 sent.Add(string.Join(" ", args.Prepend(command)));
                 stampPending = true;
-                return JsonSerializer.SerializeToElement(new Dictionary<string, object> { [ReplyFields.Ok] = true, [ReplyFields.Queued] = true });
+                return JsonSerializer.SerializeToElement(new Dictionary<string, object> { [ReplyFields.Ok] = true, [ReplyFields.Queued] = true, [CommandArgs.AtStep] = 151, [ReplyFields.Late] = args.Contains(CommandArgs.AtStep + "=3") });
             }
 
             if (command is not (CommandNames.Respawn or CommandNames.Time or CommandNames.Screenshot or CommandNames.Perf or CommandNames.Video or CommandNames.Freeze or CommandNames.Unfreeze))
