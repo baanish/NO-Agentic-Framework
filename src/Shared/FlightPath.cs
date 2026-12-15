@@ -48,6 +48,7 @@ public sealed class FlightPath
 
     public (float Bank, float Load) Demand(float headingError, float upY, float verticalG, float cosPitch)
     {
+        if (cosPitch < 0.01f) return (0, verticalG > 0 ? MaxG : -0.5f);
         if (upY <= 0) return (0, 0);
         float available = MaxG * cosPitch;
         float limit = verticalG <= 0 || verticalG >= available ? 0

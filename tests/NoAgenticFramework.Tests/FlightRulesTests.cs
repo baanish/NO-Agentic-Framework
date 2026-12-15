@@ -37,6 +37,7 @@ internal static class FlightRulesTests
         Expect(path.Demand(0, 0.5f, 1, 1) == (-60, 2), "level turn at the default bank");
         Expect(path.Demand(0, 0.5f, path.VerticalG(150, 0, 6), 1) == (0, 6), "level the wings for a pull at the g limit");
         Expect(path.Demand(0, -1, 6, 1) == (0, 0), "roll upright before pulling");
+        Expect(path.Demand(0, 0, 6, 0) == (0, 6), "pull out of a vertical dive even with no vertical lift component");
         Expect(path.Demand(0, 1, -0.5f, 1) == (0, -0.5f), "no bank during a push");
         Expect(path.Demand(0, 0.5f, 3, 0.5f) == (0, 6), "at 60 degrees pitch all six g are needed for three vertical");
         Expect(path.VerticalG(110, 0, 1) > 2 && path.VerticalG(190, 0, 1) == 1, "rise ahead, but no push through the floor");

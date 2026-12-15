@@ -880,7 +880,8 @@ since the lock keeps it off the aircraft. `examples/actions/` and
     load (1.5 to 9 g, default 6, with a minimum command of -0.5 g). A level turn needs
     `1 / cos(bank)` g. Pitch reduces the lift available for a turn. The controller levels the
     wings for a full pull or a negative load and rolls upright before pulling if inverted.
-    Bank and load can overshoot while the aircraft responds.
+    Within about 0.57 degrees of vertical, bank is ambiguous. It commands `max_g` for a positive
+    vertical load request and -0.5 g otherwise. Bank and load can overshoot as the aircraft responds.
   - `floor_m` (10 to `agl_m`, default 20) is the clearance to defend. Every half second of
     projected travel out to four seconds, the controller samples static ground or sea level along
     the current turn. It aims for `agl_m` at the two-second point, asking for up to 60 m/s climb
