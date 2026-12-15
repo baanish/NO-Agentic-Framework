@@ -36,6 +36,8 @@ Agent playtesting for Nuclear Option mods. An in-game BepInEx plugin (`src/NoAge
 
 `--potato` on `run`, `launch`, `smoke`, `selftest` or `sweep` cuts the game's graphics for that game only (shadows, lights, post processing, grass, render scale 0.1, lowest LOD), for a PC whose GPU can't keep up. Flight, AI and every value a check reads except frame times are unchanged, so those verdicts hold; frame times and pictures compare only with other `--potato` runs. Never use it when a person will judge the picture; `launch --stage` refuses it (`docs/REFERENCE.md`, "--potato").
 
+`--seed <n>` on `run`, `launch`, `batch` or `queue` pins the game's random stream at each mission start and runs one physics step a frame, so two runs of one seed repeat each other until the first command that changes the sim, or another split `docs/REFERENCE.md` names ("Seeded runs"). It needs offline single player and refuses `--uncapped` and frame-time steps; `python tools/compare_timelines.py` compares two runs' event timelines.
+
 `--headless` on `run` or `launch` is `--potato` with no scene drawn, the lightest load a check can run at: verdicts hold as under `--potato`, `screenshot` and `video` steps are refused, and frame times compare only with other `--headless` runs (`docs/REFERENCE.md`, "--headless").
 
 `no-agentic doctor` tries every launch prerequisite without launching (exit 0 all ok, 2 when one is blocked, each with its path and error): run it first on a new machine and inside any sandbox before a game queue. `no-agentic status [<run folder>]` says whether a session is live and whether the last run's restore finished. The CLI refuses an unknown or repeated argument and lists the valid ones.

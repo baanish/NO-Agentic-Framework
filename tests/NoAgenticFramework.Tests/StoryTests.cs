@@ -22,6 +22,7 @@ internal static class StoryTests
         ("the owner's panel and takeover key are told in time order: the takeover, views and hand-back by human, and each command the panel sent as the owner's", OwnerPanel),
         ("the header tells the run's speed line right under the reason, and a session's story has none", SpeedHeader),
         ("the header tells how the game was started, its extra arguments and how it ended, and a run folder that recorded none tells nothing", LaunchHeader),
+        ("a seeded run's header names its seed, each mission start that pinned it and the cosmetic methods the build lacked; one that never pinned says so", SeedHeader),
         ("a video's encoded MP4 is told with its frames, wall time and size, though a passed command is otherwise told by its sent line", VideoLine),
     };
 
@@ -57,6 +58,21 @@ internal static class StoryTests
         Expect(!Header(Run).Contains("HUD units:", StringComparison.Ordinal), "an older run has no recorded units");
         ExpectContains(Header(Run with { LaunchedBy = LaunchedBy.Direct, Exit = "Exit: crashed with 0xC0000409." }), "started by the runner).\nExit: crashed with 0xC0000409.\n");
         Expect(!Header(Run).Contains("Exit:", StringComparison.Ordinal), "an older run folder has no exit line");
+    }
+
+    static void SeedHeader()
+    {
+        string Header(StoryRun run, IReadOnlyList<TraceRecord> trace) => Story.Build(run, new Verdict(Outcome.Pass, "3 steps passed"), Results, trace).Split("\n\n")[0] + "\n";
+        var pins = new[]
+        {
+            """{"k":"e","t":12.5,"name":"seed","seed":7,"cosmetic_sites":90,"slow_updates":18,"missing":""}""",
+            """{"k":"e","t":80.25,"name":"seed","seed":7,"cosmetic_sites":90,"slow_updates":18,"missing":"CloudLayer:Update,Gun:Awake"}""",
+        }.Select(TraceFile.Parse).ToList();
+        ExpectContains(Header(Run with { Seed = 7 }, pins), "\nSeed: 7 (--seed), pinned at t=12.5, 80.25, one physics step a frame. A run of the same seed repeats this one until a split point (docs/REFERENCE.md, \"Seeded runs\")."
+            + " Left on the game's stream, missing in this build: CloudLayer:Update, Gun:Awake.\n");
+        ExpectContains(Header(Run with { Seed = 7 }, pins.Take(1).ToList()), "split point (docs/REFERENCE.md, \"Seeded runs\").\n");
+        ExpectContains(Header(Run with { Seed = 0 }, Array.Empty<TraceRecord>()), "\nSeed: 0 (--seed), never pinned: no mission started.\n");
+        Expect(!Header(Run, pins).Contains("Seed:", StringComparison.Ordinal), "a run without --seed has no seed line");
     }
 
     static void SpeedHeader()

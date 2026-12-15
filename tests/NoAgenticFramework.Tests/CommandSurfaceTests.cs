@@ -13,6 +13,7 @@ internal static class CommandSurfaceTests
         ("CLI refuses ignored arguments before any launch", Arguments),
         ("Windows path arguments suggest a drive letter for Git Bash paths", DrivePaths),
         ("HUD units accept only metric or imperial and reach the CLI from MCP", HudUnits),
+        ("--seed takes a whole number on run, launch, queue and batch and reaches the CLI from MCP", Seeds),
         ("queue reports the full path of a missing queue file", () => MissingInputFile("queue", "missing.queue")),
         ("run reports the full path of a missing scenario file", () => MissingInputFile("run", "missing.scenario.jsonc")),
         ("launch reports the full path of a missing scenario file", () => MissingInputFile("launch", "missing.scenario.jsonc")),
@@ -52,6 +53,23 @@ internal static class CommandSurfaceTests
             if (verb != "batch")
                 ExpectContains(string.Join(' ', Mcp.Arguments(verb, new JsonObject { ["path"] = "a", ["units"] = "imperial" })), "--units imperial");
         }
+    }
+
+    static void Seeds()
+    {
+        foreach (string verb in new[] { "run", "launch", "queue", "batch" })
+        {
+            string[] command = verb == "batch" ? [verb, "a", "b"] : [verb, "a"];
+            Expect(CliArguments.Validate([.. command, "--seed", "2147483647"]) is null, $"{verb} accepts a seed");
+            Expect(CliArguments.Seed([.. command, "--seed", "7"]) == 7, $"{verb} reads the seed");
+            foreach (string bad in new[] { "-1", "1.5", "seven", "2147483648" })
+                ExpectContains(CliArguments.Validate([.. command, "--seed", bad]) ?? "", "--seed must be a whole number from 0 to 2147483647");
+            if (verb != "batch")
+                ExpectContains(string.Join(' ', Mcp.Arguments(verb, new JsonObject { ["path"] = "a", ["seed"] = 7 })), "--seed 7");
+        }
+
+        Expect(CliArguments.Seed(["run", "a"]) is null, "no seed without the flag");
+        ExpectContains(CliArguments.Validate(["smoke", "a", "--seed", "1"]) ?? "", "unknown or repeated argument '--seed'");
     }
 
     static void DoctorBuildId()

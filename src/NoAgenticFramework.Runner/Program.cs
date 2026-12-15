@@ -28,6 +28,7 @@ namespace NoAgenticFramework.Runner;
 /// <paramref name="Steam"/> starts the game through Steam instead of directly (<see cref="Game.Launch"/>), with nothing else changed;
 /// <paramref name="Potato"/>, from <c>--potato</c>, has the plugin cut the game's graphics for a weak GPU (<see cref="Protocol.PotatoFlag"/>);
 /// <paramref name="Headless"/>, from <c>--headless</c>, cuts them as potato does and draws no scene as well (<see cref="Protocol.HeadlessFlag"/>);
+/// <paramref name="Seed"/>, from <c>--seed</c>, pins the game's random stream and frame clock (<see cref="Protocol.SeedFlag"/>);
 /// <paramref name="GameArgs"/>, from <c>--game-arg</c>, go on the game's command line after the runner's own;
 /// <paramref name="Resolution"/> is <c>--resolution</c>'s size alone, the only size a group's window takes, and only when the
 /// host is its one windowed peer, since <paramref name="Window"/> also carries the monitor's or computer use's default.
@@ -36,7 +37,7 @@ internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAft
     (int Width, int Height)? Window = null, IReadOnlyList<string>? ComputerUse = null, bool SteamMp = false, Display? Monitor = null,
     bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Mute = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
     string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false, (int Width, int Height)? Resolution = null,
-    Action<string, bool>? OnAttempt = null, string? Units = null);
+    Action<string, bool>? OnAttempt = null, string? Units = null, int? Seed = null);
 
 internal static class Program
 {
@@ -182,7 +183,7 @@ internal static class Program
             Uncapped: CliArguments.Has(args, "uncapped"), Speed: speedFlag, Stage: CliArguments.Has(args, "stage"), Mute: CliArguments.Has(args, "mute"),
             Sound: CliArguments.Has(args, "sound"), Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.NoActivate(args),
             Potato: CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"), Headless: CliArguments.Has(args, "headless"), Resolution: window,
-            Units: CliArguments.Value(args, "units"));
+            Units: CliArguments.Value(args, "units"), Seed: CliArguments.Seed(args));
         if (options.Stage && (computerUse is not null || steamMp))
         {
             Console.Error.WriteLine("--stage needs offline single player and hands control to a person; drop --computer-use and --steam-mp");
@@ -248,6 +249,11 @@ internal static class Program
                 return null;
             }
 
+            if (Refused(ScenarioFile.SeedRefusal(scenario, options.Seed, options.Uncapped, options.SteamMp || options.Join is not null)))
+            {
+                return null;
+            }
+
             return SaveMission(scenario, saveTitle, launching: true) ? Execute(scenario, options) : null;
         }
 
@@ -289,7 +295,7 @@ internal static class Program
                         return 2;
                     }
 
-                    if (BatchRun.Refusal(member, options.Headless) is { } why)
+                    if ((BatchRun.Refusal(member, options.Headless) ?? ScenarioFile.SeedRefusal(member, options.Seed, options.Uncapped, online: false)) is { } why)
                     {
                         Console.WriteLine($"INCONCLUSIVE setup: {path} can't run in a batch: {why}; nothing was launched");
                         return 2;
@@ -313,7 +319,8 @@ internal static class Program
                 // stdout carries the hand-off object alone (Run writes it to the standard output stream itself); every line of
                 // text, scenario errors and the verdict of a failed launch included, goes to stderr.
                 Console.SetOut(Console.Error);
-                return Load(() => ScenarioFile.Load(path, Templates, launch: true, gameDir: install, steamHost: options.SteamMp, stage: options.Stage, speedFlag: NormalSpeed), launching: true) is { } session && SaveMission(session, saveTitle, launching: true)
+                return Load(() => ScenarioFile.Load(path, Templates, launch: true, gameDir: install, steamHost: options.SteamMp, stage: options.Stage, speedFlag: NormalSpeed), launching: true) is { } session
+                    && !Refused(ScenarioFile.SeedRefusal(session, options.Seed, options.Uncapped, options.SteamMp)) && SaveMission(session, saveTitle, launching: true)
                     ? Execute(session, options with { Launch = true, ComputerUse = computerUse, Window = options.Window ?? (computerUse is null ? null : ComputerUseWindow), Speed = NormalSpeed }).ExitCode : 2;
             case ["call", var command, .. var arguments]:
                 return Interactive.Call(command, arguments);
@@ -798,6 +805,13 @@ internal static class Program
         return RunQueue.ExitCode(runs, stopped is not null);
     }
 
+    /// <summary>Prints why a launch is refused, if it is.</summary>
+    static bool Refused(string? why)
+    {
+        if (why is not null) Console.Error.WriteLine(why);
+        return why is not null;
+    }
+
     /// <summary>The queue's options with one line's run flags (<see cref="RunQueue.RunFlags"/>, merged with the queue's) setting what they set.</summary>
     static RunOptions LineOptions(RunOptions queue, List<string> flags)
     {
@@ -806,7 +820,7 @@ internal static class Program
         {
             Speed = SpeedPlan.ParseFlag(args).Flag, Uncapped = CliArguments.Has(args, "uncapped"), Steam = CliArguments.Has(args, "steam"), GameArgs = CliArguments.GameArgs(args),
             NoActivate = CliArguments.NoActivate(args), Sound = CliArguments.Has(args, "sound"), Potato = CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"),
-            Headless = CliArguments.Has(args, "headless"),
+            Headless = CliArguments.Has(args, "headless"), Seed = CliArguments.Seed(args),
         };
     }
 
@@ -965,7 +979,7 @@ internal static class Program
             ["scenario"] = scenario.Name, ["tier"] = scenario.Tier, ["game_dir"] = gameDir, ["game_build"] = Game.Build(gameDir),
             ["framework"] = Protocol.PluginVersion, ["mission"] = scenario.BuiltIn ? ScenarioFile.BuiltIn + scenario.MissionName : scenario.MissionFile, ["repo"] = repo, ["steam_mp"] = options.SteamMp,
             ["launch_kind"] = options.Launch ? "launch" : "run", ["launched_by"] = options.Steam ? LaunchedBy.Steam : LaunchedBy.Direct,
-            ["game_args"] = options.GameArgs ?? [], ["potato"] = options.Potato, ["headless"] = options.Headless,
+            ["game_args"] = options.GameArgs ?? [], ["potato"] = options.Potato, ["headless"] = options.Headless, ["seed"] = options.Seed,
             ["join"] = options.Join is { } joinTarget ? JoinRules.RecordKind(joinTarget) : null,
         };
         var results = new List<StepResult>();
@@ -1101,6 +1115,7 @@ internal static class Program
                 peer.Spec.SpawnAt is { } spawnAt ? [Protocol.SpawnAtFlag, spawnAt] : null,
                 peer.Bare ? null : Game.ThrottleArgs(scenario.ThrottleRelative, scenario.ThrottleNegative),
                 !peer.Bare && options.Units is { } units ? [Protocol.ImperialFlag, units == "imperial" ? "1" : "0"] : null,
+                !peer.Bare && options.Seed is { } seed ? [Protocol.SeedFlag, seed.ToString(System.Globalization.CultureInfo.InvariantCulture)] : null,
                 peer.Channel is null ? null : ["-ServerRemoteCommands", $"{peer.Channel.Port}"],
                 group ? GroupRun.NetArgs(peer, missionArg, udp, token, scenario.Lag is not null)
                     : Game.SessionNetArgs(options.SteamMp, recorded ? Game.RecordedJoin(options.Join) : options.Join, missionArg, scenario.HideJoinNotice),
@@ -1510,7 +1525,7 @@ internal static class Program
             Locked = lockChanges.Count > 0 ? string.Join(", ", lockChanges) + " after launch" : "",
             Install = RunEnding.InstallLine(record.GetValueOrDefault("install_writes") as List<string> ?? new(), (Dictionary<string, object>)record["restore"]!),
             LaunchedBy = (string)record["launched_by"]!, Exit = RunGame.ExitLine(games), GameArgs = options.GameArgs ?? [],
-            Units = record.GetValueOrDefault("units") as string ?? "",
+            Units = record.GetValueOrDefault("units") as string ?? "", Seed = options.Seed,
         }, verdict, results, trace.Records));
 
         (options.Digest ? Digest.Lines(summary, runDir) : Digest.VerdictBlock(summary, runDir, files)).ForEach(Console.WriteLine);

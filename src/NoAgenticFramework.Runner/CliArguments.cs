@@ -1,3 +1,4 @@
+using System.Globalization;
 using NoAgenticFramework.Shared;
 
 namespace NoAgenticFramework.Runner;
@@ -6,27 +7,28 @@ internal static class CliArguments
 {
     internal static readonly Dictionary<string, string[]> Flags = new()
     {
-        ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "game-arg", "join", "activate", "no-activate", "sound", "potato", "headless", "units"],
-        ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer-use", "allow-apps", "steam-mp", "save-mission", "uncapped", "steam", "game-arg", "activate", "potato", "headless", "units"],
+        ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "game-arg", "join", "activate", "no-activate", "sound", "potato", "headless", "units", "seed"],
+        ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer-use", "allow-apps", "steam-mp", "save-mission", "uncapped", "steam", "game-arg", "activate", "potato", "headless", "units", "seed"],
         ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped", "potato"],
         ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "potato"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
         ["sweep"] = ["game-dir", "monitor", "presentmon", "potato"],
-        ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "units", "stop-if-running", "stop-on-failure", "rerun", "receipt"],
-        ["batch"] = ["game-dir", "speed", "realtime", "uncapped", "potato", "headless", "units"],
+        ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "units", "seed", "stop-if-running", "stop-on-failure", "rerun", "receipt"],
+        ["batch"] = ["game-dir", "speed", "realtime", "uncapped", "potato", "headless", "units", "seed"],
         ["prune"] = ["root", "older-than", "media", "all", "apply"],
         ["doctor"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = [], ["mcp"] = [], ["version"] = [],
     };
-    internal static readonly string[] Values = ["units", "game-dir", "resolution", "monitor", "save-mission", "speed", "allow-apps", "game-arg", "join", "presentmon", "grep", "kind", "peer", "limit", "root", "older-than", "stop-if-running"];
+    internal static readonly string[] Values = ["units", "seed", "game-dir", "resolution", "monitor", "save-mission", "speed", "allow-apps", "game-arg", "join", "presentmon", "grep", "kind", "peer", "limit", "root", "older-than", "stop-if-running"];
 
     internal const string Usage = """
         usage: no-agentic run <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
                                  [--save-mission <title>] [--speed <n>|--realtime] [--uncapped] [--steam] [--game-arg <arg> ...]
                                  [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate|--no-activate] [--potato|--headless] [--units imperial|metric]
+                                 [--seed <n>]
                no-agentic queue <queue file> [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt] [--speed <n>|--realtime]
                                  [--uncapped] [--steam] [--game-arg <arg> ...] [--sound] [--activate|--no-activate] [--potato|--headless] [--units imperial|metric]
-                                 [--stop-if-running <name>[,<name>...]] [--stop-on-failure] [--rerun]
-               no-agentic batch <check>.scenario.jsonc <check>.scenario.jsonc ... [--game-dir <dir>] [--speed <n>|--realtime] [--uncapped] [--potato|--headless] [--units imperial|metric]
+                                 [--seed <n>] [--stop-if-running <name>[,<name>...]] [--stop-on-failure] [--rerun]
+               no-agentic batch <check>.scenario.jsonc <check>.scenario.jsonc ... [--game-dir <dir>] [--speed <n>|--realtime] [--uncapped] [--potato|--headless] [--units imperial|metric] [--seed <n>]
                no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--potato]
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
                no-agentic lint <file>.queue [--game-dir <dir>]
@@ -37,7 +39,7 @@ internal static class CliArguments
                no-agentic trace <run folder> [--grep <text>] [--kind h|s|e|c|l|truth] [--peer <name>] [--limit <n>]
                no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--sound|--mute]
                                  [--computer-use [--allow-apps <exe or app id>,...]] [--steam-mp] [--save-mission <title>] [--uncapped]
-                                 [--steam] [--game-arg <arg> ...] [--activate] [--potato|--headless] [--units imperial|metric]
+                                 [--steam] [--game-arg <arg> ...] [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>]
                no-agentic call <command> [key=value ...]
                no-agentic stop
                no-agentic doctor [--game-dir <dir>]
@@ -92,6 +94,10 @@ internal static class CliArguments
         frame times are unchanged; frame times and pictures compare only with other --potato runs. launch --stage refuses it.
         --headless on run or launch is --potato with no scene drawn: every camera culls everything, and screenshot and video
         are refused. Frame times compare only with other --headless runs. launch --stage refuses it.
+        --seed <n> on run, launch, batch or queue pins the game's random stream to n at each mission start and runs one physics
+        step a frame, the frame cap setting sim speed, so two runs of one seed repeat each other until the first command that
+        changes the sim, or another split docs/REFERENCE.md names. It needs offline single player and refuses --uncapped and
+        perf or slices steps, since it paces the frames.
         In single player or on the host, use call act service=true for parked resupply. After leaving the aircraft,
         call respawn "airbase=<name>" aircraft=<owned jsonKey> requests another. Scenario steps wait for respawned.
         A different mission still fails the ready gate. For a person to pick their own aircraft, launch a scenario on the
@@ -163,6 +169,9 @@ internal static class CliArguments
     internal static bool Has(string[] args, string flag) => IndexOf(args, flag) >= 0;
 
     /// <summary>The value after <c>--&lt;flag&gt;</c>, never a <c>--game-arg</c> value that happens to spell the flag; null without one.</summary>
+    /// <summary><c>--seed</c>'s value, which <see cref="Validate"/> has already checked is a whole number; null without it.</summary>
+    internal static int? Seed(string[] args) => Value(args, "seed") is { } seed ? int.Parse(seed, CultureInfo.InvariantCulture) : null;
+
     internal static string? Value(string[] args, string flag)
     {
         for (int i = 1; i < args.Length; i++)
@@ -260,6 +269,7 @@ internal static class CliArguments
             if (flag == "units" && args[i] is not ("imperial" or "metric")) return "--units must be imperial or metric";
             if (flag is "root" or "game-dir" or "presentmon" && DrivePathError(args[i]) is { } error) return error;
             if (flag == "join" && args[i].StartsWith('@') && DrivePathError(args[i][1..], "@") is { } joinError) return joinError;
+            if (flag == "seed" && !int.TryParse(args[i], NumberStyles.None, CultureInfo.InvariantCulture, out _)) return "--seed must be a whole number from 0 to 2147483647";
         }
         if (args is ["call", CommandNames.Ai, ..] && args.Skip(2).Any(a => a.StartsWith(CommandArgs.Route + "=", StringComparison.Ordinal)))
         {

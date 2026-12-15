@@ -68,6 +68,12 @@ public static class Protocol
     /// </summary>
     public const string HeadlessFlag = "-agenticHeadless";
 
+    /// <summary>
+    /// <c>--seed &lt;n&gt;</c>, followed by the seed: the plugin pins the game's random stream at each mission start and runs one
+    /// physics step a frame (SeededRun), so two runs of one seed repeat each other up to a known split point.
+    /// </summary>
+    public const string SeedFlag = "-agenticSeed";
+
     /// <summary>Explicitly allows multiplayer outside a private loopback group; absent by default.</summary>
     public const string SteamMpFlag = "-agenticSteamMp";
 
@@ -896,6 +902,14 @@ public static class EventNames
     /// </summary>
     public const string Potato = "potato";
 
+    /// <summary>
+    /// A <c>--seed</c> run pinned the game's random stream as a mission started (<c>seed</c>), before its units spawned: the
+    /// cosmetic call sites moved to their own stream (<c>cosmetic_sites</c>), the slow updates given a seeded phase
+    /// (<c>slow_updates</c>), and the cosmetic methods this game build lacks (<c>missing</c>). Its <c>t</c> is the origin a
+    /// same-seed run's timeline is compared from.
+    /// </summary>
+    public const string Seed = "seed";
+
     /// <summary>Every event the plugin writes, with the fields an event condition may filter on.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Fields = new Dictionary<string, string[]>
     {
@@ -930,6 +944,7 @@ public static class EventNames
         },
         [Video] = new[] { EventFields.File, EventFields.Frames, EventFields.WPx, EventFields.HPx, EventFields.Fps, EventFields.WallS, EventFields.Stopped },
         [Potato] = new[] { EventFields.Overrides },
+        [Seed] = new[] { EventFields.Seed, EventFields.CosmeticSites, EventFields.SlowUpdates, EventFields.Missing },
         [OwnerView] = new[] { EventFields.View, RecordFields.By },
         [Handoff] = new[] { EventFields.MissionTimeS, RecordFields.By },
         [OwnerTakeover] = new[] { EventFields.Button, EventFields.TakeoverKey, EventFields.MissionTimeS, RecordFields.By },
@@ -952,6 +967,7 @@ public static class EventNames
         EventFields.Maps, EventFields.RangeNm, EventFields.Frames, EventFields.MeanMs, EventFields.P95Ms, EventFields.P99Ms, EventFields.GcCount, EventFields.TraceMs, EventFields.Vsync, EventFields.FpsCap,
         EventFields.MissionTimeS, EventFields.Fps, EventFields.WallS, EventFields.MassKg, EventFields.ComXM, EventFields.ComYM, EventFields.ComZM,
         EventFields.IxxKgm2, EventFields.IyyKgm2, EventFields.IzzKgm2, EventFields.IxyKgm2, EventFields.IxzKgm2, EventFields.IyzKgm2, EventFields.Bodies,
+        EventFields.Seed, EventFields.CosmeticSites, EventFields.SlowUpdates,
     };
 
     /// <summary>String fields with a fixed set of values; lint refuses a filter outside the set, since it could never match.</summary>
@@ -1064,6 +1080,9 @@ public static class EventFields
 
     /// <summary>potato: the graphics cuts in force, each <c>setting=value</c>, comma separated.</summary>
     public const string Overrides = "overrides";
+
+    // A seed event's fields (EventNames.Seed); missing lists Type:Method names, comma separated.
+    public const string Seed = "seed", CosmeticSites = "cosmetic_sites", SlowUpdates = "slow_updates", Missing = "missing";
 
     /// <summary>owner_view: the view the owner picked, as the panel's buttons name it ("behind 150 m", "cockpit").</summary>
     public const string View = "view";

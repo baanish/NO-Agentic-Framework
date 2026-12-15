@@ -1,0 +1,21 @@
+// Two runs of one seed repeat each other: the game's AI decides the same and its missile flies the same, to the hundredth
+// of a second. Bandit1 (a Boscali Fighter1, its AI in combat) starts 17 km ahead of the player's KR-67, finds it on radar and
+// fires; nothing here sends the game a command after the mission starts, so nothing lands on a wall-clock frame. The player
+// flies on with no input. Who wins varies between seeds, so this measures and checks nothing.
+// From the repo root: no-agentic batch examples/determinism/seeded_shot.scenario.jsonc examples/determinism/seeded_shot.scenario.jsonc --seed 7
+// then: python tools/compare_timelines.py <first run folder> <second run folder>
+{
+  "mission": "hostile_fighter",
+  "mods": "clean",
+  "measure": true,
+  "timeout": 180,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive at the start" },
+    { "mark": { "label": "start" } },   // a mark only writes the trace, so it changes nothing in the sim
+    { "sleep": 60, "label": "a minute of the fight" },
+    { "record": { "event": "ai_launch", "field": "range_m", "since": "start" }, "label": "Bandit1's range to its target when it fired, which also puts its launches in the trace" },
+    { "record": { "event": "warning_on", "field": "range_m", "since": "start" }, "label": "range of Bandit1's missile when the game warned of it" },
+    { "record": { "event": "missile_end", "field": "flight_s", "since": "start" }, "label": "how long the missile flew" },
+    { "record": { "event": "destroyed", "field": "hp_frac", "since": "start" }, "label": "the player's hit points when the game disabled the aircraft, if it did" },
+  ],
+}
