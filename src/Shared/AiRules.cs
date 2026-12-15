@@ -19,6 +19,12 @@ public static class AiRules
     public const double PointReachedM = 1000;
 
     /// <summary>
+    /// A helicopter's path point counts as reached within this many metres, measured level: its autopilot flies to the point
+    /// and slows over the last 300 m (AutopilotHelo.cs:163-165), so it gets there, where a jet's turn needs the 1 km.
+    /// </summary>
+    public const double HelicopterPointReachedM = 100;
+
+    /// <summary>
     /// <c>points=x,z,alt_m[,speed_mps];...</c>: global metres and optional speed for the leg to each point.
     /// Omitting speed uses cruise throttle. Null, with <paramref name="why"/>, for invalid or nonfinite numbers.
     /// </summary>
@@ -51,7 +57,11 @@ public static class AiRules
     }
 
     /// <summary>Whether an aircraft <paramref name="dx"/> east and <paramref name="dz"/> north of a point has reached it.</summary>
-    public static bool Reached(double dx, double dz) => dx * dx + dz * dz < PointReachedM * PointReachedM;
+    public static bool Reached(double dx, double dz) => Reached(dx, dz, helicopter: false);
+
+    /// <summary>Whether an aircraft, a helicopter when <paramref name="helicopter"/>, <paramref name="dx"/> east and <paramref name="dz"/> north of a point has reached it.</summary>
+    public static bool Reached(double dx, double dz, bool helicopter) =>
+        dx * dx + dz * dz < Math.Pow(helicopter ? HelicopterPointReachedM : PointReachedM, 2);
 
     /// <summary>One pilot by identity. Keep steering toward the last point after reaching it.</summary>
     public sealed class Route<T> where T : class

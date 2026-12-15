@@ -14,6 +14,7 @@ internal static class GameAiTests
         ("idle guidance follows synthetic positions through 180 seconds and clears on disable or restart", IdleRoute),
         ("only an eligible pilot inside its idle call can block landing", IdleGuard),
         ("a path point is reached within 1,000 m measured level", PointReached),
+        ("a helicopter's path point is reached within 100 m measured level", HelicopterPointReached),
         ("AI orders validate duration, station, target lists and hold-fire switches", AircraftOrders),
         ("the shot verdict names the first limit a planned shot breaks, and only an intercept the weapon has counts", ShotVerdict),
         ("shot_valid judges the latest analyze reply for its target, and with none it is unreadable, so not stays false", ShotValidCheck),
@@ -131,6 +132,10 @@ internal static class GameAiTests
 
     static void PointReached() =>
         Expect(AiRules.Reached(600, 700) && !AiRules.Reached(800, 700) && AiRules.Reached(-999, 0), "level distance under 1,000 m");
+
+    static void HelicopterPointReached() =>
+        Expect(AiRules.Reached(60, 70, helicopter: true) && !AiRules.Reached(80, 70, helicopter: true) && AiRules.Reached(-99, 0, helicopter: true),
+            "level distance under 100 m");
 
     static void ShotVerdict()
     {

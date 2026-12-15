@@ -894,6 +894,7 @@ public static class ScenarioFile
         Line("  act service=true (single player or host)", new[] { "resupply while parked near a friendly base" });
         Line("  respawn after leaving the aircraft (single player or host)", new[] { "airbase=<name> aircraft=<owned jsonKey>, waits for respawned" });
         Line("  ai unit=<UniqueName> idle route", new[] { "route=true points=x,z,alt_m;...", "route=false" });
+        Line("  ai path on a helicopter (AttackHelo1, UtilityHelo1)", new[] { "path=<UniqueName> points=x,z,alt_m;... with no speed", "each point reached within 100 m, then a hover at the last" });
         Line($"  {CommandNames.Time} {CommandArgs.Scale}", new[] { CommandArgs.TimeScaleRange });
         Line("  fly helicopter", new[] { "mode=hold alt_agl_m= hdg_deg= [pitch_deg=]", "mode=hold alt_agl_m= (face= or x= z=)", "mode=takeoff alt_agl_m= hdg_deg=", "mode=land (nearest vertical point)", "mode=off" });
         Line($"  {CommandNames.Hangar} actions, exactly one a step ({CommandArgs.Weapon} with {CommandArgs.Station}), for a player with no aircraft", HangarRules.Actions);
@@ -1644,7 +1645,7 @@ public static class ScenarioFile
 
     /// <summary>
     /// An ai step: pin with target, path with points, or release, each naming a mission unit or an earlier unit spawn (the
-    /// game refuses one that isn't a fixed-wing AI aircraft), a target that is also <c>own</c>, and points that read as points.
+    /// game refuses one that isn't a fixed-wing AI aircraft, or a helicopter for a path), a target that is also <c>own</c>, and points that read as points.
     /// </summary>
     static void AiStep(JsonElement body, string at, List<string> errors, Earlier earlier)
     {

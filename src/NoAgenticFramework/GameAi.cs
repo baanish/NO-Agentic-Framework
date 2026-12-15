@@ -31,6 +31,7 @@ internal static class GameAi
 
     static AccessTools.FieldRef<AIPilotCombatModes, Unit>? currentTarget;
     static MethodInfo? assess;
+    static readonly MethodInfo? heloMissileAlert = AccessTools.DeclaredMethod(typeof(AIHeloCombatState), "AIHeloCombatState_OnMissileAlert");
     static readonly AiRules.Route<Pilot> route = new();
     public static string RouteMissing { get; private set; } = "AIPilotCombatModes.NoTarget";
 
@@ -323,7 +324,7 @@ internal static class GameAi
 
     static Dictionary<string, object?> Path(string name, string text)
     {
-        if (AiAircraft(name, out var ac) is { } refused)
+        if (AiAircraft(name, out var ac, helicopter: true) is { } refused)
         {
             return refused;
         }
@@ -338,6 +339,11 @@ internal static class GameAi
             return Plugin.Refuse(why);
         }
 
+        if (ac.autopilot is AutopilotHelo && points.Any(p => p.SpeedMps != null))
+        {
+            return Plugin.Refuse($"{name} is a helicopter, whose autopilot sets its own speed: give its points as x,z,alt_m");
+        }
+
         route.Stop(ac.pilots[0]);
         ac.pilots[0].SwitchState(new AgenticPathState(points.Select(p => new GlobalPosition((float)p.X, (float)p.AltM, (float)p.Z)).ToList(),
             points.Select(p => p.SpeedMps).ToList()));
@@ -347,11 +353,13 @@ internal static class GameAi
     /// <summary>
     /// Lets go of a pin and a path. A path's aircraft gets a new AIPilotCombatModes: the old one's LeaveState dropped its
     /// missile-warning handler, which only its constructor adds (AIPilotCombatModes.cs:128, 255). Reused, it would still evade
-    /// but skip the handler's 1 to 4 s reaction delay.
+    /// but skip the handler's 1 to 4 s reaction delay. A helicopter goes back to its own AIHeloCombatState, whose EnterState
+    /// adds its missile-warning handler again while its LeaveState never drops it (AIHeloCombatState.cs:101, 652-657), so the
+    /// handler is dropped here first and each path and release leaves the one copy.
     /// </summary>
     static Dictionary<string, object?> Release(string name)
     {
-        if (AiAircraft(name, out var ac) is { } refused)
+        if (AiAircraft(name, out var ac, helicopter: true) is { } refused)
         {
             return refused;
         }
@@ -366,8 +374,22 @@ internal static class GameAi
         if (route.Stop(pilot)) released.Add("route");
         if (pilot.currentState is AgenticPathState)
         {
-            pilot.AICombatState = new AIPilotCombatModes(ac);
-            pilot.SwitchState(pilot.AICombatState);
+            if (ac.autopilot is AutopilotHelo)
+            {
+                if (heloMissileAlert != null)
+                {
+                    ac.GetMissileWarningSystem().onMissileWarning -=
+                        AccessTools.MethodDelegate<Action<MissileWarning.OnMissileWarning>>(heloMissileAlert, pilot.AIHeloCombatState);
+                }
+
+                pilot.SwitchState(pilot.AIHeloCombatState);
+            }
+            else
+            {
+                pilot.AICombatState = new AIPilotCombatModes(ac);
+                pilot.SwitchState(pilot.AICombatState);
+            }
+
             released.Add("path");
         }
 
@@ -380,11 +402,13 @@ internal static class GameAi
     }
 
     /// <summary>
-    /// A refusal, or null with <paramref name="ac"/> a fixed-wing aircraft flown by the game's AI for a faction, in this process.
+    /// A refusal, or null with <paramref name="ac"/> a fixed-wing aircraft flown by the game's AI for a faction, in this process,
+    /// or with <paramref name="helicopter"/> a helicopter too, one whose pilot has the helicopter combat state the game gives it
+    /// (Pilot.cs:282-287).
     /// In a group only the peer that simulates an aircraft runs its pilot state (Pilot.cs:437-461): the host every AI aircraft,
     /// each player's own peer that player's jet (Aircraft.CheckIfLocalSim), so on any other peer a path or a pin never flies.
     /// </summary>
-    static Dictionary<string, object?>? AiAircraft(string name, out Aircraft ac, bool fixedWing = true)
+    static Dictionary<string, object?>? AiAircraft(string name, out Aircraft ac, bool fixedWing = true, bool helicopter = false)
     {
         ac = null!;
         var unit = LiveUnit(name);
@@ -399,8 +423,9 @@ internal static class GameAi
             : ac.remoteSim ? Plugin.Refuse(ac.Player == null ? $"{name} is simulated by the host, not this peer; send ai to the host"
                 : $"{name} is another peer's jet, simulated by that peer; fly mode=ai there flies it")
             : ac.NetworkHQ == null ? Plugin.Refuse($"{name} has no faction, so the game gives it no AI to script")
-            : pilot == null || fixedWing && (pilot.pilotType != Pilot.PilotType.Plane || ac.autopilot is not AutopilotPlane)
-                ? Plugin.Refuse($"{name} is a {ac.definition.jsonKey}; ai scripts fixed-wing AI only")
+            : pilot == null || fixedWing && !(pilot.pilotType == Pilot.PilotType.Plane && ac.autopilot is AutopilotPlane
+                || helicopter && ac.autopilot is AutopilotHelo && pilot.AIHeloCombatState != null)
+                ? Plugin.Refuse($"{name} is a {ac.definition.jsonKey}; ai path scripts fixed-wing and helicopter AI, ai pin and route fixed-wing AI only")
             : null;
     }
 
@@ -694,7 +719,9 @@ internal static class GameAi
 /// <summary>
 /// A scripted path for a game AI aircraft (decision 1): AutoAim through the points in order, each reached within
 /// <see cref="AiRules.PointReachedM"/> measured level, then round the last one, at each point's speed or cruise throttle, until
-/// <c>ai release</c> hands the aircraft to a fresh combat AI. The pilot's 1, 2, 5 and 10 s decision ticks keep running
+/// <c>ai release</c> hands the aircraft to a fresh combat AI. A helicopter flies the helicopter autopilot's AutoAim instead,
+/// as its combat AI does (AIHeloCombatState.cs:577), at its own speed, each point reached within
+/// <see cref="AiRules.HelicopterPointReachedM"/>, and hovers at the last one. The pilot's 1, 2, 5 and 10 s decision ticks keep running
 /// meanwhile, since they belong to the Pilot and start once in SetStartingAiState (Pilot.cs:270-273); this state subscribes
 /// only the 5 s ejection check, so the AI picks no target and fights nothing until the combat state it goes back to
 /// subscribes again.
@@ -706,6 +733,8 @@ internal sealed class AgenticPathState : PilotBaseState
 
     readonly List<GlobalPosition> points;
     readonly List<double?> speeds;
+    bool helicopter;
+    RotorShaft? rotor;
 
     public AgenticPathState(List<GlobalPosition> points, List<double?> speeds)
     {
@@ -726,6 +755,8 @@ internal sealed class AgenticPathState : PilotBaseState
     {
         Initialize(pilot);
         this.pilot = pilot;
+        helicopter = aircraft.autopilot is AutopilotHelo;
+        rotor = aircraft.GetControlsFilter() is HeloControlsFilter filter ? filter.GetRotorShaft() : null;
         if (aircraft.countermeasureTrigger)
         {
             aircraft.Countermeasures(false, aircraft.countermeasureManager.activeIndex);
@@ -740,13 +771,16 @@ internal sealed class AgenticPathState : PilotBaseState
     }
 
     /// <summary>
-    /// The combat AI's ejection rule on its 5 s tick (AIPilotCombatModes.cs:1230-1249): a crippled path aircraft bails out and
-    /// is killed when a real AI would, instead of staying live until it hits the ground.
+    /// The combat AI's ejection rule on its 5 s tick (AIPilotCombatModes.cs:1230-1249, a helicopter's AIHeloCombatState.cs:627-646,
+    /// where a slow rotor takes the place of flying backwards): a crippled path aircraft bails out and is killed when a real AI
+    /// would, instead of staying live until it hits the ground.
     /// </summary>
     void EjectionCheck()
     {
-        if (aircraft.cockpit.xform.position.y < Datum.LocalSeaY || (aircraft.speed < 1f && aircraft.radarAlt < 1f)
-            || (aircraft.radarAlt > 40f && (Vector3.Dot(aircraft.cockpit.xform.forward, aircraft.rb.velocity) < 0f || aircraft.partDamageTracker.GetDetachedRatio() > 0.12f)))
+        bool lost = helicopter ? rotor != null && rotor.GetRPM() < rotor.GetMaxRPM() * 0.3f
+            : Vector3.Dot(aircraft.cockpit.xform.forward, aircraft.rb.velocity) < 0f;
+        if (aircraft.cockpit.xform.position.y < Datum.LocalSeaY || (aircraft.speed < 1f && aircraft.radarAlt < (helicopter ? 5f : 1f))
+            || (aircraft.radarAlt > 40f && (lost || aircraft.partDamageTracker.GetDetachedRatio() > 0.12f)))
         {
             aircraft.StartEjectionSequence();
         }
@@ -759,9 +793,18 @@ internal sealed class AgenticPathState : PilotBaseState
     public override void FixedUpdateState(Pilot pilot)
     {
         var at = aircraft.GlobalPosition();
-        if (Reached < points.Count && AiRules.Reached(points[Reached].x - at.x, points[Reached].z - at.z))
+        if (Reached < points.Count && AiRules.Reached(points[Reached].x - at.x, points[Reached].z - at.z, helicopter))
         {
             Reached++;
+        }
+
+        if (helicopter)
+        {
+            // Followed terrain, the collective holds altitudeHold above the ground here and the nose aims that high above the
+            // ground ahead (AutopilotHelo.cs:151, 160), so the point's height above the ground here holds its height above sea.
+            var point = points[Math.Min(Reached, points.Count - 1)];
+            aircraft.autopilot.AutoAim(point, point.y - (at.y - aircraft.radarAlt), Vector3.zero, Vector3.zero, followTerrain: true);
+            return;
         }
 
         // The game's landing approach speed control (AIPilotLandingState), applied to this point's requested speed.
