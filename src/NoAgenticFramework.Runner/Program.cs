@@ -722,17 +722,6 @@ internal static class Program
         }
 
         string folder = RunQueue.Folder(cwd, file), state = Path.Combine(folder, RunQueue.StateFile);
-        List<QueueRun> done;
-        try
-        {
-            done = RunQueue.ParseState(File.Exists(state) ? File.ReadAllText(state) : null, file, rerun);
-        }
-        catch (Exception e) when (e is InvalidDataException or JsonException)
-        {
-            Console.WriteLine($"INCONCLUSIVE setup: {state}: {e.Message}");
-            return 2;
-        }
-
         if (RunQueue.StopRequested(folder))
         {
             Console.WriteLine($"INCONCLUSIVE setup: {Path.Combine(folder, RunQueue.StopFile)} is left from an earlier stop; delete it to run the queue");
@@ -748,8 +737,19 @@ internal static class Program
             return 2;
         }
 
+        List<QueueRun> done;
+        try
+        {
+            done = RunQueue.ParseState(File.Exists(state) ? File.ReadAllText(state) : null, file);
+        }
+        catch (Exception e) when (e is InvalidDataException or JsonException)
+        {
+            Console.WriteLine($"INCONCLUSIVE setup: {state}: {e.Message}");
+            return 2;
+        }
+
         Session.CommandFolder = folder;
-        int skipped = done.Count(r => r.Folder.Length > 0);
+        int skipped = rerun ? 0 : done.Count(r => r.Folder.Length > 0);
         if (!receipt) Console.WriteLine($"queue folder {folder}: a {RunQueue.StopFile} file there ends the queue before its next run"
             + (skipped > 0 ? $"; {skipped} line(s) already ran and are skipped" : ""));
         string? prepared = null;
@@ -782,7 +782,7 @@ internal static class Program
                 File.Move(state + ".tmp", state, overwrite: true);
                 saved = runs;
             },
-            () => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId), stopOnFailure, () => prepared);
+            () => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId), stopOnFailure, () => prepared, rerun);
 
         var (runs, stopped) = receipt ? RunQueue.LogOutput(folder, Drive) : Drive();
         string summary = RunQueue.Summary(file, runs, stopped);

@@ -188,6 +188,10 @@ internal static class QueueReceiptTests
         var (runs, _) = RunQueue.Drive([old], () => "attempt", () => false, () => false,
             _ => ("", new Verdict(Outcome.Inconclusive, "recovery failed")), _ => { });
         ExpectContains(RunQueue.Receipt("checks", runs, null), "1 incomplete");
+        var saved = new List<QueueRun>();
+        RunQueue.Drive([old], () => "attempt", () => false, () => false,
+            _ => ("", new Verdict(Outcome.Inconclusive, "recovery failed")), rows => saved = rows, rerun: true);
+        ExpectContains(RunQueue.Receipt("checks", saved, null), "1 incomplete");
         var previous = new[] { old with { Text = "pending" }, old with { Text = "removed" } };
         var pending = RunQueue.Receipt("checks", [.. runs, .. previous], "PC busy", previous, () => "attempt\npending");
         ExpectContains(pending, "2 refused");
