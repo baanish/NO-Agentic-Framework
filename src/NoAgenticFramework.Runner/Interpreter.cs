@@ -1183,8 +1183,14 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         }
 
         return Interrupted() ?? ((Now - lastAdvance).TotalSeconds <= StallS ? null
-            : frozen ? $"harness: no trace record for {StallS} s while frozen (hung)" : $"harness: sim time stopped at t={Format.Number(lastT)} for {StallS} s (paused or hung)");
+            : frozen ? $"harness: no trace record for {StallS} s while frozen (hung)"
+            : MissionEnded() is { } end ? $"setup: the mission ended ({end.Text(EventFields.Resolution)} at mission time {end.Text(EventFields.MissionTimeS)} s) and its end screen stopped sim time at t={Format.Number(lastT)}; end the steps with a wait on mission_end"
+            : $"harness: sim time stopped at t={Format.Number(lastT)} for {StallS} s (paused or hung)");
     }
+
+    /// <summary>The mission_end event of the mission running now, or null: one before the latest mission_ready belongs to an earlier mission.</summary>
+    TraceRecord? MissionEnded() => trace.Records.LastOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) is EventNames.MissionEnd or EventNames.MissionReady) is { } last
+        && last.Text(RecordFields.Name) == EventNames.MissionEnd ? last : null;
 
     /// <summary>
     /// A slices step (decision 4): the setting at on and off in turn, on, off, off, on repeated, each flip set as a config step
