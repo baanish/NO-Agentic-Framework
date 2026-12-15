@@ -406,6 +406,7 @@ public sealed class Plugin : BaseUnityPlugin
             Fly.Release("owner takeover");
             held.Clear();
             VirtualInput.Release();
+            ConfigMenuHover.Release();
             ScreenshotCamera.LetGo();
             video?.Stop("the owner took over");
             inputLock?.Suspend();
@@ -456,6 +457,7 @@ public sealed class Plugin : BaseUnityPlugin
         inputLock?.Release();
         inputLock = null;
         VirtualInput.Release();
+        ConfigMenuHover.Release();
         muted |= args.TryGetValue(CommandArgs.Mute, out var mute) && mute == "true";
         AudioListener.volume = muted ? 0f : 1f;
         personDriving = handedOff = true;

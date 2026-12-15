@@ -286,7 +286,7 @@ public static class CommandNames
     public const string Hangar = "hangar";
 
     /// <summary>
-    /// <c>config_menu show=true [search=]</c> opens BepInEx Configuration Manager's window, the F1 settings menu, with
+    /// <c>config_menu show=true [search=] [hover=]</c> opens BepInEx Configuration Manager's window, the F1 settings menu, with
     /// <c>search</c> typed into its search box first; <c>show=false</c> closes it. Refused when Configuration Manager isn't loaded.
     /// </summary>
     public const string ConfigMenu = "config_menu";
@@ -346,7 +346,7 @@ public static class CommandNames
         [Video] = new[] { CommandArgs.Name, CommandArgs.Seconds, CommandArgs.Fps, CommandArgs.Resolution, CommandArgs.Crf },
         [Hangar] = HangarRules.Args,
         [Input] = InputRules.Args,
-        [ConfigMenu] = new[] { CommandArgs.Show, CommandArgs.Search },
+        [ConfigMenu] = new[] { CommandArgs.Show, CommandArgs.Search, CommandArgs.Hover },
         [Freeze] = new string[0],
         [Unfreeze] = new string[0],
         [Track] = new[] { CommandArgs.Unit, CommandArgs.Release },
@@ -448,7 +448,7 @@ public static class CommandArgs
     public const string HideChat = "hide_chat";
 
     /// <summary>config_menu's own: open or close Configuration Manager's window, and the text to type into its search box.</summary>
-    public const string Show = "show", Search = "search";
+    public const string Show = "show", Search = "search", Hover = "hover";
     public const string Filter = "filter";
     public const string Ui = "ui";
     public const string UiContainer = "ui_container";
@@ -524,11 +524,13 @@ public static class CommandArgs
         return true;
     }
 
-    /// <summary>Why a config_menu's arguments are wrong, or null: show=true with an optional search, or show=false alone.</summary>
+    /// <summary>Why a config_menu's arguments are wrong, or null: show=true with optional search and hover, or show=false alone.</summary>
     public static string? ConfigMenuArgsError(IReadOnlyDictionary<string, string> args) =>
         !args.TryGetValue(Show, out var show) ? $"needs {Show}=true or {Show}=false"
         : show is not ("true" or "false") ? $"{Show}={show}: use {Show}=true to open Configuration Manager's window or {Show}=false to close it"
         : show == "false" && args.ContainsKey(Search) ? $"{Search}= goes with {Show}=true only"
+        : show == "false" && args.ContainsKey(Hover) ? $"{Hover}= goes with {Show}=true only"
+        : args.TryGetValue(Hover, out var name) && string.IsNullOrWhiteSpace(name) ? $"{Hover}= needs a setting name"
         : null;
 
     /// <summary>Why a track's arguments are wrong, or null: exactly one of unit or release, each a UniqueName.</summary>
