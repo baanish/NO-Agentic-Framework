@@ -18,9 +18,12 @@ internal static class Tracking
 
     static readonly List<(Unit Unit, string Name)> held = new();
     static float reportedAt = float.NegativeInfinity;
-    static bool restarting;
+    public static Trace? RestartTrace;
 
-    public static void RestartPrefix() => restarting = held.Count > 0;
+    public static void RestartPrefix()
+    {
+        if (RestartTrace is { } trace) Forget(trace);
+    }
 
     /// <summary>Whether the player's side holds this unit through <c>track</c>, so its contact is written past the sample's cap.</summary>
     public static bool Holds(Unit unit)
@@ -58,7 +61,6 @@ internal static class Tracking
     /// </summary>
     public static void Tick(Trace trace)
     {
-        if (restarting) Forget(trace);
         for (int i = held.Count - 1; i >= 0; i--)
         {
             var unit = held[i].Unit;
@@ -83,8 +85,8 @@ internal static class Tracking
     /// <summary>For a restart: the held units are the old mission's.</summary>
     public static void Forget(Trace trace)
     {
-        restarting = false;
         while (held.Count > 0) End(trace, held.Count - 1, CommandNames.Restart);
+        trace.Event(EventNames.MissionRestart);
         reportedAt = float.NegativeInfinity;
     }
 }

@@ -876,6 +876,7 @@ public static class EventNames
     public const string MissionEnd = "mission_end";
     public const string Respawned = "respawned";
     public const string TrackEnd = "track_end";
+    public const string MissionRestart = "mission_restart";
     public const string RespawnFailed = "respawn_failed";
 
     /// <summary>
@@ -957,6 +958,7 @@ public static class EventNames
         [Screenshot] = new[] { EventFields.File, EventFields.WPx, EventFields.HPx },
         [Respawned] = new[] { CommandArgs.Airbase, EventFields.Type, EventFields.Bound },
         [TrackEnd] = new[] { CommandArgs.Unit, EventFields.Reason },
+        [MissionRestart] = Array.Empty<string>(),
         [RespawnFailed] = new[] { CommandArgs.Airbase, EventFields.Type, ReplyFields.Refused },
         [MissionReady] = new[] { EventFields.Mission, EventFields.Type, EventFields.Bound },
         [MissionEnd] = new[] { EventFields.Resolution, EventFields.MissionTimeS },

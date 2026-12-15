@@ -146,8 +146,9 @@ public sealed class Plugin : BaseUnityPlugin
         SeededRun.Install(args, harmony, trace, RequestQuit);
         StepQueue.Patch(harmony);
         var restart = AccessTools.DeclaredMethod(typeof(MissionManager), nameof(MissionManager.RestartMission));
-        PatchSite(harmony, "reporting tracks lost to a menu restart",
-            () => harmony.Patch(restart, prefix: new HarmonyMethod(typeof(Tracking), nameof(Tracking.RestartPrefix))), restart);
+        if (PatchSite(harmony, "reporting tracks lost to a menu restart",
+            () => harmony.Patch(restart, prefix: new HarmonyMethod(typeof(Tracking), nameof(Tracking.RestartPrefix))), restart) == "")
+            Tracking.RestartTrace = trace;
         if (group is null && !steamMp && args.Contains(Protocol.HideJoinNoticeFlag))
         {
             var joinMessage = AccessTools.DeclaredMethod(typeof(MessageManager), nameof(MessageManager.JoinMessage), new[] { typeof(Player) });
@@ -517,7 +518,7 @@ public sealed class Plugin : BaseUnityPlugin
         held.Clear();
         observation!.Forget();
         GameAi.Forget();
-        Tracking.Forget(trace!);
+        if (Tracking.RestartTrace is null) Tracking.Forget(trace!);
         restarting = true;
         MissionManager.RestartMission().Forget();
         return Ok((ReplyFields.Accepted, true));
@@ -530,6 +531,7 @@ public sealed class Plugin : BaseUnityPlugin
         Fly.Release("plugin unloaded");
         noActivate?.Dispose();
         respawn?.Fail("session ended");
+        Tracking.RestartTrace = null;
         trace?.Dispose();
     }
 

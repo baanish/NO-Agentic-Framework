@@ -27,7 +27,7 @@ internal static class ConditionsTests
     {
         var scope = new ConditionScope([
             Event(1, EventNames.TrackEnd, (CommandArgs.Unit, "S1"), (EventFields.Reason, "restart")),
-            Record(RecordKinds.Command, 1, (RecordFields.Name, CommandNames.Restart)),
+            Event(1, "mission_restart"),
             Event(2, EventNames.MissionReady),
             Event(4, EventNames.TrackEnd, (CommandArgs.Unit, "S1"), (EventFields.Reason, "disabled"))
         ], 0);
@@ -41,6 +41,8 @@ internal static class ConditionsTests
         ], 0);
         var watched = new EventCondition { Name = EventNames.TrackEnd, Since = "watch" };
         Expect(watched.Read(Sample(4), observer).Ok, "taking an aircraft does not restart the mission");
+        var menu = new ConditionScope([.. observer.Records, Event(4, "mission_restart"), Event(5, EventNames.MissionReady)], 0);
+        Expect(!watched.Read(Sample(6), menu).Ok, "a menu restart clears the marked loss even with no holds left");
     }
 
     static void RecordReadings()

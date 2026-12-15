@@ -321,7 +321,7 @@ public sealed class EventCondition : Condition
             for (int i = scope.Records.Count - 1; i >= from; i--)
             {
                 var record = scope.Records[i];
-                if (record.Kind != RecordKinds.Command || record.Text(RecordFields.Name) != CommandNames.Restart || !record.AtOrBefore(sample)) continue;
+                if (record.Kind != RecordKinds.Event || record.Text(RecordFields.Name) != EventNames.MissionRestart || !record.AtOrBefore(sample)) continue;
                 from = i + 1;
                 break;
             }
