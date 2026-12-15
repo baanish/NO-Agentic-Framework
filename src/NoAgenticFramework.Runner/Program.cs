@@ -42,7 +42,7 @@ internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAft
 internal static class Program
 {
     static readonly string Templates = Path.Combine(AppContext.BaseDirectory, "templates");
-    static readonly string FrameworkDll = Path.Combine(AppContext.BaseDirectory, "plugin", "NoAgenticFramework.dll");
+    internal static readonly string FrameworkDll = Path.Combine(AppContext.BaseDirectory, "plugin", "NoAgenticFramework.dll");
 
     /// <summary>
     /// A computer-use session's window unless --resolution names another: Codex reads the game from its screenshots, so the
@@ -232,7 +232,14 @@ internal static class Program
         // A run's verdict, or null when it was refused before launch, with the reason printed.
         Verdict? RunScenario(string path, RunOptions options)
         {
-            if (Load(() => LoadRunScenario(path, options), launching: true) is not { } scenario)
+            Scenario Read()
+            {
+                if (args[0] != "replay") return LoadRunScenario(path, options);
+                var replay = Replay.Load(path, install, options, LoadRunScenario);
+                options = replay.Options;
+                return replay.Scenario;
+            }
+            if (Load(Read, launching: true) is not { } scenario)
             {
                 return null;
             }
@@ -279,7 +286,7 @@ internal static class Program
                 return SaveMission(linted, saveTitle, launching: false) ? 0 : 2;
             case ["selftest", ..]:
                 return SelfTest.Run(Templates, scenario => Execute(scenario, options with { EndGameAfterMark = SelfTest.EndGameMark, Speed = NormalSpeed }));
-            case ["run", var path, ..]:
+            case ["run" or "replay", var path, ..]:
                 return RunScenario(path, options)?.ExitCode ?? 2;
             case ["queue", var path, ..]:
                 return RunQueueFile(path, install, CliArguments.Has(args, "receipt"), RunQueue.ProcessNames(CliArguments.Value(args, "stop-if-running")),
@@ -1050,6 +1057,14 @@ internal static class Program
         int udp = group ? GroupRun.FreeUdpPort() : 0;
         try
         {
+            if (options.Seed is not null && scenario.SourceFile is not null)
+            {
+                record["scenario_file"] = scenario.SourceFile;
+                record["scenario_hash"] = Replay.Fingerprint(scenario);
+                record["replay_speed"] = speed.Speed;
+                if (options.Window is { } size) record["replay_window"] = new[] { size.Width, size.Height };
+            }
+
             foreach (var peer in peers.Where(p => !p.Bare))
             {
                 var profile = live ? LiveInstall.Prepare(runDir, gameDir, FrameworkDll, scenario.Plugins, scenario.Config,
@@ -1520,6 +1535,14 @@ internal static class Program
             NotRun = scenario.Steps.Skip(results.Count(r => StepKinds.IsScenarioStep(r.Kind))).Select(s => $"{s.Kind,-7} {s.Label}".TrimEnd()).ToList(),
         };
         File.WriteAllText(Path.Combine(runDir, Runs.Verdict), JsonSerializer.Serialize(summary, Runs.Json));
+        if (options.Seed is not null)
+        {
+            var events = trace.Records.Where(r => r.Kind == RecordKinds.Event).ToList();
+            record["replay_ready"] = interpreter?.Completed == true && !options.Steam && options.GameArgs is not { Count: > 0 }
+                && events.Count(r => r.Text(RecordFields.Name) == EventNames.Seed) == 1
+                && !events.Any(r => r.Text(RecordFields.Name) == EventNames.OwnerTakeover)
+                && !trace.Records.Any(r => r.Fields.ContainsKey(RecordFields.Reply + "." + StepStamps.ReplayError));
+        }
         WriteRecord();
         File.WriteAllText(Path.Combine(runDir, Runs.Story), Story.Build(new StoryRun
         {

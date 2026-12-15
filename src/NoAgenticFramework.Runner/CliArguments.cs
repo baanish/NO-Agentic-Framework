@@ -16,6 +16,7 @@ internal static class CliArguments
         ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "units", "seed", "stop-if-running", "stop-on-failure", "rerun", "receipt"],
         ["batch"] = ["game-dir", "resolution", "speed", "realtime", "uncapped", "potato", "headless", "units", "seed"],
         ["prune"] = ["root", "older-than", "media", "all", "apply"],
+        ["replay"] = ["game-dir"],
         ["doctor"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = [], ["mcp"] = [], ["version"] = [],
     };
     internal static readonly string[] Values = ["units", "seed", "game-dir", "resolution", "monitor", "save-mission", "speed", "allow-apps", "game-arg", "join", "presentmon", "grep", "kind", "peer", "limit", "root", "older-than", "stop-if-running"];
@@ -35,6 +36,7 @@ internal static class CliArguments
                no-agentic lint --list
                no-agentic selftest [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--potato]
                no-agentic sweep <name>.sweep.jsonc [--game-dir <dir>] [--monitor <w>x<h>|primary] [--presentmon <PresentMon exe>] [--potato]
+               no-agentic replay <run folder> [--game-dir <dir>]
                no-agentic digest <run folder>
                no-agentic trace <run folder> [--grep <text>] [--kind h|s|e|c|l|truth] [--peer <name>] [--limit <n>]
                no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--sound|--mute]
@@ -247,9 +249,9 @@ internal static class CliArguments
         bool queueLint = args is ["lint", var path, ..] && RunQueue.IsQueuePath(path);
         if (queueLint) flags = ["game-dir"];
         string valid = $"valid arguments for {args[0]}: " + (queueLint ? "<file>.queue " : args[0] is "run" or "launch" or "lint" ? "<scenario> " : args[0] == "batch" ? "<scenario> ... "
-            : args[0] == "smoke" ? "<entry> " : args[0] == "sweep" ? "<sweep file> " : args[0] == "queue" ? "<queue file> " : args[0] is "digest" or "trace" ? "<run folder> " : args[0] == "call" ? "<command> key=value ... " : "")
+            : args[0] == "smoke" ? "<entry> " : args[0] == "sweep" ? "<sweep file> " : args[0] == "queue" ? "<queue file> " : args[0] is "digest" or "trace" or "replay" ? "<run folder> " : args[0] == "call" ? "<command> key=value ... " : "")
             + string.Join(", ", flags.Select(f => "--" + f));
-        int positional = args[0] is "run" or "launch" or "smoke" or "sweep" or "queue" or "digest" or "trace" or "call" || args[0] == "lint" && (queueLint || !args.Contains("--list")) ? 1 : 0;
+        int positional = args[0] is "run" or "launch" or "smoke" or "sweep" or "queue" or "digest" or "trace" or "replay" or "call" || args[0] == "lint" && (queueLint || !args.Contains("--list")) ? 1 : 0;
         if (args[0] == "batch") positional = args.Skip(1).TakeWhile(a => !a.StartsWith("--")).Count();
         if (args[0] == "batch" && positional == 0) return "a batch needs at least one scenario; " + valid;
         if (positional == 1 && (args.Length < 2 || args[1].StartsWith("--"))) return "missing argument; " + valid;

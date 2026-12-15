@@ -1,0 +1,19 @@
+// no-agentic run examples/determinism/replay.scenario.jsonc --seed 7
+// no-agentic replay <source run folder>
+// python tools/compare_timelines.py <source run folder> <replay run folder>
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "sleep": 3 },
+    { "mark": { "label": "start", "at_step": "next" } },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8, "at_step": "next" } },
+    { "sleep": 1 },
+    { "act": { "gear": "down", "at_step": "next" } },
+    { "check": { "event": "gear", "state": "down", "since": "start" }, "within": 8 },
+    { "sleep": 3 },
+    { "act": { "gear": "up", "at_step": "next" } },
+    { "check": { "all": [ { "event": "gear", "state": "up", "since": "start" }, { "path": "own.gear", "eq": "up" } ] }, "within": 8 }
+  ]
+}
