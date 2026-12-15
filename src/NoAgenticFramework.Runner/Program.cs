@@ -277,7 +277,7 @@ internal static class Program
                 return RunScenario(path, options)?.ExitCode ?? 2;
             case ["queue", var path, ..]:
                 return RunQueueFile(path, install, CliArguments.Has(args, "receipt"), RunQueue.ProcessNames(CliArguments.Value(args, "stop-if-running")),
-                    CliArguments.Has(args, "stop-on-failure"),
+                    CliArguments.Has(args, "stop-on-failure"), CliArguments.Has(args, "rerun"),
                     (scenario, flags, attempt) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags)) with { OnAttempt = attempt }));
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
@@ -705,7 +705,7 @@ internal static class Program
     /// queue cut short keeps what ran. Before each run it checks the PC is free (<see cref="RunQueue.PcBusy"/>) and stops if not.
     /// Prints and writes the summary at the end or on a stop.
     /// </summary>
-    static int RunQueueFile(string path, string? install, bool receipt, IReadOnlyList<string> stopIfRunning, bool stopOnFailure, Func<string, IReadOnlyList<string>, Action<string, bool>, Verdict?> run)
+    static int RunQueueFile(string path, string? install, bool receipt, IReadOnlyList<string> stopIfRunning, bool stopOnFailure, bool rerun, Func<string, IReadOnlyList<string>, Action<string, bool>, Verdict?> run)
     {
         string file = Path.GetFullPath(path);
         string cwd = Directory.GetCurrentDirectory();
@@ -725,7 +725,7 @@ internal static class Program
         List<QueueRun> done;
         try
         {
-            done = RunQueue.ParseState(File.Exists(state) ? File.ReadAllText(state) : null, file);
+            done = RunQueue.ParseState(File.Exists(state) ? File.ReadAllText(state) : null, file, rerun);
         }
         catch (Exception e) when (e is InvalidDataException or JsonException)
         {

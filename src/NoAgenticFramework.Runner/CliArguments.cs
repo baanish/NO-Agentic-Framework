@@ -12,7 +12,7 @@ internal static class CliArguments
         ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "potato"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
         ["sweep"] = ["game-dir", "monitor", "presentmon", "potato"],
-        ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "units", "stop-if-running", "stop-on-failure", "receipt"],
+        ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "units", "stop-if-running", "stop-on-failure", "rerun", "receipt"],
         ["batch"] = ["game-dir", "speed", "realtime", "uncapped", "potato", "headless", "units"],
         ["prune"] = ["root", "older-than", "media", "all", "apply"],
         ["doctor"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = [], ["mcp"] = [], ["version"] = [],
@@ -25,7 +25,7 @@ internal static class CliArguments
                                  [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate|--no-activate] [--potato|--headless] [--units imperial|metric]
                no-agentic queue <queue file> [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt] [--speed <n>|--realtime]
                                  [--uncapped] [--steam] [--game-arg <arg> ...] [--sound] [--activate|--no-activate] [--potato|--headless] [--units imperial|metric]
-                                 [--stop-if-running <name>[,<name>...]] [--stop-on-failure]
+                                 [--stop-if-running <name>[,<name>...]] [--stop-on-failure] [--rerun]
                no-agentic batch <check>.scenario.jsonc <check>.scenario.jsonc ... [--game-dir <dir>] [--speed <n>|--realtime] [--uncapped] [--potato|--headless] [--units imperial|metric]
                no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--potato]
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]

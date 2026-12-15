@@ -215,6 +215,12 @@ internal static class QueueTests
         Expect(RunQueue.ExitCode(runs, stopped is not null) == 2, "a queue that ran nothing on this start exits 2");
         Expect(RunQueue.Summary(StateFile, runs, stopped).Contains("Ran nothing: every line had already run"), "the summary says the queue ran nothing");
 
+        Expect(CliArguments.Validate(["queue", "nightly.queue", "--rerun"]) is null, "queue accepts --rerun");
+        var fresh = RunQueue.ParseState(RunQueue.StateJson(StateFile, done), StateFile, rerun: true);
+        var (again, _) = RunQueue.Drive(fresh, () => Queue("nightly.queue"), () => false, () => false,
+            l => { started.Add(l.Number); return Pass(l); }, _ => { });
+        Expect(started.SequenceEqual(done.Select(r => r.Line)) && again.Count == done.Count, "rerun starts every line once without keeping earlier verdicts");
+
         var (emptied, why) = RunQueue.Drive(done, () => "# every line removed\n", () => false, () => false, Pass, _ => { });
         Expect(RunQueue.ExitCode(emptied, why is not null) == 2, "a queue started again on a file emptied since exits 2");
         ExpectText(why ?? "", "Ran nothing: the queue file lists no scenario.");

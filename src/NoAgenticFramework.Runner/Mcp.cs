@@ -76,6 +76,7 @@ internal static class Mcp
             + "Compare frame times only between runs started the same way."),
         ["receipt"] = ("boolean", "Return a short report in place of the summary table: counts by verdict, restore status, any stop reason, the first failure with its actual value, and paths to the evidence. Progress goes to output.log in the queue's folder."),
         ["stop_if_running"] = ("string", "Process names, comma separated, such as a game started outside Steam: the queue stops before its next run while any of them runs."),
+        ["rerun"] = ("boolean", "Start the queue from its first line instead of resuming saved progress."),
         ["stop_on_failure"] = ("boolean", "End the queue after the first new FAIL or INCONCLUSIVE, including a refused line."),
         ["game_arg"] = ("array", "Extra arguments for the game's command line, one per item, after the runner's own, such as [\"-force-d3d12\"]. "
             + "An argument the runner sets itself (the mission, network, window, frame cap and log flags, -agentic and --doorstop- ones) is refused."),
@@ -127,7 +128,7 @@ internal static class Mcp
             + $"in {RunQueue.StateFile}, so a queue started again skips the lines already run, and {RunQueue.SummaryFile} with each run's line, run folder, verdict and duration. "
             + $"To end it before its next run, put a file named {RunQueue.StopFile} in that folder. Before each run it also stops when a Nuclear Option runs, "
             + $"when Steam reports a running game, or when a process named in stop_if_running runs, with the reason in {RunQueue.SummaryFile}; started again, it resumes at that line. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE, a stop, or a start that ran nothing because every line had already run. {Still}",
-            ["path", "game_dir", "show", "resolution", "monitor", "speed", "realtime", "uncapped", "steam", "game_arg", "activate", "no_activate", "sound", "potato", "headless", "units", "stop_if_running", "stop_on_failure", "digest", "receipt"], ["path"], Verdict: true),
+            ["path", "game_dir", "show", "resolution", "monitor", "speed", "realtime", "uncapped", "steam", "game_arg", "activate", "no_activate", "sound", "potato", "headless", "units", "stop_if_running", "stop_on_failure", "rerun", "digest", "receipt"], ["path"], Verdict: true),
         new("digest", "Prints a finished run's digest from its folder: the verdict line, every step that did not pass with the values that decided it, the "
             + "steps never run. A launch session's folder has none; read its story.md.", ["folder"], ["folder"], Verdict: true),
         new("launch", "Boots a scenario's mission on the real game and leaves it running for call, ignoring the scenario's steps (a draft with none "

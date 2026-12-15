@@ -254,17 +254,17 @@ public static class RunQueue
         if (runs.Count > earlier) return (runs, null);
         return (runs, lines.Count == 0 ? "Ran nothing: the queue file lists no scenario."
             : $"Ran nothing: every line had already run in an earlier start of this queue, as {StateFile} lists. "
-            + $"A line is matched by its path, never by its flags or the queue's, so to run them again, with these flags or others, delete {StateFile}.");
+            + "Changing flags does not reset progress. Use --rerun to start from the first line.");
     }
 
     /// <summary>The attempts a queue folder's state holds, none when it has no state yet; refused when the state is another queue file's.</summary>
-    public static List<QueueRun> ParseState(string? json, string file)
+    public static List<QueueRun> ParseState(string? json, string file, bool rerun = false)
     {
         if (json is null) return [];
         var state = JsonSerializer.Deserialize<State>(json, Runs.Json) ?? throw new InvalidDataException("the queue state is empty");
         if (!string.Equals(Path.GetFullPath(state.File), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"the queue folder holds the state of {state.File}, another queue file of the same name; rename this one");
-        return state.Runs;
+        return rerun ? [] : state.Runs;
     }
 
     public static string StateJson(string file, List<QueueRun> runs) => JsonSerializer.Serialize(new State(Path.GetFullPath(file), runs), Runs.Json);
