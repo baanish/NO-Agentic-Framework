@@ -21,6 +21,7 @@ internal static class Truth
         GameAi.WriteAi(w);
         WriteUnits(w, own, hq);
         WriteMissiles(w, own, observation);
+        WriteOwnMissiles(w, observation);
         WriteFactions(w);
         if (own != null)
         {
@@ -135,6 +136,38 @@ internal static class Truth
             if (aimed)
             {
                 Observation.Field(w, F.RangeM, Math.Round(FastMath.Distance(missile.GlobalPosition(), target!.GlobalPosition()), 1));
+            }
+
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    /// <summary>
+    /// The <see cref="TruthFields.OwnMissileList"/>: each own missile in flight where it is, and against Missile.targetID, the
+    /// target the game steers it at now, its range and closing speed from both rigidbodies' velocities, as the missile's own
+    /// collision check reads the target's (Missile.cs:1346). A target with no rigidbody, a building, counts as standing still.
+    /// </summary>
+    static void WriteOwnMissiles(JsonTextWriter w, Observation observation)
+    {
+        w.WritePropertyName(T.OwnMissiles);
+        w.WriteStartArray();
+        foreach (var (missile, key) in observation.OwnMissilesInFlight())
+        {
+            var pos = missile.GlobalPosition();
+            w.WriteStartObject();
+            Observation.Field(w, F.Name, key);
+            Observation.Field(w, F.Id, missile.persistentID.Id);
+            Observation.Vector(w, F.Pos, pos.x, pos.y, pos.z, 1);
+            var target = UnitRegistry.TryGetUnit(missile.targetID, out var unit) && unit != null ? unit : null;
+            Observation.Field(w, T.Target, target != null ? GameAi.ShownName(target) : "");
+            if (target != null)
+            {
+                var to = target.GlobalPosition() - pos;
+                var rel = missile.rb.velocity - (target.rb != null ? target.rb.velocity : Vector3.zero);
+                Observation.Field(w, F.RangeM, Math.Round(to.magnitude, 1));
+                Observation.Field(w, T.ClosingMps, Math.Round(ObservationRules.ClosingMps((to.x, to.y, to.z), (rel.x, rel.y, rel.z)), 1));
             }
 
             w.WriteEndObject();

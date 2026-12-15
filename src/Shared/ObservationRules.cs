@@ -101,6 +101,17 @@ public static class ObservationRules
         _ => targetRangeM <= Protocol.HitRangeM ? EventFields.Proximity : EventFields.SelfDestruct,
     };
 
+    /// <summary>
+    /// <see cref="TruthFields.ClosingMps"/>: the missile's velocity relative to its target (<paramref name="relV"/>, missile minus
+    /// target) along the line from the missile to the target (<paramref name="toTarget"/>), so a missile flying straight at a
+    /// target flying away closes at the difference of their speeds. 0 at zero range, where the line has no direction.
+    /// </summary>
+    public static double ClosingMps((double X, double Y, double Z) toTarget, (double X, double Y, double Z) relV)
+    {
+        double range = Math.Sqrt(toTarget.X * toTarget.X + toTarget.Y * toTarget.Y + toTarget.Z * toTarget.Z);
+        return range > 0 ? (relV.X * toTarget.X + relV.Y * toTarget.Y + relV.Z * toTarget.Z) / range : 0;
+    }
+
     /// <summary>One part's share of <c>hp_frac</c>, which averages it over the parts: its hit points as a fraction of new (100), none once detached.</summary>
     public static double PartHealth(float hitPoints, bool detached) => detached ? 0 : Math.Max(0, Math.Min(1, hitPoints / 100.0));
 

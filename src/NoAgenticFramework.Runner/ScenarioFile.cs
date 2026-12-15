@@ -942,7 +942,7 @@ public static class ScenarioFile
             + $" a watched UI name under {SampleFields.Ui}, an engine's index from 0 under {SampleFields.OwnEngines},"
             + $" a launch number from 1 under {SampleFields.OwnMissiles})", SampleFields.All.Select(p => p + Kind(p)));
         Line($"Truth paths ({SampleFields.AnyKey} is an AI aircraft's UniqueName or {TruthFields.Own} for the player's own pilot under {TruthFields.AiList}, a mission unit's UniqueName"
-            + $" under {TruthFields.UnitList}, a missile spawn step's name under {TruthFields.MissileList}, a faction's name then a unit type under {TruthFields.FactionList}; a condition reads player paths or truth paths, never both, and a run records"
+            + $" under {TruthFields.UnitList}, a missile spawn step's name under {TruthFields.MissileList}, a launch number from 1 under {TruthFields.OwnMissileList}, a faction's name then a unit type under {TruthFields.FactionList}; a condition reads player paths or truth paths, never both, and a run records"
             + $" truth, the {EventNames.AiLaunch} event included, only when a step reads a truth path or waits on {EventNames.AiLaunch})", TruthFields.All.Select(p => p + Kind(p)));
         Line("Events", EventNames.Fields.Select(e => $"{e.Key} ({string.Join(", ", e.Value.Select(f => f + (EventNames.NumberFields.Contains(f) ? " (number)" : EventNames.BoolFields.Contains(f) ? " (boolean)" : "")
             + (EventNames.Choices.TryGetValue(f, out var values) ? $" (one of {string.Join(" ", values)})" : "")))})"));
@@ -1519,7 +1519,7 @@ public static class ScenarioFile
     internal static string? ObserverRefusal(Step step)
     {
         string? Arg(string key) => step.Args.FirstOrDefault(a => a.StartsWith(key + "=", StringComparison.Ordinal))?[(key.Length + 1)..];
-        string[] ownPaths = { SampleFields.Own + ".", SampleFields.Contacts + ".", SampleFields.Threats + ".", SampleFields.Fly + ".", $"{TruthFields.AiList}.{TruthFields.Own}.", TruthFields.SeenByEnemyPath };
+        string[] ownPaths = { SampleFields.Own + ".", SampleFields.Contacts + ".", SampleFields.Threats + ".", SampleFields.Fly + ".", $"{TruthFields.AiList}.{TruthFields.Own}.", TruthFields.SeenByEnemyPath, TruthFields.OwnMissileList + "." };
         return step.Kind is CommandNames.Fly or CommandNames.Spawn or CommandNames.Analyze or CommandNames.Respawn or CommandNames.Restart or CommandNames.Mass
             || step.Kind == CommandNames.Act && Arg(CommandArgs.Click) is null && Arg(CommandArgs.Map) is null
             || step.Kind == CommandNames.Camera && (Arg(CommandArgs.Target) == CommandArgs.Own || Arg(CommandArgs.LookAt) == CommandArgs.Own || Arg(CommandArgs.Mode) is CommandArgs.ModeGame or CommandArgs.ModeCockpit)
@@ -1990,7 +1990,7 @@ public static class ScenarioFile
     /// The catalog path <paramref name="path"/> reads: itself, or for a keyed item its path with <see cref="SampleFields.AnyKey"/>
     /// for the key, which must be an earlier spawn's name under threats.missiles, a mission unit's UniqueName under contacts,
     /// an aircraft's or own under truth.ai (the truth block lists aircraft only), a watched name under ui, or a launch number
-    /// under own.missiles. A truth path is checked
+    /// under own.missiles or truth.own_missiles. A truth path is checked
     /// against the truth catalog. Empty, with an error, when unknown.
     /// </summary>
     static string CatalogPath(string path, string at, List<string> errors, Earlier earlier)
@@ -2031,6 +2031,7 @@ public static class ScenarioFile
         {
             (SampleFields.ThreatsMissiles, Ref.Spawn), (SampleFields.Contacts, Ref.Unit), (SampleFields.Ui, Ref.Ui), (SampleFields.OwnEngines, Ref.Engine),
             (SampleFields.OwnMissiles, null), (TruthFields.AiList, Ref.Aircraft), (TruthFields.UnitList, Ref.Unit), (TruthFields.MissileList, Ref.Spawn),
+            (TruthFields.OwnMissileList, null),
         };
         var (list, names) = keyed.FirstOrDefault(k => path.StartsWith(k.List + ".", StringComparison.Ordinal));
         if (list is null)
@@ -2073,7 +2074,7 @@ public static class ScenarioFile
     {
         [SampleFields.ThreatsMissiles] = "<spawn name>", [SampleFields.Contacts] = "<unit name>", [SampleFields.Ui] = "<watched name>",
         [SampleFields.OwnEngines] = "<engine index>", [SampleFields.OwnMissiles] = "<launch number>", [TruthFields.AiList] = "<aircraft name>",
-        [TruthFields.UnitList] = "<unit name>", [TruthFields.MissileList] = "<spawn name>", [TruthFields.FactionList] = "<faction>",
+        [TruthFields.UnitList] = "<unit name>", [TruthFields.MissileList] = "<spawn name>", [TruthFields.OwnMissileList] = "<launch number>", [TruthFields.FactionList] = "<faction>",
         [$"{TruthFields.FactionList}.{SampleFields.AnyKey}.{TruthFields.Supply}"] = "<unit type>",
         [$"{TruthFields.FactionList}.{SampleFields.AnyKey}.{SampleFields.Alive}"] = "<unit type>",
     };
