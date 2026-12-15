@@ -672,6 +672,13 @@ internal static class ScenarioFileTests
 
     static void ContactsByName()
     {
+        const string absent = """{ "check": { "path": "contacts.SAM1.live", "missing": true } }""";
+        ExpectText(Parse(absent, Units, FixturesDir).Steps[0].Condition!.Paths.Single(), "contacts.SAM1.live");
+        ExpectContains(ScenarioFile.List(Templates), "\"missing\": true");
+        ExpectContains(Errors(absent.Replace("SAM1", "Tree"), Units, FixturesDir)[0], "no unit in the mission or an earlier spawn is named \"Tree\"");
+        ExpectContains(Errors(absent.Replace("true", "false"), Units, FixturesDir)[0], "missing: expected true");
+        ExpectContains(Errors(absent.Replace("true", "true, \"eq\": false"), Units, FixturesDir)[0], "unknown field \"eq\"");
+
         var s = Parse("{ \"check\": { \"all\": [ { \"path\": \"contacts.SAM1.live\", \"eq\": true }, { \"path\": \"contacts.Bandit 1.A.range_m\", \"lt\": 9000 },"
             + " { \"path\": \"contacts.SAM1.side\", \"eq\": \"hostile\" }, { \"path\": \"contacts.SAM1.bearing_deg\", \"near\": 0, \"tol\": 20 } ] } }", Units, FixturesDir);
         ExpectText(string.Join(", ", s.Steps[0].Condition!.Paths), "contacts.SAM1.live, contacts.Bandit 1.A.range_m, contacts.SAM1.side, contacts.SAM1.bearing_deg");

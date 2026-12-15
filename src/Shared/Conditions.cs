@@ -172,6 +172,16 @@ public abstract class Condition
     public virtual IEnumerable<string> Sources => Array.Empty<string>();
 }
 
+public sealed class MissingCondition(string path) : Condition
+{
+    public override IEnumerable<string> Paths => new[] { path };
+
+    public override Reading Read(TraceRecord sample, ConditionScope scope) =>
+        sample.Fields.TryGetValue(path, out var value)
+            ? new Reading(false, -1, $"{path} {Format.Value(value)} (expected missing)")
+            : new Reading(true, 0, $"{path} missing");
+}
+
 /// <summary>A condition on one sample field. <c>near</c> on a <c>_deg</c> field compares with angle wrap.</summary>
 public sealed class FieldCondition : Condition
 {

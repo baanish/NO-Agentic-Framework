@@ -53,6 +53,8 @@ To test survival itself, `check` `own.alive` or use `not` on the `destroyed` or 
 
 Put a survival `require` before each phase that needs a living aircraft: after a fight, before a SAM, before a landing. Do the same for anything else a phase assumes, such as a contact being live (`contacts.<name>.live`) or a station being selected (`own.station.name`).
 
+To require that the sample has no contact for `S1` before a `track` step, use `{ "require": { "path": "contacts.S1.live", "missing": true } }`. An outdated contact still has `live: false`, so it fails this requirement. The sample normally lists only the 32 nearest contacts, so absence alone does not prove the player's side has never spotted `S1`.
+
 Require the state a phase reached, not the command that asked for it. Before each measured phase, `require` what the check depends on: `own.type`, the station and its ammo, fuel fraction, speed, altitude, configuration, the pilot alive, a live track, an AI aircraft deployed. When the state takes time to arrive, reach it with a `wait` whose `timeout` comes from a measured run, then `require` it.
 
 ## Require the test subject

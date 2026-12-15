@@ -36,6 +36,7 @@ internal static class InterpreterTests
         ("a video failure during a wait counts the video once and leaves later steps unrun", VideoFailureStopsSteps),
         ("a recording that holds the game's frame past the stall limit is no stall: the wait after it passes once sim time moves again", RecordingHoldsFrame),
         ("while frozen a hold counts wall seconds on samples at one sim time, the speed plan sends nothing, and unfreeze puts back the scale the freeze found", FrozenWallClock),
+        ("require, wait and check distinguish a missing field from a present false value", MissingPath),
         ("a freeze a failed step leaves standing is ended after the steps", ThawAfterFailure),
         ("a watch step starts at the sample after the previous one decided, so an excursion in the rest of that batch fails it, an event the previous one read is not read again but a touch is, and a bare peer's log is still read whole", WatchHandoff),
         ("at one frozen sim time a watch step reads events only up to its sample's frame, and the next step reads those of the frames after it", FrozenFrameHandoff),
@@ -444,6 +445,19 @@ internal static class InterpreterTests
         ExpectContains(results[2].Detail, "held 3 s");
         Expect(results[2].T == results[1].T, $"the frozen wait is told at the sim time it froze at, t={results[1].T}, not t={results[2].T}");
         ExpectText(string.Join(" ", SpeedPlan.Switches(trace).Select(s => $"{s.From}>{s.To}")), "1>4 4>0 0>4");
+    }
+
+    static void MissingPath()
+    {
+        const string steps = """
+            { "require": { "path": "own.station.ready", "missing": true } },
+            { "wait": { "path": "own.station.ready", "missing": true }, "timeout": 1 },
+            { "check": { "path": "own.station.ready", "missing": true } }
+            """;
+        var results = RunBatch(steps, (n, t) => [n is 1 or 3 ? Record(RecordKinds.Sample, t)
+            : Record(RecordKinds.Sample, t, ("own.station.ready", false))]);
+        ExpectText(string.Join(", ", results.Select(r => $"{r.Kind} {r.Outcome}")), "require Pass, wait Pass, check Fail");
+        ExpectContains(results[2].Detail, "own.station.ready false");
     }
 
     static void ThawAfterFailure()
