@@ -65,8 +65,7 @@ internal static class SeededRun
 
     /// <summary>
     /// Sets sim speed through the game's TimeScaleManager, or while seeded, the frame cap that gives that speed at one physics
-    /// step a frame with the time scale at 1 (0 still pauses through the scale), rounded to a whole frame rate, which
-    /// <see cref="Speed"/> then reports.
+    /// step a frame with the time scale at 1 (0 still pauses through the scale).
     /// </summary>
     internal static void SetSpeed(float speed)
     {
@@ -78,7 +77,7 @@ internal static class SeededRun
 
         if (speed > 0f)
         {
-            frameSpeed = Mathf.RoundToInt(speed / Time.fixedDeltaTime) * Time.fixedDeltaTime;
+            frameSpeed = speed;
         }
 
         TimeScaleManager.Scale = speed > 0f ? 1f : 0f;
@@ -92,11 +91,17 @@ internal static class SeededRun
         SetSpeed(0f);
     }
 
-    /// <summary>Why a seeded run can't play at <paramref name="speed"/>, or null: the cap paces one physics step a frame, so the slowest speed is one frame a second.</summary>
-    internal static string? SpeedError(float speed) =>
-        Active && speed > 0f && Mathf.RoundToInt(speed / Time.fixedDeltaTime) < 1
-            ? FormattableString.Invariant($"scale={speed} is refused under --seed: it paces one physics step a frame, so the slowest speed is {Time.fixedDeltaTime:0.####} (one frame a second)")
+    /// <summary>
+    /// Why a seeded run can't play at <paramref name="speed"/>, or null: the cap paces one physics step a frame at a whole
+    /// frame rate, so a speed is a whole number of frames a second, one at the least.
+    /// </summary>
+    internal static string? SpeedError(float speed)
+    {
+        float frames = speed / Time.fixedDeltaTime;
+        return Active && speed > 0f && (frames < 0.999f || Mathf.Abs(frames - Mathf.Round(frames)) > 0.001f)
+            ? FormattableString.Invariant($"scale={speed} is refused under --seed: it paces one physics step a frame at a whole frame rate, so a speed is a whole multiple of {Time.fixedDeltaTime:0.######} (one frame a second)")
             : null;
+    }
 
     /// <summary>Reads the seed from the launch arguments and installs the pins; the game quits through <paramref name="quit"/> when it can't be pinned.</summary>
     internal static void Install(string[] args, Harmony harmony, Trace runTrace, Action<string> quit)

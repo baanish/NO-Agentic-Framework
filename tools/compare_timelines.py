@@ -3,7 +3,8 @@
 Usage: python tools/compare_timelines.py <run folder> <run folder>
 
 Each run's game events (the ones the game raises, not the framework's own such as time_scale or mark) are listed with
-the physics steps since the run's first seed event, one a frame under --seed, and their fields. Exit 0 when both lists match, 1 at the first
+the physics steps since the run's first seed event and their fields. Under --seed each frame is one physics step, except
+the frames between a time_scale to 0 and the next one off 0, which count none. Exit 0 when both lists match, 1 at the first
 difference, 2 when a run has no trace, a malformed trace line or no seed event.
 """
 
@@ -37,14 +38,29 @@ def records(folder):
 
 
 def timeline(folder):
-    events = [r for r in records(folder) if r.get("k") == "e"]
+    rows = list(records(folder))
+    events = [r for r in rows if r.get("k") == "e"]
     pin = next((r for r in events if r.get("name") == "seed"), None)
     if pin is None:
         print(f"{folder}: no seed event; was it run with --seed?")
         sys.exit(2)
+    pauses, paused_at = [], None
+    for r in events:
+        if r.get("name") == "time_scale" and r["f"] >= pin["f"]:
+            if r.get("to") == 0 and paused_at is None:
+                paused_at = r["f"]
+            elif r.get("to") != 0 and paused_at is not None:
+                pauses.append((paused_at, r["f"]))
+                paused_at = None
+    if paused_at is not None:
+        pauses.append((paused_at, float("inf")))
+
+    def step(f):
+        return f - pin["f"] - sum(min(f, end) - start for start, end in pauses if start < f)
+
     return pin.get("seed"), [
-        f"step {r['f'] - pin['f']} {r['name']} " + " ".join(f"{k}={v}" for k, v in sorted(r.items()) if k not in SKIP_FIELDS | {"name"})
-        for r in events if r.get("name") in GAME_EVENTS and r["t"] >= pin["t"]]
+        f"step {step(r['f'])} {r['name']} " + " ".join(f"{k}={v}" for k, v in sorted(r.items()) if k not in SKIP_FIELDS | {"name"})
+        for r in events if r.get("name") in GAME_EVENTS and r["f"] >= pin["f"]]
 
 
 def main():
