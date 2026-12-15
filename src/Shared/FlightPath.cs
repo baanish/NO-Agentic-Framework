@@ -46,9 +46,12 @@ public sealed class FlightPath
         return Math.Max(floorG, 1 + (climb - climbMps) / 9.81f);
     }
 
-    public (float Bank, float Load) Demand(float headingError, float upY, float verticalG)
+    public (float Bank, float Load) Demand(float headingError, float upY, float verticalG, float cosPitch)
     {
-        float limit = Math.Min(BankDeg, MathF.Acos(Math.Clamp(verticalG / MaxG, 0, 1)) * 180 / MathF.PI);
+        if (upY <= 0) return (0, 0);
+        float available = MaxG * cosPitch;
+        float limit = verticalG <= 0 || verticalG >= available ? 0
+            : Math.Min(BankDeg, MathF.Acos(verticalG / available) * 180 / MathF.PI);
         float bank = Turn == 0 ? Math.Clamp(headingError * 2, -limit, limit) : Turn * limit;
         return (bank, Math.Clamp(verticalG / Math.Max(0.1f, upY), -0.5f, MaxG));
     }

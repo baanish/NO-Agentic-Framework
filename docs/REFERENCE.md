@@ -878,15 +878,17 @@ since the lock keeps it off the aircraft. `examples/actions/` and
     switch modes on arrival. Wind can move the aircraft off the line.
   - `bank_deg` caps requested bank (1 to 85 degrees, default 60). `max_g` caps requested normal
     load (1.5 to 9 g, default 6, with a minimum command of -0.5 g). A level turn needs
-    `1 / cos(bank)` g. When a climb needs more lift, the aircraft banks less, down to wings level
-    for a full pull. Bank and load can overshoot while the aircraft responds.
+    `1 / cos(bank)` g. Pitch reduces the lift available for a turn. The controller levels the
+    wings for a full pull or a negative load and rolls upright before pulling if inverted.
+    Bank and load can overshoot while the aircraft responds.
   - `floor_m` (10 to `agl_m`, default 20) is the clearance to defend. Every half second of
     projected travel out to four seconds, the controller samples static ground or sea level along
     the current turn. It aims for `agl_m` at the two-second point, asking for up to 60 m/s climb
     or 45 m/s descent. A projected floor crossing takes priority. Below the floor it asks for
     wings level and `max_g`. This cannot guarantee clearance: steep terrain, obstacles between
     samples, a stall or too little room to pull out can still cause a crash.
-  - `fly.mode` and `own.pilot` read `path`. `fly.alt_err_m` is `own.alt_agl_m` minus `agl_m`.
+  - `fly.mode` reads `path`, as does `own.pilot` while the player state flies the aircraft.
+    `fly.alt_err_m` is `own.alt_agl_m` minus `agl_m`.
     `fly.hdg_err_deg` is nose heading minus the requested bearing, wrapped to 180 degrees either
     way and absent in a continuous turn. Another `fly` command replaces the path. `fly mode=off`
     releases it.

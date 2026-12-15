@@ -220,6 +220,7 @@ internal static class Fly
             if (path != null)
             {
                 FollowPath(ac, path, pilotStrength!(__instance));
+                simulatedThrottle!(__instance) = StickFor(ac, path.Throttle);
                 return false;
             }
             if (Helicopter)
@@ -296,10 +297,11 @@ internal static class Fly
             floorG = Mathf.Max(floorG, 1 + 2 * gap / (9.81f * seconds * seconds));
         }
         float vertical = command.VerticalG(clearance, v.y, floorG);
-        var (bank, load) = command.Demand(Mathf.DeltaAngle(heading, HdgDeg), t.up.y, vertical);
+        float cosPitch = Mathf.Sqrt(Mathf.Max(0, 1 - t.forward.y * t.forward.y));
+        var (bank, load) = command.Demand(Mathf.DeltaAngle(heading, HdgDeg), t.up.y, vertical, cosPitch);
         float measured = Vector3.Dot(ac.accel + Vector3.up, t.up);
         var inputs = ac.GetInputs();
-        inputs.pitch = strength < 0.2f ? 0 : Mathf.Clamp((t.up.y - load + 0.4f * (measured - load)) / 9, -1, 1);
+        inputs.pitch = strength < 0.2f || t.up.y <= 0 ? 0 : Mathf.Clamp((t.up.y - load + 0.4f * (measured - load)) / 9, -1, 1);
         inputs.roll = strength < 0.2f ? 0 : Mathf.Clamp((bank - roll - 0.15f * rollRate) / 40, -1, 1);
         inputs.yaw = 0;
         inputs.throttle = command.Throttle;
