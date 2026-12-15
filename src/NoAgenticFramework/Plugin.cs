@@ -771,6 +771,11 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse("time is refused while frozen: unfreeze first, which puts back the scale the freeze found");
         }
 
+        if (SeededRun.SpeedError(to) is { } slow)
+        {
+            return Refuse(slow);
+        }
+
         float from = SeededRun.Speed;
         SeededRun.SetSpeed(to);
         trace!.TimeScale(from, to, EventNames.ByAgentic);

@@ -84,6 +84,12 @@ internal static class SeededRun
         Tick();
     }
 
+    /// <summary>Why a seeded run can't play at <paramref name="speed"/>, or null: the cap paces one physics step a frame, so the slowest speed is one frame a second.</summary>
+    internal static string? SpeedError(float speed) =>
+        Active && speed > 0f && Mathf.RoundToInt(speed / Time.fixedDeltaTime) < 1
+            ? FormattableString.Invariant($"scale={speed} is refused under --seed: it paces one physics step a frame, so the slowest speed is {Time.fixedDeltaTime:0.####} (one frame a second)")
+            : null;
+
     /// <summary>Reads the seed from the launch arguments and installs the pins; the game quits through <paramref name="quit"/> when it can't be pinned.</summary>
     internal static void Install(string[] args, Harmony harmony, Trace runTrace, Action<string> quit)
     {
