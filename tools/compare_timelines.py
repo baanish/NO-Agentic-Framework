@@ -4,7 +4,7 @@ Usage: python tools/compare_timelines.py <run folder> <run folder>
 
 Each run's game events (the ones the game raises, not the framework's own such as time_scale or mark) are listed with
 their sim time since the run's first seed event and their fields. Exit 0 when both lists match, 1 at the first
-difference, 2 when a run has no trace or no seed event.
+difference, 2 when a run has no trace, a malformed trace line or no seed event.
 """
 
 import gzip
@@ -26,12 +26,14 @@ def records(folder):
         with gzip.open(packed, "rt", encoding="utf-8") as f:
             lines = f.read().splitlines()
     else:
-        raise SystemExit(f"{folder}: no trace.jsonl or trace.jsonl.gz")
-    for line in lines:
+        print(f"{folder}: no trace.jsonl or trace.jsonl.gz")
+        sys.exit(2)
+    for number, line in enumerate(lines, 1):
         try:
             yield json.loads(line)
         except json.JSONDecodeError:
-            continue
+            print(f"{folder}: trace line {number} is not a whole record; compare finished runs only")
+            sys.exit(2)
 
 
 def timeline(folder):

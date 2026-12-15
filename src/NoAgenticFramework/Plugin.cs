@@ -453,7 +453,7 @@ public sealed class Plugin : BaseUnityPlugin
         camera.cameraVelocity = Vector3.zero;
         camera.allowInputs = true;
         float from = SeededRun.Speed;
-        SeededRun.SetSpeed(0f);
+        SeededRun.HandOff();
         frozenFrom = null;
         trace!.TimeScale(from, 0f, EventNames.ByAgentic);
         inputLock?.Release();
@@ -1061,6 +1061,11 @@ public sealed class Plugin : BaseUnityPlugin
         if (takenOver && !Panel.Sending && name is CommandNames.Respawn or CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar or CommandNames.ConfigMenu or CommandNames.Input)
         {
             return Refuse($"the owner took over with {takeoverKey.Value}, so {name} would fight their input; it answers again once they press {takeoverKey.Value} to hand back");
+        }
+
+        if (SeededRun.Active && name == CommandNames.Video)
+        {
+            return Refuse("--seed paces one physics step a frame, which a video's own frame rate would change; record it in a run without --seed");
         }
 
         if (headless && name is CommandNames.Screenshot or CommandNames.Video)

@@ -231,6 +231,7 @@ public static class ScenarioFile
         : uncapped ? "--seed sets the frame cap from the sim speed; drop --uncapped"
         : scenario.Steps.FirstOrDefault(s => s.Kind is CommandNames.Perf or StepKinds.Slices) is { } timed
             ? $"--seed caps frames at the sim speed, so its {timed.Kind} steps would measure the cap; run it without --seed"
+        : scenario.Steps.Any(s => s.Kind == CommandNames.Video) ? "--seed paces one physics step a frame, which a video step's own frame rate would change; record it in a run without --seed"
         : null;
 
     static string? ClientRefusal(Step step) =>

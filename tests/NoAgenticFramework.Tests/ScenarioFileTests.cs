@@ -28,7 +28,7 @@ internal static class ScenarioFileTests
         ("lint points to the last require when no assertion is a check", RequireWithoutCheck),
         ("saved loadouts validate their shape offline and their count against the game's hardpoint sets", SavedLoadoutCounts),
         ("mods defaults to mirror; a tier this build doesn't run is refused", Tiers),
-        ("--seed refuses a group, an online session, --uncapped and a frame-time step, and passes an offline scenario or no seed", SeedRefusal),
+        ("--seed refuses a group, an online session, --uncapped, a frame-time step and a video step, and passes an offline scenario or no seed", SeedRefusal),
         ("a wait or log without a timeout is refused", WaitWithoutTimeout),
         ("sleep counts sim seconds from its first sample without a condition", Sleep),
         ("every error is reported, not only the first", AllErrors),
@@ -1036,6 +1036,8 @@ internal static class ScenarioFileTests
         Expect(ScenarioFile.SeedRefusal(Read("""{ "perf": { "label": "x" } },"""), seed: null, uncapped: true, online: true) is null, "without a seed nothing is refused");
         ExpectText(ScenarioFile.SeedRefusal(plain, 1, uncapped: false, online: true)!, "--seed needs offline single player: it pins one game's frames; drop it, or the peers, --steam-mp or --join");
         ExpectText(ScenarioFile.SeedRefusal(plain, 1, uncapped: true, online: false)!, "--seed sets the frame cap from the sim speed; drop --uncapped");
+        ExpectText(ScenarioFile.SeedRefusal(Read("""{ "video": { "name": "a", "seconds": 1, "fps": 30, "resolution": "1280x720" } },"""), 1, uncapped: false, online: false)!,
+            "--seed paces one physics step a frame, which a video step's own frame rate would change; record it in a run without --seed");
         ExpectText(ScenarioFile.SeedRefusal(Read("""{ "perf": {} }, { "perf": { "label": "flight" } },"""), 1, uncapped: false, online: false)!,
             "--seed caps frames at the sim speed, so its perf steps would measure the cap; run it without --seed");
         var group = ScenarioFile.Parse("""

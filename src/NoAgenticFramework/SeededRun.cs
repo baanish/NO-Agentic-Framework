@@ -54,8 +54,8 @@ internal static class SeededRun
 
     static int? seed;
     static float frameSpeed = 1f;
-    static int cosmeticSites;
-    static readonly List<string> missing = new();
+    static readonly Dictionary<MethodBase, int> cosmeticSites = new();
+    static readonly SortedSet<string> missing = new();
     static Trace? trace;
 
     internal static bool Active => seed is not null;
@@ -65,7 +65,8 @@ internal static class SeededRun
 
     /// <summary>
     /// Sets sim speed through the game's TimeScaleManager, or while seeded, the frame cap that gives that speed at one physics
-    /// step a frame with the time scale at 1 (0 still pauses through the scale).
+    /// step a frame with the time scale at 1 (0 still pauses through the scale), rounded to a whole frame rate, which
+    /// <see cref="Speed"/> then reports.
     /// </summary>
     internal static void SetSpeed(float speed)
     {
@@ -77,11 +78,18 @@ internal static class SeededRun
 
         if (speed > 0f)
         {
-            frameSpeed = speed;
+            frameSpeed = Mathf.RoundToInt(speed / Time.fixedDeltaTime) * Time.fixedDeltaTime;
         }
 
         TimeScaleManager.Scale = speed > 0f ? 1f : 0f;
         Tick();
+    }
+
+    /// <summary>Pauses for a person's handoff with the frame cap back at 1x, so the game's own resume plays at 1x.</summary>
+    internal static void HandOff()
+    {
+        frameSpeed = 1f;
+        SetSpeed(0f);
     }
 
     /// <summary>Why a seeded run can't play at <paramref name="speed"/>, or null: the cap paces one physics step a frame, so the slowest speed is one frame a second.</summary>
@@ -131,7 +139,7 @@ internal static class SeededRun
         CosmeticRandom.Reset(value);
         Time.captureDeltaTime = Time.fixedDeltaTime;
         Tick();
-        Plugin.Log.LogInfo(FormattableString.Invariant($"Seed {value}: one physics step of {Time.fixedDeltaTime} s a frame, {cosmeticSites} cosmetic call sites on their own stream"));
+        Plugin.Log.LogInfo(FormattableString.Invariant($"Seed {value}: one physics step of {Time.fixedDeltaTime} s a frame, {cosmeticSites.Values.Sum()} cosmetic call sites on their own stream"));
     }
 
     /// <summary>Holds the frame cap at the sim speed and vsync off, each frame, since the game sets both again on a state change or a settings apply.</summary>
@@ -161,7 +169,7 @@ internal static class SeededRun
             UnityEngine.Random.InitState(seed!.Value);
             CosmeticRandom.Reset(seed.Value);
             int phased = Rephase(seed.Value);
-            trace!.Event(EventNames.Seed, (EventFields.Seed, seed.Value), (EventFields.CosmeticSites, cosmeticSites), (EventFields.SlowUpdates, phased),
+            trace!.Event(EventNames.Seed, (EventFields.Seed, seed.Value), (EventFields.CosmeticSites, cosmeticSites.Values.Sum()), (EventFields.SlowUpdates, phased),
                 (EventFields.Missing, string.Join(",", missing)));
         }
         catch (Exception e)
@@ -209,8 +217,10 @@ internal static class SeededRun
         return count;
     }
 
+    /// <summary>Counts its sites per method, since Harmony runs it again on the same method whenever another mod patches it.</summary>
     static IEnumerable<CodeInstruction> CosmeticTranspiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
     {
+        int sites = 0;
         foreach (var ins in instructions)
         {
             if (ins.opcode == OpCodes.Call && ins.operand is MethodInfo m && m.DeclaringType == typeof(UnityEngine.Random))
@@ -218,7 +228,7 @@ internal static class SeededRun
                 if (CosmeticRandom.StandIn(m) is { } standIn)
                 {
                     ins.operand = standIn;
-                    cosmeticSites++;
+                    sites++;
                 }
                 else
                 {
@@ -228,6 +238,8 @@ internal static class SeededRun
 
             yield return ins;
         }
+
+        cosmeticSites[original] = sites;
     }
 }
 
