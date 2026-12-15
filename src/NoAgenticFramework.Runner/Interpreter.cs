@@ -215,8 +215,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
     /// <summary>
     /// Before step <paramref name="index"/>, sends <c>time scale=</c> when the plan wants another scale than the trace's latest
-    /// time_scale event (the game's own writes count: a restart may drop it), but never resumes an end screen's pause. Not a
-    /// scenario step, so it reports nothing unless it fails or meets the end screen: the INCONCLUSIVE gate result then.
+    /// time_scale event (the game's own writes count: a restart may drop it), but leaves an end screen's pause standing, so a
+    /// step that needs no sim time still runs and one that does stalls on the end. Not a scenario step, so it reports nothing
+    /// unless it fails: the INCONCLUSIVE gate result then.
     /// </summary>
     StepResult? SwitchSpeed(int index)
     {
@@ -232,9 +233,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             return null;
         }
 
-        if (EndScreen() is { } end)
+        if (EndScreen() is not null)
         {
-            return new StepResult(StepKinds.Gate, "speed", Outcome.Inconclusive, trace.LatestT, EndScreenStop(end, trace.LatestT));
+            return null;
         }
 
         var sent = Command(new Step { Kind = CommandNames.Time, Label = "speed", Args = new[] { $"{CommandArgs.Scale}={want.ToString(CultureInfo.InvariantCulture)}" } });
@@ -589,13 +590,14 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     static string? Unbound(JsonElement reply, IEnumerable<Step> steps)
     {
         var bound = reply.GetProperty(ReplyFields.Bound).EnumerateArray().Select(e => e.GetString()!).ToList();
-        var unbound = SubscribedEvents(steps).Where(e => !bound.Contains(e)).ToList();
+        var named = steps.Any(s => s.Condition?.Events.Contains(EventNames.MissionEnd) == true) ? new[] { EventNames.MissionEnd } : Array.Empty<string>();
+        var unbound = SubscribedEvents(steps).Concat(named).Where(e => !bound.Contains(e)).ToList();
         return unbound.Count > 0 ? $"harness: the steps wait on {string.Join(", ", unbound)}, which the plugin couldn't bind (bound: {string.Join(", ", bound)}; see LogOutput.log)" : null;
     }
 
     /// <summary>The subscribed events <paramref name="steps"/> wait on or check, each once.</summary>
     static List<string> SubscribedEvents(IEnumerable<Step> steps) =>
-        steps.Where(s => s.Condition is not null).SelectMany(s => s.Condition!.Events).Where(e => EventNames.Subscribed.Contains(e) || e == EventNames.MissionEnd).Distinct().ToList();
+        steps.Where(s => s.Condition is not null).SelectMany(s => s.Condition!.Events).Where(EventNames.Subscribed.Contains).Distinct().ToList();
 
     /// <summary>
     /// After an observer's accepted <c>hangar fly=true</c> at step <paramref name="index"/>: asks ready until it reports the
@@ -1189,7 +1191,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
         return Interrupted() ?? ((Now - lastAdvance).TotalSeconds <= StallS ? null
             : frozen ? $"harness: no trace record for {StallS} s while frozen (hung)"
-            : EndScreen() is { } end ? EndScreenStop(end, lastT)
+            : EndScreen() is { } end ? $"setup: the mission ended ({end.Text(EventFields.Resolution)} at mission time {end.Text(EventFields.MissionTimeS)} s) and its end screen stopped sim time at t={Format.Number(lastT)}; end the steps with a wait on mission_end"
             : $"harness: sim time stopped at t={Format.Number(lastT)} for {StallS} s (paused or hung)");
     }
 
@@ -1209,9 +1211,6 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         var last = events.Take(pause).LastOrDefault(r => r.Text(RecordFields.Name) is EventNames.MissionEnd or EventNames.MissionReady);
         return last?.Text(RecordFields.Name) == EventNames.MissionEnd ? last : null;
     }
-
-    static string EndScreenStop(TraceRecord end, double t) =>
-        $"setup: the mission ended ({end.Text(EventFields.Resolution)} at mission time {end.Text(EventFields.MissionTimeS)} s) and its end screen stopped sim time at t={Format.Number(t)}; end the steps with a wait on mission_end";
 
     /// <summary>
     /// A slices step (decision 4): the setting at on and off in turn, on, off, off, on repeated, each flip set as a config step

@@ -25,7 +25,7 @@ internal static class InterpreterTests
         ("keepalives wait for a newly launched peer's trace header without shortening its startup allowance", StartupKeepalives),
         ("a ping the game doesn't answer leaves the window running and the next keepalive on schedule", DroppedPing),
         ("at 4x the runner sends time scale before the step the plan names, in the trace as the framework's own write, and nothing at 1x", SpeedSwitches),
-        ("the speed plan never resumes the end screen's pause, and the run ends INCONCLUSIVE setup: naming the end", EndScreenKeepsItsPause),
+        ("the speed plan never resumes the end screen's pause, and steps that need no sim time still run", EndScreenKeepsItsPause),
         ("an observer is ready once the mission's clock runs, with no aircraft and no bound events, in the game's own mission of the scenario's name, and its later steps' events are checked once a hangar fly gives it an aircraft", ObserverGate),
         ("perf brackets reject VSync and frame caps with the slices setup message, and accept uncapped frames", PerfPacing),
         ("physical input marks the runner's record window while the following check still passes", MeasurementInput),
@@ -432,8 +432,8 @@ internal static class InterpreterTests
     {
         const string steps = "{ \"wait\": { \"path\": \"own.alive\", \"eq\": true }, \"timeout\": 5 }, { \"screenshot\": { \"name\": \"a\" } }, { \"check\": { \"path\": \"own.alive\", \"eq\": true } }";
         var (sent, results, _) = RunSteps(steps, speed: 4, endScreenAfterFirst: true);
-        ExpectText(string.Join("; ", sent), "");
-        ExpectContains(results.Last().Detail, "setup: the mission ended (victory at mission time 120 s) and its end screen stopped sim time");
+        ExpectText(string.Join("; ", sent), "screenshot name=a");
+        Expect(results.All(r => r.Outcome == Outcome.Pass), string.Join("; ", results.Select(r => r.Detail)));
     }
 
     /// <summary>A frozen game writes samples on frames, each at the same sim time and a later wall time.</summary>
