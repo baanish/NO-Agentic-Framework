@@ -177,6 +177,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     var frame = trace.Records[start].Text(RecordFields.Frame);
                     while (start > 0 && trace.Records[start - 1].Text(RecordFields.Frame) == frame) start--;
                     commandFrom = Math.Min(commandFrom ?? from, start);
+                    handoff = new Handoff(current, replayFrom, commandFrom.Value);
                 }
                 commandFrom = CommandWindow(step, commandFrom, from);
                 if (!FinishVideos(wait: false))

@@ -1242,9 +1242,9 @@ no-agentic replay <source run folder>
 python tools/compare_timelines.py <source run folder> <replay run folder>
 ```
 
-Use a clean mission without mods. Stamp every sim command, and use only `fly` and `act` with
-`gear`, `station`, `target` or `eject`. A wait still checks the replay, but cannot delay a recorded
-input. See "Replay a seeded run" in `docs/REFERENCE.md` for limits.
+Use a clean mission without mods or local C# checks. Stamp marks as well as sim commands. Use only
+`fly` and `act` with `gear`, `station`, `target` or `eject` to change the sim. A wait still checks
+the replay, but cannot delay a recorded input. See "Replay a seeded run" in `docs/REFERENCE.md`.
 
 ## Measure what varies, don't check it
 

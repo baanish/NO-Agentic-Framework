@@ -889,7 +889,7 @@ public static class ScenarioFile
         var sb = new StringBuilder();
         void Line(string heading, IEnumerable<string> names) => sb.Append(heading).Append(": ").AppendJoin(", ", names).Append('\n');
         Line("Top-level fields", TopFields);
-        Line("replay <run folder> (clean --seed run, replay.jsonl supplies at_step)", StepStamps.Acts.Select(a => $"act {a}").Prepend("fly"));
+        Line("replay <run folder> (clean --seed run, replay.jsonl supplies at_step)", StepStamps.Acts.Select(a => $"act {a}").Prepend("fly").Prepend("mark"));
         Line("Launch staging (runs steps before handing the frozen scene to a person)", new[] { "--stage", "MCP launch stage=true" });
         Line($"  call-only {CommandNames.Handoff} arguments", CommandNames.CallArgs[CommandNames.Handoff]);
         Line($"Tiers (\"mods\", default {DefaultTier})", Tiers);

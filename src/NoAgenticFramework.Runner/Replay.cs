@@ -24,18 +24,31 @@ internal static class Replay
                 throw Refuse("the source needs --seed");
             if (run.GetProperty("launch_kind").GetString() != "run" || run.GetProperty("input").GetString() != "locked"
                 || !run.TryGetProperty("replay_ready", out var ready) || !ready.GetBoolean())
-                throw Refuse("use a completed offline run with one seed pin, no takeover and no extra game arguments");
-            if (install is null || run.GetProperty("game_build").GetString() != Game.Build(install)
-                || run.GetProperty("framework").GetString() != Protocol.PluginVersion)
-                throw Refuse("the game or framework build differs from the source");
+                throw Refuse("use a completed offline run with one seed pin, no takeover, no recording errors and no extra game arguments");
+            if (install is null || run.GetProperty("game_build").GetString() is not { } build
+                || build == "unknown (unknown)" || build != Game.Build(install))
+                throw Refuse("the game build is unknown or differs from the source; use --game-dir to select the original installation");
+            var artifacts = run.GetProperty("artifacts").GetProperty("own");
+            if (artifacts.GetProperty("runner").GetProperty("sha256").GetString() != ArtifactManifest.Identify(typeof(Replay).Assembly.Location).Sha256
+                || artifacts.GetProperty("framework").GetProperty("sha256").GetString() != ArtifactManifest.Identify(Program.FrameworkDll).Sha256)
+                throw Refuse("the runner or plugin differs from the source build");
             if (!SpeedPlan.TryParse(run.GetProperty("replay_speed").GetRawText(), out var speed))
                 throw Refuse("invalid source speed");
             options = options with
             {
                 Seed = seed, Speed = new SpeedFlag(speed, "replay"), Headless = run.GetProperty("headless").GetBoolean(),
-                Potato = run.GetProperty("potato").GetBoolean(),
+                Potato = run.GetProperty("potato").GetBoolean(), Units = run.GetProperty("units").GetString(),
             };
-            var scenario = load(run.GetProperty("scenario_file").GetString()!, options);
+            if (run.TryGetProperty("replay_window", out var window))
+            {
+                if (window.EnumerateArray().Select(n => n.GetInt32()).ToArray() is not [> 0 and var width, > 0 and var height])
+                    throw Refuse("invalid source window size");
+                options = options with { Window = (width, height) };
+            }
+            string path = run.GetProperty("scenario_file").GetString()!;
+            if (ScenarioFile.ParseRoot(File.ReadAllText(path)).TryGetProperty("checks", out _))
+                throw Refuse("scenario-local C# checks can change outside the scenario file");
+            var scenario = load(path, options);
             if (scenario.Tier != Profile.Clean || scenario.Plugins.Count != 0 || scenario.Peers.Count != 0)
                 throw Refuse("use clean single player without mods: the seed does not control mod code");
             if (run.GetProperty("scenario_hash").GetString() != Fingerprint(scenario))
@@ -58,7 +71,7 @@ internal static class Replay
         for (int i = 0; i < result.Length; i++)
         {
             var step = result[i];
-            if (!StepStamps.ChangesSim(step.Kind, step.Args)) continue;
+            if (!StepStamps.Recorded(step.Kind, step.Args)) continue;
             string[] args = step.Args.Where(a => !a.StartsWith(CommandArgs.AtStep + "=", StringComparison.Ordinal)).ToArray();
             if (!CommandNames.Stamped.Contains(step.Kind)) throw Refuse($"{step.Kind} cannot run on a physics step");
             if (StepStamps.Refusal(step.Kind, args.Select(a => a.Split('=')[0])) is { } why) throw Refuse(why);

@@ -24,11 +24,12 @@ internal static class StepStampsTests
 
     static void ReplaySteps()
     {
-        Expect(StepStamps.ChangesSim("time", ["scale=0.0"]), "a pause stops physics");
-        Expect(!StepStamps.ChangesSim("time", ["scale=4"]), "a seeded frame cap does not change physics");
-        Expect(!StepStamps.ChangesSim("config", ["key=a"]), "reading config does not change it");
-        Expect(!StepStamps.ChangesSim("config", ["value=b", "dry_run=true"]), "a config probe writes nothing");
-        Expect(StepStamps.ChangesSim("config", ["value=b"]), "a config write changes the run");
+        Expect(StepStamps.Recorded("time", ["scale=0.0"]), "a pause stops physics");
+        Expect(!StepStamps.Recorded("time", ["scale=4"]), "a seeded frame cap does not change physics");
+        Expect(!StepStamps.Recorded("config", ["key=a"]), "reading config does not change it");
+        Expect(!StepStamps.Recorded("config", ["value=b", "dry_run=true"]), "a config probe writes nothing");
+        Expect(StepStamps.Recorded("config", ["value=b", "dry_run=true", "dry_run=false"]), "the last dry_run decides");
+        Expect(StepStamps.Recorded("mark", ["label=start"]), "marks delimit replay checks");
         Step down = new() { Kind = "act", Args = ["gear=down", "at_step=next"] };
         Step up = down with { Args = ["gear=up", "at_step=next"] };
         const string first = """{"name":"act","args":["gear=down"],"step":245,"at_step":245}""";

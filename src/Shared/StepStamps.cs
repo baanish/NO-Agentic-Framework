@@ -13,14 +13,15 @@ namespace NoAgenticFramework.Shared;
 public static class StepStamps
 {
     public const string ReplayFile = "replay.jsonl";
+    public const string ReplayError = "replay_error";
 
-    public static bool ChangesSim(string name, IReadOnlyList<string> args) => name switch
+    public static bool Recorded(string name, IReadOnlyList<string> args) => name switch
     {
         CommandNames.Config => args.Any(a => a.StartsWith(CommandArgs.Value + "=", System.StringComparison.Ordinal))
-            && !args.Contains(CommandArgs.DryRun + "=true"),
+            && args.LastOrDefault(a => a.StartsWith(CommandArgs.DryRun + "=", System.StringComparison.Ordinal)) != CommandArgs.DryRun + "=true",
         CommandNames.Time => args.Any(a => a.StartsWith(CommandArgs.Scale + "=", System.StringComparison.Ordinal)
             && CommandArgs.TryTimeScale(a.Substring(CommandArgs.Scale.Length + 1), out float speed) && speed == 0),
-        CommandNames.Fly or CommandNames.Act or CommandNames.Spawn or CommandNames.Freeze or CommandNames.Unfreeze
+        CommandNames.Mark or CommandNames.Fly or CommandNames.Act or CommandNames.Spawn or CommandNames.Freeze or CommandNames.Unfreeze
             or CommandNames.Input or CommandNames.Hangar or CommandNames.Restart or CommandNames.Respawn
             or CommandNames.Ai or CommandNames.Track or CommandNames.Handoff => true,
         _ => false,

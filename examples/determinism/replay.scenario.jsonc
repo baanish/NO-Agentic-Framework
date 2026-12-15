@@ -6,8 +6,8 @@
   "mods": "clean",
   "steps": [
     { "require": { "path": "own.alive", "eq": true } },
-    { "mark": { "label": "start" } },
     { "sleep": 3 },
+    { "mark": { "label": "start", "at_step": "next" } },
     { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8, "at_step": "next" } },
     { "sleep": 1 },
     { "act": { "gear": "down", "at_step": "next" } },

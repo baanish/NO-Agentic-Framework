@@ -42,7 +42,7 @@ internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAft
 internal static class Program
 {
     static readonly string Templates = Path.Combine(AppContext.BaseDirectory, "templates");
-    static readonly string FrameworkDll = Path.Combine(AppContext.BaseDirectory, "plugin", "NoAgenticFramework.dll");
+    internal static readonly string FrameworkDll = Path.Combine(AppContext.BaseDirectory, "plugin", "NoAgenticFramework.dll");
 
     /// <summary>
     /// A computer-use session's window unless --resolution names another: Codex reads the game from its screenshots, so the
@@ -1062,6 +1062,7 @@ internal static class Program
                 record["scenario_file"] = scenario.SourceFile;
                 record["scenario_hash"] = Replay.Fingerprint(scenario);
                 record["replay_speed"] = speed.Speed;
+                if (options.Window is { } size) record["replay_window"] = new[] { size.Width, size.Height };
             }
 
             foreach (var peer in peers.Where(p => !p.Bare))
@@ -1539,7 +1540,8 @@ internal static class Program
             var events = trace.Records.Where(r => r.Kind == RecordKinds.Event).ToList();
             record["replay_ready"] = interpreter?.Completed == true && !options.Steam && options.GameArgs is not { Count: > 0 }
                 && events.Count(r => r.Text(RecordFields.Name) == EventNames.Seed) == 1
-                && !events.Any(r => r.Text(RecordFields.Name) == EventNames.OwnerTakeover);
+                && !events.Any(r => r.Text(RecordFields.Name) == EventNames.OwnerTakeover)
+                && !trace.Records.Any(r => r.Fields.ContainsKey(RecordFields.Reply + "." + StepStamps.ReplayError));
         }
         WriteRecord();
         File.WriteAllText(Path.Combine(runDir, Runs.Story), Story.Build(new StoryRun

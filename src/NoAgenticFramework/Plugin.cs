@@ -44,6 +44,7 @@ public sealed class Plugin : BaseUnityPlugin
     /// <summary>The truth block, written as a truth record beside every sample, only when the run was launched with <see cref="Protocol.TruthFlag"/>.</summary>
     Action<JsonTextWriter>? writeTruth;
     string runDir = "";
+    string? replayError;
     List<Dictionary<string, object?>>? plugins;
     List<Dictionary<string, object>>? discovered;
     bool quitRequested;
@@ -113,7 +114,7 @@ public sealed class Plugin : BaseUnityPlugin
         airbaseSpawn = AirbaseSpawn.Load(args);
         int hz = Array.IndexOf(args, Protocol.SampleHzFlag) is int i and >= 0 && i + 1 < args.Length && int.TryParse(args[i + 1], out var asked) ? asked : Protocol.TraceHz;
         trace = new Trace(Path.Combine(runDir, Protocol.TraceFileName), hz);
-        File.WriteAllText(Path.Combine(runDir, StepStamps.ReplayFile), "");
+        WriteReplay("");
         observation = new Observation(trace, ui);
         writeSample = observation.WriteSample;
         BepInEx.Logging.Logger.Listeners.Add(trace);
@@ -1117,12 +1118,24 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         var result = handler(args);
-        if ((StepStamps.ChangesSim(name, arguments) || name == CommandNames.Time && !SeededRun.Active) && result[ReplyFields.Ok] is true)
+        if ((StepStamps.Recorded(name, arguments) || name == CommandNames.Time && !SeededRun.Active) && result[ReplyFields.Ok] is true)
         {
             var row = new { name, args = arguments, step = stamped ?? StepQueue.Step, at_step = stamped };
-            File.AppendAllText(Path.Combine(runDir, StepStamps.ReplayFile), JsonConvert.SerializeObject(row) + "\n");
+            WriteReplay(JsonConvert.SerializeObject(row) + "\n");
         }
+        if (replayError is not null) result[StepStamps.ReplayError] = replayError;
         return result;
+    }
+
+    void WriteReplay(string line)
+    {
+        if (replayError is not null) return;
+        try { File.AppendAllText(Path.Combine(runDir, StepStamps.ReplayFile), line); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            replayError = $"Cannot write {StepStamps.ReplayFile}: {e.Message}";
+            Logger.LogWarning(replayError);
+        }
     }
 
     internal static Dictionary<string, object?> Ok() => new() { [ReplyFields.Ok] = true };
