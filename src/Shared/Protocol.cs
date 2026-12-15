@@ -331,7 +331,7 @@ public static class CommandNames
         [Fly] = new[] { CommandArgs.Mode, CommandArgs.AltMslM, CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle, CommandArgs.ThrottleRampS, CommandArgs.Target,
             CommandArgs.Face, CommandArgs.X, CommandArgs.Z, CommandArgs.AltAglM },
         [Mark] = new[] { CommandArgs.Label },
-        [Time] = new[] { CommandArgs.Scale },
+        [Time] = new[] { CommandArgs.Scale, CommandArgs.Lockstep },
         [Catalog] = new[] { CommandArgs.Kind, CommandArgs.Type },
         [Spawn] = new[]
         {
@@ -477,6 +477,8 @@ public static class CommandArgs
     public const string AbsentOk = "absent_ok";
     public const string Label = "label";
     public const string Scale = "scale";
+    public const string Lockstep = "lockstep";
+    public const string LockstepRange = "a positive whole number of physics steps or off, without scale";
     public const string TimeScaleRange = "a number from 0 to 4 (0 pauses, 1 is normal)";
 
     /// <summary>A run's speed (<c>--speed</c>, a scenario's <c>"speed"</c>): the time scale range without its pause.</summary>
@@ -531,6 +533,9 @@ public static class CommandArgs
     public static readonly string[] KeyCatalogKinds = SpawnKinds.Append(KindLoadout).ToArray();
     public static readonly string[] CatalogKinds = KeyCatalogKinds.Append(KindHardpoints).ToArray();
     public static readonly string[] FlyModes = { ModeHold, ModeAi, ModeTakeoff, ModeLand, ModeTaxi, ModeOff };
+
+    public static int? LockstepSteps(string text) => text == ModeOff ? 0 :
+        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int steps) && steps > 0 ? steps : null;
 
     public static bool TryTimeScale(string? text, out float scale)
     {

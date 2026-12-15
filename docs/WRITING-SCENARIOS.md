@@ -68,6 +68,26 @@ periods, and above it the limit remains 0.3 seconds before acceleration correcti
 keep the existing sim-time gap limit. Acceleration makes brief sim-time changes easier to miss, so
 raise `sample_hz` for checks that need them.
 
+## Act between physics steps
+
+Use `lockstep` in offline single player when a decision needs the state at a stop. For example:
+
+```jsonc
+{ "time": { "lockstep": 1 } },
+{ "record": { "path": "mission.step" } },
+{ "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 90, "throttle": 0.8 } },
+{ "time": { "lockstep": 7 } },
+{ "record": { "path": "mission.step" } },
+{ "time": { "lockstep": "off" } }
+```
+
+The second reading is seven steps after the first, however long the decision takes. The first
+command starts when it arrives, not at mission step zero. While stopped, a `check` with `for`
+counts wall seconds. Don't wait for motion or stamp a scenario command with `at_step` there:
+advance again, or use `"off"` to resume at 1x before changing `scale`. See
+`examples/determinism/lockstep.scenario.jsonc` and `REFERENCE.md`, "Advance by physics steps",
+for the limits of `--seed` and what still runs while stopped.
+
 ## Play at 4x, and when to run `--realtime`
 
 `no-agentic run` plays a scenario at 4x sim speed. It starts at 1x, switches to 4x once the first

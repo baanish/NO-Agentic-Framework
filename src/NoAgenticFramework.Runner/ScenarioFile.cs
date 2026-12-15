@@ -123,6 +123,8 @@ public sealed record Step
     public SlicePlan? Slices { get; init; }
 
     public bool IsCommand => StepKinds.IsCommand(Kind);
+    public bool IsLockstep => Kind == CommandNames.Time && Args.Any(a => a.StartsWith(CommandArgs.Lockstep + "=", StringComparison.Ordinal));
+    public bool HoldsClock => IsLockstep && !Args.Contains("lockstep=off");
 }
 
 /// <summary>A slices step's plan: the setting's <paramref name="On"/> and <paramref name="Off"/> values, <paramref name="Count"/> slices of <paramref name="SliceS"/>, and the sim seconds discarded after each flip.</summary>
@@ -527,6 +529,7 @@ public static class ScenarioFile
             bool flewFromMenu = false, menuOpen = false;
             // A freeze holds sim time at 0 until its unfreeze, so the steps between can't change the scale or wait on sim time.
             string? frozenAt = null;
+            bool lockstep = false;
             foreach (var s in Items(stepsJson, "steps", errors))
             {
                 string at = $"steps[{i++}]", on = peers.Count > 0 && s.ValueKind == JsonValueKind.Object && s.TryGetProperty("on", out _) ? Str(s, "on", at + ".on", errors) ?? host : host;
@@ -562,6 +565,22 @@ public static class ScenarioFile
                         errors.Add(frozen);
                     }
 
+                    if (step.IsLockstep)
+                    {
+                        if (steamHost)
+                            errors.Add($"{at}.time.lockstep: needs offline single player");
+                        lockstep = step.HoldsClock;
+                    }
+                    else if (lockstep && step.Args.Any(a => a.StartsWith(CommandArgs.AtStep + "=", StringComparison.Ordinal)))
+                    {
+                        errors.Add($"{at}: a scenario waits for at_step to run; use time lockstep=off first");
+                    }
+                    else if (lockstep && step.Kind is CommandNames.Time or CommandNames.Freeze or CommandNames.Restart or CommandNames.Video
+                        or CommandNames.Perf or StepKinds.Sleep or StepKinds.Slices)
+                    {
+                        errors.Add($"{at}: lockstep holds sim time; use time lockstep=off before {step.Kind}");
+                    }
+
                     menuOpen = action == CommandArgs.Open || menuOpen && action != CommandArgs.Close;
                     flewFromMenu |= menuOpen && action == CommandArgs.FlyNow;
                     menuOpen &= action != CommandArgs.FlyNow;
@@ -574,6 +593,9 @@ public static class ScenarioFile
                     steps.Add(on == host ? step with { On = on } : step with { On = on, Label = $"{on}: {step.Label}" });
                 }
             }
+
+            if (stage && lockstep)
+                errors.Add("end lockstep with time lockstep=off before the staged handoff");
 
             if (frozenAt is not null)
             {
@@ -607,12 +629,12 @@ public static class ScenarioFile
             for (int index = 0; index < steps.Count; index++)
             {
                 var step = steps[index];
-                frozenBudget = step.Kind == CommandNames.Freeze || frozenBudget && step.Kind != CommandNames.Unfreeze;
+                frozenBudget = step.IsLockstep ? step.HoldsClock : step.Kind == CommandNames.Freeze || frozenBudget && step.Kind != CommandNames.Unfreeze;
                 if (step.Kind == CommandNames.Time && CommandArgs.TryTimeScale(step.Args.FirstOrDefault(a => a.StartsWith(CommandArgs.Scale + "=", StringComparison.Ordinal))?[(CommandArgs.Scale.Length + 1)..], out float scale))
                 {
                     requestedScale = Math.Max(1, scale);
                 }
-                else if (step.Kind == CommandNames.Restart)
+                else if (step.Kind == CommandNames.Restart || step.IsLockstep)
                 {
                     requestedScale = 1;
                 }
@@ -909,6 +931,7 @@ public static class ScenarioFile
         Line("  ai unit=<UniqueName> idle route", new[] { "route=true points=x,z,alt_m;...", "route=false" });
         Line("  ai path on a helicopter (AttackHelo1, UtilityHelo1)", new[] { "path=<UniqueName> points=x,z,alt_m;... with no speed", "each point reached within 100 m, then a hover at the last" });
         Line($"  {CommandNames.Time} {CommandArgs.Scale}", new[] { CommandArgs.TimeScaleRange });
+        Line($"  {CommandNames.Time} {CommandArgs.Lockstep}", new[] { CommandArgs.LockstepRange, "offline single player; holds after each advance until the next count or off (1x)" });
         Line("  fly helicopter", new[] { "mode=hold alt_agl_m= hdg_deg= [pitch_deg=]", "mode=hold alt_agl_m= (face= or x= z=)", "mode=takeoff alt_agl_m= hdg_deg=", "mode=land (nearest vertical point)", "mode=off" });
         Line($"  {CommandNames.Hangar} actions, exactly one a step ({CommandArgs.Weapon} with {CommandArgs.Station}), for a player with no aircraft", HangarRules.Actions);
         Line($"  {CommandNames.Input} actions, exactly one a step (a place is <x>,<y> in screen pixels, unit:<UniqueName>|unit:own for that unit's icon on the open full map, or a UI graphic's name or <Parent>/<name>)", new[] {
@@ -1225,7 +1248,15 @@ public static class ScenarioFile
             errors.Add($"{at}.{error}");
         }
 
-        if (kind == CommandNames.Time && (!body.TryGetProperty(CommandArgs.Scale, out var scale) || scale.ValueKind != JsonValueKind.Number
+        if (kind == CommandNames.Time && body.TryGetProperty(CommandArgs.Lockstep, out var count))
+        {
+            if (body.TryGetProperty(CommandArgs.Scale, out _) || (count.ValueKind == JsonValueKind.String ? count.GetString() != CommandArgs.ModeOff
+                : count.ValueKind != JsonValueKind.Number || CommandArgs.LockstepSteps(count.GetRawText()) is null))
+            {
+                errors.Add($"{at}.time.lockstep: {CommandArgs.LockstepRange}");
+            }
+        }
+        else if (kind == CommandNames.Time && (!body.TryGetProperty(CommandArgs.Scale, out var scale) || scale.ValueKind != JsonValueKind.Number
             || !CommandArgs.TryTimeScale(scale.GetRawText(), out _)))
         {
             errors.Add($"{at}.time.scale: {CommandArgs.TimeScaleRange}");
