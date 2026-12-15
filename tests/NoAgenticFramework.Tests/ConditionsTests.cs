@@ -43,6 +43,9 @@ internal static class ConditionsTests
         Expect(watched.Read(Sample(4), observer).Ok, "taking an aircraft does not restart the mission");
         var menu = new ConditionScope([.. observer.Records, Event(4, "mission_restart"), Event(5, EventNames.MissionReady)], 0);
         Expect(!watched.Read(Sample(6), menu).Ok, "a menu restart clears the marked loss even with no holds left");
+        var before = Sample(4, (RecordFields.Frame, 40d));
+        var sameFrame = new ConditionScope([.. observer.Records, before, Event(4, "mission_restart", (RecordFields.Frame, 40d))], 0);
+        Expect(watched.Read(before, sameFrame).Ok, "a later restart in the same frame cannot erase the loss");
     }
 
     static void RecordReadings()

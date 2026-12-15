@@ -66,6 +66,7 @@ public sealed class Plugin : BaseUnityPlugin
 
     /// <summary>A restart was accepted and the old mission is still running; the gate reads not ready from the command on.</summary>
     bool restarting;
+    static Plugin? restartListener;
 
     /// <summary>mission_ready was written for the mission now loaded.</summary>
     bool missionReadyTold;
@@ -147,8 +148,8 @@ public sealed class Plugin : BaseUnityPlugin
         StepQueue.Patch(harmony);
         var restart = AccessTools.DeclaredMethod(typeof(MissionManager), nameof(MissionManager.RestartMission));
         if (PatchSite(harmony, "reporting tracks lost to a menu restart",
-            () => harmony.Patch(restart, prefix: new HarmonyMethod(typeof(Tracking), nameof(Tracking.RestartPrefix))), restart) == "")
-            Tracking.RestartTrace = trace;
+            () => harmony.Patch(restart, prefix: new HarmonyMethod(typeof(Plugin), nameof(RestartPrefix))), restart) == "")
+            restartListener = this;
         if (group is null && !steamMp && args.Contains(Protocol.HideJoinNoticeFlag))
         {
             var joinMessage = AccessTools.DeclaredMethod(typeof(MessageManager), nameof(MessageManager.JoinMessage), new[] { typeof(Player) });
@@ -518,10 +519,17 @@ public sealed class Plugin : BaseUnityPlugin
         held.Clear();
         observation!.Forget();
         GameAi.Forget();
-        if (Tracking.RestartTrace is null) Tracking.Forget(trace!);
-        restarting = true;
+        if (restartListener is null) BeginRestart();
         MissionManager.RestartMission().Forget();
         return Ok((ReplyFields.Accepted, true));
+    }
+
+    static void RestartPrefix() => restartListener?.BeginRestart();
+
+    void BeginRestart()
+    {
+        restarting = true;
+        Tracking.Forget(trace!);
     }
 
     // The trace stays a log listener: plugins destroyed after this one still log their quit errors, and its LogEvent is
@@ -531,7 +539,7 @@ public sealed class Plugin : BaseUnityPlugin
         Fly.Release("plugin unloaded");
         noActivate?.Dispose();
         respawn?.Fail("session ended");
-        Tracking.RestartTrace = null;
+        restartListener = null;
         trace?.Dispose();
     }
 

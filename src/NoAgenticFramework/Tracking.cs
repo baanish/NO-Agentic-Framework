@@ -18,12 +18,6 @@ internal static class Tracking
 
     static readonly List<(Unit Unit, string Name)> held = new();
     static float reportedAt = float.NegativeInfinity;
-    public static Trace? RestartTrace;
-
-    public static void RestartPrefix()
-    {
-        if (RestartTrace is { } trace) Forget(trace);
-    }
 
     /// <summary>Whether the player's side holds this unit through <c>track</c>, so its contact is written past the sample's cap.</summary>
     public static bool Holds(Unit unit)

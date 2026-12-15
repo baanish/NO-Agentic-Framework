@@ -316,17 +316,22 @@ public sealed class EventCondition : Condition
     /// <summary>This event since <paramref name="from"/> up to the sample, every equality filter met.</summary>
     IEnumerable<TraceRecord> Named(TraceRecord sample, ConditionScope scope, int from)
     {
+        int end = scope.Records.Count;
         if (Name == EventNames.TrackEnd)
         {
-            for (int i = scope.Records.Count - 1; i >= from; i--)
+            for (int i = from; i < end; i++)
             {
                 var record = scope.Records[i];
-                if (record.Kind != RecordKinds.Event || record.Text(RecordFields.Name) != EventNames.MissionRestart || !record.AtOrBefore(sample)) continue;
-                from = i + 1;
-                break;
+                if (record == sample)
+                {
+                    end = i;
+                    break;
+                }
+                if (record.Kind == RecordKinds.Event && record.Text(RecordFields.Name) == EventNames.MissionRestart && record.AtOrBefore(sample))
+                    from = i + 1;
             }
         }
-        return scope.Records.Skip(from).Where(r => r.Kind == RecordKinds.Event && r.AtOrBefore(sample)
+        return scope.Records.Skip(from).Take(end - from).Where(r => r.Kind == RecordKinds.Event && r.AtOrBefore(sample)
             && r.Text(RecordFields.Name) == Name && Filters.All(f => f.Value is NumberBound || (r.Fields.TryGetValue(f.Key, out var v) && Equals(v, f.Value))));
     }
 
