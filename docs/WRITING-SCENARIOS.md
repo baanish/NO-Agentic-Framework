@@ -1247,8 +1247,8 @@ frame, so two runs of one seed repeat each other up to a known split point (`doc
   twice. Each run watches ten minutes of Escalation without a player aircraft.
   Confirm both runs returned MEASURED and recorded `mission.step` of at least 36000.
 - Compare the runs with `python tools/compare_timelines.py <run folder> <run folder>`. For
-  Escalation, count only AI launches through step 36000. The script includes events up to exit,
-  so a first difference after that step falls outside the ten minutes.
+  Escalation, verify that each timeline contains at least one `ai_launch` by step 36000. The
+  script includes events up to exit, so ignore differences after step 36000.
 - Score a change over a fixed set of seeds, several runs each (a queue whose lines each carry
   `--seed`), never one seed's best run.
 
