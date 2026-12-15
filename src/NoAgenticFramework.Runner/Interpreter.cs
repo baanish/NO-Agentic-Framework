@@ -215,8 +215,8 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
     /// <summary>
     /// Before step <paramref name="index"/>, sends <c>time scale=</c> when the plan wants another scale than the trace's latest
-    /// time_scale event (the game's own writes count: a restart may drop it). Not a scenario step, so it reports nothing unless
-    /// it fails: the INCONCLUSIVE gate result then.
+    /// time_scale event (the game's own writes count: a restart may drop it), but never resumes an end screen's pause. Not a
+    /// scenario step, so it reports nothing unless it fails or meets the end screen: the INCONCLUSIVE gate result then.
     /// </summary>
     StepResult? SwitchSpeed(int index)
     {
@@ -230,6 +230,11 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         if (Math.Abs(now - want) < 1e-6)
         {
             return null;
+        }
+
+        if (EndScreen() is { } end)
+        {
+            return new StepResult(StepKinds.Gate, "speed", Outcome.Inconclusive, trace.LatestT, EndScreenStop(end, trace.LatestT));
         }
 
         var sent = Command(new Step { Kind = CommandNames.Time, Label = "speed", Args = new[] { $"{CommandArgs.Scale}={want.ToString(CultureInfo.InvariantCulture)}" } });
@@ -578,7 +583,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     }
 
     /// <summary>
-    /// The subscribed events <paramref name="steps"/> wait on or check that a ready reply does not list as bound, as a harness
+    /// The subscribed events and mission_end <paramref name="steps"/> wait on or check that a ready reply does not list as bound, as a harness
     /// reason, or null: an unbound subscription is silence, which a wait or check would read as the event never happening.
     /// </summary>
     static string? Unbound(JsonElement reply, IEnumerable<Step> steps)
@@ -590,7 +595,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
     /// <summary>The subscribed events <paramref name="steps"/> wait on or check, each once.</summary>
     static List<string> SubscribedEvents(IEnumerable<Step> steps) =>
-        steps.Where(s => s.Condition is not null).SelectMany(s => s.Condition!.Events).Where(EventNames.Subscribed.Contains).Distinct().ToList();
+        steps.Where(s => s.Condition is not null).SelectMany(s => s.Condition!.Events).Where(e => EventNames.Subscribed.Contains(e) || e == EventNames.MissionEnd).Distinct().ToList();
 
     /// <summary>
     /// After an observer's accepted <c>hangar fly=true</c> at step <paramref name="index"/>: asks ready until it reports the
@@ -1184,13 +1189,29 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
         return Interrupted() ?? ((Now - lastAdvance).TotalSeconds <= StallS ? null
             : frozen ? $"harness: no trace record for {StallS} s while frozen (hung)"
-            : MissionEnded() is { } end ? $"setup: the mission ended ({end.Text(EventFields.Resolution)} at mission time {end.Text(EventFields.MissionTimeS)} s) and its end screen stopped sim time at t={Format.Number(lastT)}; end the steps with a wait on mission_end"
+            : EndScreen() is { } end ? EndScreenStop(end, lastT)
             : $"harness: sim time stopped at t={Format.Number(lastT)} for {StallS} s (paused or hung)");
     }
 
-    /// <summary>The mission_end event of the mission running now, or null: one before the latest mission_ready belongs to an earlier mission.</summary>
-    TraceRecord? MissionEnded() => trace.Records.LastOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) is EventNames.MissionEnd or EventNames.MissionReady) is { } last
-        && last.Text(RecordFields.Name) == EventNames.MissionEnd ? last : null;
+    /// <summary>
+    /// The mission_end whose end screen holds the game paused now, or null: the latest time-scale write is the game's own to 0,
+    /// and the latest of mission_end and mission_ready before it is a mission_end, so of the mission running now.
+    /// </summary>
+    TraceRecord? EndScreen()
+    {
+        var events = trace.Records.Where(r => r.Kind == RecordKinds.Event).ToList();
+        int pause = events.FindLastIndex(r => r.Text(RecordFields.Name) == EventNames.TimeScale);
+        if (pause < 0 || events[pause].Text(RecordFields.By) != EventNames.ByGame || events[pause].Fields.GetValueOrDefault(RecordFields.To) is not 0.0)
+        {
+            return null;
+        }
+
+        var last = events.Take(pause).LastOrDefault(r => r.Text(RecordFields.Name) is EventNames.MissionEnd or EventNames.MissionReady);
+        return last?.Text(RecordFields.Name) == EventNames.MissionEnd ? last : null;
+    }
+
+    static string EndScreenStop(TraceRecord end, double t) =>
+        $"setup: the mission ended ({end.Text(EventFields.Resolution)} at mission time {end.Text(EventFields.MissionTimeS)} s) and its end screen stopped sim time at t={Format.Number(t)}; end the steps with a wait on mission_end";
 
     /// <summary>
     /// A slices step (decision 4): the setting at on and off in turn, on, off, off, on repeated, each flip set as a config step

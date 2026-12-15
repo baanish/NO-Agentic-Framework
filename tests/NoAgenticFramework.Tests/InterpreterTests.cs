@@ -25,6 +25,7 @@ internal static class InterpreterTests
         ("keepalives wait for a newly launched peer's trace header without shortening its startup allowance", StartupKeepalives),
         ("a ping the game doesn't answer leaves the window running and the next keepalive on schedule", DroppedPing),
         ("at 4x the runner sends time scale before the step the plan names, in the trace as the framework's own write, and nothing at 1x", SpeedSwitches),
+        ("the speed plan never resumes the end screen's pause, and the run ends INCONCLUSIVE setup: naming the end", EndScreenKeepsItsPause),
         ("an observer is ready once the mission's clock runs, with no aircraft and no bound events, in the game's own mission of the scenario's name, and its later steps' events are checked once a hangar fly gives it an aircraft", ObserverGate),
         ("perf brackets reject VSync and frame caps with the slices setup message, and accept uncapped frames", PerfPacing),
         ("physical input marks the runner's record window while the following check still passes", MeasurementInput),
@@ -427,6 +428,14 @@ internal static class InterpreterTests
         ExpectText(string.Join("; ", RunSteps(steps, speed: 1).Sent), "screenshot name=a");
     }
 
+    static void EndScreenKeepsItsPause()
+    {
+        const string steps = "{ \"wait\": { \"path\": \"own.alive\", \"eq\": true }, \"timeout\": 5 }, { \"screenshot\": { \"name\": \"a\" } }, { \"check\": { \"path\": \"own.alive\", \"eq\": true } }";
+        var (sent, results, _) = RunSteps(steps, speed: 4, endScreenAfterFirst: true);
+        ExpectText(string.Join("; ", sent), "");
+        ExpectContains(results.Last().Detail, "setup: the mission ended (victory at mission time 120 s) and its end screen stopped sim time");
+    }
+
     /// <summary>A frozen game writes samples on frames, each at the same sim time and a later wall time.</summary>
     static void FrozenWallClock()
     {
@@ -596,7 +605,7 @@ internal static class InterpreterTests
     }
 
     static (List<string> Sent, List<StepResult> Results, IReadOnlyList<TraceRecord> Trace) RunSteps(string steps, double speed, int vsync = 0, int cap = 1000, bool stage = false, Action<Interpreter>? finished = null,
-        double recordingHoldS = 0, bool stopAfterScreenshot = false, string[]? respawnEvents = null)
+        double recordingHoldS = 0, bool stopAfterScreenshot = false, string[]? respawnEvents = null, bool endScreenAfterFirst = false)
     {
         var clock = new TestClock();
         using var process = Process.GetCurrentProcess();
@@ -676,6 +685,12 @@ internal static class InterpreterTests
                     records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, name),
                         (CommandArgs.Airbase, "Sandrift Airbase"), (EventFields.Type, "Multirole1"), (ReplyFields.Refused, "hangar busy")));
                 respawning = false;
+            }
+            if (endScreenAfterFirst && results.Count == 1)
+            {
+                records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.MissionEnd), (EventFields.Resolution, EventFields.Victory), (EventFields.MissionTimeS, 120.0)));
+                records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.TimeScale), (RecordFields.From, 4.0), (RecordFields.To, 0.0), (RecordFields.By, EventNames.ByGame)));
+                endScreenAfterFirst = false;
             }
             if (videoRecording && clock.Seconds < videoAtS + recordingHoldS)
             {

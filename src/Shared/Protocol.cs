@@ -624,7 +624,7 @@ public static class ReplyFields
     public const string Count = "count";
     public const string Launches = "launches";
 
-    /// <summary>The events whose game subscriptions are bound to the current player aircraft.</summary>
+    /// <summary>The events whose game subscriptions are bound to the current player aircraft, then mission_end once its patch holds.</summary>
     public const string Bound = "bound";
 
     // A spawn's reply: the missile's or unit's id and its range from the player as placed.
@@ -849,8 +849,9 @@ public static class EventNames
     public const string MissionReady = "mission_ready";
 
     /// <summary>
-    /// The game decided the mission (GameManager.FinishGame): <c>resolution</c> victory or defeat, at <c>mission_time_s</c>. A
-    /// victory opens the end screen, which pauses single player (LeaderboardMenu.cs:119), so sim time stops after it.
+    /// The game decided the mission (GameManager.FinishGame): <c>resolution</c> victory or defeat, at <c>mission_time_s</c>. The end
+    /// screen after it pauses single player (LeaderboardMenu.cs:119): at once for an objective's end (FactionHQ.cs:2080), 5 s
+    /// after the player's aircraft is lost for a defeat with no respawn (Player.cs:1120), so sim time stops after it.
     /// </summary>
     public const string MissionEnd = "mission_end";
     public const string Respawned = "respawned";
@@ -1071,7 +1072,7 @@ public static class EventFields
     /// <summary>The loaded mission's name, as <c>ready</c> reports it.</summary>
     public const string Mission = "mission";
 
-    /// <summary>The subscribed events bound on the player's aircraft, space-separated in <see cref="EventNames.Subscribed"/> order.</summary>
+    /// <summary>The subscribed events bound on the player's aircraft, space-separated in <see cref="EventNames.Subscribed"/> order, then mission_end once its patch holds.</summary>
     public const string Bound = "bound";
 
     /// <summary>What a person pressed: <see cref="Key"/> (a keyboard or joystick button) or <see cref="Mouse"/>.</summary>

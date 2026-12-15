@@ -505,7 +505,7 @@ Two runs of a scenario differ even with nothing changed, since the game's AI dra
 
 ## Wait for the mission's end
 
-A scenario that plays a mission to its end, a time trial or a whole sortie, waits on the game's own decision: `{ "wait": { "event": "mission_end" }, "timeout": 600 }`, then records `mission_end`'s `mission_time_s` and `resolution` since a mark. Put nothing that needs sim time after it: a victory's end screen pauses the game, so a later wait or sleep stalls and the run ends INCONCLUSIVE `setup:`, naming the end.
+A scenario that plays a mission to its end, a time trial or a whole sortie, marks its start, `{ "mark": { "label": "start" } }`, waits on the game's own decision since that mark, `{ "wait": { "event": "mission_end", "since": "start" }, "timeout": 600 }`, so an end during an earlier step still counts, then records `mission_end`'s `mission_time_s` and `resolution` since the same mark. Put nothing that needs sim time after it: the end screen pauses the game, so a later wait or sleep stalls and the run ends INCONCLUSIVE `setup:`, naming the end.
 
 ## Measure what varies, don't check it
 

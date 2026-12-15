@@ -26,7 +26,7 @@ internal sealed class Observation
     /// <summary>The live instance, for the static patches on Missile.</summary>
     static Observation? current;
 
-    static bool detonatePatched;
+    static bool detonatePatched, finishPatched;
 
     /// <summary>Missile.PenetrateObject is patched; without it missile_end leaves struck out, so no filter on it can match.</summary>
     static bool penetratePatched;
@@ -98,9 +98,10 @@ internal sealed class Observation
         current = this;
     }
 
-    /// <summary>The events bound to the current player aircraft, for <c>ready</c>.</summary>
-    public IEnumerable<string> Bound => bound is null ? Enumerable.Empty<string>()
-        : EventNames.Subscribed.Where(n => (n != EventNames.MissileEnd || detonatePatched) && (n is not (EventNames.Damage or EventNames.PartDetached) || parts.Count > 0));
+    /// <summary>The events bound to the current player aircraft, then mission_end once its patch holds, for <c>ready</c>.</summary>
+    public IEnumerable<string> Bound => (bound is null ? Enumerable.Empty<string>()
+        : EventNames.Subscribed.Where(n => (n != EventNames.MissileEnd || detonatePatched) && (n is not (EventNames.Damage or EventNames.PartDetached) || parts.Count > 0)))
+        .Concat(finishPatched ? new[] { EventNames.MissionEnd } : Enumerable.Empty<string>());
 
     /// <summary>The subscriptions are on this aircraft, its parts included; <c>ready</c> waits for it.</summary>
     public bool IsBound(Aircraft aircraft) => bound == aircraft && parts.Count > 0;
@@ -206,7 +207,7 @@ internal sealed class Observation
         }
         else
         {
-            Plugin.PatchSite(harmony, "mission_end", () => harmony.Patch(finish, prefix: new HarmonyMethod(typeof(Observation), nameof(FinishGamePrefix))), finish);
+            finishPatched = Plugin.PatchSite(harmony, "mission_end", () => harmony.Patch(finish, prefix: new HarmonyMethod(typeof(Observation), nameof(FinishGamePrefix))), finish).Length == 0;
         }
 
         var detonate = AccessTools.DeclaredMethod(typeof(Missile), nameof(Missile.Detonate), new[] { typeof(Vector3), typeof(bool), typeof(bool) });
