@@ -224,7 +224,7 @@ internal static class CliArguments
     static string? DrivePathError(string path, string prefix = "")
     {
         if (!OperatingSystem.IsWindows() || path is not ['/', var drive, '/', ..] || !char.IsAsciiLetter(drive)) return null;
-        string rooted = Path.GetPathRoot(Environment.CurrentDirectory) + path[1..].Replace('/', '\\');
+        string rooted = Path.GetPathRoot(Environment.CurrentDirectory)!.Replace('\\', '/').TrimEnd('/') + path;
         return $"Ambiguous path {prefix}{path}: use {prefix}{char.ToUpperInvariant(drive)}:{path[2..]} for the drive or {prefix}{rooted} for the folder on the current drive";
     }
 

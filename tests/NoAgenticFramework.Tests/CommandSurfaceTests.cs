@@ -33,7 +33,7 @@ internal static class CommandSurfaceTests
     {
         WindowsOnly("Windows interprets /c/ as a folder on the current drive");
         ExpectContains(CliArguments.Validate(["prune", "--root", "/c/runs"]) ?? "", "C:/runs");
-        ExpectContains(CliArguments.Validate(["prune", "--root", "/c/runs"]) ?? "", Path.GetPathRoot(Environment.CurrentDirectory) + @"c\runs");
+        ExpectContains(CliArguments.Validate(["prune", "--root", "/c/runs"]) ?? "", Path.GetFullPath("/c/runs").Replace('\\', '/'));
         ExpectContains(CliArguments.Validate(["doctor", "--game-dir", "/d/game"]) ?? "", "D:/game");
         ExpectContains(CliArguments.Validate(["run", "a", "--join", "@/e/address"]) ?? "", "@E:/address");
         ExpectContains(CliArguments.Validate(["batch", "a", "/f/b"]) ?? "", "F:/b");
