@@ -11,7 +11,7 @@ internal static class GameVersionTests
         ("game-version refuses a game whose Application.version lags its main menu label, naming both", RefusesLagging),
         ("game-version refuses a globalgamemanagers holding two game versions instead of picking one", RefusesTwo),
         ("a mod whose README, INSTALL table and NOMNOM entry (its value on the next line) name an older game fails the check, each label named", StaleModFails),
-        ("a mod whose labels name the installed game passes, past a template placeholder, a future version, a previousGameVersion key, Unity's Library and a logs folder", CurrentModPasses),
+        ("a mod whose labels name the installed game passes, past a label wrapped onto the next line, a heading before a version paragraph, a template placeholder, a future version, a previousGameVersion key, Unity's Library and a logs folder", CurrentModPasses),
         ("a mod folder with no game version label is not a pass", NoLabelIsNoPass),
     };
 

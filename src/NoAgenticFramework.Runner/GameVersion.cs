@@ -65,9 +65,9 @@ public static partial class GameVersion
 
     static readonly HashSet<string> SkippedFolders = new(["bin", "obj", "node_modules", "Library", "Temp", "Logs"], StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>A hidden folder, a link (which can loop back or lead into another project) and a build or cache folder are not searched.</summary>
+    /// <summary>A hidden folder, a symbolic link or junction (which can loop back or lead into another project) and a build or cache folder are not searched; another reparse point, a cloud placeholder, is.</summary>
     static bool Searched(string folder) => Path.GetFileName(folder) is var name && !name.StartsWith('.') && !SkippedFolders.Contains(name)
-        && (File.GetAttributes(folder) & (FileAttributes.Hidden | FileAttributes.ReparsePoint)) == 0;
+        && (File.GetAttributes(folder) & FileAttributes.Hidden) == 0 && new DirectoryInfo(folder).LinkTarget is null;
 
     static IEnumerable<string> LabelFiles(string folder) =>
         Directory.EnumerateFiles(folder).Where(f => Path.GetFileNameWithoutExtension(f).ToUpperInvariant() is "README" or "INSTALL"
@@ -103,6 +103,6 @@ public static partial class GameVersion
     [GeneratedRegex(@"Early Access Version (?<v>0\.\d+\.\d+)(?![\d.])")]
     private static partial Regex MenuVersionText();
 
-    [GeneratedRegex(@"(?<!\w)gameVersion[""']?\s*[:=]\s*[""'](?<v>\d+\.\d+\.\d+)[""']|Nuclear Option(?: Early Access)?\s+`?v?(?<v>\d+\.\d+\.\d+)|game version[\s:=*|]*`?v?(?<v>\d+\.\d+\.\d+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<!\w)gameVersion[""']?[ \t]*[:=](?:[ \t]*\r?\n)?[ \t]*[""'](?<v>\d+\.\d+\.\d+)[""']|Nuclear Option(?: Early Access)?(?:[ \t]+|[ \t]*\r?\n[ \t]*)`?v?(?<v>\d+\.\d+\.\d+)|game version[ \t:=*|]*(?:\r?\n[ \t]*)?`?v?(?<v>\d+\.\d+\.\d+)", RegexOptions.IgnoreCase)]
     private static partial Regex LabelPattern();
 }
