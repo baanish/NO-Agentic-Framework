@@ -103,6 +103,6 @@ public static partial class GameVersion
     [GeneratedRegex(@"Early Access Version (?<v>0\.\d+\.\d+)(?![\d.])")]
     private static partial Regex MenuVersionText();
 
-    [GeneratedRegex(@"(?<!\w)gameVersion[""']?[ \t]*[:=](?:[ \t]*\r?\n)?[ \t]*[""'](?<v>\d+\.\d+\.\d+)[""']|Nuclear Option(?: Early Access)?(?:[ \t]+|[ \t]*\r?\n[ \t]*)`?v?(?<v>\d+\.\d+\.\d+)|game version[ \t:=*|]*(?:\r?\n[ \t]*)?`?v?(?<v>\d+\.\d+\.\d+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<!\w)gameVersion[""']?\s*[:=]\s*[""'](?<v>\d+\.\d+\.\d+)[""']|Nuclear Option(?: Early Access)?(?:[ \t]+|[ \t]*\r?\n[ \t]*)`?v?(?<v>\d+\.\d+\.\d+)|game version[:=*|#\s]*`?v?(?<v>\d+\.\d+\.\d+)", RegexOptions.IgnoreCase)]
     private static partial Regex LabelPattern();
 }
