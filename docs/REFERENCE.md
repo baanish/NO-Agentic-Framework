@@ -587,9 +587,11 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   request for the foreground at launch and any Windows makes later, such as activating the window as
   the next in Z order when another app's window goes away. Windows has already taken the foreground
   from the person's window when the hook sees the activation, so the hook also gives the foreground
-  back to the last other window that held it. A mouse click in the window is a person reaching for
-  it, so it activates the window as usual: to take over a minimized run, click its taskbar button,
-  which restores it without activating it, then click in the window and press the takeover key.
+  back to the last other window that held it. A person reaching for the window activates it as
+  usual: a mouse click in it, a press on its title bar to drag it (with the left button held and the
+  cursor on the game's window, since Windows doesn't always mark that one a click), or a click on its
+  taskbar button (the cursor on a taskbar). To take over a run, click in the window and press the
+  takeover key.
   `LogOutput.log` and the trace's log records name the process whose window had the foreground at
   each activation, and say whether it was refused and given back or a click.
 - `--activate` on `run` or `launch` (MCP `activate`) turns that refusal off, for a session a person

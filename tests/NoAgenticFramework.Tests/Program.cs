@@ -33,6 +33,7 @@ internal static class Program
         tests.AddRange(ConditionsTests.All);
         tests.AddRange(MeasurementWindowsTests.All);
         tests.AddRange(WindowTests.All);
+        tests.AddRange(ActivationRulesTests.All);
         tests.AddRange(VerdictTests.All);
         tests.AddRange(StoryTests.All);
         tests.AddRange(ScenarioFileTests.All);

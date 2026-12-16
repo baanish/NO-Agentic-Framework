@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
+using NoAgenticFramework.Shared;
 
 namespace NoAgenticFramework;
 
@@ -11,9 +13,9 @@ namespace NoAgenticFramework;
 /// after launch, and Windows may later activate the window on its own, as the next one in Z order when another app's window
 /// goes away. By the time the hook is called, Windows has already moved the foreground to the game's thread and deactivated the
 /// person's window, so refusing alone leaves no window in front and the person's keys go nowhere. The hook therefore also gives
-/// the foreground back to the last other window that held it, which the game may do while its thread holds the foreground. A
-/// click is a person reaching for the window (to take over, say), so it activates the window as usual; a minimized window
-/// restores on its taskbar button and takes a click inside it.
+/// the foreground back to the last other window that held it, which the game may do while its thread holds the foreground.
+/// A person reaching for the window (a click in it, a press on its title bar to drag it, its taskbar button) activates it as
+/// usual, by <see cref="ActivationRules.PersonsActivation"/>.
 /// </summary>
 internal sealed class NoActivate : IDisposable
 {
@@ -58,15 +60,33 @@ internal sealed class NoActivate : IDisposable
         }
 
         string front = ProcessName(previous);
-        if (Marshal.ReadInt32(lParam) != 0)
+        var cursor = Cursor();
+        if (ActivationRules.PersonsActivation(Marshal.ReadInt32(lParam) != 0, (GetAsyncKeyState(VkLButton) & 0x8000) != 0, cursor))
         {
-            Plugin.Log.LogInfo($"--no-activate: a click in the window activated it, taking the foreground from {front}");
+            Plugin.Log.LogInfo($"--no-activate: {(cursor == ActivationRules.CursorOver.Taskbar ? "a taskbar click" : "a click in the window")} activated it, taking the foreground from {front}");
             return CallNextHookEx(hook, code, wParam, lParam);
         }
 
         bool handedBack = previous != IntPtr.Zero && IsWindow(previous) && GetForegroundWindow() != previous && SetForegroundWindow(previous);
         Plugin.Log.LogInfo($"--no-activate: refused an activation; the foreground was {front}, {(handedBack ? "given back" : "not given back")}");
         return (IntPtr)1;
+    }
+
+    /// <summary>Whether the cursor is on one of this game's windows, on a taskbar, or elsewhere.</summary>
+    ActivationRules.CursorOver Cursor()
+    {
+        IntPtr under = GetCursorPos(out var at) ? GetAncestor(WindowFromPoint(at), GaRoot) : IntPtr.Zero;
+        if (under == IntPtr.Zero)
+        {
+            return ActivationRules.CursorOver.Elsewhere;
+        }
+
+        GetWindowThreadProcessId(under, out uint pid);
+        var name = new StringBuilder(32);
+        GetClassName(under, name, name.Capacity);
+        return pid == self ? ActivationRules.CursorOver.GameWindow
+            : name.ToString() is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" ? ActivationRules.CursorOver.Taskbar
+            : ActivationRules.CursorOver.Elsewhere;
     }
 
     /// <summary>The process name of <paramref name="window"/>'s owner, or "no window".</summary>
@@ -93,7 +113,28 @@ internal sealed class NoActivate : IDisposable
 
     delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
 
-    const int WhCbt = 5, HcbtActivate = 5;
+    const int WhCbt = 5, HcbtActivate = 5, VkLButton = 0x01;
+    const uint GaRoot = 2;
+
+    struct Point
+    {
+        public int X, Y;
+    }
+
+    [DllImport("user32.dll")]
+    static extern bool GetCursorPos(out Point point);
+
+    [DllImport("user32.dll")]
+    static extern IntPtr WindowFromPoint(Point point);
+
+    [DllImport("user32.dll")]
+    static extern IntPtr GetAncestor(IntPtr window, uint flags);
+
+    [DllImport("user32.dll")]
+    static extern short GetAsyncKeyState(int key);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetClassName(IntPtr window, StringBuilder name, int max);
 
     [DllImport("user32.dll", SetLastError = true)]
     static extern IntPtr SetWindowsHookEx(int hookId, HookProc proc, IntPtr module, uint threadId);

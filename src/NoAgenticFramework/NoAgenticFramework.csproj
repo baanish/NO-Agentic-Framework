@@ -29,6 +29,7 @@
     <Compile Include="..\Shared\FlightRules.cs" Link="Shared\FlightRules.cs" />
     <Compile Include="..\Shared\FlightPath.cs" Link="Shared\FlightPath.cs" />
     <Compile Include="..\Shared\ActRules.cs" Link="Shared\ActRules.cs" />
+    <Compile Include="..\Shared\ActivationRules.cs" Link="Shared\ActivationRules.cs" />
     <Compile Include="..\Shared\GroupRules.cs" Link="Shared\GroupRules.cs" />
     <Compile Include="..\Shared\JoinRules.cs" Link="Shared\JoinRules.cs" />
     <Compile Include="..\Shared\StartRules.cs" Link="Shared\StartRules.cs" />
