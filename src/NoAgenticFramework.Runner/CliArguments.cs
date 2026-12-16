@@ -17,7 +17,7 @@ internal static class CliArguments
         ["batch"] = ["game-dir", "resolution", "speed", "realtime", "uncapped", "potato", "headless", "units", "seed"],
         ["prune"] = ["root", "older-than", "media", "all", "apply"],
         ["replay"] = ["game-dir"],
-        ["doctor"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = [], ["mcp"] = [], ["version"] = [],
+        ["doctor"] = ["game-dir"], ["game-version"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = [], ["mcp"] = [], ["version"] = [],
     };
     internal static readonly string[] Values = ["units", "seed", "game-dir", "resolution", "monitor", "save-mission", "speed", "allow-apps", "game-arg", "join", "presentmon", "grep", "kind", "peer", "limit", "root", "older-than", "stop-if-running"];
 
@@ -45,6 +45,7 @@ internal static class CliArguments
                no-agentic call <command> [key=value ...]
                no-agentic stop
                no-agentic doctor [--game-dir <dir>]
+               no-agentic game-version [<file or mod folder> ...] [--game-dir <dir>]
                no-agentic status [<run folder>]
                no-agentic version
                no-agentic prune [--root <dir>] [--older-than <days>] [--media|--all] [--apply]
@@ -223,7 +224,7 @@ internal static class CliArguments
     /// </summary>
     internal static string[] PositionalFirst(string[] args)
     {
-        if (args.Length < 3 || args[0] is "call" or "batch" || !Flags.ContainsKey(args[0]) || !args[1].StartsWith("--")) return args;
+        if (args.Length < 3 || args[0] is "call" or "batch" or "game-version" || !Flags.ContainsKey(args[0]) || !args[1].StartsWith("--")) return args;
         for (int i = 1; i < args.Length; i++)
         {
             if (!args[i].StartsWith("--")) return args.Take(1).Append(args[i]).Concat(args.Skip(1).Take(i - 1)).Concat(args.Skip(i + 1)).ToArray();
@@ -248,11 +249,11 @@ internal static class CliArguments
 
         bool queueLint = args is ["lint", var path, ..] && RunQueue.IsQueuePath(path);
         if (queueLint) flags = ["game-dir"];
-        string valid = $"valid arguments for {args[0]}: " + (queueLint ? "<file>.queue " : args[0] is "run" or "launch" or "lint" ? "<scenario> " : args[0] == "batch" ? "<scenario> ... "
+        string valid = $"valid arguments for {args[0]}: " + (queueLint ? "<file>.queue " : args[0] is "run" or "launch" or "lint" ? "<scenario> " : args[0] == "batch" ? "<scenario> ... " : args[0] == "game-version" ? "<file or mod folder> ... "
             : args[0] == "smoke" ? "<entry> " : args[0] == "sweep" ? "<sweep file> " : args[0] == "queue" ? "<queue file> " : args[0] is "digest" or "trace" or "replay" ? "<run folder> " : args[0] == "call" ? "<command> key=value ... " : "")
             + string.Join(", ", flags.Select(f => "--" + f));
         int positional = args[0] is "run" or "launch" or "smoke" or "sweep" or "queue" or "digest" or "trace" or "replay" or "call" || args[0] == "lint" && (queueLint || !args.Contains("--list")) ? 1 : 0;
-        if (args[0] == "batch") positional = args.Skip(1).TakeWhile(a => !a.StartsWith("--")).Count();
+        if (args[0] is "batch" or "game-version") positional = args.Skip(1).TakeWhile(a => !a.StartsWith("--")).Count();
         if (args[0] == "batch" && positional == 0) return "a batch needs at least one scenario; " + valid;
         if (positional == 1 && (args.Length < 2 || args[1].StartsWith("--"))) return "missing argument; " + valid;
         var seen = new HashSet<string>();

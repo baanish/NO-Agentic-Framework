@@ -67,6 +67,7 @@ internal static class Program
         tests.AddRange(StepStampsTests.All);
         tests.AddRange(QueueReceiptTests.All);
         tests.AddRange(PluginBuildTests.All);
+        tests.AddRange(GameVersionTests.All);
 
         var failed = 0;
         var skipped = 0;

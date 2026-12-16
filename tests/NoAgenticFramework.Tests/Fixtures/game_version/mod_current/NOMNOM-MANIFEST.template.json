@@ -1,0 +1,7 @@
+{
+  "artifacts": [
+    {
+      "gameVersion": "{{GAME_VERSION}}"
+    }
+  ]
+}

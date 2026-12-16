@@ -87,6 +87,7 @@ internal static class Program
             Console.WriteLine(RunnerDiagnostics.VersionLine());
             return 0;
         }
+        if (args[0] == "game-version") return CheckGameVersion(args);
         if (!OperatingSystem.IsWindows() && (args[0] is not ("lint" or "digest" or "trace" or "prune" or "mcp") || CliArguments.IndexOf(args, "save-mission") >= 0))
         {
             Console.Error.WriteLine($"no-agentic {args[0]}{(args[0] == "lint" ? " --save-mission" : "")} needs Windows; lint, digest, trace and prune run anywhere");
@@ -453,6 +454,30 @@ internal static class Program
     /// Prints which run folders under the root prune would empty of bulk, or with --apply empties them. Exit 0 when the plan
     /// printed or every target was deleted, 2 on a bad argument or a target it could not delete.
     /// </summary>
+    /// <summary>
+    /// Prints the installed game's version alone, for a release script or template to take; with files or mod folders,
+    /// checks each game version label in them against it (exit 0 all match, 1 a mismatch, 2 no label or no game).
+    /// </summary>
+    static int CheckGameVersion(string[] args)
+    {
+        try
+        {
+            string installed = GameVersion.Read(Game.FindGameDir(CliArguments.Value(args, "game-dir")));
+            var paths = args.Skip(1).TakeWhile(a => !a.StartsWith("--")).ToList();
+            if (paths.Count == 0)
+            {
+                Console.WriteLine(installed);
+                return 0;
+            }
+            return GameVersion.Check(installed, paths, Console.Out);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or HarnessException)
+        {
+            Console.Error.WriteLine(e.Message);
+            return 2;
+        }
+    }
+
     static int Prune(string[] args)
     {
         string root;

@@ -2,7 +2,7 @@
 // Verified against Blueprinter Editor 0.1.3 (com.nikkorap.blueprinter, commit e441cd7) on Unity 2022.3.62f2.
 //
 // Copy this file into Assets/Editor/ of a Blueprinter project. Run one method per Unity run, setup stages in this order:
-//   ImportGameAssemblies  -bpGameExe <path to NuclearOption.exe> -bpGameVersion <installed game version, e.g. 0.34.6>
+//   ImportGameAssemblies  -bpGameExe <path to NuclearOption.exe> -bpGameVersion <the version `no-agentic game-version` prints>
 //   ImportGameAssets      -bpGameAssets <AssetRipper export>/ExportedProject/Assets
 //   ImportTmpEssentials
 //   RefreshOpReferences

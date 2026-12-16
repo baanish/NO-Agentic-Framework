@@ -1,0 +1,3 @@
+# Install
+
+Game version: `0.34.6`.

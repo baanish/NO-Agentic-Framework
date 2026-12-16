@@ -1,0 +1,9 @@
+{
+  "id": "fixture-mod",
+  "artifacts": [
+    {
+      "version": "1.0.0",
+      "gameVersion": "0.34.2"
+    }
+  ]
+}
