@@ -105,8 +105,8 @@ internal static class FlightTelemetry
         Field(w, F.SideslipDeg, Math.Round(sideslip, 2));
         Field(w, F.EasMps, Math.Round(Rules.EasMps(air.magnitude, ac.airDensity), 2));
         var pilot = ac.pilots.Length > 0 && ac.pilots[0] != null ? ac.pilots[0].currentState : null;
-        Field(w, F.Pilot, pilot is PilotPlayerState && Fly.Mode == CommandArgs.ModePath
-            ? CommandArgs.ModePath : Rules.PilotWord(pilot?.GetType().Name, Fly.Engaged));
+        Field(w, F.Pilot, pilot is PilotPlayerState && Fly.Mode is CommandArgs.ModePath or CommandArgs.ModeGun
+            ? Fly.Mode : Rules.PilotWord(pilot?.GetType().Name, Fly.Engaged));
 
         float now = Time.time;
         if (now - ctlAt < FreshS)

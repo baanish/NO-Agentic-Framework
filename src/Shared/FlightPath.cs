@@ -9,7 +9,15 @@ public sealed class FlightPath
 {
     public float AglM, Throttle, Heading, X, Z, BankDeg, MaxG, FloorM;
     public int Turn;
-    public bool Point;
+    public bool Point, Gun;
+    public string Target = "";
+
+    /// <summary>
+    /// A gun aim's pitch loop: the pitch rate it asks for per radian of elevation error, and the integral that removes the
+    /// steady error of tracking a line of sight that keeps turning (and any shortfall between the asked and flown load).
+    /// The integral runs within <see cref="GunIntegralDeg"/> of the lead point and resets outside it.
+    /// </summary>
+    public const float GunRatePerS = 1.5f, GunIntegralPerS2 = 0.5f, GunIntegralLimitRps = 0.15f, GunIntegralDeg = 5;
 
     public static string? Parse(IReadOnlyDictionary<string, string> args, out FlightPath path)
     {
@@ -27,7 +35,10 @@ public sealed class FlightPath
         path.Throttle = Number(A.Throttle, 0, 0, 1);
         path.BankDeg = Number(A.BankDeg, 60, 1, 85);
         path.MaxG = Number(A.MaxG, 6, 1.5f, 9);
-        path.FloorM = Number(A.FloorM, 20, 10, path.AglM);
+        path.Gun = args.TryGetValue(A.Mode, out var mode) && mode == A.ModeGun;
+        path.Target = args.TryGetValue(A.Target, out var target) ? target : "";
+        if (path.Gun && path.Target.Length == 0) error = "target names a live unit's UniqueName";
+        path.FloorM = Number(A.FloorM, 20, 10, path.Gun ? 5000 : path.AglM);
         path.Heading = Number(A.HdgDeg, 0, 0, 360);
         path.Point = args.ContainsKey(A.X);
         path.X = Number(A.X, 0, -1000000, 1000000);
@@ -56,4 +67,36 @@ public sealed class FlightPath
         float bank = Turn == 0 ? Math.Clamp(headingError * 2, -limit, limit) : Turn * limit;
         return (bank, Math.Clamp(verticalG / Math.Max(0.1f, upY), -0.5f, MaxG));
     }
+
+    /// <summary>
+    /// The bank that lines the lift up with the lead point, and the lead's height above the gun line in the current lift
+    /// plane, which the pitch loop pulls (or, negative, pushes) onto. The lead sits <paramref name="errDeg"/> off the gun
+    /// line at <paramref name="rollToDeg"/>, the roll that would put it straight above the gun line (0 above, 90 right,
+    /// 180 below). The bank rolls toward the lead, up to <see cref="BankDeg"/>, while that leaves the lead above the wings.
+    /// A lead that stays below the wings even at the limit is rolled straight below for a push instead, when that bank is
+    /// within the limit. The choice depends on the current roll, so a lead straight below gives one bank, not a flip
+    /// between the two sides. Within 2 degrees the bank holds, and it blends in fully by 8, so the roll does not hunt
+    /// around a point on the gun line.
+    /// </summary>
+    public (float Bank, float ElevDeg) GunSteer(float rollDeg, float errDeg, float rollToDeg)
+    {
+        float pull = rollDeg + rollToDeg, push = pull - 180 * MathF.Sign(rollToDeg);
+        float wanted = Math.Abs(pull) - BankDeg < 90 || Math.Abs(push) > BankDeg ? pull : push;
+        float bank = Math.Clamp(rollDeg + (wanted - rollDeg) * GunRollWeight(errDeg), -BankDeg, BankDeg);
+        return (bank, errDeg * MathF.Cos(rollToDeg * MathF.PI / 180));
+    }
+
+    /// <summary>
+    /// The normal load that turns the gun line onto the lead point at <see cref="GunRatePerS"/> plus the integral, on top
+    /// of the gravity the wings already hold (<paramref name="upY"/>), between -0.5 g and <see cref="MaxG"/>. Unlike a
+    /// level turn, whose load is capped at 1 / cos(bank), the whole of <see cref="MaxG"/> is there to track.
+    /// <paramref name="elevDeg"/> is <see cref="GunSteer"/>'s.
+    /// </summary>
+    public float GunLoad(float upY, float speedMps, float elevDeg, float integralRps) =>
+        Math.Clamp(upY + speedMps * (GunRatePerS * elevDeg * MathF.PI / 180 + integralRps) / 9.81f, -0.5f, MaxG);
+
+    public static float GunIntegral(float integralRps, float errDeg, float elevDeg, float dtS) => errDeg > GunIntegralDeg ? 0
+        : Math.Clamp(integralRps + GunIntegralPerS2 * elevDeg * MathF.PI / 180 * dtS, -GunIntegralLimitRps, GunIntegralLimitRps);
+
+    static float GunRollWeight(float errDeg) => Math.Clamp((errDeg - 2) / 6, 0, 1);
 }

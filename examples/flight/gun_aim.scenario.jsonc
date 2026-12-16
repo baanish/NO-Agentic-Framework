@@ -1,0 +1,35 @@
+// fly mode=gun: the player's gun lead held on a hostile COIN flying a scripted turn. The gun mode points the selected
+// gun's lead solution (the game AI's own, from its bullet drag model) at T1 through the stick and throttle, under its bank,
+// g and floor limits, and never fires: firing stays act fire. fly.boresight_err_deg reads the degrees between the gun line
+// and the line to the lead point each sample; read its distribution from the trace while contacts.T1.range_m is within
+// the gun's range, which analyze names (max_range_m). The aim never avoids T1, which is slower, so at 300 m the hold
+// climbs away before a collision. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/flight/gun_aim.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 at x 27342, 3,000 m MSL, heading north, 220 m/s: stations 0 gun, 1 AAM-29, 2 IRM-S2
+  "mods": "clean",
+  "measure": true,
+  "timeout": 180,
+  "steps": [
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] } },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "back_m": -2500, "speed_mps": 150, "name": "T1" } },
+    { "ai": { "path": "T1", "points": "29000,-18000,3000;36000,-19000,2800;38000,-26000,2600" } },   // north, then a right turn east and south
+    { "wait": { "path": "contacts.T1.live", "eq": true }, "timeout": 10, "label": "the player's HQ tracks T1" },
+    { "act": { "station": 0 } },
+    { "act": { "target": "T1" } },
+    { "analyze": { "target": "T1" } },
+    { "fly": { "mode": "gun", "target": "T1", "throttle": 0.3, "bank_deg": 80, "max_g": 7, "floor_m": 500 } },
+    { "require": { "path": "fly.mode", "eq": "gun" }, "within": 1, "label": "the gun aim has the aircraft" },
+    { "mark": { "label": "tracking" } },
+    { "wait": { "path": "contacts.T1.range_m", "lt": 300 }, "timeout": 90, "label": "closed to 300 m" },
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "fly.mode", "eq": "gun" } ] }, "label": "still aiming at a live T1" },
+    { "record": { "path": "fly.boresight_err_deg" }, "label": "gun line to lead point at 300 m (degrees)" },
+    { "record": { "path": "contacts.T1.range_m" }, "label": "range to T1 at the break (m)" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3600, "hdg_deg": 270, "throttle": 0.8 } },
+    { "sleep": 5 },
+    { "require": { "path": "own.alive", "eq": true }, "label": "climbed away from T1" },
+    { "fly": { "mode": "off" } }
+  ]
+}

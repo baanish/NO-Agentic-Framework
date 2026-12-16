@@ -1038,13 +1038,30 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse($"fly mode={mode} needs {(agl ? "AutopilotHelo" : "AutopilotPlane")}, this {ac.definition.jsonKey} flies with {ac.autopilot?.GetType().Name ?? "no autopilot"}");
         }
 
-        if (mode == CommandArgs.ModePath)
+        if (mode is CommandArgs.ModePath or CommandArgs.ModeGun)
         {
             if (FlightPath.Parse(args, out var path) is { } error) return Refuse(error);
-            if (ac.radarAlt <= ac.definition.spawnOffset.y + 1f) return Refuse("fly mode=path starts in the air");
+            if (ac.radarAlt <= ac.definition.spawnOffset.y + 1f) return Refuse($"fly mode={mode} starts in the air");
             if (ac.pilots.Length == 0 || ac.pilots[0] == null || ac.pilots[0].dead) return Refuse("no live pilot");
-            Fly.Release("fly mode=path");
-            Fly.EngagePath(ac, path);
+            if (!path.Gun)
+            {
+                Fly.Release("fly mode=path");
+                Fly.EngagePath(ac, path);
+                return Ok();
+            }
+
+            var unit = UnitRegistry.allUnits.Find(u => u.UniqueName == path.Target);
+            if (unit == null || unit.disabled) return Refuse($"{CommandArgs.Target}={path.Target} is not a live unit's UniqueName");
+            if (unit == ac) return Refuse($"{CommandArgs.Target}={path.Target} is the player's own aircraft");
+            var station = ac.weaponManager.currentWeaponStation;
+            if (station?.WeaponInfo == null || !station.WeaponInfo.gun || !station.WeaponInfo.boresight || station.WeaponInfo.muzzleVelocity <= 0
+                || station.HasTurret() || station.Weapons.Count == 0)
+            {
+                return Refuse($"fly mode=gun aims the selected fixed forward gun: act station=<i> first (stations: {Act.Stations(ac)})");
+            }
+
+            Fly.Release("fly mode=gun");
+            Fly.EngageGun(ac, path, unit, station);
             return Ok();
         }
 
