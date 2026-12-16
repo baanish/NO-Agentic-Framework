@@ -61,7 +61,9 @@ internal sealed class NoActivate : IDisposable
 
         string front = ProcessName(previous);
         var cursor = Cursor();
-        if (ActivationRules.PersonsActivation(Marshal.ReadInt32(lParam) != 0, (GetAsyncKeyState(VkLButton) & 0x8000) != 0, cursor))
+        var input = new LastInputInfo { Size = (uint)Marshal.SizeOf<LastInputInfo>() };
+        bool recentInput = GetLastInputInfo(ref input) && unchecked((uint)Environment.TickCount - input.Time) <= ActivationRules.RecentInputMs;
+        if (ActivationRules.PersonsActivation(Marshal.ReadInt32(lParam) != 0, (GetAsyncKeyState(VkLButton) & 0x8000) != 0, cursor, recentInput))
         {
             Plugin.Log.LogInfo($"--no-activate: {(cursor == ActivationRules.CursorOver.Taskbar ? "a taskbar click" : "a click in the window")} activated it, taking the foreground from {front}");
             return CallNextHookEx(hook, code, wParam, lParam);
@@ -120,6 +122,14 @@ internal sealed class NoActivate : IDisposable
     {
         public int X, Y;
     }
+
+    struct LastInputInfo
+    {
+        public uint Size, Time;
+    }
+
+    [DllImport("user32.dll")]
+    static extern bool GetLastInputInfo(ref LastInputInfo info);
 
     [DllImport("user32.dll")]
     static extern bool GetCursorPos(out Point point);

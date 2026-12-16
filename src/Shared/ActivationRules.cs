@@ -13,9 +13,13 @@ public static class ActivationRules
 
     /// <summary>
     /// Whether an activation is a person's: a click Windows marks as one (<paramref name="mouse"/>), the left button held over
-    /// the game's own window (its title bar included), or the cursor on a taskbar, whose button the person clicked. Anything
-    /// else (the game's own request, Windows activating the next window in Z order) is refused.
+    /// the game's own window (its title bar included), or the cursor on a taskbar just after input (<paramref name="recentInput"/>,
+    /// <see cref="RecentInputMs"/>), the click on its button that the shell acts on once the button is up. Anything else (the
+    /// game's own request, Windows activating the next window in Z order while the cursor rests on the taskbar) is refused.
     /// </summary>
-    public static bool PersonsActivation(bool mouse, bool leftButtonDown, CursorOver cursor) =>
-        mouse || leftButtonDown && cursor == CursorOver.GameWindow || cursor == CursorOver.Taskbar;
+    public static bool PersonsActivation(bool mouse, bool leftButtonDown, CursorOver cursor, bool recentInput) =>
+        mouse || leftButtonDown && cursor == CursorOver.GameWindow || recentInput && cursor == CursorOver.Taskbar;
+
+    /// <summary>How recent the person's last input is for a taskbar activation to count as their click.</summary>
+    public const uint RecentInputMs = 500;
 }

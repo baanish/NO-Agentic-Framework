@@ -14,11 +14,12 @@ internal static class ActivationRulesTests
 
     static void PersonsActivations()
     {
-        Expect(PersonsActivation(mouse: true, leftButtonDown: false, CursorOver.Elsewhere), "a click Windows marks as one");
-        Expect(PersonsActivation(mouse: false, leftButtonDown: true, CursorOver.GameWindow), "the left button pressed on the game window's title bar");
-        Expect(PersonsActivation(mouse: false, leftButtonDown: false, CursorOver.Taskbar), "the game's taskbar button clicked");
-        Expect(!PersonsActivation(mouse: false, leftButtonDown: false, CursorOver.GameWindow), "the game's own request while the cursor rests on its window");
-        Expect(!PersonsActivation(mouse: false, leftButtonDown: true, CursorOver.Elsewhere), "a press in another app's window");
-        Expect(!PersonsActivation(mouse: false, leftButtonDown: false, CursorOver.Elsewhere), "the game's own request at launch");
+        Expect(PersonsActivation(mouse: true, leftButtonDown: false, CursorOver.Elsewhere, recentInput: false), "a click Windows marks as one");
+        Expect(PersonsActivation(mouse: false, leftButtonDown: true, CursorOver.GameWindow, recentInput: true), "the left button pressed on the game window's title bar");
+        Expect(PersonsActivation(mouse: false, leftButtonDown: false, CursorOver.Taskbar, recentInput: true), "the game's taskbar button clicked");
+        Expect(!PersonsActivation(mouse: false, leftButtonDown: false, CursorOver.Taskbar, recentInput: false), "Windows activating the game while the cursor rests on the taskbar");
+        Expect(!PersonsActivation(mouse: false, leftButtonDown: false, CursorOver.GameWindow, recentInput: true), "the game's own request while the cursor rests on its window");
+        Expect(!PersonsActivation(mouse: false, leftButtonDown: true, CursorOver.Elsewhere, recentInput: true), "a press in another app's window");
+        Expect(!PersonsActivation(mouse: false, leftButtonDown: false, CursorOver.Elsewhere, recentInput: false), "the game's own request at launch");
     }
 }
