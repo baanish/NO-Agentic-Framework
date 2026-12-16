@@ -71,13 +71,14 @@ public static class WindowLayout
     }
 
     /// <summary>
-    /// The border and title bar a normal game window adds around its client area, at the system DPI: AdjustWindowRectExForDpi's
-    /// rectangle for an empty client, so Left and Top are minus the border's left and top, and Width and Height what it adds.
+    /// The border and title bar a normal game window (Unity's resizable WS_OVERLAPPEDWINDOW) adds around its client area, at the
+    /// system DPI: AdjustWindowRectExForDpi's rectangle for an empty client, so Left and Top are minus the border's left and top,
+    /// and Width and Height what it adds.
     /// </summary>
     public static Rect Frame()
     {
         var frame = new Rect(0, 0, 0, 0);
-        AdjustWindowRectExForDpi(ref frame, WsCaption | WsSysMenu | WsMinimizeBox, false, 0, GetDpiForSystem());
+        AdjustWindowRectExForDpi(ref frame, WsOverlappedWindow, false, 0, GetDpiForSystem());
         return frame;
     }
 
@@ -217,7 +218,7 @@ public static class WindowLayout
 
     static readonly IntPtr PerMonitorAwareV2 = -4;
     const uint DefaultToPrimary = 1, MonitorInfoFPrimary = 1, SwpNoSize = 0x1, SwpNoZOrder = 0x4, SwpNoActivate = 0x10, SwpAsyncWindowPos = 0x4000;
-    const uint WsCaption = 0x00C00000, WsSysMenu = 0x00080000, WsMinimizeBox = 0x00020000;
+    const uint WsOverlappedWindow = 0x00CF0000;
     const int GwlExStyle = -20, WsExToolWindow = 0x80, DwmwaExtendedFrameBounds = 9, DwmwaCloaked = 14;
 
     delegate bool EnumWindowsProc(IntPtr w, IntPtr param);
