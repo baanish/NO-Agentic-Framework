@@ -129,7 +129,8 @@ Blueprinter has two halves:
 2. Make the AssetRipper export above.
 3. Download the Blueprinter Unity Project ZIP from the editor's Releases page, extract it, and add
    it in Unity Hub (`Add` > `Add project from disk`).
-4. In Unity, `Blueprinter` > `Project Setup`: enter the game version, `Import Game Assemblies` (pick
+4. In Unity, `Blueprinter` > `Project Setup`: enter the game version (`no-agentic game-version`
+   prints it, or names both versions when the game's files disagree), `Import Game Assemblies` (pick
    `NuclearOption.exe`), `Import Game Assets` (pick `ExportedProject/Assets`),
    `Import TMP Essentials` when asked and never `TMP Examples & Extras`, `Refresh Op References`,
    `Build _donotship`.

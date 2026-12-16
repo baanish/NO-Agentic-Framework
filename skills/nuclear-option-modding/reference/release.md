@@ -61,9 +61,10 @@ before you build a release, and before anything reaches a public repo or channel
 - When asked for a release or an interim build, name the exact build and archive contents first and
   ship only that. Later work goes into the next release; repo doc upkeep stays separate from the
   archive.
-- Let one release script refuse a dirty tree, check that versions and release notes agree, run
-  tests, build clean from the release commit, embed the commit, and fail if game or BepInEx
-  assemblies were copied. Repackage after any README or doc edit.
+- Let one release script refuse a dirty tree, check that versions and release notes agree, run the
+  game version check ([below](#the-game-version-a-release-names)), run tests, build clean from the
+  release commit, embed the commit, and fail if game or BepInEx assemblies were copied. Repackage
+  after any README or doc edit.
 - Before publish day, dry-run the release script on a clean checkout of the exact release commit: it
   treats generated files as outputs, not dirty inputs; copies rebuilt texture maps into the Unity
   project and refreshes source manifests; ignores editor-generated files; syncs public source from
@@ -86,6 +87,39 @@ before you build a release, and before anything reaches a public repo or channel
   rebuilds with it.
 - For a private playtest, send the plugin-only ZIP with a `meta.json` holding the DLL hash and no
   download URL; NOMM then manages the extracted folder.
+
+## The game version a release names
+
+- Never type a game version by hand into a README, INSTALL guide, `modinfo` or `meta.json`, NOMNOM
+  entry or template, release notes or release script. Read it from the installed game with
+  `no-agentic game-version` (the framework's, [testing.md](testing.md)): it prints the version
+  alone, read from the game's data files with no launch, so a script or template takes it as
+  `$game = no-agentic game-version`. A template holds a placeholder the release script fills from
+  that value.
+- The release script runs the check on every file that names the game version, and stops on a
+  nonzero exit:
+  `no-agentic game-version README.md docs/INSTALL.md packaging/NOMNOM-MANIFEST.template.json`
+  (exit 0 all match, 1 a label names another version, 2 no label found or no game read). Given a mod
+  folder instead, it searches the README, INSTALL and JSON files below it. A changelog line or a
+  test fixture that names an old version on purpose stays out of the list.
+- A check that must run without the game, after publication, compares against the published
+  release's own `gameVersion`, never a second hand-typed copy.
+
+### After a game update
+
+Before a mod's next release on the new game build:
+
+1. Rerun `no-agentic game-version` with the mod's labels. Each `MISMATCH` is a label to bump, but
+   only once the mod is tested on the new build: a label claims the mod works on that version.
+2. Decompile the game again and export its assets again ([setup.md](setup.md)), then re-verify every
+   asset reference the mod makes: stock names with [check-names](ids.md#stock-asset-names); in
+   Blueprinter's `Project Setup`, `Import Game Assemblies` and `Import Game Assets` again from the
+   new build before `Refresh Op References` and a rebuild, since a refresh alone reads the old
+   import; and any file that pins game asset names, paths or ids (a `game-asset-references.json`, a
+   patch manifest).
+3. Recheck the game facts the mod relies on that the references mark with an older version, and
+   rerun the mod's scenarios on the new build ([testing.md](testing.md)).
+4. Then bump the labels from the check's value, run the check to green, and release.
 
 ## Publishing on GitHub
 
@@ -129,10 +163,11 @@ Publishing waits for the user's go
 - NOMNOM requires public unobfuscated source matching the binaries, a GitHub release, one mod per
   repository, a parseable version tag, and BepInEx 5.
 - For the first listing, fork NOMNOM and add only `modManifests/<Id>.json` (filename equal to id) in
-  a PR to `main`. Include a tested `gameVersion`, a real HTTPS download URL, a `sha256` digest (NOMM
-  checks it at install even though catalog validation is off), and `"autoUpdateArtifacts": "True"`
-  as a string. Don't edit the compiled catalog. That PR is the only one: the hourly updater imports
-  every later release, so a version update gets no PR, not even to refresh the catalog description.
+  a PR to `main`. Include the `gameVersion` the check printed for the build you tested, a real HTTPS
+  download URL, a `sha256` digest (NOMM checks it at install even though catalog validation is off),
+  and `"autoUpdateArtifacts": "True"` as a string. Don't edit the compiled catalog. That PR is the
+  only one: the hourly updater imports every later release, so a version update gets no PR, not even
+  to refresh the catalog description.
 - After the listing merges, the hourly updater imports later releases from the first asset's URL and
   digest. If an update doesn't appear, check the updater run, the compiled catalog, the Pages deploy
   and NOMM's cache before touching the manifest.

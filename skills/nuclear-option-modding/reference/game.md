@@ -187,8 +187,10 @@ code reading or a worker's claim not yet seen in game, as "Inferred" does elsewh
 - Useful markers: `Loaded Mission`, `MissionManager StartMission`,
   `NetworkMission Unloaded -> Running`, `FinishGame`, `Application_quitting`.
 - Blueprinter rewrites `Application.version` (for example
-  `0.34.1_com.nikkorap.blueprinter-v2.0.1_NOBUNDLES`), and `Application.version` lags the menu label
-  anyway (0.34.1 against 0.34.2). Identify a game build by its Steam build id.
+  `0.34.1_com.nikkorap.blueprinter-v2.0.1_NOBUNDLES`), and `Application.version` has lagged the
+  menu label (0.34.1 against 0.34.2). Identify a game build by its Steam build id, and read the game
+  version a label names with `no-agentic game-version`, which reads both from the game's files and
+  refuses when they disagree ([release.md](release.md#the-game-version-a-release-names)).
 - When something fails, read `LogOutput.log` before guessing. One `Disabled after an error` line
   located a "worked once, never again" bug.
 - When a failure's cause is not yet shown, write the suspected cause as a hypothesis with the

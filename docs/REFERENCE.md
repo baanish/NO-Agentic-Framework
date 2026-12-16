@@ -41,6 +41,24 @@ give the runner drive paths like `--root C:/runs`, not `--root /c/runs`.
   only, or neither when its `build-hash.txt` is missing or empty; a manifest there that can't be
   read or has no build id is blocked). Each prints `ok` or `blocked` with its path and error; exit 0
   when all are ok, 2 otherwise. Run it before handing a game queue to a sandboxed agent.
+- `no-agentic game-version [<file or mod folder> ...] [--game-dir <dir>]` reads the installed
+  game's version from its data files, with no launch and no session: `Application.version`, which
+  Unity stores in `NuclearOption_Data/globalgamemanagers` (the game's log and Steam lobbies use
+  it), and the main menu's "Early Access Version" text in `NuclearOption_Data/level0`. The two
+  have disagreed before (0.34.1 against the menu's 0.34.2), so a disagreement exits 2 naming both,
+  as do no install, and a file with no version or two. With no path it prints the version alone, for
+  a release script or template to take: `$game = no-agentic game-version`. With paths it checks
+  every game version label in them against it, one line each (`ok` or `MISMATCH`, file and line),
+  then a summary; exit 0 when all match, 1 on a mismatch, 2 when no label is found. A label is a
+  `gameVersion` key (a modinfo field, a NOMNOM manifest entry, a PowerShell hashtable), "Nuclear
+  Option 0.34.6" or "game version 0.34.6", always with three numbers, so "expect Nuclear Option 0.35
+  to break it" and a template's `{{GAME_VERSION}}` are no labels. A file is read whole; a mod
+  folder is searched for its README and INSTALL files and its `.json` and `.jsonc` files, skipping
+  hidden folders, folder links, and `bin`, `obj`, `node_modules`, `Library`, `Temp` and `Logs` in
+  any case. A label's value may sit on the line after its key. Name a changelog or a script as a
+  file, since history and test fixtures name old versions on purpose. A mod's release script runs
+  it with its own labels and stops on a nonzero exit:
+  `no-agentic game-version README.md docs/INSTALL.md packaging/NOMNOM-MANIFEST.template.json`.
 - `no-agentic status [<run folder>]` (MCP `status`, optional `folder`) reads the session file and
   the latest or named run folder without recovering anything: whether a session is live, its PID,
   run folder, kind, tier and input, the launch arguments, each game's PID with its launch and exit

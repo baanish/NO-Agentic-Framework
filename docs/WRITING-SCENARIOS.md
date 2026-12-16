@@ -255,6 +255,10 @@ numbers came from them, and derive new bands from a measured run of the current 
 generated scenario through its generator, never by hand. Rerun the corrected scenario before you
 call it validated.
 
+After a game update, rerun a mod's scenarios on the new build before its next release, and set its
+game version labels from `no-agentic game-version`, which reads the installed game's version and
+fails on a label that names another ([REFERENCE.md](REFERENCE.md#install-and-run)).
+
 ## Name what loads: build folders, installed plugins, content addons
 
 `"mods"` picks the tier, what loads beside the entries: `mirror` (the default) a copy of the

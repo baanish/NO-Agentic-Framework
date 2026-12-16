@@ -55,6 +55,13 @@ story code that both halves and the tests share.
 5. `no-agentic run <check>.scenario.jsonc --digest`: the verdict. Exit 0 PASS or MEASURED, 1 FAIL, 2
    INCONCLUSIVE. `no-agentic digest <run folder>` reprints it; MCP `result` returns it.
 
+`no-agentic game-version [<file or mod folder> ...]` prints the installed game's version, read from its
+data files with no launch, or checks a mod's game version labels (README, INSTALL, modinfo, NOMNOM
+entries) against it: exit 0 all match, 1 a mismatch, 2 no label or no game. A release takes the
+game version from it, never from a hand-typed pin, and the framework's own labels (the README's and
+the skill's "Tested on") pass `no-agentic game-version README.md skills/nuclear-option-modding/SKILL.md`
+before a version bump (`docs/REFERENCE.md`, "Install and run").
+
 `no-agentic smoke <mod build folder>` loads a mod with the installed stack and checks its log, with
 no scenario.
 

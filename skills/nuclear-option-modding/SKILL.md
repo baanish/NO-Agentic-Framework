@@ -5,10 +5,10 @@ description: Build, test and release mods for the game Nuclear Option (BepInEx 5
 
 # Nuclear Option modding
 
-Tested on: Nuclear Option 0.34.2 (Steam build 24724372), 0.34.3 (26272685) and 0.34.6 (26327221),
-Unity 2022.3.62f2, BepInEx 5.4.23.4, Configuration Manager 18.4.1, Blueprinter 2.1.1, NOMM 5.4.0. In
-the references, "(0.34.2)" marks a game fact to recheck after an update, "Inferred" marks a reading
-not yet proven in game, and "(tuned)" marks one mod's chosen number.
+Tested on: Nuclear Option 0.34.6 (Steam build 26327221), and before it 0.34.2 (24724372) and 0.34.3
+(26272685), Unity 2022.3.62f2, BepInEx 5.4.23.4, Configuration Manager 18.4.1, Blueprinter 2.1.1,
+NOMM 5.4.0. In the references, "(0.34.2)" marks a game fact to recheck after an update, "Inferred"
+marks a reading not yet proven in game, and "(tuned)" marks one mod's chosen number.
 
 For new installs, use Blueprinter 2.1.2 ([setup.md](reference/setup.md)).
 
@@ -108,6 +108,8 @@ Open the reference the moment its line applies. Each one starts by saying what i
   anything: [reference/agent-workflow.md](reference/agent-workflow.md).
 - Installing, packaging, releasing, or writing anything that goes public:
   [reference/release.md](reference/release.md).
+- Naming a game version anywhere a player or the catalog reads it, or the game has just updated:
+  [reference/release.md](reference/release.md#the-game-version-a-release-names).
 
 ## Scripts
 
