@@ -10,8 +10,8 @@ internal static class GameVersionTests
         ("game-version reads Application.version as the only 0.x.y text in globalgamemanagers, past Unity's version and the platform bundle versions, and the main menu's label past the changelog's", ReadsInstalled),
         ("game-version refuses a game whose Application.version lags its main menu label, naming both", RefusesLagging),
         ("game-version refuses a globalgamemanagers holding two game versions instead of picking one", RefusesTwo),
-        ("a mod whose README, INSTALL and NOMNOM entry name an older game fails the check, each label named", StaleModFails),
-        ("a mod whose labels name the installed game passes, past a template placeholder, a future version and Unity's Library", CurrentModPasses),
+        ("a mod whose README, INSTALL table and NOMNOM entry (its value on the next line) name an older game fails the check, each label named", StaleModFails),
+        ("a mod whose labels name the installed game passes, past a template placeholder, a future version, a previousGameVersion key, Unity's Library and a logs folder", CurrentModPasses),
         ("a mod folder with no game version label is not a pass", NoLabelIsNoPass),
     };
 
@@ -53,7 +53,8 @@ internal static class GameVersionTests
             MISMATCH {Path.Combine(mod, "NOMNOM-MANIFEST.json")}:6 declares 0.34.2
             MISMATCH {Path.Combine(mod, "README.md")}:3 declares 0.34.2
             MISMATCH {Path.Combine(mod, "docs", "INSTALL.md")}:3 declares 0.34.2
-            game 0.34.6: 3 of 3 labels declare another game version; set them to 0.34.6 from no-agentic game-version, never by hand
+            MISMATCH {Path.Combine(mod, "docs", "INSTALL.md")}:7 declares 0.34.2
+            game 0.34.6: 4 of 4 labels declare another game version; set them to 0.34.6 from no-agentic game-version, never by hand
 
             """.Replace("\r\n", "\n"));
         Expect(exit == 1, $"exit {exit}, expected 1");
@@ -65,7 +66,7 @@ internal static class GameVersionTests
         string mod = Dir("mod_current");
         ExpectText(output, $"""
             ok       {Path.Combine(mod, "README.md")}:3 declares 0.34.6
-            ok       {Path.Combine(mod, "modinfo.json")}:4 declares 0.34.6
+            ok       {Path.Combine(mod, "modinfo.json")}:5 declares 0.34.6
             ok       {Path.Combine(mod, "docs", "INSTALL.md")}:3 declares 0.34.6
             game 0.34.6: all 3 labels match
 

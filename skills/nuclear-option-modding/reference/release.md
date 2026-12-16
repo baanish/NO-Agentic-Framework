@@ -112,9 +112,11 @@ Before a mod's next release on the new game build:
 1. Rerun `no-agentic game-version` with the mod's labels. Each `MISMATCH` is a label to bump, but
    only once the mod is tested on the new build: a label claims the mod works on that version.
 2. Decompile the game again and export its assets again ([setup.md](setup.md)), then re-verify every
-   asset reference the mod makes: stock names with [check-names](ids.md#stock-asset-names),
-   Blueprinter's `Refresh Op References` and rebuild, and any file that pins game asset names, paths
-   or ids (a `game-asset-references.json`, a patch manifest).
+   asset reference the mod makes: stock names with [check-names](ids.md#stock-asset-names); in
+   Blueprinter's `Project Setup`, `Import Game Assemblies` and `Import Game Assets` again from the
+   new build before `Refresh Op References` and a rebuild, since a refresh alone reads the old
+   import; and any file that pins game asset names, paths or ids (a `game-asset-references.json`, a
+   patch manifest).
 3. Recheck the game facts the mod relies on that the references mark with an older version, and
    rerun the mod's scenarios on the new build ([testing.md](testing.md)).
 4. Then bump the labels from the check's value, run the check to green, and release.

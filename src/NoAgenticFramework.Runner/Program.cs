@@ -471,7 +471,7 @@ internal static class Program
             }
             return GameVersion.Check(installed, paths, Console.Out);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or HarnessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or HarnessException)
         {
             Console.Error.WriteLine(e.Message);
             return 2;

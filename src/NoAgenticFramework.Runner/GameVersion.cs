@@ -56,21 +56,24 @@ public static partial class GameVersion
             var files = Directory.Exists(path) ? LabelFiles(path) : File.Exists(path) ? [path] : throw new IOException($"{Path.GetFullPath(path)} not found");
             foreach (string file in files)
             {
-                string[] lines = File.ReadAllLines(file);
-                for (int i = 0; i < lines.Length; i++)
-                    labels.AddRange(LabelPattern().Matches(lines[i]).Select(m => new Label(file, i + 1, m.Groups["v"].Value)));
+                string text = File.ReadAllText(file);
+                labels.AddRange(LabelPattern().Matches(text).Select(m => new Label(file, text.AsSpan(0, m.Index).Count('\n') + 1, m.Groups["v"].Value)));
             }
         }
         return labels;
     }
 
-    static readonly string[] SkippedFolders = ["bin", "obj", "node_modules", "Library", "Temp", "Logs"];
+    static readonly HashSet<string> SkippedFolders = new(["bin", "obj", "node_modules", "Library", "Temp", "Logs"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A hidden folder, a link (which can loop back or lead into another project) and a build or cache folder are not searched.</summary>
+    static bool Searched(string folder) => Path.GetFileName(folder) is var name && !name.StartsWith('.') && !SkippedFolders.Contains(name)
+        && (File.GetAttributes(folder) & (FileAttributes.Hidden | FileAttributes.ReparsePoint)) == 0;
 
     static IEnumerable<string> LabelFiles(string folder) =>
         Directory.EnumerateFiles(folder).Where(f => Path.GetFileNameWithoutExtension(f).ToUpperInvariant() is "README" or "INSTALL"
                 || Path.GetExtension(f).ToLowerInvariant() is ".json" or ".jsonc")
             .Order(StringComparer.Ordinal)
-            .Concat(Directory.EnumerateDirectories(folder).Where(d => Path.GetFileName(d) is var name && !name.StartsWith('.') && !SkippedFolders.Contains(name))
+            .Concat(Directory.EnumerateDirectories(folder).Where(Searched)
                 .Order(StringComparer.Ordinal).SelectMany(LabelFiles));
 
     /// <summary>Prints each label against the installed version; exit 0 when every one matches, 1 on a mismatch, 2 when none is found.</summary>
@@ -100,6 +103,6 @@ public static partial class GameVersion
     [GeneratedRegex(@"Early Access Version (?<v>0\.\d+\.\d+)(?![\d.])")]
     private static partial Regex MenuVersionText();
 
-    [GeneratedRegex(@"gameVersion[""']?\s*[:=]\s*[""'](?<v>\d+\.\d+\.\d+)[""']|Nuclear Option(?: Early Access)?\s+`?v?(?<v>\d+\.\d+\.\d+)|game version[\s:=]*`?v?(?<v>\d+\.\d+\.\d+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<!\w)gameVersion[""']?\s*[:=]\s*[""'](?<v>\d+\.\d+\.\d+)[""']|Nuclear Option(?: Early Access)?\s+`?v?(?<v>\d+\.\d+\.\d+)|game version[\s:=*|]*`?v?(?<v>\d+\.\d+\.\d+)", RegexOptions.IgnoreCase)]
     private static partial Regex LabelPattern();
 }

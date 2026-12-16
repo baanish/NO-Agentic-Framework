@@ -54,9 +54,10 @@ give the runner drive paths like `--root C:/runs`, not `--root /c/runs`.
   Option 0.34.6" or "game version 0.34.6", always with three numbers, so "expect Nuclear Option 0.35
   to break it" and a template's `{{GAME_VERSION}}` are no labels. A file is read whole; a mod
   folder is searched for its README and INSTALL files and its `.json` and `.jsonc` files, skipping
-  hidden folders, `bin`, `obj`, `node_modules`, `Library`, `Temp` and `Logs`. Name a
-  changelog or a script as a file, since history and test fixtures name old versions on purpose. A
-  mod's release script runs it with its own labels and stops on a nonzero exit:
+  hidden folders, folder links, and `bin`, `obj`, `node_modules`, `Library`, `Temp` and `Logs` in
+  any case. A label's value may sit on the line after its key. Name a changelog or a script as a
+  file, since history and test fixtures name old versions on purpose. A mod's release script runs
+  it with its own labels and stops on a nonzero exit:
   `no-agentic game-version README.md docs/INSTALL.md packaging/NOMNOM-MANIFEST.template.json`.
 - `no-agentic status [<run folder>]` (MCP `status`, optional `folder`) reads the session file and
   the latest or named run folder without recovering anything: whether a session is live, its PID,

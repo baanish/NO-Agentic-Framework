@@ -1,3 +1,3 @@
 # Install
 
-Game version: `0.34.6`.
+**Game version:** `0.34.6`
