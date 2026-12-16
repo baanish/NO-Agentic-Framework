@@ -387,7 +387,8 @@ Each game opens in a normal window, with a title bar and border, that a person c
 windows tile the primary monitor's work area in a grid (2 side by side, 3 or 4 in 2x2, then 3
 columns) and stay restored, never minimized, while none takes the foreground: focus is handed back
 as `--show` does. Without `--resolution` each game's frame is the largest 16:9 size whose window
-fits its cell. `--resolution 1280x720` sets every game's frame to that size instead, each window
+fits its cell, and the batch warns when that is narrower than a single run's 1280x720, since pixel
+coordinates in `input` steps and screenshots then differ. `--resolution 1280x720` sets every game's frame to that size instead, each window
 centred in its cell, or at its top left when larger; the batch warns when the windows and their
 borders don't fit the grid, since they then overlap. Unity can clamp a window larger than the
 monitor.

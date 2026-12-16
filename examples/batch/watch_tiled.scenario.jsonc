@@ -2,8 +2,8 @@
 // windows tiled on the primary monitor, each a normal window with a title bar a person can drag aside, none in front;
 // its screenshot is the game's own frame, at its tiled window's size.
 // The vanilla game alone: clean tier, no mod under test.
-// From the repo root, three games at 1x: no-agentic batch examples/batch/watch_tiled.scenario.jsonc
-//   examples/batch/watch_tiled.scenario.jsonc examples/batch/watch_tiled.scenario.jsonc --realtime
+// From the repo root, three games at 1x, as one command:
+// no-agentic batch examples/batch/watch_tiled.scenario.jsonc examples/batch/watch_tiled.scenario.jsonc examples/batch/watch_tiled.scenario.jsonc --realtime
 {
   "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
   "mods": "clean",

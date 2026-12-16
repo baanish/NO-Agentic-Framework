@@ -327,6 +327,10 @@ internal static class Program
                         var (columns, rows) = WindowLayout.Grid(members.Count);
                         Console.Error.WriteLine($"warning: {members.Count} windows of {size.Width}x{size.Height} with their borders do not fit a {columns}x{rows} grid on the primary monitor's {work.Width}x{work.Height} work area, so they overlap; give a smaller --resolution, or none to size them to the grid.");
                     }
+                    else if (!options.Headless && options.Resolution is null && WindowLayout.TiledClient(WindowLayout.WorkArea(IntPtr.Zero), 0, members.Count, WindowLayout.Frame(), null) is { Width: < 1280 } small)
+                    {
+                        Console.Error.WriteLine($"warning: each game's frame is {small.Width}x{small.Height}, smaller than a single run's 1280x720, so pixel coordinates in input steps and screenshots differ from one; give --resolution 1280x720 to keep that size, with the windows overlapping.");
+                    }
                     return BatchRun.Run(paths, members, args, Game.FindGameDir(options.GameDir), () => cancelled);
                 }
                 catch (HarnessException e)
@@ -1159,6 +1163,10 @@ internal static class Program
             Rect? Tile(RunPeer peer) => peer.Spec.Headless ? null
                 : group ? windowed.Count > 1 ? WindowLayout.TiledClient(hostArea ?? WindowLayout.WorkArea(IntPtr.Zero), windowed.IndexOf(peer), windowed.Count, frame, null) : null
                 : batchTile is { } cell ? WindowLayout.TiledClient(WindowLayout.WorkArea(IntPtr.Zero), cell.Index, cell.Count, frame, options.Resolution) : null;
+            if (options.Seed is not null && scenario.SourceFile is not null && options.Window is null && Tile(host) is { } replayTile)
+            {
+                record["replay_window"] = new[] { replayTile.Width, replayTile.Height };
+            }
             // A mod registers its units after the main menu loads, so the host's start, or a joined client's join, waits for every
             // unit type the mission places (only the host loads it), the player's aircraft, and every key the ready gate will look
             // for. A joined run installs no mission, so it reads the mission file its scenario names as it stands.
@@ -1289,8 +1297,8 @@ internal static class Program
                 return alone;
             }
 
-            // A group's windows, and a batch member's, take their cells as they appear: a tiled window moves its client area onto
-            // its cell at the size it launched with, a group's only window is sized and moved onto the host's monitor.
+            // A group's windows, and a batch member's, take their cells as they appear: a tiled window's client area is moved and
+            // sized onto its cell, a group's only window is sized and moved onto the host's monitor.
             void PlaceWindows()
             {
                 foreach (var peer in windowed.Where(p => !p.Placed && p.Game is { HasExited: false }))

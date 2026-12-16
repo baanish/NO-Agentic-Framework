@@ -142,14 +142,15 @@ public static class WindowLayout
     }
 
     /// <summary>
-    /// Moves <paramref name="window"/>, at its own size, so its client area's top left is <paramref name="client"/>'s, neither
-    /// activating it nor waiting on its thread: a bordered window's client sits inside its frame by the border and title bar.
+    /// Moves and sizes <paramref name="window"/> so its client area is <paramref name="client"/>, neither activating it nor waiting
+    /// on its thread: a bordered window's client sits inside its frame by the border and title bar it has, measured here.
     /// </summary>
     public static void PlaceClient(IntPtr window, Rect client)
     {
-        if (ClientOrigin(window) is { } origin && Bounds(window) is { } at)
+        if (ClientOrigin(window) is { } origin && Bounds(window) is { } at && GetClientRect(window, out Rect inner))
         {
-            SetWindowPos(window, IntPtr.Zero, client.Left - (origin.X - at.Left), client.Top - (origin.Y - at.Top), 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpAsyncWindowPos);
+            SetWindowPos(window, IntPtr.Zero, client.Left - (origin.X - at.Left), client.Top - (origin.Y - at.Top),
+                client.Width + at.Width - inner.Width, client.Height + at.Height - inner.Height, SwpNoZOrder | SwpNoActivate | SwpAsyncWindowPos);
         }
     }
 
@@ -217,7 +218,7 @@ public static class WindowLayout
     }
 
     static readonly IntPtr PerMonitorAwareV2 = -4;
-    const uint DefaultToPrimary = 1, MonitorInfoFPrimary = 1, SwpNoSize = 0x1, SwpNoZOrder = 0x4, SwpNoActivate = 0x10, SwpAsyncWindowPos = 0x4000;
+    const uint DefaultToPrimary = 1, MonitorInfoFPrimary = 1, SwpNoZOrder = 0x4, SwpNoActivate = 0x10, SwpAsyncWindowPos = 0x4000;
     const uint WsOverlappedWindow = 0x00CF0000;
     const int GwlExStyle = -20, WsExToolWindow = 0x80, DwmwaExtendedFrameBounds = 9, DwmwaCloaked = 14;
 
@@ -263,6 +264,9 @@ public static class WindowLayout
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+    [DllImport("user32.dll")]
+    static extern bool GetClientRect(IntPtr w, out Rect r);
 
     [DllImport("user32.dll")]
     static extern bool ClientToScreen(IntPtr w, ref Point point);
