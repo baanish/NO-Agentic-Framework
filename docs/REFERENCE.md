@@ -383,9 +383,14 @@ assertions stay in SI.
 runs offline single-player scenarios at once on one PC, each in its own game with its own run folder
 and verdict. One eligible scenario runs alone as `run`, with no batch folder.
 
-`--resolution 2560x1440` requests that size for each game. The batch warns if the windows cannot fit
-side by side or stacked on the primary monitor. It does not tile or shrink them. Unity can clamp a
-window larger than the monitor.
+Each game opens in a normal window, with a title bar and border, that a person can drag. The
+windows tile the primary monitor's work area in a grid (2 side by side, 3 or 4 in 2x2, then 3
+columns) and stay restored, never minimized, while none takes the foreground: focus is handed back
+as `--show` does. Without `--resolution` each game's frame is the largest 16:9 size whose window
+fits its cell. `--resolution 1280x720` sets every game's frame to that size instead, each window
+centred in its cell, or at its top left when larger; the batch warns when the windows and their
+borders don't fit the grid, since they then overlap. Unity can clamp a window larger than the
+monitor.
 
 By default, run several eligible checks against one build in one batch rather than queuing them one
 at a time. Lint each scenario, run each new or changed one alone first and check its `story.md`.
@@ -571,7 +576,8 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
 - The window is minimized as soon as it appears, with `SW_SHOWMINNOACTIVE`, so no other window is
   activated in its place. When the game takes the foreground, the runner hands it back to the window
   that had it before launch the moment Windows reports the change, then minimizes it. `--show` on
-  `run`, `smoke` or `selftest` keeps it restored and hands focus back instead.
+  `run`, `smoke` or `selftest` keeps it restored and hands focus back instead, as a batch's games and
+  a group's tiled windows always do.
 - The plugin refuses every activation of the game window from the moment it loads until the owner's
   takeover, a `handoff` or the game's exit, with a CBT hook on the game's main thread, in every
   `run`, `smoke`, `selftest` and `sweep` and in a `launch` without `--input`, `--stage` or
@@ -1988,12 +1994,13 @@ A `camera` step frames a shot through the game's own camera.
   the count.
 - `time`, `freeze`, `unfreeze` and `restart` are refused in a group, `spawn` runs on the host only,
   and `launch` refuses a group.
-- The peers' windows tile the work area of the monitor the host's window lands on, a borderless
-  window per cell (2 side by side, 3 or 4 in 2x2, then 3 columns; `run` refuses `--resolution` with
-  two or more windowed peers). A group whose only windowed peer is the host takes `--resolution`,
-  and the host's window is that size, centred on the whole monitor rather than a cell of its work
-  area. They are minimized together, or stay up together when no other app's window shows on that
-  monitor.
+- The peers' windows tile the work area of the monitor the host's window lands on, a normal window
+  per cell, with a title bar and border a person can drag it by, its frame the largest 16:9 size
+  that fits the cell (2 side by side, 3 or 4 in 2x2, then 3 columns; `run` refuses `--resolution`
+  with two or more windowed peers). They stay restored, never minimized, with focus handed back as
+  `--show` does. A group whose only windowed peer is the host takes `--resolution`, and the host's
+  window is a borderless window of that size, centred on the whole monitor rather than a cell of its
+  work area; it is minimized unless no other app's window shows on that monitor.
 - Each peer simulates its own jet, so a framework peer's `fly mode=ai` flies that peer's jet, a
   client's included. `ai` and `truth.ai` run on the host, which simulates every AI aircraft: a peer
   refuses `ai` on an aircraft it doesn't simulate and says which peer does, and a client's

@@ -916,7 +916,9 @@ A queue of perf runs across builds of one mod is a sweep too. Give each build fo
 entry, and the sweep runs them one game at a time with a baseline after every `baseline_every` runs,
 3 by default. Set it to 1 for a baseline between every two builds. Sweep builds of a mod the install
 enables in the default `clean` tier, since `mirror` refuses them. `batch` refuses `perf` and
-`slices` steps, since its games run side by side.
+`slices` steps, since its games run side by side. Its games tile the primary monitor as normal
+windows a person can watch and drag aside, restored and never in front, so a batch suits a check a
+person wants to see; `examples/batch/watch_tiled.scenario.jsonc` is one to batch three times.
 
 ## Read a number from a log line
 

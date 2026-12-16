@@ -54,7 +54,9 @@ internal static class CliArguments
         under .agentic/runs/ in the current directory. smoke runs in mirror; smoke installed:<id> --live runs the real install in live. The game window is minimized as soon as it appears,
         without activating another; --show keeps it restored and hands focus back to the window that had it, as does a monitor that shows
         no other app's window. The window is 1280x720; --resolution <w>x<h> on run, batch, queue, smoke, selftest or launch requests a
-        borderless window of that size instead. Unity can clamp sizes that exceed the monitor.
+        borderless window of that size instead. Unity can clamp sizes that exceed the monitor. A batch's games and a group's
+        windowed peers tile the monitor as normal windows with a title bar, restored with focus handed back; on batch,
+        --resolution sets each game's frame size.
         --monitor <w>x<h> (the one monitor of that size and orientation, such as
         2560x1440) or --monitor primary moves the window onto that monitor, borderless at its full size unless --resolution
         names another, and keeps it shown there with focus handed back, as --show does. A group's windows tile the host's

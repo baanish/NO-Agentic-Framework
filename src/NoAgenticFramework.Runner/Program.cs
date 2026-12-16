@@ -321,11 +321,11 @@ internal static class Program
                 try
                 {
                     if (members.Count == 1) return Execute(members[0], options).ExitCode;
-                    if (!options.Headless && options.Resolution is { } size)
+                    if (!options.Headless && options.Resolution is { } size && WindowLayout.WorkArea(IntPtr.Zero) is var work
+                        && !WindowLayout.TileFits(work, members.Count, WindowLayout.Frame(), size))
                     {
-                        var display = WindowLayout.Displays().FirstOrDefault(d => d.Primary);
-                        if (display.Primary && !BatchRun.WindowsFit(display.Bounds, size, members.Count))
-                            Console.Error.WriteLine($"warning: {members.Count} windows at {size.Width}x{size.Height} cannot fit without overlap on the {display.Bounds.Width}x{display.Bounds.Height} primary monitor.");
+                        var (columns, rows) = WindowLayout.Grid(members.Count);
+                        Console.Error.WriteLine($"warning: {members.Count} windows of {size.Width}x{size.Height} with their borders do not fit a {columns}x{rows} grid on the primary monitor's {work.Width}x{work.Height} work area, so they overlap; give a smaller --resolution, or none to size them to the grid.");
                     }
                     return BatchRun.Run(paths, members, args, Game.FindGameDir(options.GameDir), () => cancelled);
                 }
@@ -958,6 +958,14 @@ internal static class Program
             throw new HarnessException("launch boots a single-player scenario; run a group with no-agentic run");
         }
 
+        // A batch's members and a group's windowed peers tile the monitor as normal windows a person can see and move, so none is
+        // minimized, and focus is handed back whenever one takes it, as with --show.
+        var batchTile = options.Headless ? null : BatchRun.Tile();
+        if (batchTile is not null || group && scenario.Peers.Count(p => !p.Headless) > 1)
+        {
+            options = options with { Show = true };
+        }
+
         var speed = SpeedPlan.Choose(scenario, options.Speed, joined: options.Join is not null);
         if (GroupRun.SpeedRefusal(group, speed) is { } groupSpeed)
         {
@@ -1147,6 +1155,10 @@ internal static class Program
             Rect? hostArea = options.Monitor?.Work;
             var windowed = peers.Where(p => !p.Spec.Headless).ToList();
             var hostWindow = windowed.Count == 1 ? options.Resolution : null;
+            var frame = WindowLayout.Frame();
+            Rect? Tile(RunPeer peer) => peer.Spec.Headless ? null
+                : group ? windowed.Count > 1 ? WindowLayout.TiledClient(hostArea ?? WindowLayout.WorkArea(IntPtr.Zero), windowed.IndexOf(peer), windowed.Count, frame, null) : null
+                : batchTile is { } cell ? WindowLayout.TiledClient(WindowLayout.WorkArea(IntPtr.Zero), cell.Index, cell.Count, frame, options.Resolution) : null;
             // A mod registers its units after the main menu loads, so the host's start, or a joined client's join, waits for every
             // unit type the mission places (only the host loads it), the player's aircraft, and every key the ready gate will look
             // for. A joined run installs no mission, so it reads the mission file its scenario names as it stands.
@@ -1177,6 +1189,7 @@ internal static class Program
                 // outside, such as by PresentMon, asks for --uncapped.
                 options.Uncapped || scenario.Steps.Any(s => s.Kind is CommandNames.Perf or StepKinds.Slices) ? ["-limitframerate", $"{Interpreter.UncappedFrameRate}"] : group || batchDir is not null ? ["-limitframerate", "60"] : null,
                 peer.Spec.Headless ? ["-batchmode", "-nographics"]
+                    : Tile(peer) is { } tile ? ["-screen-width", $"{tile.Width}", "-screen-height", $"{tile.Height}"]
                     : (group ? hostWindow ?? WindowLayout.Cell(hostArea ?? WindowLayout.WorkArea(IntPtr.Zero), windowed.IndexOf(peer), windowed.Count).Size : options.Window) is { } size
                     ? ["-popupwindow", "-screen-width", $"{size.Width}", "-screen-height", $"{size.Height}"] : ["-screen-width", "1280", "-screen-height", "720"],
                 ["-logFile", Path.Combine(peer.Dir, Runs.PlayerLog)],
@@ -1276,9 +1289,35 @@ internal static class Program
                 return alone;
             }
 
-            // A group's windows take their cells on the host's monitor as they appear and go down unless it is empty, every
-            // peer's audio sessions are read (never set) into run.json, and the game port's binds are read from outside on every
-            // tick from the host's launch on, through every gate's wait: the port held anywhere but the bind patch's address kills every process of the group.
+            // A group's windows, and a batch member's, take their cells as they appear: a tiled window moves its client area onto
+            // its cell at the size it launched with, a group's only window is sized and moved onto the host's monitor.
+            void PlaceWindows()
+            {
+                foreach (var peer in windowed.Where(p => !p.Placed && p.Game is { HasExited: false }))
+                {
+                    var window = Game.MainWindow(peer.Game!);
+                    if (window != IntPtr.Zero)
+                    {
+                        hostArea ??= WindowLayout.WorkArea(window);
+                        if (Tile(peer) is { } tile)
+                        {
+                            WindowLayout.PlaceClient(window, tile);
+                        }
+                        else
+                        {
+                            WindowLayout.Place(window, hostWindow is { } size
+                                ? WindowLayout.Centered(options.Monitor?.Bounds ?? WindowLayout.MonitorBounds(window), size)
+                                : WindowLayout.Cell(hostArea.Value, windowed.IndexOf(peer), windowed.Count));
+                        }
+
+                        peer.Placed = true;
+                    }
+                }
+            }
+
+            // A group's windows are placed and go down unless the monitor is empty, every peer's audio sessions are read (never
+            // set) into run.json, and the game port's binds are read from outside on every tick from the host's launch on, through
+            // every gate's wait: the port held anywhere but the bind patch's address kills every process of the group.
             void GroupTick()
             {
                 foreach (var bare in peers.Where(p => p.Bare && p.Game is not null))
@@ -1287,19 +1326,7 @@ internal static class Program
                 }
 
                 AudioSession.Look(peers);
-
-                foreach (var peer in windowed.Where(p => !p.Placed && p.Game is { HasExited: false }))
-                {
-                    var window = Game.MainWindow(peer.Game!);
-                    if (window != IntPtr.Zero)
-                    {
-                        hostArea ??= WindowLayout.WorkArea(window);
-                        WindowLayout.Place(window, hostWindow is { } size
-                            ? WindowLayout.Centered(options.Monitor?.Bounds ?? WindowLayout.MonitorBounds(window), size)
-                            : WindowLayout.Cell(hostArea.Value, windowed.IndexOf(peer), windowed.Count));
-                        peer.Placed = true;
-                    }
-                }
+                PlaceWindows();
 
                 lock (focus)
                 {
@@ -1400,6 +1427,10 @@ internal static class Program
                     if (group)
                     {
                         GroupTick();
+                    }
+                    else if (batchTile is not null)
+                    {
+                        PlaceWindows();
                     }
 
                     if (game is null)

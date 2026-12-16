@@ -47,6 +47,41 @@ public static class WindowLayout
     }
 
     /// <summary>
+    /// Window <paramref name="i"/>'s client area of <paramref name="n"/> normal (bordered, movable) windows tiled over
+    /// <paramref name="area"/> in <see cref="Grid"/>'s cells, by rows from the top left: <paramref name="size"/> (<c>--resolution</c>)
+    /// when given, else the largest 16:9 client whose window, the client plus <paramref name="frame"/>, fits its share of the area.
+    /// The window is centred in its share, or at the share's top left when it is larger.
+    /// </summary>
+    public static Rect TiledClient(Rect area, int i, int n, Rect frame, (int Width, int Height)? size)
+    {
+        var (columns, rows) = Grid(n);
+        int shareW = area.Width / columns, shareH = area.Height / rows;
+        int fitW = Math.Min(shareW - frame.Width, (shareH - frame.Height) * 16 / 9);
+        var (width, height) = size ?? (fitW, fitW * 9 / 16);
+        int x = area.Left + i % columns * shareW + Math.Max(0, shareW - width - frame.Width) / 2 - frame.Left;
+        int y = area.Top + i / columns * shareH + Math.Max(0, shareH - height - frame.Height) / 2 - frame.Top;
+        return new Rect(x, y, x + width, y + height);
+    }
+
+    /// <summary>Whether <paramref name="n"/> tiled windows of client <paramref name="size"/> and border <paramref name="frame"/> fit their cells of <paramref name="area"/>.</summary>
+    public static bool TileFits(Rect area, int n, Rect frame, (int Width, int Height) size)
+    {
+        var (columns, rows) = Grid(n);
+        return size.Width + frame.Width <= area.Width / columns && size.Height + frame.Height <= area.Height / rows;
+    }
+
+    /// <summary>
+    /// The border and title bar a normal game window adds around its client area, at the system DPI: AdjustWindowRectExForDpi's
+    /// rectangle for an empty client, so Left and Top are minus the border's left and top, and Width and Height what it adds.
+    /// </summary>
+    public static Rect Frame()
+    {
+        var frame = new Rect(0, 0, 0, 0);
+        AdjustWindowRectExForDpi(ref frame, WsCaption | WsSysMenu | WsMinimizeBox, false, 0, GetDpiForSystem());
+        return frame;
+    }
+
+    /// <summary>
     /// The monitor <c>--monitor</c> names: <c>primary</c>, or <c>&lt;w&gt;x&lt;h&gt;</c>, the one monitor of that size, which
     /// also says its orientation (2560x1440 landscape, 1440x2560 portrait). By size rather than by Windows' display number,
     /// which changes when a monitor is replugged. Throws ArgumentException, naming every monitor, when none or several match.
@@ -97,6 +132,25 @@ public static class WindowLayout
     /// <summary>Moves and sizes <paramref name="window"/> to <paramref name="cell"/>, neither activating it nor waiting on its thread.</summary>
     public static void Place(IntPtr window, Rect cell) =>
         SetWindowPos(window, IntPtr.Zero, cell.Left, cell.Top, cell.Width, cell.Height, SwpNoZOrder | SwpNoActivate | SwpAsyncWindowPos);
+
+    /// <summary>The screen point of <paramref name="window"/>'s client area's top left, null when Windows can't say (it has gone).</summary>
+    public static (int X, int Y)? ClientOrigin(IntPtr window)
+    {
+        var origin = new Point();
+        return ClientToScreen(window, ref origin) ? (origin.X, origin.Y) : null;
+    }
+
+    /// <summary>
+    /// Moves <paramref name="window"/>, at its own size, so its client area's top left is <paramref name="client"/>'s, neither
+    /// activating it nor waiting on its thread: a bordered window's client sits inside its frame by the border and title bar.
+    /// </summary>
+    public static void PlaceClient(IntPtr window, Rect client)
+    {
+        if (ClientOrigin(window) is { } origin && Bounds(window) is { } at)
+        {
+            SetWindowPos(window, IntPtr.Zero, client.Left - (origin.X - at.Left), client.Top - (origin.Y - at.Top), 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpAsyncWindowPos);
+        }
+    }
 
     /// <summary>
     /// Whether no other app's window shows on the monitor <paramref name="window"/> is on: none that is visible, not minimized,
@@ -156,8 +210,14 @@ public static class WindowLayout
         public string Device;
     }
 
+    struct Point
+    {
+        public int X, Y;
+    }
+
     static readonly IntPtr PerMonitorAwareV2 = -4;
-    const uint DefaultToPrimary = 1, MonitorInfoFPrimary = 1, SwpNoZOrder = 0x4, SwpNoActivate = 0x10, SwpAsyncWindowPos = 0x4000;
+    const uint DefaultToPrimary = 1, MonitorInfoFPrimary = 1, SwpNoSize = 0x1, SwpNoZOrder = 0x4, SwpNoActivate = 0x10, SwpAsyncWindowPos = 0x4000;
+    const uint WsCaption = 0x00C00000, WsSysMenu = 0x00080000, WsMinimizeBox = 0x00020000;
     const int GwlExStyle = -20, WsExToolWindow = 0x80, DwmwaExtendedFrameBounds = 9, DwmwaCloaked = 14;
 
     delegate bool EnumWindowsProc(IntPtr w, IntPtr param);
@@ -202,6 +262,15 @@ public static class WindowLayout
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+    [DllImport("user32.dll")]
+    static extern bool ClientToScreen(IntPtr w, ref Point point);
+
+    [DllImport("user32.dll")]
+    static extern bool AdjustWindowRectExForDpi(ref Rect rect, uint style, bool menu, uint exStyle, uint dpi);
+
+    [DllImport("user32.dll")]
+    static extern uint GetDpiForSystem();
 
     [DllImport("user32.dll")]
     static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int width, int height, uint flags);
