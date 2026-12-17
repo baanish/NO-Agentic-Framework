@@ -112,6 +112,15 @@ public static class ObservationRules
         return range > 0 ? (relV.X * toTarget.X + relV.Y * toTarget.Y + relV.Z * toTarget.Z) / range : 0;
     }
 
+    /// <summary>
+    /// Whether a missile's HUD marker shows it live or outdated, by the HUD in use. The 2D HUD keeps the flag on its marker
+    /// (HUDUnitMarker.outdated), which 0.35 stops updating under the 3D HUD, since CombatHUD.UpdateMarkers runs the check only
+    /// while drawUnitMarkers (CombatHUD.cs:958, 279-281). The 3D HUD draws a track spotted in the last 4 s at the missile and an
+    /// older one at its last known position (PhysicalHUDMarkerManager.cs:557-576, TrackingInfo.Observed).
+    /// </summary>
+    public static string MissileMarker(bool hud3d, bool markerOutdated, bool trackObserved) =>
+        (hud3d ? !trackObserved : markerOutdated) ? SampleFields.MarkerOutdated : SampleFields.MarkerLive;
+
     /// <summary>One part's share of <c>hp_frac</c>, which averages it over the parts: its hit points as a fraction of new (100), none once detached.</summary>
     public static double PartHealth(float hitPoints, bool detached) => detached ? 0 : Math.Max(0, Math.Min(1, hitPoints / 100.0));
 

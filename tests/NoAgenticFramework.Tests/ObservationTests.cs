@@ -16,6 +16,7 @@ internal static class ObservationTests
         ("the gear's game states read as up, down, extending, retracting or unknown", Gear),
         ("a missile ends as a hit only within 200 m of its target, and its reason follows Detonate's arguments", MissileEnd),
         ("a missile's closing speed is its velocity relative to its target along the line to it, negative while the range opens", ClosingSpeed),
+        ("a missile's marker is outdated by the 2D marker's flag under the 2D HUD and by an unobserved track under the 3D HUD", MissileMarker),
         ("a part counts by its hit points as a fraction of new, and none once detached", PartHealth),
         ("a list of strings reads as one string and its count, a keyed list keys only the items with a name, and a watched name counts its visible instances", Flattening),
         ("every field a recorded sample holds is in the catalog", RecordedSampleMatchesCatalog),
@@ -133,6 +134,14 @@ internal static class ObservationTests
         ExpectText(Outcome(new[] { "a" }, false), "fail");
         ExpectContains(Outcome(new[] { "a" }, true), "skip: no recorded sample holds b, c;");
         ExpectText(Outcome(new[] { "a", "x" }, true), "fail");
+    }
+
+    static void MissileMarker()
+    {
+        ExpectText(Rules.MissileMarker(hud3d: false, markerOutdated: true, trackObserved: true), "outdated");
+        ExpectText(Rules.MissileMarker(hud3d: false, markerOutdated: false, trackObserved: false), "live");
+        ExpectText(Rules.MissileMarker(hud3d: true, markerOutdated: false, trackObserved: false), "outdated");
+        ExpectText(Rules.MissileMarker(hud3d: true, markerOutdated: true, trackObserved: true), "live");
     }
 
     static void Compass()

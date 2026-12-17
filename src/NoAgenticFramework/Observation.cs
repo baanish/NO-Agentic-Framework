@@ -794,7 +794,7 @@ internal sealed class Observation
     /// <summary>
     /// One known missile. Range and bearing from its true position, as the HUD's threat list reads the range (ThreatItem.cs:78);
     /// <c>cam</c> toward where its HUD marker shows it: the missile while the marker is live, the HQ's known position once the
-    /// marker is outdated (HUDUnitMarker.UpdatePosition).
+    /// marker is outdated (HUDUnitMarker.UpdatePosition), by the rule of the HUD in use (<see cref="Rules.MissileMarker"/>).
     /// </summary>
     void WriteMissile(JsonTextWriter w, Aircraft ac, Missile missile, double heading)
     {
@@ -815,8 +815,10 @@ internal sealed class Observation
         var hud = SceneSingleton<CombatHUD>.i;
         if (hud != null && hud.TryGetMarker(missile, out var hudMarker))
         {
-            marker = hudMarker.outdated ? F.MarkerOutdated : F.MarkerLive;
-            if (!hudMarker.outdated)
+            bool hud3d = SceneSingleton<NuclearOption.PhysicalHUD.HUDModeManager>.i is { } modes && modes.IsPhysical3D;
+            bool observed = ac.NetworkHQ == null || ac.NetworkHQ.GetTrackingData(missile.persistentID) is not { } track || track.Observed();
+            marker = Rules.MissileMarker(hud3d, hudMarker.outdated, observed);
+            if (marker == F.MarkerLive)
             {
                 shown = at;
             }

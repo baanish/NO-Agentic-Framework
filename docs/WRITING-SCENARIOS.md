@@ -784,6 +784,12 @@ is from where the player tier shows it, which grows once its track is outdated
 (`examples/truth/outdated_track.scenario.jsonc`). Truth never reaches a player-tier path, and
 `run.json`'s `truth` says whether the run recorded it.
 
+A missile's `threats.missiles.<name>.marker` follows the HUD in use: under the default 3D HUD
+(`hud.mode` `3d`) it is `live` while the player's side spotted the missile in the last 4 s and
+`outdated` after, with `cam` toward its last known position; under the 2D HUD it reads the 2D
+marker's own flag. Require the HUD mode a check is about
+(`examples/observation/missile_marker_3d_hud.scenario.jsonc`).
+
 ## Measure a per-frame cost in interleaved slices
 
 A mod's cost per frame is a small difference on top of a frame time that drifts as the scene changes
