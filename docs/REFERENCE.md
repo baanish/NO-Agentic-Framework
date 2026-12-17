@@ -169,6 +169,12 @@ assertions stay in SI.
 - A content bundle may be reachable through only one plugins entry. Building the profile refuses a
   bundle that a build folder and a `content:` entry both supply, or that two entries name, naming
   both sources.
+- A mission's `MapKey.Path` names the map it loads, and lint refuses a path no map has, naming the
+  ones that do. The game matches the path, ignoring case and `Type`, against each map's own keys:
+  `Heartland` or `Terrain1` (Heartland, also loaded by an empty path), `Ignus Archipelago`,
+  `Terrain_naval` or `Ignus` (Ignus Archipelago), and `Inland` or `Terrain_inland1` (Inverno). A
+  terrain's folder or scene name, such as `Terrain_inland`, matches none: the game logs
+  `Failed to find map for key` and stays in the menu, and the run would wait out its ready gate.
 - A non-empty `savedLoadout.Selected` needs one entry per hardpoint set. Lint checks its structure
   offline; the ready gate compares its count with the loaded aircraft's hardpoint sets and ends
   INCONCLUSIVE `setup:` on a mismatch, naming both counts. An empty array asks for the default

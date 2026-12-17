@@ -3,13 +3,27 @@ using System.Text.Json;
 namespace NoAgenticFramework.Runner;
 
 /// <summary>
-/// The five mission rules of decision 4, checked before launch so a mission that can't run unattended costs no boot.
+/// The five mission rules of decision 4, and a MapKey the game can load, checked before launch so a mission that can't run
+/// unattended costs no boot.
 /// Objective and outcome <c>Type</c> may be the enum name or its number, as the game's Newtonsoft reader accepts both.
 /// </summary>
 public static class MissionLint
 {
     const int JsonVersion = 6;
     const int DialogueBox = 7, EndGame = 8;
+
+    /// <summary>
+    /// Each map the game loads, by the name it shows, with the MapKey paths that load it, from its MapDetails assets (JsonKey.Path
+    /// first, then AlternativeJsonKey). MapLoader.TryResolveKey loads Heartland for an empty Path and otherwise the map one of
+    /// whose paths matches, ignoring case and Type (MapDetails.Matches); with none it logs "Failed to find map for key" and the
+    /// game stays in the menu. A folder or scene name, such as Terrain_inland, is not a path.
+    /// </summary>
+    static readonly (string Map, string[] Paths)[] Maps =
+    {
+        ("Heartland", new[] { "Heartland", "Terrain1" }),
+        ("Ignus Archipelago", new[] { "Ignus Archipelago", "Terrain_naval", "Ignus" }),
+        ("Inverno", new[] { "Inland", "Terrain_inland1" }),
+    };
 
     public static string? ShipWarning(Scenario scenario)
     {
@@ -53,6 +67,13 @@ public static class MissionLint
         if (!root.TryGetProperty("JsonVersion", out var version) || version.ValueKind != JsonValueKind.Number || version.GetDouble() != JsonVersion)
         {
             errors.Add($"JsonVersion is {(version.ValueKind == JsonValueKind.Undefined ? "missing" : version.ToString())}, not {JsonVersion}; open and save the mission in this game's editor");
+        }
+
+        string path = root.TryGetProperty("MapKey", out var mapKey) && mapKey.ValueKind == JsonValueKind.Object ? Text(mapKey, "Path") : "";
+        if (path.Length > 0 && !Maps.Any(m => m.Paths.Contains(path, StringComparer.OrdinalIgnoreCase)))
+        {
+            errors.Add($"MapKey.Path \"{path}\" names no map the game loads, so it would stay in the menu; leave it \"\" for Heartland or use "
+                + string.Join("; ", Maps.Select(m => $"{string.Join(", ", m.Paths.Select(p => $"\"{p}\""))} for {m.Map}")));
         }
 
         var objectives = List(root, "objectives");

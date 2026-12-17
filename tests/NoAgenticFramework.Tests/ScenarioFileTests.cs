@@ -57,6 +57,7 @@ internal static class ScenarioFileTests
         ("lint reports repeated pose arguments in both fly and spawn steps", RepeatedPoseArguments),
         ("lint --list includes the call-only handoff argument", HandoffArguments),
         ("the five mission rules, each with its own error", MissionRules),
+        ("a MapKey path that names no map, such as a terrain's folder name, is a lint error naming every path the game loads; each map's own paths and an empty one pass", MapKeyPaths),
         ("a contact path names a unit the mission places, never the player's own aircraft or scenery", ContactsByName),
         ("ui paths and named checks name a watched UI name, and each named check's fields are checked", UiNamesAndNamedChecks),
         ("a container watch supplies combined text to ordinary visible checks", UiContainerWatch),
@@ -1372,6 +1373,20 @@ internal static class ScenarioFileTests
         Expect(valid.Count >= 40, $"provoked only {valid.Count} valid names: {string.Join(" ", valid)}");
         var missing = valid.Where(v => !listed.Contains(v)).ToList();
         Expect(missing.Count == 0, "lint accepts but --list omits: " + string.Join(", ", missing));
+    }
+
+    static void MapKeyPaths()
+    {
+        string airborne = File.ReadAllText(Path.Combine(Templates, "airborne.mission.json"));
+        string OnMap(string path) => airborne.Replace("\"Path\": \"\"", $"\"Path\": \"{path}\"");
+        Expect(OnMap("Terrain_inland") != airborne, "the template's MapKey has an empty Path to replace");
+        ExpectText(string.Join(" | ", MissionLint.Errors(OnMap("Terrain_inland"))),
+            "MapKey.Path \"Terrain_inland\" names no map the game loads, so it would stay in the menu; leave it \"\" for Heartland or use "
+            + "\"Heartland\", \"Terrain1\" for Heartland; \"Ignus Archipelago\", \"Terrain_naval\", \"Ignus\" for Ignus Archipelago; \"Inland\", \"Terrain_inland1\" for Inverno");
+        foreach (string path in new[] { "", "Heartland", "Terrain1", "Ignus Archipelago", "Terrain_naval", "Ignus", "Inland", "Terrain_inland1", "terrain_INLAND1" })
+        {
+            Expect(MissionLint.Errors(OnMap(path)).Count == 0, $"MapKey.Path \"{path}\": " + string.Join("; ", MissionLint.Errors(OnMap(path))));
+        }
     }
 
     /// <summary>Fixtures/bad.mission.json breaks all five rules at once.</summary>

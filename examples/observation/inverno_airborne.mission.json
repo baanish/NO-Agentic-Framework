@@ -1,0 +1,303 @@
+{
+  "JsonVersion": 6,
+  "MapKey": {
+    "Type": "GameWorldPrefab",
+    "Path": "Inland"
+  },
+  "missionSettings": {
+    "description": "NO Agentic Framework example: a KR-67 Ifrit (Multirole1) airborne over Inverno at 4,000 m MSL, heading 0, 220 m/s, with both factions present and no airbases.",
+    "allowEventContent": false,
+    "Tags": [],
+    "playerMode": "SingleAndMultiplayer",
+    "allowRespawn": true,
+    "playerStartingRank": 6,
+    "rankMultiplier": 1.0,
+    "successfulSortieBonus": 0.25,
+    "nuclearEscalationThreshold": 0.0,
+    "strategicEscalationThreshold": 0.0,
+    "minRankTacticalWarhead": 0,
+    "minRankStrategicWarhead": 0,
+    "cameraStartPosition": {
+      "IsOverride": false,
+      "Value": {
+        "Position": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "Rotation": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0,
+          "w": 0.0
+        }
+      }
+    },
+    "missionRoads": {
+      "roads": []
+    },
+    "missionSeaLanes": {
+      "roads": []
+    },
+    "wrecksMaxNumber": 0,
+    "wrecksDecayTime": 0.0
+  },
+  "environment": {
+    "timeOfDay": 12.0,
+    "timeFactor": 0.0,
+    "weatherIntensity": 0.0,
+    "cloudAltitude": 1800.0,
+    "windSpeed": 0.0,
+    "windTurbulence": 0.0,
+    "windHeading": 0.0,
+    "windRandomHeading": 0.0,
+    "moonPhase": 14.0
+  },
+  "aircraft": [
+    {
+      "type": "Multirole1",
+      "faction": "Primeva",
+      "UniqueName": "Agentic_Own",
+      "globalPosition": {
+        "x": 0.0,
+        "y": 4000.0,
+        "z": 0.0
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "playerControlled": true,
+      "playerControlledPriority": 0,
+      "savedLoadout": {
+        "Selected": []
+      },
+      "livery": 0,
+      "liveryType": "Builtin",
+      "liveryName": "",
+      "fuel": 1.0,
+      "skill": 1.0,
+      "bravery": 0.5,
+      "startingSpeed": 220.0
+    }
+  ],
+  "vehicles": [],
+  "ships": [],
+  "buildings": [],
+  "scenery": [],
+  "containers": [],
+  "missiles": [],
+  "pilots": [],
+  "factions": [
+    {
+      "factionName": "Boscali",
+      "preventJoin": false,
+      "preventDonation": true,
+      "supplies": [
+        {
+          "UnitType": "COIN",
+          "Count": 99
+        },
+        {
+          "UnitType": "trainer",
+          "Count": 99
+        },
+        {
+          "UnitType": "AttackHelo1",
+          "Count": 99
+        },
+        {
+          "UnitType": "Fighter1",
+          "Count": 99
+        },
+        {
+          "UnitType": "SmallFighter1",
+          "Count": 99
+        },
+        {
+          "UnitType": "QuadVTOL1",
+          "Count": 99
+        },
+        {
+          "UnitType": "Multirole1",
+          "Count": 99
+        },
+        {
+          "UnitType": "EW1",
+          "Count": 99
+        },
+        {
+          "UnitType": "Darkreach",
+          "Count": 99
+        },
+        {
+          "UnitType": "UtilityHelo1",
+          "Count": 99
+        },
+        {
+          "UnitType": "CAS1",
+          "Count": 99
+        },
+        {
+          "UnitType": "FastBomber1",
+          "Count": 99
+        },
+        {
+          "UnitType": "VTOLTrainer1",
+          "Count": 99
+        }
+      ],
+      "startingBalance": 999999.0,
+      "playerJoinAllowance": 9999.0,
+      "playerTaxRate": 0.2,
+      "regularIncome": 0.0,
+      "excessFundsDistributePercent": 0.25,
+      "killReward": 1.0,
+      "airSkillMultiplier": 1.0,
+      "surfaceSkillMultiplier": 1.0,
+      "startingWarheads": 999,
+      "reserveWarheads": 0,
+      "reserveAirframes": 0,
+      "extraReservesPerPlayer": 0,
+      "AIAircraftLimit": 0,
+      "reduceAIPerFriendlyPlayer": 0.0,
+      "addAIPerEnemyPlayer": 0.0,
+      "restrictions": {
+        "aircraft": [],
+        "weapons": []
+      },
+      "cameraStartPosition": {
+        "IsOverride": false,
+        "Value": {
+          "Position": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "Rotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 0.0
+          }
+        }
+      }
+    },
+    {
+      "factionName": "Primeva",
+      "preventJoin": false,
+      "preventDonation": true,
+      "supplies": [
+        {
+          "UnitType": "COIN",
+          "Count": 99
+        },
+        {
+          "UnitType": "trainer",
+          "Count": 99
+        },
+        {
+          "UnitType": "AttackHelo1",
+          "Count": 99
+        },
+        {
+          "UnitType": "Fighter1",
+          "Count": 99
+        },
+        {
+          "UnitType": "SmallFighter1",
+          "Count": 99
+        },
+        {
+          "UnitType": "QuadVTOL1",
+          "Count": 99
+        },
+        {
+          "UnitType": "Multirole1",
+          "Count": 99
+        },
+        {
+          "UnitType": "EW1",
+          "Count": 99
+        },
+        {
+          "UnitType": "Darkreach",
+          "Count": 99
+        },
+        {
+          "UnitType": "UtilityHelo1",
+          "Count": 99
+        },
+        {
+          "UnitType": "CAS1",
+          "Count": 99
+        },
+        {
+          "UnitType": "FastBomber1",
+          "Count": 99
+        },
+        {
+          "UnitType": "VTOLTrainer1",
+          "Count": 99
+        }
+      ],
+      "startingBalance": 999999.0,
+      "playerJoinAllowance": 9999.0,
+      "playerTaxRate": 0.2,
+      "regularIncome": 0.0,
+      "excessFundsDistributePercent": 0.25,
+      "killReward": 1.0,
+      "airSkillMultiplier": 1.0,
+      "surfaceSkillMultiplier": 1.0,
+      "startingWarheads": 999,
+      "reserveWarheads": 0,
+      "reserveAirframes": 0,
+      "extraReservesPerPlayer": 0,
+      "AIAircraftLimit": 0,
+      "reduceAIPerFriendlyPlayer": 0.0,
+      "addAIPerEnemyPlayer": 0.0,
+      "restrictions": {
+        "aircraft": [],
+        "weapons": []
+      },
+      "cameraStartPosition": {
+        "IsOverride": false,
+        "Value": {
+          "Position": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "Rotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 0.0
+          }
+        }
+      }
+    }
+  ],
+  "airbases": [],
+  "objectives": [
+    {
+      "Type": "None",
+      "UniqueName": "Mission Start",
+      "Faction": "",
+      "DisplayName": "",
+      "Hidden": true,
+      "Outcomes": []
+    }
+  ],
+  "outcomes": []
+}
