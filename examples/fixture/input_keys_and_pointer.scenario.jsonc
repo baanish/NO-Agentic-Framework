@@ -55,6 +55,17 @@
     { "check": { "log": "^Fixture pointer drag end at 200,200 ", "source": "NO Agentic Fixture", "since": "drag" }, "within": 2,
       "label": "the drag ends where it was sent" },
 
+    { "mark": { "label": "drag then key" } },
+    { "input": { "drag": "200,200", "from": "AgenticFixtureButton", "frames": 15 } },
+    { "mark": { "label": "after drag" } },
+    { "input": { "key": "Space", "press": "tap", "frames": 2 } },
+    { "check": { "log": "^Fixture input mouse 0 up at frame ", "source": "NO Agentic Fixture", "since": "drag then key" }, "within": 2,
+      "label": "the drag lets go of its button" },
+    { "check": { "not": { "log": "^Fixture input mouse 0 up at frame ", "source": "NO Agentic Fixture", "since": "after drag" } },
+      "label": "the drag step ends after its release frame, so the step after it never lands mid-drag" },
+    { "check": { "log": "^Fixture input Space down at frame ", "source": "NO Agentic Fixture", "since": "after drag" }, "within": 2,
+      "label": "the key tap after the drag lands" },
+
     { "mark": { "label": "type" } },
     { "input": { "text": "hello" } },
     { "check": { "log": "^Fixture input typed \"hello\" at frame ", "source": "NO Agentic Fixture", "since": "type" }, "within": 2,

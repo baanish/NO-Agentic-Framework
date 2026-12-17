@@ -906,6 +906,8 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 CommandNames.Respawn => AwaitEvent(step, EventNames.Respawned, null, from, Protocol.RespawnTimeoutS + 5),
                 CommandNames.Restart => AwaitEvent(step, EventNames.MissionReady, null, from, RestartTimeoutS),
                 CommandNames.Video => StartVideo(step, reply, from),
+                CommandNames.Input when step.Args.Any(a => a.StartsWith(CommandArgs.Drag + "=", StringComparison.Ordinal) || a == $"{CommandArgs.Press}={CommandArgs.Tap}")
+                    => AwaitInputUp(step, from),
                 _ => new StepResult(step.Kind, step.Label, Outcome.Pass, trace.LatestT, "sent"),
             };
         }
@@ -939,6 +941,30 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
             string? why = Interrupted() ?? (Now > until ? $"harness: no {name} event{(file is null ? "" : " for " + file)} within {Format.Number(timeoutS)} s (see LogOutput.log)" : null);
             if (why is not null)
+            {
+                return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, why);
+            }
+
+            Pause();
+        }
+    }
+
+    /// <summary>
+    /// A tap or a drag ends on its input_up event, the frame after its keys or button went up, so the next step's input never
+    /// lands mid-press. A seconds= one runs on sim time, so the wait stalls as sim time does.
+    /// </summary>
+    StepResult AwaitInputUp(Step step, int from)
+    {
+        double lastT = LatestClock;
+        var lastAdvance = Now;
+        while (true)
+        {
+            if (trace.Records.Skip(from).FirstOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == EventNames.InputUp) is { } up)
+            {
+                return new StepResult(step.Kind, step.Label, Outcome.Pass, up.T, $"{EventNames.InputUp}: {up.Text(EventFields.Key)}");
+            }
+
+            if (Halted(ref lastT, ref lastAdvance) is { } why)
             {
                 return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, why);
             }
