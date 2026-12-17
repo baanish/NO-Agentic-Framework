@@ -157,11 +157,23 @@ internal static class Act
         return null;
     }
 
+    /// <summary>A transform's place in the Hierarchy window: its scene's in load order (DontDestroyOnLoad, unlisted, last), then its sibling indices from the root down.</summary>
     static List<int> SiblingIndices(Transform t)
     {
-        var indices = t.parent == null ? new List<int>() : SiblingIndices(t.parent);
-        indices.Add(t.GetSiblingIndex());
-        return indices;
+        if (t.parent != null)
+        {
+            var indices = SiblingIndices(t.parent);
+            indices.Add(t.GetSiblingIndex());
+            return indices;
+        }
+
+        int scene = 0;
+        while (scene < UnityEngine.SceneManagement.SceneManager.sceneCount && UnityEngine.SceneManagement.SceneManager.GetSceneAt(scene) != t.gameObject.scene)
+        {
+            scene++;
+        }
+
+        return new List<int> { scene, t.GetSiblingIndex() };
     }
 
     /// <summary>

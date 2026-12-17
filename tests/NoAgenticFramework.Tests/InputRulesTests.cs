@@ -122,6 +122,7 @@ internal static class InputRulesTests
 
         ExpectText(Error(("pointer", "Option[0]"))!, "Option[0]: [<n>] counts the graphics of that name from 1");
         ExpectText(Error(("drag", "Option[1]"), ("from", "Strip/Option[0]"), ("frames", "5"))!, "Strip/Option[0]: [<n>] counts the graphics of that name from 1");
+        Expect(Error(("pointer", "unit:Truck[0]")) is null, "a unit place takes no count");
         Expect(Error(("pointer", "Option[3]")) is null && Error(("drag", "Option[1]"), ("from", "Option[2]"), ("frames", "5")) is null, "a counted name is a place");
 
         var tree = new Dictionary<string, int[]>

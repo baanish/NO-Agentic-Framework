@@ -748,13 +748,15 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   in those whole names, and a whole path picks its own graphic before deeper ones that end the same
   way. When several share that whole path, as a row of buttons a mod makes in one loop does, end
   the name with a count from 1, `click=<name>[<n>]` or `click=<Parent>/<name>[<n>]`, for the nth of
-  them that is active, in hierarchy order (parents first, siblings in their order); a name that ends
-  in `[` and digits and `]` is always read as a count. A handler that cancels the press cancels the
-  click. A Button, a Toggle or an airbase's map icon reacts, with the game minimized and without the
-  foreground, and an observer may click. Game code that reads the real cursor (`Input.mousePosition`)
-  does not see it: a unit's map icon, map panning and waypoints
-  (`examples/fixture/click_button.scenario.jsonc`; `click_by_path.scenario.jsonc` picks one of two
-  same-named buttons).
+  them that is active, in the order Unity's Hierarchy window lists them (scenes in load order with
+  DontDestroyOnLoad last, parents first, siblings in their order); a name followed by `[`, a whole
+  number and `]` is always read as a count. A `ui` list or `watch` refuses a count, since it reads
+  every graphic of the name. A handler that cancels the press cancels the click. A Button, a Toggle
+  or an airbase's map icon reacts, with the game minimized and without the foreground, and an
+  observer may click. Game code that reads the real cursor (`Input.mousePosition`) does not see it:
+  a unit's map icon, map panning and waypoints (`examples/fixture/click_button.scenario.jsonc`;
+  `click_by_path.scenario.jsonc` picks one of two same-named buttons, `click_by_count.scenario.jsonc`
+  one of them by count).
 - `map=open|close` opens or closes the full map with the Map key's own calls (DynamicMap's Maximize
   and Minimize), with the game minimized and without the foreground, and an observer may use it;
   `map_open` reads which (`examples/actions/open_map.scenario.jsonc`). It is refused while the

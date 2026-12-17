@@ -559,7 +559,7 @@ When a mod makes several graphics of one name, aim at one by its path as `call u
 (`Strip/Option`). When they share that whole path too, as a row of buttons made in one loop does,
 count them from 1 in hierarchy order: `Option[2]` or `Strip/Option[2]` is the second active one,
 the order Unity's Hierarchy window lists them in, for `pointer`, `drag`, `from` and `act click`
-alike. Never read the pixel from a trace instead: a count follows the button when the layout moves
+alike. A `watch` takes the bare name, since it reads every graphic of it. Never read the pixel from a trace instead: a count follows the button when the layout moves
 (`examples/fixture/click_by_count.scenario.jsonc`).
 
 ## Capture a setting's tooltip

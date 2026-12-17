@@ -2434,6 +2434,12 @@ public static class ScenarioFile
     /// <summary>A GameObject name to watch: it becomes a path segment and travels in a comma-separated list, so no dot and no comma.</summary>
     static string? UiName(string name, string at, List<string> errors)
     {
+        if (InputRules.NthGraphic(name).Nth is not null)
+        {
+            errors.Add($"{at}: \"{name}\" ends in a count, which picks one graphic only for an input place or act click: watch the name without it, since a watch reads every graphic of the name");
+            return null;
+        }
+
         if (name.Length > 0 && !name.Contains('.') && !name.Contains(','))
         {
             return name;

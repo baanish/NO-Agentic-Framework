@@ -80,7 +80,7 @@ public static class InputRules
     /// <summary>
     /// A UI name split from the count that picks one of the graphics it names: <c>&lt;name&gt;[&lt;n&gt;]</c> is the nth, from 1, of
     /// those active graphics in hierarchy order, for several whose whole paths are the same, such as a row of buttons a mod makes
-    /// in one loop. A name ending in [ and digits ] is always read this way; without it Nth is null.
+    /// in one loop. A name followed by [ and a whole number ] is always read this way; without it Nth is null.
     /// </summary>
     public static (string Name, int? Nth) NthGraphic(string at)
     {
@@ -91,11 +91,11 @@ public static class InputRules
     }
 
     /// <summary>Why a UI name's count picks no graphic, or null.</summary>
-    public static string? NthError(string at) => NthGraphic(at).Nth == 0 ? $"{at}: [<n>] counts the graphics of that name from 1" : null;
+    public static string? NthError(string at) => MapIconUnit(at) is null && NthGraphic(at).Nth == 0 ? $"{at}: [<n>] counts the graphics of that name from 1" : null;
 
     /// <summary>
-    /// Graphics in hierarchy order, as Unity's Hierarchy window lists them, given each one's sibling indices from its scene root
-    /// down: a parent before its children, siblings in their order.
+    /// Graphics in hierarchy order, as Unity's Hierarchy window lists them, given each one's place there: its scene's index, then
+    /// its sibling indices from the scene root down, so a parent comes before its children and siblings keep their order.
     /// </summary>
     public static List<T> InHierarchyOrder<T>(IEnumerable<T> graphics, System.Func<T, IReadOnlyList<int>> siblings)
     {
