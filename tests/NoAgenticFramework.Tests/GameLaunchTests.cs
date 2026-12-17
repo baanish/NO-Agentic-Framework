@@ -14,6 +14,7 @@ internal static class GameLaunchTests
         ("a direct and a Steam launch pass each argument whole, one with a space and a trailing backslash included", StartInfoArguments),
         ("a batch member refuses a scenario changed from clean to live before writing anything", BatchChangedToLive),
         ("batch windows fit only in whole rows and columns", BatchWindows),
+        ("a batch above the PC's game limit is refused, 2 when the limit is unset, and a limit that is no whole number above 0 is refused", BatchLimit),
         ("the launch flag for hiding the join notice goes only to the opted-in offline game", HideJoinNotice),
         ("each throttle setting a scenario names becomes its flag with 1 or 0, and one it leaves out adds nothing", ThrottleSettings),
         ("a Steam launch's game is the first NuclearOption process not running before it, or a harness error after the bounded wait", NewGamePid),
@@ -32,6 +33,16 @@ internal static class GameLaunchTests
         Expect(BatchRun.WindowsFit(screen, (1280, 720), 4), "four exact cells");
         Expect(!BatchRun.WindowsFit(screen, (1300, 720), 3), "only two whole rows fit");
         Expect(!BatchRun.WindowsFit(screen, (2560, 1440), 2), "two full-screen windows overlap");
+    }
+
+    static void BatchLimit()
+    {
+        Expect(BatchRun.LimitRefusal(2, null) is null && BatchRun.LimitRefusal(2, " ") is null, "two games pass with the limit unset");
+        ExpectText(BatchRun.LimitRefusal(3, null)!, "a batch of 3 games is above this PC's limit of 2 (NO_AGENTIC_BATCH_MAX is unset); run at most 2 at once, or set NO_AGENTIC_BATCH_MAX to the number of games this PC keeps up with");
+        Expect(BatchRun.LimitRefusal(4, "4") is null, "a set limit allows that many");
+        ExpectText(BatchRun.LimitRefusal(5, "4")!, "a batch of 5 games is above this PC's limit of 4 (NO_AGENTIC_BATCH_MAX=4); run at most 4 at once, or set NO_AGENTIC_BATCH_MAX to the number of games this PC keeps up with");
+        foreach (string bad in new[] { "0", "-1", "two", "2.5", "+3" })
+            ExpectText(BatchRun.LimitRefusal(1, bad) ?? "", $"NO_AGENTIC_BATCH_MAX={bad} is not a whole number of games above 0");
     }
 
     static void BatchChangedToLive()

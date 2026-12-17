@@ -295,6 +295,12 @@ internal static class Program
                     (scenario, flags, attempt) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags)) with { OnAttempt = attempt }));
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
+                if (BatchRun.LimitRefusal(paths.Count, Environment.GetEnvironmentVariable(BatchRun.LimitVariable)) is { } over)
+                {
+                    Console.WriteLine($"INCONCLUSIVE setup: {over}; nothing was launched");
+                    return 2;
+                }
+
                 var members = new List<Scenario>();
                 foreach (string path in paths)
                 {
