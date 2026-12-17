@@ -6,7 +6,8 @@ namespace NoAgenticFramework.Shared;
 
 /// <summary>
 /// The pure rules of <c>input</c>, the virtual keyboard and mouse under UnityEngine.Input. One action a step: <c>key=&lt;combo&gt;</c>
-/// or <c>button=left|right|middle</c> with <c>press=down|up|tap</c>, a tap lasting <c>frames=</c> or <c>seconds=</c>;
+/// or <c>button=left|right|middle</c> with <c>press=down|up|tap</c>, a tap lasting <c>frames=</c> or <c>seconds=</c>, and a frames= tap
+/// repeated <c>taps=</c> times with <c>gap=</c> frames up between;
 /// <c>pointer=&lt;at&gt;|off</c>; <c>drag=&lt;at&gt; from=&lt;at&gt;</c> with an optional <c>button</c> and <c>frames=</c> or
 /// <c>seconds=</c>; <c>scroll=&lt;notches&gt;</c>; <c>text=&lt;characters&gt;</c>. A place is <c>&lt;x&gt;,&lt;y&gt;</c> in screen pixels
 /// from the bottom left or a UI graphic's name, as act click takes. For a named graphic, <c>anchor=&lt;x&gt;,&lt;y&gt;</c> aims the
@@ -22,7 +23,7 @@ public static class InputRules
     };
 
     public static readonly string[] Args = Actions.Concat(new[] { CommandArgs.Press, CommandArgs.From, CommandArgs.Frames, CommandArgs.Seconds,
-        CommandArgs.Anchor, CommandArgs.FromAnchor }).ToArray();
+        CommandArgs.Anchor, CommandArgs.FromAnchor, CommandArgs.Taps, CommandArgs.Gap }).ToArray();
 
     /// <summary>The mouse buttons by name, in Unity's order: Mouse0 is left.</summary>
     public static readonly string[] Buttons = { "left", "right", "middle" };
@@ -137,6 +138,11 @@ public static class InputRules
             allowed.AddRange(new[] { CommandArgs.Frames, CommandArgs.Seconds });
         }
 
+        if (pressed && press == CommandArgs.Tap)
+        {
+            allowed.AddRange(new[] { CommandArgs.Taps, CommandArgs.Gap });
+        }
+
         if (args.Keys.FirstOrDefault(k => !allowed.Contains(k)) is { } extra)
         {
             return $"{action} does not take {extra}";
@@ -208,9 +214,23 @@ public static class InputRules
         }
 
         bool frames = args.TryGetValue(CommandArgs.Frames, out var f), seconds = args.TryGetValue(CommandArgs.Seconds, out var s);
+        bool taps = args.TryGetValue(CommandArgs.Taps, out var n), gap = args.TryGetValue(CommandArgs.Gap, out var g);
         return frames == seconds ? $"{(drag ? CommandArgs.Drag : "press=tap")} takes one of frames=<count> or seconds=<sim seconds>"
             : frames && !(int.TryParse(f, NumberStyles.None, CultureInfo.InvariantCulture, out int count) && count > 0) ? $"frames={f}: a whole number of frames above 0"
             : seconds && !(double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double span) && span > 0 && !double.IsInfinity(span)) ? $"seconds={s}: sim seconds above 0"
+            : taps != gap ? "taps=<count> and gap=<frames> go together"
+            : taps && seconds ? "taps= times each tap in frames=, not seconds="
+            : taps && !(int.TryParse(n, NumberStyles.None, CultureInfo.InvariantCulture, out int tapCount) && tapCount > 1) ? $"taps={n}: a whole number of taps above 1"
+            : gap && !(int.TryParse(g, NumberStyles.None, CultureInfo.InvariantCulture, out int upFrames) && upFrames > 1) ? $"gap={g}: a whole number of frames above 1 that each key stays up between taps"
             : null;
     }
+
+    /// <summary>
+    /// Each tap's down and up frame for <c>taps=</c> taps of <c>frames=</c> frames sent on the frame before <paramref name="next"/>:
+    /// the first goes down on <paramref name="next"/>, and each later one <paramref name="gap"/> frames after the one before went up,
+    /// so the key reads up for <paramref name="gap"/> frames between taps. The gap is at least 2 because the plugin sets each later
+    /// tap on the frame before it goes down, which must come after the frame the last one went up.
+    /// </summary>
+    public static (int Down, int Up)[] TapFrames(int next, int frames, int taps, int gap) =>
+        Enumerable.Range(0, taps).Select(i => next + i * (frames + gap)).Select(down => (down, down + frames)).ToArray();
 }

@@ -552,8 +552,13 @@ mid-press; give the check after it a `within` for the mod's reaction, and end wi
 { "check": { "log": "^Fixture input Space up at frame \\d+ after 3 frames held$", "source": "NO Agentic Fixture", "since": "key" }, "within": 2, "label": "a three frame tap reads as held three frames" },
 ```
 
-`examples/fixture/input_keys_and_pointer.scenario.jsonc` drives a key, a combo read by name, a
-hover, scroll, a drag and typed text against the fixture mod.
+A double tap goes in one step, since any step between two taps can push their gap past a mod's
+window: `{ "input": { "key": "Space", "press": "tap", "frames": 2, "taps": 2, "gap": 3 } }` taps
+Space twice with the key up for 3 frames between, and the step ends after the second release. Size
+the gap in frames to sit well inside the mod's window at the run's frame rate and speed.
+
+`examples/fixture/input_keys_and_pointer.scenario.jsonc` drives a key, a double tap, a combo read by
+name, a hover, scroll, a drag and typed text against the fixture mod.
 
 ## Capture a setting's tooltip
 

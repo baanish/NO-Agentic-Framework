@@ -18,6 +18,11 @@
     { "check": { "log": "^Fixture input Space up at frame \\d+ after 3 frames held$", "source": "NO Agentic Fixture", "since": "key" }, "within": 2,
       "label": "a three frame tap reads as held three frames" },
 
+    { "mark": { "label": "double tap" } },
+    { "input": { "key": "Space", "press": "tap", "frames": 2, "taps": 2, "gap": 3 } },
+    { "check": { "log": "^Fixture input Space up at frame \\d+ after 2 frames held$", "source": "NO Agentic Fixture", "since": "double tap" },
+      "label": "a double tap's step ends after its last release, so its up line is in with no within" },
+
     { "mark": { "label": "combo" } },
     { "input": { "key": "Shift+1", "press": "tap", "frames": 2 } },
     { "check": { "log": "^Fixture input left shift down by name at frame ", "source": "NO Agentic Fixture", "since": "combo" }, "within": 2,
