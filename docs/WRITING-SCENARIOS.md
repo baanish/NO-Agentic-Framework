@@ -296,6 +296,18 @@ keeps the framework, the scenario's seeds and NOBlackBox recording into the run 
 refuses while a mod's `Build.ps1 -Install` waits for the game to exit to copy into the install; let
 it finish first.
 
+## Start on another map
+
+The templates start on Heartland, the game's default map. To start on another, copy a template's
+mission next to the scenario, set its `MapKey` to that map's path, and name the copy as the
+scenario's `"mission"`: `{ "Type": "GameWorldPrefab", "Path": "Inland" }` for Inverno, or
+`"Ignus Archipelago"` for Ignus Archipelago (`docs/REFERENCE.md`, "Lint", lists every path the
+game accepts). Then move the units onto the new map: the template's positions and airbases are
+Heartland's, so take the player's position from the new map, give it the height its terrain needs,
+and replace the airbases with that map's, by the `UniqueName`s in its asset data, or leave them
+out. [`examples/observation/inverno_airborne.scenario.jsonc`](../examples/observation/inverno_airborne.scenario.jsonc)
+flies the airborne template's Ifrit over Inverno with no airbases.
+
 ## Test a new weapon
 
 A weapon a mod adds, such as a Blueprinter `.nobp` that adds a mount to an aircraft's hardpoints, is

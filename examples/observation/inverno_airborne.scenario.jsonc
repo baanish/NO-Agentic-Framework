@@ -1,0 +1,16 @@
+// A mission on a map other than the default: the airborne template's Multirole1, moved to Inverno by its mission's
+// MapKey ("Path": "Inland"), with the template's Heartland airbases left out. The ready gate passes only once the game
+// has loaded the map and spawned the player there. The vanilla game alone: clean tier, no mod under test.
+// From the repo root: no-agentic run examples/observation/inverno_airborne.scenario.jsonc
+{
+  "mission": "inverno_airborne.mission.json",   // Multirole1 over Inverno, 4,000 m MSL at x 0, z 0, heading 0, 220 m/s
+  "mods": "clean",
+  "timeout": 90,
+  "steps": [
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "Multirole1" } ] },
+      "label": "the player flies a live Ifrit" },
+    { "fly": { "mode": "hold", "alt_msl_m": 4000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "check": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.alt_agl_m", "gt": 300 } ] }, "for": 10,
+      "label": "the Ifrit flies over Inverno's terrain for 10 s" },
+  ],
+}
