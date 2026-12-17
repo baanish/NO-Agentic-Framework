@@ -20,8 +20,8 @@
 
     { "mark": { "label": "double tap" } },
     { "input": { "key": "Space", "press": "tap", "frames": 2, "taps": 2, "gap": 3 } },
-    { "check": { "log": "^Fixture input Space up at frame \\d+ after 2 frames held$", "source": "NO Agentic Fixture", "since": "double tap" },
-      "label": "a double tap's step ends after its last release, so its up line is in with no within" },
+    { "check": { "log": "^Fixture input Space down at frame \\d+, anyKeyDown \\w+, 3 frames after its last up$", "source": "NO Agentic Fixture", "since": "double tap" },
+      "label": "the second tap goes down 3 frames after the first went up, with no within since the step ends after its release" },
 
     { "mark": { "label": "combo" } },
     { "input": { "key": "Shift+1", "press": "tap", "frames": 2 } },

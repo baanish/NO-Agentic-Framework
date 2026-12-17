@@ -224,8 +224,8 @@ assertions stay in SI.
     between taps (2 or more), all in one step, so a double tap lands inside a mod's window:
     `{ "input": { "key": "Space", "press": "tap", "frames": 2, "taps": 2, "gap": 3 } }` holds Space
     down for 2 frames, up for 3, and down for 2 again. The step ends after the last tap's release
-    frame. While taps are still to come, another press of one of its keys or a pointer move with one
-    of its buttons is refused.
+    frame. While taps are still to come, another press of one of its keys, a drag with one of its
+    buttons, or a pointer move while one of its buttons has taps to come is refused.
   - `pointer=<place>` moves the pointer there, and `pointer=off` gives it back. A click is a pointer
     step, then a `button=left press=tap frames=<count>` step, both through the game's UI as a
     person's mouse; one input step never takes both. A move or `pointer=off` sent while a mouse

@@ -75,6 +75,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
     GameObject? lateCanvas;
     float lateAt;
     int keyHeldFrames;
+    int keyUpFrame = -1;
     Vector3 pointerAt;
     GameObject? buttonCanvas;
     ConfigEntry<bool> twin = null!;
@@ -138,7 +139,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
         int frame = Time.frameCount;
         if (Input.GetKeyDown(key))
         {
-            Logger.LogInfo($"Fixture input {key} down at frame {frame}, anyKeyDown {Input.anyKeyDown}");
+            Logger.LogInfo($"Fixture input {key} down at frame {frame}, anyKeyDown {Input.anyKeyDown}" + (keyUpFrame >= 0 ? $", {frame - keyUpFrame} frames after its last up" : ""));
         }
 
         if (Input.GetKey(key) && keyHeldFrames++ == 0)
@@ -150,6 +151,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
         {
             Logger.LogInfo($"Fixture input {key} up at frame {frame} after {keyHeldFrames} frames held");
             keyHeldFrames = 0;
+            keyUpFrame = frame;
         }
 
         if (Input.GetKeyDown("left shift"))

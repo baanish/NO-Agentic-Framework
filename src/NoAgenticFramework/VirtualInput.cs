@@ -249,6 +249,11 @@ internal static class VirtualInput
                 return Plugin.Refuse("a drag is still running");
             }
 
+            if (repeats.Any(r => r.Codes.Contains(button)))
+            {
+                return Plugin.Refuse($"{button} has taps still to come; wait for its input_up");
+            }
+
             if (UpFrame(button) > Frame)
             {
                 return Plugin.Refuse($"{button} is already down");
