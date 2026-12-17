@@ -180,7 +180,9 @@ internal sealed class VideoRecorder : MonoBehaviour
             }
 
             int index = requested++;
+            var active = RenderTexture.active;
             Graphics.Blit(target, output);
+            RenderTexture.active = active;
             AsyncGPUReadback.Request(output, 0, TextureFormat.RGBA32, request =>
             {
                 byte[]? rgba = null;
