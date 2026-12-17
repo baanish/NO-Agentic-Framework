@@ -53,6 +53,7 @@ internal static class ActRulesTests
 
     static void Args()
     {
+        Expect(Error(("click", "Option[2]")) is null && Error(("click", "Option[0]"))?.StartsWith("click=Option[0]: ") == true, "click takes a UI name counted from 1");
         Expect(Error(("service", "true")) is null, "service=true");
         ExpectText(Error(("service", "True"))!, "use service=true");
         Expect(Error(("service", "true"), ("rearm", "true")) != null, "service is a separate action");

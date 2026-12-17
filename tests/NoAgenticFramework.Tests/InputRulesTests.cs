@@ -12,6 +12,7 @@ internal static class InputRulesTests
         ("a place unit:<name> is that unit's icon on the full map, by UniqueName or own, and names a unit", UnitIcon),
         ("input anchors take two fractions from 0 to 1 and apply only to named UI places", Anchors),
         ("a UI name with a slash is the end of a graphic's path in whole names; one without is its GameObject name, and a whole path picks its own graphic first", GraphicPath),
+        ("a UI name ending in [<n>] picks the nth graphic of that name, from 1, in hierarchy order; [0] is refused", NthGraphic),
         ("a combo names Unity KeyCodes, Shift and a bare digit as the left shift and the number row; a by-name read maps Unity's key names onto them", Keys),
         ("a pointer move or pointer=off sent while a mouse button is due to go up takes effect the frame after it goes up, so the click lands; else the next frame", PointerFrame),
         ("a scroll reaches Zoom View only while a Mouse map that binds it is on, so a mod or the chat box switching the Mouse maps off stops it", WheelZoomsView),
@@ -109,6 +110,28 @@ internal static class InputRulesTests
         ExpectText(Kept("Canvas/Panel/Button"), "Canvas/Panel/Button");
         ExpectText(Kept("Panel/Button"), "GameUI/Canvas/Panel/Button Canvas/Panel/Button Button");
         ExpectText(Kept("Button"), "GameUI/Canvas/Panel/Button Canvas/Panel/Button Button");
+    }
+
+    static void NthGraphic()
+    {
+        Expect(InputRules.NthGraphic("Option[2]") == ("Option", 2) && InputRules.NthGraphic("Strip/Option[12]") == ("Strip/Option", 12), "a count after a name or a path");
+        foreach (string plain in new[] { "Option", "Option[]", "Option[x]", "Option[-1]", "Option[2]x", "[2]", "Option(2)" })
+        {
+            Expect(InputRules.NthGraphic(plain) == (plain, null), $"{plain} carries no count");
+        }
+
+        ExpectText(Error(("pointer", "Option[0]"))!, "Option[0]: [<n>] counts the graphics of that name from 1");
+        ExpectText(Error(("drag", "Option[1]"), ("from", "Strip/Option[0]"), ("frames", "5"))!, "Strip/Option[0]: [<n>] counts the graphics of that name from 1");
+        Expect(Error(("pointer", "Option[3]")) is null && Error(("drag", "Option[1]"), ("from", "Option[2]"), ("frames", "5")) is null, "a counted name is a place");
+
+        var tree = new Dictionary<string, int[]>
+        {
+            ["Canvas"] = new[] { 1 }, ["Strip/Option c"] = new[] { 1, 0, 2 }, ["Strip/Option a"] = new[] { 1, 0, 0 },
+            ["Strip/Option b"] = new[] { 1, 0, 1 }, ["Strip"] = new[] { 1, 0 }, ["Strip/Option a/Label"] = new[] { 1, 0, 0, 0 },
+            ["Earlier root"] = new[] { 0, 5 }, ["Strip/Option k"] = new[] { 1, 0, 10 },
+        };
+        ExpectText(string.Join(", ", InputRules.InHierarchyOrder(tree.Keys, k => tree[k])),
+            "Earlier root, Canvas, Strip, Strip/Option a, Strip/Option a/Label, Strip/Option b, Strip/Option c, Strip/Option k");
     }
 
     static void Keys()

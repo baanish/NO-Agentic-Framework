@@ -213,7 +213,7 @@ assertions stay in SI.
   `unit:<UniqueName>` or `unit:own` for where that unit's icon sits on the open full map when the
   step runs (refused while the map is closed, the player's side shows no icon for it, or the icon is
   off the screen), or a UI graphic's name (`call ui` lists them), whose centre it means, with
-  `<Parent>/<name>` picking one of several of that name as `act click` does:
+  `<Parent>/<name>` and `<name>[<n>]` picking one of several of that name as `act click` does:
   - `key=<KeyCode>` or a combo such as `key=Shift+1` or `key=LeftControl+S` (`Shift`, `Ctrl` and
     `Alt` are the left ones, `up`, `down`, `left` and `right` the arrows, a bare digit the number
     row), or `button=left|right|middle`, with `press=down`, `up` or `tap`. A tap holds for
@@ -746,11 +746,15 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   first a raycast at its centre reaches; to pick one of them, end the name with its parents as
   `call ui` prints its path, `click=<Parent>/<name>`, which matches only a graphic whose path ends
   in those whole names, and a whole path picks its own graphic before deeper ones that end the same
-  way. A handler that cancels the press cancels the click. A Button, a Toggle or an airbase's map
-  icon reacts, with the game minimized and without the foreground, and an observer may click. Game
-  code that reads the real cursor (`Input.mousePosition`) does not see it: a unit's map icon, map
-  panning and waypoints (`examples/fixture/click_button.scenario.jsonc`;
-  `click_by_path.scenario.jsonc` picks one of two same-named buttons).
+  way. When several share that whole path, as a row of buttons a mod makes in one loop does, end
+  the name with a count from 1, `click=<name>[<n>]` or `click=<Parent>/<name>[<n>]`, for the nth of
+  them that is active, in hierarchy order (parents first, siblings in their order); a name that ends
+  in `[` and digits and `]` is always read as a count. A handler that cancels the press cancels the
+  click. A Button, a Toggle or an airbase's map icon reacts, with the game minimized and without the
+  foreground, and an observer may click. Game code that reads the real cursor (`Input.mousePosition`)
+  does not see it: a unit's map icon, map panning and waypoints
+  (`examples/fixture/click_button.scenario.jsonc`; `click_by_path.scenario.jsonc` picks one of two
+  same-named buttons).
 - `map=open|close` opens or closes the full map with the Map key's own calls (DynamicMap's Maximize
   and Minimize), with the game minimized and without the foreground, and an observer may use it;
   `map_open` reads which (`examples/actions/open_map.scenario.jsonc`). It is refused while the

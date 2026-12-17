@@ -943,7 +943,7 @@ public static class ScenarioFile
         Line("  fly fixed-wing mode=gun, the selected fixed forward gun's lead on a unit, never firing", new[] { "target=<UniqueName> throttle=0..1", "[bank_deg=1..85] [max_g=1.5..9] [floor_m=10..5000]" });
         Line("  fly helicopter", new[] { "mode=hold alt_agl_m= hdg_deg= [pitch_deg=]", "mode=hold alt_agl_m= (face= or x= z=)", "mode=takeoff alt_agl_m= hdg_deg=", "mode=land (nearest vertical point)", "mode=off" });
         Line($"  {CommandNames.Hangar} actions, exactly one a step ({CommandArgs.Weapon} with {CommandArgs.Station}), for a player with no aircraft", HangarRules.Actions);
-        Line($"  {CommandNames.Input} actions, exactly one a step (a place is <x>,<y> in screen pixels, unit:<UniqueName>|unit:own for that unit's icon on the open full map, or a UI graphic's name or <Parent>/<name>)", new[] {
+        Line($"  {CommandNames.Input} actions, exactly one a step (a place is <x>,<y> in screen pixels, unit:<UniqueName>|unit:own for that unit's icon on the open full map, or a UI graphic's name, <Parent>/<name> or <name>[<n>])", new[] {
             $"{CommandArgs.Key}=<KeyCode[+KeyCode]> or {CommandArgs.Button}={string.Join("|", InputRules.Buttons)}, with {CommandArgs.Press}={string.Join("|", InputRules.Presses)}",
             $"{CommandArgs.Pointer}=<place>|{CommandArgs.ModeOff}", $"{CommandArgs.Drag}=<place> with {CommandArgs.From}=<place> and an optional {CommandArgs.Button}",
             $"{CommandArgs.Anchor}=<x>,<y> for a named UI pointer or drag end, {CommandArgs.FromAnchor}=<x>,<y> for a named UI drag start (rect fractions from 0 to 1, bottom left to top right)",
