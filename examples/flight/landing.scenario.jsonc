@@ -10,7 +10,6 @@
 {
   "mission": "airborne",   // Multirole1 for Primeva at 3,000 m MSL, heading north, 7 km south of Sandrift Airbase (Primeva)
   "mods": "clean",
-  "ui": ["compass"],
   "timeout": 480,
   "steps": [
     { "fly": { "mode": "hold", "alt_msl_m": 1200, "hdg_deg": 180, "throttle": 0.8 } },
@@ -25,7 +24,7 @@
     { "check": { "path": "truth.ai.own.state", "eq": "Joining Pattern" }, "within": 2, "label": "the player's pilot joins the pattern in the game's landing state" },
     { "wait": { "event": "touchdown", "since": "land" }, "timeout": 240, "label": "touchdown" },
     { "wait": { "all": [ { "path": "fly.mode", "eq": "off" }, { "path": "own.gs_mps", "lt": 0.5 } ] }, "timeout": 60, "label": "stopped, and the hand-off over" },
-    { "check": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.alt_agl_m", "lt": 1 }, { "path": "own.gs_mps", "lt": 1 }, { "visible": "compass" },
+    { "check": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.alt_agl_m", "lt": 1 }, { "path": "own.gs_mps", "lt": 1 }, { "path": "hud.shown", "eq": true },
                           { "not": { "event": "damage", "since": "land" } }, { "not": { "event": "eject", "since": "land" } },
                           { "not": { "event": "destroyed", "since": "land" } } ] },
       "for": 5, "label": "stopped on the ground, undamaged, no eject, not destroyed, the flight HUD up" },

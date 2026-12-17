@@ -1443,6 +1443,17 @@ public static class SampleFields
     /// <summary>The full map's zoom level (DynamicMap.GetZoomLevel), 1 to 40, which the mouse wheel's Zoom View changes.</summary>
     public const string MapZoom = "map_zoom";
 
+    /// <summary>
+    /// The flight HUD: <see cref="Mode"/> is the game's HUD mode (HUDModeManager.CurrentMode), <see cref="Hud3d"/> for the cockpit's
+    /// physical HUD or <see cref="Hud2d"/> for the screen canvas, absent before the manager exists; <see cref="Shown"/> is true while
+    /// the flight HUD's canvas is active, which PilotPlayerState.LeaveState turns off. In 3D mode the canvas's compass is hidden and
+    /// the HUD is meshes the <c>ui</c> readback cannot watch, so a check that the HUD stayed up reads <c>hud.shown</c>.
+    /// </summary>
+    public const string Hud = "hud";
+
+    public const string Shown = "shown";
+    public const string Hud3d = "3d", Hud2d = "2d";
+
     /// <summary>Wall milliseconds the plugin spent reading the game and serializing this sample, before writing it.</summary>
     public const string SampleMs = "sample_ms";
 
@@ -1527,6 +1538,8 @@ public static class SampleFields
     public const string OwnRollDeg = Own + "." + RollDeg;
     public const string OwnGear = Own + "." + Gear;
     public const string FlyMode = Fly + "." + Mode;
+    public const string HudMode = Hud + "." + Mode;
+    public const string HudShown = Hud + "." + Shown;
     public const string ThreatsMissiles = Threats + "." + Missiles;
     public const string OwnPilot = Own + "." + Pilot;
     public const string OwnEngines = Own + "." + Engines;
@@ -1561,14 +1574,14 @@ public static class SampleFields
     };
 
     /// <summary>Paths written as true/false.</summary>
-    public static readonly IReadOnlyList<string> Bools = new[] { OwnAlive, P(Own, Station, Ready), P(Own, Station, Safety), P(OwnStations, AnyKey, Ready), P(Contacts, AnyKey, Live), Focused, MapOpen }.Concat(HangarRules.Bools).ToArray();
+    public static readonly IReadOnlyList<string> Bools = new[] { OwnAlive, P(Own, Station, Ready), P(Own, Station, Safety), P(OwnStations, AnyKey, Ready), P(Contacts, AnyKey, Live), Focused, MapOpen, HudShown }.Concat(HangarRules.Bools).ToArray();
 
     /// <summary>Paths written as strings.</summary>
     public static readonly IReadOnlyList<string> Strings = new[]
     {
         OwnName, OwnType, OwnGear, P(Own, Station, Name), P(Own, Target), P(Contacts, AnyKey, Name), P(Contacts, AnyKey, Type), P(Contacts, AnyKey, Side),
         P(ThreatsMissiles, AnyKey, Name), P(ThreatsMissiles, AnyKey, Type), P(ThreatsMissiles, AnyKey, Marker), FlyMode,
-        OwnPilot, P(OwnEngines, AnyKey, Name), P(OwnEngines, AnyKey, Type), P(OwnEngines, AnyKey, Part), P(OwnStations, AnyKey, Name), P(OwnStations, AnyKey, Weapon), P(OwnMissiles, AnyKey, Name), P(OwnMissiles, AnyKey, Type), P(Camera, Mode), P(Camera, Target),
+        OwnPilot, P(OwnEngines, AnyKey, Name), P(OwnEngines, AnyKey, Type), P(OwnEngines, AnyKey, Part), P(OwnStations, AnyKey, Name), P(OwnStations, AnyKey, Weapon), P(OwnMissiles, AnyKey, Name), P(OwnMissiles, AnyKey, Type), P(Camera, Mode), P(Camera, Target), HudMode,
     }.Concat(HangarRules.Strings).ToArray();
 
     /// <summary>Paths written as numbers.</summary>
@@ -1605,6 +1618,7 @@ public static class SampleFields
         [P(ThreatsMissiles, AnyKey, Marker)] = new[] { MarkerLive, MarkerOutdated, MarkerNone },
         [FlyMode] = CommandArgs.FlyModes,
         [OwnPilot] = PilotStates,
+        [HudMode] = new[] { Hud3d, Hud2d },
         [HangarRules.BlockedPath] = HangarRules.BlockedReasons,
     };
 
