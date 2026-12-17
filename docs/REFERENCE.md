@@ -239,8 +239,9 @@ assertions stay in SI.
   - A change shows from the frame the reply names, and a down, an up, a scroll and typed text last
     that one frame, as Unity's do. A tap or a drag step ends on its `input_up` event, written the
     frame after its last key or button went up, so the next step's input never lands mid-press; a
-    check after it still takes a `within` for the mod's reaction
-    (`examples/fixture/input_keys_and_pointer.scenario.jsonc`). While the framework
+    check after it still takes a `within` for the mod's reaction. To act or check while a key is
+    held, use a `press=down` step and a `press=up` step instead
+    (`examples/fixture/input_keys_and_pointer.scenario.jsonc` does both). While the framework
     drives the pointer, the PC's own mice are disabled in the game, since Unity's UI shares one
     pointer among every mouse and a nudge of the real one would move it. `pointer=off`, a takeover
     and a stage hand-off remove the virtual mouse, enable the real mice again and restore the cursor

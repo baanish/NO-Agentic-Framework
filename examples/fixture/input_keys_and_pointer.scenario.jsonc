@@ -36,10 +36,11 @@
       "label": "two notches down read as -2 through UnityEngine.Input" },
 
     { "mark": { "label": "tap and move" } },
-    { "input": { "button": "left", "press": "tap", "frames": 30 } },
+    { "input": { "button": "left", "press": "down" } },
+    { "input": { "button": "left", "press": "up" } },
     { "input": { "pointer": "200,200" } },
     { "check": { "log": "^Fixture button clicked$", "source": "NO Agentic Fixture", "since": "tap and move" }, "within": 6,
-      "label": "a pointer move sent during a tap waits for the release, so the click lands" },
+      "label": "a pointer move sent while the button is due to go up waits for the release, so the click lands" },
 
     { "mark": { "label": "anchored drag" } },
     { "input": { "drag": "AgenticFixtureButton", "anchor": "0.875,0.75", "from": "AgenticFixtureButton", "from_anchor": "0.125,0.25", "frames": 10 } },
@@ -75,9 +76,10 @@
     { "input": { "pointer": "AgenticFixtureButton" } },
     { "check": { "log": "^Fixture pointer enter at ", "source": "NO Agentic Fixture", "since": "tap and off" }, "within": 2,
       "label": "the pointer is back on the button" },
-    { "input": { "button": "left", "press": "tap", "frames": 30 } },
+    { "input": { "button": "left", "press": "down" } },
+    { "input": { "button": "left", "press": "up" } },
     { "input": { "pointer": "off" } },
     { "check": { "log": "^Fixture button clicked$", "source": "NO Agentic Fixture", "since": "tap and off" }, "within": 6,
-      "label": "pointer=off sent during a tap waits for the release, so the click lands" },
+      "label": "pointer=off sent while the button is due to go up waits for the release, so the click lands" },
   ],
 }
