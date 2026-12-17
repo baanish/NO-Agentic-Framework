@@ -85,9 +85,9 @@ public static class InputRules
     public static (string Name, int? Nth) NthGraphic(string at)
     {
         int open = at.LastIndexOf('[');
-        return open > 0 && at[at.Length - 1] == ']'
-            && int.TryParse(at.Substring(open + 1, at.Length - open - 2), NumberStyles.None, CultureInfo.InvariantCulture, out int n)
-            ? (at.Substring(0, open), n) : (at, null);
+        string digits = open > 0 && at[at.Length - 1] == ']' ? at.Substring(open + 1, at.Length - open - 2) : "";
+        return digits.Length > 0 && digits.All(c => c is >= '0' and <= '9')
+            ? (at.Substring(0, open), int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : int.MaxValue) : (at, null);
     }
 
     /// <summary>Why a UI name's count picks no graphic, or null.</summary>

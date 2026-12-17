@@ -115,6 +115,7 @@ internal static class InputRulesTests
     static void NthGraphic()
     {
         Expect(InputRules.NthGraphic("Option[2]") == ("Option", 2) && InputRules.NthGraphic("Strip/Option[12]") == ("Strip/Option", 12), "a count after a name or a path");
+        Expect(InputRules.NthGraphic("Option[99999999999]") == ("Option", int.MaxValue), "a count past int range stays a count, which no row of graphics reaches");
         foreach (string plain in new[] { "Option", "Option[]", "Option[x]", "Option[-1]", "Option[2]x", "[2]", "Option(2)" })
         {
             Expect(InputRules.NthGraphic(plain) == (plain, null), $"{plain} carries no count");
