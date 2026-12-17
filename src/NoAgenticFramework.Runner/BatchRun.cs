@@ -25,7 +25,7 @@ internal static class BatchRun
 
     /// <summary>
     /// The most games a batch may run at once on this PC, a whole number above 0, set outside the repo since what a PC holds
-    /// varies by PC and by what else it is doing; unset, it is <see cref="DefaultLimit"/>, which the smallest PC measured holds.
+    /// varies by PC and by what else it is doing; unset, it is <see cref="DefaultLimit"/>, a conservative default.
     /// </summary>
     internal const string LimitVariable = "NO_AGENTIC_BATCH_MAX";
     internal const int DefaultLimit = 2;

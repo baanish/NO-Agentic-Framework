@@ -408,9 +408,11 @@ is free, wait.
   the limit and where it came from. Split the scenarios into batches of at most the limit. What a
   PC holds changes with what else it is doing, so set the limit per user
   (`[Environment]::SetEnvironmentVariable('NO_AGENTIC_BATCH_MAX', '4', 'User')` in PowerShell) to
-  the N found as below for the PC's usual load, and lower it while the PC is busy. A new shell, or a
-  restarted MCP server, reads a changed value. To size N above the limit, raise it for one shell
-  (`$env:NO_AGENTIC_BATCH_MAX = 3`).
+  the N found as below for the PC's usual load, and lower it while the PC is busy. A process reads
+  the user value only when it starts from a fresh sign-in environment (a terminal or agent opened
+  from the Start menu or Explorer after the change); one started from an older shell or agent,
+  including the MCP server it starts, keeps the old value. To size N above the limit, raise it for
+  the CLI in one shell (`$env:NO_AGENTIC_BATCH_MAX = 3`), which reaches no MCP server.
 - Before anything launches it refuses (exit 2, INCONCLUSIVE `setup:`) a group scenario, a `live` one
   (it writes the install every member shares), one with a `perf` or `slices` step (the other games
   would skew its frame times), and under `--headless` one with a `screenshot` or `video` step.
