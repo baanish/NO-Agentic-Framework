@@ -24,7 +24,7 @@
       "label": "the pilot ejected, and the aircraft left behind is not reported destroyed" },
 
     { "restart": {} },   // waits for mission_ready
-    { "check": { "event": "mission_ready", "bound": "warning_on warning_off own_launch missile_end damage destroyed eject returned touchdown gear part_detached" },
+    { "check": { "event": "mission_ready", "bound": "warning_on warning_off own_launch missile_end damage destroyed eject returned touchdown gear part_detached mission_end kill" },
       "label": "the new mission is ready with every subscription bound to the new aircraft" },
     { "check": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.hp_frac", "eq": 1 }, { "path": "own.alt_msl_m", "near": 3000, "tol": 50 },
                           { "path": "fly.mode", "eq": "off" }, { "visible": "AgenticFixtureArrow" } ] }, "within": 2,
