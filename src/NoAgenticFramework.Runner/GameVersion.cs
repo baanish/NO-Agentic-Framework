@@ -45,7 +45,8 @@ public static partial class GameVersion
             : throw new IOException($"expected one game version in {named}, found {(found.Count == 0 ? "none" : string.Join(", ", found.Select(f => f.Version)))}");
     }
 
-    public sealed record Label(string File, int Line, string Declared);
+    /// <summary>A label found in a file; <paramref name="Prose"/> when it is "Nuclear Option 0.x" text rather than a key or a "game version" field.</summary>
+    public sealed record Label(string File, int Line, string Declared, bool Prose = false);
 
     /// <summary>
     /// The game version labels in each file, or, for a folder, in its README and INSTALL files and its JSON files, below
@@ -62,7 +63,7 @@ public static partial class GameVersion
             foreach (string file in files)
             {
                 string text = File.ReadAllText(file);
-                labels.AddRange(LabelPattern().Matches(text).Select(m => new Label(file, text.AsSpan(0, m.Index).Count('\n') + 1, m.Groups["v"].Value)));
+                labels.AddRange(LabelPattern().Matches(text).Select(m => new Label(file, text.AsSpan(0, m.Index).Count('\n') + 1, m.Groups["v"].Value, m.Groups["prose"].Success)));
             }
         }
         return labels;
@@ -84,7 +85,7 @@ public static partial class GameVersion
     /// <summary>Prints each label against the installed version; exit 0 when every one matches, 1 on a mismatch, 2 when none is found.</summary>
     public static int Check(string installed, IReadOnlyList<string> paths, TextWriter output)
     {
-        var labels = FindLabels(paths).Where(l => !Newer(l.Declared, installed)).ToList();
+        var labels = FindLabels(paths).Where(l => !(l.Prose && Newer(l.Declared, installed))).ToList();
         if (labels.Count == 0)
         {
             output.WriteLine($"no game version label in {string.Join(", ", paths)}: nothing was checked");
@@ -103,11 +104,14 @@ public static partial class GameVersion
     }
 
     /// <summary>
-    /// A label naming a version after the installed one names a game still to come ("expect Nuclear Option 0.36 to break
-    /// it"), not the one a release declares, so it is no label; one naming an older version is a stale label.
+    /// Prose naming a version after the installed one names a game still to come ("expect Nuclear Option 0.36 to break it"),
+    /// not the one a release declares, so it is no label; a <c>gameVersion</c> key or a "game version" field naming one is a
+    /// mismatch, and prose naming an older version is a stale label. 0.35 and 0.35.0 are the same version here.
     /// </summary>
     static bool Newer(string declared, string installed) =>
-        Version.TryParse(declared, out var d) && Version.TryParse(installed, out var i) && d > i;
+        Version.TryParse(Padded(declared), out var d) && Version.TryParse(Padded(installed), out var i) && d > i;
+
+    static string Padded(string version) => version.Count(c => c == '.') == 1 ? version + ".0" : version;
 
     [GeneratedRegex(@"(?<len>[\x03-\x0f])\x00\x00\x00(?<v>0\.\d+(?:\.\d+)?)(?![\d.])")]
     private static partial Regex InstalledVersionText();
@@ -118,6 +122,6 @@ public static partial class GameVersion
     [GeneratedRegex(@"^level\d+$")]
     private static partial Regex SceneFile();
 
-    [GeneratedRegex(@"(?<!\w)gameVersion[""']?\s*[:=]\s*[""'](?<v>\d+\.\d+(?:\.\d+)?)[""']|Nuclear Option(?: Early Access)?(?:[ \t]+|[ \t]*\r?\n[ \t]*)`?v?(?<v>\d+\.\d+(?:\.\d+)?)(?![\d.]*\d)|game version[:=*|#\s]*`?v?(?<v>\d+\.\d+(?:\.\d+)?)(?![\d.]*\d)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<!\w)gameVersion[""']?\s*[:=]\s*[""'](?<v>\d+\.\d+(?:\.\d+)?)[""']|(?<prose>Nuclear Option)(?: Early Access)?(?:[ \t]+|[ \t]*\r?\n[ \t]*)`?v?(?<v>\d+\.\d+(?:\.\d+)?)(?![\d.]*\d)|game version[:=*|#\s]*`?v?(?<v>\d+\.\d+(?:\.\d+)?)(?![\d.]*\d)", RegexOptions.IgnoreCase)]
     private static partial Regex LabelPattern();
 }

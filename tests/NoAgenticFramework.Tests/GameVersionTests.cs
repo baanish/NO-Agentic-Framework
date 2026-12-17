@@ -15,6 +15,7 @@ internal static class GameVersionTests
         ("a mod whose labels name the installed game passes, past a label wrapped onto the next line, a heading before a version paragraph, a template placeholder, a future version, a previousGameVersion key, Unity's Library and a logs folder", CurrentModPasses),
         ("a mod folder with no game version label is not a pass", NoLabelIsNoPass),
         ("a mod whose labels name a two-number installed game passes, past a newer version a line expects to break it", TwoNumberLabelsPass),
+        ("a gameVersion key naming a game after the installed one is a mismatch, not a version still to come", NewerKeyFails),
     };
 
     static string Dir(string name) => Fixture(Path.Combine("game_version", name));
@@ -97,5 +98,17 @@ internal static class GameVersionTests
 
             """.Replace("\r\n", "\n"));
         Expect(exit == 0, $"exit {exit}, expected 0");
+    }
+
+    static void NewerKeyFails()
+    {
+        var (exit, output) = Check("mod_two_part", "0.34.6");
+        string mod = Dir("mod_two_part");
+        ExpectText(output, $"""
+            MISMATCH {Path.Combine(mod, "modinfo.json")}:3 declares 0.35
+            game 0.34.6: 1 of 1 labels declare another game version; set them to 0.34.6 from no-agentic game-version, never by hand
+
+            """.Replace("\r\n", "\n"));
+        Expect(exit == 1, $"exit {exit}, expected 1");
     }
 }

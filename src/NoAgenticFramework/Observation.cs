@@ -60,6 +60,7 @@ internal sealed class Observation
     readonly UiReadback ui;
     readonly Stopwatch clock = new();
     readonly List<UnitPart> parts = new();
+    readonly HashSet<UnitPart> detached = new();
     readonly List<LandingGear> gears = new();
     readonly List<Airbrake> airbrakes = new();
     readonly List<ControlSurface> splits = new();
@@ -364,17 +365,16 @@ internal sealed class Observation
         }
 
         parts.Clear();
+        detached.Clear();
         parts.AddRange(ac.GetAllParts());
         parts.ForEach(p => p.onApplyDamage += PartDamage);
         parts.ForEach(p => p.OnDetach += PartLost);
-        parts.ForEach(p => p.OnDetach += PartDetached);
     }
 
     void UnbindParts()
     {
         parts.ForEach(p => p.onApplyDamage -= PartDamage);
         parts.ForEach(p => p.OnDetach -= PartLost);
-        parts.ForEach(p => p.OnDetach -= PartDetached);
     }
 
     void Unbind()
@@ -936,19 +936,28 @@ internal sealed class Observation
     /// A part leaving the aircraft, torn off or with the part it hangs from (UnitPart.Break, UnitPart_OnParentDetach), and a
     /// landing gear breaking (LandingGear.BreakWheel) apply no damage, so each counts as a part with no amount: in run
     /// 20261003-183742-sortie the taxi broke the nose gear in the dirt by Sandrift's service point, then a part came off,
-    /// and no damage event was written.
+    /// and no damage event was written. A part counts once: in simple physics a part that went with its parent then breaks
+    /// too (AeroPart.UnitPart_OnParentDetach), raising OnDetach again.
     /// </summary>
-    void PartLost(UnitPart _)
+    void PartLost(UnitPart part)
     {
+        if (!detached.Add(part))
+        {
+            return;
+        }
+
         if (!Wrecked)
         {
             damagedParts++;
         }
+
+        PartDetached(part);
     }
 
     /// <summary>
-    /// The part torn off at its joint (UnitPart.Break marks it Broken, UnitPart.cs:406-415), not the parts that go with it, whose
-    /// OnDetach comes from their parent's. Told after destroyed too, unlike damage: the order a break-up took is the point.
+    /// The part torn off at its joint (UnitPart.Break marks it Broken before its first OnDetach, UnitPart.cs:406-415), not the
+    /// parts that go with it, whose first OnDetach comes from their parent's. Told after destroyed too, unlike damage: the
+    /// order a break-up took is the point.
     /// </summary>
     void PartDetached(UnitPart part)
     {
