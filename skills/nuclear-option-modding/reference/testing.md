@@ -175,9 +175,9 @@ ask it for only the receipt, and judge that against the criteria you set beforeh
   the script's screen capture clips to white on a display with Windows HDR on. Shoot at the
   resolutions players use.
 - To check a map feature, frame it on the ground, not in the air (the map follows a moving jet):
-  start from the `runway_start` template with `MapKey.Path` set to one of the map's keys (`Terrain_naval` is
-  Ignus; `docs/REFERENCE.md`, "Lint", lists them), the jet on the field at runway height plus 3.75 m, and give the airbase to the player's
-  faction by its `UniqueName` from the asset data (Feldspar is "City Airport"). Zoom centres on the
+  start from the `runway_start` template with `MapKey.Path` set to one of the map's keys
+  (`Terrain_naval` is Ignus; `docs/REFERENCE.md`, "Lint", lists them), the jet on the field at
+  runway height plus 3.75 m, and give the airbase to the player's faction by its `UniqueName` from the asset data (Feldspar is "City Airport"). Zoom centres on the
   map, so pan with `Drive-GameWindow.ps1 -Action drag`, then `call screenshot name=<name>`, and
   once the run's `shots/<name>.png` is written, crop it at native resolution. Use a `--resolution`
   that fits the monitor running the game and keeps the map text readable. At 1600x900, size-8 map
