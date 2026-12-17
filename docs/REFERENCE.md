@@ -237,8 +237,11 @@ assertions stay in SI.
     The reply's `zoom_view` says whether Zoom View got them.
   - `text=<characters>` types them in one frame through `Input.inputString`.
   - A change shows from the frame the reply names, and a down, an up, a scroll and typed text last
-    that one frame, as Unity's do. A step doesn't wait out a tap or a drag, so a check after it
-    takes a `within` (`examples/fixture/input_keys_and_pointer.scenario.jsonc`). While the framework
+    that one frame, as Unity's do. A tap or a drag step ends on its `input_up` event, written the
+    frame after its last key or button went up, so the next step's input never lands mid-press; a
+    check after it still takes a `within` for the mod's reaction. To act or check while a key is
+    held, use a `press=down` step and a `press=up` step instead
+    (`examples/fixture/input_keys_and_pointer.scenario.jsonc` does both). While the framework
     drives the pointer, the PC's own mice are disabled in the game, since Unity's UI shares one
     pointer among every mouse and a nudge of the real one would move it. `pointer=off`, a takeover
     and a stage hand-off remove the virtual mouse, enable the real mice again and restore the cursor
@@ -1166,7 +1169,8 @@ commands at the stop. Only another `time lockstep=<positive integer>` advances t
   or `time lockstep=off` to resume.
 - In a launch session, queue `call mark label=next at_step=next` at a stop. It runs on the first
   step of the next advance. A later stamp stays queued until the clock reaches it. A scenario
-  waits for a stamped command to run, so lint refuses stamps, `sleep` and `slices` during a hold.
+  waits for a stamped command to run, so lint refuses stamps, `sleep` and `slices` during a hold,
+  and an `input` timed in `seconds=`, which would never let go.
 - At a stop, physics and sim time stand still. Rendering, `Update`, input, UI, trace sampling,
   command handling and idle quit continue. Scenario waits, holds and deadlines count wall seconds.
   Mission objectives still run their checks every frame. A mod can read a wall clock or draw random
@@ -1737,7 +1741,7 @@ Truth paths read what no player sees.
   events by the framework.
 - Lint pairs them. A `freeze` needs an `unfreeze` after it, an `unfreeze` needs a `freeze` before
   it, and a freeze can't nest in another. `time`, `restart`, `sleep` and `slices` between them are
-  refused. The plugin refuses `time` while frozen, a second `freeze`, and an `unfreeze` with nothing
+  refused, and so is an `input` timed in `seconds=`, which would never let go. The plugin refuses `time` while frozen, a second `freeze`, and an `unfreeze` with nothing
   frozen.
 - A step that ends the run between them leaves the freeze standing, and the runner sends `unfreeze`
   after the last step, so a launch session's game runs on. A takeover with the takeover key sets 1x

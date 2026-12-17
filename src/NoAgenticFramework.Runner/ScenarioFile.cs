@@ -577,6 +577,10 @@ public static class ScenarioFile
                     {
                         errors.Add($"{at}: a scenario waits for at_step to run; use time lockstep=off first");
                     }
+                    else if (lockstep && step.Kind == CommandNames.Input && step.Args.Any(a => a.StartsWith(CommandArgs.Seconds + "=", StringComparison.Ordinal)))
+                    {
+                        errors.Add($"{at}: lockstep holds sim time, so an input timed in seconds would never let go; time it in frames or use time lockstep=off first");
+                    }
                     else if (lockstep && step.Kind is CommandNames.Time or CommandNames.Freeze or CommandNames.Restart or CommandNames.Video
                         or CommandNames.Perf or StepKinds.Sleep or StepKinds.Slices)
                     {
@@ -1627,6 +1631,8 @@ public static class ScenarioFile
             CommandNames.Unfreeze when open is null => $"{at}: an unfreeze with no freeze before it",
             CommandNames.Time or CommandNames.Restart or StepKinds.Sleep or StepKinds.Slices when open is not null =>
                 $"{at}: {step.Kind} is refused while the freeze at {open} holds sim time; unfreeze before it",
+            CommandNames.Input when open is not null && step.Args.Any(a => a.StartsWith(CommandArgs.Seconds + "=", StringComparison.Ordinal)) =>
+                $"{at}: an input timed in seconds is refused while the freeze at {open} holds sim time, since it would never let go; time it in frames or unfreeze before it",
             _ => null,
         };
     }

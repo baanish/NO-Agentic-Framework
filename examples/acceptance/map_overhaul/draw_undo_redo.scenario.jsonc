@@ -23,8 +23,6 @@
     { "input": { "drag": "720,420", "from": "560,300", "seconds": 0.5 } },
     { "watch": { "ui": "Strokes" } },
     { "check": { "path": "ui.Strokes.count", "eq": 1 }, "within": 2, "label": "a drag with Pen draws a drawing" },
-    // A step doesn't wait out a drag, so Z waits until the drag has released.
-    { "wait": { "path": "own.alive", "eq": true }, "hold": 1, "timeout": 5, "label": "the drag has released" },
     { "screenshot": { "name": "drawn" } },
     { "input": { "key": "Z", "press": "tap", "frames": 2 } },
     { "screenshot": { "name": "after_undo" } },

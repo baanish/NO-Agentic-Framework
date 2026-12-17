@@ -306,7 +306,7 @@ public sealed class Plugin : BaseUnityPlugin
         group?.Tick();
         remote?.Tick();
         notice.Tick();
-        VirtualInput.Tick();
+        VirtualInput.Tick(trace);
         Tracking.Tick(trace);
         SeededRun.Tick();
         string gate = Gate(out string why);

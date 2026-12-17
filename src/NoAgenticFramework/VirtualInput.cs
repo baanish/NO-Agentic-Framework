@@ -43,6 +43,9 @@ internal static class VirtualInput
 
     static (Vector3 From, Vector3 To, KeyCode Button, int Start, float StartTime, int Frames, float Seconds)? dragging;
 
+    /// <summary>Each tap's or drag's keys or button, told in an input_up event once every one has gone up.</summary>
+    static readonly List<KeyCode[]> letGo = new();
+
     public static string Missing = "";
 
     static int Frame => Time.frameCount;
@@ -75,6 +78,7 @@ internal static class VirtualInput
     {
         Keys.Clear();
         releases.Clear();
+        letGo.Clear();
         ReleasePointer();
         scrollFrame = typedFrame = -1;
     }
@@ -244,6 +248,7 @@ internal static class VirtualInput
             Move(from, next);
             Keys[button] = (next, int.MaxValue);
             dragging = (from, end, button, next, Time.time, frames, seconds);
+            letGo.Add(new[] { button });
             return Plugin.Ok((ReplyFields.Frame, next));
         }
 
@@ -272,6 +277,11 @@ internal static class VirtualInput
         if (seconds > 0f)
         {
             releases.Add((keys.ToArray(), Time.time + seconds));
+        }
+
+        if (args[CommandArgs.Press] == CommandArgs.Tap)
+        {
+            letGo.Add(keys.ToArray());
         }
 
         return Plugin.Ok((CommandArgs.Key, string.Join("+", keys)), (ReplyFields.Frame, up ? Keys[keys[0]].Up : next));
@@ -347,10 +357,18 @@ internal static class VirtualInput
 
     /// <summary>
     /// Each frame, from the plugin's Update: gives the pointer back once a pointer=off's frame comes, lets go of a tap timed in
-    /// seconds once its sim time is up, and moves a drag on toward its end, letting go of its button the frame after the pointer reaches it.
+    /// seconds once its sim time is up, moves a drag on toward its end, letting go of its button the frame after the pointer reaches it,
+    /// and writes input_up for a tap or a drag the frame after its last key or button went up, so its step ends with the release
+    /// frame whole behind it.
     /// </summary>
-    public static void Tick()
+    public static void Tick(Trace trace)
     {
+        foreach (var codes in letGo.Where(c => c.All(k => UpFrame(k) < Frame)).ToList())
+        {
+            trace.Event(EventNames.InputUp, (EventFields.Key, string.Join("+", codes)));
+            letGo.Remove(codes);
+        }
+
         int next = Frame + 1;
         if (Frame >= pointerOffFrame)
         {

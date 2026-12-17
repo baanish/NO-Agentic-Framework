@@ -954,6 +954,12 @@ public static class EventNames
     public const string Potato = "potato";
 
     /// <summary>
+    /// An input step's tap or drag let go: written the frame after its last key or button went up (<c>key</c>, the KeyCodes joined
+    /// by +), so a step that waits for it ends with the release frame whole behind it.
+    /// </summary>
+    public const string InputUp = "input_up";
+
+    /// <summary>
     /// A <c>--seed</c> run pinned the game's random stream as a mission started (<c>seed</c>), before its units spawned: the
     /// cosmetic call sites moved to their own stream (<c>cosmetic_sites</c>), the slow updates given a seeded phase
     /// (<c>slow_updates</c>), and the cosmetic methods this game build lacks (<c>missing</c>). Its <c>t</c> is the origin a
@@ -999,6 +1005,7 @@ public static class EventNames
         },
         [Video] = new[] { EventFields.File, EventFields.Frames, EventFields.WPx, EventFields.HPx, EventFields.Fps, EventFields.WallS, EventFields.Stopped },
         [Potato] = new[] { EventFields.Overrides },
+        [InputUp] = new[] { EventFields.Key },
         [Seed] = new[] { EventFields.Seed, EventFields.CosmeticSites, EventFields.SlowUpdates, EventFields.Missing },
         [OwnerView] = new[] { EventFields.View, RecordFields.By },
         [Handoff] = new[] { EventFields.MissionTimeS, RecordFields.By },

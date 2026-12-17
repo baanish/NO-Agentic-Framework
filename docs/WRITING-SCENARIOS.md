@@ -521,7 +521,8 @@ A mod that reads the keyboard or mouse itself (a hotkey through `Input.GetKeyDow
 UI it builds) takes an `input` step instead: a key or combo, a mouse button, a pointer placed on a
 UI element by name or on a unit's icon on the full map (`unit:<UniqueName>`), a drag, scroll notches
 or typed text, each reaching the mod as from a person's keyboard and mouse with the game unfocused.
-A tap or a drag runs on after the step, so give the check after it a `within`, and end with
+A tap or a drag step ends once its keys or button are up, so the next step's input never lands
+mid-press; give the check after it a `within` for the mod's reaction, and end with
 `pointer=off` when a later step needs the cursor back.
 
 ```jsonc

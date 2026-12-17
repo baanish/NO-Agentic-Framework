@@ -259,6 +259,8 @@ internal static class ScenarioFileTests
         }
         ExpectContains(Errors(advance + stamp + Check)[0], "at_step");
         ExpectContains(Errors(advance + """{ "time": { "scale": 1 } }, """ + Check)[0], "lockstep=off");
+        ExpectText(string.Join(" | ", Errors(advance + """{ "input": { "key": "Space", "press": "tap", "seconds": 0.5 } }, { "input": { "key": "Space", "press": "tap", "frames": 2 } }, """ + resume + Check)),
+            "steps[1]: lockstep holds sim time, so an input timed in seconds would never let go; time it in frames or use time lockstep=off first");
         ExpectContains(ScenarioFile.List(Templates), "time lockstep:");
     }
 
@@ -662,6 +664,8 @@ internal static class ScenarioFileTests
         ExpectText(string.Join(" | ", Errors(Freeze + Freeze + Unfreeze + Check)), "steps[1]: a freeze inside the freeze at steps[0]; unfreeze first");
         ExpectText(string.Join(" | ", Errors(Freeze + "{ \"time\": { \"scale\": 1 } }, { \"restart\": {} }, " + Unfreeze + Check)),
             "steps[1]: time is refused while the freeze at steps[0] holds sim time; unfreeze before it | steps[2]: restart is refused while the freeze at steps[0] holds sim time; unfreeze before it");
+        ExpectText(string.Join(" | ", Errors(Freeze + "{ \"input\": { \"drag\": \"200,200\", \"from\": \"100,100\", \"seconds\": 0.5 } }, { \"input\": { \"key\": \"Space\", \"press\": \"tap\", \"frames\": 2 } }, " + Unfreeze + Check)),
+            "steps[1]: an input timed in seconds is refused while the freeze at steps[0] holds sim time, since it would never let go; time it in frames or unfreeze before it");
         const string Frozen = "{ \"time\": { \"scale\": 4 } }, " + Freeze + "{ \"check\": { \"path\": \"own.alive\", \"eq\": true }, \"for\": 100 }, " + Unfreeze + "{ \"check\": { \"path\": \"own.alive\", \"eq\": true }, \"for\": 400 }";
         ExpectText(Errors(Frozen, Top + " \"timeout\": 200,")[0], "timeout: 200 s can't fit the steps' 200 s of hold and for windows, plus boot; raise it");
         Parse(Frozen, Top + " \"timeout\": 201,");
