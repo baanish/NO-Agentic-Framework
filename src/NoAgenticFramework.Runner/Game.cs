@@ -111,7 +111,7 @@ public static partial class Game
     /// and the shells an ssh server starts, and has no interactive desktop.
     /// </summary>
     internal static string? DesktopSessionProblem(int sessionId) => sessionId == 0
-        ? "the runner is in Windows session 0, where services and ssh shells run. It has no desktop for the game's window, so the game would stall at startup with \"DX11 could not switch resolution\" in player.log. Run it from the signed-in user's desktop session: a terminal on the desktop, or a scheduled task that runs as that user with an interactive logon"
+        ? "the runner is in Windows session 0, where services and ssh shells run. It has no desktop for the game's window, so the game would stall at startup with \"DX11 could not switch resolution\" in player.log. Run it from the signed-in user's desktop session: a terminal on the desktop, or a scheduled task that runs as that user with an interactive logon (docs/REFERENCE.md, \"How the game is started\", has the commands)"
         : null;
 
     /// <summary>Every precondition a person would otherwise find out about mid-run, checked before anything is written.</summary>
