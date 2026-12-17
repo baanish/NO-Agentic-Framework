@@ -129,6 +129,7 @@ no-agentic run host.scenario.jsonc --steam-mp --realtime
 - **Use a different Steam account on the second PC.** A second login on the same account disconnects the player, and Steam auth allows one seat per account (see [Accounts and authentication](#accounts-and-authentication)).
 - **Pass `--realtime`.** `--steam-mp` does not force 1x on the host, and a joined client always plays at 1x, so a host at the default 4x plays at a different speed from its client. Leave `time` steps out of the host's scenario for the same reason.
 - **Lint with `--steam-mp`.** Without it, lint rejects `net.*` paths and a mission with more than one `playerControlled` slot; with it, the mission may carry extra slots for players joining from other PCs.
+- **Damage a joined client from the host.** A joining player's aircraft takes its `playerControlled` slot's UniqueName, and the host's scenario damages it with `{ "ai": { "unit": "Agentic_Peer2", "damage": "engine_L", "amount": 0.2 } }`. Lint accepts a slot name there only with `--steam-mp`. The `--join` client has no command channel to the host, so it checks the damage with `own.hp_frac` or the `damage` event.
 - **No `restart`.** Lint and `call restart` refuse it because the game restarts in offline single player and drops every client.
 - **Single-player scenarios only.** `--steam-mp` refuses a `peers` group, which stays on loopback.
 
