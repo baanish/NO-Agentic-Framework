@@ -1,0 +1,23 @@
+// Observation of a threat's HUD marker under the default 3D HUD: a Boscali AAM1 spawned 4,000 m behind and 1,500 m left of
+// the player raises the game's missile warning, which spots it, so its marker reads live, shown at the missile behind the
+// camera. Under the 3D HUD the marker reads outdated only once the player's side has not spotted the missile for 4 s; a
+// missile closing on the player is spotted again until it ends, so this check stays on the live side.
+// The vanilla game alone: clean tier, no mod under test.
+// From the repo root: no-agentic run examples/observation/missile_marker_3d_hud.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 for Primeva, 3,000 m MSL, heading 0; Boscali present, so it has an HQ to fire for
+  "mods": "clean",
+  "timeout": 120,
+  "steps": [
+    { "require": { "path": "hud.mode", "eq": "3d" }, "label": "the 3D HUD, the game's default" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "spawn": { "kind": "missile", "type": "AAM1", "faction": "Boscali", "back_m": 4000, "left_m": 1500, "speed_mps": 450, "name": "m1" } },
+    { "wait": { "event": "warning_on", "missile": "m1" }, "timeout": 10, "label": "the game warned about m1" },
+    { "check": { "all": [
+        { "path": "threats.missiles.m1.marker", "eq": "live" },
+        { "path": "threats.missiles.m1.cam.z", "lt": 0 },   // behind the camera
+      ] },
+      "within": 1, "label": "m1's marker is live under the 3D HUD as the warning spots it, shown behind" },
+  ],
+}
