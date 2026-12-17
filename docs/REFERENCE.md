@@ -580,23 +580,22 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   task that runs as the signed-in user with an interactive logon, which Windows starts in that
   user's desktop session, and read its output from a file. Set the action's working directory to the
   folder the run should use, since a task otherwise starts in `System32`. In PowerShell, from that
-  folder, with the runner's command in `run.ps1` (say
-  `& '<repo>\.cache\tools\no-agentic.exe' run client.scenario.jsonc --join '@host.txt' *> run.out; exit $LASTEXITCODE`):
+  folder:
 
   ```powershell
+  Set-Content run.ps1 "& '<repo>\.cache\tools\no-agentic.exe' run client.scenario.jsonc --join '@host.txt' *> run.out; exit `$LASTEXITCODE"
   $action = New-ScheduledTaskAction -Execute 'pwsh.exe' -WorkingDirectory $PWD.Path -Argument "-NoProfile -File `"$PWD\run.ps1`""
   $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive
   Register-ScheduledTask -TaskName no-agentic-run -Action $action -Principal $principal -Force | Out-Null
   Start-ScheduledTask -TaskName no-agentic-run
-  # 267009 is running, 267011 not started yet; anything else is the run's exit code.
+  # 267009 is running, 267011 not started yet; then the run's exit code, or Task Scheduler's own code when the task couldn't run.
   while ((Get-ScheduledTaskInfo -TaskName no-agentic-run).LastTaskResult -in 267009, 267011) { Start-Sleep 5 }
   (Get-ScheduledTaskInfo -TaskName no-agentic-run).LastTaskResult
   Get-Content run.out
   Unregister-ScheduledTask -TaskName no-agentic-run -Confirm:$false
   ```
 
-  The task runs only while that user is signed in. A locked screen doesn't stop the run, though a
-  screenshot taken then may be blank.
+  The task runs only while that user is signed in.
 - `--steam` on `run` or `launch` (MCP `steam`) starts it through Steam instead,
   `steam.exe -applaunch 2168680 <the runner's arguments>`, as Steam's Play button does: Steam's
   overlay comes up with its FPS counter, and the player's own Steam launch options apply. The
