@@ -965,6 +965,10 @@ internal static class InterpreterTests
         var before = RunWindow(1, 1, 30, ["host", "client"], clientLog: LoadTrace("group_client_log/trace.jsonl"), steps: Steps(hostFlies, click));
         Expect(before.Results.Last().Outcome == Outcome.Inconclusive, before.Results.Last().Detail);
         ExpectText(before.Results.Last().Detail, "setup: require not met: no log line /snapshot applied/ since t=17 at t=20");
+
+        var clientFlies = new Step { On = "client", Kind = StepKinds.Require, Condition = flies };
+        var used = RunWindow(1, 1, 30, ["host", "client"], clientLog: LoadTrace("group_client_log/trace.jsonl"), steps: Steps(click, clientFlies, hostFlies, click));
+        Expect(used.Results.Last().Outcome == Outcome.Inconclusive, "a client step uses up the window a host command opened: " + used.Results.Last().Detail);
     }
 
     static (List<StepResult> Results, List<(string Peer, string Command, double WallS)> Sent, TestClock Clock) RunWindow(

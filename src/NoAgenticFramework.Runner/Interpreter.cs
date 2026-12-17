@@ -44,8 +44,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
     /// <summary>
     /// Each peer's trace position when the first command on another peer since its own last step began: its next step's events
-    /// and log lines start there, as a command window does on one peer, so a line a client logs in reply to the host's click
-    /// before the client's step begins still counts, and one logged before the click does not.
+    /// and log lines start there, so a line a client logs in reply to the host's click before the client's step begins still
+    /// counts, and one logged before the click does not. Unlike a command window on one peer, the other peer's watch steps
+    /// between keep it open.
     /// </summary>
     readonly Dictionary<RunPeer, int> othersCommandFrom = new();
 
