@@ -403,7 +403,7 @@ public static class ScenarioFile
                 string missionJson = File.ReadAllText(missionFile);
                 errors.AddRange(MissionLint.Errors(missionJson, peers.Count, peers.Where(p => p.SpawnAt is not null).Select(p => (p.Name, p.SpawnAt!)).ToList(), steamHost, observe, joined)
                     .Select(e => $"mission {mission}: {e}"));
-                units = MissionLint.ContactNames(missionJson, group: peers.Count > 0 || steamHost);
+                units = MissionLint.ContactNames(missionJson, group: peers.Count > 0 || steamHost && !joined);
                 if (!observe && !joined) slots = MissionLint.PlayerSlots(missionJson);
                 aircraft = MissionLint.AircraftNames(missionJson);
                 landings = MissionLint.LandingNames(missionJson);
