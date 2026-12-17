@@ -1,0 +1,21 @@
+// A 12 s video at 30 fps of the 3D HUD from the cockpit, beside a screenshot of the same view. The player's KR-67 holds level
+// at 3,000 m with the pilot looking straight ahead; the HUD in videos/hud_3d.mp4 reads the same way up as in shots/ahead.png,
+// its pitch ladder numbers and tapes upright over an upright horizon. No step can read which way up a frame is: compare the
+// frames to the screenshot by eye.
+// The vanilla game alone: clean tier. From the repo root: no-agentic run examples/camera/cockpit_hud_video.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 for Primeva at x 27,342, z -25,992, 3,000 m MSL, heading 0
+  "mods": "clean",
+  "timeout": 180,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "camera": { "mode": "cockpit", "hdg_deg": 0, "pitch_deg": 0 } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 8, "hold": 3, "label": "looking straight ahead" },
+    { "require": { "path": "hud.mode", "eq": "3d" }, "label": "the game draws the 3D HUD" },
+    { "require": { "path": "hud.shown", "eq": true }, "label": "the HUD is up" },
+    { "screenshot": { "name": "ahead" } },
+    { "video": { "name": "hud_3d", "seconds": 12, "fps": 30, "resolution": "1920x1080" } },
+    { "check": { "path": "own.alive", "eq": true }, "label": "the jet flies as the recording starts" },
+  ],
+}

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using NoAgenticFramework.Shared;
+using NuclearOption.PhysicalHUD;
 using UnityEngine;
 using UnityEngine.Rendering;
 using A = NoAgenticFramework.Shared.CommandArgs;
@@ -13,9 +14,9 @@ namespace NoAgenticFramework;
 
 /// <summary>
 /// <c>video</c> (<see cref="VideoRules"/>): records the game's main camera into a render target of the asked size, so neither the
-/// window's size nor its being minimized matters, and no screen-space UI is in it: not the HUD, not the game's messages, so not
+/// window's size nor its being minimized matters, and no screen-space UI is in it: not the 2D HUD, not the game's messages, so not
 /// the player's Steam name in a "joined the game" notice. Overlay cameras stacked on it (URP) render into the same target,
-/// the game's post-processing among them, so the video is graded as the screen is.
+/// the game's post-processing among them, so the video is graded as the screen is. The 3D HUD comes along, upright (<see cref="FlipHud"/>).
 /// Game time is locked to the frame rate with Time.captureFramerate, so each frame advances 1/fps of game time (times the time
 /// scale, which the runner holds at 1x around a video) however long saving takes; physics keeps its own fixed step, and the
 /// game interpolates aircraft between steps. Each frame is read back from the GPU asynchronously, its callback copying it
@@ -91,6 +92,17 @@ internal sealed class VideoRecorder : MonoBehaviour
         output.Create();
         var previousTarget = cam.targetTexture;
         int previousCapture = Time.captureFramerate;
+        var hudFlip = new CommandBuffer { name = "agentic video HUD flip" };
+        RenderTexture? flippedHud = null;
+        void OnEndCamera(ScriptableRenderContext context, Camera rendered)
+        {
+            if (cam != null && cam.targetTexture == target)
+            {
+                flippedHud = FlipHud(context, rendered, hudFlip, flippedHud);
+            }
+        }
+
+        RenderPipelineManager.endCameraRendering += OnEndCamera;
         cam.targetTexture = target;
         cam.ResetAspect();
         Time.captureFramerate = fps;
@@ -204,6 +216,8 @@ internal sealed class VideoRecorder : MonoBehaviour
             cam.ResetAspect();
         }
 
+        RenderPipelineManager.endCameraRendering -= OnEndCamera;
+
         Time.captureFramerate = previousCapture;
         AsyncGPUReadback.WaitAllRequests();
         full.CompleteAdding();
@@ -216,11 +230,56 @@ internal sealed class VideoRecorder : MonoBehaviour
         Destroy(target);
         output.Release();
         Destroy(output);
+        hudFlip.Release();
+        if (flippedHud != null)
+        {
+            flippedHud.Release();
+            Destroy(flippedHud);
+        }
+
         recording = false;
         stop ??= failed != null ? "writing the frames failed: " + failed.Message : readbackFailed ? "a GPU readback failed" : null;
         double wall = Math.Round(Time.realtimeSinceStartup - started, 2);
         Plugin.Log.LogInfo($"Recorded {file}: {written} of {frames} frames in {wall} s{(stop != null ? "; stopped: " + stop : "")}.");
         trace.Event(EventNames.Video, (EventFields.File, file), (EventFields.Frames, written), (EventFields.WPx, width), (EventFields.HPx, height),
             (EventFields.Fps, fps), (EventFields.WallS, wall), (EventFields.Stopped, stop ?? ""));
+    }
+
+    /// <summary>
+    /// Turns the 3D HUD's texture upside down once its camera has drawn it, while a video records. The game's HUD composite
+    /// (HUDUnifiedGlowFeature) draws that texture over the scene with a full-screen triangle that never flips, which comes out
+    /// upright only on the screen's back buffer, whose rows run top down. A camera rendering into a texture has its rows bottom
+    /// up (URP imports it with a bottom-left UV origin), so the composite lands upside down in the video while the scene does
+    /// not. The HUD camera draws before the main camera (one lower depth) and clears its texture every frame, so each frame's
+    /// composite reads the flipped HUD, and the first frame after the recording reads an upright one again.
+    /// </summary>
+    static RenderTexture? FlipHud(ScriptableRenderContext context, Camera rendered, CommandBuffer flip, RenderTexture? flipped)
+    {
+        var root = SceneSingleton<PhysicalHUDRoot>.i;
+        if (root == null || rendered != root.HUDOverlayCamera || root.HUDRenderTexture is not { } hud)
+        {
+            return flipped;
+        }
+
+        if (flipped == null || flipped.width != hud.width || flipped.height != hud.height)
+        {
+            if (flipped != null)
+            {
+                flipped.Release();
+                Destroy(flipped);
+            }
+
+            var descriptor = hud.descriptor;
+            descriptor.depthBufferBits = 0;
+            flipped = new RenderTexture(descriptor);
+            flipped.Create();
+        }
+
+        flip.Clear();
+        flip.Blit(hud, flipped, new Vector2(1, -1), new Vector2(0, 1));
+        flip.Blit(flipped, hud);
+        context.ExecuteCommandBuffer(flip);
+        context.Submit();
+        return flipped;
     }
 }
