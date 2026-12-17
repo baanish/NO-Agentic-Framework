@@ -577,10 +577,25 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   with "DX11 could not switch resolution" in `player.log`. A run or a launch from session 0 is
   refused before the game starts, and `doctor` reports it as blocked. `--steam` is not refused,
   since the running Steam client starts the game. From ssh, start the runner through a scheduled
-  task that runs as the signed-in user with an interactive logon
-  (`New-ScheduledTaskPrincipal -LogonType Interactive`) with the task action's working directory set
-  to the folder the run should use (`New-ScheduledTaskAction -WorkingDirectory`), since a task
-  otherwise starts in `System32`, and read its output from a file.
+  task that runs as the signed-in user with an interactive logon, which Windows starts in that
+  user's desktop session, and read its output from a file. Set the action's working directory to the
+  folder the run should use, since a task otherwise starts in `System32`. In PowerShell, from that
+  folder:
+
+  ```powershell
+  Set-Content run.ps1 "& '<repo>\.cache\tools\no-agentic.exe' run client.scenario.jsonc --join '@host.txt' *> run.out; exit `$LASTEXITCODE"
+  $action = New-ScheduledTaskAction -Execute 'pwsh.exe' -WorkingDirectory $PWD.Path -Argument "-NoProfile -File `"$PWD\run.ps1`""
+  $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive
+  Register-ScheduledTask -TaskName no-agentic-run -Action $action -Principal $principal -Force | Out-Null
+  Start-ScheduledTask -TaskName no-agentic-run
+  # 267009 is running, 267011 not started yet; then the run's exit code, or Task Scheduler's own code when the task couldn't run.
+  while ((Get-ScheduledTaskInfo -TaskName no-agentic-run).LastTaskResult -in 267009, 267011) { Start-Sleep 5 }
+  (Get-ScheduledTaskInfo -TaskName no-agentic-run).LastTaskResult
+  Get-Content run.out
+  Unregister-ScheduledTask -TaskName no-agentic-run -Confirm:$false
+  ```
+
+  The task runs only while that user is signed in.
 - `--steam` on `run` or `launch` (MCP `steam`) starts it through Steam instead,
   `steam.exe -applaunch 2168680 <the runner's arguments>`, as Steam's Play button does: Steam's
   overlay comes up with its FPS counter, and the player's own Steam launch options apply. The
