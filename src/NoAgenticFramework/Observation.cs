@@ -114,7 +114,8 @@ internal sealed class Observation
     /// the game that hosts the mission, the only one that reports kills, for <c>ready</c>.
     /// </summary>
     public IEnumerable<string> Bound => (bound is null ? Enumerable.Empty<string>()
-        : EventNames.Subscribed.Where(n => (n != EventNames.MissileEnd || detonatePatched) && (n is not (EventNames.Damage or EventNames.PartDetached) || parts.Count > 0)))
+        : EventNames.Subscribed.Where(n => (n != EventNames.MissileEnd || detonatePatched) && (n is not (EventNames.Damage or EventNames.PartDetached) || parts.Count > 0)
+            && (n != EventNames.PartDetached || attachBroken != null)))
         .Concat(finishPatched ? new[] { EventNames.MissionEnd } : Enumerable.Empty<string>())
         .Concat(killPatched && NetworkManagerNuclearOption.i != null && NetworkManagerNuclearOption.i.Server.Active ? new[] { EventNames.Kill } : Enumerable.Empty<string>());
 
