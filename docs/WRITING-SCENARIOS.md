@@ -1189,8 +1189,9 @@ a disk write, a handful a second. A `video` step records a smooth one instead:
   last camera), so a frame matches the screen's colours: a video frame and a screenshot of the same
   view measured within about a level per channel. The target is half-float, as the screen's HDR
   buffer is, and each frame is converted to 8-bit sRGB on the GPU before it is read back.
-  Screen-space UI does not come along: no HUD, no game messages, so no player name from a "joined
-  the game" notice. Take a `screenshot` for the HUD.
+  Screen-space UI does not come along: no 2D HUD, no game messages, so no player name from a "joined
+  the game" notice. Take a `screenshot` for the 2D HUD. The 3D HUD, the game's default, is drawn
+  over the cockpit view by its own camera and comes along the same way up as on the screen.
 - **Saving:** each frame is read back from the GPU asynchronously into a writer thread that appends
   it as raw RGB to `videos/<name>.rgb`, which needs room: 25 MB a 4K frame, 15 GB for 10 s at 60 fps
   (the plugin refuses when the run folder's drive lacks it). Then ffmpeg, which must be on the PATH,
@@ -1208,7 +1209,9 @@ a disk write, a handful a second. A `video` step records a smooth one instead:
 - Before a long take, record a few seconds at the same `fps` and `resolution` and read the story's
   line: the frame count and wall seconds tell you what the full take costs in time and disk.
 
-`examples/camera/flyby_video.scenario.jsonc` records the player's jet crossing a fixed free camera.
+`examples/camera/flyby_video.scenario.jsonc` records the player's jet crossing a fixed free camera, and
+`examples/camera/cockpit_hud_video.scenario.jsonc` the 3D HUD from the cockpit beside a screenshot of
+the same view.
 
 ## Test a mod across a private loopback group
 

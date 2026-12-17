@@ -1842,7 +1842,9 @@ A `camera` step frames a shot through the game's own camera.
 - When the disk falls behind the raw frames, the game holds its frame until the writer catches up,
   for seconds at a time on a slow or nearly full disk. Until the video event, or the runner's limit
   of a minute plus half a second a frame, sim time standing still is not a stall.
-- No screen-space UI is in it: no HUD and no player name.
+- No screen-space UI is in it: no 2D HUD and no player name. The 3D HUD, the game's default, is in it
+  in the cockpit view, the same way up as on the screen
+  (`examples/camera/cockpit_hud_video.scenario.jsonc`).
 - Refused during a takeover. `docs/WRITING-SCENARIOS.md` "Record a video" and
   `examples/camera/flyby_video.scenario.jsonc` have the detail.
 
