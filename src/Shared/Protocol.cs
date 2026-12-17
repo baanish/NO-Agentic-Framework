@@ -1419,7 +1419,10 @@ public static class SampleFields
     /// <summary>Clockwise from the player's nose, 0 to 360.</summary>
     public const string BearingDeg = "bearing_deg";
 
-    /// <summary>The HUD marker of a known missile: <see cref="MarkerLive"/>, <see cref="MarkerOutdated"/> or <see cref="MarkerNone"/>.</summary>
+    /// <summary>
+    /// The HUD marker of a known missile: <see cref="MarkerLive"/>, <see cref="MarkerOutdated"/> or <see cref="MarkerNone"/>, by
+    /// the rule of the HUD in use (<see cref="ObservationRules.MissileMarker"/>).
+    /// </summary>
     public const string Marker = "marker";
 
     /// <summary>Unit vector from the camera to where the HUD marker shows the missile, in camera space; absent without a position.</summary>

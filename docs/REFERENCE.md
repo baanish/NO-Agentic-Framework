@@ -1463,6 +1463,10 @@ under `mods` is the mod's own to shape, so a `*` there is read as written.
 - A sample's `contacts` follow the HUD's fair-play rules: `live` is false once a track is over 4 s
   old; a unit with no faction is marked, live, from the start. They hold the 32 nearest, and a unit
   a `track` step holds beyond them.
+- A known missile's `marker` follows the HUD in use (`hud.mode`). In `2d` it reads the 2D marker's
+  own flag. In `3d`, the default, where the game stops updating that flag, it reads `outdated` once
+  the player's side has not spotted the missile for 4 s, as the 3D HUD then draws it at its last
+  known position, and `cam` points there (`examples/observation/stale_missile.scenario.jsonc`).
 - `own.type` names the player's aircraft type.
 - `own.stations` lists every weapon station of the player's aircraft, keyed by its index from 0,
   the number `act station=` takes: `own.stations.1.ammo`. Each holds `weapon` (the weapon's name,

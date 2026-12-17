@@ -1,0 +1,24 @@
+// Observation of a threat's track going stale under the default 3D HUD: a Boscali AAM2 spawned 6,000 m behind and 1,500 m
+// left of the player raises the game's missile warning, which spots it once, so its HUD marker is live. Nothing on the
+// player's side sees it again behind the player, so 4 s later its track, and its marker, read outdated, drawn at its last
+// known position. The vanilla game alone: clean tier, no mod under test.
+// From the repo root: no-agentic run examples/observation/stale_missile.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 for Primeva, 3,000 m MSL, heading 0; Boscali present, so it has an HQ to fire for
+  "mods": "clean",
+  "timeout": 120,
+  "steps": [
+    { "require": { "path": "hud.mode", "eq": "3d" }, "label": "the 3D HUD, the game's default" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
+    { "spawn": { "kind": "missile", "type": "AAM2", "faction": "Boscali", "back_m": 6000, "left_m": 1500, "speed_mps": 450, "name": "m1" } },
+    { "wait": { "event": "warning_on", "missile": "m1" }, "timeout": 10, "label": "the game warned about m1" },
+    { "check": { "path": "threats.missiles.m1.marker", "eq": "live" }, "within": 1, "label": "m1's marker is live as the warning spots it" },
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player is still flying" },
+    { "check": { "all": [
+        { "path": "threats.missiles.m1.marker", "eq": "outdated" },
+        { "path": "threats.missiles.m1.cam.z", "lt": 0 },   // its last known position, still behind the camera
+      ] },
+      "within": 6, "label": "m1's track goes stale: its marker reads outdated, shown at its last known position" },
+  ],
+}
