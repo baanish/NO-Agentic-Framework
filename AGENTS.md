@@ -76,12 +76,13 @@ its next run (`docs/REFERENCE.md`, "A queue of runs").
 
 `no-agentic batch <check>.scenario.jsonc ... [--resolution <w>x<h>]` runs one offline single-player
 scenario as `run`, or several at once, each in its own game with its own verdict, and restores
-PlayerPrefs once when the last game exits. Memory per game (about 2 to 4 GB) and CPU both limit N
-and vary by PC, so raise N one game at a time with the MEASURED scenario you mean to batch, at 1x,
-and the `--resolution` you mean to use, and keep the largest N where every member's sim time keeps
-up with wall time and the commit charge stays at least 4 GB under the commit limit, which free RAM
-doesn't show (`docs/REFERENCE.md`, "A batch of single-player runs"). A batch refuses more
-scenarios than `NO_AGENTIC_BATCH_MAX`, the PC's own limit, 2 when unset.
+PlayerPrefs once when the last game exits. Memory per game (about 2 to 4 GB of RAM, more of
+commit) and CPU both limit N and vary by PC, so raise N one game at a time with the MEASURED
+scenario you mean to batch, at 1x and the `--resolution` you mean to use, and keep the largest N
+where every member's sim time keeps up with wall time and the commit charge stays at least 4 GB
+under the commit limit, which free RAM doesn't show (`docs/REFERENCE.md`, "A batch of
+single-player runs"). A batch refuses more scenarios than `NO_AGENTIC_BATCH_MAX`, the PC's own
+limit, 2 when unset.
 
 `--steam` on `run` or `launch` starts the game through Steam (`steam.exe -applaunch`), so Steam's
 overlay and its FPS counter come up for a person watching and the player's Steam launch options
