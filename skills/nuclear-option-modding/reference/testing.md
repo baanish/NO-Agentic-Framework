@@ -50,9 +50,10 @@ Do the same for checks that need another speed or can't finish within their time
 Keep their intended speed: `--realtime` overrides a scenario's `speed` but not its `time` steps.
 
 To size a batch, start with one game and repeat the MEASURED scenario at 1x (`--realtime`, no
-`time` or `freeze` steps), adding one game at a time. Stop when any game's sim time falls behind
-wall time or free memory drops below 4 GB. Use the largest count that passed both checks. Split
-larger sets across batches and measure again for heavier missions, mods or flags.
+`time` or `freeze` steps) at the `--resolution` you mean to batch at, adding one game at a time.
+Stop when any game's sim time falls behind wall time or the commit charge comes within 4 GB of the
+commit limit (Task Manager, Performance, Memory, Committed), which free RAM doesn't show. Use the
+largest count that passed both checks. Split larger sets across batches and measure again for heavier missions, mods, flags or resolutions.
 A batch refuses more games than `NO_AGENTIC_BATCH_MAX`, 2 when unset: raise it for the sizing
 shell (`$env:NO_AGENTIC_BATCH_MAX = 3`), and set the count you keep as that user's value.
 
