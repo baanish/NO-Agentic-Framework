@@ -1169,7 +1169,8 @@ commands at the stop. Only another `time lockstep=<positive integer>` advances t
   or `time lockstep=off` to resume.
 - In a launch session, queue `call mark label=next at_step=next` at a stop. It runs on the first
   step of the next advance. A later stamp stays queued until the clock reaches it. A scenario
-  waits for a stamped command to run, so lint refuses stamps, `sleep` and `slices` during a hold.
+  waits for a stamped command to run, so lint refuses stamps, `sleep` and `slices` during a hold,
+  and an `input` timed in `seconds=`, which would never let go.
 - At a stop, physics and sim time stand still. Rendering, `Update`, input, UI, trace sampling,
   command handling and idle quit continue. Scenario waits, holds and deadlines count wall seconds.
   Mission objectives still run their checks every frame. A mod can read a wall clock or draw random
@@ -1740,7 +1741,7 @@ Truth paths read what no player sees.
   events by the framework.
 - Lint pairs them. A `freeze` needs an `unfreeze` after it, an `unfreeze` needs a `freeze` before
   it, and a freeze can't nest in another. `time`, `restart`, `sleep` and `slices` between them are
-  refused. The plugin refuses `time` while frozen, a second `freeze`, and an `unfreeze` with nothing
+  refused, and so is an `input` timed in `seconds=`, which would never let go. The plugin refuses `time` while frozen, a second `freeze`, and an `unfreeze` with nothing
   frozen.
 - A step that ends the run between them leaves the freeze standing, and the runner sends `unfreeze`
   after the last step, so a launch session's game runs on. A takeover with the takeover key sets 1x
