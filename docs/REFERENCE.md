@@ -2397,6 +2397,13 @@ by Codex in a computer-use session (`launch --computer-use`), for the apps the p
   touches the player's saved volume. It dies with the process, so a killed run needs no restore. The
   plugin reads the volume back into the trace as a log line:
   `Game sound muted: AudioListener.volume reads 0.`
+- An audio capture inside the game (a mod's or a check's own recorder of the game's output) hears
+  no source while the game is muted, so a check that captures sound runs with `--sound`, which
+  plays it at the PC's speakers too. The listener's volume reaches the capture: on game 0.35, at
+  0.001 the capture loses every mono source while stereo ones stay, and at 0.003 and above both
+  are there. The framework doesn't raise its mute to that floor, since 0.003 still reaches the
+  speakers, and doesn't mute the game's own Windows audio session instead, since Windows keeps a
+  session's mute for the game's next launch.
 - A bare peer has no plugin, so the runner sets the game's own master volume to 0 in PlayerPrefs
   (`MasterVolume`, the audio menu's Master slider) right before it launches one. The peers before it
   keep the player's volume in their game, so the takeover key on the host still brings the sound
