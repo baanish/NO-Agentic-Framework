@@ -426,15 +426,24 @@ is free, wait.
 - Ctrl+C on the batch ends every member's run as Ctrl+C ends a lone run (INCONCLUSIVE
   `harness: cancelled`), then the batch restores as usual.
 - To find a PC's safe N, run the MEASURED scenario you mean to batch at 1x (`--realtime`, with no
-  `time` or `freeze` step) and raise N one game at a time. Stop at the first N where a member's sim
-  time falls behind wall time or free memory with every game running drops under 4 GB. A member
+  `time` or `freeze` step) and at the `--resolution` you mean to batch at, and raise N one game at a
+  time. Stop at the first N where a member's sim time falls behind wall time or, with every game
+  running, the commit charge comes within 4 GB of the commit limit (Task Manager's Performance,
+  Memory, Committed, or the `\Memory\Committed Bytes` and `\Memory\Commit Limit` counters). A member
   falls behind when its trace's `t` gains less than its `rt` across the whole stretch every game
   runs (under 1.000 sim seconds per wall second), or when it ends INCONCLUSIVE
   `harness: sim time stopped`. The trace rounds `t` and `rt` to the millisecond, so two neighbouring
   samples are too close to judge. Use the largest N clear of both. That N holds for that scenario's
-  mission, mods and flags, so find it again for a heavier one. Each game used about 2 to 4 GB on the
-  PCs measured, and CPU can run out before memory. Physics records match a lone run's within its run
-  to run spread as long as the games keep their speed.
+  mission, mods, flags and resolution, so find it again for a heavier one. Each game used about 2
+  to 4 GB on the PCs measured, and CPU can run out before memory. Physics records match a lone
+  run's within its run to run spread as long as the games keep their speed.
+- Free RAM is the wrong gauge. Windows refuses an allocation once the commit charge reaches the
+  commit limit (RAM plus the page file), however much RAM is free, so any process that allocates
+  then fails: a game logs `Could not allocate memory: System out of memory!` in its `player.log`
+  and crashes, and a member's runner ends INCONCLUSIVE
+  `harness: the interpreter threw System.OutOfMemoryException`. What else runs (an editor, a
+  renderer, another session) spends the same commit, so size N with it running, or raise the page
+  file to raise the limit.
 - Measured on a 16-thread desktop: 9 games at once stalled the harness, while 5 ran clean. Treat
   that as a ceiling to measure down from, not a safe N.
 
