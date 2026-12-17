@@ -880,7 +880,8 @@ since the lock keeps it off the aircraft. `examples/actions/` and
 - `ai unit=<UniqueName> fire=<s> target=<UniqueName>[,...] station=<i>` fires that station at those
   targets on order, hold fire or not; `flares=<s>`, `chaff=<s>` and `jammer=<s>` hold those buttons.
 - `ai unit=<UniqueName> damage=<part|all> amount=<0..1>` damages an AI aircraft's parts through the
-  game's own damage, as `act damage=` does the player's.
+  game's own damage, as `act damage=` does the player's. On a `--steam-mp` host it also takes a
+  `playerControlled` slot's UniqueName, the aircraft a joining player flies.
 - Without a route, an aircraft on its combat AI that finds no target for 15 s heads home
   (`Joining Pattern`). A pin is refused there, and on a path, since nothing would read it. An
   unarmed aircraft always heads home, and with no runway of its side in reach, as over open sea, its
@@ -1859,7 +1860,8 @@ A `camera` step frames a shot through the game's own camera.
   client needs the framework and a named mission slot, not `spawn_at`. Use `on` for the client, not
   `ai unit=` with a player slot. Check `own.hp_frac` on the client after the host's damage arrives
   (see `examples/group/client_damage.scenario.jsonc`). A separate `--join` client has no command
-  channel to the host and cannot script damage.
+  channel to the host and cannot script damage; the `--steam-mp` host's own scenario damages it
+  with `ai unit=<the client's slot UniqueName>`.
 
 ## Video
 

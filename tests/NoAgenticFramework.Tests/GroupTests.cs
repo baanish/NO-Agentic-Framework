@@ -23,6 +23,7 @@ internal static class GroupTests
         ("a group with two windowed peers refuses --resolution, which their tiled windows would drop; one with a single windowed peer takes it, and a group still takes --monitor", ResolutionRefused),
         ("a join target is a 17-digit SteamID64 over Steam or address:port over UDP (IPv6 unbracketed), with an optional password that may not start with '-'", JoinTargets),
         ("a two-PC half reads net.* once linted or run as one (steam-mp or join); a single-player scenario still refuses it", NetPathsOnTwoPcHalves),
+        ("a Steam host's ai unit= names a joining player's slot for damage; offline single player has no such unit", SteamHostDamagesPeerSlot),
         ("net.connections is available on joined clients and framework group peers, but not on bare peers or offline", ConnectionPaths),
         ("story.md lists every peer's screenshots by their path from the run folder", PeerShotsListed),
     };
@@ -62,6 +63,15 @@ internal static class GroupTests
         var half = ScenarioFile.Parse($"{{ {Top} \"steps\": [ {steps} ] }}", Templates, "test", Templates, steamHost: true);
         ExpectText(string.Join(" ", half.Steps.Select(s => s.Condition!.Paths.Single())), "net.connections net.players");
         ExpectContains(Errors(steps)[0], "steps[0].require.path: unknown path \"net.connections\"");
+    }
+
+    static void SteamHostDamagesPeerSlot()
+    {
+        const string top = "\"mission\": \"group_airborne\", \"mods\": \"clean\",";
+        const string damage = """{ "ai": { "unit": "Agentic_Peer2", "damage": "engine_L", "amount": 0.2 } }, """;
+        var hit = ScenarioFile.Parse($"{{ {top} \"steps\": [ {damage + Check} ] }}", Templates, "test", Templates, steamHost: true).Steps[0];
+        ExpectText($"{hit.Kind} {string.Join(" ", hit.Args)}", "ai unit=Agentic_Peer2 damage=engine_L amount=0.2");
+        ExpectContains(Errors(damage + Check, top).Single(e => e.StartsWith("steps[0]")), "no unit in the mission or an earlier spawn is named \"Agentic_Peer2\"");
     }
 
     static void ConnectionPaths()

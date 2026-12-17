@@ -145,8 +145,9 @@ public static class MissionLint
 
     /// <summary>
     /// The UniqueNames a sample's contacts can carry: every unit the mission places (Mission.cs:25-39), but the player's
-    /// own aircraft, which is never its own contact, and scenery, which contacts leave out. In a <paramref name="group"/> each
-    /// playerControlled slot but a peer's own is another peer's aircraft, which that peer sees as a contact, so the slots stay.
+    /// own aircraft, which is never its own contact, and scenery, which contacts leave out. In a <paramref name="group"/>, or on a
+    /// Steam host, each playerControlled slot but a player's own is another player's aircraft, spawned under the slot's UniqueName
+    /// (Spawner.TrySpawnAircraft), which that player sees as a contact and a host's ai unit= damages, so the slots stay.
     /// </summary>
     public static List<string> ContactNames(string json, bool group = false) => Names(json, group, "aircraft", "vehicles", "ships", "buildings", "containers", "missiles", "pilots");
 
