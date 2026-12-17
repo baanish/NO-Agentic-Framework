@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using NoAgenticFramework.Shared;
@@ -21,6 +22,26 @@ internal static class BatchRun
 
     const string GamesFile = Session.BatchGamesFile;
     internal const string Summary = "batch.json";
+
+    /// <summary>
+    /// The most games a batch may run at once on this PC, a whole number above 0, set outside the repo since what a PC holds
+    /// varies by PC and by what else it is doing; unset, it is <see cref="DefaultLimit"/>, which the smallest PC measured holds.
+    /// </summary>
+    internal const string LimitVariable = "NO_AGENTIC_BATCH_MAX";
+    internal const int DefaultLimit = 2;
+
+    /// <summary>Why a batch of <paramref name="count"/> scenarios can't start under <paramref name="setting"/>, the limit variable's value, or null.</summary>
+    internal static string? LimitRefusal(int count, string? setting)
+    {
+        bool unset = string.IsNullOrWhiteSpace(setting);
+        int limit = DefaultLimit;
+        if (!unset && !(int.TryParse(setting, NumberStyles.None, CultureInfo.InvariantCulture, out limit) && limit > 0))
+            return $"{LimitVariable}={setting} is not a whole number of games above 0";
+
+        return count <= limit ? null
+            : $"a batch of {count} games is above this PC's limit of {limit} ({(unset ? LimitVariable + " is unset" : $"{LimitVariable}={setting}")}); "
+            + $"run at most {limit} at once, or set {LimitVariable} to the number of games this PC keeps up with";
+    }
 
     internal static bool WindowsFit(Rect screen, (int Width, int Height) size, int count) =>
         (long)(screen.Width / size.Width) * (screen.Height / size.Height) >= count;
