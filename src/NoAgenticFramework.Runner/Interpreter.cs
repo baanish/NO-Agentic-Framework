@@ -42,6 +42,13 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// <summary>The peer the gate or step being run is against: a single-player run's one, a group's host unless a step's "on" names another.</summary>
     RunPeer current = peers[0];
 
+    /// <summary>
+    /// Each peer's trace position when the first command on another peer since its own last step began: its next step's events
+    /// and log lines start there, as a command window does on one peer, so a line a client logs in reply to the host's click
+    /// before the client's step begins still counts, and one logged before the click does not.
+    /// </summary>
+    readonly Dictionary<RunPeer, int> othersCommandFrom = new();
+
     Channel channel => current.Channel!;
 
     TraceFile trace => current.Trace;
@@ -114,10 +121,19 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 CheckStop();
                 var step = scenario.Steps[index];
 
-                // A group's command window is the same peer's, so a step on another peer closes it. A bare peer runs no command and
-                // marks nothing, so its log conditions read its whole player.log.
+                // A command's records can land on another peer too, so a step on a peer opens its events and log lines where the first
+                // command on another peer since its own last step began (othersCommandFrom). A bare peer runs no command
+                // and marks nothing, so its log conditions read its whole player.log.
                 var peer = peers.First(p => p.Name == step.On);
-                commandFrom = peer.Bare ? 0 : peer == current ? commandFrom : null;
+                commandFrom = peer.Bare ? 0 : peer == current ? commandFrom : othersCommandFrom.Remove(peer, out int opened) ? opened : null;
+                if (step.IsCommand)
+                {
+                    foreach (var other in peers.Where(p => p != peer && !p.Bare && !othersCommandFrom.ContainsKey(p)))
+                    {
+                        other.Trace.ReadNew();
+                        othersCommandFrom[other] = other.Trace.Records.Count;
+                    }
+                }
                 current = peer;
                 trace.ReadNew();
                 var refused = SwitchSpeed(index);
