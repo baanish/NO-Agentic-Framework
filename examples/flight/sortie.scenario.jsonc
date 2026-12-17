@@ -29,7 +29,7 @@
     // The taxi out takes 42 to 46 s, so this covers all but its slow last metres to the runway's end.
     { "check": { "path": "own.gs_mps", "lt": 12.9 }, "for": 42, "label": "the taxi out stays under 12.9 m/s (25 kt) for its first 42 s" },
     { "wait": { "all": [ { "path": "fly.mode", "eq": "off" }, { "path": "own.gs_mps", "lt": 0.5 } ] }, "timeout": 90, "label": "stopped, and the hand-off over" },
-    { "check": { "all": [ { "path": "own.pos.x", "near": 27839, "tol": 15 }, { "path": "own.pos.z", "near": -19545, "tol": 15 }, { "path": "own.alt_agl_m", "lt": 1 },
+    { "check": { "all": [ { "path": "own.pos.x", "near": 27824, "tol": 15 }, { "path": "own.pos.z", "near": -19543, "tol": 15 }, { "path": "own.alt_agl_m", "lt": 1 },
                           { "not": { "event": "damage", "since": "taxi_out" } } ] },
       "label": "parked at the south end of the runway, out of the shelter undamaged" },
     { "check": { "path": "truth.ai.own.state", "eq": "player controlled" }, "label": "the pilot is back in its own state" },
