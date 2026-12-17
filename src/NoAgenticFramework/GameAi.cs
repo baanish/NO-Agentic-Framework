@@ -480,7 +480,7 @@ internal static class GameAi
                 continue;
             }
 
-            var judged = CombatAI.AnalyzeTarget(station, ___aircraft, tracking, 0f, range, 100f);
+            var judged = CombatAI.AnalyzeTarget(station, ___aircraft, tracking, out _, 0f, range, 100f);
             opportunity = Mathf.Max(opportunity, judged.opportunity);
             float score = judged.opportunity * (1f + judged.threat) / range * (range > station.WeaponInfo.targetRequirements.maxRange * 1.2f ? 0.5f : 1f);
             if (score > bestScore)
@@ -490,7 +490,7 @@ internal static class GameAi
             }
         }
 
-        ___targetSearchResults = new CombatAI.TargetSearchResults(target, best, opportunity, outOfAmmo);
+        ___targetSearchResults = new CombatAI.TargetSearchResults(target, best, opportunity, outOfAmmo, waitingForAlliedAttacks: false);
         ___currentWeaponInfo = best?.WeaponInfo!;
         if (best != null)
         {
@@ -558,14 +558,14 @@ internal static class GameAi
         var tracking = hq.GetTrackingData(target.persistentID) ?? new TrackingInfo(target);
         var info = station.WeaponInfo;
         var limits = info.targetRequirements;
-        var judged = CombatAI.AnalyzeTarget(station, own, tracking);
+        var judged = CombatAI.AnalyzeTarget(station, own, tracking, out _);
         var known = tracking.GetPosition();
 
         // Rounded once, as the reply carries them, so shot_valid judging the reply agrees with the verdict here at every limit.
         double range = Math.Round(FastMath.Distance(known, own.GlobalPosition()), 1);
         double angle = Math.Round(Vector3.Angle(known - own.GlobalPosition(), own.transform.forward), 2);
         double speed = Math.Round(own.speed, 1);
-        double opportunity = Math.Round(judged.opportunity, 4);
+        double opportunity = Math.Round(Math.Max(judged.opportunity, 0f), 4);
         double? intercept = info.missile && target.rb != null && info.GetMaxSpeed() > 0f
             ? Math.Round(CombatAI.InterceptViability(target, own, station, limits.maxRange, (float)range, target.speed), 3) : null;
         var (valid, why) = AiRules.Shot(opportunity, intercept, range, limits.minRange, limits.maxRange, angle, limits.minAlignment, speed, limits.minOwnerSpeed);
@@ -778,7 +778,7 @@ internal sealed class AgenticPathState : PilotBaseState
     void EjectionCheck()
     {
         bool lost = helicopter ? rotor != null && rotor.GetRPM() < rotor.GetMaxRPM() * 0.3f
-            : Vector3.Dot(aircraft.cockpit.xform.forward, aircraft.rb.velocity) < 0f;
+            : Vector3.Dot(aircraft.cockpit.xform.forward, aircraft.rb.linearVelocity) < 0f;
         if (aircraft.cockpit.xform.position.y < Datum.LocalSeaY || (aircraft.speed < 1f && aircraft.radarAlt < (helicopter ? 5f : 1f))
             || (aircraft.radarAlt > 40f && (lost || aircraft.partDamageTracker.GetDetachedRatio() > 0.12f)))
         {

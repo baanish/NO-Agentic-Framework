@@ -246,7 +246,7 @@ internal static class ScreenshotCamera
     /// <summary>The game's faction screen while it is up: LeaderboardMenu in its Join mode. Null otherwise, and in a build without its mode field.</summary>
     internal static LeaderboardMenu? JoinMenu()
     {
-        var menu = UnityEngine.Object.FindObjectOfType<LeaderboardMenu>();
+        var menu = UnityEngine.Object.FindFirstObjectByType<LeaderboardMenu>();
         return menu != null && menuMode != null && menuMode(menu) == MenuMode.Join ? menu : null;
     }
 

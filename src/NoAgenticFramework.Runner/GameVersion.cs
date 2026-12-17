@@ -14,29 +14,35 @@ public static partial class GameVersion
 {
     /// <summary>
     /// Unity stores <c>Application.version</c> as <c>PlayerSettings.bundleVersion</c> in
-    /// <c>NuclearOption_Data/globalgamemanagers</c>, the file's only text shaped like 0.x.y (its other version strings are
-    /// Unity's 2022.3.62f2 and two platform bundle versions of 1.0). The main menu's "Early Access Version 0.x.y" is text in
-    /// the first scene, <c>level0</c>, that no game code writes. The two have disagreed before (0.34.1 against the menu's
-    /// 0.34.2), and a label must be the one version both show, so a disagreement is refused naming both rather than one
-    /// picked. More than one version in either file, or none, is refused too: a game that reaches 1.0, or a file that gains
-    /// a second version, needs these patterns looked at again.
+    /// <c>NuclearOption_Data/globalgamemanagers</c>, a whole string shaped like 0.x or 0.x.y behind its length (0.34.6, then
+    /// 0.35 on Unity 6; the file's other version strings are Unity's own and two platform bundle versions of 1.0, and a 0.x
+    /// inside other text is no version). The main menu's "Early Access Version 0.x" is text in a scene, <c>level0</c> up to
+    /// 0.34.6 and <c>level1</c> from 0.35, that no game code writes, so every <c>level</c> file is searched. The two have
+    /// disagreed before (0.34.1 against the menu's 0.34.2), and a label must be the one version both show, so a disagreement
+    /// is refused naming both rather than one picked. More than one version in either place, or none, is refused too: a game
+    /// that reaches 1.0, or a file that gains a second version, needs these patterns looked at again.
     /// </summary>
     public static string Read(string gameDir)
     {
         string data = Path.Combine(gameDir, "NuclearOption_Data");
-        string settings = One(Path.Combine(data, "globalgamemanagers"), InstalledVersionText(), gameDir);
-        string menu = One(Path.Combine(data, "level0"), MenuVersionText(), gameDir);
+        string settingsFile = Path.Combine(data, "globalgamemanagers");
+        var (settings, _) = One([settingsFile], settingsFile, InstalledVersionText(), gameDir);
+        var scenes = Directory.Exists(data) ? Directory.EnumerateFiles(data, "level*").Where(f => SceneFile().IsMatch(Path.GetFileName(f))).Order(StringComparer.Ordinal).ToList() : [];
+        var (menu, menuFile) = One(scenes, Path.Combine(data, "level*"), MenuVersionText(), gameDir);
         return settings == menu ? settings
-            : throw new IOException($"the installed game disagrees with itself: Application.version is {settings} (globalgamemanagers) but the main menu shows {menu} (level0); "
+            : throw new IOException($"the installed game disagrees with itself: Application.version is {settings} (globalgamemanagers) but the main menu shows {menu} ({Path.GetFileName(menuFile)}); "
                 + "find which one players and the mod catalog compare before a release names either");
     }
 
-    static string One(string file, Regex pattern, string gameDir)
+    static (string Version, string File) One(IReadOnlyList<string> files, string named, Regex pattern, string gameDir)
     {
-        if (!File.Exists(file)) throw new IOException($"no installed game at {gameDir} to read its version from: {file} not found");
-        var found = pattern.Matches(File.ReadAllText(file, Encoding.Latin1)).Select(m => m.Groups["v"].Value).Distinct().ToList();
+        if (files.Count == 0 || !File.Exists(files[0])) throw new IOException($"no installed game at {gameDir} to read its version from: {named} not found");
+        var found = files.SelectMany(file => pattern.Matches(File.ReadAllText(file, Encoding.Latin1))
+                .Where(m => !m.Groups["len"].Success || m.Groups["len"].Value[0] == m.Groups["v"].Length)
+                .Select(m => (Version: m.Groups["v"].Value, File: file)))
+            .DistinctBy(f => f.Version).ToList();
         return found is [var version] ? version
-            : throw new IOException($"expected one game version in {file}, found {(found.Count == 0 ? "none" : string.Join(", ", found))}");
+            : throw new IOException($"expected one game version in {named}, found {(found.Count == 0 ? "none" : string.Join(", ", found.Select(f => f.Version)))}");
     }
 
     public sealed record Label(string File, int Line, string Declared);
@@ -44,9 +50,8 @@ public static partial class GameVersion
     /// <summary>
     /// The game version labels in each file, or, for a folder, in its README and INSTALL files and its JSON files, below
     /// it and skipping build output, caches and hidden folders. A label is a <c>gameVersion</c> key (a modinfo field, a
-    /// NOMNOM manifest entry, a PowerShell hashtable), "Nuclear Option 0.34.6" or "game version 0.34.6", always with
-    /// three numbers: "expect Nuclear Option 0.35 to break it" names a future version, not the one a release declares,
-    /// and a template's placeholder in place of a version is no label.
+    /// NOMNOM manifest entry, a PowerShell hashtable), "Nuclear Option 0.35" or "game version 0.34.6", with two numbers or
+    /// three, as the game names itself; a template's placeholder in place of a version is no label.
     /// </summary>
     public static List<Label> FindLabels(IEnumerable<string> paths)
     {
@@ -79,7 +84,7 @@ public static partial class GameVersion
     /// <summary>Prints each label against the installed version; exit 0 when every one matches, 1 on a mismatch, 2 when none is found.</summary>
     public static int Check(string installed, IReadOnlyList<string> paths, TextWriter output)
     {
-        var labels = FindLabels(paths);
+        var labels = FindLabels(paths).Where(l => !Newer(l.Declared, installed)).ToList();
         if (labels.Count == 0)
         {
             output.WriteLine($"no game version label in {string.Join(", ", paths)}: nothing was checked");
@@ -97,12 +102,22 @@ public static partial class GameVersion
         return wrong == 0 ? 0 : 1;
     }
 
-    [GeneratedRegex(@"(?<![\d.])(?<v>0\.\d+\.\d+)(?![\d.])")]
+    /// <summary>
+    /// A label naming a version after the installed one names a game still to come ("expect Nuclear Option 0.36 to break
+    /// it"), not the one a release declares, so it is no label; one naming an older version is a stale label.
+    /// </summary>
+    static bool Newer(string declared, string installed) =>
+        Version.TryParse(declared, out var d) && Version.TryParse(installed, out var i) && d > i;
+
+    [GeneratedRegex(@"(?<len>[\x03-\x0f])\x00\x00\x00(?<v>0\.\d+(?:\.\d+)?)(?![\d.])")]
     private static partial Regex InstalledVersionText();
 
-    [GeneratedRegex(@"Early Access Version (?<v>0\.\d+\.\d+)(?![\d.])")]
+    [GeneratedRegex(@"Early Access Version (?<v>0\.\d+(?:\.\d+)?)(?![\d.])")]
     private static partial Regex MenuVersionText();
 
-    [GeneratedRegex(@"(?<!\w)gameVersion[""']?\s*[:=]\s*[""'](?<v>\d+\.\d+\.\d+)[""']|Nuclear Option(?: Early Access)?(?:[ \t]+|[ \t]*\r?\n[ \t]*)`?v?(?<v>\d+\.\d+\.\d+)|game version[:=*|#\s]*`?v?(?<v>\d+\.\d+\.\d+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^level\d+$")]
+    private static partial Regex SceneFile();
+
+    [GeneratedRegex(@"(?<!\w)gameVersion[""']?\s*[:=]\s*[""'](?<v>\d+\.\d+(?:\.\d+)?)[""']|Nuclear Option(?: Early Access)?(?:[ \t]+|[ \t]*\r?\n[ \t]*)`?v?(?<v>\d+\.\d+(?:\.\d+)?)(?![\d.]*\d)|game version[:=*|#\s]*`?v?(?<v>\d+\.\d+(?:\.\d+)?)(?![\d.]*\d)", RegexOptions.IgnoreCase)]
     private static partial Regex LabelPattern();
 }

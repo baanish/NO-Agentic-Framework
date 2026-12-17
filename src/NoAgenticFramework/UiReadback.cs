@@ -69,7 +69,7 @@ internal sealed class UiReadback
         }
 
         var all = !container || watched.Count > 0
-            ? UnityEngine.Object.FindObjectsOfType<Graphic>(includeInactive: true).Select(g => g.gameObject.name).ToList()
+            ? UnityEngine.Object.FindObjectsByType<Graphic>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID).Select(g => g.gameObject.name).ToList()
             : new List<string>();
         var containerNames = container ? watchedContainers.Concat(names).ToHashSet() : watchedContainers;
         var containers = FindContainers(containerNames, FindObjectsInactive.Include).Select(t => t.name).ToList();
@@ -109,7 +109,7 @@ internal sealed class UiReadback
     {
         double screenW = Screen.width, screenH = Screen.height;
         var graphics = new List<(string Name, string Path, bool Visible)>();
-        foreach (var g in UnityEngine.Object.FindObjectsOfType<Graphic>(includeInactive: true))
+        foreach (var g in UnityEngine.Object.FindObjectsByType<Graphic>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID))
         {
             g.GetComponentsInParent(true, canvases);
             if (canvases.Count > 0 && canvases[canvases.Count - 1].isActiveAndEnabled)

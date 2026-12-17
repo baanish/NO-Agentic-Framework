@@ -269,11 +269,11 @@ internal static class FlightTelemetry
         }
     }
 
-    static void AutoAimPostfix(AutopilotPlane __instance, GlobalPosition destination, Vector3 ___waypointDelta)
+    static void AutoAimPostfix(AutopilotPlane __instance, GlobalPosition toDestination, Vector3 ___waypointDelta)
     {
         if (__instance.aircraft == Own)
         {
-            aim = destination;
+            aim = toDestination;
             steer = ___waypointDelta;
             apAt = Time.time;
         }

@@ -107,7 +107,7 @@ internal static class Act
             return "the game has no EventSystem yet: wait for ready";
         }
 
-        var graphics = InputRules.WholePathFirst(name, UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.Graphic>()
+        var graphics = InputRules.WholePathFirst(name, UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.InstanceID)
             .Where(g => InputRules.NamesGraphic(name, g.name, () => UiReadback.PathOf(g.transform)) && g.enabled && g.gameObject.activeInHierarchy && g.canvas != null).ToList(),
             g => UiReadback.PathOf(g.transform));
         if (graphics.Count == 0)
@@ -455,7 +455,7 @@ internal static class Act
         }
 
         var manager = ac.countermeasureManager;
-        if (manager.activeIndex == byte.MaxValue)
+        if (manager.activeIndex is null)
         {
             manager.NextCountermeasure();
         }
@@ -465,7 +465,7 @@ internal static class Act
         {
             if (action switch { CommandArgs.Flares => active is FlareEjector, CommandArgs.Chaff => active is ChaffEjector, _ => active is RadarJammer })
             {
-                held.Countermeasure(manager.activeIndex, float.Parse(value, CultureInfo.InvariantCulture));
+                held.Countermeasure(manager.activeIndex!.Value, float.Parse(value, CultureInfo.InvariantCulture));
                 return Plugin.Ok();
             }
 
@@ -587,7 +587,7 @@ internal static class Act
             hq.CmdUpdateTrackingInfo(target.persistentID);
         }
 
-        var spawned = NetworkSceneSingleton<Spawner>.i.SpawnSavedMissile(missile.unitPrefab, at, Quaternion.LookRotation(aim), hq, targetUniqueName, "", aim * speed, name);
+        var spawned = NetworkSceneSingleton<Spawner>.i.SpawnSavedMissile(missile.unitPrefab, at, Quaternion.LookRotation(aim), hq, targetUniqueName, "", speed, name);
         spawned.rb.position = spawned.transform.position;
         spawned.rb.rotation = spawned.transform.rotation;
         observation.Watch(spawned, name);
@@ -608,7 +608,7 @@ internal static class Act
     {
         // The game's name registry keeps a dead unit's name, and keeps the first unit under a name (UnitRegistry.cs:105-121), so
         // a reused name would have truth.units read the dead one; own already means the player.
-        if (name.Length > 0 && (name == CommandArgs.Own || UnitRegistry.customIDLookup.ContainsKey(name)))
+        if (name.Length > 0 && (name == CommandArgs.Own || UnitRegistry.TryGetUnit(name, out _, includeDestroyed: true)))
         {
             return Plugin.Refuse(name == CommandArgs.Own ? $"name={name} means the player; pick another" : $"name={name} is already a unit's UniqueName in this mission");
         }

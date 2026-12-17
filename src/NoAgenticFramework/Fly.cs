@@ -177,7 +177,7 @@ internal static class Fly
         EngagePath(aircraft, command);
         gunTarget = unit;
         gunStation = station;
-        gunTargetVelPrev = unit.rb != null ? unit.rb.velocity : Vector3.zero;
+        gunTargetVelPrev = unit.rb != null ? unit.rb.linearVelocity : Vector3.zero;
         gunIntegral = 0;
         AimErrDeg = float.NaN;
     }
@@ -301,7 +301,7 @@ internal static class Fly
     static void FollowPath(Aircraft ac, FlightPath command, float strength)
     {
         var t = ac.transform;
-        var v = ac.rb.velocity;
+        var v = ac.rb.linearVelocity;
         float heading = (float)ObservationRules.CompassDeg(t.forward.x, t.forward.z);
         float floorG = FloorG(ac, command, out float clearance);
         float vertical = command.VerticalG(clearance, v.y, floorG);
@@ -334,7 +334,7 @@ internal static class Fly
     static float FloorG(Aircraft ac, FlightPath command, out float clearance)
     {
         var t = ac.transform;
-        var v = ac.rb.velocity;
+        var v = ac.rb.linearVelocity;
         var horizontal = new Vector3(v.x, 0, v.z);
         float turnRate = 9.81f * (v.z * ac.accel.x - v.x * ac.accel.z) / Mathf.Max(horizontal.sqrMagnitude, 2500);
         clearance = ac.radarAlt;
@@ -383,7 +383,7 @@ internal static class Fly
         var unit = gunTarget!;
         var info = station.WeaponInfo;
         var axis = GunLine(station, out var muzzle);
-        var velocity = unit.rb != null ? unit.rb.velocity : Vector3.zero;
+        var velocity = unit.rb != null ? unit.rb.linearVelocity : Vector3.zero;
         var accel = (velocity - gunTargetVelPrev) / Time.fixedDeltaTime;
         gunTargetVelPrev = velocity;
         float lead = TargetCalc.TargetLeadTime(unit, ac.gameObject, ac.rb, info.muzzleVelocity, info.dragCoef, 2);
@@ -406,13 +406,13 @@ internal static class Fly
         {
             (bank, float elev) = command.GunSteer((float)ObservationRules.RollDeg(t.right.y, t.up.y), AimErrDeg, rollTo);
             gunIntegral = FlightPath.GunIntegral(gunIntegral, AimErrDeg, elev, Time.fixedDeltaTime);
-            load = command.GunLoad(t.up.y, ac.rb.velocity.magnitude, elev, gunIntegral);
+            load = command.GunLoad(t.up.y, ac.rb.linearVelocity.magnitude, elev, gunIntegral);
         }
         float side = AimErrDeg * Mathf.Sin(rollTo * Mathf.Deg2Rad);
         Steer(ac, bank, load, AimErrDeg > 5 ? 0 : Mathf.Clamp(side * Mathf.Deg2Rad * 2, -0.2f, 0.2f), command.Throttle, strength);
     }
 
-    static float FlightPathDeg(Aircraft ac) => (float)ObservationRules.PitchDeg(ac.rb.velocity.normalized.y);
+    static float FlightPathDeg(Aircraft ac) => (float)ObservationRules.PitchDeg(ac.rb.linearVelocity.normalized.y);
 
     /// <summary>
     /// AutoAim steers the ground track onto the heading with pitch and roll, but its yaw error turns the nose onto that same
@@ -429,7 +429,7 @@ internal static class Fly
         }
 
         var cockpit = target!.cockpit.xform;
-        error.y = TargetCalc.GetAngleOnAxis(cockpit.forward, target.rb.velocity - target.GetWindVelocity(), cockpit.up);
+        error.y = TargetCalc.GetAngleOnAxis(cockpit.forward, target.rb.linearVelocity - target.GetWindVelocity(), cockpit.up);
         var t = target.transform;
         error.z = (float)FlightRules.HoldRollErrDeg(error.z, ObservationRules.RollDeg(t.right.y, t.up.y), Vector3.Dot(target.accel + Vector3.up, t.up));
     }

@@ -199,7 +199,7 @@ internal sealed class Panel : MonoBehaviour
         {
             name = "Panel" + (kind == A.KindAircraft ? "Aircraft" : "Vehicle") + ++spawnNumber;
         }
-        while (UnitRegistry.customIDLookup.ContainsKey(name));
+        while (UnitRegistry.TryGetUnit(name, out _, includeDestroyed: true));
 
         var args = new[] { "kind=" + kind, "type=" + type, "faction=" + faction, "back_m=" + (-ahead).ToString(CultureInfo.InvariantCulture), "name=" + name };
         Send(CommandNames.Spawn, kind == A.KindAircraft ? args.Concat(new[] { "speed_mps=250" }).ToArray() : args);

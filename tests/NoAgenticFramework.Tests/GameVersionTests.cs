@@ -8,16 +8,20 @@ internal static class GameVersionTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("game-version reads Application.version as the only 0.x.y text in globalgamemanagers, past Unity's version and the platform bundle versions, and the main menu's label past the changelog's", ReadsInstalled),
+        ("game-version reads a two-number version as Unity 6 builds store it, length-prefixed in globalgamemanagers past a 0.x in other text, and the main menu's label from a later scene", ReadsTwoNumberVersion),
         ("game-version refuses a game whose Application.version lags its main menu label, naming both", RefusesLagging),
         ("game-version refuses a globalgamemanagers holding two game versions instead of picking one", RefusesTwo),
         ("a mod whose README text and heading, INSTALL table and NOMNOM entry (split across lines) name an older game fails the check, each label named", StaleModFails),
         ("a mod whose labels name the installed game passes, past a label wrapped onto the next line, a heading before a version paragraph, a template placeholder, a future version, a previousGameVersion key, Unity's Library and a logs folder", CurrentModPasses),
         ("a mod folder with no game version label is not a pass", NoLabelIsNoPass),
+        ("a mod whose labels name a two-number installed game passes, past a newer version a line expects to break it", TwoNumberLabelsPass),
     };
 
     static string Dir(string name) => Fixture(Path.Combine("game_version", name));
 
     static void ReadsInstalled() => ExpectText(GameVersion.Read(Dir("game")), "0.34.6");
+
+    static void ReadsTwoNumberVersion() => ExpectText(GameVersion.Read(Dir("game_two_part")), "0.35");
 
     static string Refusal(string game)
     {
@@ -38,10 +42,10 @@ internal static class GameVersionTests
         "the installed game disagrees with itself: Application.version is 0.34.1 (globalgamemanagers) but the main menu shows 0.34.2 (level0); "
         + "find which one players and the mod catalog compare before a release names either");
 
-    static (int Exit, string Output) Check(string mod)
+    static (int Exit, string Output) Check(string mod, string installed = "0.34.6")
     {
         var output = new StringWriter { NewLine = "\n" };
-        int exit = GameVersion.Check("0.34.6", [Dir(mod)], output);
+        int exit = GameVersion.Check(installed, [Dir(mod)], output);
         return (exit, output.ToString());
     }
 
@@ -80,5 +84,18 @@ internal static class GameVersionTests
         var (exit, output) = Check("mod_unlabelled");
         ExpectText(output, $"no game version label in {Dir("mod_unlabelled")}: nothing was checked\n");
         Expect(exit == 2, $"exit {exit}, expected 2");
+    }
+
+    static void TwoNumberLabelsPass()
+    {
+        var (exit, output) = Check("mod_two_part", "0.35");
+        string mod = Dir("mod_two_part");
+        ExpectText(output, $"""
+            ok       {Path.Combine(mod, "README.md")}:3 declares 0.35
+            ok       {Path.Combine(mod, "modinfo.json")}:3 declares 0.35
+            game 0.35: all 2 labels match
+
+            """.Replace("\r\n", "\n"));
+        Expect(exit == 0, $"exit {exit}, expected 0");
     }
 }

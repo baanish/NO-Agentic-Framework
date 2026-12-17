@@ -103,9 +103,7 @@ sealed class AirbaseSpawn
 
     internal static UniTask<bool> RequestAt(Airbase at, AircraftDefinition definition)
     {
-        var loadouts = definition.aircraftParameters.loadouts;
-        var loadout = new NuclearOption.SavedMission.Loadout();
-        if (loadouts.Count > 0) loadout.weapons.AddRange(loadouts[loadouts.Count > 1 ? 1 : 0].weapons);
+        var loadout = definition.aircraftParameters.DefaultPlayerLoadout?.Clone() ?? new NuclearOption.SavedMission.Loadout();
         return NetworkSceneSingleton<Spawner>.i.RequestSpawnAtAirbase(at, definition, new LiveryKey(0), loadout, 1f);
     }
 
@@ -150,7 +148,7 @@ sealed class AirbaseSpawn
         string? next = phase switch
         {
             CommandArgs.ModeOff => CommandArgs.ModeTaxi,
-            CommandArgs.ModeTaxi when Handoff.Mode == null && ac.rb.velocity.magnitude < 0.5f => CommandArgs.ModeTakeoff,
+            CommandArgs.ModeTaxi when Handoff.Mode == null && ac.rb.linearVelocity.magnitude < 0.5f => CommandArgs.ModeTakeoff,
             CommandArgs.ModeTakeoff when Handoff.Mode == null && Fly.Engaged => CommandArgs.ModeAi,
             _ => null,
         };
