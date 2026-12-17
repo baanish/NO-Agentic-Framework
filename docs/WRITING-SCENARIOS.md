@@ -1191,7 +1191,8 @@ a disk write, a handful a second. A `video` step records a smooth one instead:
   buffer is, and each frame is converted to 8-bit sRGB on the GPU before it is read back.
   Screen-space UI does not come along: no 2D HUD, no game messages, so no player name from a "joined
   the game" notice. Take a `screenshot` for the 2D HUD. The 3D HUD, the game's default, is drawn
-  over the cockpit view by its own camera and comes along the same way up as on the screen.
+  over the cockpit view by its own camera and comes along the same way up as on the screen. It is
+  drawn at the window's size and scaled to the video's, so record it at the window's aspect.
 - **Saving:** each frame is read back from the GPU asynchronously into a writer thread that appends
   it as raw RGB to `videos/<name>.rgb`, which needs room: 25 MB a 4K frame, 15 GB for 10 s at 60 fps
   (the plugin refuses when the run folder's drive lacks it). Then ffmpeg, which must be on the PATH,

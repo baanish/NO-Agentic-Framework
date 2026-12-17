@@ -94,7 +94,14 @@ internal sealed class VideoRecorder : MonoBehaviour
         int previousCapture = Time.captureFramerate;
         var hudFlip = new CommandBuffer { name = "agentic video HUD flip" };
         RenderTexture? flippedHud = null;
-        void OnEndCamera(ScriptableRenderContext context, Camera rendered) => flippedHud = FlipHud(context, rendered, hudFlip, flippedHud);
+        void OnEndCamera(ScriptableRenderContext context, Camera rendered)
+        {
+            if (cam != null && cam.targetTexture == target)
+            {
+                flippedHud = FlipHud(context, rendered, hudFlip, flippedHud);
+            }
+        }
+
         RenderPipelineManager.endCameraRendering += OnEndCamera;
         cam.targetTexture = target;
         cam.ResetAspect();
