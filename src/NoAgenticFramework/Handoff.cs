@@ -144,6 +144,7 @@ internal static class Handoff
             : Fly.MissingField(typeof(Hangar), "spawnedObject") ?? Fly.MissingField(typeof(Hangar), "clearDistance")
             ?? Fly.MissingField(typeof(AIPilotTaxiState), "pathfinder") ?? Fly.MissingField(typeof(PathfindingAgent), "waypoints")
             ?? Fly.MissingField(typeof(PathfindingAgent), "nodes")
+            ?? Fly.MissingField(typeof(PilotPlayerState), "hasUsedThrottle") ?? Fly.MissingField(typeof(PilotPlayerState), "OnFirstThrottleUse")
             ?? (Ticks.Select(t => t.Method).FirstOrDefault(m => AccessTools.DeclaredMethod(typeof(Pilot), m) == null) is { } tick ? "Pilot." + tick : "");
         if (Missing.Length > 0)
         {
@@ -153,6 +154,8 @@ internal static class Handoff
 
         Missing = Plugin.PatchSite(harmony, "fly mode=ai|takeoff|land|taxi", () =>
         {
+            usedThrottle = AccessTools.FieldRefAccess<PilotPlayerState, bool>("hasUsedThrottle");
+            firstThrottleUse = AccessTools.FieldRefAccess<PilotPlayerState, Action<bool>?>("OnFirstThrottleUse");
             lastDetectionCheck = AccessTools.FieldRefAccess<MissileWarning, float>("lastDetectionCheck");
             warningPass = AccessTools.MethodDelegate<Action<MissileWarning>>(warningUpdate);
             spawnedObject = AccessTools.FieldRefAccess<Hangar, GameObject>("spawnedObject");
@@ -343,8 +346,34 @@ internal static class Handoff
             OpenHangar(ac, hq);
         }
 
+        if (!ac.Ignition)
+        {
+            StartEngines(ac, p.playerState);
+        }
+
         Plugin.Log.LogInfo($"the game's {state.GetType().Name} flies the player's pilot (fly mode={newMode}{(targetName != null ? " target=" + targetName : "")})");
         return Plugin.Ok();
+    }
+
+    static AccessTools.FieldRef<PilotPlayerState, bool>? usedThrottle;
+    static AccessTools.FieldRef<PilotPlayerState, Action<bool>?>? firstThrottleUse;
+
+    /// <summary>
+    /// A player's aircraft spawned on the ground starts with its engines off, and the game's boot sequence (BootHandler) starts
+    /// them on the player's first throttle input. A game AI state moves the throttle without that input, so a taxi or takeoff
+    /// from the ground sat with its engines off. The engines start as the Toggle Engine key starts them
+    /// (PilotPlayerState.cs:253-260): ignition on, and the first throttle use told to the boot sequence, which plays on.
+    /// </summary>
+    static void StartEngines(Aircraft ac, PilotPlayerState player)
+    {
+        ac.CmdToggleIgnition();
+        if (!usedThrottle!(player))
+        {
+            usedThrottle(player) = true;
+            firstThrottleUse!(player)?.Invoke(true);
+        }
+
+        Plugin.Log.LogInfo($"the {ac.definition.jsonKey}'s engines were off; ignition on for the game's AI, as the Toggle Engine key does");
     }
 
     /// <summary>The runway query the landing state searches with (AIPilotLandingState.cs:94-101).</summary>
