@@ -44,15 +44,18 @@ give the runner drive paths like `--root C:/runs`, not `--root /c/runs`.
 - `no-agentic game-version [<file or mod folder> ...] [--game-dir <dir>]` reads the installed
   game's version from its data files, with no launch and no session: `Application.version`, which
   Unity stores in `NuclearOption_Data/globalgamemanagers` (the game's log and Steam lobbies use
-  it), and the main menu's "Early Access Version" text in `NuclearOption_Data/level0`. The two
+  it), and the main menu's "Early Access Version" text in a scene file (`level0` up to 0.34.6,
+  `level1` from 0.35, so every `NuclearOption_Data/level<n>` is searched). A version has two
+  numbers or three, as the game names itself (0.34.6, then 0.35). The two
   have disagreed before (0.34.1 against the menu's 0.34.2), so a disagreement exits 2 naming both,
   as do no install, and a file with no version or two. With no path it prints the version alone, for
   a release script or template to take: `$game = no-agentic game-version`. With paths it checks
   every game version label in them against it, one line each (`ok` or `MISMATCH`, file and line),
   then a summary; exit 0 when all match, 1 on a mismatch, 2 when no label is found. A label is a
   `gameVersion` key (a modinfo field, a NOMNOM manifest entry, a PowerShell hashtable), "Nuclear
-  Option 0.34.6" or "game version 0.34.6", always with three numbers, so "expect Nuclear Option 0.35
-  to break it" and a template's `{{GAME_VERSION}}` are no labels. A file is read whole; a mod
+  Option 0.35" or "game version 0.34.6", with two numbers or three. A label naming a version after
+  the installed one ("expect Nuclear Option 0.36 to break it") names a game still to come and is no
+  label, nor is a template's `{{GAME_VERSION}}`. A file is read whole; a mod
   folder is searched for its README and INSTALL files and its `.json` and `.jsonc` files, skipping
   hidden folders, folder links, and `bin`, `obj`, `node_modules`, `Library`, `Temp` and `Logs` in
   any case. A label's value may sit on the line after its key. Name a changelog or a script as a

@@ -136,7 +136,7 @@ internal static class InputController
     static string? Create()
     {
         actions = ReInput.mapping.Actions.Select(a => a.name).ToArray();
-        var manager = UnityEngine.Object.FindObjectOfType<InputManager_Base>();
+        var manager = UnityEngine.Object.FindFirstObjectByType<InputManager_Base>();
         var definitions = (List<CustomController_Editor>)AccessTools.DeclaredField(typeof(UserData), "customControllers").GetValue(manager.userData);
         if (!definitions.Any(d => d.id == DefinitionId))
         {

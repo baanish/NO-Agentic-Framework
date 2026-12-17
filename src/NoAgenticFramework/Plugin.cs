@@ -974,7 +974,7 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse($"{type} has no weapon manager, so no hardpoints");
         }
 
-        var defaults = aircraft.aircraftParameters.loadouts.Count > 1 ? aircraft.aircraftParameters.loadouts[1].weapons : new List<WeaponMount>();
+        var defaults = aircraft.aircraftParameters.DefaultPlayerLoadout?.mounts.Select(m => m.WeaponMount).ToList() ?? new List<WeaponMount>();
         var sets = manager.hardpointSets.Select((set, i) => new Dictionary<string, object?>
         {
             [ReplyFields.Index] = i,

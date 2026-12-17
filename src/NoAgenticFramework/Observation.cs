@@ -46,6 +46,10 @@ internal sealed class Observation
     static AccessTools.FieldRef<JetNozzle, Aircraft>? nozzleAircraft;
     static FieldInfo? nozzleStages, stageAmount;
 
+    // Protected in the game (UnitPart.cs:120, its nested AttachInfo's Broken at :19, set on the part torn off alone, UnitPart.Break); null
+    // when this game build lacks one, which leaves part_detached out.
+    static FieldInfo? partAttach, attachBroken;
+
     static readonly Dictionary<LandingGear.GearState, string> GearWords = Enum.GetValues(typeof(LandingGear.GearState)).Cast<LandingGear.GearState>()
         .ToDictionary(s => s, s => Rules.GearWord(s.ToString()));
 
@@ -56,6 +60,7 @@ internal sealed class Observation
     readonly UiReadback ui;
     readonly Stopwatch clock = new();
     readonly List<UnitPart> parts = new();
+    readonly HashSet<UnitPart> detached = new();
     readonly List<LandingGear> gears = new();
     readonly List<Airbrake> airbrakes = new();
     readonly List<ControlSurface> splits = new();
@@ -110,7 +115,8 @@ internal sealed class Observation
     /// the game that hosts the mission, the only one that reports kills, for <c>ready</c>.
     /// </summary>
     public IEnumerable<string> Bound => (bound is null ? Enumerable.Empty<string>()
-        : EventNames.Subscribed.Where(n => (n != EventNames.MissileEnd || detonatePatched) && (n is not (EventNames.Damage or EventNames.PartDetached) || parts.Count > 0)))
+        : EventNames.Subscribed.Where(n => (n != EventNames.MissileEnd || detonatePatched) && (n is not (EventNames.Damage or EventNames.PartDetached) || parts.Count > 0)
+            && (n != EventNames.PartDetached || attachBroken != null)))
         .Concat(finishPatched ? new[] { EventNames.MissionEnd } : Enumerable.Empty<string>())
         .Concat(killPatched && NetworkManagerNuclearOption.i != null && NetworkManagerNuclearOption.i.Server.Active ? new[] { EventNames.Kill } : Enumerable.Empty<string>());
 
@@ -191,6 +197,23 @@ internal sealed class Observation
             }
         }
 
+        var attach = AccessTools.DeclaredField(typeof(UnitPart), "attachInfo");
+        var broken = attach == null ? null : AccessTools.DeclaredField(attach.FieldType, "Broken");
+        if (broken?.FieldType != typeof(bool))
+        {
+            Plugin.Log.LogWarning("part_detached is unbound: UnitPart.attachInfo or its Broken is missing in this game build.");
+        }
+        else
+        {
+            partAttach = attach;
+            attachBroken = broken;
+        }
+
+        if (Truth.UniqueNames == null)
+        {
+            Plugin.Log.LogWarning("truth.units is empty: UnitRegistry.uniqueNameLookup is missing in this game build.");
+        }
+
         var takeDamage = AccessTools.DeclaredMethod(typeof(Missile), nameof(Missile.TakeDamage),
             new[] { typeof(float), typeof(float), typeof(float), typeof(float), typeof(float), typeof(PersistentID) });
         if (takeDamage == null)
@@ -223,10 +246,10 @@ internal sealed class Observation
             finishPatched = Plugin.PatchSite(harmony, "mission_end", () => harmony.Patch(finish, prefix: new HarmonyMethod(typeof(Observation), nameof(FinishGamePrefix))), finish).Length == 0;
         }
 
-        var killMessage = AccessTools.DeclaredMethod(typeof(MessageManager), nameof(MessageManager.RpcKillMessage), new[] { typeof(PersistentID), typeof(PersistentID), typeof(KillType) });
+        var killMessage = AccessTools.DeclaredMethod(typeof(MessageManager), nameof(MessageManager.RpcKillMessage), new[] { typeof(PersistentID), typeof(PersistentID), typeof(KillType), typeof(KillCause) });
         if (killMessage == null)
         {
-            Plugin.Log.LogWarning("kill is unbound: MessageManager.RpcKillMessage(PersistentID, PersistentID, KillType) is missing in this game build.");
+            Plugin.Log.LogWarning("kill is unbound: MessageManager.RpcKillMessage(PersistentID, PersistentID, KillType, KillCause) is missing in this game build.");
         }
         else
         {
@@ -319,8 +342,8 @@ internal sealed class Observation
         {
             // A scene-wide search by owner, not the aircraft's hierarchy: a locally simulated aircraft's jointed parts are
             // unparented (Aircraft.SetComplexPhysics, AeroPart.cs:319-340), and its split surfaces with them.
-            airbrakes.AddRange(UnityEngine.Object.FindObjectsOfType<Airbrake>(includeInactive: true).Where(a => airbrakePart!(a) != null && airbrakePart!(a).parentUnit == ac));
-            splits.AddRange(UnityEngine.Object.FindObjectsOfType<ControlSurface>(includeInactive: true).Where(s => surfaceAircraft!(s) == ac && maxSplit!(s) > 0f));
+            airbrakes.AddRange(UnityEngine.Object.FindObjectsByType<Airbrake>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID).Where(a => airbrakePart!(a) != null && airbrakePart!(a).parentUnit == ac));
+            splits.AddRange(UnityEngine.Object.FindObjectsByType<ControlSurface>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID).Where(s => surfaceAircraft!(s) == ac && maxSplit!(s) > 0f));
             Plugin.Log.LogInfo($"own.airbrake reads {airbrakes.Count} Airbrake components and {splits.Count} split surfaces on {ac.definition.jsonKey}.");
         }
 
@@ -333,7 +356,7 @@ internal sealed class Observation
         {
             int before = afterburnerNozzles.Count;
             afterburnerNozzles.Clear();
-            afterburnerNozzles.AddRange(UnityEngine.Object.FindObjectsOfType<JetNozzle>(includeInactive: true)
+            afterburnerNozzles.AddRange(UnityEngine.Object.FindObjectsByType<JetNozzle>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID)
                 .Where(n => nozzleAircraft(n) == ac && nozzleStages!.GetValue(n) is Array { Length: > 0 }));
             if (afterburnerNozzles.Count != before)
             {
@@ -342,17 +365,16 @@ internal sealed class Observation
         }
 
         parts.Clear();
+        detached.Clear();
         parts.AddRange(ac.GetAllParts());
         parts.ForEach(p => p.onApplyDamage += PartDamage);
-        parts.ForEach(p => p.onParentDetached += PartLost);
-        parts.ForEach(p => p.onPartDetached += PartDetached);
+        parts.ForEach(p => p.OnDetach += PartLost);
     }
 
     void UnbindParts()
     {
         parts.ForEach(p => p.onApplyDamage -= PartDamage);
-        parts.ForEach(p => p.onParentDetached -= PartLost);
-        parts.ForEach(p => p.onPartDetached -= PartDetached);
+        parts.ForEach(p => p.OnDetach -= PartLost);
     }
 
     void Unbind()
@@ -463,7 +485,7 @@ internal sealed class Observation
     {
         var t = ac.transform;
         var rb = ac.CockpitRB();
-        Vector3 v = rb != null ? rb.velocity : Vector3.zero;
+        Vector3 v = rb != null ? rb.linearVelocity : Vector3.zero;
         var pos = ac.GlobalPosition();
         w.WritePropertyName(F.Own);
         w.WriteStartObject();
@@ -834,7 +856,7 @@ internal sealed class Observation
 
         // The launch event comes before StartMissile sets the rigidbody to startingVelocity (Missile.cs:798, 841), which the
         // spawn gave it with startPosition (Spawner.cs:577-579); the first physics step reads that velocity as its speed.
-        float speed = missile.startingVelocity.magnitude, alt = missile.startPosition.y;
+        float speed = missile.startingVelocity.magnitude, alt = missile.GlobalPosition().y;
         ownMissiles.Add((missile, (++ownLaunches).ToString(System.Globalization.CultureInfo.InvariantCulture), Round(speed),
             Math.Round(speed / LevelInfo.GetSpeedOfSound(alt), 3)));
         string target = UnitRegistry.TryGetUnit(missile.targetID, out var unit) && unit != null ? unit.UniqueName ?? "" : "";
@@ -911,24 +933,39 @@ internal sealed class Observation
     }
 
     /// <summary>
-    /// A part leaving the aircraft, torn off or with the part it hangs from (UnitPart.Detach, UnitPart_OnParentDetached), and a
+    /// A part leaving the aircraft, torn off or with the part it hangs from (UnitPart.Break, UnitPart_OnParentDetach), and a
     /// landing gear breaking (LandingGear.BreakWheel) apply no damage, so each counts as a part with no amount: in run
     /// 20261003-183742-sortie the taxi broke the nose gear in the dirt by Sandrift's service point, then a part came off,
-    /// and no damage event was written.
+    /// and no damage event was written. A part counts once: in simple physics a part that went with its parent then breaks
+    /// too (AeroPart.UnitPart_OnParentDetach), raising OnDetach again.
     /// </summary>
-    void PartLost(UnitPart _)
+    void PartLost(UnitPart part)
     {
+        if (!detached.Add(part))
+        {
+            return;
+        }
+
         if (!Wrecked)
         {
             damagedParts++;
         }
+
+        PartDetached(part);
     }
 
     /// <summary>
-    /// The part torn off at its joint (UnitPart.Detach raises onPartDetached on it alone, UnitPart.cs:390-391), not the parts that
-    /// go with it. Told after destroyed too, unlike damage: the order a break-up took is the point.
+    /// The part torn off at its joint (UnitPart.Break marks it Broken before its first OnDetach, UnitPart.cs:406-415), not the
+    /// parts that go with it, whose first OnDetach comes from their parent's. Told after destroyed too, unlike damage: the
+    /// order a break-up took is the point.
     /// </summary>
-    void PartDetached(UnitPart part) => trace.Event(EventNames.PartDetached, (E.Part, part != null ? part.name : ""));
+    void PartDetached(UnitPart part)
+    {
+        if (part != null && attachBroken != null && (bool)attachBroken.GetValue(partAttach!.GetValue(part)))
+        {
+            trace.Event(EventNames.PartDetached, (E.Part, part.name));
+        }
+    }
 
     void GearBroke(LandingGear _)
     {
@@ -947,7 +984,7 @@ internal sealed class Observation
         }
 
         var rb = bound.CockpitRB();
-        Vector3 v = rb != null ? rb.velocity : Vector3.zero;
+        Vector3 v = rb != null ? rb.linearVelocity : Vector3.zero;
         trace.Event(EventNames.Touchdown, (E.VsMps, Round(v.y)), (E.GsMps, Round(new Vector2(v.x, v.z).magnitude)));
     }
 

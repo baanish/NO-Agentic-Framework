@@ -21,7 +21,7 @@ It is written for frontier coding models. As of November 2026 it works with Clau
 
 - Windows, with Nuclear Option from Steam, Steam running, and BepInEx 5 (5.4.22 or a later 5.x) installed in the game.
 - The game started once by hand, so its settings exist: the tool refuses to launch it until they do.
-- Tested on Nuclear Option 0.34.6 with BepInEx 5.4.23.4. A game update can break it until the framework catches up.
+- Tested on Nuclear Option 0.35 with BepInEx 5.4.23.4. A game update can break it until the framework catches up.
 - The .NET 8 SDK or later and PowerShell 7 (`pwsh`) to build.
 - Python 3 only for the `tools/*.py` scripts, which a first run doesn't need.
 

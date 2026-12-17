@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using Newtonsoft.Json;
 using NoAgenticFramework.Shared;
 using NuclearOption.SavedMission;
@@ -12,6 +14,9 @@ namespace NoAgenticFramework;
 /// <summary>Writes the truth block (<see cref="TruthFields"/>) into truth records and the <c>state tier=truth</c> reply, never into a sample.</summary>
 internal static class Truth
 {
+    // Private in the game (UnitRegistry.cs:17); null when this game build lacks it, which leaves truth.units empty.
+    internal static readonly Dictionary<string, Unit>? UniqueNames = (Dictionary<string, Unit>?)AccessTools.DeclaredField(typeof(UnitRegistry), "uniqueNameLookup")?.GetValue(null);
+
     public static void Write(JsonTextWriter w, Observation observation)
     {
         var own = GameManager.GetLocalAircraft(out var local) && !local.disabled ? local : null;
@@ -54,7 +59,7 @@ internal static class Truth
         var at = own != null ? own.GlobalPosition() : default;
         w.WritePropertyName(T.Units);
         w.WriteStartArray();
-        foreach (var entry in UnitRegistry.customIDLookup
+        foreach (var entry in (UniqueNames ?? new Dictionary<string, Unit>())
                      .Where(e => !e.Key.StartsWith(Unit.BUILTIN_UNIT_PREFIX, StringComparison.Ordinal) && e.Value is not (Missile or Scenery)
                          && e.Value.SavedUnit is not SavedAircraft { playerControlled: true })
                      .OrderBy(e => e.Value == null ? float.MaxValue : own != null ? FastMath.Distance(at, e.Value.GlobalPosition()) : 0f)
@@ -77,7 +82,7 @@ internal static class Truth
             Observation.Vector(w, F.Pos, pos.x, pos.y, pos.z, 1);
             if (unit is Aircraft or GroundVehicle or Ship && unit.rb != null)
             {
-                var v = unit.rb.velocity;
+                var v = unit.rb.linearVelocity;
                 Observation.Vector(w, F.VelMps, v.x, v.y, v.z, 2);
             }
 
@@ -165,7 +170,7 @@ internal static class Truth
             if (target != null)
             {
                 var to = target.GlobalPosition() - pos;
-                var rel = missile.rb.velocity - (target.rb != null ? target.rb.velocity : Vector3.zero);
+                var rel = missile.rb.linearVelocity - (target.rb != null ? target.rb.linearVelocity : Vector3.zero);
                 Observation.Field(w, F.RangeM, Math.Round(to.magnitude, 1));
                 Observation.Field(w, T.ClosingMps, Math.Round(ObservationRules.ClosingMps((to.x, to.y, to.z), (rel.x, rel.y, rel.z)), 1));
             }

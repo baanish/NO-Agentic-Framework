@@ -432,10 +432,12 @@ internal static class VirtualInput
     };
 
     /// <summary>
-    /// What one notch of a real wheel adds to the Input System mouse's scroll on Windows (WHEEL_DELTA): Input System 1.14 on
-    /// Unity 2022.3 passes the platform's range through, so the UI module's scrollDeltaPerTick is tuned to it.
+    /// What one notch of a real wheel adds to the Input System mouse's scroll on Windows: 1 when the game's input settings
+    /// normalise the wheel (UniformAcrossAllPlatforms, the default of Input System 1.20 on Unity 6), or the platform's own
+    /// WHEEL_DELTA of 120 when they keep its range, as Input System 1.14 on Unity 2022.3 did; the UI module's
+    /// scrollDeltaPerTick is tuned to whichever the game ships.
     /// </summary>
-    const float WheelDeltaPerNotch = 120f;
+    static float WheelDeltaPerNotch => InputSystem.settings.scrollDeltaBehavior == InputSettings.ScrollDeltaBehavior.UniformAcrossAllPlatforms ? 1f : 120f;
 
     static Mouse? mouse;
     static readonly List<Mouse> realMice = new();
