@@ -420,6 +420,8 @@ is free, wait.
   mission, mods and flags, so find it again for a heavier one. Each game used about 2 to 4 GB on the
   PCs measured, and CPU can run out before memory. Physics records match a lone run's within its run
   to run spread as long as the games keep their speed.
+- Measured on a 16-thread desktop: 9 games at once stalled the harness, while 5 ran clean. Treat
+  that as a ceiling to measure down from, not a safe N.
 
 ## A queue of runs
 
