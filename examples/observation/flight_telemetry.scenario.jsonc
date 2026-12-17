@@ -10,7 +10,7 @@
   "steps": [
     { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 90, "throttle": 0.8 } },
     { "wait": { "all": [ { "path": "own.hdg_deg", "near": 90, "tol": 2 }, { "path": "own.alt_msl_m", "near": 3000, "tol": 50 },
-                         { "path": "own.roll_deg", "near": 0, "tol": 3 } ] },
+                         { "path": "own.roll_deg", "near": 0, "tol": 3 }, { "path": "own.vs_mps", "near": 0, "tol": 2 } ] },
       "timeout": 60, "hold": 3, "label": "settled on 090 at 3,000 m" },
     { "check": { "all": [
         { "path": "own.pilot", "eq": "hold" },
