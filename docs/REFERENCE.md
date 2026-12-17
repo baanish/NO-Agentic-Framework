@@ -437,8 +437,8 @@ is free, wait.
   mission, mods, flags and resolution, so find it again for a heavier one. Each game kept about 2
   to 4 GB in RAM on the PCs measured; a rendered game commits about 4 GB at 1280x720
   (`docs/MULTIPLAYER.md`, "What each peer costs"), more at a larger `--resolution`, and CPU can run
-  out before memory. Physics records match a lone run's within its
-  run to run spread as long as the games keep their speed.
+  out before memory. Physics records match a lone run's within its run to run spread as long as the
+  games keep their speed.
 - Free RAM is the wrong gauge. Windows refuses an allocation once the commit charge reaches the
   commit limit (RAM plus the page file), however much RAM is free, so any process that commits
   memory then fails: a game logs `Could not allocate memory: System out of memory!` in its
