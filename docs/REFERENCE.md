@@ -1500,6 +1500,10 @@ under `mods` is the mod's own to shape, so a `*` there is read as written.
     `examples/actions/missile_speed.scenario.jsonc`).
 - Every sample carries `sample_ms`, the plugin's own cost.
 - `map_open` is true while the full map is open, and `map_zoom` reads its zoom level, 1 to 40.
+- `hud.shown` is true while the flight HUD is up (its canvas active, which the game turns off when the
+  player's pilot leaves its own state), and `hud.mode` reads the game's HUD mode, `3d` or `2d`. In `3d`,
+  the default, the HUD is meshes the `ui` readback cannot watch, so check that the HUD stayed up with
+  `hud.shown`.
 - `mission_end` comes once as the game decides the mission: `resolution` `victory` or `defeat`, at
   `mission_time_s`. The end screen after it pauses single player, at once for an objective's end and
   5 s after the player's aircraft is lost for a defeat with no respawn. That one pause is not an

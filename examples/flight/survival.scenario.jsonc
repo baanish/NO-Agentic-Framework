@@ -17,7 +17,7 @@
   "mission": "hostile_fighter",   // the airborne start (Multirole1, 3,000 m, heading north) and Bandit1, a Boscali Fighter1 9.2 nm ahead
   "mods": "clean",
   "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
-  "ui": ["AgenticFixtureArrow", "compass"],
+  "ui": ["AgenticFixtureArrow"],
   "measure": true,
   "timeout": 420,
   "steps": [
@@ -46,7 +46,7 @@
     { "fly": { "mode": "ai", "target": "Bandit1" } },
     { "check": { "path": "truth.ai.own.target", "eq": "Bandit1" }, "within": 2, "label": "the player's combat AI holds Bandit1 as its target" },
     { "wait": { "event": "warning_on", "since": "ai" }, "timeout": 90, "label": "the game warns of the missile" },
-    { "check": { "all": [ { "ui_points_at": { "ui": "AgenticFixtureArrow", "tol_deg": 20 } }, { "visible": "compass" } ] }, "within": 1, "for": 2,
+    { "check": { "all": [ { "ui_points_at": { "ui": "AgenticFixtureArrow", "tol_deg": 20 } }, { "path": "hud.shown", "eq": true } ] }, "within": 1, "for": 2,
       "label": "while the AI flies, the fixture's arrow points at the missile's HUD marker and the flight HUD is up" },
     { "wait": { "any": [ { "event": "warning_off", "since": "ai" }, { "event": "destroyed", "since": "ai" } ] }, "timeout": 60, "label": "the missile is gone" },
     { "wait": { "any": [ { "event": "destroyed", "since": "ai" }, { "path": "own.alive", "eq": true } ] }, "timeout": 10, "hold": 3,

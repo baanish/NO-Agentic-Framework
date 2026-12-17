@@ -468,7 +468,25 @@ internal sealed class Observation
         {
             Field(w, F.MapZoom, Math.Round(map.GetZoomLevel(), 4));
         }
+
+        WriteHud(w);
         Field(w, F.SampleMs, Math.Round(clock.Elapsed.TotalMilliseconds, 3));
+    }
+
+    static readonly AccessTools.FieldRef<FlightHud, Canvas> flightHudCanvas = AccessTools.FieldRefAccess<FlightHud, Canvas>("canvas");
+
+    static void WriteHud(JsonTextWriter w)
+    {
+        w.WritePropertyName(F.Hud);
+        w.WriteStartObject();
+        if (SceneSingleton<NuclearOption.PhysicalHUD.HUDModeManager>.i is { } modes)
+        {
+            Field(w, F.Mode, modes.IsPhysical3D ? F.Hud3d : F.Hud2d);
+        }
+
+        var hud = SceneSingleton<FlightHud>.i;
+        Field(w, F.Shown, hud != null && flightHudCanvas(hud) is { } canvas && canvas.gameObject.activeInHierarchy);
+        w.WriteEndObject();
     }
 
     /// <summary>

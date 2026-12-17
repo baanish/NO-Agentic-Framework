@@ -6,7 +6,6 @@
 {
   "mission": "runway_start",   // Multirole1 parked on Sandrift Airbase's runway (the player's side), facing north
   "mods": "clean",
-  "ui": ["compass"],           // the flight HUD's compass, which PilotPlayerState.LeaveState would hide
   "timeout": 240,
   "steps": [
     { "require": { "all": [ { "path": "own.alt_agl_m", "lt": 1 }, { "path": "own.gear", "eq": "down" } ] }, "label": "parked on the runway, gear down" },
@@ -19,7 +18,7 @@
       "label": "the gear comes up after the hand-over" },
     { "wait": { "path": "own.alt_msl_m", "near": 1200, "tol": 100 }, "timeout": 120, "hold": 3, "label": "airborne at the stated 1,200 m" },
     { "check": { "all": [ { "path": "own.alt_msl_m", "near": 1200, "tol": 100 }, { "path": "fly.mode", "eq": "hold" }, { "path": "own.gear", "eq": "up" },
-                          { "visible": "compass" }, { "not": { "event": "eject", "since": "takeoff" } }, { "not": { "event": "destroyed", "since": "takeoff" } } ] },
+                          { "path": "hud.shown", "eq": true }, { "not": { "event": "eject", "since": "takeoff" } }, { "not": { "event": "destroyed", "since": "takeoff" } } ] },
       "for": 5, "label": "an airborne hold at 1,200 m, gear up, the flight HUD up, no eject" },
 
     // Hand-back: the hold works again
