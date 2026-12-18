@@ -121,6 +121,14 @@ public static class ObservationRules
     public static string MissileMarker(bool hud3d, bool markerOutdated, bool trackObserved) =>
         (hud3d ? !trackObserved : markerOutdated) ? SampleFields.MarkerOutdated : SampleFields.MarkerLive;
 
+    /// <summary>
+    /// Whether <c>truth.units</c> lists a named unit: every one but a missile, scenery and the local player's own aircraft, which
+    /// is never its own contact. Another player's aircraft (a joined client's on a Steam host, another peer's in a group) spawns
+    /// from its playerControlled slot under the slot's UniqueName (Spawner.cs:433-472), and lint takes that name as a unit, so it
+    /// is listed.
+    /// </summary>
+    public static bool TruthListsUnit(bool missileOrScenery, bool localPlayersAircraft) => !missileOrScenery && !localPlayersAircraft;
+
     /// <summary>One part's share of <c>hp_frac</c>, which averages it over the parts: its hit points as a fraction of new (100), none once detached.</summary>
     public static double PartHealth(float hitPoints, bool detached) => detached ? 0 : Math.Max(0, Math.Min(1, hitPoints / 100.0));
 

@@ -4,7 +4,6 @@ using System.Linq;
 using HarmonyLib;
 using Newtonsoft.Json;
 using NoAgenticFramework.Shared;
-using NuclearOption.SavedMission;
 using UnityEngine;
 using F = NoAgenticFramework.Shared.SampleFields;
 using T = NoAgenticFramework.Shared.TruthFields;
@@ -60,8 +59,8 @@ internal static class Truth
         w.WritePropertyName(T.Units);
         w.WriteStartArray();
         foreach (var entry in (UniqueNames ?? new Dictionary<string, Unit>())
-                     .Where(e => !e.Key.StartsWith(Unit.BUILTIN_UNIT_PREFIX, StringComparison.Ordinal) && e.Value is not (Missile or Scenery)
-                         && e.Value.SavedUnit is not SavedAircraft { playerControlled: true })
+                     .Where(e => !e.Key.StartsWith(Unit.BUILTIN_UNIT_PREFIX, StringComparison.Ordinal)
+                         && ObservationRules.TruthListsUnit(e.Value is Missile or Scenery, e.Value is Aircraft { Player: { } player } && GameManager.IsLocalPlayer(player)))
                      .OrderBy(e => e.Value == null ? float.MaxValue : own != null ? FastMath.Distance(at, e.Value.GlobalPosition()) : 0f)
                      .Take(Protocol.MaxContacts))
         {
