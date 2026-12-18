@@ -5,10 +5,11 @@ namespace NoAgenticFramework.Runner;
 
 /// <summary>
 /// The installed game's version, read from its data files with no launch, and the game version labels a mod declares,
-/// checked against it. The version is <c>Application.version</c>: the string the game writes to its log at start
-/// ("Nuclear Option 0.34.6 Starting at") and filters Steam lobbies by (<c>MainMenu.Awake</c>, <c>SteamLobby</c>). A
-/// running game can show another one, since Blueprinter rewrites <c>Application.version</c> in memory, so it is read from
-/// the file, never from a log.
+/// checked against it. The version is the one the main menu shows, which players and release notes name; it must share
+/// its release with <c>Application.version</c>, the string the game writes to its log at start ("Nuclear Option 0.34.6
+/// Starting at") and filters Steam lobbies by (<c>MainMenuResourceLoader</c>, <c>SteamLobby</c>). A running game can show
+/// another one, since Blueprinter rewrites <c>Application.version</c> in memory, so both are read from the files, never
+/// from a log.
 /// </summary>
 public static partial class GameVersion
 {
@@ -17,10 +18,11 @@ public static partial class GameVersion
     /// <c>NuclearOption_Data/globalgamemanagers</c>, a whole string shaped like 0.x or 0.x.y behind its length (0.34.6, then
     /// 0.35 on Unity 6; the file's other version strings are Unity's own and two platform bundle versions of 1.0, and a 0.x
     /// inside other text is no version). The main menu's "Early Access Version 0.x" is text in a scene, <c>level0</c> up to
-    /// 0.34.6 and <c>level1</c> from 0.35, that no game code writes, so every <c>level</c> file is searched. The two have
-    /// disagreed before (0.34.1 against the menu's 0.34.2), and a label must be the one version both show, so a disagreement
-    /// is refused naming both rather than one picked. More than one version in either place, or none, is refused too: a game
-    /// that reaches 1.0, or a file that gains a second version, needs these patterns looked at again.
+    /// 0.34.6 and <c>level1</c> from 0.35, that no game code writes, so every <c>level</c> file is searched. A hotfix can
+    /// leave <c>Application.version</c> behind the menu in its patch level (0.34.1 against the menu's 0.34.2, 0.35 against
+    /// 0.35.1), and then the menu's version is the label. Two that differ in more than the patch level are refused naming
+    /// both rather than one picked. More than one version in either place, or none, is refused too: a game that reaches
+    /// 1.0, or a file that gains a second version, needs these patterns looked at again.
     /// </summary>
     public static string Read(string gameDir)
     {
@@ -29,10 +31,12 @@ public static partial class GameVersion
         var (settings, _) = One([settingsFile], settingsFile, InstalledVersionText(), gameDir);
         var scenes = Directory.Exists(data) ? Directory.EnumerateFiles(data, "level*").Where(f => SceneFile().IsMatch(Path.GetFileName(f))).Order(StringComparer.Ordinal).ToList() : [];
         var (menu, menuFile) = One(scenes, Path.Combine(data, "level*"), MenuVersionText(), gameDir);
-        return settings == menu ? settings
-            : throw new IOException($"the installed game disagrees with itself: Application.version is {settings} (globalgamemanagers) but the main menu shows {menu} ({Path.GetFileName(menuFile)}); "
+        return Release(settings) == Release(menu) ? menu
+            : throw new IOException($"the installed game disagrees with itself beyond a patch level: Application.version is {settings} (globalgamemanagers) but the main menu shows {menu} ({Path.GetFileName(menuFile)}); "
                 + "find which one players and the mod catalog compare before a release names either");
     }
+
+    static string Release(string version) => string.Join('.', version.Split('.').Take(2));
 
     static (string Version, string File) One(IReadOnlyList<string> files, string named, Regex pattern, string gameDir)
     {
