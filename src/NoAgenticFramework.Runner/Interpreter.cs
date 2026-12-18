@@ -978,13 +978,6 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
     readonly List<PendingVideo> videos = new();
 
-    /// <summary>Every recording this run started, kept after it is encoded, for <see cref="RecordedBetween"/>.</summary>
-    readonly List<(PendingVideo Video, double StartT)> recorded = new();
-
-    /// <summary>Whether a recording on this peer ran at any time between <paramref name="from"/> and <paramref name="to"/>: from its accepted reply to its video event.</summary>
-    bool RecordedBetween(double from, double to) =>
-        recorded.Any(r => r.Video.Peer == current && r.StartT < to && (VideoEvent(r.Video) is not { } done || Clock(done) > from));
-
     static double? Wall(TraceRecord record) => record.Fields.GetValueOrDefault(RecordFields.WallTime) as double?;
 
     /// <summary>A video step passes once the recording starts; the steps after it run while it records, and <see cref="FinishVideos"/> encodes it.</summary>
@@ -992,9 +985,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     {
         string file = reply.GetProperty(ReplyFields.File).GetString()!;
         int frames = reply.GetProperty(EventFields.Frames).GetInt32();
-        var video = new PendingVideo(step, current, file, frames, from, Now.AddSeconds(VideoWallS(frames)));
-        videos.Add(video);
-        recorded.Add((video, LatestClock));
+        videos.Add(new PendingVideo(step, current, file, frames, from, Now.AddSeconds(VideoWallS(frames))));
         return new StepResult(step.Kind, step.Label, Outcome.Pass, trace.LatestT, $"recording {file}: {frames} frames");
     }
 
@@ -1212,7 +1203,6 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         double start = cursor > 0 ? Clock(trace.Records[cursor - 1]) : 0;
         var window = new Window(start, step.DeadlineS, step.HoldS, Protocol.MaxGapPeriods / (double)Math.Min(SpeedPlan.SampleHz(scenario, speed), Protocol.TraceHz))
         {
-            Recording = RecordedBetween,
             StartWall = cursor > 0 ? Wall(trace.Records[cursor - 1]) : null,
         };
         var records = trace.Records;

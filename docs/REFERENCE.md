@@ -1905,9 +1905,9 @@ A `camera` step frames a shot through the game's own camera.
   for seconds at a time on a slow or nearly full disk. Until the video event, or the runner's limit
   of a minute plus half a second a frame, sim time standing still is not a stall.
 - A game drawing faster than the video's frame rate runs game time ahead of the wall clock the
-  sampler ticks on: at 200 fps a 60 fps video runs it about 3.3 times as fast. So while a video
-  records, a wait's or check's sample gap counts its wall time when that is less, and samples that
-  kept coming are no gap; a sampler that stopped while the game ran still is.
+  sampler ticks on: at 200 fps a 60 fps video runs it about 3.3 times as fast. So a wait's or
+  check's sample gap counts its wall time when that is less, and samples that kept coming over a
+  recording are no gap; a sampler that stopped while the game ran still is.
 - No screen-space UI is in it: no 2D HUD and no player name. The 3D HUD, the game's default, is in it
   in the cockpit view, the same way up as on the screen
   (`examples/camera/cockpit_hud_video.scenario.jsonc`). The game draws it at the window's size, so

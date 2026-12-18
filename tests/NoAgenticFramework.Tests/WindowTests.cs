@@ -17,7 +17,7 @@ internal static class WindowTests
         ("with neither within nor for, the first sample decides", ReadOnce),
         ("two samples further apart than the max gap decide Gap, not a pass", GapIsNotAPass),
         ("accelerated gaps account for every scale segment and preserve sim-time holds and deadlines", ScaleSegments),
-        ("while a video records, a gap counts its wall time, so a game drawing ahead of the video's frame rate is no hole and a stopped sampler still is", RecordingGap),
+        ("a gap counts its wall time when that is less, so a game drawing ahead of a video's frame rate is no hole and a stopped sampler still is", RecordingGap),
     };
 
     /// <summary>
@@ -27,15 +27,15 @@ internal static class WindowTests
     static void RecordingGap()
     {
         var samples = new[] { (11.368, 13.836), (11.701, 13.936) };
-        WindowState FeedRecorded(bool recording)
+        WindowState FeedRecorded(bool wall)
         {
-            var w = new Window(11.151, 0, 1, MaxGap) { Recording = (_, _) => recording, StartWall = 13.758 };
-            return samples.Select(s => w.Feed(s.Item1, R(true), s.Item2)).Last();
+            var w = new Window(11.151, 0, 1, MaxGap) { StartWall = wall ? 13.758 : null };
+            return samples.Select(s => w.Feed(s.Item1, R(true), wall ? s.Item2 : null)).Last();
         }
 
-        Expect(FeedRecorded(recording: true) == WindowState.Pending, "0.33 s of game time over 0.1 s of wall time while recording is no gap");
-        Expect(FeedRecorded(recording: false) == WindowState.Gap, "the same samples with no recording are a gap");
-        var stopped = new Window(11.151, 0, 1, MaxGap) { Recording = (_, _) => true, StartWall = 13.758 };
+        Expect(FeedRecorded(wall: true) == WindowState.Pending, "0.33 s of game time over 0.1 s of wall time while recording is no gap");
+        Expect(FeedRecorded(wall: false) == WindowState.Gap, "the same samples without their wall time are a gap");
+        var stopped = new Window(11.151, 0, 1, MaxGap) { StartWall = 13.758 };
         Expect(stopped.Feed(12.8, R(true), 14.258) == WindowState.Gap, "a sampler that stopped for 0.5 s of wall time while the game ran is a gap");
     }
 

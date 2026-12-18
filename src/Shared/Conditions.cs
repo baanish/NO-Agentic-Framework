@@ -499,7 +499,7 @@ public enum WindowState { Pending, Met, Failed, Gap }
 /// fall between the deadline and the next. With neither, the first sample decides (read once).
 /// Two samples further apart than <c>maxGap</c> decide Gap, because a window with a hole in it proves nothing.
 /// Acceleration divides each gap segment by its traced scale; scales below 1 keep the existing sim-time gap limit.
-/// While a video records, a gap counts no more than its wall time (<see cref="Recording"/>).
+/// A gap counts no more than its wall time (<see cref="StartWall"/>).
 /// </summary>
 public sealed class Window(double start, double deadline, double hold, double maxGap)
 {
@@ -508,14 +508,13 @@ public sealed class Window(double start, double deadline, double hold, double ma
     double? prevWall;
 
     /// <summary>
-    /// Whether a video recorded at any time between two samples. A recording locks game time to its frame rate
-    /// (Time.captureFramerate), so a game drawing faster than that runs game time ahead of the wall clock the sampler ticks on,
-    /// by a factor no trace event names: about 3.3 at 200 fps for a 60 fps video. A gap over it counts its wall time when that is
-    /// less, so wall-time samples that kept coming are no hole, and a sampler that stopped while the game ran is still one.
+    /// The wall time of the record the window starts at. A gap between two samples that carry their wall time counts that wall
+    /// time when it is less than the gap's game time over its traced scale. Only a recording runs game time ahead of the wall
+    /// clock the sampler ticks on: it locks game time to the video's frame rate (Time.captureFramerate), so a game drawing faster
+    /// runs it ahead by a factor no trace event names, about 3.3 at 200 fps for a 60 fps video. Elsewhere the game's capped frame
+    /// delta keeps game time at or behind wall time, and the wall time changes nothing. So wall-time samples that kept coming are no
+    /// hole, and a sampler that stopped while the game ran is still one.
     /// </summary>
-    public Func<double, double, bool>? Recording { get; init; }
-
-    /// <summary>The wall time of the record the window starts at, for the first gap over a recording.</summary>
     public double? StartWall { init => prevWall = value; }
     readonly double failAt = start + deadline;
     double? runStart;
@@ -546,7 +545,7 @@ public sealed class Window(double start, double deadline, double hold, double ma
         Samples++;
         DecidedAt = t;
         AdvanceGap(t);
-        if (wall is { } now && prevWall is { } before && Recording?.Invoke(prevT, t) == true)
+        if (wall is { } now && prevWall is { } before)
         {
             gapS = Math.Min(gapS, now - before);
         }
