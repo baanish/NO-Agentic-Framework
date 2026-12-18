@@ -20,7 +20,18 @@ internal static class JoinTests
         ("a poll that can't read the address file forgets the previous read, so the first read after a gap is not the second match", PollGapForgets),
         ("the join cleanup deletes nothing for a blank or folder path or an existing file that is no address file, before launch or after", CleanupRefusesForeignFiles),
         ("the join cleanup deletes a .menu marker only when it holds the plugin's timestamp, and names any other to fix by hand", CleanupRefusesForeignMarker),
+        ("a joined client whose game quit after the framework logged that the host closed its connection stops as setup, naming the host's end", HostEndedStop),
     };
+
+    static void HostEndedStop()
+    {
+        string closed = JoinRules.HostEnded + " (RemoteConnectionClosed)";
+        ExpectText(JoinRules.HostEndedStop([("Unity Log", "loaded"), (Protocol.PluginName, closed)], 1234.5) ?? "(none)",
+            "setup: the host closed this client's connection at t=1,234.5, as a host does when its run ends first; end a host scenario after its clients, with a last wait for net.connections to drop to 1");
+        Expect(JoinRules.HostEndedStop([(Protocol.PluginName, "Quitting: the joined host disconnected or refused this client (Timeout)")], 5) is null, "a timed-out connection stays a harness stop");
+        Expect(JoinRules.HostEndedStop([("Some Mod", closed)], 5) is null, "only the framework's own line counts");
+        Expect(JoinRules.HostEndedStop([], 5) is null, "a game that quit with no such line stays a harness stop");
+    }
 
     /// <summary>A marker as the plugin writes it (RemoteJoin: DateTime.UtcNow round-trip).</summary>
     static readonly string Stamp = DateTime.UtcNow.ToString("o");
