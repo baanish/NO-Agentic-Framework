@@ -20,7 +20,7 @@
       "label": "the client flies the Boscali slot" },
     // fly mode=ai holds a target only once the peer's own side tracks it
     { "wait": { "path": "contacts.Agentic_Peer2.live", "eq": true }, "timeout": 15, "label": "the host's side tracks the client's jet" },
-    { "require": { "path": "truth.units.Agentic_Peer2.alive", "eq": true }, "label": "the host's truth lists the client's jet" },
+    { "check": { "path": "truth.units.Agentic_Peer2.alive", "eq": true }, "label": "the host's truth lists the client's jet" },
     { "mark": { "label": "host_fight" } },
     { "fly": { "mode": "ai", "target": "Agentic_Peer2" } },
     { "on": "client", "wait": { "path": "contacts.Agentic_Own.live", "eq": true }, "timeout": 15, "label": "the client's side tracks the host's jet" },
