@@ -19,8 +19,12 @@ namespace NoAgenticFramework;
 /// the game's post-processing among them, so the video is graded as the screen is. The 3D HUD comes along, upright (<see cref="FlipHud"/>).
 /// Game time is locked to the frame rate with Time.captureFramerate, so each frame advances 1/fps of game time (times the time
 /// scale, which the runner holds at 1x around a video) however long saving takes; physics keeps its own fixed step, and the
-/// game interpolates aircraft between steps. Each frame is read back from the GPU asynchronously, its callback copying it
-/// into a pooled buffer, and a writer thread puts the frames back in order, turns them into RGB and appends them to one raw
+/// game interpolates aircraft between steps. The frame rate is capped at fps with vsync off while it records, since a game
+/// drawing faster ran game time ahead of wall time (about 3.3 times at 200 fps for a 60 fps video), and anything the game
+/// animates on wall time, a VideoPlayer among them, fell behind in the video. Below fps the game time runs slower than wall
+/// time, as before. The cap and vsync are put back as they were when the recording stops (GameManager.LimitFrameRate and
+/// GraphicsHelper.SetVSync set them again only on a game state change or a settings apply). Each frame is read back from the
+/// GPU asynchronously, its callback copying it into a pooled buffer, and a writer thread puts the frames back in order, turns them into RGB and appends them to one raw
 /// file; the render waits only when <see cref="Buffers"/> frames are between the GPU and the disk. The
 /// steps after the command run meanwhile, so a camera step during the recording is what it records. One recording at a time.
 /// </summary>
@@ -91,7 +95,7 @@ internal sealed class VideoRecorder : MonoBehaviour
         var output = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         output.Create();
         var previousTarget = cam.targetTexture;
-        int previousCapture = Time.captureFramerate;
+        int previousCapture = Time.captureFramerate, previousCap = Application.targetFrameRate, previousVSync = QualitySettings.vSyncCount;
         var hudFlip = new CommandBuffer { name = "agentic video HUD flip" };
         RenderTexture? flippedHud = null;
         void OnEndCamera(ScriptableRenderContext context, Camera rendered)
@@ -106,6 +110,8 @@ internal sealed class VideoRecorder : MonoBehaviour
         cam.targetTexture = target;
         cam.ResetAspect();
         Time.captureFramerate = fps;
+        Application.targetFrameRate = fps;
+        QualitySettings.vSyncCount = 0;
 
         // At most Buffers frames between asking the GPU and finishing on disk: a slot is taken before each request and given
         // back once its frame is written. Each readback's data lives only in the frame it completes, so its callback copies it
@@ -219,6 +225,8 @@ internal sealed class VideoRecorder : MonoBehaviour
         RenderPipelineManager.endCameraRendering -= OnEndCamera;
 
         Time.captureFramerate = previousCapture;
+        Application.targetFrameRate = previousCap;
+        QualitySettings.vSyncCount = previousVSync;
         AsyncGPUReadback.WaitAllRequests();
         full.CompleteAdding();
         while (writer.IsAlive)
