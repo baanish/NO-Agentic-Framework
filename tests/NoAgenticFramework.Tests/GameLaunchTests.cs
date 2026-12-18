@@ -25,7 +25,16 @@ internal static class GameLaunchTests
         ("MCP passes steam and each game_arg item to the CLI", McpFlags),
         ("status reports how the game was started and its extra arguments", Status),
         ("the session rule refuses session 0, where ssh shells run, naming the desktop session to run from, and passes any other session id", DesktopSession),
+        ("the command-line start waits for the main menu's last startup step as well as the awaited keys, and goes on after the timeout", StartWaitsForMenu),
     };
+
+    static void StartWaitsForMenu()
+    {
+        Expect(!StartRules.StartGoesOn("Uninitialized", 0, 2), "every key listed while the menu is still starting up holds the start");
+        Expect(StartRules.StartGoesOn("Menu", 0, 2), "the menu set its game state and every key is listed");
+        Expect(!StartRules.StartGoesOn("Menu", 1, 2), "a key still missing holds the start");
+        Expect(StartRules.StartGoesOn("Uninitialized", 1, Protocol.AwaitKeysTimeoutS + 0.1), "the timeout releases the start");
+    }
 
     static void BatchWindows()
     {

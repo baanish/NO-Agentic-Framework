@@ -645,6 +645,13 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   and the rest of `Game.RunnerArgs`, every `-agentic` flag, every `--doorstop-` flag). These include
   `-upgradeMission` and `-createtestmission`, which can write missions outside the run folder. Each
   argument reaches the game whole, a space, a double quote or a trailing backslash included.
+- The mission is passed on the game's command line (`-autoHost -mission`, and `-autoConnect` for a
+  group client), and the game starts into it once its main menu reports loaded. The menu's last
+  startup step, which sets the game state to `Menu`, can run later than that: a content addon such
+  as Blueprinter finishes its own startup first. A mission started before that step is set back to
+  game state `Menu`, where the ready gate never opens. So the plugin holds the start until the
+  step has run and the game lists every awaited content key ("Plugins entries"), for at most 60 s.
+  The log reads `Holding the mission start until ...`, then `Releasing the mission start after ...`.
 - `run.json`'s `launched_by` (`direct` or `steam`) and `game_args`, the story header's `Launch:`
   line and `status` say how the game was started. Frame times compare only between runs started the
   same way with the same arguments.

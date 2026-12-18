@@ -31,6 +31,7 @@
     <Compile Include="..\Shared\ActRules.cs" Link="Shared\ActRules.cs" />
     <Compile Include="..\Shared\GroupRules.cs" Link="Shared\GroupRules.cs" />
     <Compile Include="..\Shared\JoinRules.cs" Link="Shared\JoinRules.cs" />
+    <Compile Include="..\Shared\StartRules.cs" Link="Shared\StartRules.cs" />
     <Compile Include="..\Shared\CameraRules.cs" Link="Shared\CameraRules.cs" />
     <Compile Include="..\Shared\InputRules.cs" Link="Shared\InputRules.cs" />
     <Compile Include="..\Shared\HangarRules.cs" Link="Shared\HangarRules.cs" />
