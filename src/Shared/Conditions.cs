@@ -499,11 +499,24 @@ public enum WindowState { Pending, Met, Failed, Gap }
 /// fall between the deadline and the next. With neither, the first sample decides (read once).
 /// Two samples further apart than <c>maxGap</c> decide Gap, because a window with a hole in it proves nothing.
 /// Acceleration divides each gap segment by its traced scale; scales below 1 keep the existing sim-time gap limit.
+/// While a video records, a gap counts no more than its wall time (<see cref="Recording"/>).
 /// </summary>
 public sealed class Window(double start, double deadline, double hold, double maxGap)
 {
     double prevT = start;
     double gapFrom = start, gapS, scale = 1;
+    double? prevWall;
+
+    /// <summary>
+    /// Whether a video recorded at any time between two samples. A recording locks game time to its frame rate
+    /// (Time.captureFramerate), so a game drawing faster than that runs game time ahead of the wall clock the sampler ticks on,
+    /// by a factor no trace event names: about 3.3 at 200 fps for a 60 fps video. A gap over it counts its wall time when that is
+    /// less, so wall-time samples that kept coming are no hole, and a sampler that stopped while the game ran is still one.
+    /// </summary>
+    public Func<double, double, bool>? Recording { get; init; }
+
+    /// <summary>The wall time of the record the window starts at, for the first gap over a recording.</summary>
+    public double? StartWall { init => prevWall = value; }
     readonly double failAt = start + deadline;
     double? runStart;
 
@@ -528,11 +541,16 @@ public sealed class Window(double start, double deadline, double hold, double ma
         gapFrom = t;
     }
 
-    public WindowState Feed(double t, Reading r)
+    public WindowState Feed(double t, Reading r, double? wall = null)
     {
         Samples++;
         DecidedAt = t;
         AdvanceGap(t);
+        if (wall is { } now && prevWall is { } before && Recording?.Invoke(prevT, t) == true)
+        {
+            gapS = Math.Min(gapS, now - before);
+        }
+
         if (gapS > maxGap + 1e-6)
         {
             Decisive = r with { Detail = $"sample gap of {Format.Number(t - prevT)} s after t={Format.Number(prevT)}" };
@@ -540,6 +558,7 @@ public sealed class Window(double start, double deadline, double hold, double ma
         }
 
         prevT = t;
+        prevWall = wall;
         gapS = 0;
         if (runStart is null && deadline > 0 && t > failAt + 1e-6)
         {
