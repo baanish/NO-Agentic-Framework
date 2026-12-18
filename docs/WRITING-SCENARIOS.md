@@ -1193,8 +1193,10 @@ a disk write, a handful a second. A `video` step records a smooth one instead:
 - **Game time follows the frames.** While it records, the game's `Time.captureFramerate` is the
   `fps`, so each rendered frame advances exactly 1/fps of game time however long saving it takes: a
   4K frame that takes 50 ms to save slows the game, never the clip. The physics keeps its own fixed
-  step, and the game interpolates aircraft between steps, so they move smoothly. The previous value
-  comes back after the last frame.
+  step, and the game interpolates aircraft between steps, so they move smoothly. The game also draws
+  at most `fps` frames a second with vsync off, so game time keeps to wall time while the game keeps
+  up. The previous values come back after the last frame. A `perf` window can't span a recording:
+  a video ends an open one, and `perf` is refused until the video event.
 - **It records at the time scale.** A scenario with a `video` step plays at 1x unless it names a
   `"speed"` or has its own `time` steps, since 4x would make a time-lapse; a scenario that does set
   one records at it, on purpose (a `time` step at 0.25 for slow motion).

@@ -245,7 +245,17 @@ public sealed class Plugin : BaseUnityPlugin
             Command(CommandNames.Ui, a => ui.List(a.TryGetValue(CommandArgs.Filter, out var filter) ? filter : "")),
             Command(CommandNames.Screenshot, a => Act.Screenshot(a, this, runDir, trace!, w => writeSample!(w, null))),
             Command(CommandNames.Camera, ScreenshotCamera.Command),
-            Command(CommandNames.Video, a => video!.Command(a, runDir, trace!)),
+            Command(CommandNames.Video, a =>
+            {
+                var reply = video!.Command(a, runDir, trace!);
+                if (video.Recording)
+                {
+                    perfInterrupted |= frameMs != null;
+                    frameMs = null;
+                }
+
+                return reply;
+            }),
             Command(CommandNames.Act, a => Act.Controls(a, held, Logger.LogInfo)),
             Command(CommandNames.Respawn, RespawnCommand),
             Command(CommandNames.Restart, RestartCommand),
@@ -695,7 +705,7 @@ public sealed class Plugin : BaseUnityPlugin
     Dictionary<string, object?> PerfCommand(Dictionary<string, string> args)
     {
         if (perfInterrupted && args.ContainsKey(CommandArgs.Label))
-            return Refuse("lockstep changed the frame clock: start a new perf window without a label");
+            return Refuse("lockstep or a video changed the frame clock: start a new perf window without a label");
         perfInterrupted = false;
         int gcCount = GC.CollectionCount(0);
         if (frameMs is { Count: > 0 } && args.TryGetValue(CommandArgs.Label, out var label))
@@ -1242,6 +1252,9 @@ public sealed class Plugin : BaseUnityPlugin
 
         if (lockstep && name is CommandNames.Freeze or CommandNames.Restart or CommandNames.Video or CommandNames.Handoff or CommandNames.Perf)
             return Refuse($"use time lockstep=off before {name}");
+
+        if (video!.Recording && name == CommandNames.Perf)
+            return Refuse("a video is recording, which caps the frame rate at its fps: perf after its video event");
 
         if (SeededRun.Active && name == CommandNames.Video)
         {

@@ -24,9 +24,10 @@ namespace NoAgenticFramework;
 /// animates on wall time, a VideoPlayer among them, fell behind in the video. Below fps the game time runs slower than wall
 /// time, as before. The cap and vsync are put back as they were when the recording stops (GameManager.LimitFrameRate and
 /// GraphicsHelper.SetVSync set them again only on a game state change or a settings apply). Each frame is read back from the
-/// GPU asynchronously, its callback copying it into a pooled buffer, and a writer thread puts the frames back in order, turns them into RGB and appends them to one raw
-/// file; the render waits only when <see cref="Buffers"/> frames are between the GPU and the disk. The
-/// steps after the command run meanwhile, so a camera step during the recording is what it records. One recording at a time.
+/// GPU asynchronously, its callback copying it into a pooled buffer, and a writer thread puts the frames back in order, turns
+/// them into RGB and appends them to one raw file; the render waits only when <see cref="Buffers"/> frames are between the
+/// GPU and the disk. The steps after the command run meanwhile, so a camera step during the recording is what it records. One
+/// recording at a time.
 /// </summary>
 internal sealed class VideoRecorder : MonoBehaviour
 {
@@ -35,6 +36,9 @@ internal sealed class VideoRecorder : MonoBehaviour
 
     bool recording;
     string? stop;
+
+    /// <summary>A recording runs: frames are capped at its fps, so no frame-time window may span it.</summary>
+    public bool Recording => recording;
 
     /// <summary>The owner took over, or the run is quitting: the recording ends at the next frame with what it wrote.</summary>
     public void Stop(string why)
