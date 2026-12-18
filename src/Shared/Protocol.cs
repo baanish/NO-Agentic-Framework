@@ -104,7 +104,8 @@ public static class Protocol
     /// <summary>
     /// The file in the run folder where the runner lists, one per line, the unit types its mission places, its player aircraft and
     /// its content keys: the plugin holds the game's command-line start until the Encyclopedia lists every one, since a mod
-    /// registers its units after the main menu loads. It waits at most <see cref="AwaitKeysTimeoutS"/>.
+    /// registers its units after the main menu loads, and until the menu's last startup step has run (<see cref="StartRules"/>).
+    /// It waits at most <see cref="AwaitKeysTimeoutS"/>.
     /// </summary>
     public const string AwaitKeysFileName = "await-keys.txt";
 

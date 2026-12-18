@@ -12,7 +12,7 @@ namespace NoAgenticFramework;
 
 /// <summary>
 /// Holds the game's command-line start (<c>-autoHost</c>, <c>-autoConnect</c>) and a <c>--join</c> client's join
-/// (<see cref="RemoteJoin"/>) until the main menu has finished starting up (<see cref="StartRules.MenuStartingState"/>) and every
+/// (<see cref="RemoteJoin"/>) until the main menu has finished starting up (<see cref="MenuStarted"/>) and every
 /// jsonKey the runner names with <see cref="Protocol.AwaitKeysFileName"/> is in the
 /// Encyclopedia's units or weapon mounts. The start waits only for the main menu (CommandLineArgParser.parseAutoHost awaits
 /// MainMenu.WaitForLoaded), while a content addon such as Blueprinter registers its units from a coroutine it starts in
@@ -57,7 +57,8 @@ static class ContentWait
         }
 
         float started = Time.realtimeSinceStartup;
-        Plugin.Log.LogInfo($"Holding the {what} until {Lacking()}");
+        string held = Lacking();
+        Plugin.Log.LogInfo($"Holding the {what} for {held}");
         holding = true;
         try
         {
@@ -70,18 +71,24 @@ static class ContentWait
 
         if (!GoesOn(0))
         {
-            Plugin.Log.LogWarning($"Releasing the {what} after {Protocol.AwaitKeysTimeoutS} s before {Lacking()}");
+            Plugin.Log.LogWarning($"Releasing the {what} after {Protocol.AwaitKeysTimeoutS} s without {Lacking()}");
             return;
         }
 
-        Plugin.Log.LogInfo($"Releasing the {what} after {Time.realtimeSinceStartup - started:0.0} s: the main menu has started up and the Encyclopedia lists every awaited key");
+        Plugin.Log.LogInfo($"Releasing the {what} after {Time.realtimeSinceStartup - started:0.0} s, held for {held}");
     }
 
-    static bool GoesOn(double heldS) => StartRules.StartGoesOn(GameManager.gameState.ToString(), Missing().Count, heldS);
+    /// <summary>
+    /// Whether the main menu's last startup step (MainMenu.StartAsync: GameManager.SetGameState(Menu), then SetupGame) has run.
+    /// The game state starts Uninitialized, and nothing else sets one before a command-line start or a join.
+    /// </summary>
+    static bool MenuStarted => GameManager.gameState != GameState.Uninitialized;
+
+    static bool GoesOn(double heldS) => StartRules.StartGoesOn(MenuStarted, Missing().Count, heldS);
 
     static string Lacking() => string.Join(" and ", new[]
     {
-        GameManager.gameState.ToString() == StartRules.MenuStartingState ? "the main menu finishes starting up" : null,
-        Missing() is { Count: > 0 } missing ? "the Encyclopedia lists " + string.Join(", ", missing) : null,
+        MenuStarted ? null : "the main menu's last startup step",
+        Missing() is { Count: > 0 } missing ? string.Join(", ", missing) + " in the Encyclopedia" : null,
     }.Where(s => s is not null));
 }

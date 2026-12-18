@@ -30,10 +30,10 @@ internal static class GameLaunchTests
 
     static void StartWaitsForMenu()
     {
-        Expect(!StartRules.StartGoesOn("Uninitialized", 0, 2), "every key listed while the menu is still starting up holds the start");
-        Expect(StartRules.StartGoesOn("Menu", 0, 2), "the menu set its game state and every key is listed");
-        Expect(!StartRules.StartGoesOn("Menu", 1, 2), "a key still missing holds the start");
-        Expect(StartRules.StartGoesOn("Uninitialized", 1, Protocol.AwaitKeysTimeoutS + 0.1), "the timeout releases the start");
+        Expect(!StartRules.StartGoesOn(menuStarted: false, missingKeys: 0, heldS: 2), "every key listed while the menu is still starting up holds the start");
+        Expect(StartRules.StartGoesOn(menuStarted: true, missingKeys: 0, heldS: 2), "the menu started up and every key is listed");
+        Expect(!StartRules.StartGoesOn(menuStarted: true, missingKeys: 1, heldS: 2), "a key still missing holds the start");
+        Expect(StartRules.StartGoesOn(menuStarted: false, missingKeys: 1, heldS: Protocol.AwaitKeysTimeoutS + 0.1), "the timeout releases the start");
     }
 
     static void BatchWindows()

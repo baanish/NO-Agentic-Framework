@@ -284,9 +284,9 @@ addon folder, which holds no plugin, is named by its file as a `content:` entry;
 refuses it. In `mirror` an enabled installed copy of the same addon (the same file name without its
 version) is left out, so the entry's file is the one that loads; the host still scans every other
 addon the install holds, and its errors about any of them count against the run, so use `clean` to
-judge the addon alone. The host's own startup holds back the main menu's last startup step, and the
-game's start into the mission waits for that step as well as for the keys (`docs/REFERENCE.md`, "How
-the game is started").
+judge the addon alone. The host's startup makes the mission start a few seconds later than without
+it, since the start waits for the main menu to finish starting up as well as for the keys
+(`docs/REFERENCE.md`, "How the game is started").
 
 `"mods": "live"` runs the real install as it is, to test what players have after a mod's own install
 script, a NOMM install or a release: it takes only `installed:` entries enabled in `BepInEx/plugins`
