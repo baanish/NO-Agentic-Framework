@@ -114,19 +114,20 @@ public static class JoinRules
 
     /// <summary>
     /// The plugin's log line, logged as a warning, when the host a joined client is playing with closes its connection (Mirage's
-    /// RemoteConnectionClosed), as a host does when its run ends before the client's: nothing failed on this client, so it is no
-    /// error. A refused or failed join, or a connection that timed out, still quits with an error.
+    /// RemoteConnectionClosed), as a host does when its run ends before the client's, and when it kicks the client: neither is
+    /// a failure of this client, so it is no error. A refused or failed join, or a connection that timed out, still quits with
+    /// an error.
     /// </summary>
     public const string HostEnded = "Join: the host closed this client's connection";
 
     /// <summary>
     /// Why a joined client's run stopped when its game exited, when its framework log says the host closed the connection
-    /// (<see cref="HostEnded"/>): a <c>setup:</c> stop, since a host scenario that ends before its clients ends their runs. Null
-    /// otherwise, and the exit stays the harness stop it always was.
+    /// (<see cref="HostEnded"/>): a <c>setup:</c> stop, since a host scenario that ends before its clients ends their runs, and a
+    /// kick shows in the host's own run. Null otherwise, and the exit stays the harness stop it always was.
     /// </summary>
     public static string? HostEndedStop(IEnumerable<(string Source, string Text)> log, double t) =>
         log.Any(r => r.Source == Protocol.PluginName && r.Text.StartsWith(HostEnded, StringComparison.Ordinal))
-            ? $"setup: the host closed this client's connection at t={t.ToString("#,0.##", CultureInfo.InvariantCulture)}, as a host does when its run ends first; end a host scenario after its clients, with a last wait for net.connections to drop to 1"
+            ? $"setup: the host closed this client's connection at t={t.ToString("#,0.##", CultureInfo.InvariantCulture)}: its run ended first, or it kicked this client (the host's net.error_kicks counts its error-rate kicks); end a host scenario after its clients, with a last wait for net.connections to drop to 1"
             : null;
 
     /// <summary>What run.json records of a join: "file" for an @file, else the socket; never the address, the file's path or a password.</summary>

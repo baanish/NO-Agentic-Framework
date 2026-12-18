@@ -132,8 +132,8 @@ sealed class RemoteJoin
 
         var network = NetworkManagerNuclearOption.i;
         // The run's own end (the runner's quit, or a quit the plugin asked for) closes the connection too. A host that closes
-        // the connection of a client already in its mission ends the session (Mirage's RequestedByRemotePeer); any other
-        // disconnect, a refused or failed join or a timeout among them, ends the run as a join failure.
+        // the connection of a client already in its mission (Mirage's RequestedByRemotePeer: its run ended, or a kick) ends
+        // the session; any other disconnect, a refused or failed join or a timeout among them, ends the run as a join failure.
         network.Client.Disconnected.AddListener(reason =>
         {
             if (quitting())
