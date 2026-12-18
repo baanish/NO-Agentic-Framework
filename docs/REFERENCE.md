@@ -42,13 +42,16 @@ give the runner drive paths like `--root C:/runs`, not `--root /c/runs`.
   read or has no build id is blocked). Each prints `ok` or `blocked` with its path and error; exit 0
   when all are ok, 2 otherwise. Run it before handing a game queue to a sandboxed agent.
 - `no-agentic game-version [<file or mod folder> ...] [--game-dir <dir>]` reads the installed
-  game's version from its data files, with no launch and no session: `Application.version`, which
-  Unity stores in `NuclearOption_Data/globalgamemanagers` (the game's log and Steam lobbies use
-  it), and the main menu's "Early Access Version" text in a scene file (`level0` up to 0.34.6,
-  `level1` from 0.35, so every `NuclearOption_Data/level<n>` is searched). A version has two
-  numbers or three, as the game names itself (0.34.6, then 0.35). The two
-  have disagreed before (0.34.1 against the menu's 0.34.2), so a disagreement exits 2 naming both,
-  as do no install, and a file with no version or two. With no path it prints the version alone, for
+  game's version from its data files, with no launch and no session. The version is the main menu's
+  "Early Access Version" text, the `m_Text` of the `VersionNumber` UI Text in the main menu scene,
+  which no game code writes, stored in a scene file (`level0` up to 0.34.6, `level1` from 0.35, so
+  every `NuclearOption_Data/level<n>` is searched). It must share its release with
+  `Application.version`, which Unity stores in `NuclearOption_Data/globalgamemanagers` (the game's
+  log and Steam lobbies use it). A version has two numbers or three, as the game names itself
+  (0.34.6, then 0.35). A hotfix can leave `Application.version` behind the menu in its patch level
+  (0.35 against the menu's 0.35.1), and then the menu's version is the one printed; two that differ
+  in more than the patch level exit 2 naming both, as do no install, and a file with no version or
+  two. With no path it prints the version alone, one line on stdout with every error on stderr, for
   a release script or template to take: `$game = no-agentic game-version`. With paths it checks
   every game version label in them against it, one line each (`ok` or `MISMATCH`, file and line),
   then a summary; exit 0 when all match, 1 on a mismatch, 2 when no label is found. A label is a

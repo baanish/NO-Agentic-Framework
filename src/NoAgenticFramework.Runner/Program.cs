@@ -87,7 +87,7 @@ internal static class Program
             Console.WriteLine(RunnerDiagnostics.VersionLine());
             return 0;
         }
-        if (args[0] == "game-version") return CheckGameVersion(args);
+        if (args[0] == "game-version") return CheckGameVersion(args, Console.Out, Console.Error);
         if (!OperatingSystem.IsWindows() && (args[0] is not ("lint" or "digest" or "trace" or "prune" or "mcp") || CliArguments.IndexOf(args, "save-mission") >= 0))
         {
             Console.Error.WriteLine($"no-agentic {args[0]}{(args[0] == "lint" ? " --save-mission" : "")} needs Windows; lint, digest, trace and prune run anywhere");
@@ -464,7 +464,7 @@ internal static class Program
     /// Prints the installed game's version alone, for a release script or template to take; with files or mod folders,
     /// checks each game version label in them against it (exit 0 all match, 1 a mismatch, 2 no label or no game).
     /// </summary>
-    static int CheckGameVersion(string[] args)
+    internal static int CheckGameVersion(string[] args, TextWriter output, TextWriter error)
     {
         try
         {
@@ -472,14 +472,14 @@ internal static class Program
             var paths = args.Skip(1).TakeWhile(a => !a.StartsWith("--")).ToList();
             if (paths.Count == 0)
             {
-                Console.WriteLine(installed);
+                output.WriteLine(installed);
                 return 0;
             }
-            return GameVersion.Check(installed, paths, Console.Out);
+            return GameVersion.Check(installed, paths, output);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or HarnessException)
         {
-            Console.Error.WriteLine(e.Message);
+            error.WriteLine(e.Message);
             return 2;
         }
     }
