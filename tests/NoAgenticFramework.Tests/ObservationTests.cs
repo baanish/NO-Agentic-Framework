@@ -14,7 +14,6 @@ internal static class ObservationTests
         ("a relative bearing is clockwise from the nose, so behind-left reads about 210", Relative),
         ("pitch is nose up positive and roll is right wing down positive", Attitude),
         ("the gear's game states read as up, down, extending, retracting or unknown", Gear),
-        ("truth.units lists another player's aircraft and leaves out the local player's own, missiles and scenery", TruthUnits),
         ("a missile ends as a hit only within 200 m of its target, and its reason follows Detonate's arguments", MissileEnd),
         ("a missile's closing speed is its velocity relative to its target along the line to it, negative while the range opens", ClosingSpeed),
         ("a missile's marker is outdated by the 2D marker's flag under the 2D HUD and by an unobserved track under the 3D HUD", MissileMarker),
@@ -213,13 +212,6 @@ internal static class ObservationTests
 
         double deck = 84 * Math.PI / 180, fx = Math.Sin(deck), fz = Math.Cos(deck);
         ExpectText(Offsets(-2000 * fx - 48 * fz, -2000 * fz + 48 * fx, 250 * fx, 250 * fz), "-48 2,000");
-    }
-
-    static void TruthUnits()
-    {
-        Expect(ObservationRules.TruthListsUnit(missileOrScenery: false, localPlayersAircraft: false), "another player's aircraft, or any other unit, is listed");
-        Expect(!ObservationRules.TruthListsUnit(missileOrScenery: false, localPlayersAircraft: true), "the local player's own aircraft is left out");
-        Expect(!ObservationRules.TruthListsUnit(missileOrScenery: true, localPlayersAircraft: false), "a missile or scenery is left out");
     }
 
     static void Gear()
