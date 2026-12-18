@@ -451,7 +451,8 @@ is free, wait.
   `harness: cancelled`), then the batch restores as usual.
 - To find a PC's safe N, run the MEASURED scenario you mean to batch at 1x (`--realtime`, with no
   `time` or `freeze` step) and at the `--resolution` you mean to batch at, and raise N one game at a
-  time. Stop at the first N where a member's sim time falls behind wall time or, with every game
+  time. Without `--resolution` each frame shrinks to its cell as N grows, so size with the one you
+  will pass. Stop at the first N where a member's sim time falls behind wall time or, with every game
   running, the commit charge comes within 4 GB of the commit limit (Task Manager's Performance,
   Memory, Committed, or the `\Memory\Committed Bytes` and `\Memory\Commit Limit` counters). A member
   falls behind when its trace's `t` gains less than its `rt` across the whole stretch every game
