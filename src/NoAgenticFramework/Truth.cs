@@ -4,7 +4,6 @@ using System.Linq;
 using HarmonyLib;
 using Newtonsoft.Json;
 using NoAgenticFramework.Shared;
-using NuclearOption.SavedMission;
 using UnityEngine;
 using F = NoAgenticFramework.Shared.SampleFields;
 using T = NoAgenticFramework.Shared.TruthFields;
@@ -49,7 +48,8 @@ internal static class Truth
 
     /// <summary>
     /// Every unit the mission places or a spawn names, from the game's own name registry, keyed by that name (the map's own
-    /// units carry the game's internal key and are left out, as is the player's aircraft, bound or not), nearest the player
+    /// units carry the game's internal key and are left out, as is the local player's own aircraft; another player's is listed
+    /// under its playerControlled slot's UniqueName, Spawner.cs:433-472), nearest the player
     /// first and destroyed ones last, at most <see cref="Protocol.MaxContacts"/>. The registry keeps a unit once it is disabled,
     /// and a destroyed one as a Unity null (UnitRegistry.allUnits drops both at once, UnitRegistry.cs:23-31), so either reads
     /// alive false, the test DestroyUnitObjective.cs:54 makes; a destroyed one carries its name and alive alone.
@@ -61,7 +61,7 @@ internal static class Truth
         w.WriteStartArray();
         foreach (var entry in (UniqueNames ?? new Dictionary<string, Unit>())
                      .Where(e => !e.Key.StartsWith(Unit.BUILTIN_UNIT_PREFIX, StringComparison.Ordinal) && e.Value is not (Missile or Scenery)
-                         && e.Value.SavedUnit is not SavedAircraft { playerControlled: true })
+                         && !(e.Value is Aircraft { Player: { } player } && GameManager.IsLocalPlayer(player)))
                      .OrderBy(e => e.Value == null ? float.MaxValue : own != null ? FastMath.Distance(at, e.Value.GlobalPosition()) : 0f)
                      .Take(Protocol.MaxContacts))
         {

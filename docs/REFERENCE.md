@@ -1623,13 +1623,15 @@ Truth paths read what no player sees.
   nearest AI aircraft's range from the player. The runner works it out from the list as it reads the
   trace. It is absent while no entry but `own` carries a range: the player has no live aircraft,
   `truth.ai` lists no AI aircraft, or the run is a group client, whose `truth.ai` lists none.
-- `truth.units.<UniqueName>` excludes player-controlled aircraft, missiles, scenery and built-in map
-  keys. It lists up to 32 remaining named mission or spawned units, nearest to the player's live
-  aircraft first. Disabled wrecks still sort by distance even though `alive` is false. Without a
-  live player aircraft, registry order replaces distance order. In either case, entries whose unit
-  no longer exists come last. A missing path does not prove the unit despawned: 32 nearer units can
-  push it out of the sample. Fields: `pos`, `alive`, `side`, `type`, `vel_mps` for movers, `range_m`
-  from the player, `track_error_m` from where the player tier shows it, `seen_by_enemy`.
+- `truth.units.<UniqueName>` excludes the player's own aircraft, missiles, scenery and built-in map
+  keys. Another player's aircraft, a joined client's on a `--steam-mp` host or another peer's in a
+  group, is listed under its slot's UniqueName. It lists up to 32 remaining named mission or spawned
+  units, nearest to the player's live aircraft first. Disabled wrecks still sort by distance even
+  though `alive` is false. Without a live player aircraft, registry order replaces distance order.
+  In either case, entries whose unit no longer exists come last. A missing path does not prove the
+  unit despawned: 32 nearer units can push it out of the sample. Fields: `pos`, `alive`, `side`,
+  `type`, `vel_mps` for movers, `range_m` from the player, `track_error_m` from where the player
+  tier shows it, `seen_by_enemy`.
 - `truth.missiles.<spawn name>`: `owner`, `target`, `seeker`, `seeker_mode`, `range_m` to its
   target.
 - `truth.own_missiles.<launch number>`: the player's missiles in flight, keyed and listed as
