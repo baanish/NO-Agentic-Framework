@@ -339,19 +339,19 @@ internal static class VirtualInput
             }
 
             key.character = c;
-            if (tmp != null && tmp.isActiveAndEnabled && tmp.IsInteractable() && !tmp.readOnly)
+            if (tmp != null && tmp.isFocused && tmp.isActiveAndEnabled && tmp.IsInteractable() && !tmp.readOnly)
             {
                 tmp.ProcessEvent(key);
                 tmp.ForceLabelUpdate();
             }
-            else if (legacy != null && legacy.isActiveAndEnabled && legacy.IsInteractable() && !legacy.readOnly)
+            else if (legacy != null && legacy.isFocused && legacy.isActiveAndEnabled && legacy.IsInteractable() && !legacy.readOnly)
             {
                 legacy.ProcessEvent(key);
                 legacy.ForceLabelUpdate();
             }
             else
             {
-                return Plugin.Refuse($"field={name}: not an editable TMP_InputField or InputField");
+                return Plugin.Refuse($"field={name}: expected a focused, editable TMP_InputField or InputField");
             }
         }
 

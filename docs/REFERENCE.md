@@ -253,7 +253,7 @@ assertions stay in SI.
   - `text=<characters>` types them in one frame through `Input.inputString`.
     Add `field=<name>` to send the characters instead to the selected TextMeshPro or Unity UI
     input field. Use the exact GameObject name, not a path or the name of its text child. The
-    step refuses a different selection or a field that isn't editable. Each character goes
+    field must have editing focus, but the game window need not be in front. Each character goes
     through the field's key handler, so its selection, validation and length limit apply.
     This doesn't press Enter or submit the field. Check the displayed text separately.
   - A change shows from the frame the reply names, and a down, an up, a scroll and `Input.inputString` text last

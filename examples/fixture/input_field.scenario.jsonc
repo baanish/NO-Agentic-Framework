@@ -8,12 +8,18 @@
     { "require": { "path": "own.alive", "eq": true } },
     { "watch": { "ui": "AgenticFixtureField,AgenticFixtureFieldText" } },
     { "require": { "visible": "AgenticFixtureField" }, "within": 3 },
+    { "require": { "path": "focused", "eq": false }, "label": "the game is in the background" },
     { "act": { "click": "AgenticFixtureField" } },
+    { "require": { "path": "focused", "eq": false }, "label": "selecting the field did not foreground the game" },
     { "mark": { "label": "type" } },
     { "input": { "field": "AgenticFixtureField", "text": "Falcon" } },
+    { "check": { "log": "^Fixture field changed to F$", "source": "NO Agentic Fixture", "since": "type" },
+      "within": 2, "label": "the listener receives the first character on its own" },
     { "check": { "log": "^Fixture field changed to Falcon$", "source": "NO Agentic Fixture", "since": "type" },
       "within": 2, "label": "onValueChanged reports the complete value" },
-    { "check": { "visible": "AgenticFixtureFieldText", "with_text": "Falcon\u200b" },
-      "within": 2, "label": "the field displays the typed text" }
+    { "check": { "all": [
+      { "path": "focused", "eq": false },
+      { "visible": "AgenticFixtureFieldText", "with_text": "Falcon\u200b" }
+    ] }, "within": 2, "label": "the field displays the typed text in the background" }
   ]
 }
