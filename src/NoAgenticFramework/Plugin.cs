@@ -130,7 +130,7 @@ public sealed class Plugin : BaseUnityPlugin
                 peer.WriteNet(w);
             };
         }
-        else if ((remote = RemoteJoin.Load(args, harmony, RequestQuit, () => quitRequested)) is not null)
+        else if ((remote = RemoteJoin.Load(args, harmony, RequestQuit, EndSession, () => quitRequested)) is not null)
         {
             writeSample = (w, mods) =>
             {
@@ -399,6 +399,19 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         Logger.LogError("Quitting: " + why);
+        Fly.Release("quitting");
+        quitRequested = true;
+    }
+
+    /// <summary>The joined host ended the session (<see cref="JoinRules.HostEnded"/>): the run ends as <see cref="RequestQuit"/> ends it, logged as a warning, since nothing failed on this client.</summary>
+    void EndSession(string why)
+    {
+        if (quitRequested)
+        {
+            return;
+        }
+
+        Logger.LogWarning(why);
         Fly.Release("quitting");
         quitRequested = true;
     }

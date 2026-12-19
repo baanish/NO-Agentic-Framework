@@ -28,18 +28,19 @@ sealed class RemoteJoin
     static int errorKicks;
 
     readonly string? target;
-    readonly Action<string> requestQuit;
+    readonly Action<string> requestQuit, endSession;
     readonly Func<bool> quitting;
     int catalogCount = -1;
     float settledAt, nextPollAt;
-    bool menuTold, started, keysHeld, keysListed;
+    bool menuTold, started, keysHeld, keysListed, joined;
     byte[]? lastRead;
     string? lastDiagnostic;
 
-    RemoteJoin(string? target, Action<string> requestQuit, Func<bool> quitting)
+    RemoteJoin(string? target, Action<string> requestQuit, Action<string> endSession, Func<bool> quitting)
     {
         this.target = target;
         this.requestQuit = requestQuit;
+        this.endSession = endSession;
         this.quitting = quitting;
     }
 
@@ -50,10 +51,11 @@ sealed class RemoteJoin
     public bool WaitingForHost => Joining && !(NetworkManagerNuclearOption.i.Client.IsConnected && !NetworkManagerNuclearOption.i.Client.IsHost);
 
     /// <summary>
-    /// For a --steam-mp session. <paramref name="requestQuit"/> is the plugin's own quit (logged, controls released);
+    /// For a --steam-mp session. <paramref name="requestQuit"/> is the plugin's own quit (logged as an error, controls released),
+    /// <paramref name="endSession"/> the same quit logged as a warning, for a host that ended the session this client joined;
     /// <paramref name="quitting"/> says whether the framework has already asked for the shutdown.
     /// </summary>
-    public static RemoteJoin? Load(string[] args, Harmony harmony, Action<string> requestQuit, Func<bool> quitting)
+    public static RemoteJoin? Load(string[] args, Harmony harmony, Action<string> requestQuit, Action<string> endSession, Func<bool> quitting)
     {
         if (!args.Contains(Protocol.SteamMpFlag))
         {
@@ -70,13 +72,14 @@ sealed class RemoteJoin
         }
 
         int at = Array.IndexOf(args, Protocol.JoinFlag);
-        return new RemoteJoin(at >= 0 && at + 1 < args.Length ? args[at + 1] : null, requestQuit, quitting);
+        return new RemoteJoin(at >= 0 && at + 1 < args.Length ? args[at + 1] : null, requestQuit, endSession, quitting);
     }
 
     static void Kicked() => errorKicks++;
 
     public void Tick()
     {
+        joined |= started && !WaitingForHost && MissionManager.IsRunning;
         if (target is null || started || MainMenu.State != MainMenu.LoadingState.Loaded || GameManager.gameState != GameState.Menu)
         {
             return;
@@ -128,13 +131,20 @@ sealed class RemoteJoin
         }
 
         var network = NetworkManagerNuclearOption.i;
-        // The run's own end (the runner's quit, or a quit the plugin asked for) closes the connection too; any other
-        // disconnect, a refused or failed join among them, ends the run as a join failure.
+        // The run's own end (the runner's quit, or a quit the plugin asked for) closes the connection too. A host that closes
+        // the connection of a client already in its mission (Mirage's RequestedByRemotePeer: its run ended, or a kick) ends
+        // the session; any other disconnect, a refused or failed join or a timeout among them, ends the run as a join failure.
         network.Client.Disconnected.AddListener(reason =>
         {
             if (quitting())
             {
                 Plugin.Log.LogInfo($"Join: this client closed its connection ({reason})");
+                return;
+            }
+
+            if (joined && reason == ClientStoppedReason.RemoteConnectionClosed)
+            {
+                endSession($"{JoinRules.HostEnded} ({reason})");
                 return;
             }
 

@@ -1424,7 +1424,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
         if (peers.FirstOrDefault(p => !p.Bare && p.Game is { HasExited: true }) is { } exited)
         {
-            return $"harness: the game{(exited.Name.Length > 0 ? " of " + exited.Name : "")} exited (code {exited.Game!.ExitCode}) at t={Format.Number(trace.LatestT)}";
+            exited.Trace.ReadNew();
+            return JoinRules.HostEndedStop(exited.Trace.Records.Where(r => r.Kind == RecordKinds.Log).Select(r => (r.Text(RecordFields.Source), r.Text(RecordFields.Text))), trace.LatestT)
+                ?? $"harness: the game{(exited.Name.Length > 0 ? " of " + exited.Name : "")} exited (code {exited.Game!.ExitCode}) at t={Format.Number(trace.LatestT)}";
         }
 
         return Now > deadline ? TimedOut : null;
