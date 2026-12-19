@@ -549,6 +549,11 @@ internal static class Act
             return Plugin.Refuse($"{CommandArgs.Target} aims a missile; a {kind} takes none");
         }
 
+        if (kind != CommandArgs.KindMissile && args.ContainsKey(CommandArgs.Guide))
+        {
+            return Plugin.Refuse($"{CommandArgs.Guide} names a missile's launcher; a {kind} takes none");
+        }
+
         Vector3 forward = own.transform.forward;
         forward.y = 0f;
         forward = forward.sqrMagnitude > 1e-6f ? forward.normalized : Vector3.forward;
@@ -571,6 +576,18 @@ internal static class Act
     static Dictionary<string, object?> SpawnMissile(Dictionary<string, string> args, MissileDefinition missile, FactionHQ hq, Aircraft own, GlobalPosition at, Vector3 forward,
         float speed, string name, Observation observation)
     {
+        string guideUniqueName = "";
+        if (args.TryGetValue(CommandArgs.Guide, out var guideName))
+        {
+            var guide = UnitRegistry.allUnits.Find(u => u.UniqueName == guideName);
+            if (guide == null || guide.disabled || string.IsNullOrEmpty(guide.UniqueName) || guide.radar is not Radar)
+            {
+                return Plugin.Refuse($"guide={guideName} is not a live unit with a radar (spawn one, such as kind=vehicle type=HLT-R, and name it)");
+            }
+
+            guideUniqueName = guide.UniqueName;
+        }
+
         string targetName = args.TryGetValue(CommandArgs.Target, out var named) ? named : CommandArgs.Own;
         Vector3 aim = forward;
         string targetUniqueName = "";
@@ -587,7 +604,7 @@ internal static class Act
             hq.CmdUpdateTrackingInfo(target.persistentID);
         }
 
-        var spawned = NetworkSceneSingleton<Spawner>.i.SpawnSavedMissile(missile.unitPrefab, at, Quaternion.LookRotation(aim), hq, targetUniqueName, "", speed, name);
+        var spawned = NetworkSceneSingleton<Spawner>.i.SpawnSavedMissile(missile.unitPrefab, at, Quaternion.LookRotation(aim), hq, targetUniqueName, guideUniqueName, speed, name);
         spawned.rb.position = spawned.transform.position;
         spawned.rb.rotation = spawned.transform.rotation;
         observation.Watch(spawned, name);

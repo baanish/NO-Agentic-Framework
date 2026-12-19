@@ -263,6 +263,15 @@ assertions stay in SI.
   puts a missile behind-left of the player, aimed at it. `target=<UniqueName>` aims it at another
   unit; `target=none` flies it on the player's heading with nothing to guide on. The sample then
   names it under `threats.missiles`.
+- `guide=<UniqueName>` on a missile spawn makes that unit its launcher, the game's own guiding unit
+  for a mission's placed missile (Spawner.cs:640). A semi-active radar missile (SARH: `SAM_Radar1`,
+  `SAM_Radar2`) homes on its launcher's radar and detonates at spawn without one
+  (SARHSeeker.cs:64 and 297, Missile.cs:848), so it needs a guide: a mission unit or an earlier
+  spawn with a radar, such as `kind=vehicle type=HLT-R`. Any other missile takes a guide as its
+  launcher too: the kill is the guide's, and the guide's own fire doesn't damage it
+  (Missile.cs:1175). The spawn refuses a guide that is not a live unit with a radar, and lint
+  refuses `guide` on other kinds and a name no mission unit or earlier spawn has
+  (`examples/actions/semi_active_radar_missile.scenario.jsonc`).
 - During a scripted `run` or `batch`, run `no-agentic stop` in a second shell. It writes `stop` in
   the run or batch folder. The runner that owns the session quits its games, including every group
   peer, restores PlayerPrefs once and writes the stories. An interrupted run or batch member ends

@@ -73,6 +73,7 @@ internal static class ScenarioFileTests
         ("service and respawn require the host in multiplayer and respawn preserves marks", ServiceAndRespawn),
         ("nearest_sea is a ship boolean and avoids the warning for a spawn at a parked player", ShipSpawn),
         ("air_defence is a ship boolean passed to the spawn, and lint refuses it on other kinds", ShipAirDefence),
+        ("a missile spawn's guide names an earlier unit spawn and is passed on, and lint refuses it on other kinds or an unknown unit", MissileGuide),
         ("act rearm takes only true and only offline", Rearm),
         ("ai and analyze steps name units, shot_valid an earlier analysis, and a condition reads the player tier or the truth tier, never both", AiStepsAndTruthTier),
         ("a record step reads a path, or an event's field since a mark; a measurement needs a record and no check, any other scenario a check", RecordsAndMeasure),
@@ -516,6 +517,15 @@ internal static class ScenarioFileTests
         Expect(Parse(ship + ", \"air_defence\": false } }, " + Check).Steps[0].Args.Contains("air_defence=false"), "the spawn carries air_defence=false");
         ExpectContains(Errors(ship + ", \"air_defence\": \"off\" } }, " + Check)[0], "air_defence takes true or false for kind=ship");
         ExpectContains(Errors("""{ "spawn": { "kind": "vehicle", "air_defence": false } }, """ + Check)[0], "air_defence takes true or false for kind=ship");
+    }
+
+    static void MissileGuide()
+    {
+        const string radar = """{ "spawn": { "kind": "vehicle", "type": "HLT-R", "faction": "Boscali", "back_m": -7000, "name": "R1" } }, """;
+        const string missile = """{ "spawn": { "kind": "missile", "type": "SAM_Radar1", "faction": "Boscali", "back_m": -7000, "speed_mps": 500, "name": "m1" """;
+        Expect(Parse(radar + missile + ", \"guide\": \"R1\" } }, " + Check).Steps[1].Args.Contains("guide=R1"), "the missile spawn carries guide=R1");
+        ExpectContains(Errors(missile + ", \"guide\": \"R1\" } }, " + Check)[0], "no unit in the mission or an earlier spawn is named \"R1\"");
+        ExpectContains(Errors(radar + """{ "spawn": { "kind": "vehicle", "type": "HLT-R", "name": "R2", "guide": "R1" } }, """ + Check)[0], "guide names the radar unit that launches a kind=missile");
     }
 
     static void ActsAndUnitSpawns()

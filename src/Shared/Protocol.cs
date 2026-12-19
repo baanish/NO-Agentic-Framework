@@ -195,8 +195,8 @@ public static class CommandNames
     /// <summary>
     /// <c>spawn</c>, placed <c>back_m</c> and <c>left_m</c> from the player in its level heading frame and facing that heading.
     /// <c>kind=missile</c>: a missile of <c>type</c> (a jsonKey from <c>catalog kind=missile</c>) for <c>faction</c>,
-    /// <c>down_m</c> below, flying at <c>speed_mps</c> toward <c>target</c> (<c>own</c>, the default, or a UniqueName); its
-    /// <c>name</c> keys <c>threats.missiles</c> and the missile events. <c>kind=aircraft|vehicle|ship</c>: a mission unit of
+    /// <c>down_m</c> below, flying at <c>speed_mps</c> toward <c>target</c> (<c>own</c>, the default, or a UniqueName), launched
+    /// by the radar unit <c>guide</c> names when given; its <c>name</c> keys <c>threats.missiles</c> and the missile events. <c>kind=aircraft|vehicle|ship</c>: a mission unit of
     /// <c>type</c> for <c>faction</c> (an aircraft needs one; a vehicle or ship without one is inert, with no HQ), its <c>name</c>
     /// its UniqueName, so it keys <c>contacts</c> and <c>act target=</c>; an aircraft flies <c>down_m</c> below the player at
     /// <c>speed_mps</c>, a vehicle sits on the ground and a ship on the sea, both holding position, a ship with <c>air_defence=false</c>
@@ -339,7 +339,7 @@ public static class CommandNames
         {
             CommandArgs.Kind, CommandArgs.Type, CommandArgs.Faction, CommandArgs.Target, CommandArgs.BackM, CommandArgs.LeftM, CommandArgs.DownM,
             CommandArgs.SpeedMps, CommandArgs.Name, CommandArgs.HoldFire, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.Livery, CommandArgs.NearestSea,
-            CommandArgs.AirDefence,
+            CommandArgs.AirDefence, CommandArgs.Guide,
         },
         [Config] = new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key, CommandArgs.Value },
         [Watch] = new[] { CommandArgs.Ui, CommandArgs.UiContainer, CommandArgs.AbsentOk },
@@ -408,6 +408,8 @@ public static class CommandArgs
     public const string NearestSea = "nearest_sea";
     /// <summary>A spawned ship's fire at aircraft and missiles: <c>false</c> holds its turrets and launchers off them, so a missile at the ship can land.</summary>
     public const string AirDefence = "air_defence";
+    /// <summary>A spawned missile's launching unit: its radar lights the target for a semi-active radar missile, which without one detonates at spawn (SARHSeeker.cs:64, 297).</summary>
+    public const string Guide = "guide";
     public const string LeftM = "left_m";
     public const string DownM = "down_m";
     public const string SpeedMps = "speed_mps";
