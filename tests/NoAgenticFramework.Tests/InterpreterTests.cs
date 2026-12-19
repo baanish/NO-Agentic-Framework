@@ -972,12 +972,12 @@ internal static class InterpreterTests
 
         var clientClick = new Step { On = "client", Kind = CommandNames.Act, Args = ["map=open"] };
         var ownCommand = RunWindow(1, 1, 30, ["host", "client"], clientLog: LoadTrace("group_client_log/trace.jsonl"), steps: Steps(click, hostFlies, clientClick));
-        Expect(ownCommand.Results.Last().Outcome == Outcome.Inconclusive, "a client command opens its own window, not the host's: " + ownCommand.Results.Last().Detail);
+        Expect(ownCommand.Results.Last().Outcome == Outcome.Inconclusive && ownCommand.Results.Last().Detail.StartsWith("setup: require not met: no log line /snapshot applied/ since t="), "a client command opens its own window, not the host's: " + ownCommand.Results.Last().Detail);
 
         var shortHold = new Step { On = "host", Kind = StepKinds.Require, HoldS = 9, Condition = flies };
         var damage = new Step { On = "client2", Kind = CommandNames.Act, Args = ["damage=engine_L", "amount=0.2"] };
         var waited = RunWindow(1, 1, 30, ["host", "client", "client2"], clientLog: LoadTrace("group_client_log/trace.jsonl"), steps: Steps(shortHold, damage));
-        Expect(waited.Results.Last().Outcome == Outcome.Inconclusive, "a line logged while client damage waits for its sample is before the command: " + waited.Results.Last().Detail);
+        Expect(waited.Results.Last().Outcome == Outcome.Inconclusive && waited.Results.Last().Detail.StartsWith("setup: require not met: no log line /snapshot applied/ since t="), "a line logged while client damage waits for its sample is before the command: " + waited.Results.Last().Detail);
     }
 
     static (List<StepResult> Results, List<(string Peer, string Command, double WallS)> Sent, TestClock Clock) RunWindow(
