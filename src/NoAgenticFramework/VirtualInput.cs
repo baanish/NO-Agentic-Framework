@@ -18,7 +18,8 @@ namespace NoAgenticFramework;
 /// with the game unfocused, where Unity reads no device. A change from the input command shows from the next frame on, so every
 /// reader in a frame sees the same state, and a down, an up, a scroll and typed text last that one frame, as Unity's do. The game's UI reads
 /// the Input System instead, so while the pointer is driven a virtual Input System mouse carries it to the game's own
-/// InputSystemUIInputModule, which sends hover, press, drag and scroll as for a person.
+/// InputSystemUIInputModule, which sends hover, press, drag and scroll as for a person. IMGUI windows (OnGUI) get a mouse
+/// button's press and release at the driven pointer as queued IMGUI events, and no hover, drag or scroll.
 /// </summary>
 internal static class VirtualInput
 {
@@ -105,6 +106,12 @@ internal static class VirtualInput
         Cursor.lockState = lockBefore;
     }
 
+    /// <summary>
+    /// Event.QueueEvent, internal: adds an event to the queue IMGUI reads the OS mouse from, so a virtual click reaches OnGUI
+    /// windows such as Configuration Manager's, which read Event.current and neither Input nor the Input System.
+    /// </summary>
+    static readonly MethodInfo? queueGuiEvent = AccessTools.Method(typeof(Event), "QueueEvent", new[] { typeof(Event) });
+
     public static void Patch(Harmony harmony)
     {
         var keyCode = new[] { typeof(KeyCode) };
@@ -133,6 +140,7 @@ internal static class VirtualInput
         var originals = sites.Select(s => s.Original).ToArray();
         Missing = Plugin.PatchSite(harmony, CommandNames.Input, () =>
         {
+            _ = queueGuiEvent ?? throw new MissingMethodException(nameof(Event), "QueueEvent");
             foreach (var (original, prefix) in sites)
             {
                 harmony.Patch(original ?? throw new MissingMethodException(nameof(Input), prefix), prefix: new HarmonyMethod(typeof(VirtualInput), prefix));
@@ -363,6 +371,16 @@ internal static class VirtualInput
     /// </summary>
     public static void Tick(Trace trace)
     {
+        if (Pointer is { } at)
+        {
+            var buttons = InputRules.Buttons.Select((_, i) => Keys.TryGetValue(KeyCode.Mouse0 + i, out var k) ? k : ((int, int)?)null);
+            foreach (var (button, down) in InputRules.GuiClicks(Frame, buttons))
+            {
+                var click = new Event { type = down ? EventType.MouseDown : EventType.MouseUp, button = button, clickCount = 1, mousePosition = new Vector2(at.x, Screen.height - at.y) };
+                queueGuiEvent!.Invoke(null, new object[] { click });
+            }
+        }
+
         foreach (var codes in letGo.Where(c => c.All(k => UpFrame(k) < Frame)).ToList())
         {
             trace.Event(EventNames.InputUp, (EventFields.Key, string.Join("+", codes)));

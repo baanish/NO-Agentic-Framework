@@ -548,17 +548,27 @@ hover, scroll, a drag and typed text against the fixture mod.
 
 ## Capture a setting's tooltip
 
-Use `{ "config_menu": { "show": true, "search": "agenticfixture BusyMs", "hover": "BusyMs" } }`. The
-virtual pointer from `input` does not reach this IMGUI window. Search by plugin and setting to bring
-the label into view, then give the menu time to draw before `screenshot`. Inspect the picture:
+Use `{ "config_menu": { "show": true, "search": "agenticfixture BusyMs", "hover": "BusyMs" } }`.
+`input`'s pointer gives this IMGUI window no hover, so `hover` stands in for it. Search by plugin
+and setting to bring the label into view, then give the menu time to draw before `screenshot`. Inspect the picture:
 opening the window does not prove the label matched or had a tooltip. See
 `examples/fixture/config_menu_hover.scenario.jsonc`.
+
+## Click a setting in Configuration Manager
+
+Open the window with `config_menu`, search to bring the setting to the top, then click its control
+with a `pointer` step at its pixels and a `button=left press=tap frames=3` step. A press and release
+at the pointer reach IMGUI windows as a person's click. Find the pixels in a `screenshot` taken at the
+run's window size, since the window's layout follows it, and remember `input` places count from the
+bottom left while an image's rows count from the top. Check the mod's visible reaction, not only
+that the step ran. Use `config` when the window itself is not under test. See
+`examples/fixture/config_menu_click.scenario.jsonc`.
 
 ## Drive a UI no command reaches with computer use
 
 Some interactions have no command: a mod's mouse-driven map tool, an IMGUI window such as
 NO-Autopilot's F8 window, a menu or settings flow. Look for an in-process seam first (`config` sets
-what a Configuration Manager window would); for the rest, run a computer-use session, in which
+what a Configuration Manager window would, and `input` clicks an IMGUI control at its pixels); for the rest, run a computer-use session, in which
 Codex's own computer use drives that one interaction and the framework sets up and judges. Never use
 it for flight or timed input: OS input arrives as taps rather than held keys, and Escape and the
 lock screen stop it.

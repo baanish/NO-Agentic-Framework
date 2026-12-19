@@ -14,6 +14,7 @@ internal static class InputRulesTests
         ("a UI name with a slash is the end of a graphic's path in whole names; one without is its GameObject name, and a whole path picks its own graphic first", GraphicPath),
         ("a combo names Unity KeyCodes, Shift and a bare digit as the left shift and the number row; a by-name read maps Unity's key names onto them", Keys),
         ("a pointer move or pointer=off sent while a mouse button is due to go up takes effect the frame after it goes up, so the click lands; else the next frame", PointerFrame),
+        ("IMGUI gets a MouseDown on the frame a mouse button goes down and a MouseUp on the frame it goes up, for that button alone, and nothing between", GuiClicks),
         ("a scroll reaches Zoom View only while a Mouse map that binds it is on, so a mod or the chat box switching the Mouse maps off stops it", WheelZoomsView),
     };
 
@@ -77,6 +78,19 @@ internal static class InputRulesTests
         Expect(InputRules.PointerFrame(100, new int[0]) == 101, "no mouse button: the next frame");
         Expect(InputRules.PointerFrame(100, new[] { 90, 100 }) == 101, "a button already up by this frame is not waited for");
         Expect(InputRules.PointerFrame(100, new[] { int.MaxValue }) == 101, "a button held with no up due is not waited for");
+    }
+
+    static void GuiClicks()
+    {
+        string Sent(int frame, params (int Down, int Up)?[] buttons) => string.Join(" ", InputRules.GuiClicks(frame, buttons).Select(c => $"{c.Button}:{(c.Down ? "down" : "up")}"));
+        (int, int)? tap = (101, 104);
+        ExpectText(Sent(101, tap, null, null), "0:down");
+        ExpectText(Sent(102, tap, null, null) + Sent(103, tap, null, null), "");
+        ExpectText(Sent(104, tap, null, null), "0:up");
+        ExpectText(Sent(105, tap, null, null), "");
+        ExpectText(Sent(101, null, tap, (99, 101)), "1:down 2:up");
+        ExpectText(Sent(500, (101, int.MaxValue)), "");
+        ExpectText(Sent(101, null, null, null), "");
     }
 
     static void WheelZoomsView()
