@@ -1409,6 +1409,13 @@ public static class ScenarioFile
                 && (paint.ValueKind != JsonValueKind.String
                     || !body.TryGetProperty(CommandArgs.Kind, out var paintedKind) || paintedKind.GetString() != CommandArgs.KindAircraft))
                 errors.Add($"{at}.spawn: livery takes a livery name for kind=aircraft; leave it out for other kinds");
+            if (body.TryGetProperty(CommandArgs.Guide, out _))
+            {
+                if (!body.TryGetProperty(CommandArgs.Kind, out var guided) || guided.ValueKind != JsonValueKind.String || !guided.ValueEquals(CommandArgs.KindMissile))
+                    errors.Add($"{at}.spawn: guide names the radar unit that launches a kind=missile; leave it out for other kinds");
+                else
+                    UnitName(body, CommandArgs.Guide, $"{at}.spawn", errors, earlier);
+            }
             SpawnName(body, at, errors, earlier);
         }
 

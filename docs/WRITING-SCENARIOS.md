@@ -502,6 +502,13 @@ so against it a scenario beams and jams. An IR seeker looking straight up an exh
 off, so a flare test shoots from the side
 (`examples/actions/flares_decoy_ir_missile.scenario.jsonc`).
 
+A SARH missile (`SAM_Radar1`, the RAM-45; `SAM_Radar2`, the StratoLance R9) homes on the radar of
+the unit that launched it, so one spawned alone detonates at once. Spawn a radar unit first, such as
+`{ "spawn": { "kind": "vehicle", "type": "HLT-R", "faction": "Boscali", "back_m": -8000, "name": "R1" } }`
+on land, and name it as the missile's `"guide": "R1"`. A beam turn then counts against that
+radar's view, not the missile's
+(`examples/actions/semi_active_radar_missile.scenario.jsonc`).
+
 ## Hold an input when the input path is the subject
 
 `act fire`, `flares`, `gear` and the rest call what the game's own controls call, which is all a
