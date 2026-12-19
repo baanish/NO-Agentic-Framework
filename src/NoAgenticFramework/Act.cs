@@ -576,6 +576,18 @@ internal static class Act
     static Dictionary<string, object?> SpawnMissile(Dictionary<string, string> args, MissileDefinition missile, FactionHQ hq, Aircraft own, GlobalPosition at, Vector3 forward,
         float speed, string name, Observation observation)
     {
+        string guideUniqueName = "";
+        if (args.TryGetValue(CommandArgs.Guide, out var guideName))
+        {
+            var guide = UnitRegistry.allUnits.Find(u => u.UniqueName == guideName);
+            if (guide == null || guide.disabled || string.IsNullOrEmpty(guide.UniqueName) || guide.radar is not Radar)
+            {
+                return Plugin.Refuse($"guide={guideName} is not a live unit with a radar (spawn one, such as kind=vehicle type=HLT-R, and name it)");
+            }
+
+            guideUniqueName = guide.UniqueName;
+        }
+
         string targetName = args.TryGetValue(CommandArgs.Target, out var named) ? named : CommandArgs.Own;
         Vector3 aim = forward;
         string targetUniqueName = "";
@@ -590,18 +602,6 @@ internal static class Act
             aim = (target.GlobalPosition() - at).normalized;
             targetUniqueName = target.UniqueName;
             hq.CmdUpdateTrackingInfo(target.persistentID);
-        }
-
-        string guideUniqueName = "";
-        if (args.TryGetValue(CommandArgs.Guide, out var guideName))
-        {
-            var guide = UnitRegistry.allUnits.Find(u => u.UniqueName == guideName);
-            if (guide == null || guide.disabled || guide.radar is not Radar)
-            {
-                return Plugin.Refuse($"guide={guideName} is not a live unit with a radar (spawn one, such as kind=vehicle type=HLT-R, and name it)");
-            }
-
-            guideUniqueName = guide.UniqueName;
         }
 
         var spawned = NetworkSceneSingleton<Spawner>.i.SpawnSavedMissile(missile.unitPrefab, at, Quaternion.LookRotation(aim), hq, targetUniqueName, guideUniqueName, speed, name);
