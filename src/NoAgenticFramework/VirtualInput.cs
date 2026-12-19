@@ -249,9 +249,9 @@ internal static class VirtualInput
                 return Plugin.Refuse("a drag is still running");
             }
 
-            if (repeats.Any(r => r.Codes.Contains(button)))
+            if (repeats.SelectMany(r => r.Codes).Where(IsMouseButton).Select(k => (KeyCode?)k).FirstOrDefault() is { } tapping)
             {
-                return Plugin.Refuse($"{button} has taps still to come; wait for its input_up");
+                return Plugin.Refuse($"drag={args[CommandArgs.Drag]}: {tapping} has taps still to come and would press somewhere else; wait for its input_up");
             }
 
             if (UpFrame(button) > Frame)
