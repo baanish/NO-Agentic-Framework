@@ -24,7 +24,7 @@ give the runner drive paths like `--root C:/runs`, not `--root /c/runs`.
 - Run folders land in `.agentic/runs/` under the current directory. The runner refuses a run folder
   inside the game install or inside a plugins entry.
 - Global install, the alternative: after `pwsh ./build/Build.ps1`,
-  `dotnet tool install -g NoAgenticFramework.Runner --version 0.4.0 --add-source artifacts` puts
+  `dotnet tool install -g NoAgenticFramework.Runner --version 0.5.0 --add-source artifacts` puts
   `no-agentic` on the PATH for use from a mod's own repo root, with run folders under it. Uninstall
   first to replace the same version.
 - In place, with nothing installed, once `pwsh ./build/Build.ps1` has built the plugin:
