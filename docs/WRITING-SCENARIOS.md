@@ -1423,7 +1423,7 @@ either one taken over taints the run.
   hand-back, the game's exit or the timeout, then ends the run. In a launch session the plugin
   refuses `fly`, `act` and `camera` from `call` while the owner holds the controls, and answers
   again after the hand-back. In a group only the host's window takes over.
-- **The panel key (F8 by default) opens the owner's panel,** which works with input locked. Its
+- **The panel key (F7 by default) opens the owner's panel,** which works with input locked. Its
   **views** (Cockpit; behind, side, front quarter or below the player's aircraft at 60, 150 or 400
   m) move the camera alone: each is an `owner_view` event (`by: human`), and the steps go on. Your
   own `camera` and `screenshot` steps still set the view they need. A view outside the cockpit hides

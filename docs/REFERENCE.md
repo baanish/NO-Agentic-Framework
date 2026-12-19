@@ -2283,7 +2283,7 @@ separate entry with `min` for each required fault.
   controller and the game's sound at 1x, with a `Takeover: <key> to return` box in the corner, until
   the key again locks and mutes as before. Each toggle is an `owner_takeover` or `owner_return`
   event with `takeover_key` and `mission_time_s`.
-- The panel key (F8 by default) opens an IMGUI panel that works with input locked. Its views
+- The panel key (F7 by default) opens an IMGUI panel that works with input locked. Its views
   (cockpit, and orbits of `own` behind, side, front quarter and below at 60, 150 or 400 m) move the
   camera alone, `owner_view` in the trace, and the run goes on. Its other buttons (hold, takeoff,
   land, taxi, combat, off, spawns) take over as the takeover key does, input still locked. The
@@ -2292,7 +2292,7 @@ separate entry with `min` for each required fault.
 - Two settings of the framework's own plugin set the keys: `Keys.Takeover` and `Keys.Panel` under
   the GUID `com.baanish.nuclearoption.agenticframework`, each any Unity `KeyCode` name. Seed them
   with the scenario's `"config"`, or change them mid-run with a `config` step or `call config`. The
-  plugin logs both keys at load, as `Takeover key F6, panel key F8`.
+  plugin logs both keys at load, as `Takeover key F6, panel key F7`.
 - A takeover taints the run from its first press. The runner sends nothing more, waits for the
   hand-back, the game's exit or the timeout, and ends INCONCLUSIVE
   `owner: taken over by the player at mission time <s> s ...`, whatever else passed or failed. Run

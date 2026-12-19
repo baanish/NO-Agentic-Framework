@@ -13,7 +13,7 @@ using F = NoAgenticFramework.Shared.SampleFields;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// The owner's panel, in every run and session (decision 7), off until its key (the Keys.Panel setting, F8 by default; the
+/// The owner's panel, in every run and session (decision 7), off until its key (the Keys.Panel setting, F7 by default; the
 /// takeover key is the owner's whole takeover, Plugin's ToggleTakeover). Its view buttons move the camera alone, through the camera command, each told as an owner_view event; every
 /// other button (flight, combat, spawns) is the owner taking the aircraft over, told as an owner_takeover event before its
 /// command goes, after which a scripted run sends no more steps.
