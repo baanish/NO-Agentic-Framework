@@ -6,6 +6,7 @@
   "mission": "airborne",
   "mods": "mirror",
   "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "config": { "com.baanish.nuclearoption.agenticfixture": { "Fixture": { "Button": false } } },
   "timeout": 90,
   "steps": [
     { "require": { "path": "own.alive", "eq": true } },

@@ -795,7 +795,8 @@ internal static class Act
     /// Set with the other value, as its DrawBoolField calls it. The framework's pointer can't press an IMGUI control: Unity's
     /// player hands IMGUI no queued or rewritten mouse event while the game is unfocused, and a press swapped into an OnGUI pass
     /// lands on the window's backdrop before the window. The setting must be one the window lists now, after any search, with
-    /// that exact label (a leading ! dropped, as the window does) and its plugin's section open, as a person would see it.
+    /// that exact label (a leading ! dropped, as the window does) and its plugin's section open, though it may be scrolled out
+    /// of view; a label several listed settings share is refused, as is a read-only setting the Set leaves as it was.
     /// </summary>
     static Dictionary<string, object?> ConfigMenuClick(object manager, Version version, string name)
     {
@@ -818,6 +819,11 @@ internal static class Act
             return Plugin.Refuse($"{CommandArgs.Click}={name}: the window lists no setting with that label; search for it, or open its plugin's section");
         }
 
+        if (listed.Count > 1)
+        {
+            return Plugin.Refuse($"{CommandArgs.Click}={name}: the window lists {listed.Count} settings with that label; narrow it with {CommandArgs.Search}");
+        }
+
         var setting = listed[0];
         if (Field(setting, "SettingType") as Type != typeof(bool))
         {
@@ -829,8 +835,11 @@ internal static class Act
             return Plugin.Refuse($"Configuration Manager {version} has no Get and Set on its settings");
         }
 
-        set.Invoke(setting, new object[] { !(bool)get.Invoke(setting, null) });
-        return Plugin.Ok((CommandArgs.Value, (bool)get.Invoke(setting, null)));
+        bool before = (bool)get.Invoke(setting, null);
+        set.Invoke(setting, new object[] { !before });
+        return (bool)get.Invoke(setting, null) == before
+            ? Plugin.Refuse($"{CommandArgs.Click}={name}: the setting is read-only and stayed {before}")
+            : Plugin.Ok((CommandArgs.Value, !before));
     }
 
     static (int Frame, bool HideChat) lastShot = (-1, false);
