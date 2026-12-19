@@ -43,10 +43,10 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     RunPeer current = peers[0];
 
     /// <summary>
-    /// Each peer's trace position when the first command on another peer since its own last step began: its next step's events
-    /// and log lines start there, so a line a client logs in reply to the host's click before the client's step begins still
-    /// counts, and one logged before the click does not. Unlike a command window on one peer, the other peer's watch steps
-    /// between keep it open.
+    /// Each peer's trace position when the first command on another peer since its own last step was sent: its next step's events
+    /// and log lines start there unless that step is a command, which opens its own window, so a line a client logs in reply to
+    /// the host's click before the client's step begins still counts, and one logged before the click does not. Unlike a command
+    /// window on one peer, the other peer's watch steps between keep it open.
     /// </summary>
     readonly Dictionary<RunPeer, int> othersCommandFrom = new();
 
@@ -126,15 +126,8 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 // command on another peer since its own last step began (othersCommandFrom). A bare peer runs no command
                 // and marks nothing, so its log conditions read its whole player.log.
                 var peer = peers.First(p => p.Name == step.On);
-                commandFrom = peer.Bare ? 0 : peer == current ? commandFrom : othersCommandFrom.Remove(peer, out int opened) ? opened : null;
-                if (step.IsCommand)
-                {
-                    foreach (var other in peers.Where(p => p != peer && !p.Bare && !othersCommandFrom.ContainsKey(p)))
-                    {
-                        other.Trace.ReadNew();
-                        othersCommandFrom[other] = other.Trace.Records.Count;
-                    }
-                }
+                int? othersFrom = othersCommandFrom.Remove(peer, out int opened) ? opened : null;
+                commandFrom = peer.Bare ? 0 : peer == current ? commandFrom : step.IsCommand ? null : othersFrom;
                 current = peer;
                 trace.ReadNew();
                 var refused = SwitchSpeed(index);
@@ -164,6 +157,15 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     Report(new StepResult(StepKinds.Gate, "owner", Outcome.Inconclusive, owner.T, Interrupted()!));
                     AwaitOwner();
                     return;
+                }
+
+                if (step.IsCommand)
+                {
+                    foreach (var other in peers.Where(p => p != peer && !p.Bare && !othersCommandFrom.ContainsKey(p)))
+                    {
+                        other.Trace.ReadNew();
+                        othersCommandFrom[other] = other.Trace.Records.Count;
+                    }
                 }
 
                 StepResult result;

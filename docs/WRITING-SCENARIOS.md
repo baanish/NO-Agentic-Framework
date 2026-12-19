@@ -1287,9 +1287,10 @@ airborne slots go to the host and then each client as it joins, and start with
 `{ "require": { "path": "net.players", "eq": <peers> } }`, since every later step assumes the whole
 group is in. A message from one peer reaches another after the step that sent it, often before the
 receiver's next step begins. That step's events and log lines start where the first command on
-another peer since its own last step began, so a client's log require after the host's clicks
-reads the line the clicks caused. When other commands came first, put a `mark` on the receiving
-peer just before the sending step and read the receiver's log `since` it with a `within`:
+another peer since its own last step was sent (a command step opens its own window instead), so a
+client's log require after the host's clicks reads the line the clicks caused. When other commands
+came first, put a `mark` on the receiving peer just before the sending step and read the
+receiver's log `since` it with a `within`:
 `examples/group/fixture_message.scenario.jsonc` marks the client, sets the host's `Net.Send`, and
 checks the client's log within 10 s. For a vanilla peer, check `peer.alive` with a `for` (a bare
 `-autoConnect` client quits on any disconnect) and `not` an `Exception` in its log, which reads its
