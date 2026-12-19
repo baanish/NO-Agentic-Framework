@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using NoAgenticFramework.Runner;
 using NoAgenticFramework.Shared;
 using static NoAgenticFramework.Tests.Program;
@@ -17,6 +18,7 @@ internal static class InterpreterTests
         ("consecutive command steps share an event window from the first, and a restart opens a fresh one at its own command", CommandWindows),
         ("respawn waits for the binding event and stops on refusal or timeout", Respawn),
         ("client damage as the first step waits for the client's aircraft and sends its name to the host", ClientDamage),
+        ("a client's log require reads the line the client logged after the host's command, not one logged before it", ClientLogAfterHostCommand),
         ("long windows keep every framework peer alive at 240 s intervals, including while a bare peer's window runs", LongWindows),
         ("low-rate windows allow three sample periods while rates of 10 Hz or more retain the 0.3 s gap limit", SampleGaps),
         ("4x windows pass at 10 wall Hz in both tiers and refuse a real sampling gap", AcceleratedWindows),
@@ -944,9 +946,44 @@ internal static class InterpreterTests
             "a takeover on the client's first sample must stop the host damage command");
     }
 
+    static void ClientLogAfterHostCommand()
+    {
+        var flies = new FieldCondition { Path = "own.alive", Op = Comparator.Eq, Value = true };
+        var click = new Step { On = "host", Kind = CommandNames.Act, Args = ["map=open"] };
+        var hostFlies = new Step { On = "host", Kind = StepKinds.Require, HoldS = 15, Condition = flies };
+        Step[] Steps(params Step[] host) =>
+        [
+            new Step { On = "client", Kind = StepKinds.Require, Condition = flies },
+            .. host,
+            new Step { On = "client", Kind = StepKinds.Require, DeadlineS = 3, Condition = new LogCondition { Pattern = new Regex("snapshot applied") } },
+        ];
+
+        var after = RunWindow(1, 1, 30, ["host", "client"], clientLog: LoadTrace("group_client_log/trace.jsonl"), steps: Steps(click, hostFlies));
+        Expect(after.Results.Last().Outcome == Outcome.Pass, after.Results.Last().Detail);
+        ExpectText(after.Results.Last().Detail, "log [Info NO Map Overhaul] Network 16.087s: peer 1: snapshot applied; seq=2; shapes=1; receivedTotal=1. at t=11.82");
+
+        var before = RunWindow(1, 1, 30, ["host", "client"], clientLog: LoadTrace("group_client_log/trace.jsonl"), steps: Steps(hostFlies, click));
+        Expect(before.Results.Last().Outcome == Outcome.Inconclusive, before.Results.Last().Detail);
+        ExpectText(before.Results.Last().Detail, "setup: require not met: no log line /snapshot applied/ since t=17 at t=20");
+
+        var clientFlies = new Step { On = "client", Kind = StepKinds.Require, Condition = flies };
+        var used = RunWindow(1, 1, 30, ["host", "client"], clientLog: LoadTrace("group_client_log/trace.jsonl"), steps: Steps(click, clientFlies, hostFlies, click));
+        Expect(used.Results.Last().Outcome == Outcome.Inconclusive, "a client step uses up the window a host command opened: " + used.Results.Last().Detail);
+
+        var clientClick = new Step { On = "client", Kind = CommandNames.Act, Args = ["map=open"] };
+        var ownCommand = RunWindow(1, 1, 30, ["host", "client"], clientLog: LoadTrace("group_client_log/trace.jsonl"), steps: Steps(click, hostFlies, clientClick));
+        Expect(ownCommand.Results.Last().Outcome == Outcome.Inconclusive && ownCommand.Results.Last().Detail.StartsWith("setup: require not met: no log line /snapshot applied/ since t="), "a client command opens its own window, not the host's: " + ownCommand.Results.Last().Detail);
+
+        var shortHold = new Step { On = "host", Kind = StepKinds.Require, HoldS = 9, Condition = flies };
+        var damage = new Step { On = "client2", Kind = CommandNames.Act, Args = ["damage=engine_L", "amount=0.2"] };
+        var waited = RunWindow(1, 1, 30, ["host", "client", "client2"], clientLog: LoadTrace("group_client_log/trace.jsonl"), steps: Steps(shortHold, damage));
+        Expect(waited.Results.Last().Outcome == Outcome.Inconclusive && waited.Results.Last().Detail.StartsWith("setup: require not met: no log line /snapshot applied/ since t="), "a line logged while client damage waits for its sample is before the command: " + waited.Results.Last().Detail);
+    }
+
     static (List<StepResult> Results, List<(string Peer, string Command, double WallS)> Sent, TestClock Clock) RunWindow(
         int hz, double sampleEveryS, double holdS, string[] names, string? bare = null, double? takeoverS = null, bool delayedClient = false, double? dropPingS = null,
-        double scale = 1, bool truth = false, double? resumeAtS = null, double? handBackS = null, IReadOnlyList<Step>? steps = null, string? bareLog = null)
+        double scale = 1, bool truth = false, double? resumeAtS = null, double? handBackS = null, IReadOnlyList<Step>? steps = null, string? bareLog = null,
+        IReadOnlyList<TraceRecord>? clientLog = null)
     {
         var clock = new TestClock();
         var sent = new List<(string Peer, string Command, double WallS)>();
@@ -980,6 +1017,12 @@ internal static class InterpreterTests
                     {
                         ((List<TraceRecord>)peer.Trace.Records).Add(Record(RecordKinds.Event, resume * scale,
                             (RecordFields.Name, EventNames.TimeScale), (RecordFields.From, scale), (RecordFields.To, 1.0), (RecordFields.By, EventNames.ByAgentic)));
+                    }
+
+                    if (clientLog is not null && peer == peers[1] && sampleT >= clientLog[0].T)
+                    {
+                        ((List<TraceRecord>)peer.Trace.Records).AddRange(clientLog);
+                        clientLog = null;
                     }
 
                     if (bareLog is not null && peer.Bare)
@@ -1024,7 +1067,7 @@ internal static class InterpreterTests
             peer.Channel = peer.Bare ? null : new TestChannel(clock, (command, time) => sent.Add((peer.Name, command, time)), process.Id, () => peer.Trace.Header is not null, dropPingS,
                 (command, args) =>
                 {
-                    if (command != CommandNames.Ai) return null;
+                    if (command is not (CommandNames.Ai or CommandNames.Act)) return null;
                     sent.Add((peer.Name, $"{command} {string.Join(" ", args)}", clock.Seconds));
                     return JsonSerializer.SerializeToElement(new { ok = true });
                 });

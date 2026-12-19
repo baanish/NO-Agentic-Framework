@@ -1208,6 +1208,11 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   two consecutive steps is judged by one of them. Its events start after the last record of that
   sample's frame, which the step before could read; a bare client's log conditions still read its
   whole log. After any other step, a step starts at the first record written after it begins.
+- In a group, a command on one peer can make another peer log or fire an event before that peer's
+  next step begins, so that step's events and log lines start where the first command on another
+  peer since its own last step was sent, unless that step is a command, which opens its own window.
+  To leave out a line the peer logged after an earlier command, put a `mark` on that peer before
+  the sending step and read `since` it.
 - Sample gaps over three periods at the requested rate, or over 0.3 s at rates above 10 Hz, end
   windows INCONCLUSIVE. Each sim-time gap segment is divided by its traced scale when above 1, so 10
   Hz wall samples 0.4 sim seconds apart at 4x are valid. Scales below 1 keep the sim-time gap limit.

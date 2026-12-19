@@ -1,0 +1,20 @@
+// A private loopback group of a framework host and a framework client, each with the fixture mod. The host's fixture sends its
+// own network message, which the client's fixture logs while the host's next step still runs. The client's next step reads
+// its log from where the host's config command began, so it finds the line with no mark and no wait of its own.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/group/peer_log_window.scenario.jsonc
+{
+  "mission": "group_airborne",   // four airborne Multirole1 slots for Primeva, 1 km apart: the host takes the first
+  "peers": {
+    "host": { "role": "host", "mods": "clean", "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"] },
+    "client": { "role": "client", "mods": "clean", "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"] },
+  },
+  "timeout": 180,
+  "steps": [
+    { "require": { "path": "net.players", "eq": 2 }, "label": "both peers joined the host" },
+    { "on": "client", "require": { "path": "own.alive", "eq": true }, "label": "the client flies its own slot" },
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Net", "key": "Send", "value": "hello window" } },
+    { "require": { "path": "own.alive", "eq": true }, "for": 5, "label": "the host flies on while its message reaches the client" },
+    { "on": "client", "check": { "log": "^Fixture net message received: hello window$", "source": "NO Agentic Fixture" },
+      "label": "the client's log step reads the line it logged during the host's step" },
+  ],
+}
