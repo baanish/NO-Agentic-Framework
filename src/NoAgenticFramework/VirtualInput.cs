@@ -18,8 +18,7 @@ namespace NoAgenticFramework;
 /// with the game unfocused, where Unity reads no device. A change from the input command shows from the next frame on, so every
 /// reader in a frame sees the same state, and a down, an up, a scroll and typed text last that one frame, as Unity's do. The game's UI reads
 /// the Input System instead, so while the pointer is driven a virtual Input System mouse carries it to the game's own
-/// InputSystemUIInputModule, which sends hover, press, drag and scroll as for a person. IMGUI windows (OnGUI) get a mouse
-/// button's press and release at the driven pointer as queued IMGUI events, and no hover, drag or scroll.
+/// InputSystemUIInputModule, which sends hover, press, drag and scroll as for a person.
 /// </summary>
 internal static class VirtualInput
 {
@@ -77,28 +76,16 @@ internal static class VirtualInput
     /// <summary>Lets go of every virtual key, the pointer and the scroll, for a person taking the game.</summary>
     public static void Release()
     {
-        ReleasePointer();
         Keys.Clear();
         releases.Clear();
         letGo.Clear();
+        ReleasePointer();
         scrollFrame = typedFrame = -1;
     }
 
-    /// <summary>
-    /// Gives the pointer back: lets IMGUI's press of each mouse button still down go up where the pointer was, since an IMGUI
-    /// control that took a press ignores the mouse until a release, removes the virtual mouse, so it is never the game's mouse
-    /// after, and restores the cursor lock.
-    /// </summary>
+    /// <summary>Gives the pointer back: removes the virtual mouse, so it is never the game's mouse after, and restores the cursor lock.</summary>
     static void ReleasePointer()
     {
-        if (pointer is { } at)
-        {
-            foreach (int button in InputRules.Buttons.Select((_, i) => i).Where(i => UpFrame(KeyCode.Mouse0 + i) > Frame))
-            {
-                QueueGuiClick(false, button, at);
-            }
-        }
-
         pointer = pointerBefore = null;
         pointerFrame = pointerOffFrame = int.MaxValue;
         dragging = null;
@@ -117,17 +104,6 @@ internal static class VirtualInput
         realMice.Clear();
         Cursor.lockState = lockBefore;
     }
-
-    /// <summary>
-    /// Event.QueueEvent, internal: adds an event to the queue IMGUI reads the OS mouse from, so a virtual click reaches OnGUI
-    /// windows such as Configuration Manager's, which read Event.current and neither Input nor the Input System.
-    /// </summary>
-    static readonly MethodInfo? queueGuiEvent = AccessTools.Method(typeof(Event), "QueueEvent", new[] { typeof(Event) });
-
-    static void QueueGuiClick(bool down, int button, Vector3 at) => queueGuiEvent!.Invoke(null, new object[]
-    {
-        new Event { type = down ? EventType.MouseDown : EventType.MouseUp, button = button, clickCount = 1, mousePosition = new Vector2(at.x, Screen.height - at.y) },
-    });
 
     public static void Patch(Harmony harmony)
     {
@@ -157,7 +133,6 @@ internal static class VirtualInput
         var originals = sites.Select(s => s.Original).ToArray();
         Missing = Plugin.PatchSite(harmony, CommandNames.Input, () =>
         {
-            _ = queueGuiEvent ?? throw new MissingMethodException(nameof(Event), "QueueEvent");
             foreach (var (original, prefix) in sites)
             {
                 harmony.Patch(original ?? throw new MissingMethodException(nameof(Input), prefix), prefix: new HarmonyMethod(typeof(VirtualInput), prefix));
@@ -388,15 +363,6 @@ internal static class VirtualInput
     /// </summary>
     public static void Tick(Trace trace)
     {
-        if (Pointer is { } at)
-        {
-            var buttons = InputRules.Buttons.Select((_, i) => Keys.TryGetValue(KeyCode.Mouse0 + i, out var k) ? k : ((int, int)?)null);
-            foreach (var (button, down) in InputRules.GuiClicks(Frame, buttons))
-            {
-                QueueGuiClick(down, button, at);
-            }
-        }
-
         foreach (var codes in letGo.Where(c => c.All(k => UpFrame(k) < Frame)).ToList())
         {
             trace.Event(EventNames.InputUp, (EventFields.Key, string.Join("+", codes)));

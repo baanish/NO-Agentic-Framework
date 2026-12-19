@@ -1,7 +1,7 @@
 // Build the fixture mod first. This example uses Configuration Manager enabled in the install.
-// A click on an IMGUI control: input's pointer and left button reach Configuration Manager's F1 window, the click on the
-// fixture mod's Button toggle switches that setting on, and the fixture builds its button. The pixels are the toggle's place
-// in the run's default 1280x720 window, from the bottom left; shots/before.png and shots/after.png show the toggle.
+// A click on a setting in Configuration Manager's F1 window: config_menu click= flips the fixture mod's Button setting as a
+// click on its toggle does, the window shows it Enabled, and the fixture builds its button. In shots/after.png, look for the
+// Button row reading Enabled.
 {
   "mission": "airborne",
   "mods": "mirror",
@@ -10,15 +10,13 @@
   "steps": [
     { "require": { "path": "own.alive", "eq": true } },
     { "config_menu": { "show": true, "search": "agenticfixture centre" } },
-    { "sleep": 1, "label": "let the menu lay out the search" },
     { "screenshot": { "name": "before" } },
     { "mark": { "label": "click" } },
-    { "input": { "pointer": "700,560" } },
-    { "input": { "button": "left", "press": "tap", "frames": 3 } },
+    { "config_menu": { "show": true, "click": "Button" } },
     { "check": { "log": "^Fixture built its button$", "source": "NO Agentic Fixture", "since": "click" }, "within": 2,
-      "label": "the click on the toggle switches Button on" },
+      "label": "the click switches Button on" },
+    { "sleep": 0.5, "label": "let the window redraw the toggle" },
     { "screenshot": { "name": "after" } },
-    { "input": { "pointer": "off" } },
     { "config_menu": { "show": false } }
   ]
 }

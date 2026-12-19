@@ -63,7 +63,7 @@ internal static class ScenarioFileTests
         ("a container watch supplies combined text to ordinary visible checks", UiContainerWatch),
         ("config seeds and steps take their arguments; a seed is a string, a number or true/false", ConfigArguments),
         ("a config step needs a value, and in clean a config GUID must be a plugin the run loads", ConfigLint),
-        ("config_menu takes show=true with optional search and hover, or show=false alone", ConfigMenuArgs),
+        ("config_menu takes show=true with optional search, hover and click, or show=false alone", ConfigMenuArgs),
         ("track takes exactly one of unit or release, each naming a mission unit or an earlier spawn, and lint refuses the rest at its step", TrackArgs),
         ("track_end and missile_end accept only their own reasons", TrackEnd),
         ("kill's by takes a unit's name, not one of the writers time_scale's by names", KillBy),
@@ -688,6 +688,10 @@ internal static class ScenarioFileTests
             "lint takes a setting name with spaces alongside the search");
         ExpectText(string.Join(" | ", Errors("{ \"config_menu\": { \"show\": false, \"hover\": \"Hints\" } }, { \"config_menu\": { \"show\": true, \"hover\": \"  \" } }, " + Check)),
             "steps[0].config_menu: hover= goes with show=true only | steps[1].config_menu: hover= needs a setting name");
+        Expect(Parse("{ \"config_menu\": { \"show\": true, \"search\": \"agenticfixture centre\", \"click\": \"Button\" } }, " + Check).Steps.Count == 2,
+            "lint takes a setting to click alongside the search");
+        ExpectText(string.Join(" | ", Errors("{ \"config_menu\": { \"show\": false, \"click\": \"Button\" } }, { \"config_menu\": { \"show\": true, \"click\": \"\" } }, " + Check)),
+            "steps[0].config_menu: click= goes with show=true only | steps[1].config_menu: click= needs a setting name");
         ExpectText(string.Join(" | ", Errors("{ \"config_menu\": { \"show\": \"open\" } }, " + Check)),
             "steps[0].config_menu: show=open: use show=true to open Configuration Manager's window or show=false to close it");
     }

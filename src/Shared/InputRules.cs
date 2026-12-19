@@ -86,14 +86,6 @@ public static class InputRules
         mouseUps.Where(up => up != int.MaxValue && up > frame).Select(up => up + 1).DefaultIfEmpty(frame + 1).Max();
 
     /// <summary>
-    /// The IMGUI mouse events a frame sends, given each mouse button's last down and up frame in <see cref="Buttons"/> order (null
-    /// for one never pressed, Up int.MaxValue while held): a MouseDown for each button that goes down on it and a MouseUp for each
-    /// that goes up, so an IMGUI control sees a press and its release as a person's click, and nothing on the frames between.
-    /// </summary>
-    public static IEnumerable<(int Button, bool Down)> GuiClicks(int frame, IEnumerable<(int Down, int Up)?> buttons) =>
-        buttons.Select((b, i) => (b, i)).Where(x => x.b is { } k && (k.Down == frame || k.Up == frame)).Select(x => (x.i, x.b!.Value.Down == frame));
-
-    /// <summary>
     /// Whether a scroll reaches Zoom View, the game's wheel action: only while one of the player's Rewired Mouse maps is on and
     /// binds it, as a person's wheel does. The game's chat box switches every Mouse map off while it is open
     /// (ChatBox.OnEnable), and a mod that takes the wheel for its own UI does the same.

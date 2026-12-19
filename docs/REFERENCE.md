@@ -226,14 +226,6 @@ assertions stay in SI.
     button is due to go up (a `frames=` tap, or an up) takes effect the frame after it goes up, so
     the button lets go where it was pressed and the click lands; the reply names that frame. A move
     or `pointer=off` while a `seconds=` tap holds a mouse button is refused.
-  - IMGUI windows, which mods draw in `OnGUI` (Configuration Manager's F1 window among them), read
-    neither UnityEngine.Input nor the Input System. While the pointer is driven, each mouse button's
-    press and release also go into IMGUI's event queue at the pointer, so a pointer step and a
-    `button=left press=tap frames=<count>` step click an IMGUI button or toggle. IMGUI gets no hover,
-    no drag moves between a drag's press and release, and no scroll; IMGUI controls have no names,
-    so the place is pixels. A button still down when the pointer is let go (`pointer=off`, a takeover)
-    goes up for IMGUI where the pointer was. The framework's own panel (F8) is IMGUI too, so a click
-    on its pixels while it is open presses its buttons.
   - `drag=<place> from=<place>` presses at the start, moves to the end over `frames=<count>` or
     `seconds=<sim seconds>` a step each frame, and releases there; `button=` names another button
     than left.
@@ -1749,10 +1741,15 @@ Truth paths read what no player sees.
     expand a section or move the desktop pointer. A hidden setting or one without a description
     gives no tooltip. Allow the window to repaint before the shot. The next `config_menu` without
     `hover` clears it.
-  - To change a setting the way a player does, click its control in the window with `input`: a
-    `pointer` step at the control's pixels, then a `button=left press=tap frames=3` step. The window's
-    layout depends on the game's window size, so take a `screenshot` with the window open at the
-    run's size to find the pixels. `config` sets the same value without the window.
+  - `"click": "Button"` changes an on/off setting as a click on its toggle does: Configuration
+    Manager's own `Set` on that setting with the other value, so the mod hears the change as from a
+    person's click, and the reply's `value` is the setting after it. The setting has to be one the
+    window lists now with that exact label, after any `search`, with its plugin's section open
+    (every section is open while the box holds text); otherwise, or for a setting that isn't on/off,
+    the step is refused. The `input` step's pointer and mouse buttons can't press an IMGUI control
+    such as this toggle: with the game unfocused, Unity hands IMGUI no mouse event the framework
+    can make. `click` skips the press on the toggle's pixels, so it checks what the window lists
+    and what the mod does with the change, not where the toggle is drawn.
   - Configuration Manager has to be loaded: list it in the scenario's `"plugins"` in `clean` or
     `mirror`, or let `mirror` load an already enabled copy from the install. Without it the step is
     refused and the run ends INCONCLUSIVE `setup:`.
