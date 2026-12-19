@@ -556,6 +556,16 @@ the label into view, then give the menu time to draw before `screenshot`. Inspec
 opening the window does not prove the label matched or had a tooltip. See
 `examples/fixture/config_menu_hover.scenario.jsonc`.
 
+## Click a setting in Configuration Manager
+
+Open the window with a search that brings the setting up, then flip it with `click`:
+`{ "config_menu": { "show": true, "search": "agenticfixture centre" } }`, then
+`{ "config_menu": { "show": true, "click": "Button" } }`. It does what a click on that setting's
+toggle does, through Configuration Manager's own setting, and is refused unless the window lists the
+setting by that label. Check the mod's reaction, and take a `screenshot` to show the toggle's new
+state. The `input` pointer can't press IMGUI controls. Use `config` when the window isn't under
+test. See `examples/fixture/config_menu_click.scenario.jsonc`.
+
 ## Drive a UI no command reaches with computer use
 
 Some interactions have no command: a mod's mouse-driven map tool, an IMGUI window such as

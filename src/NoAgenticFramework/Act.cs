@@ -782,7 +782,64 @@ internal static class Act
             search!.SetValue(info.Instance, text, null);
         }
 
+        if (args.TryGetValue(CommandArgs.Click, out var click))
+        {
+            return ConfigMenuClick(info.Instance, info.Metadata.Version, click);
+        }
+
         return Plugin.Ok();
+    }
+
+    /// <summary>
+    /// <c>click</c>: what a click on a listed on/off setting's toggle does in Configuration Manager's window, the setting's own
+    /// Set with the other value, as its DrawBoolField calls it. The framework's pointer can't press an IMGUI control: Unity's
+    /// player hands IMGUI no queued or rewritten mouse event while the game is unfocused, and a press swapped into an OnGUI pass
+    /// lands on the window's backdrop before the window. The setting must be one the window lists now, after any search, with
+    /// that exact label (a leading ! dropped, as the window does) and its plugin's section open, though it may be scrolled out
+    /// of view; a label several listed settings share is refused, as is a read-only setting the Set leaves as it was.
+    /// </summary>
+    static Dictionary<string, object?> ConfigMenuClick(object manager, Version version, string name)
+    {
+        const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        if (manager.GetType().GetField("_filteredSetings", Members)?.GetValue(manager) is not IEnumerable plugins)
+        {
+            return Plugin.Refuse($"Configuration Manager {version} has no setting list to click in");
+        }
+
+        bool searching = !string.IsNullOrEmpty(manager.GetType().GetProperty("SearchString", Members)?.GetValue(manager, null) as string);
+        static object? Field(object o, string field) => o.GetType().GetField(field, Members)?.GetValue(o) ?? o.GetType().GetProperty(field, Members)?.GetValue(o, null);
+        var listed = plugins.Cast<object>()
+            .Where(p => searching || Field(p, "Collapsed") is false)
+            .SelectMany(p => (Field(p, "Categories") as IEnumerable)?.Cast<object>() ?? Enumerable.Empty<object>())
+            .SelectMany(c => (Field(c, "Settings") as IEnumerable)?.Cast<object>() ?? Enumerable.Empty<object>())
+            .Where(s => (Field(s, "DispName") as string)?.TrimStart('!') == name && Field(s, "HideSettingName") is not true)
+            .ToList();
+        if (listed.Count == 0)
+        {
+            return Plugin.Refuse($"{CommandArgs.Click}={name}: the window lists no setting with that label; search for it, or open its plugin's section");
+        }
+
+        if (listed.Count > 1)
+        {
+            return Plugin.Refuse($"{CommandArgs.Click}={name}: the window lists {listed.Count} settings with that label; narrow it with {CommandArgs.Search}");
+        }
+
+        var setting = listed[0];
+        if (Field(setting, "SettingType") as Type != typeof(bool))
+        {
+            return Plugin.Refuse($"{CommandArgs.Click}={name}: only an on/off setting's toggle can be clicked; set others with {CommandNames.Config}");
+        }
+
+        if (setting.GetType().GetMethod("Get", Type.EmptyTypes) is not { } get || setting.GetType().GetMethod("Set", new[] { typeof(object) }) is not { } set)
+        {
+            return Plugin.Refuse($"Configuration Manager {version} has no Get and Set on its settings");
+        }
+
+        bool before = (bool)get.Invoke(setting, null);
+        set.Invoke(setting, new object[] { !before });
+        return (bool)get.Invoke(setting, null) == before
+            ? Plugin.Refuse($"{CommandArgs.Click}={name}: the setting is read-only and stayed {before}")
+            : Plugin.Ok((CommandArgs.Value, !before));
     }
 
     static (int Frame, bool HideChat) lastShot = (-1, false);

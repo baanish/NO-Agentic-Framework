@@ -1751,6 +1751,16 @@ Truth paths read what no player sees.
     expand a section or move the desktop pointer. A hidden setting or one without a description
     gives no tooltip. Allow the window to repaint before the shot. The next `config_menu` without
     `hover` clears it.
+  - `"click": "Button"` changes an on/off setting as a click on its toggle does: Configuration
+    Manager's own `Set` on that setting with the other value, so the mod hears the change as from a
+    person's click, and the reply's `value` is the setting after it. The setting has to be one the
+    window lists now with that exact label, after any `search`, with its plugin's section open
+    (every section is open while the box holds text), though it may be scrolled out of view. The step
+    is refused when no listed setting or more than one has the label (narrow it with `search`), for
+    a setting that isn't on/off, and for a read-only one the click leaves as it was. The `input` step's pointer and mouse buttons can't press an IMGUI control
+    such as this toggle: with the game unfocused, Unity hands IMGUI no mouse event the framework
+    can make. `click` skips the press on the toggle's pixels, so it checks what the window lists
+    and what the mod does with the change, not where the toggle is drawn.
   - Configuration Manager has to be loaded: list it in the scenario's `"plugins"` in `clean` or
     `mirror`, or let `mirror` load an already enabled copy from the install. Without it the step is
     refused and the run ends INCONCLUSIVE `setup:`.

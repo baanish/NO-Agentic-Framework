@@ -1,0 +1,23 @@
+// Build the fixture mod first. This example uses Configuration Manager enabled in the install.
+// A click on a setting in Configuration Manager's F1 window: config_menu click= flips the fixture mod's Button setting as a
+// click on its toggle does, the window shows it Enabled, and the fixture builds its button. In shots/after.png, look for the
+// Button row reading Enabled.
+{
+  "mission": "airborne",
+  "mods": "mirror",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "config": { "com.baanish.nuclearoption.agenticfixture": { "Fixture": { "Button": false } } },
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "config_menu": { "show": true, "search": "agenticfixture centre" } },
+    { "screenshot": { "name": "before" } },
+    { "mark": { "label": "click" } },
+    { "config_menu": { "show": true, "click": "Button" } },
+    { "check": { "log": "^Fixture built its button$", "source": "NO Agentic Fixture", "since": "click" }, "within": 2,
+      "label": "the click switches Button on" },
+    { "sleep": 0.5, "label": "let the window redraw the toggle" },
+    { "screenshot": { "name": "after" } },
+    { "config_menu": { "show": false } }
+  ]
+}
