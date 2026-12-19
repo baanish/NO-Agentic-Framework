@@ -78,6 +78,45 @@ public static class InputRules
     }
 
     /// <summary>
+    /// A UI name split from the count that picks one of the graphics it names: <c>&lt;name&gt;[&lt;n&gt;]</c> is the nth, from 1, of
+    /// those active graphics in hierarchy order, for several whose whole paths are the same, such as a row of buttons a mod makes
+    /// in one loop. A name followed by [ and a whole number ] is always read this way; without it Nth is null.
+    /// </summary>
+    public static (string Name, int? Nth) NthGraphic(string at)
+    {
+        int open = at.LastIndexOf('[');
+        string digits = open > 0 && at[at.Length - 1] == ']' ? at.Substring(open + 1, at.Length - open - 2) : "";
+        return digits.Length > 0 && digits.All(c => c is >= '0' and <= '9')
+            ? (at.Substring(0, open), int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : int.MaxValue) : (at, null);
+    }
+
+    /// <summary>Why a UI name's count picks no graphic, or null.</summary>
+    public static string? NthError(string at) => MapIconUnit(at) is null && NthGraphic(at).Nth == 0 ? $"{at}: [<n>] counts the graphics of that name from 1" : null;
+
+    /// <summary>
+    /// Graphics in hierarchy order, as Unity's Hierarchy window lists them, given each one's place there: its scene's index, then
+    /// its sibling indices from the scene root down, so a parent comes before its children and siblings keep their order.
+    /// </summary>
+    public static List<T> InHierarchyOrder<T>(IEnumerable<T> graphics, System.Func<T, IReadOnlyList<int>> siblings)
+    {
+        var ordered = graphics.ToList();
+        ordered.Sort((a, b) =>
+        {
+            IReadOnlyList<int> x = siblings(a), y = siblings(b);
+            for (int i = 0; i < x.Count && i < y.Count; i++)
+            {
+                if (x[i] != y[i])
+                {
+                    return x[i].CompareTo(y[i]);
+                }
+            }
+
+            return x.Count.CompareTo(y.Count);
+        });
+        return ordered;
+    }
+
+    /// <summary>
     /// The frame a pointer move or pointer=off sent on <paramref name="frame"/> takes effect, given each mouse button's up frame
     /// (int.MaxValue while held with no up due): the frame after the last up still to come, so the button lets go where it was
     /// pressed, with the virtual mouse still there, and the UI sends its click; else the next frame.
@@ -171,6 +210,11 @@ public static class InputRules
         if ((action == CommandArgs.Pointer || drag) && new[] { value, args.TryGetValue(CommandArgs.From, out var start) ? start : "" }.FirstOrDefault(at => at.Contains(',') && Pixels(at) is null) is { } bad)
         {
             return $"{bad}: <x>,<y> in screen pixels, or a UI graphic's name";
+        }
+
+        if ((action == CommandArgs.Pointer || drag) && new[] { value, args.TryGetValue(CommandArgs.From, out var named) ? named : "" }.Select(NthError).FirstOrDefault(e => e is not null) is { } uncounted)
+        {
+            return uncounted;
         }
 
         foreach (var (modifier, endpoint) in new[] { (CommandArgs.Anchor, action), (CommandArgs.FromAnchor, CommandArgs.From) })

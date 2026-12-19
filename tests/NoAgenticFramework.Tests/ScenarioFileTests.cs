@@ -817,6 +817,7 @@ internal static class ScenarioFileTests
         ExpectContains(Errors("{ \"check\": { \"visible\": \"Arrow\", \"with_text_contains\": true } }", top)[0], "with_text_contains: the part of the text to find");
         ExpectContains(Errors(Check, Top + " \"ui\": [\"Hud.Arrow\"],")[0], "ui[0]: \"Hud.Arrow\" is not a UI name this build can watch");
         ExpectContains(Errors("{ \"watch\": { \"ui\": \"A,,B\" } }, " + Check)[0], "steps[0].watch.ui: \"\" is not a UI name");
+        ExpectContains(Errors("{ \"watch\": { \"ui\": \"Option[2]\", \"absent_ok\": true } }, " + Check)[0], "steps[0].watch.ui: \"Option[2]\" ends in a count, which picks one graphic only for an input place or act click");
         ExpectText(string.Join(" ", Parse("{ \"watch\": { \"ui\": \"Late\", \"absent_ok\": true } }, { \"check\": { \"not\": { \"visible\": \"Late\" } } }").Steps[0].Args), "ui=Late absent_ok=true");
         ExpectText(Errors("{ \"watch\": { \"ui\": \"Late\", \"absent_ok\": \"yes\" } }, " + Check)[0], "steps[0].watch.absent_ok: takes true or false");
     }

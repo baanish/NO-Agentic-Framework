@@ -76,6 +76,7 @@ public static class ActRules
                 : key == CommandArgs.Service && value != "true" ? "use service=true"
                 : Held.Contains(key) ? SecondsError(key, value)
                 : key == CommandArgs.Click && string.IsNullOrWhiteSpace(value) ? "click=<name>: name a UI graphic's GameObject (call ui lists them)"
+                : key == CommandArgs.Click && InputRules.NthError(value) is { } uncounted ? $"click={uncounted}"
                 : key == CommandArgs.Map && value is not (CommandArgs.Open or CommandArgs.Close) ? $"map={value}: open or close the full map (map=open, map=close)" : null;
         }
 

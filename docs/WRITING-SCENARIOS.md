@@ -555,6 +555,13 @@ mid-press; give the check after it a `within` for the mod's reaction, and end wi
 `examples/fixture/input_keys_and_pointer.scenario.jsonc` drives a key, a combo read by name, a
 hover, scroll, a drag and typed text against the fixture mod.
 
+When a mod makes several graphics of one name, aim at one by its path as `call ui` prints it
+(`Strip/Option`). When they share that whole path too, as a row of buttons made in one loop does,
+count them from 1 in hierarchy order: `Option[2]` or `Strip/Option[2]` is the second active one,
+the order Unity's Hierarchy window lists them in, for `pointer`, `drag`, `from` and `act click`
+alike. A `watch` takes the bare name, since it reads every graphic of it. Never read the pixel from a trace instead: a count follows the button when the layout moves
+(`examples/fixture/click_by_count.scenario.jsonc`).
+
 ## Capture a setting's tooltip
 
 Use `{ "config_menu": { "show": true, "search": "agenticfixture BusyMs", "hover": "BusyMs" } }`. The

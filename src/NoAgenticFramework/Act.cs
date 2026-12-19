@@ -107,12 +107,23 @@ internal static class Act
             return "the game has no EventSystem yet: wait for ready";
         }
 
-        var graphics = InputRules.WholePathFirst(name, UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.InstanceID)
-            .Where(g => InputRules.NamesGraphic(name, g.name, () => UiReadback.PathOf(g.transform)) && g.enabled && g.gameObject.activeInHierarchy && g.canvas != null).ToList(),
+        var (named, nth) = InputRules.NthGraphic(name);
+        var graphics = InputRules.WholePathFirst(named, UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.InstanceID)
+            .Where(g => InputRules.NamesGraphic(named, g.name, () => UiReadback.PathOf(g.transform)) && g.enabled && g.gameObject.activeInHierarchy && g.canvas != null).ToList(),
             g => UiReadback.PathOf(g.transform));
         if (graphics.Count == 0)
         {
             return $"{arg}={name}: no active UI graphic has that name (call ui lists them)";
+        }
+
+        if (nth is { } n)
+        {
+            if (n > graphics.Count)
+            {
+                return $"{arg}={name}: {graphics.Count} active UI graphic{(graphics.Count == 1 ? " has" : "s have")} the name {named}";
+            }
+
+            graphics = new List<UnityEngine.UI.Graphic> { InputRules.InHierarchyOrder(graphics, g => SiblingIndices(g.transform))[n - 1] };
         }
 
         // Of several graphics with the name, the first that a raycast at the aim point reaches, so a hidden or covered one is
@@ -144,6 +155,25 @@ internal static class Act
         }
 
         return null;
+    }
+
+    /// <summary>A transform's place in the Hierarchy window: its scene's in load order (DontDestroyOnLoad, unlisted, last), then its sibling indices from the root down.</summary>
+    static List<int> SiblingIndices(Transform t)
+    {
+        if (t.parent != null)
+        {
+            var indices = SiblingIndices(t.parent);
+            indices.Add(t.GetSiblingIndex());
+            return indices;
+        }
+
+        int scene = 0;
+        while (scene < UnityEngine.SceneManagement.SceneManager.sceneCount && UnityEngine.SceneManagement.SceneManager.GetSceneAt(scene) != t.gameObject.scene)
+        {
+            scene++;
+        }
+
+        return new List<int> { scene, t.GetSiblingIndex() };
     }
 
     /// <summary>
