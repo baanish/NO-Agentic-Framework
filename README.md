@@ -21,7 +21,7 @@ It is written for frontier coding models. As of November 2026 it works with Clau
 
 - Windows, with Nuclear Option from Steam, Steam running, and BepInEx 5 (5.4.22 or a later 5.x) installed in the game.
 - The game started once by hand, so its settings exist: the tool refuses to launch it until they do.
-- Tested on Nuclear Option 0.35.1 with BepInEx 5.4.23.4. A game update can break it until the framework catches up.
+- Tested on Nuclear Option 0.35.2 with BepInEx 5.4.23.4. A game update can break it until the framework catches up.
 - The .NET 8 SDK or later and PowerShell 7 (`pwsh`) to build.
 - Python 3 only for the `tools/*.py` scripts, which a first run doesn't need.
 
@@ -64,7 +64,7 @@ The tool is not on a public package feed yet. Build its package (this needs the 
 
 ```
 pwsh ./build/Build.ps1
-dotnet tool install -g NoAgenticFramework.Runner --version 0.4.0 --add-source ./artifacts
+dotnet tool install -g NoAgenticFramework.Runner --version 0.5.0 --add-source ./artifacts
 ```
 
 `Build.ps1` builds the plugin and the framework's test mod, runs the tests and packs `artifacts/NoAgenticFramework.Runner.<version>.nupkg`; pass `-GameDir '<game folder>'` if it can't find the game. The tool finds the game in any Steam library; otherwise pass `--game-dir <game folder>` or set `NUCLEAR_OPTION_DIR`. To reinstall the same version, `dotnet tool uninstall -g NoAgenticFramework.Runner` first.
