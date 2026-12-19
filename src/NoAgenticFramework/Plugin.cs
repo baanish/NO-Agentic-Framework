@@ -279,7 +279,7 @@ public sealed class Plugin : BaseUnityPlugin
         trace.Header();
         // The game's default controls bind F2 to F4 (debug) and F9 and F10 (vote kick), and NORS and Unity Explorer take F7.
         takeoverKey = Config.Bind("Keys", "Takeover", KeyCode.F6, "Takes the run over in the game window, handing the owner the controls and the game's sound, and hands it back");
-        var panelKey = Config.Bind("Keys", "Panel", KeyCode.F8, "Shows and hides the owner's panel in the game window");
+        var panelKey = Config.Bind("Keys", "Panel", KeyCode.F7, "Shows and hides the owner's panel in the game window");
         Logger.LogInfo($"Takeover key {takeoverKey.Value}, panel key {panelKey.Value}");
         Panel.Install(gameObject, args, trace, panelKey, () =>
         {
