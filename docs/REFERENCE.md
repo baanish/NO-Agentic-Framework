@@ -1906,6 +1906,12 @@ A `camera` step frames a shot through the game's own camera.
   MB a 4K frame. The runner then encodes `videos/<name>.mp4` with ffmpeg (H.264 at preset slow, CRF
   21 or the step's optional `crf`, yuv420p, faststart) and deletes the raw file once the MP4 holds
   `seconds` times `fps` frames.
+- While it records, the game draws at most `fps` frames a second with vsync off, so game time keeps
+  to wall time and what the game animates on wall time (a video player) keeps to game time in the
+  video. A game that can't draw `fps` runs game time slower than wall time instead. The frame cap
+  and vsync go back to what they were when the recording ends. So no frame-time window spans a
+  recording: a video ends an open `perf` window, and `perf` and slices are refused until its video
+  event.
 - When the disk falls behind the raw frames, the game holds its frame until the writer catches up,
   for seconds at a time on a slow or nearly full disk. Until the video event, or the runner's limit
   of a minute plus half a second a frame, sim time standing still is not a stall.
