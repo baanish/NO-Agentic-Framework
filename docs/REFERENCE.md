@@ -231,7 +231,9 @@ assertions stay in SI.
     press and release also go into IMGUI's event queue at the pointer, so a pointer step and a
     `button=left press=tap frames=<count>` step click an IMGUI button or toggle. IMGUI gets no hover,
     no drag moves between a drag's press and release, and no scroll; IMGUI controls have no names,
-    so the place is pixels.
+    so the place is pixels. A button still down when the pointer is let go (`pointer=off`, a takeover)
+    goes up for IMGUI where the pointer was. The framework's own panel (F8) is IMGUI too, so a click
+    on its pixels while it is open presses its buttons.
   - `drag=<place> from=<place>` presses at the start, moves to the end over `frames=<count>` or
     `seconds=<sim seconds>` a step each frame, and releases there; `button=` names another button
     than left.

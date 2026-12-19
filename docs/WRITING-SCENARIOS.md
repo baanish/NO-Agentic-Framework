@@ -550,8 +550,8 @@ hover, scroll, a drag and typed text against the fixture mod.
 
 Use `{ "config_menu": { "show": true, "search": "agenticfixture BusyMs", "hover": "BusyMs" } }`.
 `input`'s pointer gives this IMGUI window no hover, so `hover` stands in for it. Search by plugin
-and setting to bring the label into view, then give the menu time to draw before `screenshot`. Inspect the picture:
-opening the window does not prove the label matched or had a tooltip. See
+and setting to bring the label into view, then give the menu time to draw before `screenshot`.
+Inspect the picture: opening the window does not prove the label matched or had a tooltip. See
 `examples/fixture/config_menu_hover.scenario.jsonc`.
 
 ## Click a setting in Configuration Manager
@@ -568,10 +568,10 @@ that the step ran. Use `config` when the window itself is not under test. See
 
 Some interactions have no command: a mod's mouse-driven map tool, an IMGUI window such as
 NO-Autopilot's F8 window, a menu or settings flow. Look for an in-process seam first (`config` sets
-what a Configuration Manager window would, and `input` clicks an IMGUI control at its pixels); for the rest, run a computer-use session, in which
-Codex's own computer use drives that one interaction and the framework sets up and judges. Never use
-it for flight or timed input: OS input arrives as taps rather than held keys, and Escape and the
-lock screen stop it.
+what a Configuration Manager window would, and `input` clicks an IMGUI control at its pixels); for
+the rest, run a computer-use session, in which Codex's own computer use drives that one interaction
+and the framework sets up and judges. Never use it for flight or timed input: OS input arrives as
+taps rather than held keys, and Escape and the lock screen stop it.
 
 1. Write the scenario as for `launch`: mission, plugins, config and `ui`. A launch ignores the
    steps.
