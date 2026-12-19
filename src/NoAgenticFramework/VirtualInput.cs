@@ -46,6 +46,9 @@ internal static class VirtualInput
     /// <summary>Each tap's or drag's keys or button, told in an input_up event once every one has gone up.</summary>
     static readonly List<KeyCode[]> letGo = new();
 
+    /// <summary>A taps= step's keys and the down and up frames of its taps still to set, each set the frame before it goes down.</summary>
+    static readonly List<(KeyCode[] Codes, Queue<(int Down, int Up)> Planned)> repeats = new();
+
     public static string Missing = "";
 
     static int Frame => Time.frameCount;
@@ -79,6 +82,7 @@ internal static class VirtualInput
         Keys.Clear();
         releases.Clear();
         letGo.Clear();
+        repeats.Clear();
         ReleasePointer();
         scrollFrame = typedFrame = -1;
     }
@@ -207,6 +211,11 @@ internal static class VirtualInput
                 return Plugin.Refuse($"pointer={at}: {held} is still down from a seconds= tap and would let go somewhere else; wait for the tap to end, or tap with frames=, which pointer= waits out");
             }
 
+            if (repeats.SelectMany(r => r.Codes).Where(IsMouseButton).Select(k => (KeyCode?)k).FirstOrDefault() is { } tapping)
+            {
+                return Plugin.Refuse($"pointer={at}: {tapping} has taps still to come and would press somewhere else; wait for its input_up");
+            }
+
             int moveFrame = InputRules.PointerFrame(Frame, Keys.Where(k => IsMouseButton(k.Key)).Select(k => k.Value.Up));
             if (at == CommandArgs.ModeOff)
             {
@@ -240,6 +249,11 @@ internal static class VirtualInput
                 return Plugin.Refuse("a drag is still running");
             }
 
+            if (repeats.SelectMany(r => r.Codes).Where(IsMouseButton).Select(k => (KeyCode?)k).FirstOrDefault() is { } tapping)
+            {
+                return Plugin.Refuse($"drag={args[CommandArgs.Drag]}: {tapping} has taps still to come and would press somewhere else; wait for its input_up");
+            }
+
             if (UpFrame(button) > Frame)
             {
                 return Plugin.Refuse($"{button} is already down");
@@ -263,15 +277,24 @@ internal static class VirtualInput
             keys.Add(key);
         }
 
+        if (keys.Where(k => repeats.Any(r => r.Codes.Contains(k))).Select(k => (KeyCode?)k).FirstOrDefault() is { } repeating)
+        {
+            return Plugin.Refuse($"{repeating} has taps still to come; wait for its input_up");
+        }
+
         bool up = args[CommandArgs.Press] == CommandArgs.Up;
         if (keys.Where(k => up ? UpFrame(k) != int.MaxValue : UpFrame(k) > Frame).Select(k => (KeyCode?)k).FirstOrDefault() is { } stuck)
         {
             return Plugin.Refuse(up ? $"{stuck} is not down" : $"{stuck} is already down");
         }
 
+        var taps = new Queue<(int Down, int Up)>(args.TryGetValue(CommandArgs.Taps, out var n)
+            ? InputRules.TapFrames(next, frames, int.Parse(n, CultureInfo.InvariantCulture), int.Parse(args[CommandArgs.Gap], CultureInfo.InvariantCulture))
+            : new[] { (next, frames > 0 ? next + frames : int.MaxValue) });
+        var first = taps.Dequeue();
         foreach (var key in keys)
         {
-            Keys[key] = up ? (Keys[key].Down, Math.Max(next, Keys[key].Down + 1)) : (next, frames > 0 ? next + frames : int.MaxValue);
+            Keys[key] = up ? (Keys[key].Down, Math.Max(next, Keys[key].Down + 1)) : first;
         }
 
         if (seconds > 0f)
@@ -279,7 +302,11 @@ internal static class VirtualInput
             releases.Add((keys.ToArray(), Time.time + seconds));
         }
 
-        if (args[CommandArgs.Press] == CommandArgs.Tap)
+        if (taps.Count > 0)
+        {
+            repeats.Add((keys.ToArray(), taps));
+        }
+        else if (args[CommandArgs.Press] == CommandArgs.Tap)
         {
             letGo.Add(keys.ToArray());
         }
@@ -358,11 +385,26 @@ internal static class VirtualInput
     /// <summary>
     /// Each frame, from the plugin's Update: gives the pointer back once a pointer=off's frame comes, lets go of a tap timed in
     /// seconds once its sim time is up, moves a drag on toward its end, letting go of its button the frame after the pointer reaches it,
-    /// and writes input_up for a tap or a drag the frame after its last key or button went up, so its step ends with the release
-    /// frame whole behind it.
+    /// sets a taps= step's next tap the frame before it goes down, and writes input_up for a tap or a drag the frame after its last
+    /// key or button went up (a taps= step's last tap's), so its step ends with the release frame whole behind it.
     /// </summary>
     public static void Tick(Trace trace)
     {
+        foreach (var (codes, rest) in repeats.Where(r => r.Planned.Peek().Down <= Frame + 1).ToList())
+        {
+            var tap = rest.Dequeue();
+            foreach (var key in codes)
+            {
+                Keys[key] = tap;
+            }
+
+            if (rest.Count == 0)
+            {
+                repeats.RemoveAll(r => r.Codes == codes);
+                letGo.Add(codes);
+            }
+        }
+
         foreach (var codes in letGo.Where(c => c.All(k => UpFrame(k) < Frame)).ToList())
         {
             trace.Event(EventNames.InputUp, (EventFields.Key, string.Join("+", codes)));

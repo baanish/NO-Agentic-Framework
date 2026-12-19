@@ -220,6 +220,12 @@ assertions stay in SI.
     `frames=<count>` or `seconds=<sim seconds>`; a down holds until its up. A press of a key already
     down, or an up of one not down, is refused. A mod that reads a key by name
     (`Input.GetKey("left shift")`) sees it too.
+  - A `frames=` tap repeats with `taps=<count>` and `gap=<frames>`, the frames each key stays up
+    between taps (2 or more), all in one step, so a double tap lands inside a mod's window:
+    `{ "input": { "key": "Space", "press": "tap", "frames": 2, "taps": 2, "gap": 3 } }` holds Space
+    down for 2 frames, up for 3, and down for 2 again. The step ends after the last tap's release
+    frame. While taps are still to come, another press of one of its keys is refused, and while one
+    of its mouse buttons has taps to come, so is a pointer move or a drag with any button.
   - `pointer=<place>` moves the pointer there, and `pointer=off` gives it back. A click is a pointer
     step, then a `button=left press=tap frames=<count>` step, both through the game's UI as a
     person's mouse; one input step never takes both. A move or `pointer=off` sent while a mouse

@@ -16,6 +16,7 @@ internal static class InputRulesTests
         ("a combo names Unity KeyCodes, Shift and a bare digit as the left shift and the number row; a by-name read maps Unity's key names onto them", Keys),
         ("a pointer move or pointer=off sent while a mouse button is due to go up takes effect the frame after it goes up, so the click lands; else the next frame", PointerFrame),
         ("a scroll reaches Zoom View only while a Mouse map that binds it is on, so a mod or the chat box switching the Mouse maps off stops it", WheelZoomsView),
+        ("a taps= tap repeats its frames= hold with gap= frames up between, and its last tap's up frame ends the plan", TapFrames),
     };
 
     static string? Error(params (string Key, string Value)[] args) => InputRules.ArgsError(args.ToDictionary(a => a.Key, a => a.Value));
@@ -66,6 +67,13 @@ internal static class InputRulesTests
         ExpectText(Error(("pointer", "1,1"), ("press", "down"))!, "pointer does not take press");
         ExpectText(Error(("scroll", "0"))!, "scroll=0: a number of notches other than 0, up positive");
         ExpectText(Error(("text", ""))!, "text= takes the characters to type");
+        Expect(Error(("key", "Space"), ("press", "tap"), ("frames", "2"), ("taps", "2"), ("gap", "3")) is null, "a double tap in one step");
+        ExpectText(Error(("key", "Space"), ("press", "tap"), ("frames", "2"), ("taps", "2"))!, "taps=<count> and gap=<frames> go together");
+        ExpectText(Error(("key", "Space"), ("press", "tap"), ("seconds", "0.1"), ("taps", "2"), ("gap", "3"))!, "taps= times each tap in frames=, not seconds=");
+        ExpectText(Error(("key", "Space"), ("press", "tap"), ("frames", "2"), ("taps", "1"), ("gap", "3"))!, "taps=1: a whole number of taps above 1");
+        ExpectText(Error(("key", "Space"), ("press", "tap"), ("frames", "2"), ("taps", "2"), ("gap", "1"))!, "gap=1: a whole number of frames above 1 that each key stays up between taps");
+        ExpectText(Error(("key", "Space"), ("press", "down"), ("taps", "2"), ("gap", "3"))!, "key does not take taps");
+        ExpectText(Error(("drag", "100,100"), ("from", "200,200"), ("frames", "5"), ("taps", "2"), ("gap", "3"))!, "drag does not take taps");
 
         ScenarioFileTests.Parse("{ \"input\": { \"drag\": \"100,100\", \"from\": \"AgenticFixtureButton\", \"frames\": 10 } }, " + ScenarioFileTests.Check);
         ExpectText(ScenarioFileTests.Errors("{ \"input\": { \"key\": \"Space\" } }, " + ScenarioFileTests.Check)[0], "steps[0].input: key takes press=down|up|tap");
@@ -78,6 +86,13 @@ internal static class InputRulesTests
         Expect(InputRules.PointerFrame(100, new int[0]) == 101, "no mouse button: the next frame");
         Expect(InputRules.PointerFrame(100, new[] { 90, 100 }) == 101, "a button already up by this frame is not waited for");
         Expect(InputRules.PointerFrame(100, new[] { int.MaxValue }) == 101, "a button held with no up due is not waited for");
+    }
+
+    static void TapFrames()
+    {
+        var taps = InputRules.TapFrames(101, 2, 3, 3);
+        ExpectText(string.Join(" ", taps.Select(t => $"{t.Down}-{t.Up}")), "101-103 106-108 111-113");
+        Expect(InputRules.TapFrames(101, 2, 2, 2) is [(101, 103), (105, 107)], "the shortest gap: up on 103 and 104, down again on 105");
     }
 
     static void WheelZoomsView()
