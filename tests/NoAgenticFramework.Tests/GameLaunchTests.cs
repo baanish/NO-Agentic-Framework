@@ -20,7 +20,7 @@ internal static class GameLaunchTests
         ("a run's end waits until Steam's RunningAppID stops naming the game, for at most 10 s", SteamCleared),
         ("--game-arg refuses an argument the runner sets, in any case", GameArgRefusals),
         ("--game-arg refuses the game's mission writers before launch", MissionWriters),
-        ("--game-arg repeats and may carry a --doorstop- value to its refusal; --steam is run's and launch's", CliFlags),
+        ("--game-arg repeats, on smoke and selftest too, and may carry a --doorstop- value to its refusal; --steam is run's and launch's", CliFlags),
         ("MCP passes steam and each game_arg item to the CLI", McpFlags),
         ("status reports how the game was started and its extra arguments", Status),
         ("the session rule refuses session 0, where ssh shells run, naming the desktop session to run from, and passes any other session id", DesktopSession),
@@ -166,6 +166,8 @@ internal static class GameLaunchTests
     {
         Expect(CliArguments.Validate(["run", "x", "--steam", "--game-arg", "-force-d3d12", "--game-arg", "--doorstop-enabled"]) is null, "repeated --game-arg");
         Expect(CliArguments.Validate(["launch", "x", "--steam"]) is null, "launch --steam");
+        Expect(CliArguments.Validate(["smoke", "x", "--game-arg", "-rawinput", "--game-arg", "-a"]) is null, "smoke --game-arg");
+        Expect(CliArguments.Validate(["selftest", "--game-arg", "-rawinput", "--game-arg", "-a"]) is null, "selftest --game-arg");
         ExpectContains(CliArguments.Validate(["smoke", "x", "--steam"]) ?? "", "unknown or repeated argument '--steam'");
         ExpectContains(CliArguments.Validate(["run", "x", "--steam", "--steam"]) ?? "", "unknown or repeated argument '--steam'");
         ExpectContains(CliArguments.Validate(["run", "x", "--game-arg"]) ?? "", "--game-arg needs a value");
@@ -173,9 +175,13 @@ internal static class GameLaunchTests
         ExpectText(string.Join(' ', CliArguments.PositionalFirst(["launch", "--game-arg", "-force-d3d12", "scene.jsonc"])), "launch scene.jsonc --game-arg -force-d3d12");
     }
 
-    static void McpFlags() =>
+    static void McpFlags()
+    {
         ExpectText(string.Join(' ', Mcp.Arguments("run", new JsonObject { ["path"] = "scene", ["steam"] = true, ["game_arg"] = new JsonArray("-force-d3d12", "-a") })),
             "run scene --steam --game-arg -force-d3d12 --game-arg -a --digest");
+        ExpectText(string.Join(' ', Mcp.Arguments("smoke", new JsonObject { ["entry"] = "build", ["game_arg"] = new JsonArray("-rawinput") })), "smoke build --game-arg -rawinput --digest");
+        ExpectText(string.Join(' ', Mcp.Arguments("selftest", new JsonObject { ["game_arg"] = new JsonArray("-rawinput") })), "selftest --game-arg -rawinput --digest");
+    }
 
     static void Status()
     {

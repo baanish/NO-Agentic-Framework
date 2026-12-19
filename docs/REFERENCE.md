@@ -666,8 +666,8 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
 - `--steam` is not `--steam-mp`. `--steam` changes only how the game process is started, and the run
   stays offline single player; `--steam-mp` changes how the mission is hosted. Either goes without
   the other.
-- `--game-arg <arg>` on `run` or `launch` (MCP `game_arg`, a list), once per argument, adds it to
-  the game's command line after the runner's own, with or without `--steam`:
+- `--game-arg <arg>` on `run`, `launch`, `smoke` or `selftest` (MCP `game_arg`, a list), once per
+  argument, adds it to the game's command line after the runner's own, with or without `--steam`:
   `--game-arg -force-d3d12` runs the game on DirectX 12. In a group every peer gets it. The runner
   refuses reserved arguments (`-mission`, `-socket`, `-limitframerate`, `-screen-width`, `-logFile`
   and the rest of `Game.RunnerArgs`, every `-agentic` flag, every `--doorstop-` flag). These include

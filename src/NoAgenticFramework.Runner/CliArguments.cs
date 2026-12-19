@@ -9,8 +9,8 @@ internal static class CliArguments
     {
         ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "game-arg", "join", "activate", "no-activate", "sound", "potato", "headless", "units", "seed"],
         ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer-use", "allow-apps", "steam-mp", "save-mission", "uncapped", "steam", "game-arg", "activate", "potato", "headless", "units", "seed"],
-        ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped", "potato"],
-        ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "potato"],
+        ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped", "game-arg", "potato"],
+        ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "game-arg", "potato"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
         ["sweep"] = ["game-dir", "monitor", "presentmon", "potato"],
         ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "units", "seed", "stop-if-running", "stop-on-failure", "rerun", "receipt"],
@@ -30,11 +30,11 @@ internal static class CliArguments
                                  [--uncapped] [--steam] [--game-arg <arg> ...] [--sound] [--activate|--no-activate] [--potato|--headless] [--units imperial|metric]
                                  [--seed <n>] [--stop-if-running <name>[,<name>...]] [--stop-on-failure] [--rerun]
                no-agentic batch <check>.scenario.jsonc ... [--game-dir <dir>] [--resolution <w>x<h>] [--speed <n>|--realtime] [--uncapped] [--potato|--headless] [--units imperial|metric] [--seed <n>]
-               no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--potato]
+               no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--game-arg <arg> ...] [--potato]
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
                no-agentic lint <file>.queue [--game-dir <dir>]
                no-agentic lint --list
-               no-agentic selftest [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--potato]
+               no-agentic selftest [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--game-arg <arg> ...] [--potato]
                no-agentic sweep <name>.sweep.jsonc [--game-dir <dir>] [--monitor <w>x<h>|primary] [--presentmon <PresentMon exe>] [--potato]
                no-agentic replay <run folder> [--game-dir <dir>]
                no-agentic digest <run folder>

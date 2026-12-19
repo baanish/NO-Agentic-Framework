@@ -115,9 +115,9 @@ internal static class Mcp
             + $"whole run. INCONCLUSIVE setup: means fix the scenario; harness: means the framework or the PC. A run takes one to five minutes. {Still}",
             ["path", "game_dir", "show", "resolution", "monitor", "save_mission", "steam_mp", "speed", "realtime", "uncapped", "steam", "game_arg", "join", "activate", "no_activate", "sound", "potato", "headless", "units", "seed", "digest"], ["path"], Verdict: true),
         new("smoke", "Smoke-tests a mod with no scenario: loads it with the installed mod stack, holds 3,000 m for 60 s and checks its log for errors; "
-            + $"returns the digest, the run folder under {RunsDir}. Takes about 90 s. {Still}", ["entry", "live", "game_dir", "show", "resolution", "monitor", "uncapped", "potato", "digest"], ["entry"], Verdict: true),
+            + $"returns the digest, the run folder under {RunsDir}. Takes about 90 s. {Still}", ["entry", "live", "game_dir", "show", "resolution", "monitor", "uncapped", "game_arg", "potato", "digest"], ["entry"], Verdict: true),
         new("selftest", "Runs the framework's six self-test scenarios on the real game (six launches, about six minutes) and prints each one's expected and "
-            + $"actual exit code, exit 0 when all match: use it when verdicts look wrong or after a game update. {Still}", ["game_dir", "show", "resolution", "monitor", "uncapped", "potato", "digest"], [], Verdict: true),
+            + $"actual exit code, exit 0 when all match: use it when verdicts look wrong or after a game update. {Still}", ["game_dir", "show", "resolution", "monitor", "uncapped", "game_arg", "potato", "digest"], [], Verdict: true),
         new("sweep", "Measures what each mod in a <name>.sweep.jsonc costs in frame time: runs its scenario (the war template unless it names another) once a condition, "
             + "with a baseline between every few, each mod with its dependencies in clean or mirror, and writes report.md under .agentic/sweeps/: each mod's average and 5% low FPS "
             + $"change over its dependency set against the interpolated baseline, with the noise band, then each condition's scenario records. A sweep is one run per condition, two to five minutes each. "
