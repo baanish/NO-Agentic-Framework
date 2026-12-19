@@ -111,6 +111,12 @@ internal static class BatchRun
         return record;
     }
 
+    /// <summary>The batch's flags each member's own <c>run</c> gets, every <c>--game-arg</c> value included.</summary>
+    internal static List<string> MemberFlags(string[] args) =>
+        CliArguments.Flags["batch"].Where(f => f != CliArguments.GameArg && CliArguments.Has(args, f))
+            .SelectMany(f => CliArguments.Values.Contains(f) ? new[] { "--" + f, CliArguments.Value(args, f)! } : ["--" + f])
+            .Concat(CliArguments.GameArgs(args).SelectMany(a => new[] { "--" + CliArguments.GameArg, a })).ToList();
+
     internal static int Run(IReadOnlyList<string> paths, IReadOnlyList<Scenario> scenarios, string[] args, string gameDir, Func<bool> cancelled)
     {
         string cwd = Directory.GetCurrentDirectory();
@@ -138,8 +144,7 @@ internal static class BatchRun
         session.Write(marker);
         Console.WriteLine($"batch of {paths.Count} in {batchDir}");
 
-        var flags = CliArguments.Flags["batch"].Where(f => CliArguments.Has(args, f))
-            .SelectMany(f => CliArguments.Values.Contains(f) ? new[] { "--" + f, CliArguments.Value(args, f)! } : ["--" + f]).ToList();
+        var flags = MemberFlags(args);
         var members = paths.Select((path, i) =>
         {
             string name = $"m{i + 1}", log = Path.Combine(batchDir, $"{name}.log");
