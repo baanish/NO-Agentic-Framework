@@ -122,7 +122,7 @@ internal static class Mcp
             + "with a baseline between every few, each mod with its dependencies in clean or mirror, and writes report.md under .agentic/sweeps/: each mod's average and 5% low FPS "
             + $"change over its dependency set against the interpolated baseline, with the noise band, then each condition's scenario records. A sweep is one run per condition, two to five minutes each. "
             + $"To end it before its next run, put a file named {Sweep.StopFile} in the newest folder under .agentic/sweeps/. {Still}",
-            ["path", "game_dir", "monitor", "presentmon", "potato"], ["path"]),
+            ["path", "game_dir", "monitor", "presentmon", "game_arg", "potato"], ["path"]),
         new("queue", "Runs the scenarios a queue file lists, one path a line relative to the file (blank lines and lines starting with # skipped), one ordinary run after another, "
             + "each line optionally followed by its own run flags (--speed, --realtime, --uncapped, --steam, --game-arg, --activate, --no-activate, --sound, --potato, --headless), "
             + "which replace the queue's of the same kind for that run; a path holding spaces goes in double quotes. "
