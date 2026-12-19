@@ -21,6 +21,7 @@ internal static class CommandSurfaceTests
         ("the CLI reports an empty scenario path without throwing", EmptyInputFile),
         ("queue rejects both a dangling file link and a link cycle", UnreadableInputLinks),
         ("every launch CLI flag has an MCP parameter", Parity),
+        ("MCP answers a refused input as an error and an INCONCLUSIVE verdict as a result, on every verb that refuses input", McpRefusals),
         ("the usage lists every flag each command accepts", UsageFlags),
         ("status distinguishes live, pending, complete and unknown restore", Status),
         ("status names the command, its folder and the runner behind a session, live or ended", StatusOwner),
@@ -29,6 +30,16 @@ internal static class CommandSurfaceTests
         ("only a launch a person plays or --activate lets the game window activate", Activation),
         ("doctor reads a game folder with no Steam manifest as ok and blocks on a manifest it can't read or with no build id", DoctorBuildId),
     };
+
+    static void McpRefusals()
+    {
+        string[] refused = ["--game-arg -logFile: the runner owns this argument", ""], inconclusive = ["", "INCONCLUSIVE harness: the run hit its 150 s timeout"];
+        foreach (string tool in new[] { "run", "queue", "smoke", "selftest" })
+        {
+            Expect(Mcp.AnswerIsError(tool, verdict: true, 2, refused), $"{tool}: a refused input is an error");
+            Expect(!Mcp.AnswerIsError(tool, verdict: true, 2, inconclusive), $"{tool}: an INCONCLUSIVE verdict is a result");
+        }
+    }
 
     static void DrivePaths()
     {

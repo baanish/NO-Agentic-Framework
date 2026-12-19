@@ -381,10 +381,18 @@ internal static class Mcp
 
         string[] output = job.Output.Result;
         int exit = job.Process.ExitCode;
-        bool inputRefusal = exit == 2 && (job.Tool.Name is "run" or "queue")
+        return (string.Join("\n", output.Select(o => o.Replace("\r\n", "\n").TrimEnd()).Where(o => o.Length > 0)), exit, AnswerIsError(job.Tool.Name, job.Tool.Verdict, exit, output));
+    }
+
+    /// <summary>
+    /// Whether a finished verb's answer is an MCP error: any nonzero exit except a verdict's 1 or 2. A verb that refuses its input
+    /// before launching (exit 2 with stderr and no stdout, such as a refused game_arg) is an error, not an INCONCLUSIVE.
+    /// </summary>
+    internal static bool AnswerIsError(string tool, bool verdict, int exit, string[] output)
+    {
+        bool inputRefusal = exit == 2 && (tool is "run" or "queue" or "smoke" or "selftest")
             && !string.IsNullOrWhiteSpace(output[0]) && string.IsNullOrWhiteSpace(output[1]);
-        bool isError = exit != 0 && !(job.Tool.Verdict && exit is 1 or 2 && !inputRefusal);
-        return (string.Join("\n", output.Select(o => o.Replace("\r\n", "\n").TrimEnd()).Where(o => o.Length > 0)), exit, isError);
+        return exit != 0 && !(verdict && exit is 1 or 2 && !inputRefusal);
     }
 
     /// <summary>
