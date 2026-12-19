@@ -560,6 +560,20 @@ the gap in frames to sit well inside the mod's window at the run's frame rate an
 `examples/fixture/input_keys_and_pointer.scenario.jsonc` drives a key, a double tap, a combo read by
 name, a hover, scroll, a drag and typed text against the fixture mod.
 
+For a TextMeshPro or Unity UI input field, click it first and name it in `field`. Plain `text`
+feeds `Input.inputString`, which these fields don't read. Watch the text child to check what
+the field actually shows. TextMeshPro adds a zero-width space at the end of the label, so use
+`with_text_contains` or include `\u200b` in an exact match.
+
+```jsonc
+{ "watch": { "ui": "SearchLabel" } },
+{ "act": { "click": "Search" } },
+{ "input": { "field": "Search", "text": "Falcon" } },
+{ "check": { "visible": "SearchLabel", "with_text_contains": "Falcon" }, "within": 2 }
+```
+
+`examples/fixture/input_field.scenario.jsonc` also checks the value the field sent to its listener.
+
 When a mod makes several graphics of one name, aim at one by its path as `call ui` prints it
 (`Strip/Option`). When they share that whole path too, as a row of buttons made in one loop does,
 count them from 1 in hierarchy order: `Option[2]` or `Strip/Option[2]` is the second active one,

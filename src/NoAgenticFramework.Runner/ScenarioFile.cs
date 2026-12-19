@@ -947,7 +947,7 @@ public static class ScenarioFile
             $"{CommandArgs.Key}=<KeyCode[+KeyCode]> or {CommandArgs.Button}={string.Join("|", InputRules.Buttons)}, with {CommandArgs.Press}={string.Join("|", InputRules.Presses)}",
             $"{CommandArgs.Pointer}=<place>|{CommandArgs.ModeOff}", $"{CommandArgs.Drag}=<place> with {CommandArgs.From}=<place> and an optional {CommandArgs.Button}",
             $"{CommandArgs.Anchor}=<x>,<y> for a named UI pointer or drag end, {CommandArgs.FromAnchor}=<x>,<y> for a named UI drag start (rect fractions from 0 to 1, bottom left to top right)",
-            $"{CommandArgs.Scroll}=<notches>", $"{CommandArgs.Text}=<characters>", $"a tap and a drag take {CommandArgs.Frames}=<count> or {CommandArgs.Seconds}=<sim seconds>",
+            $"{CommandArgs.Scroll}=<notches>", $"{CommandArgs.Text}=<characters> with optional {CommandArgs.Field}=<selected input field name>", $"a tap and a drag take {CommandArgs.Frames}=<count> or {CommandArgs.Seconds}=<sim seconds>",
             $"a {CommandArgs.Frames}= tap repeats with {CommandArgs.Taps}=<count> {CommandArgs.Gap}=<frames up between taps, 2 or more>; the step ends after the last tap's release" });
         Line($"  {CommandNames.ConfigMenu} {CommandArgs.Show} (Configuration Manager's window)", new[] { $"true, with optional {CommandArgs.Search}, {CommandArgs.Hover} (setting name) and {CommandArgs.Click} (an on/off setting's label: flips it as its toggle does)", "false" });
         Line($"  {CommandNames.Freeze} and {CommandNames.Unfreeze} (single player)", new[] { "a pair around a capture: time stands still between them and the scale before the freeze comes back at the unfreeze",

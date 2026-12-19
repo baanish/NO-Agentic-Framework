@@ -147,7 +147,7 @@ internal static class VirtualInput
     /// <summary>
     /// <c>input</c>, one action a step (<see cref="InputRules"/>): a key combo or mouse button pressed down, up or tapped, a
     /// pointer move or <c>pointer=off</c> to give the pointer back, a drag with a button held from one place to another, a scroll
-    /// in notches, up positive, or text typed through Input.inputString. A place in pixels is from the bottom left, as
+    /// in notches, up positive, or text typed through Input.inputString or into the selected field. A place in pixels is from the bottom left, as
     /// Input.mousePosition reads; a place by name is the centre of that UI graphic, as act click aims. A pointer move or
     /// pointer=off waits for a mouse button already due to go up, and is refused while a seconds= tap holds one, since a button
     /// let go after the pointer left its place, or after the virtual mouse is gone, releases somewhere else and the UI sends no click.
@@ -167,6 +167,11 @@ internal static class VirtualInput
         int next = Frame + 1;
         if (args.TryGetValue(CommandArgs.Text, out var text))
         {
+            if (args.TryGetValue(CommandArgs.Field, out var field))
+            {
+                return TypeIntoField(field, text);
+            }
+
             typed = text;
             typedFrame = next;
             return Plugin.Ok((ReplyFields.Frame, next));
@@ -312,6 +317,45 @@ internal static class VirtualInput
         }
 
         return Plugin.Ok((CommandArgs.Key, string.Join("+", keys)), (ReplyFields.Frame, up ? Keys[keys[0]].Up : next));
+    }
+
+    static Dictionary<string, object?> TypeIntoField(string name, string text)
+    {
+        var events = EventSystem.current;
+        var selected = events == null ? null : events.currentSelectedGameObject;
+        if (selected == null || selected.name != name)
+        {
+            return Plugin.Refuse($"field={name}: select this input field first with act click");
+        }
+
+        var tmp = selected.GetComponent<TMPro.TMP_InputField>();
+        var legacy = selected.GetComponent<UnityEngine.UI.InputField>();
+        var key = new Event { type = EventType.KeyDown };
+        foreach (char c in text)
+        {
+            if (events == null || selected == null || events.currentSelectedGameObject != selected)
+            {
+                return Plugin.Refuse($"field={name}: lost selection while typing");
+            }
+
+            key.character = c;
+            if (tmp != null && tmp.isFocused && tmp.isActiveAndEnabled && tmp.IsInteractable() && !tmp.readOnly)
+            {
+                tmp.ProcessEvent(key);
+                tmp.ForceLabelUpdate();
+            }
+            else if (legacy != null && legacy.isFocused && legacy.isActiveAndEnabled && legacy.IsInteractable() && !legacy.readOnly)
+            {
+                legacy.ProcessEvent(key);
+                legacy.ForceLabelUpdate();
+            }
+            else
+            {
+                return Plugin.Refuse($"field={name}: expected a focused, editable TMP_InputField or InputField");
+            }
+        }
+
+        return Plugin.Ok((ReplyFields.Frame, Frame));
     }
 
     /// <summary>The frame a key or mouse button last went or goes up: int.MaxValue while it is held, -1 for one never pressed.</summary>

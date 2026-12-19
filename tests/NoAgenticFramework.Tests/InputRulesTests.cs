@@ -67,6 +67,9 @@ internal static class InputRulesTests
         ExpectText(Error(("pointer", "1,1"), ("press", "down"))!, "pointer does not take press");
         ExpectText(Error(("scroll", "0"))!, "scroll=0: a number of notches other than 0, up positive");
         ExpectText(Error(("text", ""))!, "text= takes the characters to type");
+        Expect(Error(("text", "Falcon"), ("field", "Search")) is null, "type into the selected search field");
+        ExpectText(Error(("text", "Falcon"), ("field", " "))!, "field= takes the selected input field's name");
+        ExpectText(Error(("scroll", "1"), ("field", "Search"))!, "scroll does not take field");
         Expect(Error(("key", "Space"), ("press", "tap"), ("frames", "2"), ("taps", "2"), ("gap", "3")) is null, "a double tap in one step");
         ExpectText(Error(("key", "Space"), ("press", "tap"), ("frames", "2"), ("taps", "2"))!, "taps=<count> and gap=<frames> go together");
         ExpectText(Error(("key", "Space"), ("press", "tap"), ("seconds", "0.1"), ("taps", "2"), ("gap", "3"))!, "taps= times each tap in frames=, not seconds=");

@@ -69,6 +69,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
     ConfigEntry<HeldMode> heldReader = null!;
     ConfigEntry<float> busyMs = null!;
     ConfigEntry<bool> button = null!;
+    ConfigEntry<bool> inputField = null!;
     ConfigEntry<KeyCode> inputReader = null!;
     ConfigEntry<bool> repeatLine = null!;
     ConfigEntry<float> lateName = null!;
@@ -78,6 +79,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
     int keyUpFrame = -1;
     Vector3 pointerAt;
     GameObject? buttonCanvas;
+    GameObject? fieldCanvas;
     ConfigEntry<bool> twin = null!;
     GameObject? twinCanvas;
     ConfigEntry<bool> suspendMouseMaps = null!;
@@ -98,6 +100,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
         heldReader = Config.Bind("Fixture", "HeldReader", HeldMode.Held, "How the held-input reader reads the Throttle action: Held (known good) or Taps (known bad)");
         busyMs = Config.Bind("Fixture", "BusyMs", 0f, "Milliseconds the mod busy-waits every frame: a known per-frame cost for frame-time checks");
         button = Config.Bind("Fixture", "Button", false, "Show a button at the screen's centre that logs each click, for act click");
+        inputField = Config.Bind("Fixture", "InputField", false, "Show a text field that logs each change");
         twin = Config.Bind("Fixture", "Twin", false, "With Button on, show a second button of the same name left of it, on a canvas of its own, that logs its clicks apart");
         repeatLine = Config.Bind("Fixture", "RepeatLine", false, "Log the same warning every frame, for the trace's collapsing of repeated log lines");
         lateName = Config.Bind("Fixture", "LateName", 0f, "Seconds after this is set above 0 at which the fixture renames a graphic it made then, AgenticFixturePending, to AgenticFixtureLate and adds an Image to AgenticFixtureLateGraphic, a bare CanvasRenderer it made then, for UI readback of a name taken late");
@@ -306,6 +309,16 @@ public sealed class FixturePlugin : BaseUnityPlugin
             Logger.LogInfo("Fixture renamed AgenticFixturePending to AgenticFixtureLate and added an Image to AgenticFixtureLateGraphic");
         }
 
+        if (inputField.Value && fieldCanvas == null)
+        {
+            fieldCanvas = BuildField();
+        }
+
+        if (fieldCanvas != null)
+        {
+            fieldCanvas.SetActive(inputField.Value);
+        }
+
         if (button.Value && buttonCanvas == null)
         {
             buttonCanvas = BuildButton("AgenticFixtureButtonCanvas", 0f, "Fixture button clicked");
@@ -397,7 +410,27 @@ public sealed class FixturePlugin : BaseUnityPlugin
         return holder;
     }
 
-    GameObject BuildButton(string canvasName, float x, string clicked)
+    GameObject BuildField()
+    {
+        var holder = Overlay("AgenticFixtureFieldCanvas");
+        holder.SetActive(false);
+        var go = new GameObject("AgenticFixtureField", typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(holder.transform, false);
+        var rect = (RectTransform)go.transform;
+        rect.sizeDelta = new Vector2(320f, 60f);
+        var label = new GameObject("AgenticFixtureFieldText", typeof(RectTransform), typeof(TextMeshProUGUI));
+        label.transform.SetParent(rect, false);
+        ((RectTransform)label.transform).sizeDelta = new Vector2(300f, 50f);
+        var field = go.AddComponent<TMP_InputField>();
+        field.textViewport = rect;
+        field.textComponent = label.GetComponent<TextMeshProUGUI>();
+        field.textComponent.color = Color.black;
+        field.textComponent.fontSize = 30f;
+        field.onValueChanged.AddListener(value => Logger.LogInfo($"Fixture field changed to {value}"));
+        return holder;
+    }
+
+    static GameObject Overlay(string canvasName)
     {
         var holder = new GameObject(canvasName, typeof(RectTransform));
         DontDestroyOnLoad(holder);
@@ -405,6 +438,12 @@ public sealed class FixturePlugin : BaseUnityPlugin
         own.renderMode = RenderMode.ScreenSpaceOverlay;
         own.sortingOrder = 1000;
         holder.AddComponent<GraphicRaycaster>();
+        return holder;
+    }
+
+    GameObject BuildButton(string canvasName, float x, string clicked)
+    {
+        var holder = Overlay(canvasName);
         var go = new GameObject("AgenticFixtureButton", typeof(RectTransform), typeof(Image), typeof(Button));
         go.transform.SetParent(holder.transform, false);
         ((RectTransform)go.transform).sizeDelta = new Vector2(160f, 60f);
