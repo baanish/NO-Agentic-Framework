@@ -1,0 +1,18 @@
+// A batch member to watch: Fly holds the airborne template's Multirole1 level for a minute, long enough to see a batch's
+// windows tiled on the primary monitor, each a normal window with a title bar a person can drag aside, none in front;
+// its screenshot is the game's own frame, at its tiled window's size.
+// The vanilla game alone: clean tier, no mod under test.
+// From the repo root, three games at 1x, as one command:
+// no-agentic batch examples/batch/watch_tiled.scenario.jsonc examples/batch/watch_tiled.scenario.jsonc examples/batch/watch_tiled.scenario.jsonc --realtime
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
+  "mods": "clean",
+  "timeout": 150,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 90, "hold": 60, "label": "flown for a minute" },
+    { "screenshot": { "name": "tiled" } },
+    { "check": { "path": "own.alt_msl_m", "near": 3000, "tol": 150 }, "label": "still holding 3,000 m" },
+  ],
+}

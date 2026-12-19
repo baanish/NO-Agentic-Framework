@@ -11,6 +11,7 @@ internal static class WindowLayoutTests
         ("2 windows sit side by side, 3 or 4 in 2x2, 5 to 9 in 3 columns, each in its own cell inside a work area left of the primary", GridCells),
         ("--monitor picks the one monitor of a size and orientation, or the primary, and names every monitor when none, several or a bad selector", PickDisplay),
         ("--monitor's window fills a monitor left of the primary, or sits centred on it at a smaller --resolution", CenteredWindow),
+        ("2 to 9 tiled bordered windows, title bar and border included, sit inside the work area apart, at --resolution's size when given", TiledWindows),
     };
 
     /// <summary>The owner's PC: a 4K primary, a 1440p landscape monitor left of it and lower, a 1440p portrait one right of it.</summary>
@@ -49,6 +50,28 @@ internal static class WindowLayoutTests
         WindowsOnly("WindowLayout sets the process DPI awareness through user32 when first used");
         ExpectText(WindowLayout.Centered(Landscape.Bounds, Landscape.Bounds.Size).ToString(), "2560x1440 at (-2560,113)");
         ExpectText(WindowLayout.Centered(Landscape.Bounds, (1920, 1080)).ToString(), "1920x1080 at (-2240,293)");
+    }
+
+    static void TiledWindows()
+    {
+        WindowsOnly("WindowLayout sets the process DPI awareness through user32 when first used");
+        var area = new Rect(0, 0, 2560, 1392);
+        var frame = new Rect(-3, -26, 3, 3);
+        foreach (int n in Enumerable.Range(2, 8))
+        {
+            var windows = Enumerable.Range(0, n).Select(i => WindowLayout.TiledClient(area, i, n, frame, null))
+                .Select(c => new Rect(c.Left + frame.Left, c.Top + frame.Top, c.Right + frame.Right, c.Bottom + frame.Bottom)).ToList();
+            string layout = string.Join(" ", windows);
+            Expect(windows.All(w => w.Left >= area.Left && w.Top >= area.Top && w.Right <= area.Right && w.Bottom <= area.Bottom), $"{n} windows inside the work area: {layout}");
+            Expect(!windows.SelectMany((a, i) => windows.Skip(i + 1).Where(b => a.Left < b.Right && b.Left < a.Right && a.Top < b.Bottom && b.Top < a.Bottom)).Any(), $"{n} windows overlap: {layout}");
+        }
+
+        ExpectText(string.Join(" ", Enumerable.Range(0, 3).Select(i => WindowLayout.TiledClient(area, i, 3, frame, null))), "1185x666 at (47,26) 1185x666 at (1327,26) 1185x666 at (47,722)");
+        ExpectText(WindowLayout.TiledClient(area, 1, 3, frame, (960, 540)).ToString(), "960x540 at (1440,89)");
+        ExpectText(WindowLayout.TiledClient(area, 1, 3, frame, (1280, 720)).ToString(), "1280x720 at (1283,26)");
+        Expect(WindowLayout.TileFits(area, 3, frame, (960, 540)), "three 960x540 windows fit a 2x2 grid");
+        Expect(!WindowLayout.TileFits(area, 3, frame, (1280, 720)), "three 1280x720 windows and their borders overlap in a 2x2 grid");
+        Expect(!WindowLayout.TileFits(new Rect(0, 0, 2560, 1440), 4, frame, (1280, 720)), "four 1280x720 windows fill a 2560x1440 monitor, with no room for their borders");
     }
 
     static void GridCells()

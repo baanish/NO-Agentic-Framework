@@ -17,6 +17,13 @@ internal static class BatchRun
     /// <summary>Set on a member's process: the batch folder its run folder goes in, and the member's name (m1, m2, ...).</summary>
     internal const string DirVariable = "NO_AGENTIC_BATCH_DIR", MemberVariable = "NO_AGENTIC_BATCH_MEMBER";
 
+    /// <summary>Set on a member's process: its window's cell of the batch's tiled windows, as "&lt;index&gt; &lt;count&gt;".</summary>
+    internal const string TileVariable = "NO_AGENTIC_BATCH_TILE";
+
+    /// <summary>This member's cell of the batch's tiled windows, null outside a batch.</summary>
+    internal static (int Index, int Count)? Tile() =>
+        Environment.GetEnvironmentVariable(TileVariable)?.Split(' ') is [var i, var n] && int.TryParse(i, out int index) && int.TryParse(n, out int count) ? (index, count) : null;
+
     /// <summary>Written in the batch folder on Ctrl+C: each member's game runs without the batch's console, so it watches for this.</summary>
     internal const string CancelFile = "cancel";
 
@@ -42,9 +49,6 @@ internal static class BatchRun
             : $"a batch of {count} games is above this PC's limit of {limit} ({(unset ? LimitVariable + " is unset" : $"{LimitVariable}={setting}")}); "
             + $"run at most {limit} at once, or set {LimitVariable} to the number of games this PC keeps up with";
     }
-
-    internal static bool WindowsFit(Rect screen, (int Width, int Height) size, int count) =>
-        (long)(screen.Width / size.Width) * (screen.Height / size.Height) >= count;
 
     /// <summary>
     /// Launches a member's game, one member at a time: the launch refuses a Nuclear Option it did not start, so it is told
@@ -143,7 +147,7 @@ internal static class BatchRun
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
                 StandardOutputEncoding = new UTF8Encoding(false), StandardErrorEncoding = new UTF8Encoding(false),
-                Environment = { [DirVariable] = batchDir, [MemberVariable] = name },
+                Environment = { [DirVariable] = batchDir, [MemberVariable] = name, [TileVariable] = $"{i} {paths.Count}" },
             };
             new[] { "run", path, "--digest" }.Concat(flags).ToList().ForEach(psi.ArgumentList.Add);
             var process = Process.Start(psi)!;

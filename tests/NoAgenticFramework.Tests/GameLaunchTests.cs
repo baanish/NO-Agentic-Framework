@@ -13,7 +13,6 @@ internal static class GameLaunchTests
         ("a Steam launch hands steam.exe the game's arguments unchanged after -applaunch and the app id", SteamArguments),
         ("a direct and a Steam launch pass each argument whole, one with a space and a trailing backslash included", StartInfoArguments),
         ("a batch member refuses a scenario changed from clean to live before writing anything", BatchChangedToLive),
-        ("batch windows fit only in whole rows and columns", BatchWindows),
         ("a batch above the PC's game limit is refused, 2 when the limit is unset, and a limit that is no whole number above 0 is refused", BatchLimit),
         ("the launch flag for hiding the join notice goes only to the opted-in offline game", HideJoinNotice),
         ("each throttle setting a scenario names becomes its flag with 1 or 0, and one it leaves out adds nothing", ThrottleSettings),
@@ -34,14 +33,6 @@ internal static class GameLaunchTests
         Expect(StartRules.StartGoesOn(menuStarted: true, missingKeys: 0, heldS: 2), "the menu started up and every key is listed");
         Expect(!StartRules.StartGoesOn(menuStarted: true, missingKeys: 1, heldS: 2), "a key still missing holds the start");
         Expect(StartRules.StartGoesOn(menuStarted: false, missingKeys: 1, heldS: Protocol.AwaitKeysTimeoutS + 0.1), "the timeout releases the start");
-    }
-
-    static void BatchWindows()
-    {
-        var screen = new Rect(0, 0, 2560, 1440);
-        Expect(BatchRun.WindowsFit(screen, (1280, 720), 4), "four exact cells");
-        Expect(!BatchRun.WindowsFit(screen, (1300, 720), 3), "only two whole rows fit");
-        Expect(!BatchRun.WindowsFit(screen, (2560, 1440), 2), "two full-screen windows overlap");
     }
 
     static void BatchLimit()
