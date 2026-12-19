@@ -1,0 +1,19 @@
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "config": { "com.baanish.nuclearoption.agenticfixture": { "Fixture": { "InputField": true } } },
+  "timeout": 60,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "watch": { "ui": "AgenticFixtureField,AgenticFixtureFieldText" } },
+    { "require": { "visible": "AgenticFixtureField" }, "within": 3 },
+    { "act": { "click": "AgenticFixtureField" } },
+    { "mark": { "label": "type" } },
+    { "input": { "field": "AgenticFixtureField", "text": "Falcon" } },
+    { "check": { "log": "^Fixture field changed to Falcon$", "source": "NO Agentic Fixture", "since": "type" },
+      "within": 2, "label": "onValueChanged reports the complete value" },
+    { "check": { "visible": "AgenticFixtureFieldText", "with_text": "Falcon\u200b" },
+      "within": 2, "label": "the field displays the typed text" }
+  ]
+}

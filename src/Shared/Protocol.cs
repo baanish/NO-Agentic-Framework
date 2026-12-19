@@ -505,6 +505,7 @@ public static class CommandArgs
     public const string Scroll = "scroll";
     /// <summary>input's own: a mouse button, a drag's end and start, a tap's or drag's length, and text to type.</summary>
     public const string Button = "button", Drag = "drag", From = "from", Frames = "frames", Tap = "tap", Text = "text";
+    public const string Field = "field";
     public const string Anchor = "anchor", FromAnchor = "from_anchor";
     /// <summary>input's repeated tap: how many taps one step sends, and the frames each key stays up between them.</summary>
     public const string Taps = "taps", Gap = "gap";

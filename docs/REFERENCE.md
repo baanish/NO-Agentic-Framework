@@ -251,7 +251,12 @@ assertions stay in SI.
     example to take the wheel for its own UI, the notches reach only the UI and `UnityEngine.Input`.
     The reply's `zoom_view` says whether Zoom View got them.
   - `text=<characters>` types them in one frame through `Input.inputString`.
-  - A change shows from the frame the reply names, and a down, an up, a scroll and typed text last
+    Add `field=<name>` to send the characters instead to the selected TextMeshPro or Unity UI
+    input field. Use the exact GameObject name, not a path or the name of its text child. The
+    step refuses a different selection or a field that isn't editable. Each character goes
+    through the field's key handler, so its selection, validation and length limit apply.
+    This doesn't press Enter or submit the field. Check the displayed text separately.
+  - A change shows from the frame the reply names, and a down, an up, a scroll and `Input.inputString` text last
     that one frame, as Unity's do. A tap or a drag step ends on its `input_up` event, written the
     frame after its last key or button went up, so the next step's input never lands mid-press; a
     check after it still takes a `within` for the mod's reaction. To act or check while a key is

@@ -23,7 +23,7 @@ public static class InputRules
     };
 
     public static readonly string[] Args = Actions.Concat(new[] { CommandArgs.Press, CommandArgs.From, CommandArgs.Frames, CommandArgs.Seconds,
-        CommandArgs.Anchor, CommandArgs.FromAnchor, CommandArgs.Taps, CommandArgs.Gap }).ToArray();
+        CommandArgs.Anchor, CommandArgs.FromAnchor, CommandArgs.Taps, CommandArgs.Gap, CommandArgs.Field }).ToArray();
 
     /// <summary>The mouse buttons by name, in Unity's order: Mouse0 is left.</summary>
     public static readonly string[] Buttons = { "left", "right", "middle" };
@@ -157,6 +157,11 @@ public static class InputRules
         args.TryGetValue(CommandArgs.Press, out var press);
         bool timed = drag || press == CommandArgs.Tap;
         var allowed = new List<string> { action };
+        if (action == CommandArgs.Text)
+        {
+            allowed.Add(CommandArgs.Field);
+        }
+
         if (pressed)
         {
             allowed.Add(CommandArgs.Press);
@@ -250,6 +255,11 @@ public static class InputRules
         if (action == CommandArgs.Text && value.Length == 0)
         {
             return "text= takes the characters to type";
+        }
+
+        if (args.TryGetValue(CommandArgs.Field, out var field) && string.IsNullOrWhiteSpace(field))
+        {
+            return "field= takes the selected input field's name";
         }
 
         if (!timed)
