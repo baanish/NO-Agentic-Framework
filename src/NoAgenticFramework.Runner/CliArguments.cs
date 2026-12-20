@@ -7,14 +7,14 @@ internal static class CliArguments
 {
     internal static readonly Dictionary<string, string[]> Flags = new()
     {
-        ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "game-arg", "join", "activate", "no-activate", "sound", "potato", "headless", "units", "seed"],
-        ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer-use", "allow-apps", "steam-mp", "save-mission", "uncapped", "steam", "game-arg", "activate", "potato", "headless", "units", "seed"],
-        ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped", "game-arg", "potato"],
-        ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "game-arg", "potato"],
+        ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "no-rawinput", "game-arg", "join", "activate", "no-activate", "sound", "potato", "headless", "units", "seed"],
+        ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer-use", "allow-apps", "steam-mp", "save-mission", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "potato", "headless", "units", "seed"],
+        ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped", "no-rawinput", "game-arg", "potato"],
+        ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "no-rawinput", "game-arg", "potato"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
-        ["sweep"] = ["game-dir", "monitor", "presentmon", "game-arg", "potato"],
-        ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "units", "seed", "stop-if-running", "stop-on-failure", "rerun", "receipt"],
-        ["batch"] = ["game-dir", "resolution", "speed", "realtime", "uncapped", "game-arg", "potato", "headless", "units", "seed"],
+        ["sweep"] = ["game-dir", "monitor", "presentmon", "no-rawinput", "game-arg", "potato"],
+        ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "units", "seed", "stop-if-running", "stop-on-failure", "rerun", "receipt"],
+        ["batch"] = ["game-dir", "resolution", "speed", "realtime", "uncapped", "no-rawinput", "game-arg", "potato", "headless", "units", "seed"],
         ["prune"] = ["root", "older-than", "media", "all", "apply"],
         ["replay"] = ["game-dir"],
         ["doctor"] = ["game-dir"], ["game-version"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = [], ["mcp"] = [], ["version"] = [],
@@ -23,25 +23,25 @@ internal static class CliArguments
 
     internal const string Usage = """
         usage: no-agentic run <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
-                                 [--save-mission <title>] [--speed <n>|--realtime] [--uncapped] [--steam] [--game-arg <arg> ...]
+                                 [--save-mission <title>] [--speed <n>|--realtime] [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...]
                                  [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate|--no-activate] [--potato|--headless] [--units imperial|metric]
                                  [--seed <n>]
                no-agentic queue <queue file> [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt] [--speed <n>|--realtime]
-                                 [--uncapped] [--steam] [--game-arg <arg> ...] [--sound] [--activate|--no-activate] [--potato|--headless] [--units imperial|metric]
+                                 [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...] [--sound] [--activate|--no-activate] [--potato|--headless] [--units imperial|metric]
                                  [--seed <n>] [--stop-if-running <name>[,<name>...]] [--stop-on-failure] [--rerun]
-               no-agentic batch <check>.scenario.jsonc ... [--game-dir <dir>] [--resolution <w>x<h>] [--speed <n>|--realtime] [--uncapped] [--game-arg <arg> ...] [--potato|--headless] [--units imperial|metric] [--seed <n>]
-               no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--game-arg <arg> ...] [--potato]
+               no-agentic batch <check>.scenario.jsonc ... [--game-dir <dir>] [--resolution <w>x<h>] [--speed <n>|--realtime] [--uncapped] [--no-rawinput] [--game-arg <arg> ...] [--potato|--headless] [--units imperial|metric] [--seed <n>]
+               no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--no-rawinput] [--game-arg <arg> ...] [--potato]
                no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
                no-agentic lint <file>.queue [--game-dir <dir>]
                no-agentic lint --list
-               no-agentic selftest [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--game-arg <arg> ...] [--potato]
-               no-agentic sweep <name>.sweep.jsonc [--game-dir <dir>] [--monitor <w>x<h>|primary] [--presentmon <PresentMon exe>] [--game-arg <arg> ...] [--potato]
+               no-agentic selftest [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--no-rawinput] [--game-arg <arg> ...] [--potato]
+               no-agentic sweep <name>.sweep.jsonc [--game-dir <dir>] [--monitor <w>x<h>|primary] [--presentmon <PresentMon exe>] [--no-rawinput] [--game-arg <arg> ...] [--potato]
                no-agentic replay <run folder> [--game-dir <dir>]
                no-agentic digest <run folder>
                no-agentic trace <run folder> [--grep <text>] [--kind h|s|e|c|l|truth] [--peer <name>] [--limit <n>]
                no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--sound|--mute]
                                  [--computer-use [--allow-apps <exe or app id>,...]] [--steam-mp] [--save-mission <title>] [--uncapped]
-                                 [--steam] [--game-arg <arg> ...] [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>]
+                                 [--steam] [--no-rawinput] [--game-arg <arg> ...] [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>]
                no-agentic call <command> [key=value ...]
                no-agentic stop
                no-agentic doctor [--game-dir <dir>]
@@ -91,6 +91,7 @@ internal static class CliArguments
         --steam on run or launch starts the game through Steam (steam.exe -applaunch) instead of directly, so Steam's overlay
         and its FPS counter come up and the player's Steam launch options apply; the run is otherwise the same offline one.
         It refuses peers. It is not --steam-mp, which changes how the mission is hosted, not how the game is started.
+        --no-rawinput keeps the game's saved input source instead of adding -rawinput to avoid slow DirectInput startup.
         --game-arg <arg>, once per argument, adds it to the game's command line after the runner's own (such as
         --game-arg -force-d3d12); an argument the runner sets itself is refused.
         --potato on run, launch, smoke, selftest or sweep cuts the game's graphics for a PC with a weak GPU, in that game only and

@@ -66,7 +66,7 @@ public sealed record StoryRun
     /// <summary>How each game ended, with a crash's code named; empty for a run folder from before the runner recorded it.</summary>
     public string Exit { get; init; } = "";
 
-    /// <summary>The <c>--game-arg</c> arguments added after the runner's own, in order.</summary>
+    /// <summary>Extra game arguments in launch order, including the default input source when supplied.</summary>
     public IReadOnlyList<string> GameArgs { get; init; } = new List<string>();
 }
 

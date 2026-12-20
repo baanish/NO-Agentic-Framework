@@ -48,10 +48,10 @@ public static class RunQueue
     /// The run flags a queue line may carry after its path: those that change how one run plays. The queue's display and output
     /// flags and stop conditions hold for the whole queue.
     /// </summary>
-    public static readonly string[] LineFlags = ["speed", "realtime", "uncapped", "steam", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "seed"];
+    public static readonly string[] LineFlags = ["speed", "realtime", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "seed"];
 
     /// <summary>Line flags that set one thing between them: a line giving any of a group replaces the queue's flags of that group.</summary>
-    static readonly string[][] FlagGroups = [["speed", "realtime"], ["potato", "headless"], ["activate", "no-activate"], ["game-arg"], ["uncapped"], ["steam"], ["sound"], ["seed"]];
+    static readonly string[][] FlagGroups = [["speed", "realtime"], ["potato", "headless"], ["activate", "no-activate"], ["no-rawinput"], ["game-arg"], ["uncapped"], ["steam"], ["sound"], ["seed"]];
 
     /// <summary>
     /// The scenario lines of a queue file: every line but blank ones and those starting with #, each a scenario path and then its

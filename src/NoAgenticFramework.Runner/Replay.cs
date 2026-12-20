@@ -38,6 +38,7 @@ internal static class Replay
             {
                 Seed = seed, Speed = new SpeedFlag(speed, "replay"), Headless = run.GetProperty("headless").GetBoolean(),
                 Potato = run.GetProperty("potato").GetBoolean(), Units = run.GetProperty("units").GetString(),
+                NoRawInput = !run.GetProperty("game_args").EnumerateArray().Any(a => a.GetString() == "-rawinput"),
             };
             if (run.TryGetProperty("replay_window", out var window))
             {

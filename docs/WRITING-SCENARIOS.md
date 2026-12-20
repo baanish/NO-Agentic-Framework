@@ -889,7 +889,9 @@ How the game was started is part of a measurement. `--steam` starts it through S
 Steam's overlay in it (a person watching reads its FPS counter) and applies the player's Steam
 launch options; `--game-arg` adds arguments such as `-force-d3d12`. Both are recorded (`run.json`'s
 `launched_by` and `game_args`, the story's `Launch:` line), and a frame time compares only with one
-taken the same way. `-limitframerate 1000` holds under `--steam`, and on the fixture the overlay's
+taken the same way. The default `-rawinput` avoids slow DirectInput startup. For a baseline taken
+with the game's saved input source, pass `--no-rawinput` to both runs and keep that setting fixed.
+`-limitframerate 1000` holds under `--steam`, and on the fixture the overlay's
 cost stayed inside the run-to-run spread (off slices 3.16 ms direct against 3.33 ms through Steam,
 three runs each), but measure both sides of a comparison with the same launch.
 

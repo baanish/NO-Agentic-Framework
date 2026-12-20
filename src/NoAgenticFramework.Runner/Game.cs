@@ -702,6 +702,10 @@ public static partial class Game
     /// <summary>The <c>--join</c> target as run.json's saved launch arguments and <c>status</c> show it: its kind only, never the host's address or SteamID64 or the address file's path.</summary>
     internal static string? RecordedJoin(string? join) => join is null ? null : $"<{JoinRules.RecordKind(join)}>";
 
+    internal static IReadOnlyList<string> LaunchArgs(IReadOnlyList<string> extra, bool noRawInput) =>
+        noRawInput || extra.Any(a => a.Equals("-rawinput", StringComparison.OrdinalIgnoreCase) || a.Equals("-directinput", StringComparison.OrdinalIgnoreCase))
+            ? extra : ["-rawinput", .. extra];
+
     /// <summary>Why a <c>--game-arg</c> is refused, or null: one the runner sets (<see cref="RunnerArgs"/>, in any case).</summary>
     internal static string? GameArgError(string arg) =>
         RunnerArgs.Contains(arg, StringComparer.OrdinalIgnoreCase) || RunnerArgPrefixes.Any(p => arg.StartsWith(p, StringComparison.OrdinalIgnoreCase))
