@@ -1,0 +1,16 @@
+{
+  "mission": "group_airborne",
+  "peers": {
+    "host": { "role": "host", "mods": "clean" },
+    "client": { "role": "client", "mods": "clean", "headless": true }
+  },
+  "steps": [
+    { "require": { "path": "net.players", "eq": 2 } },
+    { "require": { "path": "own.alive", "eq": true } },
+    { "on": "client", "mark": { "label": "airborne" } },
+    { "on": "client", "require": { "path": "own.alive", "eq": true }, "for": 5 },
+    { "screenshot": { "name": "host" } },
+    { "on": "client", "check": { "not": { "log": "Exception", "since": "airborne" } },
+      "label": "the headless client logged no exception in flight" }
+  ]
+}

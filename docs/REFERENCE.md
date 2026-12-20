@@ -620,7 +620,9 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   group takes it only when the host is its one windowed peer (every client `"headless": true`): the
   host's window is then that size, centred on its monitor, so a group's screenshot can be a native
   3840x2160 frame. With two or more windowed peers, whose windows tile the monitor, `run` refuses
-  it.
+  it. Unlike `--headless`, a headless group client has no graphics device. It computes HUD marker
+  positions but skips the draw that needs compute buffers. It also skips camera shake because the
+  game disables its intensity tracker. Neither change affects the host or filters the client's log.
 - `--monitor <w>x<h>` (the one monitor of that size and orientation, such as `2560x1440`) or
   `--monitor primary` on the same commands (MCP `monitor`) moves the window onto that monitor,
   borderless at its full size unless `--resolution` names another, shown with focus handed back as

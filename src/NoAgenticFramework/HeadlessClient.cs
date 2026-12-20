@@ -1,7 +1,10 @@
 using HarmonyLib;
 using NuclearOption.BuildScripts;
 using NuclearOption.NetworkTransforms;
+using NuclearOption.PhysicalHUD;
+using Unity.Jobs;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace NoAgenticFramework;
 
@@ -23,7 +26,23 @@ static class HeadlessClient
         CommandLineArgParser.IsAutoStart = true;
         var visualUpdate = AccessTools.DeclaredMethod(typeof(SendTransformBatcher), "VisualUpdate");
         Plugin.PatchSite(harmony, "running headless", () => harmony.Patch(visualUpdate, prefix: new HarmonyMethod(typeof(HeadlessClient), nameof(VisualUpdatePrefix))), visualUpdate);
+
+        if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+        {
+            var markers = AccessTools.DeclaredMethod(typeof(PhysicalHUDMarkerManager), nameof(PhysicalHUDMarkerManager.Refresh));
+            var shake = AccessTools.DeclaredMethod(typeof(CameraStateManager), nameof(CameraStateManager.ShakeCamera));
+            Plugin.PatchSite(harmony, "skipping headless HUD drawing", () => harmony.Patch(markers, prefix: new HarmonyMethod(typeof(HeadlessClient), nameof(RefreshPrefix))), markers);
+            Plugin.PatchSite(harmony, "skipping headless camera shake", () => harmony.Patch(shake, prefix: new HarmonyMethod(typeof(HeadlessClient), nameof(ShakeCameraPrefix))), shake);
+        }
     }
+
+    static bool RefreshPrefix(ref JobHandle ___jobHandle)
+    {
+        ___jobHandle.Complete();
+        return false;
+    }
+
+    static bool ShakeCameraPrefix() => false;
 
     static void VisualUpdatePrefix()
     {
