@@ -1290,8 +1290,10 @@ A mod's network behaviour needs a second peer. `"peers"` names a host and one or
 with its own `mods`, `plugins` and `config`; the top level then takes no `mods`, `plugins`, `config`
 or `ui`. A framework client (`clean` or `mirror`) can fly, act and read back like the host; a bare
 client (`"mods": "none"`) is a truly vanilla game, read only through its `player.log` and
-`peer.alive`. `"headless": true` runs a framework client with no window or rendering, for bots that
-load a host.
+`peer.alive`. `"headless": true` runs a framework client with no window or rendering. To capture
+the host at a fixed size, set it on every client and run
+`no-agentic run examples/group/headless_client.scenario.jsonc --resolution 1920x1080`.
+Keep a client windowed if you need to check its HUD markers or camera shake.
 `"spawn_at": { "faction": "Primeva", "airbase": "Sandrift Airbase", "aircraft": "COIN" }` joins a
 framework peer at an airbase as a player does from the map (faction, airframe bought from the
 player's allowance, spawn in a free hangar) instead of taking a mission slot, so a stock-style

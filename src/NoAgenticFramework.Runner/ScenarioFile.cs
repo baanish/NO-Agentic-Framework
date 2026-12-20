@@ -925,6 +925,7 @@ public static class ScenarioFile
         Line("Group (\"peers\": { \"<name>\": { fields } }, one host and at least one client; a step's \"on\" names its peer, the host by default; \"lag\": true or fields)",
             PeerFields.Append("on").Concat(LagFields));
         Line("  peer roles and tiers", new[] { GroupRules.Host, GroupRules.Client }.Concat(PeerTiers));
+        Line("  client \"headless\": true (clean or mirror)", new[] { "no window, HUD markers or camera shake; --resolution sizes the host when every client is headless" });
         Line("  group act damage=<part|all> amount=<0..1>", new[] { "on=<framework client> asks the host to damage that client's named mission aircraft" });
         Line($"  group paths ({GroupRules.Net}.* on a framework peer, {GroupRules.PeerAlive} on a bare one)", GroupRules.NetPaths.Append(GroupRules.PeerAlive));
         Line("Mission templates", Names(templatesDir, MissionExtension).Split(", "));
