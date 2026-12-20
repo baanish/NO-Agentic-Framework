@@ -5,6 +5,7 @@
 // FAIL (seed "HeldReader": "Taps" to see it). The game's own throttle reads the same input, so no fly hold, which pins the
 // throttle. Clean tier: the framework and the fixture mod alone.
 // From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/held_throttle.scenario.jsonc
+// Repeat with --no-rawinput to check the same hold with the saved input source instead of forcing Raw Input.
 {
   "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
   "mods": "clean",

@@ -66,8 +66,8 @@ internal static class QueueTests
         var lines = RunQueue.Lines(Queue("refused.queue"));
         ExpectText(string.Join("\n", lines.Select(l => $"{l.Number} {l.Text} #{l.Occurrence} [{string.Join(" ", l.Flags)}] {l.Error}")), string.Join("\n",
             "2 own_aircraft.scenario.jsonc #1 [] --monitor holds for the whole queue; give it on the queue command",
-            "3 own_aircraft.scenario.jsonc #2 [] --steam-mp is not a run flag a queue line takes; a queue line takes --speed, --realtime, --uncapped, --steam, --game-arg, --activate, --no-activate, --sound, --potato, --headless, --seed",
-            "4 own_aircraft.scenario.jsonc #3 [] --fast is not a run flag a queue line takes; a queue line takes --speed, --realtime, --uncapped, --steam, --game-arg, --activate, --no-activate, --sound, --potato, --headless, --seed",
+            "3 own_aircraft.scenario.jsonc #2 [] --steam-mp is not a run flag a queue line takes; a queue line takes --speed, --realtime, --uncapped, --steam, --no-rawinput, --game-arg, --activate, --no-activate, --sound, --potato, --headless, --seed",
+            "4 own_aircraft.scenario.jsonc #3 [] --fast is not a run flag a queue line takes; a queue line takes --speed, --realtime, --uncapped, --steam, --no-rawinput, --game-arg, --activate, --no-activate, --sound, --potato, --headless, --seed",
             "5 my #1 [] 'checks/hud.scenario.jsonc' is not a flag; a path that holds spaces goes in double quotes",
             "6 \"my checks/hud.scenario.jsonc --realtime #1 [] a double quote is not closed",
             "7 --realtime own_aircraft.scenario.jsonc #1 [] a queue line starts with its scenario path, then the run's flags",

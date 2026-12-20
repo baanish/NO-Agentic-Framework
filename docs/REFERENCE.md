@@ -390,7 +390,7 @@ assertions stay in SI.
 
 ## A batch of single-player runs
 
-`no-agentic batch <check>.scenario.jsonc ... [--game-dir <dir>] [--resolution <w>x<h>] [--speed <n>|--realtime] [--uncapped] [--game-arg <arg> ...] [--potato|--headless] [--units imperial|metric] [--seed <n>]`
+`no-agentic batch <check>.scenario.jsonc ... [--game-dir <dir>] [--resolution <w>x<h>] [--speed <n>|--realtime] [--uncapped] [--no-rawinput] [--game-arg <arg> ...] [--potato|--headless] [--units imperial|metric] [--seed <n>]`
 runs offline single-player scenarios at once on one PC, each in its own game with its own run folder
 and verdict. One eligible scenario runs alone as `run`, with no batch folder.
 
@@ -501,7 +501,7 @@ local install. The [queue client](../examples/queue-wait/README.md) prints one J
 returns the queue's exit code. The timeout (seconds) or Ctrl+C asks the queue to stop before its
 next run. Allow time for the current run and restore to finish.
 
-`no-agentic queue <queue file> [--rerun] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt] [--speed <n>|--realtime] [--uncapped] [--steam] [--game-arg <arg> ...] [--sound] [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>] [--stop-if-running <name>[,<name>...]] [--stop-on-failure]`
+`no-agentic queue <queue file> [--rerun] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt] [--speed <n>|--realtime] [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...] [--sound] [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>] [--stop-if-running <name>[,<name>...]] [--stop-on-failure]`
 runs the scenarios a queue file lists one after another, one game at a time, and takes new lines
 while it runs. Use it for a list of checks that grows while the first ones run.
 
@@ -514,7 +514,7 @@ while it runs. Use it for a list of checks that grows while the first ones run.
   by that run's flags: `perf.scenario.jsonc --realtime`. Blank lines and lines starting with `#` are
   skipped. A path listed twice runs twice. A path that holds spaces goes in double quotes, as on the
   command line: `"my checks/perf.scenario.jsonc" --realtime`.
-- A line takes `--speed <n>` or `--realtime`, `--uncapped`, `--steam`, `--game-arg <arg>`
+- A line takes `--speed <n>` or `--realtime`, `--uncapped`, `--steam`, `--no-rawinput`, `--game-arg <arg>`
   (repeatable), `--activate` or `--no-activate`, `--sound`, `--potato` or `--headless`, and
   `--seed <n>`. Each replaces the queue's flags of the same kind for that run only: a line's
   `--realtime` replaces the queue's `--speed 4`, its `--potato` the queue's `--headless`, and its
@@ -671,7 +671,12 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
 - `--steam` is not `--steam-mp`. `--steam` changes only how the game process is started, and the run
   stays offline single player; `--steam-mp` changes how the mission is hosted. Either goes without
   the other.
-- `--game-arg <arg>` on `run`, `launch`, `smoke`, `selftest`, `batch` or `sweep` (MCP `game_arg`, a
+- The runner adds `-rawinput` by default. Rewired then starts with Raw Input instead of waiting
+  for DirectInput to find devices, which can delay the main menu. The game saves that choice in
+  PlayerPrefs, which the runner restores after the run. To test the saved input source, use
+  `--no-rawinput` (MCP `no_rawinput=true`). An explicit `--game-arg -directinput` or
+  `--game-arg -rawinput` replaces the default. Replay follows the source run's choice.
+- `--game-arg <arg>` on `run`, `launch`, `smoke`, `selftest`, `batch`, `queue` or `sweep` (MCP `game_arg`, a
   list), once per argument, adds it to the game's command line after the runner's own (with or
   without `--steam` on `run` and `launch`):
   `--game-arg -force-d3d12` runs the game on DirectX 12. In a group, and in a batch, every game gets

@@ -18,6 +18,7 @@ internal static class GameLaunchTests
         ("each throttle setting a scenario names becomes its flag with 1 or 0, and one it leaves out adds nothing", ThrottleSettings),
         ("a Steam launch's game is the first NuclearOption process not running before it, or a harness error after the bounded wait", NewGamePid),
         ("a run's end waits until Steam's RunningAppID stops naming the game, for at most 10 s", SteamCleared),
+        ("launches select Raw Input unless the caller keeps the saved setting or names an input source", InputSource),
         ("--game-arg refuses an argument the runner sets, in any case", GameArgRefusals),
         ("--game-arg refuses the game's mission writers before launch", MissionWriters),
         ("--game-arg repeats, on smoke, selftest, batch and sweep too, and reaches each batch member; it may carry a --doorstop- value to its refusal; --steam is run's and launch's", CliFlags),
@@ -141,6 +142,17 @@ internal static class GameLaunchTests
 
         Expect(!Game.WaitSteamCleared(() => 2168680, _ => slept++), "still named when the wait runs out");
         ExpectText(slept.ToString(), "40");
+    }
+
+    static void InputSource()
+    {
+        ExpectText(string.Join(' ', Game.LaunchArgs([], false)), "-rawinput");
+        ExpectText(string.Join(' ', Game.LaunchArgs(["-force-d3d12"], false)), "-rawinput -force-d3d12");
+        ExpectText(string.Join(' ', Game.LaunchArgs(["-force-d3d12"], true)), "-force-d3d12");
+        foreach (var source in new[] { "-rawinput", "-directinput" })
+            ExpectText(string.Join(' ', Game.LaunchArgs([source], false)), source);
+        ExpectText(string.Join(' ', BatchRun.MemberFlags(["batch", "a", "b", "--no-rawinput"])), "--no-rawinput");
+        ExpectText(string.Join(' ', Mcp.Arguments("run", new JsonObject { ["path"] = "scene", ["no_rawinput"] = true })), "run scene --no-rawinput --digest");
     }
 
     static void MissionWriters()

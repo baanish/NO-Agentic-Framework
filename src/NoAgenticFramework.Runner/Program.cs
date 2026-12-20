@@ -37,7 +37,7 @@ internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAft
     (int Width, int Height)? Window = null, IReadOnlyList<string>? ComputerUse = null, bool SteamMp = false, Display? Monitor = null,
     bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Mute = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
     string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false, (int Width, int Height)? Resolution = null,
-    Action<string, bool>? OnAttempt = null, string? Units = null, int? Seed = null);
+    Action<string, bool>? OnAttempt = null, string? Units = null, int? Seed = null, bool NoRawInput = false);
 
 internal static class Program
 {
@@ -183,6 +183,7 @@ internal static class Program
             Digest: CliArguments.Has(args, "digest"), Window: window ?? monitor?.Bounds.Size, SteamMp: steamMp, Monitor: monitor,
             Uncapped: CliArguments.Has(args, "uncapped"), Speed: speedFlag, Stage: CliArguments.Has(args, "stage"), Mute: CliArguments.Has(args, "mute"),
             Sound: CliArguments.Has(args, "sound"), Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.NoActivate(args),
+            NoRawInput: CliArguments.Has(args, "no-rawinput"),
             Potato: CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"), Headless: CliArguments.Has(args, "headless"), Resolution: window,
             Units: CliArguments.Value(args, "units"), Seed: CliArguments.Seed(args));
         if (options.Stage && (computerUse is not null || steamMp))
@@ -868,6 +869,7 @@ internal static class Program
         return queue with
         {
             Speed = SpeedPlan.ParseFlag(args).Flag, Uncapped = CliArguments.Has(args, "uncapped"), Steam = CliArguments.Has(args, "steam"), GameArgs = CliArguments.GameArgs(args),
+            NoRawInput = CliArguments.Has(args, "no-rawinput"),
             NoActivate = CliArguments.NoActivate(args), Sound = CliArguments.Has(args, "sound"), Potato = CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"),
             Headless = CliArguments.Has(args, "headless"), Seed = CliArguments.Seed(args),
         };
@@ -1031,12 +1033,13 @@ internal static class Program
         var peers = GroupRun.Peers(scenario, runDir);
         var host = peers[0];
         string repo = Repo(scenario.RepoDir);
+        var gameArgs = Game.LaunchArgs(options.GameArgs ?? [], options.NoRawInput);
         var record = new Dictionary<string, object?>
         {
             ["scenario"] = scenario.Name, ["tier"] = scenario.Tier, ["game_dir"] = gameDir, ["game_build"] = Game.Build(gameDir),
             ["framework"] = Protocol.PluginVersion, ["mission"] = scenario.BuiltIn ? ScenarioFile.BuiltIn + scenario.MissionName : scenario.MissionFile, ["repo"] = repo, ["steam_mp"] = options.SteamMp,
             ["launch_kind"] = options.Launch ? "launch" : "run", ["launched_by"] = options.Steam ? LaunchedBy.Steam : LaunchedBy.Direct,
-            ["game_args"] = options.GameArgs ?? [], ["potato"] = options.Potato, ["headless"] = options.Headless, ["seed"] = options.Seed,
+            ["game_args"] = gameArgs, ["potato"] = options.Potato, ["headless"] = options.Headless, ["seed"] = options.Seed,
             ["join"] = options.Join is { } joinTarget ? JoinRules.RecordKind(joinTarget) : null,
         };
         var results = new List<StepResult>();
@@ -1202,7 +1205,7 @@ internal static class Program
                     ? ["-popupwindow", "-screen-width", $"{size.Width}", "-screen-height", $"{size.Height}"] : ["-screen-width", "1280", "-screen-height", "720"],
                 ["-logFile", Path.Combine(peer.Dir, Runs.PlayerLog)],
                 ["-crash-report-folder", Path.Combine(peer.Dir, Runs.Crashes)],
-                options.GameArgs,
+                gameArgs,
             }.OfType<IEnumerable<string>>().SelectMany(a => a).ToList();
             record["args"] = Args(host, recorded: true);
             if (group)
@@ -1624,7 +1627,7 @@ internal static class Program
             NotRun = summary.NotRun, Notes = summary.Notes, Speed = SpeedPlan.Line(speedReport),
             Locked = lockChanges.Count > 0 ? string.Join(", ", lockChanges) + " after launch" : "",
             Install = RunEnding.InstallLine(record.GetValueOrDefault("install_writes") as List<string> ?? new(), (Dictionary<string, object>)record["restore"]!),
-            LaunchedBy = (string)record["launched_by"]!, Exit = RunGame.ExitLine(games), GameArgs = options.GameArgs ?? [],
+            LaunchedBy = (string)record["launched_by"]!, Exit = RunGame.ExitLine(games), GameArgs = gameArgs,
             Units = record.GetValueOrDefault("units") as string ?? "", Seed = options.Seed,
         }, verdict, results, trace.Records));
 
