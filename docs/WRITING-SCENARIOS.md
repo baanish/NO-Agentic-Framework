@@ -546,6 +546,10 @@ A tap or a drag step ends once its keys or button are up, so the next step's inp
 mid-press; give the check after it a `within` for the mod's reaction, and end with
 `pointer=off` when a later step needs the cursor back.
 
+For a map tooltip, point at another unit's unselected icon
+(`examples/actions/map_tooltip.scenario.jsonc`). The player's own icon and selected icons
+ignore pointer hits.
+
 ```jsonc
 { "mark": { "label": "key" } },
 { "input": { "key": "Space", "press": "tap", "frames": 3 } },

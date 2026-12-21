@@ -232,6 +232,8 @@ assertions stay in SI.
     button is due to go up (a `frames=` tap, or an up) takes effect the frame after it goes up, so
     the button lets go where it was pressed and the click lands; the reply names that frame. A move
     or `pointer=off` while a `seconds=` tap holds a mouse button is refused.
+    On the full map, the player's own icon and selected icons ignore pointer hits, so they show
+    no tooltip. Point at another unit's unselected icon to check its tooltip.
   - `drag=<place> from=<place>` presses at the start, moves to the end over `frames=<count>` or
     `seconds=<sim seconds>` a step each frame, and releases there; `button=` names another button
     than left.

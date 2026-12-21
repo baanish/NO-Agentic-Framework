@@ -1,0 +1,19 @@
+// The player's own icon ignores the pointer. A friendly truck's icon takes it.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "spawn": { "kind": "vehicle", "type": "Truck2-T", "faction": "Primeva", "back_m": -8000, "name": "Truck" } },
+    { "act": { "map": "open" } },
+    { "require": { "path": "map_open", "eq": true }, "within": 2 },
+    { "watch": { "ui": "InfoText" } },
+    { "input": { "pointer": "unit:own" } },
+    { "check": { "not": { "visible": "InfoText" } }, "for": 1, "label": "the player's icon shows no tooltip" },
+    { "input": { "pointer": "unit:Truck" } },
+    { "check": { "visible": "InfoText", "with_text": "MSV Tractor" }, "within": 2, "label": "the tooltip names the truck" },
+    { "input": { "pointer": "unit:own" } },
+    { "check": { "not": { "visible": "InfoText" } }, "within": 2, "label": "leaving the truck hides its tooltip" },
+  ],
+}
