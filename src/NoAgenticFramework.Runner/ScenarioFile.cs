@@ -970,7 +970,7 @@ public static class ScenarioFile
         Line("  instead of a comparator", new[] { """{ "path": "contacts.S1.live", "missing": true }""" });
         Line("  event fields", new[] { "since" }.Concat(EventNames.Fields.Values.SelectMany(f => f)).Distinct());
         Line("  a number event field takes a number, or an object of one comparator", BoundKeys);
-        Line("  log fields", LogKeys.Skip(1));
+        Line("  log fields (since can name a mark before restart)", LogKeys.Skip(1));
         Line("  record fields (a path, an event's field since a mark with the event's filters, or a named value without its comparator)", RecordKeys);
         foreach (var (check, fields) in NamedCheckFields)
         {
@@ -1013,12 +1013,14 @@ public static class ScenarioFile
     /// watch steps'), unit names for contacts, act targets, ai and analyze (the mission's units and earlier spawns of
     /// aircraft, vehicles and ships), screenshot names, each used once, in clean the GUIDs of every plugin the run loads
     /// (null in mirror and live, where the install's plugins load too), the targets of earlier analyze steps for shot_valid, and the
-    /// aircraft among the units, the only ones truth.ai lists. A restart takes the marks, the spawns and the analyses away, so
-    /// a later "since" names a mark in the same mission, and a spawn's name may be used again after it.
+    /// aircraft among the units, the only ones truth.ai lists. A restart clears spawns and analyses. Only log conditions
+    /// can name marks from earlier missions.
     /// </summary>
     sealed record Earlier(List<string> Marks, List<string> Spawns, List<string> Ui, IReadOnlyList<string> Units, List<string> SpawnedUnits, List<string> Shots,
         IReadOnlyList<string>? Guids, List<string> Analyzed, IReadOnlyList<string> Aircraft, List<string> SpawnedAircraft)
     {
+        public List<string> LogMarks { get; } = new();
+
         /// <summary>The group peer the steps run against; null in a single-player run.</summary>
         public PeerSpec? Peer { get; init; }
         public string? PlayerType { get; set; }
@@ -1387,6 +1389,7 @@ public static class ScenarioFile
             if (Str(body, CommandArgs.Label, $"{at}.mark.label", errors) is { Length: > 0 } label)
             {
                 earlier.Marks.Add(label);
+                earlier.LogMarks.Add(label);
             }
             else
             {
@@ -1816,7 +1819,7 @@ public static class ScenarioFile
                 Unknown(c, LogKeys, at, errors);
                 var pattern = LogPattern(body, $"{at}.log", errors);
                 string source = Str(c, "source", $"{at}.source", errors) ?? "";
-                string? since = Since(c, at, errors, earlier);
+                string? since = Since(c, at, errors, earlier with { Marks = earlier.LogMarks });
                 return pattern is null ? null : new LogCondition { Pattern = pattern, Source = source, Since = since };
             case "not":
                 Unknown(c, new[] { kind }, at, errors);

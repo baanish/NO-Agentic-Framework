@@ -18,6 +18,7 @@ internal static class ConditionsTests
         ("track_end checks and records ignore holds lost in the previous mission", TrackWindow),
         ("a negated focus loss check fails when the game loses focus", FocusLoss),
         ("since opens the window at the latest mark with that label", SinceMark),
+        ("a log check since a pre-restart mark sees the reload but not the first load", RestartLog),
         ("a log condition matches per line, from one source, or any but the framework's", LogPerLine),
         ("a number event filter may compare, and a miss names the closest event's value", EventNumberBound),
         ("a record reads a path's value, or a field of the latest matching event since its mark, and says so when either is absent", RecordReadings),
@@ -204,6 +205,20 @@ internal static class ConditionsTests
         Expect(!anyScale.Read(Sample(1), stepAtTheEnd).Ok, "a change at the mark's t but written before the mark is outside the window");
         Expect(!anyScale.Read(Sample(5), stepAtTheEnd).Ok, "a later mark with the same label reopens the window at t=4");
         ExpectText(new EventCondition { Name = EventNames.TimeScale, Since = "nowhere" }.Read(Sample(5), new ConditionScope(trace, 0)).Detail, "no mark \"nowhere\" yet");
+    }
+
+    static void RestartLog()
+    {
+        var scenario = ScenarioFileTests.Parse("""
+            { "mark": { "label": "reload" } }, { "restart": {} },
+            { "check": { "log": "bound", "since": "reload" } }
+            """);
+        var check = scenario.Steps[2].Condition!;
+        var mark = Event(2, "mark", ("label", "reload"));
+        var ready = Event(4, "mission_ready");
+        var line = Log(3, "Fixture", "bound");
+        Expect(check.Read(Sample(5), new ConditionScope([mark, Event(2, "mission_restart"), line, ready], 4)).Ok, "before mission_ready");
+        Expect(!check.Read(Sample(5), new ConditionScope([Log(1, "Fixture", "bound"), mark, ready], 3)).Ok, "before the mark");
     }
 
     static void LogPerLine()
