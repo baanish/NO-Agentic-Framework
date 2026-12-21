@@ -904,7 +904,8 @@ The mission clock, marks and spawned units carry on. Saved missions can't hold `
 In offline single player, a `restart` step answers accepted, reloads the mission
 (`MissionManager.RestartMission`) and waits for the `mission_ready` event, whose `bound` lists every
 subscription bound on the new aircraft. Spawns go with the old mission, so their names may be used
-again after it. The steps after it read only the new mission's events and logs.
+again after it. A `log` condition can read across the restart with `since`. Events and numeric
+checks still need marks from the new mission.
 
 In a group, on a `--steam-mp` host or on a `--join` client, lint and the plugin refuse `restart`.
 The game restarts in offline single player and disconnects every client. If a mission runs in single
@@ -1221,7 +1222,12 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   same game starts at the sample after the one that decided the step before, so every sample between
   two consecutive steps is judged by one of them. Its events start after the last record of that
   sample's frame, which the step before could read; a bare client's log conditions still read its
-  whole log. After any other step, a step starts at the first record written after it begins.
+  whole log. After any other step, sampling starts at the first record written after the step begins.
+- After consecutive commands, event and log conditions read from the first command in the sequence.
+  `restart` opens a fresh window at the restart command, not at `mission_ready`. To check a line
+  from the reload after an intervening `require`, put a `mark` before `restart` and use
+  `{ "check": { "log": "aircraft bound", "source": "My Mod", "since": "reload" } }`
+  with that mark's label. The window starts just after the latest matching mark.
 - In a group, a command on one peer can make another peer log or fire an event before that peer's
   next step begins, so that step's events and log lines start where the first command on another
   peer since its own last step was sent, unless that step is a command, which opens its own window.

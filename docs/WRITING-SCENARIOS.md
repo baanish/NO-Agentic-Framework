@@ -948,6 +948,22 @@ enables in the default `clean` tier, since `mirror` refuses them. `batch` refuse
 windows a person can watch and drag aside, restored and never in front, so a batch suits a check a
 person wants to see; `examples/batch/watch_tiled.scenario.jsonc` is one to batch three times.
 
+## Check a log line written during restart
+
+A `check` right after `restart` already sees lines from the restart command onward. If you first
+`require` that the new aircraft is alive, the next check can miss a line the mod wrote while binding
+to it. Mark the log before restarting:
+
+```jsonc
+{ "mark": { "label": "reload" } },
+{ "restart": {} },
+{ "require": { "path": "own.alive", "eq": true } },
+{ "check": { "log": "aircraft bound", "source": "My Mod", "since": "reload" } }
+```
+
+Choose a line the old aircraft can't produce between the mark and the restart.
+`examples/flight/restart_log.scenario.jsonc` checks the line written when restart releases the AI pilot.
+
 ## Read a number from a log line
 
 `log_value` reads the first capture group of the latest log line matching its regex as a number and

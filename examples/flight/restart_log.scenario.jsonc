@@ -1,0 +1,14 @@
+// Restart gives the pilot back before the new mission is ready. Check that line after checking the new aircraft.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "timeout": 180,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "fly": { "mode": "ai" } },
+    { "mark": { "label": "reload" } },
+    { "restart": {} },
+    { "require": { "path": "own.alive", "eq": true } },
+    { "check": { "log": "^the player's pilot is back in its own state: restart$", "source": "NO Agentic Framework", "since": "reload" } }
+  ]
+}
