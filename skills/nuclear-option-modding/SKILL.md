@@ -6,11 +6,11 @@ description: Build, test and release mods for the game Nuclear Option (BepInEx 5
 # Nuclear Option modding
 
 Checked against the code and assets of Nuclear Option 0.35.3 (Steam build 27560655, Unity
-6000.3.28f1). Tested in game on 0.35.2 (27525286), and before it on 0.34.2 (24724372), 0.34.3
-(26272685) and 0.34.6 (26327221) with Unity 2022.3.62f2, BepInEx 5.4.23.4, Configuration Manager
-18.4.1, Blueprinter 2.1.1 and NOMM 5.4.0. In the references, "(0.34.2)" marks a game fact to recheck
-on the current game, "(0.35.3)" one already rechecked, "Inferred" a reading not yet proven in game,
-and "(tuned)" one mod's chosen number.
+6000.3.28f1). Tested in game on 0.35.3, before it on 0.35.2 (27525286), and before those on 0.34.2
+(24724372), 0.34.3 (26272685) and 0.34.6 (26327221) with Unity 2022.3.62f2, BepInEx 5.4.23.4,
+Configuration Manager 18.4.1, Blueprinter 2.1.1 and NOMM 5.4.0. In the references, "(0.34.2)" marks
+a game fact to recheck on the current game, "(0.35.3)" one already rechecked, "Inferred" a reading
+not yet proven in game, and "(tuned)" one mod's chosen number.
 
 For new installs, use Blueprinter 2.2.1 and Unity 6000.3.28f1 ([setup.md](reference/setup.md)).
 
