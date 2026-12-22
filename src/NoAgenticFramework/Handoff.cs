@@ -175,20 +175,15 @@ internal static class Handoff
 
         var usage = AccessTools.DeclaredMethod(typeof(Airbase), nameof(Airbase.RpcRegisterUsage));
         var usageLocal = typeof(Airbase).GetMethods(AccessTools.all).FirstOrDefault(m => m.Name.StartsWith("UserCode_RpcRegisterUsage", StringComparison.Ordinal));
-        if (usage != null && usageLocal != null)
+        Plugin.PatchSite(harmony, "the game's taxi AI on a client (Airbase.RpcRegisterUsage or its UserCode method)", () =>
         {
-            Plugin.PatchSite(harmony, "the game's taxi AI on a client", () =>
-            {
-                registerUsageLocally = AccessTools.MethodDelegate<Action<Airbase, Aircraft, bool, byte?>>(usageLocal);
-                harmony.Patch(usage, prefix: new HarmonyMethod(typeof(Handoff), nameof(RegisterUsagePrefix)));
-            }, usage);
-        }
+            registerUsageLocally = AccessTools.MethodDelegate<Action<Airbase, Aircraft, bool, byte?>>(usageLocal);
+            harmony.Patch(usage, prefix: new HarmonyMethod(typeof(Handoff), nameof(RegisterUsagePrefix)));
+        }, usage, usageLocal);
 
-        if (AccessTools.DeclaredMethod(typeof(Airbase), nameof(Airbase.GetTaxiNetwork)) is { } taxiNetwork)
-        {
-            Plugin.PatchSite(harmony, "the game's taxi AI on a client", () =>
-                harmony.Patch(taxiNetwork, postfix: new HarmonyMethod(typeof(Handoff), nameof(TaxiNetworkPostfix))), taxiNetwork);
-        }
+        var taxiNetwork = AccessTools.DeclaredMethod(typeof(Airbase), nameof(Airbase.GetTaxiNetwork));
+        Plugin.PatchSite(harmony, "the game's taxi AI on a client (Airbase.GetTaxiNetwork)", () =>
+            harmony.Patch(taxiNetwork, postfix: new HarmonyMethod(typeof(Handoff), nameof(TaxiNetworkPostfix))), taxiNetwork);
     }
 
     static readonly HashSet<Airbase> taxiNetworksBuilt = new();

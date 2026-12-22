@@ -183,30 +183,18 @@ public sealed class Plugin : BaseUnityPlugin
             // The game reads these from PlayerPrefs at startup and when a settings menu opens (PlayerSettings.cs:210-213,342-349), so they
             // are set again after each read, in memory only: PlayerPrefs keep the player's own.
             var loadPrefs = AccessTools.DeclaredMethod(typeof(PlayerSettings), nameof(PlayerSettings.LoadPrefs));
-            string? held = null;
-            try
-            {
-                held = HoldPlayerSettings();
-            }
-            catch (MissingFieldException)
-            {
-            }
-
-            if (held is null || loadPrefs is null || PatchSite(harmony, "holding the run's player settings",
-                    () => harmony.Patch(loadPrefs, postfix: new HarmonyMethod(typeof(Plugin), nameof(LoadPrefsPostfix))), loadPrefs) != "")
+            if (PatchSite(harmony, "holding the run's player settings (PlayerSettings.LoadPrefs)", () =>
+                {
+                    Logger.LogInfo("Player settings for this run: " + HoldPlayerSettings());
+                    harmony.Patch(loadPrefs, postfix: new HarmonyMethod(typeof(Plugin), nameof(LoadPrefsPostfix)));
+                }, loadPrefs) != "")
             {
                 RequestQuit("this game build cannot hold the run's player settings");
             }
-            else
-            {
-                Logger.LogInfo("Player settings for this run: " + held);
-            }
         }
 
-        if (AccessTools.DeclaredMethod(typeof(ScreenResolutionHelper), nameof(ScreenResolutionHelper.LoadPrefs)) is { } loadResolution)
-        {
-            PatchSite(harmony, "keeping the launch window size", () => harmony.Patch(loadResolution, prefix: new HarmonyMethod(typeof(Plugin), nameof(LoadResolutionPrefix))), loadResolution);
-        }
+        var loadResolution = AccessTools.DeclaredMethod(typeof(ScreenResolutionHelper), nameof(ScreenResolutionHelper.LoadPrefs));
+        PatchSite(harmony, "keeping the launch window size (ScreenResolutionHelper.LoadPrefs)", () => harmony.Patch(loadResolution, prefix: new HarmonyMethod(typeof(Plugin), nameof(LoadResolutionPrefix))), loadResolution);
         inputLock = args.Contains(Protocol.LockInputFlag) ? new InputLock(trace) : null;
         personDriving = inputLock == null;
         writeTruth = args.Contains(Protocol.TruthFlag) ? w => Truth.Write(w, observation!) : null;
@@ -1290,7 +1278,7 @@ public sealed class Plugin : BaseUnityPlugin
     internal static Dictionary<string, object?> Refuse(string reason) => new() { [ReplyFields.Ok] = false, [ReplyFields.Refused] = reason };
 
     /// <summary>
-    /// Runs a patch site's setup and returns its Missing: empty, or the member the name pre-checks couldn't see. Harmony throws
+    /// Runs a patch site's setup and returns its Missing: empty, or what this game build lacks. Harmony throws on a missing method, and
     /// when a game update renames a field a patch injects or a parameter it binds by name, as FieldRefAccess and MethodDelegate
     /// do on a changed type, so this disables only <paramref name="feature"/>, not the whole plugin. Harmony keeps a failed
     /// patch registered, where it would break any other mod's patch of that method, so the site's patches come off again. Only
@@ -1315,7 +1303,8 @@ public sealed class Plugin : BaseUnityPlugin
                 }
             }
 
-            string missing = "a member the patch of " + string.Join(" or ", patched.Select(m => m.DeclaringType.Name + "." + m.Name)) + " uses";
+            string missing = originals.Contains(null) ? "a method it needs"
+                : "a member the patch of " + string.Join(" or ", patched.Select(m => m.DeclaringType.Name + "." + m.Name)) + " uses";
             Log.LogWarning($"{feature} is disabled: {missing} is missing in this game build: {e.Message}");
             return missing;
         }
