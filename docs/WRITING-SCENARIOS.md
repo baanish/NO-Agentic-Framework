@@ -520,9 +520,11 @@ flight, weapon or HUD check needs. A mod that reads the controls itself, as Thro
 `act hold=Throttle dir=+ seconds=3` holds a button on the framework's Rewired controller bound to
 that action, which the game and every mod read as a physical button, from the next frame until the
 frame after the hold ends. Any of the game's actions holds this way, and Pitch, Roll, Yaw and the
-view axes also hold as an axis at a deflection: `act hold=Roll value=0.5 seconds=2`. An act step
-doesn't wait out its hold, and a hold is refused while an earlier one is still down, so separate
-taps need a wait between them (a check on the mod's release).
+view axes also hold as an axis at a deflection: `act hold=Roll value=0.5 seconds=2`. A control a mod
+adds to Rewired holds as a button too, by its action name:
+`act hold="Some Mod: Open Menu" dir=+ seconds=0.2`. An act step doesn't wait out its hold, and a
+hold is refused while an earlier one is still down, so separate taps need a wait between them (a
+check on the mod's release).
 
 ```jsonc
 { "mark": { "label": "hold" } },

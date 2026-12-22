@@ -110,7 +110,7 @@ public static class RunQueue
             try
             {
                 scenario = ScenarioFile.Load(ScenarioPath(file, line), templatesDir, gameDir: gameDir, speedFlag: speedFlag);
-                if (MissionLint.ShipWarning(scenario) is { } warning) Console.WriteLine($"warning: {at}: {warning}");
+                foreach (string warning in MissionLint.Warnings(scenario)) Console.WriteLine($"warning: {at}: {warning}");
             }
             catch (ScenarioException e)
             {

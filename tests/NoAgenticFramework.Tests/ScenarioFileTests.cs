@@ -26,6 +26,7 @@ internal static class ScenarioFileTests
         ("lint points to the last require when no assertion is a check", RequireWithoutCheck),
         ("saved loadouts validate their shape offline and their count against the game's hardpoint sets", SavedLoadoutCounts),
         ("mods defaults to mirror; a tier this build doesn't run is refused", Tiers),
+        ("a hold of an action the game doesn't have lints with a warning that names the closest ones, since a mod may add it", HeldActionNames),
         ("--seed refuses a group, an online session, --uncapped, a frame-time step and a video step, and passes an offline scenario or no seed", SeedRefusal),
         ("a wait or log without a timeout is refused", WaitWithoutTimeout),
         ("sleep counts sim seconds from its first sample without a condition", Sleep),
@@ -484,6 +485,15 @@ internal static class ScenarioFileTests
         string scenario = $"{{ {Top} \"steps\": [ {steps} ] }}";
         foreach (bool joined in new[] { false, true })
             ExpectText(Refused(() => ScenarioFile.Parse(scenario, Templates, "test", Templates, steamHost: !joined, joined: joined))[0], offline);
+    }
+
+    static void HeldActionNames()
+    {
+        static string Hold(string action) => $$"""{ "act": { "hold": "{{action}}", "dir": "+", "seconds": 0.2 } }, """;
+        var warnings = MissionLint.Warnings(Parse(Hold("Throttle") + Hold("Throtle") + Check)).ToList();
+        Expect(warnings.Count == 1 && warnings[0].StartsWith("steps[1].act: \"Throtle\" is not one of the game's own actions (closest: Throttle, "),
+            $"one warning, for the unknown name: {string.Join(" | ", warnings)}");
+        Expect(!MissionLint.Warnings(Parse(Hold("Throttle") + Hold("Spectate Previous Aircraft") + Check)).Any(), "a stock action gives no warning");
     }
 
     static void ShipSpawn()
