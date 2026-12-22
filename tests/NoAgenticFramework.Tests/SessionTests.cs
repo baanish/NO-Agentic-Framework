@@ -12,6 +12,7 @@ internal static class SessionTests
         ("with no session, run and launch start one, call refuses, and stop proceeds", NoSession),
         ("a live launch session is call's and stop's, and refuses run and launch with the way out", LiveLaunch),
         ("a scripted run whose runner exited while its game runs is stop's alone", OrphanedRun),
+        ("stop refuses a live session started in another folder and names it, and takes one from its own folder or an older runner", StopOtherFolder),
         ("a scripted stop outranks a failed check", OperatorStop),
         ("batch members take the stop request from the batch folder", BatchStop),
         ("a session whose game is gone refuses no command, since Take recovers it first", GameGone),
@@ -112,6 +113,20 @@ internal static class SessionTests
         var orphaned = Launched with { Kind = Session.Run };
         ExpectText(Decisions(orphaned, true), "run refused, launch refused, call refused, stop goes");
         ExpectContains(Session.Refusal(Session.Call, orphaned, true) ?? "", "end it with no-agentic stop");
+    }
+
+    static void StopOtherFolder()
+    {
+        string own = Path.GetFullPath("own"), other = Path.GetFullPath("other");
+        var launch = Launched with { Command = "launch", StartedIn = own };
+        ExpectText(Session.StopRefusal(launch, other) ?? "", $"the live session was started in another folder, {own} (launch, game pid 4242, run folder {launch.Run}), "
+            + "so nothing was stopped; run stop in that folder, or pass --any-folder (any_folder=true over MCP) to end it from here");
+        string batch = Fixture(Path.Combine("status", "batch"));
+        ExpectContains(Session.StopRefusal(new SessionMarker(Session.Run, batch, "", Command: "batch", StartedIn: own), other) ?? "", $"(batch, game pid 4242, 4343, run folder {batch})");
+        ExpectContains(Session.StopRefusal(launch with { GamePid = 0 }, other) ?? "", "(launch, no game yet, run folder ");
+        Expect(Session.StopRefusal(launch, own.ToUpperInvariant() + Path.DirectorySeparatorChar) is null, "the session's own folder stops it");
+        Expect(Session.StopRefusal(Session.ParseMarker(File.ReadAllText(Fixture(Path.Combine("status", "older-runner.session.json")))), other) is null, "an older runner's marker names no folder");
+        Expect(Session.StopRefusal(null, other) is null, "no session refuses nothing");
     }
 
     /// <summary>A crashed scripted run's marker refuses nobody either, so a dead run never locks commands out; Take recovers it.</summary>

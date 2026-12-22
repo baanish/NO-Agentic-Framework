@@ -11,11 +11,12 @@ namespace NoAgenticFramework.Runner;
 /// is the install recovery restores (<see cref="LiveInstall.Restore"/>), or names when the run folder is gone. A group's run
 /// lists its clients' PIDs in <see cref="ClientPids"/>, and recovery waits until every one is gone. <see cref="Command"/> is the
 /// command that wrote it (run, launch, sweep, queue, batch, smoke or selftest), <see cref="CommandFolder"/> the sweep, queue or
-/// batch folder it runs in, and <see cref="Runner"/> the runner that wrote it, so status from any install names the owner; a
-/// marker from a runner before these fields has them null.
+/// batch folder it runs in, and <see cref="Runner"/> the runner that wrote it, so status from any install names the owner.
+/// <see cref="StartedIn"/> is the command's working folder, which <see cref="Session.StopRefusal"/> compares with the one stop runs
+/// in. A marker from a runner before these fields has them null.
 /// </summary>
 public sealed record SessionMarker(string Kind, string Run, string Mission, int GamePid = 0, int Port = 0, DateTime Written = default, string? LiveGameDir = null,
-    int[]? ClientPids = null, string? Command = null, string? CommandFolder = null, string? Runner = null, string[]? BatchMissions = null)
+    int[]? ClientPids = null, string? Command = null, string? CommandFolder = null, string? Runner = null, string[]? BatchMissions = null, string? StartedIn = null)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public IEnumerable<int> Pids => (ClientPids ?? Array.Empty<int>()).Prepend(GamePid);
@@ -156,6 +157,23 @@ public sealed class Session : IDisposable
     }
 
     /// <summary>
+    /// Why stop, run in <paramref name="folder"/>, may not end the live session in <paramref name="marker"/>, or null: a PC may be
+    /// shared, so a session started in another folder ends only with --any-folder. A marker from before
+    /// <see cref="SessionMarker.StartedIn"/> refuses nobody.
+    /// </summary>
+    public static string? StopRefusal(SessionMarker? marker, string folder)
+    {
+        if (marker?.StartedIn is not { } startedIn || RunnerDiagnostics.SameFolder(startedIn, folder))
+        {
+            return null;
+        }
+
+        string pids = string.Join(", ", marker.Pids.Concat(BatchGames(marker.Run)).Where(pid => pid != 0));
+        return $"the live session was started in another folder, {startedIn} ({marker.Command}, {(pids.Length == 0 ? "no game yet" : "game pid " + pids)}, run folder {marker.Run}), "
+            + "so nothing was stopped; run stop in that folder, or pass --any-folder (any_folder=true over MCP) to end it from here";
+    }
+
+    /// <summary>
     /// Why call won't send <paramref name="command"/>, or null. The game answers an unknown command with a bare status code, so
     /// the runner names the valid ones; quit would end the game with nothing put back, which is stop's job.
     /// </summary>
@@ -255,7 +273,7 @@ public sealed class Session : IDisposable
     /// <summary>run and launch, and SetGame: the marker goes down before anything outside the run folder changes.</summary>
     public void Write(SessionMarker marker)
     {
-        Marker = marker with { Written = DateTime.UtcNow, Command = Command, CommandFolder = CommandFolder, Runner = Environment.ProcessPath };
+        Marker = marker with { Written = DateTime.UtcNow, Command = Command, CommandFolder = CommandFolder, Runner = Environment.ProcessPath, StartedIn = Directory.GetCurrentDirectory() };
         WriteMarker(MarkerPath, Marker);
     }
 

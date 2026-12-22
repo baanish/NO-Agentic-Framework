@@ -78,8 +78,16 @@ internal static class Interactive
     }
 
     /// <summary>no-agentic stop: ends or recovers the session. Exit 0 when there is nothing to stop or the restore succeeds.</summary>
-    public static int Stop()
+    public static int Stop(bool anyFolder)
     {
+        void RefuseOtherFolder(SessionMarker? live)
+        {
+            if (!anyFolder && Session.StopRefusal(live, Directory.GetCurrentDirectory()) is { } why)
+            {
+                throw new HarnessException(why);
+            }
+        }
+
         try
         {
             bool recovered = false;
@@ -90,7 +98,9 @@ internal static class Interactive
             });
             if (session is null)
             {
-                string run = Session.RequestStop(Session.ReadMarker());
+                var running = Session.ReadMarker();
+                RefuseOtherFolder(running);
+                string run = Session.RequestStop(running);
                 Console.WriteLine($"the runner finished and verified the restore for {run}");
                 return 0;
             }
@@ -103,6 +113,8 @@ internal static class Interactive
                 }
                 return 0;
             }
+
+            RefuseOtherFolder(marker);
 
             // A scripted group whose runner died may have lost its host and kept a client, which has no port in the marker.
             var exits = new Dictionary<int, GameEnd>();

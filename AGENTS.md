@@ -51,7 +51,9 @@ story code that both halves and the tests share.
    `call`; prints `{"pid", "port", "run"}`.
 3. `no-agentic call <command> key=value ...`: one command to the live game. `call state` shows every
    path a check can read.
-4. `no-agentic stop`: quits the session's game, restores, writes `story.md`.
+4. `no-agentic stop`: quits the session's game, restores, writes `story.md`. It refuses a live session
+   started in another folder, which may be someone else's: `--any-folder` ends it anyway, so pass it
+   only when that session is yours to end.
 5. `no-agentic run <check>.scenario.jsonc --digest`: the verdict. Exit 0 PASS or MEASURED, 1 FAIL, 2
    INCONCLUSIVE. `no-agentic digest <run folder>` reprints it; MCP `result` returns it.
 

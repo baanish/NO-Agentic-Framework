@@ -295,6 +295,12 @@ assertions stay in SI.
   even if the game already exited. It writes the launch session's `story.md` with every call in time
   order and no verdict. For either kind of session, `stop` exits 0 if the session ends or there is
   nothing to stop. A refusal, timeout or unconfirmed restore exits nonzero.
+- `stop` ends a live session only from the folder its command was started in, since another agent may
+  share the PC. From any other folder, a parent or subfolder included, it exits 2, touches nothing
+  and names that folder, the command, the game's PID and the run folder.
+  `no-agentic stop --any-folder` (MCP `any_folder=true`) ends the session from anywhere. Two cases
+  need no flag: a session whose game is gone, which any folder recovers, and a live one started by a
+  runner too old to record its folder.
 - While a session is live, `run`, `smoke` and `launch` refuse.
 - Physical input is locked as in a scripted run (`input_locked` in the trace), since Rewired hands
   keyboard and joystick input to the game even while it is minimized and unfocused. The game's sound
@@ -386,6 +392,11 @@ assertions stay in SI.
   the project is trusted. Elsewhere, with the tool installed globally, Codex takes
   `codex mcp add no-agentic -- no-agentic mcp`.
 - Run folders land under the server's working directory.
+- That directory is also the folder the server's sessions are started in, whatever folder the agent
+  works in. So MCP `stop` ends what the same server launched, and a shell's `no-agentic stop` ends it
+  from that directory. Between a server and a shell in another folder, pass `--any-folder` or
+  `any_folder=true`. Two servers started in one directory count as one folder, and each can stop the
+  other's session.
 - The MCP server starts outside an agent's shell sandbox. When a sandbox blocks a launch (the
   session lock, the PlayerPrefs registry key, the game or Missions folder), drive the runner through
   the MCP tools.

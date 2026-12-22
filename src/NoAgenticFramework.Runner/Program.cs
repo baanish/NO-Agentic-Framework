@@ -208,7 +208,7 @@ internal static class Program
             cancelled = true;
         };
 
-        if (args[0] == "stop") return Interactive.Stop();
+        if (args[0] == "stop") return Interactive.Stop(CliArguments.Has(args, "any-folder"));
 
         // Lint looks installed: entries up in the install; without one it says so for each. A given folder that holds no game
         // is named once here, on stderr, which launch keeps clear of its hand-off object.
