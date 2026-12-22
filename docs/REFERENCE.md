@@ -114,7 +114,7 @@ A scenario's `"mods"` picks what loads beside its plugins entries.
 | --- | --- |
 | `mirror` (default) | The installed mod stack, with each build swapped in for its installed copy. |
 | `clean` | The framework and the scenario's builds alone. |
-| `live` | The real install as it is: after a mod's own install script, a NOMM (Nuclear Option Mod Manager) install, a release. |
+| `live` | A last resort, after `mirror`, for debugging in the real game folder. The real install as it is: after a mod's own install script, a NOMM (Nuclear Option Mod Manager) install, a release. |
 
 `clean` and `mirror` both use the PC's saved HUD units, or metric if none are saved. On `run`,
 `launch`, `batch` and `queue`, `--units imperial|metric` (MCP `units`) overrides them for that run
@@ -259,6 +259,8 @@ assertions stay in SI.
     field must have editing focus, but the game window need not be in front. Each character goes
     through the field's key handler, so its selection, validation and length limit apply.
     This doesn't press Enter or submit the field. Check the displayed text separately.
+    A key press types nothing: a mod that reads Enter from `Input.inputString` needs `"text": "\n"`,
+    not `key=Return`.
   - A change shows from the frame the reply names, and a down, an up, a scroll and `Input.inputString` text last
     that one frame, as Unity's do. A tap or a drag step ends on its `input_up` event, written the
     frame after its last key or button went up, so the next step's input never lands mid-press; a
@@ -465,13 +467,15 @@ is free, wait.
   Memory, Committed, or the `\Memory\Committed Bytes` and `\Memory\Commit Limit` counters). A member
   falls behind when the `Speed:` line in its story and digest shows it played 0.05x or more slower
   than the same scenario did alone ("Time and sampling"), or when it ends INCONCLUSIVE
-  `harness: sim time stopped`. Size with a scenario that plays for a minute or more, since the hitch
-  at a mission's start weighs on a short one. Use the largest N clear of both. That N holds for that scenario's
-  mission, mods, flags and resolution, so find it again for a heavier one. Each game kept about 2
-  to 4 GB in RAM on the PCs measured; a rendered game commits about 4 GB at 1280x720
-  (`docs/MULTIPLAYER.md`, "What each peer costs"), more at a larger `--resolution`, and CPU can run
-  out before memory. Physics records match a lone run's within its run to run spread as long as the
-  games keep their speed.
+  `harness: sim time stopped`. The `Speed:` line averages the member's whole mission, the time it
+  plays before the other games are up and after they end included, so a slow stretch while all of
+  them overlap can hide in it. Size with a scenario that plays for minutes, much longer than the
+  games take to start one after another, which also keeps the hitch at a mission's start from
+  weighing on it. Use the largest N clear of both. That N holds for that scenario's mission, mods,
+  flags and resolution, so find it again for a heavier one. Each game kept about 2 to 4 GB in RAM on
+  the PCs measured; a rendered game commits about 4 GB at 1280x720 (`docs/MULTIPLAYER.md`, "What
+  each peer costs"), more at a larger `--resolution`, and CPU can run out before memory. Physics
+  records match a lone run's within its run to run spread as long as the games keep their speed.
 - Free RAM is the wrong gauge. Windows refuses an allocation once the commit charge reaches the
   commit limit (RAM plus the page file), however much RAM is free, so any process that commits
   memory then fails: a game logs `Could not allocate memory: System out of memory!` in its
@@ -1369,30 +1373,30 @@ Known ways two runs of one seed split earlier:
 - `--uncapped` on `run`, `launch`, `smoke` or `selftest` (MCP `uncapped`) launches with
   `-limitframerate 1000` for a scenario with no `slices` or `perf` step, for frame times measured
   from outside the game, such as by PresentMon.
-- `--potato` on `run`, `launch`, `smoke` or `selftest` (MCP `potato`) is for a PC with a
-  weak GPU. The plugin cuts the game's graphics in that process only, never in PlayerPrefs or a
-  settings file, and reapplies the cuts every second so a scene load or the graphics menu can't undo
-  them: shadows, soft shadows and extra lights off, MSAA 1, render scale 0.1, HDR and the camera
-  depth and opaque textures off, pixel lights 0, anisotropic filtering off, LOD bias 0.01, realtime
-  reflection probes and soft particles off, grass off, no trees, the least cloud detail, and on
-  every camera a 2 km draw distance and post processing off. It writes one `potato` event with the
-  cuts as `overrides` and logs them. A group peer with `"mods": "none"` loads no plugin, so it draws
-  at its own settings. Nothing a check reads changes except frame times: physics, AI, sim timing,
-  detection and radar don't depend on these settings. It leaves out the texture mip limit, since the
-  game reads some textures back on the CPU (the map, the terrain grid, the cloud layer), and the
-  level's post processing volume, whose state the tactical screen reads. A potato run's `run.json`
-  holds `"potato": true`, and its story, `verdict.json` and digest carry a note: its frame times and
-  pictures compare only with other potato runs. Never use it for a run whose screenshots or video a
-  person judges by eye; `launch --stage` refuses it.
-- `--headless` on `run` or `launch` (MCP `headless`) is `--potato` with no scene drawn: every camera
-  also culls everything, so the game still runs its cameras, which it reads, but renders nothing. A
-  group peer with `"mods": "none"` loads no plugin and draws at its own settings, as under
-  `--potato`. Every `--potato` guarantee holds, and UI readback still reports what the game would
-  show. `run` refuses a scenario with a `screenshot` or `video` step before it launches (exit 2),
-  and the game refuses both commands in a `launch` session, as INCONCLUSIVE `setup:`. Screen-space
-  UI, the HUD among it, draws without a camera, so it still draws and its cost stays in the frame
-  times. Its `potato` event's overrides end in `culling_mask=nothing`, its `run.json` holds
-  `"headless": true` beside `"potato": true`, and its story, `verdict.json` and digest carry a
+- `--potato` on `run`, `launch`, `batch`, `queue`, `smoke` or `selftest` (MCP `potato`) is for a PC
+  with a weak GPU. The plugin cuts the game's graphics in that process only, never in PlayerPrefs or
+  a settings file, and reapplies the cuts every second so a scene load or the graphics menu can't
+  undo them: shadows, soft shadows and extra lights off, MSAA 1, render scale 0.1, HDR and the
+  camera depth and opaque textures off, pixel lights 0, anisotropic filtering off, LOD bias 0.01,
+  realtime reflection probes and soft particles off, grass off, no trees, the least cloud detail,
+  and on every camera a 2 km draw distance and post processing off. It writes one `potato` event
+  with the cuts as `overrides` and logs them. A group peer with `"mods": "none"` loads no plugin, so
+  it draws at its own settings. Nothing a check reads changes except frame times: physics, AI, sim
+  timing, detection and radar don't depend on these settings. It leaves out the texture mip limit,
+  since the game reads some textures back on the CPU (the map, the terrain grid, the cloud layer),
+  and the level's post processing volume, whose state the tactical screen reads. A potato run's
+  `run.json` holds `"potato": true`, and its story, `verdict.json` and digest carry a note: its
+  frame times and pictures compare only with other potato runs. Never use it for a run whose
+  screenshots or video a person judges by eye; `launch --stage` refuses it.
+- `--headless` on `run`, `launch`, `batch` or `queue` (MCP `headless`) is `--potato` with no scene
+  drawn: every camera also culls everything, so the game still runs its cameras, which it reads, but
+  renders nothing. A group peer with `"mods": "none"` loads no plugin and draws at its own settings,
+  as under `--potato`. Every `--potato` guarantee holds, and UI readback still reports what the game
+  would show. `run` refuses a scenario with a `screenshot` or `video` step before it launches (exit
+  2), and the game refuses both commands in a `launch` session, as INCONCLUSIVE `setup:`.
+  Screen-space UI, the HUD among it, draws without a camera, so it still draws and its cost stays in
+  the frame times. Its `potato` event's overrides end in `culling_mask=nothing`, its `run.json`
+  holds `"headless": true` beside `"potato": true`, and its story, `verdict.json` and digest carry a
   headless note: its frame times compare only with other headless runs. `launch --stage` refuses it.
   It is not Unity's batch mode (`-batchmode -nographics`), under which the game takes itself for a
   dedicated server and turns off every radar.
@@ -2050,12 +2054,11 @@ carries the same fields.
   folder and at any commit, when the game and BepInEx assemblies it compiles against and the .NET
   SDK are the same. A comment-only change keeps its hash, and a run's framework hash matches a build
   of that source on another PC with the same game build, BepInEx and SDK. The Release plugin carries
-  no PDB and no commit for that reason; a Debug build keeps its PDB for a debugger. The tool never
-  shipped the plugin's PDB, so its stack traces in the game's log already named methods without line
-  numbers. The unit tests build the plugin from two copies at two folder depths, and again after a
-  comment-only edit, and compare the hashes; that test needs a game folder with BepInEx, from
-  `NUCLEAR_OPTION_DIR` (which `build/Build.ps1` sets to the folder it built against) or the Steam
-  library, and reads SKIP without one.
+  no PDB and no commit for that reason, so its stack traces in the game's log name methods without
+  line numbers; a Debug build keeps its PDB for a debugger. The unit tests build the plugin from two
+  copies at two folder depths, and again after a comment-only edit, and compare the hashes; that
+  test needs a game folder with BepInEx, from `NUCLEAR_OPTION_DIR` (which `build/Build.ps1` sets to
+  the folder it built against) or the Steam library, and reads SKIP without one.
 - If the player's aircraft is destroyed or the pilot ejects during a `check` that would fail, the
   step is INCONCLUSIVE `setup:` with the time of the loss. A check that reads `own.alive`,
   `destroyed` or `eject`, even inside `all`, `any` or `not`, still judges the result. So does any
@@ -2275,10 +2278,7 @@ only the command that needs it, and `ready` names it.
   could still drop it. It is a notice for the people in the match, not a lock: the source is open.
 - Without `--steam-mp` or `--join`, never the Steam transport, a Steam game server, a LAN or public
   address, or anything a stranger could join. With `--join`, the client reaches out to the one host
-  it names, over Steam or UDP, and nothing can join it. With `--steam-mp`, the hosted game is
-  unlisted but not password-protected: any Steam account with the game that knows the host's
-  SteamID64 can join while it runs, and the second PC must use a different Steam account, since a
-  second login on the same account disconnects the player.
+  it names, over Steam or UDP, and nothing can join it.
 
 ### A group's processes are the run's
 
