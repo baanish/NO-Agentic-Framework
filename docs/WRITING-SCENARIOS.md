@@ -600,20 +600,20 @@ slower target, so the example climbs away once the range is under 300 m. To test
 then `act fire=` a burst and check for its `kill` event.
 
 `fly mode=hold` is for exact, repeatable flight: the same altitude, heading and throttle every run.
-A helicopter holds a heading at a height above the ground, with a nose attitude if you give one, or
-points its nose at a unit or a ground point for a boresight shot. It also takes `takeoff` and
-`land`, but not `ai`, `taxi`, `path` or `gun`. A tiltwing takes only `fly mode=off`.
-`docs/REFERENCE.md`, "Flight", has every mode's arguments and limits. To reverse course, give the
-hold a heading a few degrees off the exact reciprocal of the current one: an exact reciprocal made
-one test singular.
+A helicopter, which takes no throttle, holds a heading at a height above the ground, with a nose
+attitude if you give one, or points its nose at a unit or a ground point for a boresight shot. It
+also takes `takeoff` and `land`, but not `ai`, `taxi`, `path` or `gun`. A tiltwing takes only
+`fly mode=off`. `docs/REFERENCE.md`, "Flight", has every mode's arguments and limits. To reverse
+course, give the hold a heading a few degrees off the exact reciprocal of the current one: an exact
+reciprocal made one test singular.
 
 `fly mode=ai`, `taxi`, `takeoff` and `land` hand the player's pilot to the game's own AI states,
 which fly like the game's AI pilots do and vary from run to run, so check outcomes (alive, damage,
 `touchdown`, `fly.mode`), never a path.
 
-- **Takeoff** starts on a runway, as the `runway_start` template does, and hands over to the hold
-  the step names at 75 m above the ground, or above 20 m in a helicopter. A Multirole1 at throttle
-  0.8 is within 100 m of 1,200 m about 75 s after the command
+- **Takeoff** starts on a runway, as the `runway_start` template does (a helicopter from any
+  ground), and hands over to the hold the step names at 75 m above the ground, or above 20 m in a
+  helicopter. A Multirole1 at throttle 0.8 is within 100 m of 1,200 m about 75 s after the command
   (`examples/flight/takeoff.scenario.jsonc`). A hold turned 90 degrees soon after takeoff zooms
   about 1,000 m and sinks back only slowly: below about 530 m above the ground and under the corner
   speed (180 m/s on the Multirole1 and the Fighter1) the game's AutoAim caps the bank, so aim such a
@@ -750,24 +750,25 @@ an event field reads.
 
 A mod whose work grows with the number of units, such as a recorder, a map or a HUD that tracks
 contacts, costs little in an empty sky. Measure it in a busy game with the `war` template,
-`templates/war.scenario.jsonc`: 32 AI fighters and 150 ground units fight around the player through
-three 20 s `perf` windows (`docs/REFERENCE.md`, "Per-frame cost", has what each window requires).
-Copy it beside your scenario and add your plugins entries. For a fixed-wing aircraft mod, also set
-the header's `"aircraft"` and the `own.type` require to its jsonKey; a helicopter or tiltwing can't
-fly the template, whose hold is a fixed-wing one. For a mod that leaves the player's aircraft as it
-is, compare the result with runs of the same copy without the mod, with its host and any other mod
-it needs still loaded, so the comparison charges the mod alone. A mod aircraft can't run without its
-mod, so compare it with the stock KR-67 on the same copy, which measures the whole swap, or compare
-two builds of it. Alternate the two, since frame time drifts from run to run. A window whose fight
-has thinned out by its start, that leaves the player away from the ground lines or that sees no
-launch ends INCONCLUSIVE `setup:` and never passes as a busy one. Nothing requires an aircraft near
-the player: over five runs the nearest AI aircraft was 6 to 9 km away through w1 and from under 1 km
-to 8 km through w2 and w3, and each window records it. For a mod that tracks aircraft, count the
-aircraft it would process during each measured window, from the same source in both runs: the mod's
-own log or state when both builds have it, or, against a run without the mod, a counter that picks
-aircraft by the mod's rules. Compare only windows with similar counts above zero: a window with none
-measures the mod with no aircraft to track. `contacts` gives that count only for a mod that reads
-exactly that list, since it holds only the 32 nearest known units and in w1 often no aircraft.
+`templates/war.scenario.jsonc`: it starts 32 AI fighters and 150 ground units around the player,
+sends more fighters in before w2 and w3, and measures three 20 s `perf` windows
+(`docs/REFERENCE.md`, "Per-frame cost", has what each window requires). Copy it beside your scenario
+and add your plugins entries. For a fixed-wing aircraft mod, also set the header's `"aircraft"` and
+the `own.type` require to its jsonKey; a helicopter or tiltwing can't fly the template, whose hold
+is a fixed-wing one. For a mod that leaves the player's aircraft as it is, compare the result with
+runs of the same copy without the mod, with its host and any other mod it needs still loaded, so the
+comparison charges the mod alone. A mod aircraft can't run without its mod, so compare it with the
+stock KR-67 on the same copy, which measures the whole swap, or compare two builds of it. Alternate
+the two, since frame time drifts from run to run. A window whose fight has thinned out by its start,
+that leaves the player away from the ground lines or that sees no launch ends INCONCLUSIVE `setup:`
+and never passes as a busy one. Nothing requires an aircraft near the player: over five runs the
+nearest AI aircraft was 6 to 9 km away through w1 and from under 1 km to 8 km through w2 and w3, and
+it's recorded at each window's start and end. For a mod that tracks aircraft, count the aircraft it
+would process during each measured window, from the same source in both runs: the mod's own log or
+state when both builds have it, or, against a run without the mod, a counter that picks aircraft by
+the mod's rules. Compare only windows with similar counts above zero: a window with none measures
+the mod with no aircraft to track. `contacts` gives that count only for a mod that reads exactly
+that list, since it holds only the 32 nearest known units and in w1 often no aircraft.
 `tools/make_war.py` writes the template and gives the measured runs behind each number.
 
 ## Measure what each of several mods costs

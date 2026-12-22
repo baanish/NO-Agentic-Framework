@@ -2201,11 +2201,11 @@ separate entry with `min` for each required fault.
   controller and the game's sound at 1x, with a `Takeover: <key> to return` box in the corner, until
   the key again locks and mutes as before. Each toggle is an `owner_takeover` or `owner_return`
   event with `takeover_key` and `mission_time_s`, and an Info line in `LogOutput.log`.
-- On a takeover the framework lets go of what it was flying, holding (`act`) or framing (an attached
-  or cockpit camera), and the owner's own input flies the aircraft and opens free cam or the pause
-  menu. While the owner holds the controls, a launch session refuses `fly`, `act`, `respawn`,
-  `camera`, `video`, `hangar`, `config_menu` and `input` from `call`. In a group only the host's
-  window takes over.
+- When the key takes over, the framework lets go of what it was flying, holding (`act`) or framing
+  (an attached or cockpit camera), and the owner's own input flies the aircraft and opens free cam
+  or the pause menu. While the owner holds the controls, a launch session refuses `fly`, `act`,
+  `respawn`, `camera`, `video`, `hangar`, `config_menu` and `input` from `call`. In a group only the
+  host's window takes over.
 - The panel key (F7 by default) opens an IMGUI panel that works with input locked. Its views
   (cockpit, and orbits of `own` behind, side, front quarter and below at 60, 150 or 400 m) move the
   camera alone, `owner_view` in the trace, and the run goes on. Its other buttons (hold, takeoff,
