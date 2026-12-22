@@ -290,7 +290,7 @@ Things that shift these numbers:
 - **Frame cap.** Saved prefs leave the frame rate uncapped (`FpsLimit -1`, `Vsync 0`), so every rendered peer needs `-limitframerate`.
 - **Core placement.** For a load test, give the server the performance cores and the clients the efficiency cores with `Process.ProcessorAffinity`, or the clients' cost shows up as server slowness (inferred).
 
-The scripts under `tools/stress/` write the large-group scenarios these numbers came from; each one's header says what it writes and how to run it. `make_formation.py` and `make_formation.ps1` build a mission and a scenario of N airborne peers in a column, `make_escalation.ps1` a scenario of N bots joining the game's own Escalation mission, which `extract_mission.py` copies out of your game's data (never committed), and `set_allowance.py` raises a mission's join allowance so the bots can afford their aircraft.
+The 60 fps host and headless client rows come from one private loopback group: a rendered host and eight headless clients in a copy of `group_airborne` with more player slots, every aircraft flown by the game's AI for 60 s while each process's CPU and memory were sampled. To load a server the same way, start from `examples/group/headless_client.scenario.jsonc`.
 
 For comparison, notestpilot measured headless clients of the Linux dedicated-server build, not retail Windows, on a 4 vCPU VM: 0.55 to 1.0 core and 1.1 to 1.24 GB each at 60 fps, and a server at 0.6 to 1.2 cores with 2 to 4 clients.
 
