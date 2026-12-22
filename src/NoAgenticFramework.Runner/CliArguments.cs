@@ -15,7 +15,6 @@ internal static class CliArguments
         ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "units", "seed", "stop-if-running", "stop-on-failure", "rerun", "receipt"],
         ["batch"] = ["game-dir", "resolution", "speed", "realtime", "uncapped", "no-rawinput", "game-arg", "potato", "headless", "units", "seed"],
         ["prune"] = ["root", "older-than", "media", "all", "apply"],
-        ["replay"] = ["game-dir"],
         ["doctor"] = ["game-dir"], ["game-version"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = ["any-folder"], ["mcp"] = [], ["version"] = [],
     };
     internal static readonly string[] Values = ["units", "seed", "game-dir", "resolution", "monitor", "save-mission", "speed", "game-arg", "join", "grep", "kind", "peer", "limit", "root", "older-than", "stop-if-running"];
@@ -55,7 +54,6 @@ internal static class CliArguments
         status [<run folder>]: prints whether a session is live and whether the last restore finished.
         digest <run folder>: prints a finished run's verdict and every step that did not pass.
         trace <run folder> [--grep <text>] [--kind h|s|e|c|l|truth] [--peer <name>] [--limit <n>]: prints matching trace lines.
-        replay <run folder> [--game-dir <dir>]: runs a seeded run again with the same commands.
         doctor [--game-dir <dir>]: checks everything a launch needs, without launching.
         game-version [<file or mod folder> ...] [--game-dir <dir>]: prints the game's version, or checks a mod's labels against it.
         prune [--root <dir>] [--older-than <days>] [--media|--all] [--apply]: prints what it would clear from old run folders, and clears it only when told to apply.
@@ -166,9 +164,9 @@ internal static class CliArguments
         bool queueLint = args is ["lint", var path, ..] && RunQueue.IsQueuePath(path);
         if (queueLint) flags = ["game-dir"];
         string valid = $"valid arguments for {args[0]}: " + (queueLint ? "<file>.queue " : args[0] is "run" or "launch" or "lint" ? "<scenario> " : args[0] == "batch" ? "<scenario> ... " : args[0] == "game-version" ? "<file or mod folder> ... "
-            : args[0] == "smoke" ? "<entry> " : args[0] == "queue" ? "<queue file> " : args[0] is "digest" or "trace" or "replay" ? "<run folder> " : args[0] == "call" ? "<command> key=value ... " : "")
+            : args[0] == "smoke" ? "<entry> " : args[0] == "queue" ? "<queue file> " : args[0] is "digest" or "trace" ? "<run folder> " : args[0] == "call" ? "<command> key=value ... " : "")
             + string.Join(", ", flags.Select(f => "--" + f));
-        int positional = args[0] is "run" or "launch" or "smoke" or "queue" or "digest" or "trace" or "replay" or "call" || args[0] == "lint" && (queueLint || !args.Contains("--list")) ? 1 : 0;
+        int positional = args[0] is "run" or "launch" or "smoke" or "queue" or "digest" or "trace" or "call" || args[0] == "lint" && (queueLint || !args.Contains("--list")) ? 1 : 0;
         if (args[0] is "batch" or "game-version") positional = args.Skip(1).TakeWhile(a => !a.StartsWith("--")).Count();
         if (args[0] == "batch" && positional == 0) return "a batch needs at least one scenario; " + valid;
         if (positional == 1 && (args.Length < 2 || args[1].StartsWith("--"))) return "missing argument; " + valid;

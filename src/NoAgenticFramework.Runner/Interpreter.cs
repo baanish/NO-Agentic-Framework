@@ -102,21 +102,8 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
             Ready = true;
             tick();
-            replayFrom = trace.Records.Count;
-            foreach (var step in scenario.Steps.Where(s => s.Replayed))
-            {
-                CheckStop();
-                var queued = Command(step, queueOnly: true);
-                if (queued.Outcome != Outcome.Pass)
-                {
-                    Gate(Outcome.Inconclusive, queued.Detail);
-                    AwaitOwner();
-                    return;
-                }
-            }
             int? commandFrom = null;
             Handoff? handoff = null;
-            int watchedThrough = 0;
             for (int index = 0; index < scenario.Steps.Count; index++)
             {
                 CheckStop();
@@ -195,15 +182,6 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     return;
                 }
 
-                if (watch && handoff is not null) watchedThrough = handoff.Samples;
-                if (step.Replayed)
-                {
-                    int start = replayFrom - 1;
-                    var frame = trace.Records[start].Text(RecordFields.Frame);
-                    while (start > 0 && trace.Records[start - 1].Text(RecordFields.Frame) == frame) start--;
-                    commandFrom = Math.Min(commandFrom ?? from, start);
-                    handoff = new Handoff(current, Math.Max(watchedThrough, replayFrom), commandFrom.Value);
-                }
                 commandFrom = CommandWindow(step, commandFrom, from);
                 if (!FinishVideos(wait: false))
                 {
@@ -835,9 +813,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         return result.Outcome == Outcome.Pass || Gate(Outcome.Inconclusive, result.Detail);
     }
 
-    int replayFrom;
-
-    StepResult Command(Step step, bool clientDamage = false, bool queueOnly = false)
+    StepResult Command(Step step, bool clientDamage = false)
     {
         if (Takeover() is not null)
         {
@@ -847,11 +823,6 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         int from = trace.Records.Count;
         try
         {
-            if (step.Replayed && !queueOnly)
-            {
-                var error = AwaitStamped(step, replayFrom);
-                return new StepResult(step.Kind, step.Label, error is null ? Outcome.Pass : Outcome.Inconclusive, trace.LatestT, error ?? "replayed");
-            }
             JsonElement reply;
             if (clientDamage)
             {
@@ -896,7 +867,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     $"setup: {step.Kind} reached the game after its step had passed, so it runs late on step {reply.GetProperty(CommandArgs.AtStep)}; stamp a later step");
             }
 
-            if (!queueOnly && reply.TryGetProperty(ReplyFields.Queued, out _) && AwaitStamped(step, from) is { } unrun)
+            if (reply.TryGetProperty(ReplyFields.Queued, out _) && AwaitStamped(step, from) is { } unrun)
             {
                 return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, unrun);
             }
@@ -1166,7 +1137,6 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 if (ran.Kind != RecordKinds.Command || ran.Text(RecordFields.Name) != step.Kind
                     || (!ran.Fields.ContainsKey(RecordFields.Reply + "." + ReplyFields.RanAtStep) && ran.Fields.GetValueOrDefault(RecordFields.Reply + "." + ReplyFields.Ok) is not false))
                     continue;
-                if (step.Replayed) replayFrom = seen + 1;
                 return ran.Fields.GetValueOrDefault(RecordFields.Reply + "." + ReplyFields.Ok) is true ? null
                     : $"setup: {step.Kind} refused on its step: {ran.Text(RecordFields.Reply + "." + ReplyFields.Refused)}";
             }
