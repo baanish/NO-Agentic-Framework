@@ -18,7 +18,7 @@ internal static class RunGameTests
         ("a run.json written before games existed is left without them", OlderRecord),
         ("a game that exited has its exit time, exit code and the cause the runner gives it", ExitRead),
         ("a game that exits with no quit delivered, or before its kill, ended by itself", EndedItself),
-        ("a killed game Windows takes 12 s to finish ending is gone from the process list when the kill returns", SlowKill),
+        ("a killed game Windows takes 12 s to finish ending is gone from the process list when stop returns", SlowKill),
         ("a quit accepted in the trace still counts when the reply is lost", LostQuitReply),
         ("an NTSTATUS error code is a crash only from a game that ended by itself, not one killed (0xFFFFFFFF) or asked to quit", CrashCodes),
         ("the story's Exit line tells each game's end by peer and names a crash's or a shutdown fault's code in hex", ExitLine),
@@ -119,15 +119,16 @@ internal static class RunGameTests
     {
         WindowsOnly("a debugger holds the process in the list after its exit code is set");
         using var game = Child("60", 0);
+        int pid = game.Id;
         string name = game.ProcessName;
-        using var attached = new ManualResetEventSlim();
+        var attached = new ManualResetEventSlim();
         bool held = false;
         var debugger = new Thread(() =>
         {
             const int ExitProcess = 5;
             const uint Continue = 0x00010002;
             var debugEvent = new byte[256];
-            if (!DebugActiveProcess(game.Id))
+            if (!DebugActiveProcess(pid))
             {
                 return;
             }
@@ -141,11 +142,13 @@ internal static class RunGameTests
             }
         }) { IsBackground = true };
         debugger.Start();
-        Expect(attached.Wait(10_000), "the debugger attached");
-        RunEnding.Kill(game);
-        bool listed = Game.ProcessPids(name).Contains(game.Id);
+        bool ready = attached.Wait(10_000);
+        game.Kill();
+        Expect(ready, "the debugger attached");
+        RunEnding.Stop(game, null);
+        bool listed = Game.ProcessPids(name).Contains(pid);
         debugger.Join();
-        Expect(held && !listed, $"exit held {held}, still listed after the kill {listed}");
+        Expect(held && !listed, $"exit held {held}, still listed after the stop {listed}");
     }
 
     sealed class LostReply(Process game) : Channel(0)

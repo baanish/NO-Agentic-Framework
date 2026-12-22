@@ -88,14 +88,15 @@ internal static class RunEnding
     }
 
     /// <summary>
-    /// Kills a game, waits until it is gone, and returns who ended it: <see cref="GameExit.Itself"/> when it had already exited,
-    /// so a game that crashed while the runner was stopping another keeps its crash.
+    /// Kills a game, waits up to 10 s for it to go, and returns who ended it: <see cref="GameExit.Itself"/> when it had already
+    /// exited, so a game that crashed while the runner was stopping another keeps its crash. A group's games are killed one after
+    /// another, so the longer <see cref="ExitWaitMs"/> is left to <see cref="Stop"/>, once every one has been killed.
     /// </summary>
     internal static string Kill(Process game)
     {
         string cause = game.HasExited ? GameExit.Itself : GameExit.Killed;
         game.Kill();
-        game.WaitForExit(ExitWaitMs);
+        game.WaitForExit(10_000);
         return cause;
     }
 
