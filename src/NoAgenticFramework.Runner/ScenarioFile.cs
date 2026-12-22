@@ -401,15 +401,23 @@ public static class ScenarioFile
             else
             {
                 string missionJson = File.ReadAllText(missionFile);
-                errors.AddRange(MissionLint.Errors(missionJson, peers.Count, peers.Where(p => p.SpawnAt is not null).Select(p => (p.Name, p.SpawnAt!)).ToList(), steamHost, observe, joined)
-                    .Select(e => $"mission {mission}: {e}"));
-                units = MissionLint.ContactNames(missionJson, group: peers.Count > 0 || steamHost && !joined);
-                if (!observe && !joined) slots = MissionLint.PlayerSlots(missionJson);
-                aircraft = MissionLint.AircraftNames(missionJson);
-                landings = MissionLint.LandingNames(missionJson);
-                airbases = MissionLint.LandingNames(missionJson, includeShips: false);
-                if (root.TryGetProperty("wind", out _) && !MissionLint.HasEnvironment(missionJson))
-                    errors.Add($"wind: mission {mission} has no \"environment\" object to set it in");
+                try
+                {
+                    errors.AddRange(MissionLint.Errors(missionJson, peers.Count, peers.Where(p => p.SpawnAt is not null).Select(p => (p.Name, p.SpawnAt!)).ToList(), steamHost, observe, joined)
+                        .Select(e => $"mission {mission}: {e}"));
+                    units = MissionLint.ContactNames(missionJson, group: peers.Count > 0 || steamHost && !joined);
+                    if (!observe && !joined) slots = MissionLint.PlayerSlots(missionJson);
+                    aircraft = MissionLint.AircraftNames(missionJson);
+                    landings = MissionLint.LandingNames(missionJson);
+                    airbases = MissionLint.LandingNames(missionJson, includeShips: false);
+                    if (root.TryGetProperty("wind", out _) && !MissionLint.HasEnvironment(missionJson))
+                        errors.Add($"wind: mission {mission} has no \"environment\" object to set it in");
+                }
+                catch (JsonException e)
+                {
+                    errors.Add($"mission {mission}: not valid JSON: {e.Message}");
+                    landings = airbases = new();
+                }
             }
         }
 
