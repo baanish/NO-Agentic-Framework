@@ -161,7 +161,7 @@ internal static class Interactive
         say($"recovering the {marker.Kind} session in {marker.Run}, whose game is gone");
 
         // A killed game stays in the process list a moment after it exits, and the restore refuses while one is listed.
-        for (var until = DateTime.UtcNow.AddSeconds(10); DateTime.UtcNow < until && Process.GetProcessesByName(Game.ProcessName).Any(p => marker.Pids.Contains(p.Id));)
+        for (var until = DateTime.UtcNow.AddMilliseconds(RunEnding.ExitWaitMs); DateTime.UtcNow < until && Process.GetProcessesByName(Game.ProcessName).Any(p => marker.Pids.Contains(p.Id));)
         {
             Thread.Sleep(250);
         }

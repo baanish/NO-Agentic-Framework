@@ -776,6 +776,9 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   kind records it. A batch member and each queue run end their game as a single run does. All three
   fields stay null while the game runs and whenever `exited_utc` does, since no process handle
   outlives a runner that didn't see the exit.
+- After a kill the runner waits up to 60 s for Windows to finish ending the game, since the restore
+  refuses while any Nuclear Option is listed. If one still is, the run is INCONCLUSIVE `harness:`
+  with its PID, which `games` lists when it is the run's own, and the next command restores.
 - Steam keeps naming the game in `HKCU\Software\Valve\Steam` `RunningAppID` for a few seconds after
   it exits, so on Windows a run's restore, `stop` and recovery wait up to 10 s for that value to
   clear before they return, and a caller's own check of it before its next launch sees the game

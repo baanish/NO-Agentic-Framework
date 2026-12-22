@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using NoAgenticFramework.Runner;
 using static NoAgenticFramework.Tests.Program;
@@ -17,6 +18,7 @@ internal static class RunGameTests
         ("a run.json written before games existed is left without them", OlderRecord),
         ("a game that exited has its exit time, exit code and the cause the runner gives it", ExitRead),
         ("a game that exits with no quit delivered, or before its kill, ended by itself", EndedItself),
+        ("a killed game Windows takes 12 s to finish ending is gone from the process list when the kill returns", SlowKill),
         ("a quit accepted in the trace still counts when the reply is lost", LostQuitReply),
         ("an NTSTATUS error code is a crash only from a game that ended by itself, not one killed (0xFFFFFFFF) or asked to quit", CrashCodes),
         ("the story's Exit line tells each game's end by peer and names a crash's or a shutdown fault's code in hex", ExitLine),
@@ -102,6 +104,48 @@ internal static class RunGameTests
 
         using var running = Child("30", 0);
         ExpectText(RunEnding.Kill(running), GameExit.Killed);
+    }
+
+    [DllImport("kernel32.dll")]
+    static extern bool DebugActiveProcess(int pid);
+
+    [DllImport("kernel32.dll")]
+    static extern bool WaitForDebugEvent(byte[] debugEvent, uint milliseconds);
+
+    [DllImport("kernel32.dll")]
+    static extern bool ContinueDebugEvent(int pid, int thread, uint status);
+
+    static void SlowKill()
+    {
+        WindowsOnly("a debugger holds the process in the list after its exit code is set");
+        using var game = Child("60", 0);
+        string name = game.ProcessName;
+        using var attached = new ManualResetEventSlim();
+        bool held = false;
+        var debugger = new Thread(() =>
+        {
+            const int ExitProcess = 5;
+            const uint Continue = 0x00010002;
+            var debugEvent = new byte[256];
+            if (!DebugActiveProcess(game.Id))
+            {
+                return;
+            }
+
+            while (!held && WaitForDebugEvent(debugEvent, 30_000))
+            {
+                attached.Set();
+                held = BitConverter.ToInt32(debugEvent, 0) == ExitProcess;
+                Thread.Sleep(held ? 12_000 : 0);
+                ContinueDebugEvent(BitConverter.ToInt32(debugEvent, 4), BitConverter.ToInt32(debugEvent, 8), Continue);
+            }
+        }) { IsBackground = true };
+        debugger.Start();
+        Expect(attached.Wait(10_000), "the debugger attached");
+        RunEnding.Kill(game);
+        bool listed = Game.ProcessPids(name).Contains(game.Id);
+        debugger.Join();
+        Expect(held && !listed, $"exit held {held}, still listed after the kill {listed}");
     }
 
     sealed class LostReply(Process game) : Channel(0)
