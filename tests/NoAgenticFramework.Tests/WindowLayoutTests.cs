@@ -8,7 +8,7 @@ internal static class WindowLayoutTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
-        ("2 windows sit side by side, 3 or 4 in 2x2, 5 to 9 in 3 columns, each in its own cell inside a work area left of the primary", GridCells),
+        ("a lone borderless window fills the work area at 16:9, 2 windows sit side by side, 3 or 4 in 2x2, 5 to 9 in 3 columns, each in its own cell inside a work area left of the primary", GridCells),
         ("--monitor picks the one monitor of a size and orientation, or the primary, and names every monitor when none, several or a bad selector", PickDisplay),
         ("--monitor's window fills a monitor left of the primary, or sits centred on it at a smaller --resolution", CenteredWindow),
         ("2 to 9 tiled bordered windows, title bar and border included, sit inside the work area apart, at --resolution's size when given", TiledWindows),
@@ -81,6 +81,7 @@ internal static class WindowLayoutTests
 
         // A monitor left of the primary has negative coordinates, and its work area stops above a 40 px taskbar.
         var area = new Rect(-1920, 0, 0, 1040);
+        ExpectText(WindowLayout.TiledClient(area, 0, 1, default, null).ToString(), "1848x1039 at (-1884,0)");
         foreach (int n in Enumerable.Range(2, 8))
         {
             var cells = Enumerable.Range(0, n).Select(i => WindowLayout.TiledClient(area, i, n, default, null)).ToList();
