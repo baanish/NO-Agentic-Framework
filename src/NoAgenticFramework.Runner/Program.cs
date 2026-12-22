@@ -1596,7 +1596,8 @@ internal static class Program
         RunEnding.CompressTraces(peers.Select(p => p.Dir), results, verdict.Reason);
         var files = RunEnding.Files(runDir, verdict: true);
         string tested = string.Join(", ", underTest.Select(u => u.Source).Distinct());
-        var speedReport = SpeedPlan.Report(speed, sampleHz, trace.Records);
+        var speedReport = SpeedPlan.Report(speed, sampleHz, trace.Records,
+            headlessHelps: !options.Headless && !options.Stage && SpeedPlan.HeadlessHelps(Session.Command!, scenario));
         var summary = new RunSummary
         {
             Verdict = Verdict.Word(verdict.Outcome), Reason = verdict.Reason, ExitCode = verdict.ExitCode,

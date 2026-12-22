@@ -477,13 +477,13 @@ is free, wait.
 - To find a PC's safe N, run the MEASURED scenario you mean to batch at 1x (`--realtime`, with no
   `time` or `freeze` step) and at the `--resolution` you mean to batch at, and raise N one game at a
   time. Without `--resolution` each frame shrinks to its cell as N grows, so size with the one you
-  will pass. Stop at the first N where a member's sim time falls behind wall time or, with every game
+  will pass. Stop at the first N where a member falls behind its speed alone or, with every game
   running, the commit charge comes within 4 GB of the commit limit (Task Manager's Performance,
   Memory, Committed, or the `\Memory\Committed Bytes` and `\Memory\Commit Limit` counters). A member
-  falls behind when its trace's `t` gains less than its `rt` across the whole stretch every game
-  runs (under 1.000 sim seconds per wall second), or when it ends INCONCLUSIVE
-  `harness: sim time stopped`. The trace rounds `t` and `rt` to the millisecond, so two neighbouring
-  samples are too close to judge. Use the largest N clear of both. That N holds for that scenario's
+  falls behind when the `Speed:` line in its story and digest shows it played 0.05x or more slower
+  than the same scenario did alone ("Time and sampling"), or when it ends INCONCLUSIVE
+  `harness: sim time stopped`. Size with a scenario that plays for a minute or more, since the hitch
+  at a mission's start weighs on a short one. Use the largest N clear of both. That N holds for that scenario's
   mission, mods, flags and resolution, so find it again for a heavier one. Each game kept about 2
   to 4 GB in RAM on the PCs measured; a rendered game commits about 4 GB at 1280x720
   (`docs/MULTIPLAYER.md`, "What each peer costs"), more at a larger `--resolution`, and CPU can run
@@ -1203,6 +1203,18 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   - 1x by default for `fly mode=ai`, held `act`s and groups.
   - Nothing is injected into a scenario with its own `time` steps, nor from a `freeze` through its
     `unfreeze`.
+- The `Speed:` line in the story and the digest also says what the run really played at, for example
+  `Played at 0.61x of 1x asked, over 240 s of running mission.` The first number is sim seconds per
+  wall second while the mission ran. Boot, a restart's loading and any time at scale 0 (a pause, a
+  `freeze`, the end screen) are left out. The second is the time scale asked for, averaged over the
+  same wall seconds, so a run that mixes 1x and 4x is held to what each stretch asked for.
+  - Below 0.9x of what was asked, the line adds `Slow:`, and suggests `--headless` when the command
+    takes it and no step takes a picture or video or measures frame time. It is a note only: it
+    never changes the verdict or the exit code.
+  - A mission that runs only a few seconds can read slow from the hitch as it starts.
+  - An advance under `time lockstep` counts as 1x asked, though it plays at the frame rate.
+  - `verdict.json` holds the same under `speed.played`: `realised`, `asked`, `running_s` and
+    `note`. It is null when no mission ran, and a group's is its host's.
 - Holds, waits and step deadlines remain sim seconds, except during a lockstep hold or between a
   `freeze` and its `unfreeze`. The run timeout and the 5 wall-second stall check use wall time.
   A group refuses `time`.
@@ -2157,9 +2169,9 @@ carries the same fields.
 ## Reading a result
 
 - Exit code 0 PASS (or MEASURED), 1 FAIL, 2 INCONCLUSIVE.
-- `--digest` on `run`, `smoke` or `selftest` prints only the verdict line, every step that did not
-  pass with the values that decided it, the steps never run, other mods' noise as one count and the
-  run folder: a few lines for a pass, about 1 to 2k tokens for a failure.
+- `--digest` on `run`, `smoke` or `selftest` prints only the verdict line, the speed the run played
+  at, every step that did not pass with the values that decided it, the steps never run, other mods'
+  noise as one count and the run folder: a few lines for a pass, about 1 to 2k tokens for a failure.
   `no-agentic digest <run folder>` prints the same for a finished run.
 - Read the digest or `story.md` first. `story.md` is the narrative; `verdict.json` is the result.
 - Every run and launch session records, before launch, the path, SHA-256 and version of the runner,

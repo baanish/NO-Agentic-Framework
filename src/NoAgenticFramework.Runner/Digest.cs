@@ -6,7 +6,7 @@ namespace NoAgenticFramework.Runner;
 /// <summary>
 /// A finished run as verdict.json keeps it: the verdict and its reason, the verdict line the run printed, the notes a reader
 /// needs before the reason (<see cref="Verdict.PlayerLoss"/>), every step result, what each record step read, the scenario
-/// steps the run stopped before, other mods' noise, and the sim speed it played at with every switch (<see cref="SpeedReport"/>).
+/// steps the run stopped before, other mods' noise, and the sim speed it asked for and played at with every switch (<see cref="SpeedReport"/>).
 /// </summary>
 public sealed record RunSummary
 {
@@ -24,7 +24,7 @@ public sealed record RunSummary
 }
 
 /// <summary>
-/// What a run prints at its end. Every run prints the verdict block: the verdict line, the notes, the reason, the noise as one
+/// What a run prints at its end. Every run prints the verdict block: the verdict line, the notes, the reason, the speed, the noise as one
 /// count line, and the run folder with its files. <c>--digest</c> and <c>no-agentic digest &lt;run folder&gt;</c> print the
 /// digest instead, the cheap read for an agent: the same block with every step that did not pass told as story.md tells
 /// it (the values that decided it, then the state), each step never run, and the folder alone. A few lines for a pass, about
@@ -72,6 +72,7 @@ public static class Digest
     }
 
     static IEnumerable<string> Head(RunSummary run) => run.Notes.Prepend(run.Headline).Select((l, i) => i == 0 ? l : "  " + l).Append("  " + run.Reason)
+        .Concat(SpeedPlan.DigestLine(run.Speed) is { } speed ? ["  " + speed] : Array.Empty<string>())
         .Concat(run.Artifacts.Select(l => "  " + l));
 
     static IEnumerable<string> NoiseLine(RunSummary run) => run.Noise.Count == 0 ? Array.Empty<string>()
