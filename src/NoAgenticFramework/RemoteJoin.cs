@@ -111,15 +111,7 @@ sealed class RemoteJoin
             }
         }
 
-        var (socket, address, port, password, error) = JoinRules.Parse(text);
-        if (error is not null)
-        {
-            // The runner refuses a bad --join target before launch, so this is only a guard.
-            started = true;
-            requestQuit("join target: " + error);
-            return;
-        }
-
+        var (socket, address, port, password, _) = JoinRules.Parse(text);
         started = true;
         var options = socket == JoinRules.Steam ? new ConnectOptions(SocketType.Steam, address) : new ConnectOptions(SocketType.UDP, address, port);
         if (!string.IsNullOrEmpty(password))

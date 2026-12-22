@@ -30,7 +30,6 @@ internal static class FlightTelemetry
     static Vector3 apError, steer;
     static GlobalPosition aim;
     static AccessTools.FieldRef<AIPilotLandingState, Airbase.Runway.RunwayUsage>? landingRunway;
-    static AccessTools.FieldRef<AIPilotShortLandingState, Airbase.Runway.RunwayUsage>? shortLandingRunway;
 
     static readonly List<IEngine> engines = new();
 
@@ -66,13 +65,10 @@ internal static class FlightTelemetry
         try
         {
             landingRunway = AccessTools.FieldRefAccess<AIPilotLandingState, Airbase.Runway.RunwayUsage>("runwayUsage");
-            shortLandingRunway = AccessTools.FieldRefAccess<AIPilotShortLandingState, Airbase.Runway.RunwayUsage>("runwayUsage");
         }
         catch (Exception e)
         {
-            landingRunway = null;
-            shortLandingRunway = null;
-            Plugin.Log.LogWarning($"own.land is left out of the sample: a runwayUsage field it reads is missing or changed in this game build: {e.Message}");
+            Plugin.Log.LogWarning($"own.land is left out of the sample: the runwayUsage field it reads is missing or changed in this game build: {e.Message}");
         }
 
         foreach (var (missing, group) in new[] { (filter, "own.ctl"), (fbw, "own.fbw"), (apply, "own.ap"), (autoAim, "own.ap") })
@@ -146,13 +142,7 @@ internal static class FlightTelemetry
             w.WriteEndObject();
         }
 
-        Airbase.Runway.RunwayUsage? picked = pilot switch
-        {
-            AIPilotLandingState landing when landingRunway != null => landingRunway(landing),
-            AIPilotShortLandingState shortLanding when shortLandingRunway != null => shortLandingRunway(shortLanding),
-            _ => null,
-        };
-        if (picked is { Runway: not null } usage)
+        if (pilot is AIPilotLandingState landing && landingRunway?.Invoke(landing) is { Runway: not null } usage)
         {
             Vector3 fromTouchdown = ac.GlobalPosition() - usage.GetTouchdownPoint();
             var direction = usage.GetDirection();

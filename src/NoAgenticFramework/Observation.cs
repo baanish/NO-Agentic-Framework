@@ -440,7 +440,7 @@ internal sealed class Observation
         }
         else if (Fly.Engaged && ac != null)
         {
-            if (Fly.Helicopter || Fly.Mode == CommandArgs.ModePath) Field(w, F.AltErrM, Round(FlightRules.HeightError(ac.radarAlt, Fly.AltAglM)));
+            if (Fly.Helicopter || Fly.Mode == CommandArgs.ModePath) Field(w, F.AltErrM, Round(ac.radarAlt - Fly.AltAglM));
             else if (Fly.HoldsAltitude) Field(w, F.AltErrM, Round(ac.GlobalPosition().y - Fly.AltMslM));
             if (!Fly.Turning) Field(w, F.HdgErrDeg, Round(Mathf.DeltaAngle(Fly.HdgDeg, (float)heading)));
         }

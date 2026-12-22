@@ -56,11 +56,8 @@ public static class AiRules
         return points;
     }
 
-    /// <summary>Whether an aircraft <paramref name="dx"/> east and <paramref name="dz"/> north of a point has reached it.</summary>
-    public static bool Reached(double dx, double dz) => Reached(dx, dz, helicopter: false);
-
     /// <summary>Whether an aircraft, a helicopter when <paramref name="helicopter"/>, <paramref name="dx"/> east and <paramref name="dz"/> north of a point has reached it.</summary>
-    public static bool Reached(double dx, double dz, bool helicopter) =>
+    public static bool Reached(double dx, double dz, bool helicopter = false) =>
         dx * dx + dz * dz < Math.Pow(helicopter ? HelicopterPointReachedM : PointReachedM, 2);
 
     /// <summary>One pilot by identity. Keep steering toward the last point after reaching it.</summary>

@@ -295,8 +295,6 @@ public static class CosmeticRandom
     public static float get_value() => Leave(Enter(), UnityEngine.Random.value);
     public static Vector3 get_insideUnitSphere() => Leave(Enter(), UnityEngine.Random.insideUnitSphere);
     public static Vector2 get_insideUnitCircle() => Leave(Enter(), UnityEngine.Random.insideUnitCircle);
-    public static Vector3 get_onUnitSphere() => Leave(Enter(), UnityEngine.Random.onUnitSphere);
-    public static Quaternion get_rotation() => Leave(Enter(), UnityEngine.Random.rotation);
     public static float Range(float min, float max) => Leave(Enter(), UnityEngine.Random.Range(min, max));
     public static int Range(int min, int max) => Leave(Enter(), UnityEngine.Random.Range(min, max));
 }
