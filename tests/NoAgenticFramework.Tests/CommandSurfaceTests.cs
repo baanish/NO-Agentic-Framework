@@ -104,7 +104,7 @@ internal static class CommandSurfaceTests
 
     static void Activation()
     {
-        foreach (string[] args in new string[][] { ["run", "x"], ["run", "x", "--show"], ["run", "x", "--no-activate"], ["launch", "x"], ["smoke", "x"], ["selftest"], ["sweep", "x"], ["queue", "x"] })
+        foreach (string[] args in new string[][] { ["run", "x"], ["run", "x", "--show"], ["run", "x", "--no-activate"], ["launch", "x"], ["smoke", "x"], ["selftest"], ["queue", "x"] })
             Expect(CliArguments.NoActivate(args), string.Join(' ', args));
         foreach (string[] args in new string[][] { ["run", "x", "--activate"], ["launch", "x", "--activate"], ["launch", "x", "--input"], ["launch", "x", "--stage"] })
             Expect(!CliArguments.NoActivate(args), string.Join(' ', args));
@@ -114,9 +114,9 @@ internal static class CommandSurfaceTests
     {
         foreach (string[] args in new string[][] { ["run", "x", "realtime=true"], ["launch", "x", "--typo"], ["stop", "extra"], ["selftest", "--game-dir"], ["smoke", "x", "--show", "--show"], ["doctor", "--game-dir", "--show"] })
             ExpectContains(CliArguments.Validate(args) ?? "", "valid arguments");
-        foreach (string[] args in new string[][] { ["run", "x", "--realtime", "--uncapped"], ["launch", "x", "--input"], ["sweep", "x", "--potato"], ["queue", "x", "--realtime", "--headless"], ["run", "x", "--headless"], ["launch", "x", "--headless"], ["doctor", "--game-dir", "x"], ["status"], ["status", "folder"], ["call", "state", "tier=truth"], ["trace", "x", "--kind", "s", "--grep", "fly", "--peer", "host"] })
+        foreach (string[] args in new string[][] { ["run", "x", "--realtime", "--uncapped"], ["launch", "x", "--input"], ["smoke", "x", "--potato"], ["queue", "x", "--realtime", "--headless"], ["run", "x", "--headless"], ["launch", "x", "--headless"], ["doctor", "--game-dir", "x"], ["status"], ["status", "folder"], ["call", "state", "tier=truth"], ["trace", "x", "--kind", "s", "--grep", "fly", "--peer", "host"] })
             Expect(CliArguments.Validate(args) is null, string.Join(' ', args));
-        ExpectContains(CliArguments.Validate(["bogus"])!, "valid commands");
+        ExpectContains(CliArguments.Validate(["bogus"])!, "unknown command 'bogus'; valid commands: run, ");
         ExpectContains(CliArguments.Validate(["batch"]) ?? "", "a batch needs at least one scenario");
         Expect(CliArguments.Validate(["batch", "x"]) is null, "one scenario runs alone");
         ExpectContains(CliArguments.Validate(["batch", "x", "--headless", "y"]) ?? "", "unknown or repeated argument 'y'");
@@ -244,16 +244,16 @@ internal static class CommandSurfaceTests
 
     static void StatusOwner()
     {
-        var sweep = Session.ParseMarker(File.ReadAllText(Fixture(Path.Combine("status", "sweep.session.json"))))!;
+        var queue = Session.ParseMarker(File.ReadAllText(Fixture(Path.Combine("status", "queue.session.json"))))!;
         static string Owner(JsonObject o) => string.Join('|', new[] { "live", "pid", "kind", "command", "command_folder", "session_runner", "restore_pending" }
             .Select(k => o[k]?.ToJsonString() ?? "null"));
-        ExpectText(Owner(RunnerDiagnostics.Describe(sweep, true, sweep.Run, null)),
-            """true|4242|"run"|"sweep"|"C:\\mod\\.agentic\\sweeps\\20261207-101200-mods"|"C:\\scratch\\tool\\NoAgenticFramework.Runner.exe"|false""");
-        ExpectText(Owner(RunnerDiagnostics.Describe(null, false, sweep.Run, null, last: sweep)),
-            """false|null|null|"sweep"|"C:\\mod\\.agentic\\sweeps\\20261207-101200-mods"|"C:\\scratch\\tool\\NoAgenticFramework.Runner.exe"|false""");
-        ExpectText(Owner(RunnerDiagnostics.Describe(null, false, "another folder", null, last: sweep)), "false|null|null|null|null|null|false");
-        var other = RunnerDiagnostics.Describe(sweep, true, "another folder", null)["other_session"]!;
-        ExpectText($"{other["live"]}|{other["command"]}|{other["command_folder"]}", @"true|sweep|C:\mod\.agentic\sweeps\20261207-101200-mods");
+        ExpectText(Owner(RunnerDiagnostics.Describe(queue, true, queue.Run, null)),
+            """true|4242|"run"|"queue"|"C:\\mod\\.agentic\\queues\\nightly.queue"|"C:\\scratch\\tool\\NoAgenticFramework.Runner.exe"|false""");
+        ExpectText(Owner(RunnerDiagnostics.Describe(null, false, queue.Run, null, last: queue)),
+            """false|null|null|"queue"|"C:\\mod\\.agentic\\queues\\nightly.queue"|"C:\\scratch\\tool\\NoAgenticFramework.Runner.exe"|false""");
+        ExpectText(Owner(RunnerDiagnostics.Describe(null, false, "another folder", null, last: queue)), "false|null|null|null|null|null|false");
+        var other = RunnerDiagnostics.Describe(queue, true, "another folder", null)["other_session"]!;
+        ExpectText($"{other["live"]}|{other["command"]}|{other["command_folder"]}", @"true|queue|C:\mod\.agentic\queues\nightly.queue");
         var older = Session.ParseMarker(File.ReadAllText(Fixture(Path.Combine("status", "older-runner.session.json"))))!;
         ExpectText(Owner(RunnerDiagnostics.Describe(older, true, older.Run, null)), """true|7|"launch"|null|null|null|false""");
         ExpectText(string.Join(',', Session.BatchGames(Fixture(Path.Combine("status", "batch")))), "4242,4343");

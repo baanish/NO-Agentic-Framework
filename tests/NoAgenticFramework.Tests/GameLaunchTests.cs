@@ -21,7 +21,7 @@ internal static class GameLaunchTests
         ("launches select Raw Input unless the caller keeps the saved setting or names an input source", InputSource),
         ("--game-arg refuses an argument the runner sets, in any case", GameArgRefusals),
         ("--game-arg refuses the game's mission writers before launch", MissionWriters),
-        ("--game-arg repeats, on smoke, selftest, batch and sweep too, and reaches each batch member; it may carry a --doorstop- value to its refusal; --steam is run's and launch's", CliFlags),
+        ("--game-arg repeats, on smoke, selftest and batch too, and reaches each batch member; it may carry a --doorstop- value to its refusal; --steam is run's and launch's", CliFlags),
         ("MCP passes steam and each game_arg item to the CLI", McpFlags),
         ("status reports how the game was started and its extra arguments", Status),
         ("the session rule refuses session 0, where ssh shells run, naming the desktop session to run from, and passes any other session id", DesktopSession),
@@ -185,7 +185,6 @@ internal static class GameLaunchTests
         Expect(CliArguments.Validate(["smoke", "x", "--game-arg", "-rawinput", "--game-arg", "-a"]) is null, "smoke --game-arg");
         Expect(CliArguments.Validate(["selftest", "--game-arg", "-rawinput", "--game-arg", "-a"]) is null, "selftest --game-arg");
         Expect(CliArguments.Validate(["batch", "a", "b", "--game-arg", "-rawinput", "--game-arg", "-a"]) is null, "batch --game-arg");
-        Expect(CliArguments.Validate(["sweep", "x", "--game-arg", "-rawinput"]) is null, "sweep --game-arg");
         ExpectText(string.Join(' ', BatchRun.MemberFlags(["batch", "a", "b", "--uncapped", "--game-arg", "-rawinput", "--game-arg", "-a"])), "--uncapped --game-arg -rawinput --game-arg -a");
         ExpectContains(CliArguments.Validate(["smoke", "x", "--steam"]) ?? "", "unknown or repeated argument '--steam'");
         ExpectContains(CliArguments.Validate(["run", "x", "--steam", "--steam"]) ?? "", "unknown or repeated argument '--steam'");
@@ -200,7 +199,6 @@ internal static class GameLaunchTests
             "run scene --steam --game-arg -force-d3d12 --game-arg -a --digest");
         ExpectText(string.Join(' ', Mcp.Arguments("smoke", new JsonObject { ["entry"] = "build", ["game_arg"] = new JsonArray("-rawinput") })), "smoke build --game-arg -rawinput --digest");
         ExpectText(string.Join(' ', Mcp.Arguments("selftest", new JsonObject { ["game_arg"] = new JsonArray("-rawinput") })), "selftest --game-arg -rawinput --digest");
-        ExpectText(string.Join(' ', Mcp.Arguments("sweep", new JsonObject { ["path"] = "s", ["game_arg"] = new JsonArray("-rawinput") })), "sweep s --game-arg -rawinput");
     }
 
     static void Status()

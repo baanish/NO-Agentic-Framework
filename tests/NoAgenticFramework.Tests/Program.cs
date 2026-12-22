@@ -63,7 +63,6 @@ internal static class Program
         tests.AddRange(StagedStateTests.All);
         tests.AddRange(HangarTests.All);
         tests.AddRange(AgentNoticeTests.All);
-        tests.AddRange(SweepTests.All);
         tests.AddRange(QueueTests.All);
         tests.AddRange(StepStampsTests.All);
         tests.AddRange(QueueReceiptTests.All);

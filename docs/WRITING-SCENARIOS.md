@@ -873,24 +873,73 @@ units, since a spawn puts a vehicle on the ground under it and a mission file wo
 ground's height, which only the game knows. `tools/make_war.py` writes it and gives the measured
 runs behind each number.
 
-## Measure what a list of mods costs with a sweep
+## Measure what each of several mods costs
 
-A sweep runs one scenario once per mod, with baselines between the mod runs, and ranks the mods by
-the frames a second each one costs (`docs/REFERENCE.md`, "Mod cost sweep"). Its scenario needs
-labelled `perf` windows, and the war template has three of 20 s each in a fight big enough that a
-per-unit cost shows. Give each mod its dependencies in `deps`, so a mod that needs Blueprinter is
-charged only for itself. A mod that adds an aircraft costs most while the player flies it, so list
-it twice: loaded, and flown with `aircraft`. A single war run's noise band is several FPS, so a cost
-of a frame or two needs `repeats` above 1. Leave the PC alone while a sweep runs: a key press or a
-focus change inside a perf window keeps that run out of the report.
+Run the busy fight above once per mod from a short script, with a run without the mods before and
+after each one. Copy `templates/war.scenario.jsonc` into an empty folder, save this there as
+`costs.ps1` with your own mods in the list, and run it in that folder with PowerShell 7
+(`pwsh -File costs.ps1`):
 
-A queue of perf runs across builds of one mod is a sweep too. Give each build folder its own `mods`
-entry, and the sweep runs them one game at a time with a baseline after every `baseline_every` runs,
-3 by default. Set it to 1 for a baseline between every two builds. Sweep builds of a mod the install
-enables in the default `clean` tier, since `mirror` refuses them. `batch` refuses `perf` and
-`slices` steps, since its games run side by side. Its games tile the primary monitor as normal
-windows a person can watch and drag aside, restored and never in front, so a batch suits a check a
-person wants to see; `examples/batch/watch_tiled.scenario.jsonc` is one to batch three times.
+```powershell
+$mods = [ordered]@{
+    first  = 'C:/Mods/FirstMod/bin/Release'
+    second = 'C:/Mods/SecondMod/bin/Release', 'C:/Mods/LibraryItNeeds'
+}
+# The same options for every run. --realtime keeps the fight in place on a slow PC.
+$launch = '--realtime', '--resolution', '1280x720'
+$tool = 'no-agentic'   # or the full path of .cache/tools/no-agentic
+
+$template = Get-Content war.scenario.jsonc -Raw
+foreach ($mod in @('baseline') + ($mods.Keys | ForEach-Object { $_, 'baseline' })) {
+    $plugins = ConvertTo-Json -Compress -InputObject @($mods[$mod] | Where-Object { $_ })
+    $template.Replace('"plugins": []', "`"plugins`": $plugins") | Set-Content "$mod.scenario.jsonc"
+
+    $times = $null
+    for ($try = 1; $try -le 3 -and -not $times; $try++) {
+        & $tool run "$mod.scenario.jsonc" --digest @launch
+        if ($LASTEXITCODE -eq 2) { continue }   # INCONCLUSIVE, such as a lost jet: fly it again
+
+        $run = Get-ChildItem .agentic/runs -Directory | Sort-Object Name | Select-Object -Last 1
+        $verdict = Get-Content "$run/verdict.json" -Raw | ConvertFrom-Json
+        $times = $verdict.records | Where-Object label -like '* frame time (ms)'
+        # The template has three windows and records the mean and the p95 of each.
+        if ($times.Count -ne 6 -or $times.contaminated -contains $true -or $verdict.reason -match 'crashed') {
+            $times = $null
+        }
+    }
+    if (-not $times) { Write-Warning "$mod was not measured in three runs: read their digests"; continue }
+
+    $mean = ($times | Where-Object label -like '* mean *' | Measure-Object value -Average).Average
+    $p95 = ($times | Where-Object label -like '* p95 *' | Measure-Object value -Average).Average
+    [pscustomobject]@{
+        mod = $mod; mean_ms = [math]::Round($mean, 2); p95_ms = [math]::Round($p95, 2)
+        fps = [math]::Round(1000 / $mean, 1); run = $run.Name
+    } | Export-Csv costs.csv -Append
+}
+Import-Csv costs.csv | Format-Table
+```
+
+A mod's cost is its `mean_ms` less the average of the baselines before and after it, since frame
+time drifts as the PC warms up. To compare the mods fairly:
+
+- Keep everything but the mod the same: the launch options, the window size, the game version and
+  what else runs on the PC. Leave the PC alone meanwhile: a key press or a focus change in a
+  measured window makes the script fly that run again.
+- The baselines' own spread is the noise. A cost smaller than the gap between two baselines is not
+  measured yet: run the script again, which adds rows to `costs.csv`, and average each mod's costs.
+- Take a cost only from a mod with a baseline row on each side. When the script warns that a run was
+  not measured, fix what its digest says and run the script again.
+- A game limited by its graphics hides what a mod costs the CPU. On a weak GPU, add `--potato` to
+  `$launch`, and compare only with other `--potato` runs.
+- A mod that needs another mod is charged for both. List the needed mod as an entry of its own and
+  take its cost off.
+- For one mod with a setting that turns it off, a `slices` step in one run is finer than any
+  comparison between runs.
+
+`batch` refuses `perf` and `slices` steps, since its games run side by side. Its games tile the
+primary monitor as normal windows a person can watch and drag aside, restored and never in front, so
+a batch suits a check a person wants to see; `examples/batch/watch_tiled.scenario.jsonc` is one to
+batch three times.
 
 ## Check a log line written during restart
 

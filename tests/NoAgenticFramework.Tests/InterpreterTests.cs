@@ -807,7 +807,7 @@ internal static class InterpreterTests
             }
             records.Add(Record(RecordKinds.Sample, sampleT += frozenFrom is null ? 0.1 : 0, ("own.alive", true), (RecordFields.WallTime, 600 + clock.Seconds)));
         }, results.Add, () => false, clock, clock.Advance, speed, stage,
-            operatorStop: () => stopAfterScreenshot && results.Any(r => r.Kind == CommandNames.Screenshot) ? Session.OperatorStop(Program.Fixture("sweep/stopped"), null) : null);
+            operatorStop: () => stopAfterScreenshot && results.Any(r => r.Kind == CommandNames.Screenshot) ? Session.OperatorStop(Program.Fixture("queue/stopped"), null) : null);
         interpreter.Run(p =>
         {
             p.Game = process;

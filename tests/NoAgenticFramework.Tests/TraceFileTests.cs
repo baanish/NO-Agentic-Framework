@@ -12,7 +12,7 @@ internal static class TraceFileTests
     {
         ("missing distinguishes omitted mod keys from arrays, objects and nulls", MissingModKeys),
         ("a sample's mods_unchanged reads as the block last written for each mod, so a deduplicated trace reads as the full one, compressed too", UnchangedModsCarryForward),
-        ("a finished run's trace.jsonl.gz reads as the plain trace it was compressed from, for a sweep's past run too", Compressed),
+        ("a finished run's trace.jsonl.gz reads as the plain trace it was compressed from", Compressed),
         ("a judged run's traces are compressed, and a run with a harness: reason keeps its plain trace", CompressTraces),
         ("trace prints the lines of a kind that contain the text, from a peer's compressed or plain trace", Search),
         ("trace leaves out a last record the game has not finished writing", Unfinished),
@@ -35,14 +35,11 @@ internal static class TraceFileTests
 
     static void Compressed()
     {
-        string plain = Fixture(Path.Combine("sweep", "20261130-111701-baseline")), gz = Fixture(Path.Combine("sweep", "20261130-111701-baseline-gz"));
+        string gz = Fixture("agentic_state_gz");
         Expect(!File.Exists(Path.Combine(gz, Protocol.TraceFileName)), "the fixture holds only the compressed trace");
-        var records = LoadTrace(Path.Combine("sweep", "20261130-111701-baseline-gz", Protocol.TraceFileName));
-        Expect(records.Count == 9, $"every line of the compressed trace, got {records.Count}");
-        ExpectText(Shape(records), Shape(LoadTrace(Path.Combine("sweep", "20261130-111701-baseline", Protocol.TraceFileName))));
-        string Windows(string folder) => string.Join(" ", Sweep.Read(Sweep.Baseline, DateTime.UnixEpoch, folder, new Verdict(Outcome.Measured, ""), Path.Combine(plain, "presentmon.csv"))
-            .Windows.Select(w => FormattableString.Invariant($"{w.Label}:{w.Frames}@{w.StartRt}-{w.EndRt}")));
-        ExpectText(Windows(gz), "w1:1429@16.297-36.431 w2:1187@39.982-60.097 w3:1172@63.465-83.614");
+        var records = LoadTrace(Path.Combine("agentic_state_gz", Protocol.TraceFileName));
+        Expect(records.Count == 40, $"every line of the compressed trace, got {records.Count}");
+        ExpectText(Shape(records), Shape(LoadTrace("agentic_state.unchanged.trace.jsonl")));
         Expect(RunEnding.Files(gz, verdict: false).Contains(Protocol.TraceFileName + TraceFile.GzSuffix), "story.md lists the compressed trace");
     }
 

@@ -10,7 +10,7 @@ namespace NoAgenticFramework.Runner;
 /// with LocalLow's Player.log to tell whether the game was played by hand since. In the live tier, <see cref="LiveGameDir"/>
 /// is the install recovery restores (<see cref="LiveInstall.Restore"/>), or names when the run folder is gone. A group's run
 /// lists its clients' PIDs in <see cref="ClientPids"/>, and recovery waits until every one is gone. <see cref="Command"/> is the
-/// command that wrote it (run, launch, sweep, queue, batch, smoke or selftest), <see cref="CommandFolder"/> the sweep, queue or
+/// command that wrote it (run, launch, queue, batch, smoke or selftest), <see cref="CommandFolder"/> the queue or
 /// batch folder it runs in, and <see cref="Runner"/> the runner that wrote it, so status from any install names the owner.
 /// <see cref="StartedIn"/> is the command's working folder, which <see cref="Session.StopRefusal"/> compares with the one stop runs
 /// in. A marker from a runner before these fields has them null.
@@ -43,8 +43,8 @@ public sealed class Session : IDisposable
     internal static readonly string LockPath = Path.Combine(Dir, "session.lock");
 
     /// <summary>
-    /// The command this process runs and, for a sweep, queue or batch, its folder: <see cref="Write"/> stamps both on the marker.
-    /// Set once by Main, and by the sweep, queue or batch before its first run.
+    /// The command this process runs and, for a queue or batch, its folder: <see cref="Write"/> stamps both on the marker.
+    /// Set once by Main, and by the queue or batch before its first run.
     /// </summary>
     internal static string? Command { get; set; }
 

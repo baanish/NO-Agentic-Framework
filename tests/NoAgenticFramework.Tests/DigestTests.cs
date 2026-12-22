@@ -52,6 +52,7 @@ internal static class DigestTests
         string folder = Directory.CreateTempSubdirectory("no-agentic-digest-").FullName;
         try
         {
+            Expect(Digest.Read(folder) is null, "a folder with no verdict.json has no digest");
             File.WriteAllText(Path.Combine(folder, Runs.Verdict), JsonSerializer.Serialize(Failed, Runs.Json));
             var read = Digest.Read(folder)!;
             ExpectText(string.Join("\n", Digest.Lines(read, folder)), string.Join("\n",

@@ -33,18 +33,17 @@ internal static class Mcp
     internal const int TraceLimit = 1000;
 
     /// <summary>The verbs that may outlast a tool call, and so answer through <c>result</c>.</summary>
-    static readonly string[] Outlasting = { "run", "smoke", "selftest", "sweep", "queue", "launch", "stop" };
+    static readonly string[] Outlasting = { "run", "smoke", "selftest", "queue", "launch", "stop" };
 
     /// <summary>The verbs that run one game after another, releasing the session lock between runs.</summary>
-    static readonly string[] Sequences = { "sweep", "queue" };
+    static readonly string[] Sequences = { "queue" };
 
     /// <summary>A tool: its verb, what it tells an agent, its parameters, the required ones, and whether its exit code is a verdict rather than a refusal.</summary>
     sealed record Tool(string Name, string Description, string[] Args, string[] Required, bool Verdict = false);
 
     static readonly Dictionary<string, (string Type, string Description)> Params = new()
     {
-        ["path"] = ("string", $"A scenario file (<check>.scenario.jsonc), a queue file (<file>.queue) for lint or queue, or a sweep file (<name>.sweep.jsonc) for sweep. Absolute or relative to {Cwd}."),
-        ["presentmon"] = ("string", "PresentMon's executable, which records each run's frames from outside the game for the report's PresentMon columns (mean, p95, 1% low FPS, GPU busy)."),
+        ["path"] = ("string", $"A scenario file (<check>.scenario.jsonc), or a queue file (<file>.queue) for lint or queue. Absolute or relative to {Cwd}."),
         ["list"] = ("boolean", "Print every step kind, argument, condition, sample path and event a scenario may use, instead of linting a file."),
         ["entry"] = ("string", $"A mod's build folder (absolute or relative to {Cwd}), or installed:<id> for a plugin already in the game's BepInEx/plugins."),
         ["live"] = ("boolean", "Smoke installed:<id> in the live tier: the player's real install with the framework added for the run and restored after. Without it, a copy of the install."),
@@ -117,11 +116,6 @@ internal static class Mcp
             + $"returns the digest, the run folder under {RunsDir}. Takes about 90 s. {Still}", ["entry", "live", "game_dir", "show", "resolution", "monitor", "uncapped", "no_rawinput", "game_arg", "potato", "digest"], ["entry"], Verdict: true),
         new("selftest", "Runs the framework's six self-test scenarios on the real game (six launches, about six minutes) and prints each one's expected and "
             + $"actual exit code, exit 0 when all match: use it when verdicts look wrong or after a game update. {Still}", ["game_dir", "show", "resolution", "monitor", "uncapped", "no_rawinput", "game_arg", "potato", "digest"], [], Verdict: true),
-        new("sweep", "Measures what each mod in a <name>.sweep.jsonc costs in frame time: runs its scenario (the war template unless it names another) once a condition, "
-            + "with a baseline between every few, each mod with its dependencies in clean or mirror, and writes report.md under .agentic/sweeps/: each mod's average and 5% low FPS "
-            + $"change over its dependency set against the interpolated baseline, with the noise band, then each condition's scenario records. A sweep is one run per condition, two to five minutes each. "
-            + $"To end it before its next run, put a file named {Sweep.StopFile} in the newest folder under .agentic/sweeps/. {Still}",
-            ["path", "game_dir", "monitor", "presentmon", "no_rawinput", "game_arg", "potato"], ["path"]),
         new("queue", "Runs the scenarios a queue file lists, one path a line relative to the file (blank lines and lines starting with # skipped), one ordinary run after another, "
             + "each line optionally followed by its own run flags (--speed, --realtime, --uncapped, --steam, --no-rawinput, --game-arg, --activate, --no-activate, --sound, --potato, --headless), "
             + "which replace the queue's of the same kind for that run; a path holding spaces goes in double quotes. "
@@ -139,19 +133,19 @@ internal static class Mcp
         new("trace", "Prints the lines of a run's trace (trace.jsonl, or the trace.jsonl.gz a finished run leaves) that contain grep and are records of "
             + "kind, one JSON object per line; give at least one, since a whole trace runs to hundreds of megabytes. A group's run takes peer.", ["folder", "grep", "kind", "peer", "limit"], ["folder"]),
         new("doctor", "Tests the session lock, PlayerPrefs export, game and BepInEx files, Missions write access, Steam and game build id without launching. Each probe reports ok or blocked with its path and error; exit 0 all ok, 2 otherwise.", ["game_dir"], []),
-        new("status", "Reads session state without recovery, from any install on this PC: live, PID, run folder, the command that started it (run, launch, sweep, queue, batch, smoke or selftest) with its sweep, queue or batch folder and the runner that started it, tier, launch kind, input, launch arguments, how the game was started (direct or steam) with any extra game arguments, and restore completion. Includes the MCP server's runner version, SHA-256 and newer-installed-copy notice. With no folder, the open session's run, else the run whose session ended last, else the newest run under the current directory. Optional folder selects a finished run.", ["folder"], []),
+        new("status", "Reads session state without recovery, from any install on this PC: live, PID, run folder, the command that started it (run, launch, queue, batch, smoke or selftest) with its queue or batch folder and the runner that started it, tier, launch kind, input, launch arguments, how the game was started (direct or steam) with any extra game arguments, and restore completion. Includes the MCP server's runner version, SHA-256 and newer-installed-copy notice. With no folder, the open session's run, else the run whose session ended last, else the newest run under the current directory. Optional folder selects a finished run.", ["folder"], []),
         new("call", "Sends one command to the live launch session and returns the game's JSON reply: exit 0 ok, 1 refused by the game (refused says "
             + "why), 2 not delivered. state returns the latest sample (own, contacts, threats, fly), the quickest way to learn the paths a check reads, "
             + "and state args={tier: truth} adds the truth block beside it; "
             + "spawn args={kind: missile, type: AAM2, faction: Boscali, back_m: 3000, left_m: 1500, speed_mps: 450, name: m1} puts a missile behind the "
             + "player; ui args={filter: <part of a name>} finds a mod's UI element names.", ["command", "args"], ["command"]),
         new("stop", "For run or batch, asks the runner to stop all active games as INCONCLUSIVE owner: and waits up to 120 s for restore. "
-            + "While this server runs a queue or sweep, use no-agentic stop in another shell to interrupt the current run. "
+            + "While this server runs a queue, use no-agentic stop in another shell to interrupt the current run. "
             + "For a launch, quits the game if still running, restores PlayerPrefs, the mission folder and in the live tier the install, and "
             + "writes the launch session's story.md (every call in time order, no verdict) in its run folder. Exit 0 if the session ends or there is nothing to stop. "
             + $"Refuses a live session started in a folder other than {Cwd}, where this server's own launches start, unless any_folder is true. "
             + "A refusal to stop or a restore left for retry exits nonzero.", ["any_folder"], []),
-        new("result", $"Returns the output of the latest run, smoke, selftest, sweep, queue, launch or stop, or a queue lint that outlasted its call. "
+        new("result", $"Returns the output of the latest run, smoke, selftest, queue, launch or stop, or a queue lint that outlasted its call. "
             + $"Waits up to {WaitS} s. If the command is still running, call result again.", [], []),
     };
 
@@ -276,8 +270,8 @@ internal static class Mcp
 
         // Pending from its start, so result answers for a job whose own call the client cut short (Esc, a shorter timeout), even
         // one that ends inside that call; a job still running stays pending, since a second one started meanwhile is refused by
-        // the session lock, and an ended one gives way, so it never answers for a newer one. A sweep or queue releases the lock between
-        // its runs, so while one runs another outlasting job is refused here instead, and a sweep or queue waits for a running job.
+        // the session lock, and an ended one gives way, so it never answers for a newer one. A queue releases the lock between
+        // its runs, so while one runs another outlasting job is refused here instead, and a queue waits for a running job.
         Job? job = null;
         string? refused = null;
         lock (Gate)

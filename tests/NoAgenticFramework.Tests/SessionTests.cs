@@ -29,7 +29,7 @@ internal static class SessionTests
 
     static void OperatorStop()
     {
-        var stop = Session.OperatorStop(Fixture(Path.Combine("sweep", "stopped")), null);
+        var stop = Session.OperatorStop(Fixture(Path.Combine("queue", "stopped")), null);
         Expect(stop is not null, "the run folder holds a stop file");
         var verdict = Verdict.Decide([new StepResult(StepKinds.Check, "check", Outcome.Fail, 1, "failed"), stop!], 1, []);
         Expect(verdict.Outcome == Outcome.Inconclusive, "a stop cannot fail the mod");
@@ -38,9 +38,9 @@ internal static class SessionTests
 
     static void BatchStop()
     {
-        string batch = Fixture(Path.Combine("sweep", "stopped"));
-        Expect(Session.OperatorStop(Fixture("sweep"), batch) is not null, "the batch stop reaches its member");
-        Expect(Session.OperatorStop(batch, Fixture("sweep")) is null, "only the batch folder controls its members");
+        string batch = Fixture(Path.Combine("queue", "stopped"));
+        Expect(Session.OperatorStop(Fixture("queue"), batch) is not null, "the batch stop reaches its member");
+        Expect(Session.OperatorStop(batch, Fixture("queue")) is null, "only the batch folder controls its members");
     }
 
     /// <summary>

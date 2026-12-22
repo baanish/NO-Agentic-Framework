@@ -12,14 +12,13 @@ internal static class CliArguments
         ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped", "no-rawinput", "game-arg", "potato"],
         ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "no-rawinput", "game-arg", "potato"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
-        ["sweep"] = ["game-dir", "monitor", "presentmon", "no-rawinput", "game-arg", "potato"],
         ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "units", "seed", "stop-if-running", "stop-on-failure", "rerun", "receipt"],
         ["batch"] = ["game-dir", "resolution", "speed", "realtime", "uncapped", "no-rawinput", "game-arg", "potato", "headless", "units", "seed"],
         ["prune"] = ["root", "older-than", "media", "all", "apply"],
         ["replay"] = ["game-dir"],
         ["doctor"] = ["game-dir"], ["game-version"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = ["any-folder"], ["mcp"] = [], ["version"] = [],
     };
-    internal static readonly string[] Values = ["units", "seed", "game-dir", "resolution", "monitor", "save-mission", "speed", "game-arg", "join", "presentmon", "grep", "kind", "peer", "limit", "root", "older-than", "stop-if-running"];
+    internal static readonly string[] Values = ["units", "seed", "game-dir", "resolution", "monitor", "save-mission", "speed", "game-arg", "join", "grep", "kind", "peer", "limit", "root", "older-than", "stop-if-running"];
 
     internal const string Usage = """
         usage: no-agentic run <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
@@ -35,7 +34,6 @@ internal static class CliArguments
                no-agentic lint <file>.queue [--game-dir <dir>]
                no-agentic lint --list
                no-agentic selftest [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--no-rawinput] [--game-arg <arg> ...] [--potato]
-               no-agentic sweep <name>.sweep.jsonc [--game-dir <dir>] [--monitor <w>x<h>|primary] [--presentmon <PresentMon exe>] [--no-rawinput] [--game-arg <arg> ...] [--potato]
                no-agentic replay <run folder> [--game-dir <dir>]
                no-agentic digest <run folder>
                no-agentic trace <run folder> [--grep <text>] [--kind h|s|e|c|l|truth] [--peer <name>] [--limit <n>]
@@ -95,7 +93,7 @@ internal static class CliArguments
         --no-rawinput keeps the game's saved input source instead of adding -rawinput to avoid slow DirectInput startup.
         --game-arg <arg>, once per argument, adds it to the game's command line after the runner's own (such as
         --game-arg -force-d3d12); an argument the runner sets itself is refused.
-        --potato on run, launch, smoke, selftest or sweep cuts the game's graphics for a PC with a weak GPU, in that game only and
+        --potato on run, launch, smoke or selftest cuts the game's graphics for a PC with a weak GPU, in that game only and
         never in the player's settings: no shadows, extra lights, MSAA, anisotropic filtering, post processing or grass, render
         scale 0.1, LOD bias 0.01, no trees, least cloud detail, 2 km draw distance. Flight, AI and every value a check reads except
         frame times are unchanged; frame times and pictures compare only with other --potato runs. launch --stage refuses it.
@@ -120,12 +118,6 @@ internal static class CliArguments
         --save-mission <title> on lint, run or launch writes the scenario's mission as Missions/<title>/ for the player, its
         aircraft, vehicle and ship spawns carried over as mission units (timed by the mission's own objectives), never over a
         folder already there and never removed; fly, act, ai, config and missile spawns are a run's commands and stay out.
-        sweep measures what each mod in a sweep file costs in frame time: it runs the sweep's scenario (the war template unless it
-        names another) once a condition, a baseline with no mod between every few, each mod's profile built from its own plugins
-        and its dependencies' in clean or mirror, and writes report.md under .agentic/sweeps/: each mod's change in average and
-        5% low FPS over its dependency set against the interpolated baseline, with the baselines' noise band, then each
-        condition's scenario records. --presentmon adds
-        PresentMon's frame times, GPU busy time and 1% low FPS. Exit 0 with a report, 2 when fewer than two baselines counted.
         queue runs the scenarios a queue file lists, one path a line (blank lines and lines starting with # skipped), one run
         after another with the queue's flags, reading the file again before each run, so a line appended meanwhile runs too.
         A line may add run flags after its path (perf.scenario.jsonc --realtime), which replace the queue's of the same kind.
@@ -145,7 +137,7 @@ internal static class CliArguments
 
     /// <summary>
     /// Whether the plugin refuses the game window's activations but a click in it (<see cref="Protocol.NoActivateFlag"/>).
-    /// On by default, so a run, smoke, selftest, sweep or launch nobody watches leaves the person's window in front. A launch a
+    /// On by default, so a run, smoke, selftest or launch nobody watches leaves the person's window in front. A launch a
     /// person plays (<c>--input</c>, <c>--stage</c>) and <c>--activate</c> turn the refusal
     /// off; the runner's own focus hand-back still applies. <c>--no-activate</c> is the default spelled out.
     /// </summary>
@@ -245,15 +237,15 @@ internal static class CliArguments
     {
         if (args.Length == 0 || !Flags.TryGetValue(args[0], out var flags))
         {
-            return $"unknown command; valid commands: {string.Join(", ", Flags.Keys)}";
+            return $"unknown command '{args.FirstOrDefault()}'; valid commands: {string.Join(", ", Flags.Keys)}";
         }
 
         bool queueLint = args is ["lint", var path, ..] && RunQueue.IsQueuePath(path);
         if (queueLint) flags = ["game-dir"];
         string valid = $"valid arguments for {args[0]}: " + (queueLint ? "<file>.queue " : args[0] is "run" or "launch" or "lint" ? "<scenario> " : args[0] == "batch" ? "<scenario> ... " : args[0] == "game-version" ? "<file or mod folder> ... "
-            : args[0] == "smoke" ? "<entry> " : args[0] == "sweep" ? "<sweep file> " : args[0] == "queue" ? "<queue file> " : args[0] is "digest" or "trace" or "replay" ? "<run folder> " : args[0] == "call" ? "<command> key=value ... " : "")
+            : args[0] == "smoke" ? "<entry> " : args[0] == "queue" ? "<queue file> " : args[0] is "digest" or "trace" or "replay" ? "<run folder> " : args[0] == "call" ? "<command> key=value ... " : "")
             + string.Join(", ", flags.Select(f => "--" + f));
-        int positional = args[0] is "run" or "launch" or "smoke" or "sweep" or "queue" or "digest" or "trace" or "replay" or "call" || args[0] == "lint" && (queueLint || !args.Contains("--list")) ? 1 : 0;
+        int positional = args[0] is "run" or "launch" or "smoke" or "queue" or "digest" or "trace" or "replay" or "call" || args[0] == "lint" && (queueLint || !args.Contains("--list")) ? 1 : 0;
         if (args[0] is "batch" or "game-version") positional = args.Skip(1).TakeWhile(a => !a.StartsWith("--")).Count();
         if (args[0] == "batch" && positional == 0) return "a batch needs at least one scenario; " + valid;
         if (positional == 1 && (args.Length < 2 || args[1].StartsWith("--"))) return "missing argument; " + valid;
@@ -271,7 +263,7 @@ internal static class CliArguments
             if (!flags.Contains(flag) || !seen.Add(flag) && flag != GameArg) return $"unknown or repeated argument '{args[i]}'; {valid}";
             if (Values.Contains(flag) && (++i == args.Length || args[i].StartsWith("--") && flag != GameArg)) return $"--{flag} needs a value; {valid}";
             if (flag == "units" && args[i] is not ("imperial" or "metric")) return "--units must be imperial or metric";
-            if (flag is "root" or "game-dir" or "presentmon" && DrivePathError(args[i]) is { } error) return error;
+            if (flag is "root" or "game-dir" && DrivePathError(args[i]) is { } error) return error;
             if (flag == "join" && args[i].StartsWith('@') && DrivePathError(args[i][1..], "@") is { } joinError) return joinError;
             if (flag == "seed" && !int.TryParse(args[i], NumberStyles.None, CultureInfo.InvariantCulture, out _)) return "--seed must be a whole number from 0 to 2147483647";
         }

@@ -31,8 +31,11 @@ public sealed record QueueRun(int Line, string Text, int Occurrence, string Fold
 public static class RunQueue
 {
     const int ReasonLimit = 500;
-    /// <summary>A file of this name in the queue's folder ends the queue before its next run, as <see cref="Sweep.StopFile"/> ends a sweep.</summary>
-    public const string StopFile = Sweep.StopFile;
+    /// <summary>
+    /// A file of this name in the queue's folder ends the queue before its next run: a runner with no console can't send Ctrl+C,
+    /// and Ctrl+C also ends the run in progress as INCONCLUSIVE.
+    /// </summary>
+    public const string StopFile = "stop";
 
     public const string StateFile = "queue.json";
     public const string SummaryFile = "summary.md";

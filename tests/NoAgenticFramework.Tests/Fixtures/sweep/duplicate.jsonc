@@ -1,4 +1,0 @@
-{
-  "mission": "airborne",
-  "plugins": [{ "path": "a", "path": "b" }]
-}
