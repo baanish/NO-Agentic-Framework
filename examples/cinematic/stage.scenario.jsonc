@@ -1,5 +1,6 @@
 {
-  "mission": "stage.mission.json",
+  "mission": "airborne",
+  "aircraft": "Fighter1",
   "mods": "clean",
   "timeout": 120,
   "steps": [

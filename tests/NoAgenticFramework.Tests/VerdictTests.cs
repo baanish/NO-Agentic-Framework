@@ -22,7 +22,6 @@ internal static class VerdictTests
         ("a run that never evaluated a check is not a PASS", NoCheckIsInconclusive),
         ("a run that stopped early is not a PASS", EarlyStopIsInconclusive),
         ("the game's own errors don't fail the plugin under test", GameNoiseIsClean),
-        ("an error from the plugin's log source fails it", SourceErrorFails),
         ("a Unity exception with a frame in the plugin fails it: a global type, a sibling namespace, or a .NET-style frame", FramesOutsideThePluginNamespace),
         ("Unity frames name a declaring type, not a shared namespace or a type in two plugins", SharedNamespace),
         ("an expected error doesn't fail its plugin's log check, which counts it; any other error from the plugin still does", ExpectedErrorIsExcused),
@@ -250,14 +249,6 @@ internal static class VerdictTests
         var r = Verdict.LogCheck(Log(), "NO Missile Indicators", Indicators);
         Expect(r.Outcome == Outcome.Pass, $"expected PASS, got {r}");
         Expect(Verdict.FrameworkErrors(Log()) is null, "the framework logged no error");
-    }
-
-    static void SourceErrorFails()
-    {
-        var r = Verdict.LogCheck(Log("[Error  :NO Missile Indicators] Disabled after an error; the game is unaffected. System.InvalidOperationException: boom\n"),
-            "NO Missile Indicators", Indicators);
-        Expect(r.Outcome == Outcome.Fail, $"expected FAIL, got {r}");
-        ExpectContains(r.Detail, "Disabled after an error");
     }
 
     interface IHandler<T> { void Handle(); }

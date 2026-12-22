@@ -9,7 +9,6 @@ internal static class GameVersionTests
     {
         ("game-version reads Application.version as the only 0.x.y text in globalgamemanagers, past Unity's version and the platform bundle versions, and the main menu's label past the changelog's", ReadsInstalled),
         ("game-version reads a two-number version as Unity 6 builds store it, length-prefixed in globalgamemanagers past a 0.x in other text, and the main menu's label from a later scene", ReadsTwoNumberVersion),
-        ("game-version reads the main menu's 0.35.1 on the hotfix whose Application.version still says 0.35", ReadsHotfix),
         ("game-version reads the main menu's label when Application.version lags it by a patch level", ReadsPatchLag),
         ("plain game-version on the hotfix prints only 0.35.1 on stdout and exits 0", PrintsHotfixAlone),
         ("plain game-version on a game naming two releases prints nothing on stdout, says why on stderr and exits 2", PrintsNothingOnOtherRelease),
@@ -28,8 +27,6 @@ internal static class GameVersionTests
     static void ReadsInstalled() => ExpectText(GameVersion.Read(Dir("game")), "0.34.6");
 
     static void ReadsTwoNumberVersion() => ExpectText(GameVersion.Read(Dir("game_two_part")), "0.35");
-
-    static void ReadsHotfix() => ExpectText(GameVersion.Read(Dir("game_hotfix")), "0.35.1");
 
     static void ReadsPatchLag() => ExpectText(GameVersion.Read(Dir("lagging")), "0.34.2");
 
