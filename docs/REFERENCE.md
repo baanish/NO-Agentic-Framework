@@ -308,6 +308,56 @@ assertions stay in SI.
   keyboard and joystick input to the game even while it is minimized and unfocused. The game's sound
   is off in every run and session unless `--sound` ("Sound stays off" below).
 
+### What a command answers and refuses
+
+What the sections on each command leave out:
+
+- `ready` answers `ready`, true once the `gate` is `active` and the observation events are bound to
+  the player's aircraft, with the `reason` while it isn't. While the gate isn't active, the game
+  refuses every command but `ready` and `quit`. It also gives the mission's name, the aircraft type,
+  the game state, each loaded plugin's GUID, name, version and path, the events it `bound`, and the
+  commands it `disabled`, each with the game member it lacks.
+- `mark label=<text>` also logs `mark <text>` at Info, so `LogOutput.log` and `player.log` line up
+  with the trace.
+- `config` with no `value` reads the setting: its `value` as BepInEx writes it, and its `type`. With
+  `dry_run=true` it converts a value as a set would and sets nothing. A step always sets, so it
+  takes no `dry_run`.
+- `watch` answers how many scene Graphics carry each watched name, inactive ones included. A name
+  can't hold a dot or a comma.
+- `ui` lists at most 250 graphics, sorted by path. `more` counts the rest.
+- `screenshot` takes a `name` of letters, digits, `_` and `-`.
+- `spawn` offsets are 0 when left out. A missile or aircraft needs `speed_mps`. A vehicle or ship
+  refuses it, and `down_m`. A missile's `target` is `own` when left out. The reply gives the `id`,
+  `name` and `range_m`. It refuses a type of another kind, a faction the mission lacks, an aircraft
+  with no faction, a name a unit already has, a ship on land and a vehicle at sea.
+- `act hold=` lasts at most 30 sim seconds. `act gear=` works only in the air, once the gear is
+  locked up or down. `flares`, `chaff` and `jammer` also work only in the air, and the jammer runs
+  on the aircraft's power. Firing at a target with no faction gives the player's side a fresh track
+  on it, since no radar sees such a unit and an IR seeker drops a target its side has no position
+  for.
+- `fly mode=hold` and `mode=takeoff` need a `throttle` on a fixed-wing aircraft. The cruise setting
+  is 0.99 to 1.0 on the Fighter1, COIN and EW1, and on the Fighter1 that is afterburner. A refused
+  `fly` leaves the flight as it was, with one exception: a `land` that finds no runway it can use
+  keeps an earlier hold but ends an earlier hand-off to the game's AI.
+- `fly mode=taxi` refuses with no airbase of the player's side in range, no takeoff runway, or no
+  runway exit ahead after a landing. On a fixed-wing aircraft, `fly mode=takeoff` refuses unless the
+  nearest airbase is the player's side's and the aircraft is on one of its takeoff runways.
+- `restart` also drops AI pins and held buttons, so send them again.
+- `ai pin` refuses a target with no faction or on the AI's own side.
+- `camera` refuses a `pitch_deg` that isn't between -90 and 90, and a `distance_m` that isn't above
+  0.
+- `analyze` answers `opportunity`, `threat`, `intercept` (for a missile), `range_m` to the target's
+  known position with the weapon's `min_range_m` and `max_range_m`, `angle_deg` off the nose with
+  its `max_angle_deg`, `speed_mps` with its `min_speed_mps`, and the verdict, `valid` with `why`. It
+  refuses a unit of the player's own side. A unit with no faction is judged from where it is.
+- `suggest` answers `target`, `station`, `weapon`, `opportunity` and `out_of_ammo`.
+- `catalog kind=missile|aircraft|vehicle|ship|loadout` lists jsonKeys, a content addon's included.
+  `kind=hardpoints type=<aircraft jsonKey>` lists an aircraft's hardpoint sets
+  (`docs/WRITING-SCENARIOS.md`, "Test a new weapon").
+- `handoff` does what `launch --stage` does after its last step ("Cinematic staging"): it stops
+  time, opens the free camera and gives input back. It needs offline single player. The game's sound
+  comes on only in a `--sound` session, and `mute=true` keeps it off there too.
+
 ### Hand-play: `launch --input`
 
 - `launch --input` leaves physical input on, for a person who takes over the window. Add `--sound`
@@ -2073,7 +2123,8 @@ carries the same fields.
   `peer.alive` checks judge a normal disconnect.
 - INCONCLUSIVE reasons:
   - `setup:` means fix the scenario.
-  - `harness:` means the framework, the PC or a game update.
+  - `harness:` means the framework, the PC or a game update. The game changing the time scale, as
+    its pause menu does, reads `harness:` too: run the scenario again.
   - `owner:` means the owner took the run over, ended it with `no-agentic stop` or closed the game
     before quit. Run the scenario again for a verdict.
 - After the last step, the built-in log check judges each plugin under test: an Error or Fatal line
