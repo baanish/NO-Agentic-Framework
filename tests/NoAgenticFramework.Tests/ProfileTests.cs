@@ -37,6 +37,7 @@ internal static class ProfileTests
         ("the end or recovery of a live launch session is not whole when it lost its run folder or a snapshotted file, but for the log after hand play", EndAfterLostSnapshot),
         ("live refuses a framework folder it did not make and an install whose BepInEx never ran, and a restore with no live.json changes nothing and names the folder", LiveTouchesOnlyItsOwn),
         ("a restore after hand play leaves that play's LogOutput.log, whether or not the install had one before the run", LiveLeavesAHandPlayLog),
+        ("a live restore never deletes a config the install had, even when its snapshot copy is lost, and still deletes one the run created", LostSnapshotKeepsConfigs),
         ("a live run keeps and judges only its own session of an install log BepInEx appended to under AppendLog, and the whole of one it started fresh", LiveRunLogIsThisSessions),
         ("a Build.ps1 -Install waiter is a command line holding both, in any case", InstallWaiter),
         ("live preflight reports only the install waiter's PID", PrivateWaiter),
@@ -497,6 +498,40 @@ internal static class ProfileTests
             string lines = string.Join(", ", LiveInstall.Restore(run, fake.Game, takeLog: false));
             Expect(!lines.Contains("LogOutput") && File.ReadAllText(log) == "a hand play's log" && !File.Exists(Path.Combine(run, "LogOutput.log")),
                 $"had a log {hadLog}: the hand play's log stays, untaken: {lines}");
+        }
+    }
+
+    static void LostSnapshotKeepsConfigs()
+    {
+        foreach (bool listLost in new[] { false, true })
+        {
+            using var fake = new Fake();
+            string run = Directory.CreateDirectory(fake.P("run")).FullName, config = Path.Combine(fake.Game, "BepInEx", "config");
+            string[] had = ["com.example.called", "com.example.stepped", "com.example.seeded"];
+            foreach (var guid in had)
+            {
+                File.WriteAllText(Path.Combine(config, guid + ".cfg"), "the player's");
+            }
+
+            LiveInstall.Prepare(run, fake.Game, fake.Framework, [], [new("com.example.seeded", "General", "On", "true")], ["com.example.stepped"]);
+            foreach (var guid in had)
+            {
+                File.Delete(Path.Combine(run, "snapshot", "config", guid + ".cfg"));
+            }
+
+            if (listLost)
+            {
+                File.Delete(Path.Combine(run, "snapshot.json"));
+            }
+
+            // A mod's first Bind writes its config before the call sets a value in it, so the file's presence in the install doesn't make it the player's.
+            File.WriteAllText(Path.Combine(config, "com.example.new.cfg"), "a mod's first Bind");
+            LiveInstall.Track(run, "com.example.called");
+            LiveInstall.Track(run, "COM.example.called");
+            LiveInstall.Track(run, "com.example.new");
+            LiveInstall.Restore(run, fake.Game);
+            ExpectText(string.Join(", ", had.Where(guid => !File.Exists(Path.Combine(config, guid + ".cfg")))), "");
+            ExpectText($"snapshot.json lost {listLost}, new config left {File.Exists(Path.Combine(config, "com.example.new.cfg"))}", $"snapshot.json lost {listLost}, new config left {listLost}");
         }
     }
 
