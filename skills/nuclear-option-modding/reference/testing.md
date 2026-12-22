@@ -59,19 +59,14 @@ A batch refuses more games than `NO_AGENTIC_BATCH_MAX`, 2 when unset: raise it f
 shell (`$env:NO_AGENTIC_BATCH_MAX = 3`), and set the count you keep as that user's value.
 
 For checks that must run one at a time, put the paths in a fresh `.queue` file, one per line.
-From the framework root, run
-`python examples/queue-lifecycle/lifecycle.py checks/ready.queue` (Python 3.10 or later).
-It checks readiness, lints the queue, stops on the first failure and prints one summary only after
-every run passed or measured and `status` confirmed restoration. Don't append to or resume this
-queue. Use a fresh name for each build so earlier results cannot count.
-
-For a timeout or a growing queue, use the queue client instead. From the framework
-checkout, run `.cache/tools/no-agentic lint checks.queue`. Once it passes, run
-`python examples/queue-wait/wait_queue.py --timeout 1800 checks.queue` in one call instead of
-polling MCP `result`. Read the JSON receipt and, if it was truncated, the full list of verdicts
-in `.agentic/queues/checks.queue/summary.md`. The timeout or Ctrl+C requests a stop between runs.
-Let the current run finish and restore before ending the call. If the shell can't wait that long,
-use MCP `queue` and `result` from the start. MCP can't retrieve a queue started in the shell.
+Run `no-agentic doctor` and `no-agentic lint checks.queue`, then
+`no-agentic queue checks.queue --stop-on-failure --receipt`. It ends at the first failure and
+prints one short report. It doesn't run `doctor` or lint for you, or confirm that the restore
+finished: after a failure, run `no-agentic status <run folder>` on the folder the receipt names. It
+has no time limit: put a `stop` file in `.agentic/queues/checks.queue/` to end it after the current
+run, since Ctrl+C cuts that run short. If the shell can't wait that long, use MCP `queue`
+(`stop_on_failure=true`, `receipt=true`) and `result` from the start: MCP can't retrieve a queue
+started in the shell. Use a fresh name for each build so earlier results cannot count.
 
 One session at a time: the framework refuses to start while any Nuclear Option process runs. When a run is
 refused over an earlier session, read `no-agentic status`: a live game is someone playing, so wait

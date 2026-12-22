@@ -62,10 +62,6 @@ internal static class Program
         {
             Console.OutputEncoding = new UTF8Encoding(false);
         }
-        else if (Environment.GetEnvironmentVariable("NO_AGENTIC_UTF8") == "1" && Console.IsOutputRedirected)
-        {
-            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
-        }
 
         // What a newcomer tries first answers with the usage, not "unknown command".
         if (args is ["--version"]) args = ["version"];
