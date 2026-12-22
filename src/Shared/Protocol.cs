@@ -184,9 +184,9 @@ public static class CommandNames
 
     /// <summary>
     /// <c>spawn</c>: a missile, launched by the radar unit <c>guide</c> names when given, or an aircraft, vehicle or ship,
-    /// placed <c>back_m</c> and <c>left_m</c> from the player in its level heading frame and facing that heading. Its
-    /// <c>name</c> is its UniqueName, so it keys <c>threats.missiles</c>, <c>contacts</c> and <c>act target=</c>. A vehicle
-    /// or ship without a <c>faction</c> is inert, with no HQ.
+    /// placed <c>back_m</c> and <c>left_m</c> from the player in its level heading frame and facing that heading. A missile's
+    /// <c>name</c> keys <c>threats.missiles</c> and the missile events; any other's is its UniqueName, so it keys
+    /// <c>contacts</c> and <c>act target=</c>. A vehicle or ship without a <c>faction</c> is inert, with no HQ.
     /// </summary>
     public const string Spawn = "spawn";
 
@@ -230,9 +230,9 @@ public static class CommandNames
 
     /// <summary>
     /// <c>ai</c> scripts a game AI aircraft (decision 1): <c>pin</c> holds a fighter's target, through a prefix on
-    /// AIPilotCombatModes.AssessHQTargets; <c>path</c> flies it through global points in order, then round the last
-    /// (<see cref="AiRules.ParsePoints"/>); <c>release</c> lets go of both. <c>unit=&lt;UniqueName&gt; route=true points=</c>
-    /// guides the stock pilot while idle, and <c>route=false</c> cancels it.
+    /// AIPilotCombatModes.AssessHQTargets; <c>path</c> flies a fighter or a helicopter through global points in order, then
+    /// round the last (<see cref="AiRules.ParsePoints"/>); <c>release</c> lets go of both. <c>unit=&lt;UniqueName&gt;
+    /// route=true points=</c> guides the stock pilot while idle, and <c>route=false</c> cancels it.
     /// </summary>
     public const string Ai = "ai";
 
@@ -1584,8 +1584,9 @@ public static class SampleFields
 /// records of kind <see cref="RecordKinds.Truth"/>, written only when a scenario's steps read a truth path
 /// (<see cref="Protocol.TruthFlag"/>). A condition reads one tier, so lint refuses one that mixes the two. The AI list keeps
 /// the nearest <see cref="Protocol.MaxContacts"/>, so it reaches aircraft that <c>units</c> misses when nearer ground units
-/// fill it; a combat state with no display name yet reads as its first mode, Flying To Target. Only a missile a spawn named
-/// has a key; any other is counted. A type a faction's supply has used up reads 0, and one it has no live unit of is absent.
+/// fill that list; a combat state with no display name yet reads as its first mode, Flying To Target. Only a missile a spawn
+/// named has a key; any other is counted. A type a faction's supply has used up reads 0, and one it has no live unit of is
+/// absent.
 /// </summary>
 public static class TruthFields
 {

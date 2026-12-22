@@ -314,8 +314,8 @@ internal static class ProfileTests
 
     /// <summary>
     /// The game rewrites the log, the cache and a mod's config during the run; the restore must put back exactly those,
-    /// delete the framework and the config files the run made, leave the player's config the run changed as it was, and name
-    /// the config a mod made on its first run without deleting it.
+    /// delete the framework and the config files the framework seeded or set, leave the player's config the run changed as it
+    /// was, and name the config a mod made on its first run without deleting it.
     /// </summary>
     static void LiveRestoresTheInstall()
     {

@@ -151,8 +151,8 @@ public static class FlightRules
     /// aim or the flight path, whichever is lower, and never more than <see cref="HoldDiveLeadDeg"/> below the flight path.
     /// AutoAim banks to put the lift toward its aim after biasing the aim up by 1 / max(error, 5 deg) (AutopilotPlane.cs),
     /// so an aim more than about 7.6 degrees below the flight path asks for an inverted bank. The rate keeps the push near
-    /// -1 g, short of the negative g that yaws a jet off its heading. A climb aims at the held angle at once, since the bias
-    /// only adds to it.
+    /// -1 g at 300 m/s, short of the negative g that yaws a jet off its heading. A climb aims at the held angle at once,
+    /// since the bias only adds to it.
     /// </summary>
     public static double HoldAimClimbDeg(double? pitchDeg, double altToGoM, double lastAimDeg, double flightPathDeg, double dtS) =>
         Math.Max(pitchDeg ?? Math.Atan2(altToGoM, HoldAimAheadM) * 180 / Math.PI,
