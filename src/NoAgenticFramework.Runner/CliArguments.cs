@@ -97,7 +97,7 @@ internal static class CliArguments
         --game-arg -force-d3d12); an argument the runner sets itself is refused.
         --potato on run, launch, smoke, selftest or sweep cuts the game's graphics for a PC with a weak GPU, in that game only and
         never in the player's settings: no shadows, extra lights, MSAA, anisotropic filtering, post processing or grass, render
-        scale 0.5, LOD bias 0.25, the shortest tree range and the least cloud detail. Flight, AI and every value a check reads except
+        scale 0.1, LOD bias 0.01, no trees, least cloud detail, 2 km draw distance. Flight, AI and every value a check reads except
         frame times are unchanged; frame times and pictures compare only with other --potato runs. launch --stage refuses it.
         --headless on run or launch is --potato with no scene drawn: every camera culls everything, and screenshot and video
         are refused. Frame times compare only with other --headless runs. launch --stage refuses it.
