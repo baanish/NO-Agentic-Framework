@@ -607,7 +607,7 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
 - Without `--show`, a game whose monitor shows no other app's window also stays restored with its
   focus handed back, and `focus.window` reads `restored on an empty monitor`. A window counts unless
   it is minimized, cloaked, a tool window, the desktop or a taskbar.
-- It is a 1280x720 window. `--resolution 2560x1440` (on `run`, `launch`, `batch`, `queue`, `smoke`
+- It is a 1280x720 window. `--resolution 2560x1440` (on `run`, `launch`, `queue`, `smoke`
   or `selftest`, MCP `resolution`)
   requests a borderless window of that size. Screenshots use the actual game frame,
   even when minimized. Unity can clamp the window to the monitor. The runner warns if the requested
@@ -619,7 +619,7 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   positions but skips the draw that needs compute buffers. It also skips camera shake because the
   game disables its intensity tracker. Neither change affects the host or filters the client's log.
 - `--monitor <w>x<h>` (the one monitor of that size and orientation, such as `2560x1440`) or
-  `--monitor primary` on the same commands but `batch` (MCP `monitor`) moves the window onto it,
+  `--monitor primary` on the same commands (MCP `monitor`) moves the window onto that monitor,
   borderless at its full size unless `--resolution` names another, shown with focus handed back as
   `--show` does. A group tiles that monitor. A size no monitor has, or two share, is refused with
   the list of monitors.
