@@ -13,10 +13,10 @@ The other aircraft files:
 - [aircraft-art.md](aircraft-art.md): modelling, art review, cockpit looks, moving parts, liveries,
   bakes and exports.
 
-Code citations (`Turbojet.cs:303`) are the decompiled 0.34.2 `Assembly-CSharp`. `.prefab` and
-`.asset` citations are the 0.34.2 asset export. `ModBuilder.cs` is Blueprinter's editor package.
-Revoker (`Fighter1`) values are the worked donor example. "Inferred" marks a recipe read from the
-code paths but not yet proven in game.
+Code citations (`Turbojet.cs:303`) are the decompiled 0.34.2 `Assembly-CSharp`, and `.prefab` and
+`.asset` citations the 0.34.2 asset export, unless a line or heading names another version.
+`ModBuilder.cs` is Blueprinter's editor package. Revoker (`Fighter1`) values are the worked donor
+example. "Inferred" marks a recipe read from the code paths but not yet proven in game.
 
 ## Order of work
 
@@ -24,7 +24,8 @@ code paths but not yet proven in game.
    ([working-with-the-user.md](working-with-the-user.md#establish-the-vision-with-the-user)).
 2. Size the flight model offline before any art. See
    [fixed wings](aircraft-flight.md#sizing-offline) or
-   [helicopters](aircraft-flight.md#helicopters-0346).
+   [helicopters](aircraft-flight.md#helicopters-0346), and check the result against the
+   [stock ranges for its class](aircraft-flight.md#stock-ranges-by-class-0353).
 3. Settle what later work consumes before building on it: the default stores' mass, drag and fuel in
    the blockout; the damage part split and which part owns each tank before any internals; body
    masses and joint topology, benched with real stores, before the geometry.
@@ -135,14 +136,14 @@ code paths but not yet proven in game.
   (`Fighter1Parameters.asset:18,193`). Deleting slot 0 shifts the wing to 0, so rewrite every index
   together. The canards are also its only control surfaces with nonzero `pitchRange`: author a pitch
   surface before flight.
-- Hardpoint-set order is an API. `Loadout.weapons` is positional per set, `precludingHardpointSets`
-  are set indices, and Blueprinter ops index sets (`WeaponManager.cs:295-302`;
-  `HardpointSet.cs:65-70`). Physical `HardpointIndex` is separate (Revoker: 3, 2, 2, 4, 1, 5, 0), so
-  never derive a set index from it.
-- A loadout of the wrong length falls back to `loadouts[1]` (`WeaponManager.cs:297-299`): author at
-  least two valid ordinary presets. Freeze the set order, then regenerate presets,
-  `StandardLoadouts`, mission presets and Blueprinter registrations against it. A mission loadout
-  needs one entry per hardpoint set; a wrong length silently loads defaults.
+- Hardpoint-set order is an API. `Loadout.mounts` (`weapons` before 0.35) is positional per set,
+  `precludingHardpointSets` are set indices, and Blueprinter ops index sets
+  (`WeaponManager.cs:406-409`; `HardpointSet.cs:85-95`, 0.35.3). Physical `HardpointIndex` is
+  separate (Revoker: 3, 2, 2, 4, 1, 5, 0), so never derive a set index from it.
+- A loadout of the wrong length falls back to `AircraftParameters.DefaultPlayerLoadout`
+  (`WeaponManager.cs:318-321`, 0.35.3): author a valid one. Freeze the set order, then regenerate
+  presets, `StandardLoadouts`, mission presets and Blueprinter registrations against it. A mission
+  loadout needs one entry per hardpoint set; a wrong length silently loads defaults.
 - When loadout sets exclude each other in the menu, enforce it at spawn too: a mission spawned both.
 - Keep the engine's `criticalParts` nonempty; its first element supplies the aircraft reference
   (`Turbojet.cs:112-120`).
@@ -277,6 +278,17 @@ them. Two causes are known:
   random livery when nothing is saved. The release pass walks the real menu
   ([release.md](release.md#release-pass-the-players-real-path)).
 
+## Bay doors (0.35.3)
+
+- `BayDoor` turns its own transform about local Z from 0 to `hingeAngle` and drops any Z rotation
+  the model had (`BayDoor.cs:52`). Put it on a hinge empty whose Z runs along the hinge.
+- A weapon opens its hardpoint's doors for `Hardpoint.doorOpenDuration` seconds. Two exceptions: a
+  `MountedMissile` with `bayDoors` of its own opens those instead, for its own `doorOpenDuration`
+  (`MountedMissile.cs:112-123`), and a gun opens doors only with `useWeaponDoors` set on its
+  `WeaponInfo` (`Gun.cs:690`). At 0, the value a new entry starts with, they never open
+  (`Hardpoint.cs:152-162`, `BayDoor.cs:55-77`). All 51 stock hardpoints with bay doors set it: 0.3
+  to 1 s on the fighters and bombers, 2 to 12 s on the transports and the Ibis.
+
 ## Carrier aircraft
 
 - Only the Compass and the Ifrit have a hook mount, and the Hyperion launches by ski jump
@@ -315,6 +327,9 @@ them. Two causes are known:
 
 ## Cargo ramp (0.34.6)
 
+What a cargo bay accepts, and how a vehicle leaves by the ramp or by parachute, is in
+[ground-vehicles.md](ground-vehicles.md#airdrop).
+
 `CargoRamp` hinges `rampPart` on `attachedPart` and latches to `latchPart.rb`. `IsOpen` compares
 `rampSurfaceNormal.forward` with `attachedPart.transform.up`. Closing checks the position of
 `rampLatch` relative to `fuselageLatch` along `fuselageLatch.forward`. Verify that the latch
@@ -330,6 +345,12 @@ engages, since `IsOpen` can read false before it does (`CargoRamp.cs:125-136,160
   stop, cast point, wheel) on that same heavy part, as the stock aircraft do (mains on a wing root
   or sponson, nose on the cockpit or nose), never on a light gear-leg part of its own. `JetNozzle`
   does the same with thrust on its `part` (`JetNozzle.cs:409`).
+- A gear leg breaks when its compression passes `maxCompression`, or when it sinks into soft ground
+  and the drag passes its limit (`LandingGear.cs:580-587,624`, 0.35.3). Most stock legs set
+  `maxCompression` to 0.31 to 0.87 of `suspensionTravel`; at or above the travel, as on the Compass
+  and Ibis nose legs, it can't break by compression. It also breaks on contact while the hinge's
+  local X angle is above 10 degrees, and Unity reads a small negative angle as nearly 360, so keep
+  the extended hinge at 0 as stock does. A larger `contactArea` sinks less: stock is 0.01 to 0.3.
 - `extendedDrag` replaces the host part's drag while the gear is down, so include the host's own
   drag in it.
 - Stock `LandingGear.GearDoor` takes a transform and two angles, and all doors share one fraction.
@@ -375,3 +396,5 @@ How the cockpit looks and its eye checks are in
   internal structure. Internal structure means the stock way: internals take damage through their
   section, never separate internal parts or shells
   ([aircraft-damage.md](aircraft-damage.md#model-the-breakup-the-way-stock-jets-do)).
+
+The section on bay doors was suggested by GryphusOne's Unity guide for Nuclear Option.

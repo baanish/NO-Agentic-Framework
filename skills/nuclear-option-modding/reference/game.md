@@ -58,8 +58,9 @@ code reading or a worker's claim not yet seen in game, as "Inferred" does elsewh
   scene-local and shifts when the origin moves.
 - Registry ids restart when `UnitRegistry` clears, and an entry can outlive its unit. Forget stored
   unit ids on a new mission, and treat "in the registry" as "known", not "alive".
-- `MissionManager` clears its static events when it is destroyed. Subscribe per mission (and per
-  player aircraft), never once at plugin start.
+- `MissionManager` clears its static events when it is destroyed, and 0.35 made them `SafeEvent`s
+  ([port-0.35.md](port-0.35.md#events)). Subscribe per mission (and per player aircraft), never once
+  at plugin start.
 - `MissionManager.RestartMission` reloads from disk, stops the host, reloads scenes and starts an
   offline single-player host. It is not an in-place reset, and it disconnects multiplayer clients.
 - The game's own load sequence: wait for `MainMenu.Loaded`, `MissionSaveLoad.TryLoad`,
@@ -217,7 +218,7 @@ code reading or a worker's claim not yet seen in game, as "Inferred" does elsewh
 | Helicopter | `GetControlsFilter() is HeloControlsFilter` and no `TiltWingController` |
 | Airbases | `DynamicMap.HQ.GetAirbases()`; all of them: `FactionRegistry.airbaseLookup` |
 | Map coordinates | world `(x, z)` times `DynamicMap.mapDisplayFactor`; sizes times `1 / mapImage.localScale.x` |
-| Map refresh | `DynamicMap.onMapChanged`: 10 Hz, plus every frame while panning or zooming |
+| Map refresh | `SceneSingleton<DynamicMap>.i.onMapChanged` (static before 0.35): 10 Hz, plus every frame while panning or zooming |
 | Full map open | `DynamicMap.mapMaximized` |
 | Known positions | `FactionHQ.TryGetKnownPosition`, `FactionHQ.IsTargetBeingTracked` |
 | Incoming missiles | `aircraft.GetMissileWarningSystem().knownMissiles` |

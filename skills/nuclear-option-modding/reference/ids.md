@@ -5,9 +5,10 @@ before you name, keep, delete or reference a stock unit or weapon.
 
 Save files, missions, loadouts, scenarios and Blueprinter ops use `jsonKey`; players and the user
 use display names. Look a name up here before grepping the asset export again. Every row is from the
-0.34.2 asset export's `MonoBehaviour/<file>.asset`: `jsonKey` and `unitName` for units, `weaponName`
-from `<key>_info.asset` for weapons. The asset file name is not the key: take keys from this table
-or the live `Encyclopedia`, never from file names ([game.md](game.md#reading-the-game)).
+0.34.2 asset export's `MonoBehaviour/<file>.asset`, and the aircraft were rechecked on 0.35.3:
+`jsonKey` and `unitName` for units, `weaponName` from `<key>_info.asset` for weapons. The asset file
+name is not the key: take keys from this table or the live `Encyclopedia`, never from file names
+([game.md](game.md#reading-the-game)).
 
 ## Stock asset names
 
@@ -51,6 +52,8 @@ in the files checked. A name that matches neither a file stem nor an object name
 | `QuadVTOL1` | VL-49 Tarantula | `QuadVTOL1.asset` |
 | `AttackHelo1` | SAH-46 Chicane | `AttackHelo1.asset` |
 | `UtilityHelo1` | UH-90 Ibis | `UtilityHelo1.asset` |
+| `CargoJet1` | C-75 Mercator (new in 0.35) | `CargoJet1.asset` |
+| `UCAV1` | Q-4D Hammerhead, a drone (new in 0.35) | `UCAV1.asset` |
 
 Only the Compass and the Ifrit have an arrestor hook, and it is a mount, not a part:
 `TailHook_Trainer` and `TailHook_Multirole1` are the only mounts with `tailHook: 1`. The Hyperion's

@@ -3,14 +3,16 @@
 Covers Blueprinter content mods: weapons, mounts, identities, models, icons, materials and balance.
 Read it before you build or change a `.nobp` content mod. Installing the toolchain is in
 [setup.md](setup.md#blueprinter-content-mods-unity-blueprinter-and-blender); aircraft are in
-[aircraft.md](aircraft.md).
+[aircraft.md](aircraft.md) and ground vehicles in [ground-vehicles.md](ground-vehicles.md).
 
-Observed with Blueprinter 2.0.1 to 2.1.1 and Unity 2022.3.62f2 on Nuclear Option 0.34.2 and 0.34.3.
+Observed with Blueprinter 2.0.1 to 2.1.1 and Unity 2022.3.62f2 on game 0.34.2 and 0.34.3. From 0.35
+the toolchain is Blueprinter 2.2.1 and Unity 6000.3.28f1; moving a mod to it is in
+[port-0.35.md](port-0.35.md).
 
 ## Toolchain
 
-- Pin the Unity editor (exactly the game's version, 2022.3.62f2) and the Blueprinter editor
-  revision. An installed editor doesn't establish compatibility.
+- Pin the Unity editor (exactly the game's version, 6000.3.28f1 from 0.35) and the Blueprinter
+  editor revision. An installed editor doesn't establish compatibility.
 - Set up the project through `Blueprinter` > `Project Setup` in the order
   [setup.md](setup.md#blueprinter-content-mods-unity-blueprinter-and-blender) gives. Copying a
   generated game package from another project alone failed to register `MissileDefinition`.

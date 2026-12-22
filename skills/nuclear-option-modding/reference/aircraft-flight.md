@@ -12,6 +12,11 @@ Citations and markers follow [aircraft.md](aircraft.md).
 - Each `AeroPart` carries `wingArea`, `dragArea`, and an airfoil index into
   `AircraftParameters.airfoils`. Lift is `q*S*CL`; drag is `q*S*CD + 0.5*q*dragArea`
   (`AeroJob_Math.cs:91-108`). Game `dragArea` is twice the physical parasite CdA.
+- The lift curve's sign is the reverse of a textbook's. The angle it is read at is positive when the
+  air comes from above, so a wing at a positive angle of attack reads the negative side of
+  `liftCoef`, and a negative coefficient lifts. Curve times are radians. Stock curves are 0 at 0,
+  negative below it and positive above it; a curve above 0 at 0 pushes the wing down in level flight
+  (`AeroJob_Math.cs:95,110`, 0.35.3).
 - The game reads per-part area, airfoil and drag, not mesh span or aspect ratio.
 - A global Mach multiplier on drag runs from Mach 0.8 to 1.2, peaking at 1.15 at Mach 1 and back to
   1 above Mach 1.2. Beyond that drag is plain v-squared (`AeroJob_Math.cs:99-107,152-166`).
@@ -34,8 +39,8 @@ Citations and markers follow [aircraft.md](aircraft.md).
 - Aero jobs run only on the copy that simulates the aircraft; remote-simulated copies have none
   (`AeroPart.cs:113-124`).
 - Complex physics unparents parts, so find systems through the part list
-  ([game.md](game.md#reading-the-game)). Simple physics shares one Rigidbody and resets its mass
-  from `definition.mass` (`Aircraft.cs:1361-1369`).
+  ([game.md](game.md#reading-the-game)). Simple physics shares one Rigidbody
+  ([aircraft-damage.md](aircraft-damage.md#which-physics-mode-an-aircraft-is-in)).
 - `ModifyRCS` and `radarSize` change radar cross-section at runtime, in game units (verified
   readout).
 
@@ -107,9 +112,10 @@ aim direction and changes flight assist (`Pilot.cs:269-287`, `AIHeloCombatState.
 `AutopilotTiltwing.cs:39-135`).
 
 Check the power margin with a vertical climb, not just a hover from an airborne start. In
-`examples/flight/helicopter_hold.scenario.jsonc` the stock Chicane reached 148 m for a 150 m target at half
-fuel. With full fuel and the same loadout it held the starting height but peaked near 108 m after
-takeoff. `own.inputs.throttle` stayed at 1 as rotor `rpm_frac` fell to 0.95 and the aircraft sank.
+`examples/flight/helicopter_hold.scenario.jsonc` the stock Chicane reached 148 m for a 150 m target
+at half fuel. With full fuel and the same loadout it held the starting height but peaked near 108 m
+after takeoff. `own.inputs.throttle` stayed at 1 as rotor `rpm_frac` fell to 0.95 and the aircraft
+sank.
 
 **Handling at speed.** Match donor and clone speed, altitude, load and `physics` mode before each
 run. Use `fly mode=off`, then a short `act hold=Pitch value=-1 seconds=<s>` for a snap pull and
@@ -163,6 +169,8 @@ growing oscillations (see "Debug an aircraft's handling" in `docs/WRITING-SCENAR
   (drag rudder, nosewheel steering) reads raw pilot input, not the fly-by-wire or damper output:
   filtered yaw on one nosewheel made a 7.1 Hz roll cycle, and rudders fed after the damper
   oscillated.
+- `inputSmoothing.y` on the fly-by-wire does nothing. The game writes the smoothed yaw into roll,
+  then overwrites it with the smoothed roll (`ControlsFilter.cs:257-258`, 0.35.3).
 - Compare candidate fixes in the reproduced closed loop, and confirm in game that the surface
   visibly moves (fans spin, split surfaces open) in each configuration.
 - A moving wing or other custom mechanism takes its input from Custom Axis 1, synced through
@@ -268,6 +276,43 @@ and when it refreshes.
 - When jointed parts carry large torques, check the per-part angular-velocity cap (reported 14
   rad/s).
 
+## Stock ranges by class (0.35.3)
+
+Read from the stock prefabs and parameters of build 27560655. Use them to see whether a number is in
+the range of its class, not as targets. A range covers every aircraft named in the row.
+
+| Class | Aircraft | Empty mass, kg | Fuel, kg | Wing area, m² | `dragArea` | Wing loading, kg/m² | Thrust to weight |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Light and trainer | Cricket, Compass, Vagrant | 3,100 to 6,111 | 500 to 3,650 | 41 to 57 | 0.39 to 1.10 | 74 to 230 | 0.79 to 1.03 (Cricket 0.42 kW/kg) |
+| Drone | Hammerhead | 2,474 | 500 | 21 | 0.43 | 144 | 0.75 |
+| Fighter and multirole | Revoker, Vortex, Ifrit | 8,680 to 16,040 | 2,800 to 8,200 | 50 to 123 | 1.33 to 1.86 | 197 to 238 | 0.82 to 0.86, afterburner 1.15 to 1.24 |
+| Attack | Brawler | 10,620 | 4,800 | 96 | 0.83 | 161 | 0.44 kW/kg |
+| Bomber | Alkyon, Darkreach | 34,100 to 54,311 | 18,200 to 24,998 | 150 to 383 | 5.03 to 6.34 | 207 to 349 | 0.35 to 0.46, Alkyon afterburner 0.58 |
+| Electronic warfare | Medusa | 16,580 | 5,500 | 97 | 2.05 | 227 | 0.60 |
+| Heavy transport | Mercator | 172,645 | 150,000 | 1,400 | 28.0 | 230 | 0.30 |
+| Tiltwing | Tarantula | 28,900 | 8,600 | 144 | 12.75 | 260 | 0.50 kW/kg |
+| Helicopter | Chicane, Ibis | 7,300 to 7,550 | 1,050 to 1,400 | 13 to 16 | 1.74 to 3.11 | not used | 0.40 to 0.52 kW/kg |
+
+Wing loading and thrust or power to weight are at full fuel with no stores (computed). Mass, wing
+and drag are sums over the aircraft's parts.
+
+| Class | Takeoff / landing / corner speed, m/s | `turningRadius`, m | g limit | Gear spring, kN/m | Joint `breakForce`, kN | RCS | Price, $M |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Light and trainer | 35 to 75 / 50 to 100 / 90 to 160 | 1,000 to 1,250 | 6 to 8 | 150 to 400 | 3 to 100 | 0.12 to 0.5 | 12 to 29 |
+| Drone | 100 / 75 / 180 | 1,500 | 12 | 300 to 400 | 10 to 50 | 0.001 | 18 |
+| Fighter and multirole | 35 to 100 / 75 to 100 / 180 | 1,200 to 1,700 | 9 | 200 to 500 | 10 to 400 | 0.001 to 0.08 | 65 to 126 |
+| Attack | 80 / 80 / 200 | 1,000 | 7.5 | 400 to 500 | 10 to 180 | 0.6 | 36 |
+| Bomber | 80 / 90 / 180 | 1,500 to 3,000 | 4 to 8 | 600 to 4,000 | 20 to 1,000 | 0.0025 to 0.01 | 225 to 390 |
+| Electronic warfare | 40 / 70 / 120 | 1,250 | 6 | 1,000 | 10 to 100 | 0.006 | 145 |
+| Heavy transport | 80 / 90 / 180 | 1,500 | 2.5 | 4,200 to 15,000 | 50 to 5,000 | 20 | 280 |
+| Tiltwing | 0 / 30 / 120 | 750 | 3 | 1,200 to 1,400 | 20 to 1,500 | 3 | 118 |
+| Helicopter | 0 / 30 / 120 | 750 | 3 to 4 | 250 to 1,200 | 5 to 240 | 0.02 to 0.03 | 30 to 31 |
+
+`breakForce` is the authored value, which the game multiplies by 10, or by 100 on the Mercator's
+wing ([aircraft-damage.md](aircraft-damage.md#how-damage-and-joints-work-0353)). The speeds and
+`turningRadius` are `AircraftParameters`, which the AI flies by; the g limit is the fly-by-wire's
+(`heloFlyByWire.gLimit` on the tiltwing and the helicopters).
+
 ## Sizing offline
 
 - A point-mass replica of the game's curves, atmosphere and aero (the formulas above, a `Turbojet`
@@ -285,3 +330,5 @@ and when it refreshes.
 - From real-aircraft references, keep envelope length, fuselage length and pitot apart, and
   reference wing area apart from visible mesh area. Quote tank capacity per tank or per pair with
   units. Reference geometry doesn't verify game aero.
+
+The stock class table's layout follows GryphusOne's Unity guide for Nuclear Option.

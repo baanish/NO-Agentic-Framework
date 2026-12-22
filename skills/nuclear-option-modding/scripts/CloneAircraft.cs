@@ -1,6 +1,7 @@
 // CloneAircraft: clone a stock Nuclear Option aircraft into a new Blueprinter mod, callable from Unity batch mode.
 // Verified against Blueprinter Editor 0.1.3 (com.nikkorap.blueprinter, commit e441cd7) with its runtime mod 2.1.1,
 // game 0.34.6, Unity 2022.3.62f2.
+// Compiles against Blueprinter Editor 0.2.0 (commit 3dd5628) and Unity 6000.3.28f1; not yet run there.
 //
 // Copy this file into Assets/Editor/ of a Blueprinter project whose setup is complete (BlueprinterBatch.Verify), then:
 //   Clone  -cloneDonor <stock aircraft jsonKey, e.g. CAS1> -cloneKey <new jsonKey> -cloneName <display name>
