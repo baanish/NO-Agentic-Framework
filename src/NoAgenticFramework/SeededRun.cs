@@ -15,26 +15,22 @@ using UnityEngine;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// With <c>--seed</c> (<see cref="Protocol.SeedFlag"/>): makes two runs of one seed repeat each other, changing no game value.
-/// The game has one random stream (UnityEngine.Random; it constructs no System.Random outside a debug test), drawn in an order
-/// that follows frame timing, so four things are pinned:
+/// With <c>--seed</c> (<see cref="Protocol.SeedFlag"/>): makes two runs of one seed repeat each other, changing no game
+/// value. The game has one random stream (UnityEngine.Random), drawn in an order that follows frame timing, so four things
+/// are pinned:
 /// <list type="bullet">
-/// <item>The clock: every frame advances exactly one physics step (Time.captureDeltaTime = Time.fixedDeltaTime, the time
-/// scale held at 1 while a mission runs), so the game's Update and FixedUpdate code interleave the same way however fast the PC
-/// renders. Sim speed comes from the frame cap instead (<see cref="SetSpeed"/>), so a speed switch changes only how fast the same
-/// frames pass, and a PC that can't render the cap plays slower, never differently. Vsync is held off, in memory only, since it
-/// overrides the cap. Game time stands still while a mission loads (<see cref="Loading"/>).</item>
-/// <item>The stream: seeded in a prefix on MissionManager.StartMission (MissionManager.cs:356), before AddStartingUnits spawns
-/// the mission's units, again at every mission start.</item>
-/// <item>What would draw from the stream on wall-clock schedules: the <see cref="Cosmetic"/> methods (sound, particles, clouds,
-/// HUD jitter, loading screen), whose call counts follow the camera, audio and UI, draw from a stream of their own; and the slow
-/// updates registered before the mission started, whose first call offsets were drawn while loading took a wall-clock number of
-/// frames (SlowUpdateExtensions.Runner.AddCall), get a phase from the seed instead. Only their phase moves.</item>
+/// <item>The clock: every frame advances exactly one physics step (Time.captureDeltaTime = Time.fixedDeltaTime), so the
+/// game's Update and FixedUpdate code interleave the same way however fast the PC renders. Sim speed comes from the frame cap
+/// instead (<see cref="SetSpeed"/>), with vsync held off, since it overrides the cap.</item>
+/// <item>The stream: seeded in a prefix on MissionManager.StartMission, before AddStartingUnits spawns the mission's
+/// units.</item>
+/// <item>What would draw from the stream on wall-clock schedules: the <see cref="Cosmetic"/> methods draw from a stream of
+/// their own, and the slow updates registered while the mission loaded (SlowUpdateExtensions.Runner.AddCall) get a phase from
+/// the seed.</item>
 /// <item>What answers differently in each run without drawing: the <see cref="Unrepeatable"/> methods' calls.</item>
 /// </list>
-/// Left out: anything that reads a wall clock. A command lands on whatever frame the runner's message is read in, and the
-/// framework's samples read the player's side's tracks on wall-clock frames, which stores a live track's position as where it
-/// freezes (TrackingInfo.GetPosition); both split two runs from that point.
+/// Left out: anything that reads a wall clock. A command lands on whatever frame the runner's message is read in, and a
+/// sample's read of a live track stores where it freezes (TrackingInfo.GetPosition); both split two runs from that point.
 /// </summary>
 internal static class SeededRun
 {

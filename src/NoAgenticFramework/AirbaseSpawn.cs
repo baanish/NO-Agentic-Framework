@@ -8,12 +8,11 @@ using UnityEngine;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// A group peer that joins at an airbase (<see cref="Protocol.SpawnAtFlag"/>), down the path the map and the aircraft menu take
-/// for a player: Player.SetFaction, CmdPurchaseAirframe when the player owns none and can afford it, then
-/// Spawner.RequestSpawnAtAirbase with the menu's first loadout (loadouts[1], LoadoutSelector.cs:118), full fuel and the first
-/// livery. A refused spawn, such as every hangar busy, is asked again every 5 s; the ready gate's wait bounds it. With
-/// <c>sortie</c> the peer flies one as soon as it is in, without waiting for the scenario's steps: fly mode=taxi to the runway,
-/// mode=takeoff along it, then mode=ai, the game's combat AI.
+/// A group peer that joins at an airbase (<see cref="Protocol.SpawnAtFlag"/>), down the path the map and the aircraft menu
+/// take for a player: Player.SetFaction, CmdPurchaseAirframe when the player owns none and can afford it, then
+/// Spawner.RequestSpawnAtAirbase with the menu's first loadout (loadouts[1]). A refused spawn, such as every hangar busy, is
+/// asked again every 5 s. With <c>sortie</c> the peer flies one as soon as it is in, without waiting for the scenario's
+/// steps.
 /// </summary>
 sealed class AirbaseSpawn
 {
@@ -133,9 +132,8 @@ sealed class AirbaseSpawn
     }
 
     /// <summary>
-    /// The sortie's next phase once the last one is over: taxi from the hangar, takeoff along the runway the taxi ended on
-    /// (holding its heading at 1,500 m), and the game's combat AI once the takeoff hands over to the hold. A refused phase is
-    /// asked again every 5 s; a lost aircraft ends the sortie.
+    /// The sortie's next phase once the last one is over: taxi, takeoff along the runway the taxi ended on, then the game's
+    /// combat AI. A refused phase is asked again every 5 s; a lost aircraft ends the sortie.
     /// </summary>
     void Sortie()
     {

@@ -13,12 +13,10 @@ using F = NoAgenticFramework.Shared.SampleFields;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// The owner's panel, in every run and session (decision 7), off until its key (the Keys.Panel setting, F7 by default; the
-/// takeover key is the owner's whole takeover, Plugin's ToggleTakeover). Its view buttons move the camera alone, through the camera command, each told as an owner_view event; every
-/// other button (flight, combat, spawns) is the owner taking the aircraft over, told as an owner_takeover event before its
-/// command goes, after which a scripted run sends no more steps.
-/// Every command a button sends is traced by: human. It draws with IMGUI, which reads Unity's own input, so it works with the
-/// input lock holding the game's Keyboard, Mouse and Joystick maps off, and its clicks reach no flight control.
+/// The owner's panel, in every run and session (decision 7), off until its key. Its view buttons move the camera alone; every
+/// other button is the owner taking the aircraft over, told as an owner_takeover event before its command goes, after which a
+/// scripted run sends no more steps. It draws with IMGUI, which reads Unity's own input, so it works with the input lock
+/// holding the game's maps off, and its clicks reach no flight control.
 /// </summary>
 internal sealed class Panel : MonoBehaviour
 {

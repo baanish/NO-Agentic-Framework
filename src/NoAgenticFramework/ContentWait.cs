@@ -14,14 +14,11 @@ namespace NoAgenticFramework;
 
 /// <summary>
 /// Holds the game's command-line start (<c>-autoHost</c>, <c>-autoConnect</c>) and a <c>--join</c> client's join
-/// (<see cref="RemoteJoin"/>) until the main menu has finished starting up (<see cref="MenuStarted"/>) and every
-/// jsonKey the runner names with <see cref="Protocol.AwaitKeysFileName"/> is in the
-/// Encyclopedia's units or weapon mounts. The start waits only for the main menu (CommandLineArgParser.parseAutoHost awaits
-/// MainMenu.WaitForLoaded), while a content addon such as Blueprinter registers its units from a coroutine it starts in
-/// Encyclopedia.AfterLoad, after its bundle cache is built. In a fresh profile that can end after the mission has seated its
-/// player, which then spawns no aircraft ("Unit Type ... not found in Encyclopedia"). A client that connects first registers
-/// its spawnable prefabs without the late units (NetworkManagerNuclearOption.RegisterPrefabs) and reads each unit the host
-/// sends by its index in the Encyclopedia's list (DefinitionWriters.ReadNetworkDefinition). After
+/// (<see cref="RemoteJoin"/>) until the main menu has finished starting up and every awaited jsonKey is in the Encyclopedia.
+/// A content addon such as Blueprinter registers its units from a coroutine it starts in Encyclopedia.AfterLoad, which can
+/// end after the mission has seated its player, who then spawns no aircraft. A client that connects first registers its
+/// spawnable prefabs without the late units (NetworkManagerNuclearOption.RegisterPrefabs) and reads each unit the host sends
+/// by its index in the Encyclopedia's list (DefinitionWriters.ReadNetworkDefinition). After
 /// <see cref="Protocol.AwaitKeysTimeoutS"/> the start or join goes on, and the log names the missing keys.
 /// </summary>
 static class ContentWait

@@ -13,13 +13,10 @@ using UnityEngine;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// trace.jsonl, written with the game's own Newtonsoft.Json and flushed per line: a header once the commands are registered,
-/// samples at <see cref="Protocol.TraceHz"/> on wall time while the gate is active (their content is <see cref="Observation"/>'s),
-/// events, a <c>time_scale</c> event whenever Time.timeScale changes, every command with its reply, and log records. Logs
-/// from the mods are kept at every level, the game's own ("Unity Log") from Error up. A log line identical to the one before it
-/// (level, source and text) is counted instead of written: the run of repeats becomes one record with <c>repeat</c>, stamped with
-/// the first repeat's time and carrying the last's as <c>last_t</c>, written before the next record of any kind, when the trace
-/// closes, or once the run is <see cref="RepeatFlushS"/> wall seconds old.
+/// trace.jsonl, written with the game's own Newtonsoft.Json and flushed per line. Samples run on wall time while the gate is
+/// active. Logs from the mods are kept at every level, the game's own ("Unity Log") from Error up. A log line identical to
+/// the one before it is counted instead of written: the run of repeats becomes one record, stamped with the first repeat's
+/// time and carrying the last's as <c>last_t</c>.
 /// </summary>
 internal sealed class Trace : ILogListener
 {

@@ -12,12 +12,7 @@ using T = NoAgenticFramework.Shared.TruthFields;
 
 namespace NoAgenticFramework;
 
-/// <summary>
-/// The game-AI layer (decision 1, depth 1): the game's own AI code used as a library, never as the player's pilot state.
-/// <c>ai</c> scripts a game AI fighter, its target pinned through a prefix on AIPilotCombatModes.AssessHQTargets or a path
-/// flown by <see cref="AgenticPathState"/>; <c>analyze</c> and <c>suggest</c> ask CombatAI about the player's own shots, from
-/// what the player's HQ knows; the truth block tells what each AI aircraft is doing.
-/// </summary>
+/// <summary>The game-AI layer (decision 1, depth 1): the game's own AI code used as a library, never as the player's pilot state.</summary>
 internal static class GameAi
 {
     /// <summary>The AI aircraft whose combat AI may pick only this target.</summary>
@@ -125,7 +120,7 @@ internal static class GameAi
     static bool FirePrefix(Pilot __instance) => !holdFire.Contains(__instance.aircraft);
 
     /// <summary>
-    /// A ship's turrets and its fire control both shoot through WeaponStation.Fire (Turret.cs:853, FireControl.cs:130), its
+    /// A ship's turrets and its fire control both shoot through WeaponStation.Fire (Turret.cs, FireControl.cs), its
     /// point defence guns and SAMs alike, so a ship spawned with <c>air_defence=false</c> skips each shot at an aircraft or a
     /// missile there. Its turrets still pick and track targets, and it still fires at ships and ground units.
     /// </summary>
@@ -261,8 +256,8 @@ internal static class GameAi
             return Plugin.Refuse(refusedTarget);
         }
 
-        // Only the combat state assesses targets (AIPilotCombatModes.cs:180-184); taxi and takeoff hand over to it on their own
-        // (AIPilotTaxiState.cs:151, AIPilotTakeoffState.cs:114-119). In any other state a pin would never be read.
+        // Only the combat state assesses targets (AIPilotCombatModes.cs); taxi and takeoff hand over to it on their own
+        // (AIPilotTaxiState.cs, AIPilotTakeoffState.cs). In any other state a pin would never be read.
         var pilot = ac.pilots[0];
         if (pilot.currentState is not (AIPilotCombatModes or AIPilotTaxiState or AIPilotTakeoffState))
         {
@@ -280,12 +275,11 @@ internal static class GameAi
     }
 
     /// <summary>
-    /// Why <paramref name="targetName"/> can't be the one target <paramref name="shooter"/>'s combat AI is held to, or null with
-    /// <paramref name="target"/> the unit: a live unit (own is the player) of another faction than the shooter's, which is on
-    /// <paramref name="side"/>, that the shooter's side has an accurate track on. A pin holds only the AI's choice and never
-    /// gives its side a track: a given track counts as accurate for 4 s (FactionHQ.cs:1507), so an AI inside its weapon's reach
-    /// would fire at once on a track its sensors never made, and on the player's side it would put a unit no sensor found into
-    /// the player tier's contacts, HUD markers and map. <c>ai pin</c> and <c>fly mode=ai target=</c> both ask here.
+    /// Why <paramref name="targetName"/> can't be the one target <paramref name="shooter"/>'s combat AI is held to, or null
+    /// with <paramref name="target"/> the unit: a live unit (own is the player) of another faction, on
+    /// <paramref name="side"/>, that the shooter's side has an accurate track on. A pin never gives its side a track: one
+    /// counts as accurate for 4 s (FactionHQ.cs), so an AI inside its weapon's reach would fire at once on a track its
+    /// sensors never made, and on the player's side the player tier would show a unit no sensor found.
     /// </summary>
     internal static string? TargetRefusal(Aircraft shooter, string targetName, string side, out Unit? target)
     {
@@ -330,10 +324,8 @@ internal static class GameAi
 
     /// <summary>
     /// Lets go of a pin and a path. A path's aircraft gets a new AIPilotCombatModes: the old one's LeaveState dropped its
-    /// missile-warning handler, which only its constructor adds (AIPilotCombatModes.cs:128, 255). Reused, it would still evade
-    /// but skip the handler's 1 to 4 s reaction delay. A helicopter goes back to its own AIHeloCombatState, whose EnterState
-    /// adds its missile-warning handler again while its LeaveState never drops it (AIHeloCombatState.cs:101, 652-657), so the
-    /// handler is dropped here first and each path and release leaves the one copy.
+    /// missile-warning handler, which only its constructor adds. A helicopter goes back to its own AIHeloCombatState, whose
+    /// EnterState adds that handler again while its LeaveState never drops it, so the handler is dropped here first.
     /// </summary>
     static Dictionary<string, object?> Release(string name)
     {
@@ -380,11 +372,10 @@ internal static class GameAi
     }
 
     /// <summary>
-    /// A refusal, or null with <paramref name="ac"/> a fixed-wing aircraft flown by the game's AI for a faction, in this process,
-    /// or with <paramref name="helicopter"/> a helicopter too, one whose pilot has the helicopter combat state the game gives it
-    /// (Pilot.cs:282-287).
-    /// In a group only the peer that simulates an aircraft runs its pilot state (Pilot.cs:437-461): the host every AI aircraft,
-    /// each player's own peer that player's jet (Aircraft.CheckIfLocalSim), so on any other peer a path or a pin never flies.
+    /// A refusal, or null with <paramref name="ac"/> a fixed-wing aircraft flown by the game's AI for a faction, in this
+    /// process, or with <paramref name="helicopter"/> a helicopter too. In a group only the peer that simulates an aircraft
+    /// runs its pilot state: the host every AI aircraft, each player's own peer that player's jet (Aircraft.CheckIfLocalSim),
+    /// so on any other peer a path or a pin never flies.
     /// </summary>
     static Dictionary<string, object?>? AiAircraft(string name, out Aircraft ac, bool fixedWing = true, bool helicopter = false)
     {
@@ -410,10 +401,9 @@ internal static class GameAi
     internal static Unit? LiveUnit(string name) => UnitRegistry.allUnits.Find(u => u.UniqueName == name && !u.disabled);
 
     /// <summary>
-    /// For a pinned AI: the original's work (AIPilotCombatModes.cs:394-421) with the pinned unit as the only candidate, scored
-    /// per station as CombatAI.ChooseHQTarget scores one (CombatAI.cs:270-300), and no bravery veto, since a pin commits.
-    /// It works from its side's own track and never gives it one: with none, the AI holds without a target until its side
-    /// tracks the pinned unit. Any other AI runs the original.
+    /// For a pinned AI: the original's work with the pinned unit as the only candidate, scored per station as
+    /// CombatAI.ChooseHQTarget scores one, and no bravery veto, since a pin commits. With no track from its own side, the AI
+    /// holds without a target.
     /// </summary>
     static bool AssessPrefix(Aircraft ___aircraft, Pilot ___pilot, bool ___allowTargetAssessment, ref Unit ___currentTarget,
         ref TrackingInfo ___currentTargetTracking, ref WeaponInfo ___currentWeaponInfo, ref CombatAI.TargetSearchResults ___targetSearchResults)
@@ -489,11 +479,9 @@ internal static class GameAi
 
     /// <summary>
     /// <c>analyze target=</c>: a shot from the player's selected station at that unit, judged by the game's CombatAI from the
-    /// player's HQ's track (AnalyzeTarget's opportunity and threat, InterceptViability for a missile), with the range to the
-    /// known position, the angle off the nose and the player's speed against the weapon's limits, and the verdict
-    /// (<see cref="AiRules.Shot"/>). Refused, with act fire's words, for a station the game would not fire (a safety on, no
-    /// ammo), and for a target the player's HQ has no accurate track on. A unit with no HQ has a HUD marker from its spawn and
-    /// a track once the act fires at it, so it is judged from where it is.
+    /// player's HQ's track, with the verdict (<see cref="AiRules.Shot"/>). Refused for a station the game would not fire, and
+    /// for a target the player's HQ has no accurate track on. A unit with no HQ has a HUD marker from its spawn and a track
+    /// once the act fires at it, so it is judged from where it is.
     /// </summary>
     public static Dictionary<string, object?> Analyze(Dictionary<string, string> args)
     {
@@ -526,7 +514,7 @@ internal static class GameAi
             return Plugin.Refuse($"target={name} is on the player's own side");
         }
 
-        // The AI's own targetAccurate test (AIPilotCombatModes.cs:502), false with no track too: it holds fire on a track frozen
+        // The AI's own targetAccurate test (AIPilotCombatModes.cs), false with no track too: it holds fire on a track frozen
         // away from the target, whose range and angle would be where the target was.
         if (target.NetworkHQ != null && !hq.IsTargetPositionAccurate(target, 100f))
         {
@@ -584,11 +572,10 @@ internal static class GameAi
     }
 
     /// <summary>
-    /// The truth block's AI list (<see cref="TruthFields"/>): the player's own pilot, keyed <see cref="TruthFields.Own"/>, then
-    /// every aircraft the game's AI flies, nearest the player first, at most <see cref="Protocol.MaxContacts"/>, each with its
-    /// position and, while the player's aircraft is alive, its range from it, as truth.units writes them. A target is a
-    /// combat AI's own (AIPilotCombatModes.currentTarget): the game never sets Pilot.GetPrimaryTarget, which reads null in this
-    /// build. A weapon is the station selected, which a combat AI sets with every assessment (AIPilotCombatModes.cs:404).
+    /// The truth block's AI list (<see cref="TruthFields"/>): the player's own pilot, then every aircraft the game's AI
+    /// flies, nearest the player first, at most <see cref="Protocol.MaxContacts"/>. A target is a combat AI's own
+    /// (AIPilotCombatModes.currentTarget): the game never sets Pilot.GetPrimaryTarget. A weapon is the station selected,
+    /// which a combat AI sets with every assessment.
     /// </summary>
     public static void WriteAi(JsonTextWriter w)
     {
@@ -620,7 +607,7 @@ internal static class GameAi
         var aimed = pilot.currentState is AIPilotCombatModes combat && currentTarget != null ? currentTarget(combat) : null;
 
         // A combat state names its mode only on a change, so no name means its first mode, FlyingToTarget
-        // (AIPilotCombatModes.cs:9, 1048-1092; AIHeloCombatState.cs:9, 436-463).
+        // (AIPilotCombatModes.cs; AIHeloCombatState.cs).
         string shown = pilot.GetCurrentState();
         w.WriteStartObject();
         Observation.Field(w, SampleFields.Id, ac.persistentID.Id);
@@ -652,7 +639,7 @@ internal static class GameAi
     /// <summary>
     /// ai_launch, written only while truth is recorded (the caller's rule): every unit the game's AI fights with (an aircraft,
     /// vehicle or ship of a faction, never the player's) is subscribed to onRegisterMissile, which the game raises for the
-    /// launching owner (Unit.cs:490, Missile.cs:795-799), once it appears. Each launch is told with its range to the target.
+    /// launching owner (Unit.cs, Missile.cs), once it appears. Each launch is told with its range to the target.
     /// </summary>
     public static void WatchLaunches(Trace trace)
     {
@@ -695,14 +682,10 @@ internal static class GameAi
 }
 
 /// <summary>
-/// A scripted path for a game AI aircraft (decision 1): AutoAim through the points in order, each reached within
-/// <see cref="AiRules.PointReachedM"/> measured level, then round the last one, at each point's speed or cruise throttle, until
-/// <c>ai release</c> hands the aircraft to a fresh combat AI. A helicopter flies the helicopter autopilot's AutoAim instead,
-/// as its combat AI does (AIHeloCombatState.cs:577), at its own speed, each point reached within
-/// <see cref="AiRules.HelicopterPointReachedM"/>, and hovers at the last one. The pilot's 1, 2, 5 and 10 s decision ticks keep running
-/// meanwhile, since they belong to the Pilot and start once in SetStartingAiState (Pilot.cs:270-273); this state subscribes
-/// only the 5 s ejection check, so the AI picks no target and fights nothing until the combat state it goes back to
-/// subscribes again.
+/// A scripted path for a game AI aircraft (decision 1): AutoAim through the points in order, then round the last one, until
+/// <c>ai release</c> hands the aircraft to a fresh combat AI. A helicopter flies the helicopter autopilot's AutoAim at its
+/// own speed and hovers at the last point. The pilot's decision ticks keep running, since they belong to the Pilot; this
+/// state subscribes only the 5 s ejection check, so the AI picks no target and fights nothing meanwhile.
 /// </summary>
 internal sealed class AgenticPathState : PilotBaseState
 {
@@ -726,8 +709,8 @@ internal sealed class AgenticPathState : PilotBaseState
 
     /// <summary>
     /// The state before it may leave the countermeasure trigger on (its evasion turns it on and LeaveState doesn't turn it
-    /// off, AIPilotCombatModes.cs:1149-1152, 253-263), which would empty the dispensers, and a landing approach the gear down;
-    /// both are put right as the combat state's own EnterState does the gear (AIPilotCombatModes.cs:160-163).
+    /// off, AIPilotCombatModes.cs), which would empty the dispensers, and a landing approach the gear down;
+    /// both are put right as the combat state's own EnterState does the gear (AIPilotCombatModes.cs).
     /// </summary>
     public override void EnterState(Pilot pilot)
     {
@@ -749,7 +732,7 @@ internal sealed class AgenticPathState : PilotBaseState
     }
 
     /// <summary>
-    /// The combat AI's ejection rule on its 5 s tick (AIPilotCombatModes.cs:1230-1249, a helicopter's AIHeloCombatState.cs:627-646,
+    /// The combat AI's ejection rule on its 5 s tick (AIPilotCombatModes.cs, a helicopter's AIHeloCombatState.cs,
     /// where a slow rotor takes the place of flying backwards): a crippled path aircraft bails out and is killed when a real AI
     /// would, instead of staying live until it hits the ground.
     /// </summary>
@@ -779,7 +762,7 @@ internal sealed class AgenticPathState : PilotBaseState
         if (helicopter)
         {
             // Followed terrain, the collective holds altitudeHold above the ground here and the nose aims that high above the
-            // ground ahead (AutopilotHelo.cs:151, 160), so the point's height above the ground here holds its height above sea.
+            // ground ahead (AutopilotHelo.cs), so the point's height above the ground here holds its height above sea.
             var point = points[Math.Min(Reached, points.Count - 1)];
             aircraft.autopilot.AutoAim(point, point.y - (at.y - aircraft.radarAlt), Vector3.zero, Vector3.zero, followTerrain: true);
             return;

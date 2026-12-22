@@ -7,15 +7,13 @@ using NoAgenticFramework.Shared;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// Unless the run lets the window activate (<see cref="Shared.Protocol.NoActivateFlag"/>): a CBT hook on the game's main thread,
-/// the thread that owns its window, that refuses every activation (HCBT_ACTIVATE) for the whole run except a mouse click in the
-/// window, until <see cref="Dispose"/> at the owner's takeover, a handoff or the game's exit. The game asks for the foreground about 3 s
-/// after launch, and Windows may later activate the window on its own, as the next one in Z order when another app's window
-/// goes away. By the time the hook is called, Windows has already moved the foreground to the game's thread and deactivated the
-/// person's window, so refusing alone leaves no window in front and the person's keys go nowhere. The hook therefore also gives
-/// the foreground back to the last other window that held it, which the game may do while its thread holds the foreground.
-/// A person reaching for the window (a click in it, a press on its title bar to drag it, its taskbar button) activates it as
-/// usual, by <see cref="ActivationRules.PersonsActivation"/>.
+/// Unless the run lets the window activate (<see cref="Shared.Protocol.NoActivateFlag"/>): a CBT hook on the game's main
+/// thread, which owns its window, that refuses every activation (HCBT_ACTIVATE) but a person's
+/// (<see cref="ActivationRules.PersonsActivation"/>) until <see cref="Dispose"/>. The game asks for the foreground about 3 s
+/// after launch, and Windows may later activate the window as the next one in Z order. By the time the hook is called,
+/// Windows has already moved the foreground to the game's thread and deactivated the person's window, so the hook also gives
+/// the foreground back to the last other window that held it, which Windows allows while the game's thread holds the
+/// foreground.
 /// </summary>
 internal sealed class NoActivate : IDisposable
 {

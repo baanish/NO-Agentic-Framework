@@ -5,12 +5,10 @@ using UnityEngine;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// <c>track</c>: the player's side holds a live track on a named unit at any range, as if a friendly sensor watched it. Each
-/// held unit is reported through FactionHQ.CmdUpdateTrackingInfo once a sim second, the call the player's own warning
-/// receivers and laser designator make (MissileWarning.cs:86, LaserDesignator.cs:103), which updates the HQ's tracking
-/// database as RevealUnitOutcome does for a mission's reveal (FactionHQ.cs:2032-2056). A track over 4 s old reads as
-/// outdated (FactionHQ.IsTargetBeingTracked), so one report a second keeps it live. It skips TargetDetector's recon reward,
-/// so it earns the player nothing.
+/// <c>track</c>: the player's side holds a live track on a named unit at any range, as if a friendly sensor watched it,
+/// through FactionHQ.CmdUpdateTrackingInfo, the call the player's own warning receivers and laser designator make. A track
+/// over 4 s old reads as outdated (FactionHQ.IsTargetBeingTracked), so one report a sim second keeps it live. It skips
+/// TargetDetector's recon reward, so it earns the player nothing.
 /// </summary>
 internal static class Tracking
 {

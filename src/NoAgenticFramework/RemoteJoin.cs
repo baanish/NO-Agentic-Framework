@@ -13,13 +13,12 @@ using UnityEngine;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// A two-PC half under --steam-mp (a Steam host) or run --join (a client of a host on another PC): the sample's net group, and
-/// for a client the join itself. The client holds at the menu until the Encyclopedia lists every awaited key
-/// (<see cref="ContentWait"/>) and the aircraft catalog has settled (a content addon such as Blueprinter registers its
-/// aircraft after the menu loads), then, for an <c>@file</c> target, writes <c>&lt;file&gt;.menu</c>
-/// and waits for the file to hold a settled target (<see cref="JoinRules.Settled"/>); then it starts the game's own client as
-/// <c>-autoConnect</c> does (CommandLineArgParser.cs:244-285) on the main thread. Any disconnect the framework did not ask
-/// for ends the run through the plugin's own quit, instead of leaving a game at the menu.
+/// A two-PC half under --steam-mp (a Steam host) or run --join (a client of a host on another PC): the sample's net group,
+/// and for a client the join itself. The client holds at the menu until its content has loaded (<see cref="ContentWait"/>),
+/// then, for an <c>@file</c> target, writes <c>&lt;file&gt;.menu</c> and waits for the file to hold a settled target
+/// (<see cref="JoinRules.Settled"/>); then it starts the game's own client as <c>-autoConnect</c> does
+/// (CommandLineArgParser.cs). Any disconnect the framework did not ask for ends the run through the plugin's own
+/// quit, instead of leaving a game at the menu.
 /// </summary>
 sealed class RemoteJoin
 {

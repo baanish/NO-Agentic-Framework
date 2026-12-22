@@ -13,7 +13,7 @@ namespace NoAgenticFramework;
 /// <summary>Writes the truth block (<see cref="TruthFields"/>) into truth records and the <c>state tier=truth</c> reply, never into a sample.</summary>
 internal static class Truth
 {
-    // Private in the game (UnitRegistry.cs:17); null when this game build lacks it, which leaves truth.units empty.
+    // Private in the game (UnitRegistry.cs); null when this game build lacks it, which leaves truth.units empty.
     internal static readonly Dictionary<string, Unit>? UniqueNames = (Dictionary<string, Unit>?)AccessTools.DeclaredField(typeof(UnitRegistry), "uniqueNameLookup")?.GetValue(null);
 
     public static void Write(JsonTextWriter w, Observation observation)
@@ -47,12 +47,11 @@ internal static class Truth
     }
 
     /// <summary>
-    /// Every unit the mission places or a spawn names, from the game's own name registry, keyed by that name (the map's own
-    /// units carry the game's internal key and are left out, as is the local player's own aircraft; another player's is listed
-    /// under its playerControlled slot's UniqueName, Spawner.cs:433-472), nearest the player
-    /// first and destroyed ones last, at most <see cref="Protocol.MaxContacts"/>. The registry keeps a unit once it is disabled,
-    /// and a destroyed one as a Unity null (UnitRegistry.allUnits drops both at once, UnitRegistry.cs:23-31), so either reads
-    /// alive false, the test DestroyUnitObjective.cs:54 makes; a destroyed one carries its name and alive alone.
+    /// Every unit the mission places or a spawn names, from the game's own name registry, nearest the player first and
+    /// destroyed ones last, at most <see cref="Protocol.MaxContacts"/>. The map's own units carry the game's internal key and
+    /// are left out, as is the local player's own aircraft; another player's is listed under its playerControlled slot's
+    /// UniqueName. The registry keeps a unit once it is disabled, and a destroyed one as a Unity null, so either reads alive
+    /// false; a destroyed one carries its name and alive alone.
     /// </summary>
     static void WriteUnits(JsonTextWriter w, Aircraft? own, FactionHQ? hq)
     {
@@ -152,7 +151,7 @@ internal static class Truth
     /// <summary>
     /// The <see cref="TruthFields.OwnMissileList"/>: each own missile in flight where it is, and against Missile.targetID, the
     /// target the game steers it at now, its range and closing speed from both rigidbodies' velocities, as the missile's own
-    /// collision check reads the target's (Missile.cs:1346). A target with no rigidbody, a building, counts as standing still.
+    /// collision check reads the target's. A target with no rigidbody, a building, counts as standing still.
     /// </summary>
     static void WriteOwnMissiles(JsonTextWriter w, Observation observation)
     {

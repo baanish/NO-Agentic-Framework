@@ -18,17 +18,15 @@ using Rules = NoAgenticFramework.Shared.ObservationRules;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// Actions on the world and the run (decision 7): <c>act</c> through the calls PilotPlayerState.PlayerControls makes,
-/// <c>spawn</c>, a mod's runtime <c>config</c>, and the in-game <c>screenshot</c>. A missile spawn follows spike D: the
-/// missile's HQ first gets a track on the target (the call MissileWarning itself makes, MissileWarning.cs:86), since an
-/// owner-less missile's seeker aims only at what its HQ knows; then SpawnSavedMissile; then the transform's pose is copied
-/// onto the Rigidbody, which SpawnSavedMissile leaves at the prefab's pose so the missile would snap to the floating origin
-/// on the next physics step. A unit spawn goes through SpawnSavedUnit, the route a mission's own units take.
+/// Actions on the world and the run (decision 7). A missile spawn first gives the missile's HQ a track on the target, since
+/// an owner-less missile's seeker aims only at what its HQ knows; then SpawnSavedMissile; then the transform's pose is copied
+/// onto the Rigidbody, which SpawnSavedMissile leaves at the prefab's pose, so the missile would snap to the floating origin
+/// on the next physics step.
 /// </summary>
 internal static class Act
 {
     /// <summary>
-    /// <c>act</c>: one action through the calls PlayerControls makes (PilotPlayerState.cs:140-228), each refused, with what to
+    /// <c>act</c>: one action through the calls PlayerControls makes (PilotPlayerState.cs), each refused, with what to
     /// do instead, where the game's own button would do nothing; or a held input on the framework's Rewired controller.
     /// </summary>
     public static Dictionary<string, object?> Controls(Dictionary<string, string> args, HeldButtons held, Action<string> log)
@@ -177,11 +175,10 @@ internal static class Act
     }
 
     /// <summary>
-    /// <c>click=&lt;name&gt;</c>: a left click at the centre of the active UI graphic of that GameObject name, sent through the
-    /// EventSystem as its input module sends a mouse click (pointer down, up and click on what a raycast there hits first), so a
-    /// Button, a Toggle or an airbase's map icon reacts as to a person's click, minimized and without the foreground. Game code
-    /// that reads the real cursor instead (Input.mousePosition: a unit's map icon through IsCursorInMapRectangle, map panning,
-    /// waypoints) does not see it.
+    /// <c>click=&lt;name&gt;</c>: a left click at the centre of the active UI graphic of that GameObject name, sent through
+    /// the EventSystem as its input module sends a mouse click, so it works minimized and without the foreground. Game code
+    /// that reads the real cursor instead (Input.mousePosition: a unit's map icon through IsCursorInMapRectangle, map
+    /// panning, waypoints) does not see it.
     /// </summary>
     static Dictionary<string, object?> Click(string name)
     {
@@ -276,7 +273,7 @@ internal static class Act
         return Plugin.Ok(("parts", selected.Select(p => p.name).ToArray()));
     }
 
-    /// <summary>The Next and Previous Weapon path (WeaponManager.cs:516-530): Aircraft.SetActiveStation, then the HUD.</summary>
+    /// <summary>The Next and Previous Weapon path (WeaponManager.cs): Aircraft.SetActiveStation, then the HUD.</summary>
     static Dictionary<string, object?> Station(Aircraft ac, string value)
     {
         if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int i) || i >= ac.weaponStations.Count)
@@ -319,8 +316,8 @@ internal static class Act
 
     /// <summary>
     /// The HUD's own selection, CombatHUD.SelectUnit after DeselectAll, so the units are the whole target list. SelectUnit takes
-    /// only a unit with a HUD marker (CombatHUD.cs:454-462): one the player's HQ knows, or any unit with no HQ, which has a
-    /// marker from its spawn (UnitRegistry.cs:136-139).
+    /// only a unit with a HUD marker: one the player's HQ knows, or any unit with no HQ, which has a
+    /// marker from its spawn (UnitRegistry.cs).
     /// </summary>
     static Dictionary<string, object?> Target(string value)
     {
@@ -370,7 +367,7 @@ internal static class Act
         return Plugin.Ok();
     }
 
-    /// <summary>The Gear button (PilotPlayerState.cs:163-173): only in the air, and only from locked up or locked down.</summary>
+    /// <summary>The Gear button (PilotPlayerState.cs): only in the air, and only from locked up or locked down.</summary>
     static Dictionary<string, object?> Gear(Aircraft ac, string value)
     {
         if (value is not (CommandArgs.Up or CommandArgs.Down))
@@ -394,7 +391,7 @@ internal static class Act
     }
 
     /// <summary>
-    /// The Eject button (PilotPlayerState.cs:174-181): StartEjectionSequence, and the pilot parked when landed. A game AI state
+    /// The Eject button (PilotPlayerState.cs): StartEjectionSequence, and the pilot parked when landed. A game AI state
     /// flying the player's jet gives the pilot back first, so the eject is the player's own and goes through.
     /// </summary>
     static Dictionary<string, object?> Eject(Aircraft ac, string value)
@@ -416,12 +413,11 @@ internal static class Act
     }
 
     /// <summary>
-    /// The Fire button held (PilotPlayerState.cs:182-185): Pilot.Fire every frame for that many sim seconds, through
-    /// WeaponManager.Fire, which fires a missile station once per fire interval. Refused where Fire would do nothing (no
-    /// station, a gear or ground safety, no ammo), and for a guided missile with an empty target list, which the game would
-    /// launch unguided at a point 50 km ahead (WeaponManager.cs:603). A target with no HQ gets a fresh track from the player's
-    /// HQ first, the call spike D's missile spawn makes: no radar ever sees such a unit, and an IR seeker drops a target its
-    /// HQ has no position for (IRSeeker.cs:68).
+    /// The Fire button held: Pilot.Fire every frame for that many sim seconds, through WeaponManager.Fire, which fires a
+    /// missile station once per fire interval. Refused where Fire would do nothing, and for a guided missile with an empty
+    /// target list, which the game would launch unguided at a point 50 km ahead. A target with no HQ gets a fresh track from
+    /// the player's HQ first: no radar ever sees such a unit, and an IR seeker drops a target its HQ has no position for
+    /// (IRSeeker.cs).
     /// </summary>
     static Dictionary<string, object?> Fire(Aircraft ac, string value, HeldButtons held)
     {
@@ -455,7 +451,7 @@ internal static class Act
     }
 
     /// <summary>
-    /// Why the game would not fire the station now (WeaponManager.cs:562, WeaponStation.cs:116): a gear or ground safety, or
+    /// Why the game would not fire the station now (WeaponManager.cs, WeaponStation.cs): a gear or ground safety, or
     /// no ammo; null when it would. act fire and analyze refuse with these words.
     /// </summary>
     internal static string? CannotFire(Aircraft ac, WeaponStation station, string? unitName = null)
@@ -472,10 +468,9 @@ internal static class Act
         info.missile && !info.boresight && !info.laserGuided && weapons.GetTargetList().Count == 0;
 
     /// <summary>
-    /// The Countermeasures button held (PilotPlayerState.cs:186-196), after Next Countermeasure presses select the flare, chaff
-    /// or radar jammer station (CountermeasureManager.NextCountermeasure); only in the air, as the game's own button. The
-    /// jammer jams while the trigger is held, each Fire lasting 0.1 s, on the aircraft's power (RadarJammer.cs). The trigger
-    /// is held with none left too, as a player can, so a check can show that release stops when they run out.
+    /// The Countermeasures button held, after Next Countermeasure presses select the station; only in the air, as the game's
+    /// own button. Each jammer Fire lasts 0.1 s (RadarJammer.cs). The trigger is held with none left too, as a player can, so
+    /// a check can show that release stops when they run out.
     /// </summary>
     internal static Dictionary<string, object?> Countermeasures(Aircraft ac, string action, string value, HeldButtons held)
     {
@@ -506,7 +501,10 @@ internal static class Act
         return Plugin.Refuse($"this {ac.definition.jsonKey} carries no {action} (it carries: {(carried.Count > 0 ? string.Join(", ", carried) : "no countermeasures")})");
     }
 
-    /// <summary><see cref="CommandNames.Spawn"/>, in the level heading frame so a pitched or banked aircraft still has it where it was asked for (a missile: spike D).</summary>
+    /// <summary>
+    /// <see cref="CommandNames.Spawn"/>, in the level heading frame so a pitched or banked aircraft still has it where it was
+    /// asked for.
+    /// </summary>
     public static Dictionary<string, object?> Spawn(Dictionary<string, string> args, Observation observation)
     {
         if (ActRules.PoseError(args) is { } poseError) return Plugin.Refuse(poseError);
@@ -549,8 +547,8 @@ internal static class Act
             return Plugin.Refuse($"type={type} is not a {kind}; catalog kind={kind} lists them");
         }
 
-        // A missile guides only for a faction's HQ, and the game's missile code reads an aircraft target's HQ (MissileWarning.cs:86,
-        // ARHSeeker.cs:133), so both need a faction; a vehicle or ship without one is inert, with no HQ to fight for.
+        // A missile guides only for a faction's HQ, and the game's missile code reads an aircraft target's HQ (MissileWarning.cs,
+        // ARHSeeker.cs), so both need a faction; a vehicle or ship without one is inert, with no HQ to fight for.
         args.TryGetValue(CommandArgs.Faction, out var faction);
         var hq = string.IsNullOrEmpty(faction) ? null : FactionRegistry.HqFromName(faction);
         bool inertAllowed = kind is CommandArgs.KindVehicle or CommandArgs.KindShip;
@@ -584,7 +582,7 @@ internal static class Act
 
     /// <summary>
     /// A missile aimed at its target, or with <see cref="CommandArgs.NoTarget"/> flying <paramref name="forward"/> with none:
-    /// SpawnSavedMissile leaves a missile given an empty target name untargeted (Spawner.cs:524-531).
+    /// SpawnSavedMissile leaves a missile given an empty target name untargeted (Spawner.cs).
     /// </summary>
     static Dictionary<string, object?> SpawnMissile(Dictionary<string, string> args, MissileDefinition missile, FactionHQ hq, Aircraft own, GlobalPosition at, Vector3 forward,
         float speed, string name, Observation observation)
@@ -629,14 +627,13 @@ internal static class Act
     }
 
     /// <summary>
-    /// An aircraft, vehicle or ship through SpawnSavedUnit (Spawner.cs:79-93), which registers its name as a mission UniqueName:
-    /// an aircraft in the air at <paramref name="speed"/>, its AI pilot starting in combat (Pilot.cs:269-280), a vehicle on the
-    /// ground and a ship on the sea, both holding position. Ground and sea are told apart by a cast straight down onto the
-    /// statics, as the radar altimeter does (Aircraft.cs:1802).
+    /// An aircraft, vehicle or ship through SpawnSavedUnit (Spawner.cs), the route a mission's own units take, which
+    /// registers its name as a mission UniqueName. Ground and sea are told apart by a cast straight down onto the statics, as
+    /// the radar altimeter does.
     /// </summary>
     static Dictionary<string, object?> SpawnUnit(string kind, UnitDefinition definition, FactionHQ? hq, Aircraft own, GlobalPosition at, Vector3 forward, float speed, string name, bool holdFire, string? livery, bool nearestSea, bool airDefenceOff)
     {
-        // The game's name registry keeps a dead unit's name, and keeps the first unit under a name (UnitRegistry.cs:105-121), so
+        // The game's name registry keeps a dead unit's name, and keeps the first unit under a name (UnitRegistry.cs), so
         // a reused name would have truth.units read the dead one; own already means the player.
         if (name.Length > 0 && (name == CommandArgs.Own || UnitRegistry.TryGetUnit(name, out _, includeDestroyed: true)))
         {
@@ -649,7 +646,7 @@ internal static class Act
             var aircraftSaved = new SavedAircraft(name) { startingSpeed = speed };
             if (livery is not null)
             {
-                // A built-in livery is its index in the aircraft's list, the key the mission editor saves (AircraftOptions.cs:234).
+                // A built-in livery is its index in the aircraft's list, the key the mission editor saves (AircraftOptions.cs).
                 var liveries = ((AircraftDefinition)definition).aircraftParameters.liveries;
                 int index = liveries.FindIndex(l => l.name == livery);
                 if (index < 0)
@@ -705,11 +702,10 @@ internal static class Act
     }
 
     /// <summary>
-    /// <c>config</c>: reads a loaded plugin's setting, or sets it through ConfigEntryBase.BoxedValue, which raises the entry's
-    /// SettingChanged as an edit in the Configuration Manager does. A set is traced as config_set. A dry run converts the value
-    /// as a set would and answers it, setting nothing: the ready gate's check of the scenario's seeds and config steps. BepInEx
-    /// saves a set value into the plugin's config: the run's own copy in clean and mirror, the install's in live, which the
-    /// runner restores (or deletes, when the run created it) afterwards.
+    /// <c>config</c>: reads a loaded plugin's setting, or sets it through ConfigEntryBase.BoxedValue, which raises the
+    /// entry's SettingChanged as an edit in the Configuration Manager does. BepInEx saves a set value into the plugin's
+    /// config: the run's own copy in clean and mirror, the install's in live, which the runner restores (or deletes, when the
+    /// run created it) afterwards.
     /// </summary>
     public static Dictionary<string, object?> Config(Dictionary<string, string> args, Trace trace)
     {
@@ -769,10 +765,8 @@ internal static class Act
 
     /// <summary>
     /// <c>config_menu</c>: opens or closes Configuration Manager's window through its own public properties, found by
-    /// reflection so the framework takes no dependency on it. <c>search</c> sets SearchString as typing in the window's search
-    /// box does: it filters to the settings whose text holds every word (a plugin's GUID or name brings its section up), and
-    /// while it holds any text every plugin shows expanded. Set after DisplayingWindow, whose opening builds the list it filters.
-    /// No key is pressed.
+    /// reflection so the framework takes no dependency on it. <c>search</c> is set after DisplayingWindow, whose opening
+    /// builds the list it filters.
     /// </summary>
     public static Dictionary<string, object?> ConfigMenu(Dictionary<string, string> args)
     {
@@ -821,12 +815,11 @@ internal static class Act
     }
 
     /// <summary>
-    /// <c>click</c>: what a click on a listed on/off setting's toggle does in Configuration Manager's window, the setting's own
-    /// Set with the other value, as its DrawBoolField calls it. The framework's pointer can't press an IMGUI control: Unity's
-    /// player hands IMGUI no queued or rewritten mouse event while the game is unfocused, and a press swapped into an OnGUI pass
-    /// lands on the window's backdrop before the window. The setting must be one the window lists now, after any search, with
-    /// that exact label (a leading ! dropped, as the window does) and its plugin's section open, though it may be scrolled out
-    /// of view; a label several listed settings share is refused, as is a read-only setting the Set leaves as it was.
+    /// <c>click</c>: a listed on/off setting's own Set with the other value, as Configuration Manager's DrawBoolField calls
+    /// it. The framework's pointer can't press an IMGUI control: Unity's player hands IMGUI no queued or rewritten mouse
+    /// event while the game is unfocused, and a press swapped into an OnGUI pass lands on the window's backdrop before the
+    /// window. The setting must be one the window lists now, with its plugin's section open, and a label several listed
+    /// settings share is refused.
     /// </summary>
     static Dictionary<string, object?> ConfigMenuClick(object manager, Version version, string name)
     {
@@ -875,11 +868,9 @@ internal static class Act
     static (int Frame, bool HideChat) lastShot = (-1, false);
 
     /// <summary>
-    /// <c>screenshot name=</c>: answers accepted, and at the end of this frame captures the game's own frame with
-    /// ScreenCapture.CaptureScreenshotAsTexture (spike C: the HUD overlay included, focused, unfocused and minimized) into
-    /// shots/&lt;name&gt;.png, writes a sample from that frame beside it as shots/&lt;name&gt;.json with the camera's pose
-    /// (<see cref="ScreenshotCamera.Write"/>), then a screenshot event.
-    /// Never the desktop.
+    /// <c>screenshot name=</c>: answers accepted, and at the end of this frame captures the game's own frame, never the
+    /// desktop, with ScreenCapture.CaptureScreenshotAsTexture, which holds the HUD overlay focused, unfocused and minimized.
+    /// A sample from that frame goes beside it with the camera's pose (<see cref="ScreenshotCamera.Write"/>).
     /// </summary>
     public static Dictionary<string, object?> Screenshot(Dictionary<string, string> args, MonoBehaviour host, string runDir, Trace trace, Action<JsonTextWriter> sample)
     {
@@ -958,12 +949,10 @@ internal static class Act
 }
 
 /// <summary>
-/// The buttons <c>act</c> holds down: Fire and Countermeasures, each until a sim time. Applied in LateUpdate, after
-/// PlayerControls has read the player's own buttons that frame and, with none held, released the countermeasure trigger;
-/// the game's FixedUpdate then deploys while the trigger is on (Aircraft.cs:1828-1832). A fire hold belongs to the station
-/// the act fired: it ends once another station is selected or that station's guided missile loses its last target, which
-/// the act would have refused. An input hold is a button on <see cref="InputController"/>, which Rewired reads from the next
-/// frame until the frame after its release.
+/// The buttons <c>act</c> holds down, each until a sim time. Applied in LateUpdate, after PlayerControls has read the
+/// player's own buttons that frame and, with none held, released the countermeasure trigger; the game's FixedUpdate then
+/// deploys while the trigger is on. A fire hold ends once another station is selected or its guided missile loses its last
+/// target, which the act would have refused.
 /// </summary>
 internal sealed class HeldButtons
 {
