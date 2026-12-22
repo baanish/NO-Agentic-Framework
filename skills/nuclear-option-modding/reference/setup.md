@@ -4,8 +4,9 @@ Takes a machine from nothing to a first mod build, and maps where every doc live
 the first build on a machine, when a tool is missing or fails to start, or when you need a URL or a
 version.
 
-Versions and URLs below were checked on 2026-11-02, except the Blueprinter loader. A newer 5.x
-BepInEx or a newer Blueprinter is fine. Unity must match the game exactly.
+URLs below were checked on 2026-11-02. The versions of BepInEx, Configuration Manager, NOMM,
+Blueprinter and Unity were checked on 2026-12-22, for game 0.35.3. A newer 5.x BepInEx or a newer
+Blueprinter is fine. Unity must match the game exactly.
 
 ## Check what is installed before installing anything
 
@@ -17,7 +18,7 @@ actions: ask for them at this point, not when a build first needs them.
 | --- | --- | --- |
 | Nuclear Option | `NuclearOption.exe` under a Steam library's `steamapps/common/Nuclear Option` (libraries are listed in `<Steam>/steamapps/libraryfolders.vdf`) | Steam install, Steam running |
 | Game build | `buildid` in `<library>/steamapps/appmanifest_2168680.acf` | Record it beside every test result |
-| Unity version the game uses | `(Get-Item '<game>/UnityPlayer.dll').VersionInfo.ProductVersion` | Reads `2022.3.62f2 (7670c08855a9)` on current builds |
+| Unity version the game uses | `(Get-Item '<game>/UnityPlayer.dll').VersionInfo.ProductVersion` | Reads `6000.3.28f1 (8f082d2fe476)` on 0.35.3; 0.34 was `2022.3.62f2` |
 | BepInEx | `(Get-Item '<game>/BepInEx/core/BepInEx.dll').VersionInfo.ProductVersion` | 5.4.22 or a later 5.x, Windows x64 |
 | BepInEx has run once | `<game>/BepInEx/config/` exists | Created by the first launch |
 | .NET SDK | `dotnet --list-sdks` | 8.0 or later |
@@ -31,8 +32,8 @@ For a Blueprinter content mod, also check:
 
 | Tool | Check | Need |
 | --- | --- | --- |
-| Unity Editor | Unity Hub > Installs, or `C:\Program Files\Unity\Hub\Editor\2022.3.62f2\` | exactly the game's version from `UnityPlayer.dll` |
-| Blueprinter in game | `<game>/BepInEx/plugins/**/Blueprinter_<version>.dll` | 2.1.1 or later |
+| Unity Editor | Unity Hub > Installs, or `C:\Program Files\Unity\Hub\Editor\6000.3.28f1\` | exactly the game's version from `UnityPlayer.dll` |
+| Blueprinter in game | `<game>/BepInEx/plugins/**/Blueprinter_<version>.dll` | 2.2.1 or later on game 0.35, one copy only |
 | Blender | `blender --version` | a current release |
 | AssetRipper | the user's AssetRipper folder | 2.0.0 or later |
 | Asset export | an `ExportedProject/Assets` folder from AssetRipper | made from the current game build |
@@ -50,14 +51,15 @@ BepInEx docs: https://docs.bepinex.dev/articles/user_guide/installation/index.ht
 install BepInEx: on a vanilla game its first Install installs only BepInEx
 ([release.md](release.md#nomm-and-nomnom)).
 
-Players open mod settings with BepInEx Configuration Manager (F1 in game), 18.4.1:
-https://github.com/BepInEx/BepInEx.ConfigurationManager. It is the player's install, not a
-dependency your package declares ([ui.md](ui.md#settings-and-configuration-manager)).
+Players open mod settings with BepInEx Configuration Manager (F1 in game; 19.1 is the latest, this
+skill was run on 18.4.1): https://github.com/BepInEx/BepInEx.ConfigurationManager. It is the
+player's install, not a dependency your package declares
+([ui.md](ui.md#settings-and-configuration-manager)).
 
 ## Install the mod manager
 
 NOMM (Nuclear Option Mod Manager) installs and updates mods: https://github.com/Combat787/NOMM
-(5.4.1 is the latest; this skill was run on 5.4.0). Its catalog is NOMNOM:
+(5.6.0 is the latest; this skill was run on 5.4.0). Its catalog is NOMNOM:
 https://github.com/KopterBuzz/NOMNOM. Install testing and listing are in
 [release.md](release.md#nomm-and-nomnom).
 
@@ -109,26 +111,30 @@ options and what to do when it can't find the game. After you pull the checkout,
 
 ## Blueprinter content mods: Unity, Blueprinter and Blender
 
-[loader]: https://github.com/nikkorap/NOBlueprinter-Releases/releases/tag/2.1.2
+[loader]: https://github.com/nikkorap/NOBlueprinter-Releases/releases/tag/2.2.1
 
-Use 2.1.2 for new installs. For multiplayer, upgrade together: Blueprinter changes
-`Application.version`, so mismatched versions can hide a lobby ([multiplayer.md](multiplayer.md)).
+Use 2.2.1 on game 0.35. Versions before 2.2.0 are for 0.34. For multiplayer, upgrade together:
+Blueprinter changes `Application.version`, so mismatched versions can hide a lobby
+([multiplayer.md](multiplayer.md)).
 
 Blueprinter has two halves:
 
-- The in-game loader is [Blueprinter 2.1.2][loader] (NOMM id
-  `com.nikkorap.blueprinter`). Put `Blueprinter_<version>.dll` under `BepInEx/plugins`; `.nobp` mod
-  files load from anywhere under `BepInEx/plugins`.
-- The editor, a Unity project: https://github.com/nikkorap/NOBlueprinter-Editor. Its setup guide is
+- The in-game loader is [Blueprinter 2.2.1][loader] (NOMM id `com.nikkorap.blueprinter`). Put
+  `Blueprinter_<version>.dll` under `BepInEx/plugins`; `.nobp` mod files load from anywhere under
+  `BepInEx/plugins`.
+- The editor, a Unity project (0.2.0, for Unity 6):
+  https://github.com/nikkorap/NOBlueprinter-Editor. Its setup guide is
   https://github.com/nikkorap/NOBlueprinter-Editor/blob/main/GUIDE.md (1 to 3 hours). Follow it; the
   steps below are its order with the traps marked.
 
-1. Install Unity Hub (https://unity.com/download) and, through it, Unity 2022.3.62f2: open
-   `unityhub://2022.3.62f2/7670c08855a9`, or find it at https://unity.com/releases/editor/archive.
+1. Install Unity Hub (https://unity.com/download) and, through it, Unity 6000.3.28f1: open
+   `unityhub://6000.3.28f1/8f082d2fe476`, or find it at https://unity.com/releases/editor/archive.
    The user signs in and activates the licence.
 2. Make the AssetRipper export above.
 3. Download the Blueprinter Unity Project ZIP from the editor's Releases page, extract it, and add
-   it in Unity Hub (`Add` > `Add project from disk`).
+   it in Unity Hub (`Add` > `Add project from disk`). Don't open a project made for Unity 2022 in
+   Unity 6: start from the new template and bring the mod over
+   ([port-0.35.md](port-0.35.md#order-of-work)).
 4. In Unity, `Blueprinter` > `Project Setup`: enter the game version (`no-agentic game-version`
    prints it, or names both versions when the game's files disagree), `Import Game Assemblies` (pick
    `NuclearOption.exe`), `Import Game Assets` (pick `ExportedProject/Assets`),
@@ -149,7 +155,7 @@ An agent drives Unity without its window with [scripts/unity_batch.py](../script
 runs the project's own editor version in batch mode through the Unity CLI (`unity run`, installed by
 Unity Hub; https://docs.unity.com/en-us/unity-cli), one editor per project at a time, and prints the
 verdict, the errors and your marker lines. The CLI's live-Editor commands (`unity command`,
-`unity eval`, `unity mcp`) need Unity 6 and do not reach this game's 2022.3 project.
+`unity eval`, `unity mcp`) need Unity 6, so they reach a 0.35 project and not a 0.34 one.
 
 A sandboxed agent shell can fail a Unity batch build at licensing (exit 199 after a licensing IPC
 timeout, Unity 2022.3.62f2). Run Unity builds from a shell the sandbox does not confine, and don't
@@ -157,10 +163,10 @@ retry inside it.
 
 For Project Setup and the mod build, copy
 [scripts/BlueprinterBatch.cs](../scripts/BlueprinterBatch.cs) into the project's `Assets/Editor/`
-and run its methods in the order its header gives (Blueprinter Editor 0.1.3): `Verify` says which
-stage is next. `ImportGameAssemblies` must be a run of its own, since Unity compiles the game
-assemblies at the start of the next run. The template takes the newest Blueprinter Editor, so record
-the version a build was made with.
+and run its methods in the order its header gives (run on Blueprinter Editor 0.1.3; it compiles
+against 0.2.0 on Unity 6): `Verify` says which stage is next. `ImportGameAssemblies` must be a run
+of its own, since Unity compiles the game assemblies at the start of the next run. The template
+takes the newest Blueprinter Editor, so record the version a build was made with.
 
 Blender: https://www.blender.org/download/, the latest stable release. Export settings and the
 export contract are in [aircraft-art.md](aircraft-art.md#exports-and-builds).
@@ -194,7 +200,7 @@ export contract are in [aircraft-art.md](aircraft-art.md#exports-and-builds).
 | How a stock aircraft builds something | The aircraft's prefab in the asset export's `GameObject/` ([stock-first.md](stock-first.md)) |
 | BepInEx plugin API and config | https://docs.bepinex.dev/ |
 | Harmony patches | https://harmony.pardeike.net/articles/intro.html |
-| Unity 2022.3 behaviour | https://docs.unity3d.com/2022.3/Documentation/Manual/index.html |
+| Unity 6000.3 behaviour | https://docs.unity3d.com/6000.3/Documentation/Manual/index.html |
 | Blueprinter loader and ops | The two Blueprinter READMEs and `GUIDE.md` above |
 | How another mod does something | NOMNOM's `modManifests/<id>.json` names each listed mod's GitHub repo (`githubOwner`, `githubRepoName`); NOMNOM requires public source. Read it; copy code only under its licence ([patching.md](patching.md#working-beside-other-mods)). |
 | How to test in game | The framework's `AGENTS.md`, `docs/WRITING-SCENARIOS.md`, `no-agentic lint --list` and `examples/` ([testing.md](testing.md)) |

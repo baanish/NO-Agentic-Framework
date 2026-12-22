@@ -1,5 +1,6 @@
 // BlueprinterBatch: Blueprinter Editor's Project Setup and Mod Builder, callable from Unity batch mode.
 // Verified against Blueprinter Editor 0.1.3 (com.nikkorap.blueprinter, commit e441cd7) on Unity 2022.3.62f2.
+// Compiles against Blueprinter Editor 0.2.0 (commit 3dd5628) and Unity 6000.3.28f1; not yet run there.
 //
 // Copy this file into Assets/Editor/ of a Blueprinter project. Run one method per Unity run, setup stages in this order:
 //   ImportGameAssemblies  -bpGameExe <path to NuclearOption.exe> -bpGameVersion <the version `no-agentic game-version` prints>

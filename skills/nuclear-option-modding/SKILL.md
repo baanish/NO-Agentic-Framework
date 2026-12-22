@@ -5,13 +5,14 @@ description: Build, test and release mods for the game Nuclear Option (BepInEx 5
 
 # Nuclear Option modding
 
-Tested on: Nuclear Option 0.35.2 (Steam build 27525286, Unity 6000.3.28f1), and before it 0.34.2
-(24724372), 0.34.3 (26272685) and 0.34.6 (26327221) on Unity 2022.3.62f2, BepInEx 5.4.23.4,
-Configuration Manager 18.4.1, Blueprinter 2.1.1, NOMM 5.4.0. In the references, "(0.34.2)" marks a
-game fact to recheck after an update, "Inferred" marks a reading not yet proven in game, and
-"(tuned)" marks one mod's chosen number.
+Checked against the code and assets of Nuclear Option 0.35.3 (Steam build 27560655, Unity
+6000.3.28f1). Tested in game on 0.35.2 (27525286), and before it on 0.34.2 (24724372), 0.34.3
+(26272685) and 0.34.6 (26327221) with Unity 2022.3.62f2, BepInEx 5.4.23.4, Configuration Manager
+18.4.1, Blueprinter 2.1.1 and NOMM 5.4.0. In the references, "(0.34.2)" marks a game fact to recheck
+on the current game, "(0.35.3)" one already rechecked, "Inferred" a reading not yet proven in game,
+and "(tuned)" one mod's chosen number.
 
-For new installs, use Blueprinter 2.1.2 ([setup.md](reference/setup.md)).
+For new installs, use Blueprinter 2.2.1 and Unity 6000.3.28f1 ([setup.md](reference/setup.md)).
 
 ## Principles
 
@@ -66,6 +67,10 @@ Open the reference the moment its line applies. Each one starts by saying what i
 - The user reports something broken, or a build did not do what you said: reproduce it in the game
   yourself before you answer ([reference/testing.md](reference/testing.md)), then read the log
   ([reference/game.md](reference/game.md#logs-and-diagnosis)).
+- Something in a mod misbehaves and you don't yet know why: look it up in
+  [reference/symptoms.md](reference/symptoms.md) first.
+- Updating a mod last built for 0.34, or an old mod throws `MissingMethodException`:
+  [reference/port-0.35.md](reference/port-0.35.md).
 - A fix did not work, or you are on your second explanation of one failure: stop changing things.
   Search these references for the symptom's own words (`grep -rn -i "<word>" reference/`), then
   compare the failing case with a working one and change only the first difference
@@ -100,6 +105,8 @@ Open the reference the moment its line applies. Each one starts by saying what i
   [reference/aircraft-flight.md](reference/aircraft-flight.md).
 - Adding or changing a part, collider, joint, mass, damage value or breakup:
   [reference/aircraft-damage.md](reference/aircraft-damage.md).
+- Building or changing a tank, truck, SAM or other ground vehicle, a turret, or a parachute rig:
+  [reference/ground-vehicles.md](reference/ground-vehicles.md).
 - Modelling, detailing, texturing, baking or exporting art, an art pass that runs longer than 10
   minutes, or showing art to the user: [reference/aircraft-art.md](reference/aircraft-art.md).
 - Sourcing, making or replacing any sound: [reference/audio.md](reference/audio.md).

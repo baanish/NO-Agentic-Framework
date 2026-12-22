@@ -6,35 +6,52 @@ or change a part, collider, joint, mass, damage value, fire or breakup behaviour
 
 Citations and markers follow [aircraft.md](aircraft.md).
 
-## How damage and joints work (0.34.2)
+## How damage and joints work (0.35.3)
 
 | Symbol | What it does |
 | --- | --- |
-| `Aircraft.SetLocalSim` | Picks the physics mode: the simulating copy gets `SetComplexPhysics`, a remote copy `SetSimplePhysics` (`Aircraft.cs:1290-1305`). |
-| `Aircraft.SetComplexPhysics` | Gives every part its own Rigidbody (`AeroPart.CreateRB`) and its joints (`CreateJoints`), then resets the root's centre of mass (`Aircraft.cs:1343-1359`). |
-| `Aircraft.SetSimplePhysics` | Calls `MergeWithParent` on every part, sets the root mass to `definition.mass` and resets centre of mass and inertia from colliders (`Aircraft.cs:1361-1375`). |
-| `Aircraft.CheckPhysicsLod` | Would switch to complex physics within 10 km of the camera and back beyond it, at under 2 g (`Aircraft.cs:1886-1900`). Nothing calls it, so AI the host simulates always runs full joint physics. |
-| `AeroPart.MergeWithParent` | Reparents the part to its parent at its attach pose, destroys its joints and its own Rigidbody, and shares the parent's (`AeroPart.cs:514-537`). |
-| `UnitPart.ApplyDamage` | Takes the four damage types off `hitPoints`, drives the damage material's `_HitPoints`, spawns damage effects past their thresholds and fragments below `integrityThreshold` (`UnitPart.cs:346-375`). |
-| `AeroPart.ApplyDamage` | Also scales wing effectiveness from 0.5 to 1 with hit points, and on the simulating copy sets each joint's break force and torque to `stock * max((hp - structuralThreshold) / (100 - structuralThreshold), 0) * 10` (`AeroPart.cs:542-565`). |
-| `AeroPart.CheckAttachment` | Detaches a jointed part once it drifts more than 0.5 m from its attach pose, which is how a broken joint becomes a lost part (`AeroPart.cs:265-280`). |
-| `AeroPart.Detach` | Spawns fragments within 5 km of the camera; a merged part first gets its own Rigidbody with the mass of itself and its children (`AeroPart.cs:292-315`). |
-| `UnitPart.ModifyMass` | Adds to the part's mass and writes it to `rb.mass` (`UnitPart.cs:270-278`). |
+| `Aircraft.SetComplexPhysics` | Gives every attached part its own Rigidbody (`AeroPart.CreateRB`) and its joints (`CreateJoints`), then resets the root's centre of mass and inertia (`Aircraft.cs:1567-1593`). |
+| `Aircraft.SetSimplePhysics` | Calls `MergeWithParent` on every part and gives the root the parts' summed mass, their centre of mass, and an inertia worked out from each part's mass, average radius and position (`Aircraft.cs:1617-1630`, `PartMerger.cs:6-51`). |
+| `AeroPart.MergeWithParent` | Reparents the part to its parent at its attach pose, destroys its joints and its own Rigidbody, and shares the root's (`AeroPart.cs:326-365`). |
+| `UnitPart.ApplyDamage` | Takes the four damage types off `hitPoints`, drives the damage material's `_HitPoints`, spawns damage effects past their thresholds and fragments below `integrityThreshold` (`UnitPart.cs:369-401`). |
+| `AeroPart.ApplyDamage` | Also scales wing effectiveness from 0.5 to 1 with hit points, and on the simulating copy sets each joint's break force and torque to `stock * clamp01((hp - structuralThreshold) / (100 - structuralThreshold)) * 10` (`AeroPart.cs:608-630`). |
+| `AeroPart.CheckAttachment` | Breaks off a jointed part once it is more than 0.5 m from its attach position and its forward axis is more than 10 degrees off its parent's, which is how a broken joint becomes a lost part (`AeroPart.cs:266-281`). |
+| `AeroPart.Break` | Spawns fragments within 5 km of the camera; a merged part first gets its own Rigidbody, and the root loses that part's mass (`AeroPart.cs:297-315`). |
+| `UnitPart.ModifyMass` | Adds the change to the part's mass and to its Rigidbody's, which on a merged part is the shared root (`UnitPart.cs:282-286`). |
 
-- A part breaks off under load only through its joint, and damage weakens the joint to zero at
-  `structuralThreshold`. `CreateJoints` multiplies the authored break force by 10, and there is no
-  separate over-G rule. A merged part has no joint, so it never tears off from g, damaged or not;
-  unmerge a part once it takes damage if it should.
-- A merged part's aero force lands on the shared root body at the root's centre of mass:
-  `AeroPart.ApplyJobFields` calls `rb.AddForce` with no position (`AeroPart.cs:636-650`). Its lift
-  loses its moment arm. `JetNozzle` and `LandingGear` use `AddForceAtPosition` and are unaffected
-  (`JetNozzle.cs:409`; `LandingGear.cs:656`). Merging a locally simulated jet moves force
-  application, damping, mass, inertia and damage attribution.
-- `ModifyMass` on a merged part overwrites the shared root body's mass with that one part's mass.
-  Fuel tanks and stores call it.
-- A part that slides or telescopes must update its attach pose, or `CheckAttachment` detaches it
-  beyond 0.5 m.
-- A powered attachment that must clean up handles both its own detach and `onParentDetached`.
+- A jointed part breaks off under load only through its joint, and damage weakens the joint to zero
+  at `structuralThreshold`. There is no separate over-G rule.
+- `CreateJoints` picks the joint by its `solverIterations` (`AeroPart.cs:403-454`; new in 0.35).
+  Below 20 it's a fixed joint at 10 times the authored break force and torque. From 20 up it's a
+  sprung hinge at 100 times the break force, with no torque limit and a spring of
+  `solverIterations * 100`. Only the Mercator's six wing joints use the hinge, so stay below 20
+  unless you want a wing that flexes. The first damage to a hinged part resets its joint to the
+  fixed joint's limits (code reading).
+- A merged part has no joint and never tears off from g. It breaks off when damage takes it below
+  `structuralThreshold` (`UnitPart.cs:339-346`), or when a blast pushes it harder than twice the
+  authored strength of its joints (`AeroPart.cs:283-294`). On the PC that simulates the aircraft,
+  damage to a merged part sets that strength to 0, so the next blast that reaches it takes it off
+  (code reading).
+- A merged part's aero force acts on the shared root at the part's own centre of lift, so its lift
+  keeps its moment arm (`AeroPart.cs:697-708`). A lift point farther from the root than 1.4 times
+  the aircraft's `maxRadius` logs `trying to apply force to ... at too great a distance`.
+- A part that slides or telescopes must update its attach pose (`AeroPart.RefreshAttachInfo`), or
+  `CheckAttachment` can break it off.
+- A powered attachment that must clean up subscribes to `UnitPart.OnDetach`, which also fires when a
+  parent part comes off (`UnitPart.cs:134,229-232`).
+
+### Which physics mode an aircraft is in
+
+| Aircraft | Mode (`Aircraft.cs:1513-1545,2515-2531`) |
+| --- | --- |
+| A player's, on that player's PC | Complex, from spawn |
+| AI, on the host | Simple at spawn. Complex once it is within 15 km of the host's camera, simple again beyond 22 km. It switches only below 2 g. |
+| Any aircraft another PC simulates | Simple |
+| The preview in the aircraft menu | Complex (`AircraftSelectionMenu.cs:466`) |
+
+So one AI aircraft flies in both modes in a mission. Test a modded aircraft's flight, breakup and
+stores in each: near the camera, and more than 22 km from it. `Aircraft.CheckPhysicsLod` looks like
+the switch, but nothing calls it.
 
 ## Model the breakup the way stock jets do
 
@@ -78,12 +95,17 @@ yes.
 
 ## Colliders
 
-- Give each part one solid convex collider of its section's volume, as stock does. Unity derives
-  inertia from colliders and mass and the game assigns none, so a token or thin-slab collider (a
-  keel strip, a hinge box) gives near-zero inertia and gaps in hit coverage. Never add separate
-  inertia helper boxes: they took bullets and blasts even on the `IgnoreCollisions` layer, and gave
-  1.5 to 2.1 times the solid roll inertia.
+- Give each part one solid convex collider of its section's volume, as stock does. In complex
+  physics Unity derives inertia from colliders and mass, so a token or thin-slab collider (a keel
+  strip, a hinge box) gives near-zero inertia and gaps in hit coverage. In simple physics the game
+  works it out from part masses and radii instead. Never add separate inertia helper boxes: they
+  took bullets and blasts even on the `IgnoreCollisions` layer, and gave 1.5 to 2.1 times the solid
+  roll inertia.
 - A part that must detach or produce aero force needs a collider on its own GameObject.
+- Put the stock `Metal` physics material on every collider of the hull. A part with an
+  `impactDamage` threshold can lose health, even in level flight, each time it starts touching a
+  collider of another material
+  ([port-0.35.md](port-0.35.md#behaviour-that-changed-under-the-same-name)).
 - Keep a host's colliders clear of every part it has no joint with. Contact offsets add: with
   Unity's default 10 mm per primitive, a pair needs more than 20 mm (a 2 mm offset against a 10 mm
   primitive contacts at 12 mm), plus the joint's flex under load. Or set a smaller offset on the
@@ -107,7 +129,8 @@ yes.
   joint. Fuel sits at its host's marker; ballast changes joint loads.
 - When a joint is too soft, change topology or the mass ratio, not break strength: stiffness depends
   on both, and independent bodies flex below their break limits. A PhysX island runs at its highest
-  solver iteration count, so raising one part's iterations costs the whole jet.
+  solver iteration count, so raising one part's iterations costs the whole jet, and from 20 up the
+  joint becomes a sprung hinge (0.35).
 - A freed body that starts inside a former neighbour gets a large separating impulse (64 to 75 g)
   that breaks healthy joints.
 
