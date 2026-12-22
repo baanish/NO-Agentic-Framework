@@ -1287,23 +1287,31 @@ commands at the stop. Only another `time lockstep=<positive integer>` advances t
 ## Seeded runs
 
 `--seed <n>` on `run`, `launch`, `batch` or `queue` (a queue line takes it too; MCP `seed`), a whole
-number from 0 to 2147483647, makes two runs of one seed repeat each other: the same AI decisions,
-launches, hits and kills at the same sim times, until a split point below. It changes no game value.
+number from 0 to 2147483647, makes two runs of one seed repeat each other for the first minutes: the
+same AI decisions, launches, hits and kills at the same sim times. "How long two runs match" below
+has the measured limit. It changes no game value.
 Use it for an A/B comparison or a measurement that game-to-game noise would otherwise swamp, and
 score a plan over a fixed set of seeds with several runs each rather than one seed's best run.
 
 - **The random stream.** The game draws from one stream (UnityEngine.Random). The plugin seeds it at
   every mission start, before the mission's units spawn, so a `restart` starts from the same seed
-  again. Sound, particles, clouds, HUD jitter and the loading screen, whose draws follow the camera
-  and audio rather than the sim, draw from a stream of their own. Slow updates that exist before the
-  mission starts (airbases, the factions' deployment) get their first call at a phase from the seed
-  instead of one drawn while loading.
-- **The clock.** From launch every frame advances exactly one physics step, and the time scale stays
-  at 1. Sim speed comes from the frame cap instead: `--speed 4` (and the default 4x) caps the game
-  at four times the physics rate. A PC that can't render that fast plays slower, never differently,
-  and a speed switch changes only how fast the same frames pass, so the runner's own `time` switches
-  and a scenario's `time` steps are safe. Vsync is off in that game, in memory only, since it would
-  override the cap.
+  again, and once as the mission starts to load, for what the map's own units draw. Most sound,
+  particles, clouds, HUD jitter and the loading screen, whose draws follow the camera and audio rather
+  than the sim, draw from a stream of their own. Slow updates that exist before the mission starts (airbases,
+  the factions' deployment) get their first call at a phase from the seed instead of one drawn while
+  loading.
+- **The clock.** While a mission runs every frame advances exactly one physics step, and the time
+  scale stays at 1. Sim speed comes from the frame cap instead: `--speed 4` (and the default 4x)
+  caps the game at four times the physics rate. A PC that can't render that fast plays slower, never
+  differently, and a speed switch changes only how fast the same frames pass, so the runner's own
+  `time` switches and a scenario's `time` steps are safe. Vsync is off in that game, in memory only,
+  since it would override the cap. Game time stands still while a mission loads, so every mission
+  starts at `mission.time_s` 0 and the game's timers round the same way in each run.
+- **Captures and fires.** The timer that decides the capture of a building counts wall time in the
+  game and game time under a seed, which is the same at 1x. A fuel tank fire damages the parts it
+  reaches in order of position, not in the order the physics engine lists them, which changes from
+  run to run. The game's check for players who lost Steam, which an offline run has none of, does not
+  run, since its wall-clock wait changes which of two fires burns first.
 - **Refused.** `--seed` needs offline single player (no peers, `--steam-mp` or `--join`), and
   refuses `--uncapped`, a scenario with `perf` or `slices` steps, since frame times would measure
   its cap, and `video` steps, since a video's own frame rate would change the pacing. A `time` scale
@@ -1311,8 +1319,8 @@ score a plan over a fixed set of seeds with several runs each rather than one se
   among others), and any other is refused.
 - **Recorded.** `run.json` holds `seed`. The story's header names the seed and the sim time of each
   mission start that pinned it. Each pin writes a `seed` event (`seed`, `cosmetic_sites`,
-  `slow_updates`, and `missing`, the cosmetic methods this game build lacks, whose draws then stay
-  on the game's stream).
+  `slow_updates`, and `missing`, the methods it should have changed that this game build lacks, any
+  of which can split two runs).
 - **Compare two runs.** `python tools/compare_timelines.py <run folder> <run folder>` lists each
   run's game events (warnings, launches, missile ends, damage, destruction, kills and the like, not
   the framework's own) by physics step since its `seed` event, and prints the first difference.
@@ -1322,26 +1330,30 @@ score a plan over a fixed set of seeds with several runs each rather than one se
   player aircraft, this observer sees AI launches and reported kills, not individual impacts or
   damage.
 
-With seed 7 and `--headless`, two Escalation runs before kill tracing recorded 384 and 381 AI
-launches through step 36000. The first launch had the same shooter, target, type and step (5206),
-but the ranges were 9389.9 m and 9392.6 m. The shooter had already moved differently. The first
-difference in the shooter's position at a step sampled in both runs was at step 3261 (54.35 s):
-its x coordinate rounded to 13047.6 m and 13047.7 m. The samples do not show what first changed
-its trajectory.
+**How long two runs match.** Measured on game 0.35.3 with seed 7, comparing game events:
 
-Where two runs of one seed can split:
+| Mission | Pairs | Result |
+|---|---|---|
+| `seeded_shot`, 60 s: one AI fighter against the player | 3, one of them not headless | same to the end, 80 or 81 events |
+| A gun fight, 90 s: six AI aircraft and three anti-aircraft guns | 2 | same to the end, 63 events |
+| `seeded_escalation`, 600 s | 1 | same for 4.6 minutes (301 events), then one missile's launch range differed by 0.7 m |
+
+Expect a busy mission to split after a few minutes: a small difference in one position grows until
+the AI decides differently. The cause of that late split is not known. A run past the window you
+compared is one sample, not a repeat.
+
+Known ways two runs of one seed split earlier:
 
 - **A command that changes the sim.** The runner's message lands on whatever frame the game reads it
   in, so `fly`, `act`, `spawn`, `ai`, `config`, `respawn`, `restart`, `freeze` and the like act on a
   different step each run unless the command takes `at_step` and names the same step each time.
-- **AI input reads.** An AI aircraft's inputs can differ a few steps before any physics differs.
-  Two sources of variation are outside the seed's reach: the framework's
-  samples read the player's side's tracks on wall-clock frames, and the game stores a live track's
-  position whenever it is read, which is where the track freezes once it goes stale
-  (TrackingInfo.GetPosition); and map radars that exist before the mission start their sweeps at a
-  phase drawn while loading.
-- **The ground collision line test.** With both of those held still, the next known split is a line
-  test against the terrain that returns a different hit from the same position, at about 13 to 15 s.
+  `camera` counts too: the game keeps its coordinate origin near the camera, so moving the camera on
+  another step rounds every position differently.
+- **AI input reads.** The framework's samples read the player's side's tracks on wall-clock frames,
+  and the game stores a live track's position whenever it is read, which is where the track freezes
+  once it goes stale (TrackingInfo.GetPosition).
+- **An outside camera view.** It follows its aircraft on wall time, and the coordinate origin follows
+  the camera. The game switches to one when the player's aircraft is lost.
 
 ## Replay a seeded run
 
@@ -1349,7 +1361,7 @@ Where two runs of one seed can split:
 speed, HUD units, requested window size and graphics mode.
 It writes a new run folder and returns the new verdict. Compare the game events separately with
 `python tools/compare_timelines.py <source run folder> <replay run folder>`. Matching commands do not
-pin AI track reads, radar sweeps or terrain hits (see "Seeded runs").
+pin AI track reads (see "Seeded runs").
 
 The game writes `replay.jsonl` beside the trace, one row per successful sim command or mark in
 execution order. `name` and `args` omit the stamp. `step` counts physics steps since mission start,

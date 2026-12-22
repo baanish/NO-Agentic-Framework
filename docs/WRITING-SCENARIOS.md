@@ -1345,14 +1345,14 @@ bare peer's `peer.alive`) rather than a hit (`examples/group/furball.scenario.js
 
 Two runs of a scenario differ even with nothing changed, since the game's AI draws from a random
 stream whose order follows frame timing. `--seed <n>` pins that stream and runs one physics step a
-frame, so two runs of one seed repeat each other up to a known split point (`docs/REFERENCE.md`,
-"Seeded runs"). To get the most out of it:
+frame, so two runs of one seed repeat each other for the first minutes (`docs/REFERENCE.md`, "Seeded
+runs", has the measured limit). To get the most out of it:
 
 - Use `wait`, `sleep`, `check`, `record` and `mark`, or stamp sim commands with `at_step`.
   Speed switches under a seed change only how fast the frames pass.
-- Check the window you need. With seed 7, two runs of `seeded_shot` matched on all 33 game events
-  over 60 s. In two ten-minute runs of `seeded_escalation`, the first launch came at step 5206
-  (86.77 s) in both runs, but its range differed by 2.7 m.
+- Leave the `camera` alone, or expect a split from the step it moves on.
+- Check the window you need by comparing two runs over it. A one-on-one fight has matched for its
+  whole minute, and ten minutes of Escalation for the first 4.6 minutes.
 - For a longer comparison, run
   `no-agentic run examples/determinism/seeded_escalation.scenario.jsonc --seed 7 --headless`
   twice. Each run watches ten minutes of Escalation without a player aircraft.
