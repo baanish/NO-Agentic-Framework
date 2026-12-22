@@ -57,7 +57,6 @@ public static class Digest
 
     /// <summary>
     /// A run folder's summary from its verdict.json; null when it has none (a launch session's folder, or a run still going).
-    /// A verdict.json written before 6b has no verdict line, notes or steps never run, and reads with those empty.
     /// </summary>
     public static RunSummary? Read(string folder)
     {
@@ -67,8 +66,7 @@ public static class Digest
             return null;
         }
 
-        var run = JsonSerializer.Deserialize<RunSummary>(File.ReadAllText(file), Runs.Json)!;
-        return run.Headline.Length > 0 ? run : run with { Headline = $"{run.Verdict} {Path.GetFileName(Path.TrimEndingDirectorySeparator(folder))}" };
+        return JsonSerializer.Deserialize<RunSummary>(File.ReadAllText(file), Runs.Json)!;
     }
 
     static IEnumerable<string> Head(RunSummary run) => run.Notes.Prepend(run.Headline).Select((l, i) => i == 0 ? l : "  " + l).Append("  " + run.Reason)
