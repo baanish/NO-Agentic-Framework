@@ -86,17 +86,15 @@ public static class SavedMission
     }
 
     /// <summary>
-    /// <paramref name="missionJson"/> with each aircraft, vehicle and ship spawn step as a mission unit of the same type, faction
-    /// and name (a nameless one gets its type and a number), placed at the step's offsets from the player's start pose, level,
-    /// facing its heading, an aircraft at its <c>speed_mps</c> with the default loadout, a vehicle or ship holding position.
-    /// A ship sits at sea level. A vehicle needs the ground's height, which only the game knows: it sits at the player's start
-    /// height when the player starts at rest (on the ground), and is left out from an airborne start.
+    /// <paramref name="missionJson"/> with each aircraft, vehicle and ship spawn step as a mission unit, placed at the step's
+    /// offsets from the player's start pose. A ship sits at sea level. A vehicle needs the ground's height, which only the
+    /// game knows: it sits at the player's start height when the player starts at rest (on the ground), and is left out from
+    /// an airborne start.
     /// <para>
-    /// A spawn is timed at the earliest its step could run, in sim seconds from the first step: each step's <c>hold</c>,
-    /// <c>for</c> or slices time counts, every wait, check and require is taken as met at once (their timeouts are upper bounds),
-    /// and a restart starts the count again. A spawn at 0 s is placed at mission start.
+    /// A spawn is timed at the earliest its step could run, in sim seconds from the first step: holds and slices count, every
+    /// wait, check and require is taken as met at once (their timeouts are upper bounds), and a restart starts the count
+    /// again.
     /// </para>
-    /// With no unit spawn to carry, the JSON comes back as given.
     /// </summary>
     public static SpawnsCarried WithSpawns(string missionJson, IReadOnlyList<Step> steps)
     {

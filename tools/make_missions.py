@@ -20,44 +20,36 @@ SOUTH = {"x": 0.0, "y": 1.0, "z": 0.0, "w": 0.0}  # yaw 180: facing the player
 NM = 1852.0
 
 # The player's aircraft in every template, with the game's default loadout (an empty savedLoadout takes
-# aircraftParameters.loadouts[1], Aircraft.cs:1200), as act station=99 listed it in session 20261002-104732-demo_full_engagement:
-# stations 0 27mm Autocannon x540, 1 AAM-29 Scythe (AAM2) x6, 2 IRM-S2 (AAM3) x2; IR flares and a Radar ECM, no chaff.
-# Its AircraftDefinition (resources.assets): spawnOffset 2.30 m up and 1.40 m back, restRotation's pitch -1.0.
+# aircraftParameters.loadouts[1]): stations 0 27mm Autocannon x540, 1 AAM-29 Scythe (AAM2) x6, 2 IRM-S2 (AAM3) x2; IR flares
+# and a Radar ECM, no chaff. Its AircraftDefinition (resources.assets): spawnOffset 2.30 m up and 1.40 m back, restRotation's
+# pitch -1.0.
 PLAYER_TYPE, PLAYER = "Multirole1", "KR-67 Ifrit (Multirole1)"
 SPAWN_UP, SPAWN_FORWARD, REST_PITCH = 2.30, -1.40, -1.0
 base["aircraft"][0]["type"] = PLAYER_TYPE
 base["missionSettings"]["description"] = f"NO Agentic Framework template: a {PLAYER} airborne at 3,000 m MSL, heading 0, 220 m/s, with both factions present."
 
-# Bandit1 at 17.0 km (9.2 nm). A radar sees a target out to maxRange * radarSize^0.25 / minSignal (RadarParams.cs:26,
-# Radar.cs:197); a Fighter1's (maxRange 40 km, minSignal 0.5, a 30 deg cone, a scan every 4 s; resources.assets) sees a Fighter1
-# at 42.5 km, past the AAM-29's reach (about 35 km), but the KR-67 (radarSize 0.0015) only at 15.7 km, so it fires at the KR-67
-# as soon as its radar finds it. Run 20261003-162100-pinned_bandit, pinned from 21 nm: its side's track refreshed at 15.5 km,
-# 42.5 s in, its first AAM2 left 0.2 s later at 15.3 km (8.3 nm) and an AAM1 at 7.1 nm 3 s after (the 18.7 nm launch in run
-# 20261002-104952-demo_full_engagement came on a track from a Boscali COIN spawned 3.5 km from the player). Unpinned, its first
-# look finds nothing and it turns for its nearest airbase (AIPilotCombatModes.cs:335), the player leaving its radar's cone
-# about 10 s in (run 20261003-163729-seen_by_enemy), so it must have the player in reach before then: from 17.0 km the KR-67
-# at throttle 0.8 is inside 15.7 km about 4 s in, and the radar's next scan finds it by 8 s in.
+# Bandit1 at 17.0 km (9.2 nm). A radar sees a target out to maxRange * radarSize^0.25 / minSignal (RadarParams, Radar); a
+# Fighter1's (maxRange 40 km, minSignal 0.5, a 30 deg cone, a scan every 4 s; resources.assets) sees the KR-67 (radarSize
+# 0.0015) only at 15.7 km, inside its AAM-29's reach, so it fires as soon as its radar finds it. Unpinned, its first look
+# finds nothing and it turns for its nearest airbase, the player leaving its radar's cone about 10 s in, so it must have the
+# player in reach before then: from 17.0 km the KR-67 at throttle 0.8 is inside 15.7 km about 4 s in, and the radar's next
+# scan finds it by 8 s in.
 BANDIT_M = 17000.0
 BANDIT_LAUNCH = ("its radar finds a KR-67 at about 15.7 km and its first AAM2 leaves then, measured at 8.3 nm (15.3 km) with the player in a KR-67 "
                  "flying straight at it, which from here comes 4 to 8 s after mission start")
 
-# SAM1 10.3 km ahead, 350 m west of the player's track on flat ground: the collider surface of terrain2_tile189 (sharedassets1.assets,
-# Terrain1) is 46.6 m there and within 6 m over the 100 m around it, plus 1 m. A RadarSAM1's radar (maxRange 25 km, minSignal 0.5,
-# all round, a scan every 4 s; resources.assets) sees a Fighter1 at 26.6 km, past its SAM_Radar1's reach (it launched at 14.8 km,
-# run 20261002-102115-tune_ground_threats), but the KR-67 only at 9.8 km slant (the rule at Bandit1). Its turret picks a target
-# at the scan after the one that found it (TargetDetector.cs:184, Turret.cs:387) and fires once it has held it 0.7 s (Turret.cs:204,
-# 846), so it launches 4.7 to 8.7 s after the KR-67 comes inside 9.8 km: run 20261003-163636-sam_detection, SAM1 18.1 km ahead,
-# launched at 8.07 km, 8.4 s after the jet, slowed by AAA1's hits, came inside. From here the KR-67 at throttle 0.8 is inside 9.8 km 5.4 s in,
-# so SAM1 launches 10 to 14 s in, 7.8 to 8.7 km out, and its warning comes before AAA1's first hit, 20 s in.
+# SAM1 10.3 km ahead, 350 m west of the player's track on flat ground: the collider surface of terrain2_tile189
+# (sharedassets1.assets, Terrain1) is 46.6 m there, plus 1 m. A RadarSAM1's radar (maxRange 25 km, minSignal 0.5, all round, a
+# scan every 4 s; resources.assets) sees the KR-67 at 9.8 km slant (the rule at Bandit1). Its turret picks a target at the
+# scan after the one that found it and fires once it has held it 0.7 s (TargetDetector, Turret), so it launches 4.7 to 8.7 s
+# after the KR-67 comes inside 9.8 km, 5.4 s in at throttle 0.8, and its warning comes before AAA1's first hit, 20 s in.
 SAM1 = (26992.0, 47.6, -15650.0)
 SAM_LAUNCH = ("its radar finds a KR-67 at 9.8 km slant and it launches 4.7 to 8.7 s later, measured at 8.1 km with the player in a KR-67, "
               "which from here comes 10 to 14 s after mission start")
 
-# AAA1 on the player's track, its slant range from the start (3,000 m MSL) its gun's first engagement plus 1 nm. Run
-# 20261002-112553-tune_aaa: a SPAAG1 12 km ahead, the player in a Fighter1 holding north at 3,000 m over it, first hit it at 2.95 km
-# slant range, once past it and going away (at 1,200 m its first hit came at 1.23 km, also going away); it launches no
-# missile. 2,954 m + 1,852 m = 4,806 m slant over 2,918 m of height is 3,819 m ahead. Ground from that run's radar altitude, plus 2 m.
-# The KR-67 meets it the same way: first hit at 3.08 km slant range, 1 km past it, 20 s in (run 20261003-163636-sam_detection).
+# AAA1 on the player's track, its slant range from the start (3,000 m MSL) its gun's first engagement plus 1 nm. A SPAAG1
+# first hits a jet passing over it at 3,000 m at about 2.95 km slant range, once past it and going away; it launches no
+# missile. 2,954 m + 1,852 m = 4,806 m slant over 2,918 m of height is 3,819 m ahead.
 AAA_SLANT_M = 2954.0 + NM
 AAA1 = (27342.0, 84.6, round(PLAYER_Z + (AAA_SLANT_M ** 2 - (3000.0 - 82.6) ** 2) ** 0.5, 1))
 AAA_HIT = ("its gun's first hit was measured at 2.95 km slant range on a Fighter1 and 3.08 km on a KR-67, each flying over it at 3,000 m "
@@ -100,11 +92,9 @@ write("hostile_fighter",
 if out == root / "templates":
     save(base, out / "airborne.mission.json")
 
-    # The player parked on Sandrift Airbase's runway (Primeva, the player's side), facing north along it. Run
-    # 20261002-114140-explore7: fly mode=land from the airborne start touched down at x 27877, z -19327 and rolled straight
-    # north along x 27876 to 27877 for 130 m; the start is that line 27 m further on. The origin starts spawnOffset.y plus
-    # 0.12 m above the runway's collider surface there (mesh airbase1 in sharedassets1.assets), where a Fighter1 read
-    # alt_agl_m 0.12 at the first sample and settled 0.24 m lower onto its gear (run 20261002-194851-takeoff).
+    # The player parked on Sandrift Airbase's runway (Primeva, the player's side), facing north on the line the landing AI
+    # rolls out along, x 27876 to 27877. The origin starts spawnOffset.y plus 0.12 m above the runway's collider surface there
+    # (mesh airbase1 in sharedassets1.assets), and the jet settles onto its gear.
     surface_y = 136.93
     runway = copy.deepcopy(base)
     player = runway["aircraft"][0]
@@ -115,11 +105,10 @@ if out == root / "templates":
         "along it (x 27877, z -19300), at rest, for fly mode=takeoff; no opponent.")
     save(runway, out / "runway_start.mission.json")
 
-    # The player's aircraft where the game spawns one at Sandrift Airbase. Airbase.TrySpawnAircraft tries its hangars by
-    # priority, and shelter1 (1), priority 10, is the first, its availableAircraft listing the Multirole1 as every Sandrift
-    # shelter's does; Hangar.SpawnAircraft puts the aircraft at the hangar's spawnTransform moved by the type's spawnOffset
-    # (up, forward) and turned by its restRotation. From the game's data: shelter1 (1)'s spawnTransform (sharedassets1.assets,
-    # Terrain1/NetworkBuildings). Its doors stay shut until fly mode=taxi runs the hangar's own door sequence.
+    # The player's aircraft where the game spawns one at Sandrift Airbase: shelter1 (1), priority 10, the first hangar
+    # Airbase.TrySpawnAircraft tries. Hangar.SpawnAircraft puts the aircraft at the hangar's spawnTransform
+    # (sharedassets1.assets, Terrain1/NetworkBuildings) moved by the type's spawnOffset (up, forward) and turned by its
+    # restRotation. Its doors stay shut until fly mode=taxi runs the hangar's own door sequence.
     shelter_x, shelter_y, shelter_z, shelter_yaw = 27568.49, 135.35, -19405.85, 69.0
     yaw, pitch = math.radians(shelter_yaw), math.radians(REST_PITCH)
     hangar = copy.deepcopy(base)
@@ -144,15 +133,12 @@ if out == root / "templates":
         "for an observer's hangar steps; no opponent.")
     save(menu, out / "menu_start.mission.json")
 
-    # The sortie with a strike (examples/flight/sortie): hangar_start's jet with one mount per hardpoint set, each from that set's
-    # own weaponOptions on the Multirole1 prefab's WeaponManager (resources.assets): the gun, an AAM-29 x3 in the forward and the
-    # rear bay, an IRM-S2 in each side bay, a GPO-500 x2 rack on each inner and outer wing pylon (8 bombs; no external GPO-500
-    # mount holds more than 2) and the default's tail hook. A list of any length but the 7 sets loads the default loadout instead
-    # (WeaponManager.InitializeWeaponManager). Cricket1, a Boscali CI-22 Cricket (COIN) with all 6 of its sets empty, so unarmed,
-    # starts 19.3 km south of where the sortie's hold rolled out southbound in run 20261003-165319-sortie, on that leg's line at
-    # 1,500 m and flying north up it; the sortie's ai path holds it to the line. It flew 11.7 km up the line in the first 93 s
-    # (126 m/s, run 20261003-183742-sortie), so it is about 10 km ahead of the jet as the jet rolls out southbound, 85 s in,
-    # inside the 11.2 km at which the jet's radar first tracked it there.
+    # The sortie with a strike (examples/flight/sortie): hangar_start's jet with one mount per hardpoint set, each from that
+    # set's own weaponOptions on the Multirole1 prefab's WeaponManager (resources.assets). No external GPO-500 mount holds
+    # more than 2. A list of any length but the 7 sets loads the default loadout instead
+    # (WeaponManager.InitializeWeaponManager). Cricket1, a Boscali CI-22 Cricket (COIN) with all 6 of its sets empty, so
+    # unarmed, flies north up the sortie's southbound leg at 1,500 m, placed to be about 10 km ahead of the jet as it rolls
+    # out, inside the 11.2 km at which the jet's radar first tracks it.
     strike = copy.deepcopy(hangar)
     strike["aircraft"][0]["savedLoadout"] = {"Selected": [{"Key": k} for k in (
         "autocannon_27mm_internal", "AAM2_triple_internal", "AAM2_triple_internal", "AAM3_single_internal", "bomb_500_double", "bomb_500_double",
@@ -187,11 +173,10 @@ if out == root / "templates":
         "1 km apart to the east of the airborne start: the host takes the first, Agentic_Own, and each client the next as it joins; no opponent.")
     save(group, out / "group_airborne.mission.json")
 
-    # A loopback group's furball (examples/group/furball): its slots on opposing sides. A slot spawns only as its peer joins: in
-    # the fixture_message runs the first client joined 9 s after the host's mission started and the steps began 16.5 s in, the
-    # host 4.0 km along by then. So the first client's Boscali Fighter1 (Bandit1's type) starts 17 km ahead of the host's start
-    # and 1 km east, flying at it: about 10 km from the host when the scenario hands both to the combat AI, some 20 s from the
-    # merge. The third slot, a Primeva bystander 10 km west flying north, stays out of the fight.
+    # A loopback group's furball (examples/group/furball): its slots on opposing sides. A slot spawns only as its peer joins,
+    # some seconds into the host's mission, so the first client's Boscali Fighter1 starts 17 km ahead of the host's start and
+    # 1 km east, flying at it: about 10 km from the host when the scenario hands both to the combat AI. The third slot, a
+    # Primeva bystander 10 km west flying north, stays out of the fight.
     furball_m = 17000.0
     slot = {**fighter, "playerControlled": True, "playerControlledPriority": -1}
     bystander = copy.deepcopy(base["aircraft"][0])

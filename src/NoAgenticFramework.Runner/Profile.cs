@@ -7,11 +7,10 @@ using NoAgenticFramework.Shared;
 namespace NoAgenticFramework.Runner;
 
 /// <summary>
-/// A plugins entry (decision 9): a build folder, <c>installed:&lt;id&gt;</c> (an installed folder), or
-/// <c>content:&lt;file&gt; host=&lt;guid&gt; keys=&lt;jsonKey&gt;[,...]</c>, a content addon with no plugin of its own, which its
-/// <see cref="Host"/> loads and which registers <see cref="Keys"/>. <see cref="Source"/> names it in messages and the story,
-/// <see cref="Location"/> is the folder or file it resolved to. Once placed for the run, <see cref="Folder"/> is where it loads
-/// from (its copy in the profile, or in live the install's own folder) and <see cref="Plugins"/> what its DLLs declare.
+/// A plugins entry (decision 9): a build folder, <c>installed:&lt;id&gt;</c>, or a content addon with no plugin of its own,
+/// which its <see cref="Host"/> loads and which registers <see cref="Keys"/>. <see cref="Source"/> names it in messages and
+/// the story. Once placed for the run, <see cref="Folder"/> is where it loads from and <see cref="Plugins"/> what its DLLs
+/// declare.
 /// </summary>
 public sealed record PluginEntry(string Source, string Location, bool Installed = false, string Host = "", IReadOnlyList<string>? Keys = null)
 {
@@ -56,10 +55,10 @@ public static class Profile
 {
     public const string Clean = "clean", Mirror = "mirror", Live = "live";
 
-    // Without HideManagerGameObject the game destroys BepInEx's manager object during boot, and plugins never run a frame
-    // (spike A). Unity's log goes into LogOutput.log too, so the built-in log check sees exceptions from every plugin's start.
-    // The ready reply's discovered list reads the chainloader's type cache, which BepInEx skips with caching off; without
-    // it a missing dependency would read as a broken build.
+    // Without HideManagerGameObject the game destroys BepInEx's manager object during boot, and plugins never run a frame.
+    // Unity's log goes into LogOutput.log too, so the built-in log check sees exceptions from every plugin's start. The ready
+    // reply's discovered list reads the chainloader's type cache, which BepInEx skips with caching off; without it a missing
+    // dependency would read as a broken build.
     static readonly (string Section, string Key, string Value)[] FrameworkSettings =
     {
         ("Caching", "EnableAssemblyCache", "true"),
@@ -147,9 +146,9 @@ public static class Profile
         var placed = new List<PluginEntry>();
         foreach (var entry in entries)
         {
-            // An installed folder keeps its name. A build is named after the DLL carrying [BepInPlugin], since a build folder is
-            // usually bin/Release/netstandard2.1 and may ship libraries that sort first; after the first DLL when none declares
-            // a plugin. A content file goes at the top of plugins, which Blueprinter scans whole (spike E).
+            // An installed folder keeps its name. A build is named after the DLL carrying [BepInPlugin], since a build folder
+            // is usually bin/Release/netstandard2.1 and may ship libraries that sort first; after the first DLL when none
+            // declares a plugin. A content file goes at the top of plugins, which Blueprinter scans whole.
             string name = entry.IsContent || entry.Installed ? Path.GetFileName(entry.Location)
                 : Path.GetFileNameWithoutExtension(Directory.GetFiles(entry.Location, "*.dll").Order(StringComparer.OrdinalIgnoreCase).OrderBy(dll => PluginIds(dll).Count == 0).First());
             string target = Path.Combine(plugins, name);

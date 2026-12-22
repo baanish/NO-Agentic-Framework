@@ -12,24 +12,11 @@ using NoAgenticFramework.Shared;
 namespace NoAgenticFramework.Runner;
 
 /// <summary>
-/// How a run treats the PC: <paramref name="Show"/> keeps the game window restored and hands focus back instead of
-/// minimizing it; <paramref name="EndGameAfterMark"/> is the selftest's stand-in for a crash (<see cref="SelfTest"/>);
-/// <paramref name="Launch"/> boots the scenario's mission and hands the ready game to call and stop instead of running steps;
-/// <paramref name="Input"/> leaves a launch session's physical input on, for a person who wants to take over;
-/// <paramref name="SteamMp"/> hosts the scenario's mission as a Steam game and allows multiplayer outside a private loopback group;
-/// <paramref name="Digest"/> prints the digest at the end instead of a line per step (<see cref="Runner.Digest"/>);
-/// <paramref name="Window"/> requests a borderless window of that size instead of the 1280x720 one, for a person watching (with
-/// <paramref name="Show"/>); screenshots use the actual frame size;
-/// <paramref name="Monitor"/>, from <c>--monitor</c>, is the monitor the window is moved onto, shown as with
-/// <paramref name="Show"/> and at the monitor's size unless <c>--resolution</c> names another (a group tiles its work area);
-/// <paramref name="Speed"/>, from <c>--speed</c> or <c>--realtime</c>, overrides the scenario's speed (<see cref="SpeedPlan.Choose"/>);
-/// <paramref name="Steam"/> starts the game through Steam instead of directly (<see cref="Game.Launch"/>), with nothing else changed;
-/// <paramref name="Potato"/>, from <c>--potato</c>, has the plugin cut the game's graphics for a weak GPU (<see cref="Protocol.PotatoFlag"/>);
-/// <paramref name="Headless"/>, from <c>--headless</c>, cuts them as potato does and draws no scene as well (<see cref="Protocol.HeadlessFlag"/>);
-/// <paramref name="Seed"/>, from <c>--seed</c>, pins the game's random stream and frame clock (<see cref="Protocol.SeedFlag"/>);
-/// <paramref name="GameArgs"/>, from <c>--game-arg</c>, go on the game's command line after the runner's own;
+/// How a run treats the PC, from the command line. <paramref name="EndGameAfterMark"/> is the selftest's stand-in for a crash
+/// (<see cref="SelfTest"/>); <paramref name="Launch"/> hands the ready game to call and stop instead of running steps;
+/// <paramref name="Window"/> is the borderless size asked for, or the monitor's with <c>--monitor</c>;
 /// <paramref name="Resolution"/> is <c>--resolution</c>'s size alone, the only size a group's window takes, and only when the
-/// host is its one windowed peer, since <paramref name="Window"/> also carries the monitor's default.
+/// host is its one windowed peer.
 /// </summary>
 internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAfterMark = null, bool Launch = false, bool Input = false, bool Digest = false,
     (int Width, int Height)? Window = null, bool SteamMp = false, Display? Monitor = null,
@@ -339,8 +326,8 @@ internal static class Program
 
     /// <summary>
     /// <c>--save-mission &lt;title&gt;</c>, before anything launches: writes the scenario's mission, with its unit spawns as
-    /// mission units (<see cref="SavedMission.WithSpawns"/>), as <c>Missions/&lt;title&gt;/</c> for the player to keep, and
-    /// prints the folder and what the mission holds. False, with the reason printed, when the title is refused.
+    /// mission units (<see cref="SavedMission.WithSpawns"/>), for the player to keep. False, with the reason printed, when
+    /// the title is refused.
     /// </summary>
     static bool SaveMission(Scenario scenario, string? title, bool launching)
     {
@@ -554,10 +541,9 @@ internal static class Program
     }
 
     /// <summary>
-    /// <c>no-agentic queue</c>: each line an ordinary run (<paramref name="run"/>, the run command's own path), one game at a time,
-    /// the file read again before each run (<see cref="RunQueue.Drive"/>), and the queue's state written after every run, so a
-    /// queue cut short keeps what ran. Before each run it checks the PC is free (<see cref="RunQueue.PcBusy"/>) and stops if not.
-    /// Prints and writes the summary at the end or on a stop.
+    /// <c>no-agentic queue</c>: each line an ordinary run (<paramref name="run"/>), the file read again before each
+    /// (<see cref="RunQueue.Drive"/>), and the queue's state written after every run, so a queue cut short keeps what ran.
+    /// Before each run it checks the PC is free (<see cref="RunQueue.PcBusy"/>) and stops if not.
     /// </summary>
     static int RunQueueFile(string path, string? install, bool receipt, IReadOnlyList<string> stopIfRunning, bool stopOnFailure, bool rerun, Func<string, IReadOnlyList<string>, Action<string, bool>, Verdict?> run)
     {
@@ -849,14 +835,13 @@ internal static class Program
             progress.WriteLine(RunEnding.StepLine(r));
         }
 
-        // The game asks for the foreground about 3 s after launch whatever the flags; Windows grants it or, for a game launched
-        // from a background shell, often refuses and leaves the window up behind. So the runner minimizes the window, without
-        // activating another, as soon as it exists, and the moment Windows reports the game taking the foreground it hands
-        // focus back to the window that had it first; with --show it hands focus back alone. Both act until the steps start, and the first time after that if they haven't yet; a
-        // later grab is a person's click. Without --show, a game whose monitor shows no other app's window (alone) stays
-        // restored instead, its focus handed back as with --show; a group's windows tile the work area of the monitor its host's
-        // window lands on (hostArea). run.json records which path ran, when it acted, and every move of the foreground between
-        // the game and other apps that Windows reports (Game.ForegroundWatch), never which app: that would log what the person at the PC was doing.
+        // The game asks for the foreground about 3 s after launch whatever the flags; Windows grants it or, for a game
+        // launched from a background shell, often refuses and leaves the window up behind. So the runner minimizes the window
+        // without activating another, and hands focus back the moment the game takes it; with --show, or on a monitor with no
+        // other app's window (alone), it hands focus back alone. Both act until the steps start, and the first time after
+        // that if they haven't yet; a later grab is a person's click. run.json records every move of the foreground between
+        // the game and other apps (Game.ForegroundWatch), never which app: that would log what the person at the PC was
+        // doing.
         var focusTimes = new List<double>();
         var foreground = new List<string>();
         Game.ForegroundWatch? foregroundWatch = null;

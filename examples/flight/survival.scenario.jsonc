@@ -1,16 +1,10 @@
-// A measurement: the same shot, Bandit1 pinned on the player once
-// its radar has found it and firing its AAM-29 (AAM2, active radar) from its own firing solution about 8 nm out, taken twice in one run. First at a jet
-// held straight and level by fly mode=hold; then, after a restart, at a jet the game's combat AI flies from the launch on
-// (fly mode=ai, holding Bandit1 as its target), while the fixture mod's arrow, which reads CombatHUD.aircraft, keeps pointing
-// at the missile's HUD marker and the flight HUD stays up. Each shot records the jet's hp_frac (none: untouched) and whether
-// it is alive 3 s after the missile ended; a hit jet can keep burning and losing parts after that, so the pair is a snapshot,
-// not the shot's final outcome. The run ends MEASURED with both pairs, never PASS or FAIL on the outcome. A last restart
-// hands a fresh jet to the AI and back, so the hand-back is proven whatever the shot did.
-// What the comparison showed with the player in a Fighter1 on game build 24724372 (docs/DESIGN.md, decision 1, depth 3 as
-// built): held level, 84% and 87% damage (hp_frac 0.16 and 0.13); flown by the AI from the launch, destroyed once, 38% and
-// 65% damage, and dodged untouched once, so the AI took less damage than held level in 4 of 5 runs (one flown from the
-// mission start: 21%) and beat the shot outright in 1. Its beam starts on the game's warning plus a random 1 to 4 s reaction,
-// often too late against this head-on shot.
+// A measurement: the same shot, Bandit1 pinned on the player once its radar has found it and firing its AAM-29 (AAM2, active
+// radar) from its own firing solution about 8 nm out, taken twice in one run. First at a jet held straight and level by fly
+// mode=hold; then, after a restart, at a jet the game's combat AI flies from the launch on (fly mode=ai, holding Bandit1 as
+// its target), while the fixture mod's arrow keeps pointing at the missile's HUD marker and the flight HUD stays up. Each
+// shot records the jet's hp_frac (none: untouched) and whether it is alive 3 s after the missile ended, a snapshot, since a
+// hit jet can keep burning. The run ends MEASURED, never PASS or FAIL on the outcome. A last restart hands a fresh jet to the
+// AI and back, so the hand-back is proven whatever the shot did.
 // Clean tier: the fixture mod alone.
 // From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/flight/survival.scenario.jsonc
 {

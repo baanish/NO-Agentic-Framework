@@ -292,8 +292,8 @@ internal static class Interactive
     }
 
     /// <summary>
-    /// run.json's under_test and loaded lists back into the (source, GUID, frame prefixes) the log checks take. A record from
-    /// before the GUID was saved reads every GUID as empty, so its names count as unshared, as that runner judged them.
+    /// run.json's under_test and loaded lists back into the (source, GUID, frame prefixes) the log checks take. A record with
+    /// no GUID reads it as empty, so its names count as unshared.
     /// </summary>
     static List<(string Source, string Guid, string[] FramePrefixes)> Sources(JsonElement list) => list.ValueKind != JsonValueKind.Array ? new()
         : list.EnumerateArray().Select(s => (s.GetProperty("source").GetString()!, s.TryGetProperty("guid", out var guid) ? guid.GetString()! : "",

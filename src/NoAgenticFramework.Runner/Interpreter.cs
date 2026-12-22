@@ -6,11 +6,10 @@ using NoAgenticFramework.Shared;
 namespace NoAgenticFramework.Runner;
 
 /// <summary>
-/// Runs a scenario against the live game: waits for the trace header, applies the ready gate, sends command steps, and
-/// decides each wait and check on sim time from the trace (decision 4). Every way a window can fail to decide (the game
-/// exits, sim time stops, the run times out, samples go missing) ends INCONCLUSIVE, never FAIL or PASS. A group's peers each
-/// pass their gate in turn as they launch, the host first, and each step runs against its own peer. At a <paramref name="speed"/>
-/// above 1 it switches the game's time scale between steps as <see cref="SpeedPlan.ScaleDuring"/> says, through the <c>time</c> command.
+/// Runs a scenario against the live game and decides each wait and check on sim time from the trace (decision 4). Every way a
+/// window can fail to decide (the game exits, sim time stops, the run times out, samples go missing) ends INCONCLUSIVE, never
+/// FAIL or PASS. A group's peers each pass their gate in turn as they launch, the host first, and each step runs against its
+/// own peer.
 /// </summary>
 public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers, DateTime deadline, Action tick, Action<StepResult> report, Func<bool> cancelled,
     TimeProvider? timeProvider = null, Action<int>? sleep = null, double speed = 1, bool stage = false, double? readyTimeoutS = null,
@@ -25,9 +24,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
     /// <summary>
     /// How long an observer's <c>hangar fly=true</c> waits for ready to report the aircraft before its events are checked. An
-    /// accepted spawn has its aircraft within a second (0.35 s in examples/hangar/take_an_aircraft), and a spawn the server
-    /// refuses never does: at the bound the run ends INCONCLUSIVE when a later step names a subscribed event, and otherwise
-    /// goes on to the scenario's own wait on own.alive, which reports that refusal.
+    /// accepted spawn has its aircraft within a second, and a spawn the server refuses never does.
     /// </summary>
     const double FlyReadyTimeoutS = 10;
 
@@ -233,10 +230,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     double LatestClock => trace.Records.Count > 0 ? Clock(trace.Records[^1]) : 0;
 
     /// <summary>
-    /// Before step <paramref name="index"/>, sends <c>time scale=</c> when the plan wants another scale than the trace's latest
-    /// time_scale event (the game's own writes count: a restart may drop it), but leaves an end screen's pause standing, so a
-    /// step that needs no sim time still runs and one that does stalls on the end. Not a scenario step, so it reports nothing
-    /// unless it fails: the INCONCLUSIVE gate result then.
+    /// Before step <paramref name="index"/>, sends <c>time scale=</c> when the plan wants another scale than the trace's
+    /// latest time_scale event (the game's own writes count: a restart may drop it), but leaves an end screen's pause
+    /// standing, so a step that needs no sim time still runs. Not a scenario step, so it reports nothing unless it fails.
     /// </summary>
     StepResult? SwitchSpeed(int index)
     {
@@ -622,10 +618,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
     /// <summary>
     /// After an observer's accepted <c>hangar fly=true</c> at step <paramref name="index"/>: asks ready until it reports the
-    /// aircraft, whose events bind as it spawns, then checks the later steps' events as the ready gate does (<see cref="Unbound"/>).
-    /// An aircraft not ready within <see cref="FlyReadyTimeoutS"/> leaves those events unchecked, which a harness reason says
-    /// if the later steps name any; with none, it is left to the scenario's own wait on own.alive, so null. Each ask's own
-    /// timeout is the time left, so the wait stays near the bound.
+    /// aircraft, whose events bind as it spawns, then checks the later steps' events as the ready gate does
+    /// (<see cref="Unbound"/>). An aircraft not ready within <see cref="FlyReadyTimeoutS"/> is a harness reason only when the
+    /// later steps name an event; with none, the scenario's own wait on own.alive reports it.
     /// </summary>
     string? FlownUnbound(int index)
     {
@@ -666,12 +661,11 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     internal static bool ObserverReady(string gate, double? before, double? now) => gate == GateStates.Active && before is { } b && now > b;
 
     /// <summary>
-    /// Why the mission the game loaded is not the scenario's, as a setup reason, or null: a built-in mission by its own name from
-    /// the game's own group (<see cref="ReplyFields.BuiltInGroup"/>; a player mission of that name loads first), any other as the
-    /// temporary user mission the run installed. A name the game can't find loads its default mission instead. A joined client
-    /// (<see cref="Scenario.Joined"/>) loads the host's mission, for which the plugin reports no group, so it matches by name alone,
-    /// and a mission file by its bare name too, since a host that is no framework run (a person's game, a dedicated server)
-    /// plays it under that name.
+    /// Why the mission the game loaded is not the scenario's, as a setup reason, or null: a name the game can't find loads
+    /// its default mission instead. A player mission of a built-in's name loads first, so a built-in one must come from the
+    /// game's own group (<see cref="ReplyFields.BuiltInGroup"/>). A joined client (<see cref="Scenario.Joined"/>) loads the
+    /// host's mission, for which the plugin reports no group, so it matches by name alone, and a mission file by its bare
+    /// name too.
     /// </summary>
     internal static string? MissionProblem(Scenario scenario, string mission, string? group)
     {
@@ -750,11 +744,10 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     }
 
     /// <summary>
-    /// Every seeded setting and every config step against what the game's plugins bind, through config's dry run, which
-    /// converts a value as a set would and sets nothing: each must name a loaded plugin's setting and convert to its type, and
-    /// each seed must be what the setting holds (BepInEx reads a seed as its plugin binds it, and a mod may clamp or change it
-    /// after). The first problem as a setup reason, or null. A setting a mod binds only after the ready gate is refused here.
-    /// In a group, <paramref name="peer"/>'s own seeds and steps.
+    /// Every seeded setting and every config step against what the game's plugins bind, through config's dry run, which sets
+    /// nothing: each must name a loaded plugin's setting and convert to its type, and each seed must be what the setting
+    /// holds, since a mod may clamp or change it. The first problem as a setup reason, or null. In a group,
+    /// <paramref name="peer"/>'s own seeds and steps.
     /// </summary>
     internal static string? ConfigProblem(Scenario scenario, Func<IReadOnlyList<string>, JsonElement> config, string peer = "")
     {
@@ -1260,10 +1253,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     }
 
     /// <summary>
-    /// A slices step (decision 4): the setting at on and off in turn, on, off, off, on repeated, each flip set as a config step
-    /// sets it and its settle seconds discarded, each slice bracketed by two perf commands so the sampler writes its frames as a
-    /// frames event labelled with its side; only keepalive pings run inside a slice. The setting is then left at off. The window
-    /// state goes with the figures, since a restored window adds the frame's rendering to them.
+    /// A slices step (decision 4): the setting at on and off in turn, on, off, off, on repeated, each flip's settle seconds
+    /// discarded and each slice bracketed by two perf commands; only keepalive pings run inside a slice. The setting is then
+    /// left at off. The window state goes with the figures, since a restored window adds the frame's rendering to them.
     /// </summary>
     StepResult Slices(Step step, int from)
     {

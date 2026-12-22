@@ -1,11 +1,11 @@
-// Flight by the game's AI: fly mode=land hands the player's pilot to the game's own landing state, which picks a
-// runway of the nearest airbase of the player's side, joins its pattern, turns to final, flies the approach and touches down.
-// Where it would hand over to taxi, whose stop disembarks the pilot, the framework parks the aircraft instead (the game's parked
-// state, brakes on, stick centred), and keeps it parked once stopped until a control command releases it. No damage, no eject and no
-// destroyed (a crash that reaches the ground before the game disables the jet writes touchdown too), the flight HUD up, and
-// the hold works again on the ground. The hold first takes the jet 19 km south of Sandrift Airbase and back onto north at
-// 1,200 m, a straight-in approach to its north-facing runway: from the airborne start itself, 7 km out at 3,000 m, the game's
-// landing state once spiralled down and stalled away from the runway. The vanilla game alone: clean tier.
+// Flight by the game's AI: fly mode=land hands the player's pilot to the game's own landing state, which picks a runway of
+// the nearest airbase of the player's side, joins its pattern, turns to final, flies the approach and touches down. Where it
+// would hand over to taxi, whose stop disembarks the pilot, the framework parks the aircraft instead (the game's parked
+// state, brakes on, stick centred), and keeps it parked once stopped until a control command releases it. No damage, no eject
+// and no destroyed (a crash that reaches the ground before the game disables the jet writes touchdown too), the flight HUD
+// up, and the hold works again on the ground. The hold first takes the jet 19 km south of Sandrift Airbase and back onto
+// north at 1,200 m, a straight-in approach to its north-facing runway: from the airborne start itself, 7 km out at 3,000 m,
+// the game's landing state can spiral down and stall. The vanilla game alone: clean tier.
 // From the repo root: no-agentic run examples/flight/landing.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1 for Primeva at 3,000 m MSL, heading north, 7 km south of Sandrift Airbase (Primeva)

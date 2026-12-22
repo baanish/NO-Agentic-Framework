@@ -7,10 +7,9 @@ using NoAgenticFramework.Shared;
 namespace NoAgenticFramework.Runner;
 
 /// <summary>
-/// A scenario line of a queue file: its line number as the file stands, the path as written, which occurrence of that same path
-/// it is (1 for the first), its run flags, and why the line is refused (null when it is not). A line is identified by its path and
-/// occurrence alone, so a scenario listed twice runs twice, a line inserted above shifts no run onto another, and a line whose
-/// flags change is still the line that ran. A line that cannot be read is identified by its whole text.
+/// A scenario line of a queue file. It is identified by its path and occurrence alone (1 for the path's first line), so a
+/// scenario listed twice runs twice, a line inserted above shifts no run onto another, and a line whose flags change is still
+/// the line that ran. A line that cannot be read is identified by its whole text.
 /// </summary>
 public sealed record QueueLine(int Number, string Text, int Occurrence, IReadOnlyList<string> Flags, string? Error = null);
 
@@ -292,11 +291,10 @@ public static class RunQueue
         (list ?? "").Split(',').Select(n => n.Trim()).Select(n => n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? n[..^4] : n).Where(n => n.Length > 0).ToList();
 
     /// <summary>
-    /// Why the PC is not free for the queue's next run, or null when it is: a Nuclear Option running, Steam naming a running game in
-    /// HKCU\Software\Valve\Steam RunningAppID (0 or absent when none), or a process named in <paramref name="stopIfRunning"/>, for a
-    /// game outside Steam. Checked before every run, since a person may start a game on this PC while the queue runs, and never
-    /// waited out: the queue stops and a restart resumes at that line. <paramref name="pids"/> and <paramref name="steamRunningAppId"/>
-    /// stand in for the process list and the registry in tests.
+    /// Why the PC is not free for the queue's next run, or null when it is: a Nuclear Option running, Steam naming a running
+    /// game in HKCU\Software\Valve\Steam RunningAppID (0 or absent when none), or a process named in
+    /// <paramref name="stopIfRunning"/>, for a game outside Steam. Checked before every run and never waited out: the queue
+    /// stops, and a restart resumes at that line.
     /// </summary>
     public static string? PcBusy(IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<int>> pids, Func<object?> steamRunningAppId)
     {

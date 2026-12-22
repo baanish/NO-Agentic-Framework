@@ -4,25 +4,20 @@ using System.Text.RegularExpressions;
 namespace NoAgenticFramework.Runner;
 
 /// <summary>
-/// The installed game's version, read from its data files with no launch, and the game version labels a mod declares,
-/// checked against it. The version is the one the main menu shows, which players and release notes name; it must share
-/// its release with <c>Application.version</c>, the string the game writes to its log at start ("Nuclear Option 0.34.6
-/// Starting at") and filters Steam lobbies by (<c>MainMenuResourceLoader</c>, <c>SteamLobby</c>). A running game can show
-/// another one, since Blueprinter rewrites <c>Application.version</c> in memory, so both are read from the files, never
-/// from a log.
+/// The installed game's version, read from its data files with no launch, and the game version labels a mod declares, checked
+/// against it. The version is the one the main menu shows; it must share its release with <c>Application.version</c>, which
+/// the game logs at start and filters Steam lobbies by. Both are read from the files, never from a log, since Blueprinter
+/// rewrites <c>Application.version</c> in memory.
 /// </summary>
 public static partial class GameVersion
 {
     /// <summary>
     /// Unity stores <c>Application.version</c> as <c>PlayerSettings.bundleVersion</c> in
-    /// <c>NuclearOption_Data/globalgamemanagers</c>, a whole string shaped like 0.x or 0.x.y behind its length (0.34.6, then
-    /// 0.35 on Unity 6; the file's other version strings are Unity's own and two platform bundle versions of 1.0, and a 0.x
-    /// inside other text is no version). The main menu's "Early Access Version 0.x" is text in a scene, <c>level0</c> up to
-    /// 0.34.6 and <c>level1</c> from 0.35, that no game code writes, so every <c>level</c> file is searched. A hotfix can
-    /// leave <c>Application.version</c> behind the menu in its patch level (0.34.1 against the menu's 0.34.2, 0.35 against
-    /// 0.35.1), and then the menu's version is the label. Two that differ in more than the patch level are refused naming
-    /// both rather than one picked. More than one version in either place, or none, is refused too: a game that reaches
-    /// 1.0, or a file that gains a second version, needs these patterns looked at again.
+    /// <c>NuclearOption_Data/globalgamemanagers</c>, a whole string shaped like 0.x or 0.x.y behind its length. The main
+    /// menu's "Early Access Version 0.x" is text in a scene that no game code writes, and which <c>level</c> file holds it
+    /// varies by build, so every one is searched. A hotfix can leave <c>Application.version</c> behind the menu in its patch
+    /// level, and then the menu's version is the label. Two that differ in more than the patch level are refused, as is more
+    /// than one version in either place, or none: a game that reaches 1.0 needs these patterns looked at again.
     /// </summary>
     public static string Read(string gameDir)
     {
@@ -53,10 +48,9 @@ public static partial class GameVersion
     public sealed record Label(string File, int Line, string Declared, bool Prose = false);
 
     /// <summary>
-    /// The game version labels in each file, or, for a folder, in its README and INSTALL files and its JSON files, below
-    /// it and skipping build output, caches and hidden folders. A label is a <c>gameVersion</c> key (a modinfo field, a
-    /// NOMNOM manifest entry, a PowerShell hashtable), "Nuclear Option 0.35" or "game version 0.34.6", with two numbers or
-    /// three, as the game names itself; a template's placeholder in place of a version is no label.
+    /// The game version labels in each file, or, for a folder, in its README and INSTALL files and its JSON files, below it
+    /// and skipping build output, caches and hidden folders. A label is a <c>gameVersion</c> key, "Nuclear Option 0.35" or
+    /// "game version 0.34.6"; a template's placeholder in place of a version is no label.
     /// </summary>
     public static List<Label> FindLabels(IEnumerable<string> paths)
     {

@@ -12,7 +12,7 @@
     { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, "timeout": 30, "hold": 2, "label": "level at 3,000 m" },
     { "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "back_m": -2500, "speed_mps": 150, "name": "T1" } },   // 2.5 km ahead
     { "ai": { "path": "T1", "points": "27342,40000,3000" } },   // straight north
-    // A faction's aircraft is a contact once the player's HQ tracks it, which an IR seeker needs to lock (IRSeeker.cs:68)
+    // A faction's aircraft is a contact once the player's HQ tracks it, which an IR seeker needs to lock (IRSeeker.cs)
     { "wait": { "path": "contacts.T1.live", "eq": true }, "timeout": 10, "label": "the player's HQ tracks T1" },
     { "act": { "station": 2 } },   // no-agentic call act station=99 lists the stations, each with the missile type own_launch carries
     { "act": { "target": "T1" } },

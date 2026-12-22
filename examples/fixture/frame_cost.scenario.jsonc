@@ -1,13 +1,13 @@
-// Frame time: the fixture mod's deliberate per-frame cost, a busy wait of BusyMs milliseconds every frame,
-// measured in interleaved slices with the cost on and off. The slices step sets BusyMs to 2 and to 0 in turn, eight 3 s slices
-// in the order on, off, off, on, on, off, off, on, discarding 1 s after each flip, and the plugin's frame-time sampler sums up
-// each slice's frames as a frames event; on_minus_off takes each side's mean over its slices and their difference. A steady
-// drift, and the harness's own constant cost (the trace's writing, trace_ms a frame), land on both sides alike, so the
-// difference is the mod's cost: 1.97 to 2.38 ms a frame over five runs. A measurement: it records the difference of the mean,
-// of the 95th and 99th percentiles and of the garbage collection count, and checks that the mean's is near the busy wait's
-// size; set "on" to 0, so that both sides are off, and that check FAILs. The mod logs each change with its size, and log_value reads the last one back; with both sides
-// off nothing changes, so that check FAILs too, finding no line. Frame times mean something only uncapped: the run launches
-// with -limitframerate 1000, and vsync on in the game's graphics settings ends the slices step INCONCLUSIVE.
+// Frame time: the fixture mod's deliberate per-frame cost, a busy wait of BusyMs milliseconds every frame, measured in
+// interleaved slices with the cost on and off. The slices step sets BusyMs to 2 and to 0 in turn, eight 3 s slices in the
+// order on, off, off, on, on, off, off, on, discarding 1 s after each flip, and the plugin's frame-time sampler sums up each
+// slice's frames as a frames event; on_minus_off takes each side's mean over its slices and their difference. A steady drift,
+// and the harness's own constant cost (the trace's writing, trace_ms a frame), land on both sides alike, so the difference is
+// the mod's cost. A measurement: it records the difference of the mean, of the 95th and 99th percentiles and of the garbage
+// collection count, and checks that the mean's is near the busy wait's size; set "on" to 0, so that both sides are off, and
+// that check FAILs. The mod logs each change with its size, and log_value reads the last one back; with both sides off
+// nothing changes, so that check FAILs too, finding no line. Frame times mean something only uncapped: the run launches with
+// -limitframerate 1000, and vsync on in the game's graphics settings ends the slices step INCONCLUSIVE.
 // Clean tier: the framework and the fixture mod alone.
 // From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/frame_cost.scenario.jsonc
 {

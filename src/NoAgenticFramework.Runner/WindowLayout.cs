@@ -141,10 +141,9 @@ public static class WindowLayout
     }
 
     /// <summary>
-    /// Whether no other app's window shows on the monitor <paramref name="window"/> is on: none that is visible, not minimized,
-    /// not cloaked (how DWM hides a suspended Store app), not a tool window, not the shell's desktop or taskbars, not one of
-    /// <paramref name="games"/>' windows, and overlapping that monitor. Null while the game has no window. A window whose
-    /// bounds DWM can't read counts as there, so a doubt minimizes as before.
+    /// Whether no other app's window shows on the monitor <paramref name="window"/> is on, leaving out cloaked ones (how DWM
+    /// hides a suspended Store app), tool windows, the shell's desktop and taskbars, and <paramref name="games"/>' own. Null
+    /// while the game has no window. A window whose bounds DWM can't read counts as there.
     /// </summary>
     public static bool? MonitorEmpty(IntPtr window, IReadOnlySet<int> games)
     {

@@ -8,7 +8,7 @@ public sealed record ArtifactEntry(string Source, IReadOnlyList<ArtifactFile> Fi
 
 /// <summary>
 /// Identities of the placed files, captured before launch, never re-read from mutable build folders at report time.
-/// <paramref name="RunnerCommit"/> is the commit <c>--version</c> prints, null for a runner built outside a git checkout and in a run folder from before it was recorded.
+/// <paramref name="RunnerCommit"/> is the commit <c>--version</c> prints, null for a runner built outside a git checkout.
 /// </summary>
 public sealed record ArtifactManifest(ArtifactFile Runner, ArtifactFile Framework, IReadOnlyList<ArtifactEntry> Entries, IReadOnlyList<ArtifactEntry> Mirrored, string? RunnerCommit = null)
 {

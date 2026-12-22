@@ -91,10 +91,9 @@ public static partial class Game
     }
 
     /// <summary>
-    /// Refuses when a NuclearOption runs that this runner did not start (<paramref name="ours"/> are the PIDs it launched, a
-    /// group's earlier peers among them): the owner's own game, which a launch would share PlayerPrefs, the Missions folder and
-    /// the window with. Checked before every launch, since a game can start between preflight and a group client's launch.
-    /// <paramref name="running"/> stands in for the process list in tests.
+    /// Refuses when a NuclearOption runs that this runner did not start (<paramref name="ours"/> are the PIDs it launched): a
+    /// launch would share PlayerPrefs, the Missions folder and the window with the owner's own game. Checked before every
+    /// launch, since a game can start between preflight and a group client's launch.
     /// </summary>
     public static void RefuseOwnerGame(IReadOnlyCollection<int> ours, Func<IReadOnlyList<int>>? running = null)
     {
@@ -127,8 +126,8 @@ public static partial class Game
 
         RefuseOwnerGame(Array.Empty<int>());
 
-        // A mod's Build.ps1 -Install waits for the game to exit, then copies into BepInEx/plugins (NO-Missile-Indicators/build/
-        // Build.ps1:31-34): in live it would copy under the run, and between the run's exit and its restore.
+        // A mod's Build.ps1 -Install waits for the game to exit, then copies into BepInEx/plugins: in live it would copy
+        // under the run, and between the run's exit and its restore.
         if (live)
         {
             string probe = "Get-CimInstance Win32_Process -Filter \"Name='pwsh.exe' or Name='powershell.exe'\""
@@ -463,11 +462,9 @@ public static partial class Game
 
     /// <summary>
     /// Starts the game; it takes the foreground about 3 s later whatever the launch flags, which <see cref="Minimize"/> or
-    /// <see cref="HandBackFocus"/> undoes. ShellExecute, so the game inherits none of the runner's handles. Refuses first
-    /// when a game this run did not start (<paramref name="ours"/> lists the PIDs it did) is running, see <see cref="RefuseOwnerGame"/>.
-    /// With <paramref name="steam"/> (<c>--steam</c>), Steam starts it instead, as its Play button does, so Steam's overlay
-    /// starts with it and the player's Steam launch options apply: the process started here is Steam's, which hands the
-    /// arguments to the running client and exits, and the game's own PID is the NuclearOption process that appears next.
+    /// <see cref="HandBackFocus"/> undoes. ShellExecute, so the game inherits none of the runner's handles. With
+    /// <paramref name="steam"/> (<c>--steam</c>) the process started here is Steam's, which hands the arguments to the
+    /// running client and exits, and the game's own PID is the NuclearOption process that appears next.
     /// </summary>
     public static Process Launch(string gameDir, IReadOnlyList<string> arguments, IReadOnlyCollection<int> ours, bool steam = false, Action? onLaunch = null)
     {
@@ -722,7 +719,7 @@ public static partial class Game
     /// <summary>
     /// Minimizes the game's window: null when it has no window yet or is already minimized, else whether the request went
     /// through. SW_SHOWMINNOACTIVE, since SW_MINIMIZE activates the next window in Z order and so moves the person's focus
-    /// whether or not the game had it. Minimized runs keep 1.00x sim and valid captures (spike C).
+    /// whether or not the game had it.
     /// </summary>
     public static bool? Minimize(Process game)
     {

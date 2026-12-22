@@ -89,10 +89,9 @@ public sealed record Scenario
 }
 
 /// <summary>
-/// A peer of a group: its name, which steps' <c>"on"</c> give, its role, its tier (<see cref="GroupRules.Bare"/> loads nothing),
-/// plugins and seeds, whether a framework client runs with <c>-batchmode -nographics</c>, no window and no rendering, and the
-/// <c>faction|airbase|aircraft</c> it joins at as a player does from the map, where it takes no mission slot, with a
-/// fourth <c>|sortie</c> when it flies one as soon as it is in.
+/// A peer of a group. Its tier may be <see cref="GroupRules.Bare"/>, which loads nothing; a headless framework client runs
+/// with <c>-batchmode -nographics</c>; and one with a <c>faction|airbase|aircraft</c> joins there as a player does from the
+/// map, where it takes no mission slot.
 /// </summary>
 public sealed record PeerSpec(string Name, string Role, string Tier, IReadOnlyList<PluginEntry> Plugins, IReadOnlyList<ConfigSetting> Config, bool Headless = false,
     string? SpawnAt = null)
@@ -653,10 +652,10 @@ public static class ScenarioFile
     }
 
     /// <summary>
-    /// <c>"expected_errors"</c>: <c>[ { "source": "&lt;plugin's log source&gt;", "contains": "&lt;text&gt;", "min": 1 } ]</c>. The
-    /// source is a plugin under test, so it needs a plugins entry, and the ready gate checks it loaded (<see
-    /// cref="Interpreter.UntestedExpectedError"/>); never the framework, whose errors mean the run can't be judged, nor Unity Log,
-    /// whose exceptions the log check credits to the plugin by stack frame. A group judges each peer's log apart, so it takes none.
+    /// <c>"expected_errors"</c>: the source is a plugin under test, which the ready gate checks loaded
+    /// (<see cref="Interpreter.UntestedExpectedError"/>); never the framework, whose errors mean the run can't be judged, nor
+    /// Unity Log, whose exceptions the log check credits to the plugin by stack frame. A group judges each peer's log apart,
+    /// so it takes none.
     /// </summary>
     static List<ExpectedError> ParseExpectedErrors(JsonElement json, bool hasPlugins, bool group, List<string> errors)
     {
@@ -734,9 +733,8 @@ public static class ScenarioFile
     }
 
     /// <summary>
-    /// A group's peers (decision 11): one host and at least one client, each keyed by its name, which steps' <c>"on"</c> give,
-    /// with its role, its tier (clean, mirror, or for a client none: a bare peer with no framework, which loads nothing), its
-    /// plugins entries and its config seeds. The host comes first.
+    /// A group's peers (decision 11): one host and at least one client, the host first. A client may have tier none: a bare
+    /// peer with no framework.
     /// </summary>
     static List<PeerSpec> ParsePeers(JsonElement json, string baseDir, string? gameDir, List<string> errors)
     {
@@ -987,12 +985,9 @@ public static class ScenarioFile
     }
 
     /// <summary>
-    /// What a step may refer to: mark labels for "since", missile spawn names, watched UI names (the header's and earlier
-    /// watch steps'), unit names for contacts, act targets, ai and analyze (the mission's units and earlier spawns of
-    /// aircraft, vehicles and ships), screenshot names, each used once, in clean the GUIDs of every plugin the run loads
-    /// (null in mirror and live, where the install's plugins load too), the targets of earlier analyze steps for shot_valid, and the
-    /// aircraft among the units, the only ones truth.ai lists. A restart clears spawns and analyses. Only log conditions
-    /// can name marks from earlier missions.
+    /// What a step may refer to, from the mission and the steps before it. The clean tier's GUIDs are null in mirror and
+    /// live, where the install's plugins load too; the aircraft are kept apart, the only units truth.ai lists. A restart
+    /// clears spawns and analyses. Only log conditions can name marks from earlier missions.
     /// </summary>
     sealed record Earlier(List<string> Marks, List<string> Spawns, List<string> Ui, IReadOnlyList<string> Units, List<string> SpawnedUnits, List<string> Shots,
         IReadOnlyList<string>? Guids, List<string> Analyzed, IReadOnlyList<string> Aircraft, List<string> SpawnedAircraft)
@@ -1893,10 +1888,9 @@ public static class ScenarioFile
     }
 
     /// <summary>
-    /// A named value: log_value's match (a regex with a group around the number), source and since, or on_minus_off's field (a
-    /// frames figure) and since, or change's number path and since; a condition adds exactly one comparator, which a record
-    /// step takes none of. A record of any, and on_minus_off and change anywhere, needs since: from the step's own start no line
-    /// or slice would have come yet, and nothing would have moved.
+    /// A named value: log_value, on_minus_off, change or max; a condition adds exactly one comparator, which a record step
+    /// takes none of. Most need since: from the step's own start no line or slice would have come yet, and nothing would have
+    /// moved.
     /// </summary>
     static NamedValue? ParseNamedValue(string kind, JsonElement body, string at, List<string> errors, Earlier earlier, bool record)
     {
@@ -2040,11 +2034,9 @@ public static class ScenarioFile
     }
 
     /// <summary>
-    /// The catalog path <paramref name="path"/> reads: itself, or for a keyed item its path with <see cref="SampleFields.AnyKey"/>
-    /// for the key, which must be an earlier spawn's name under threats.missiles, a mission unit's UniqueName under contacts,
-    /// an aircraft's or own under truth.ai (the truth block lists aircraft only), a watched name under ui, a station's index from 0
-    /// under own.stations, or a launch number under own.missiles or truth.own_missiles. A truth path is checked
-    /// against the truth catalog. Empty, with an error, when unknown.
+    /// The catalog path <paramref name="path"/> reads: itself, or for a keyed item its path with
+    /// <see cref="SampleFields.AnyKey"/> for the key, which must be one an earlier step, the mission or the catalog can give
+    /// it. Empty, with an error, when unknown.
     /// </summary>
     static string CatalogPath(string path, string at, List<string> errors, Earlier earlier)
     {

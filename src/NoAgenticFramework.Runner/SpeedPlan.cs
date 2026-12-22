@@ -41,8 +41,8 @@ public static class SpeedPlan
     }
 
     /// <summary>
-    /// <c>--speed &lt;n&gt;</c> or <c>--realtime</c> (<c>--speed 1</c>) among a command line's arguments: the flag, null for neither,
-    /// and the error to print when they are misused.
+    /// <c>--speed &lt;n&gt;</c> or <c>--realtime</c> (<c>--speed 1</c>): the flag, null for neither, and the error to print
+    /// when they are misused.
     /// </summary>
     public static (SpeedFlag? Flag, string? Error) ParseFlag(string[] args)
     {
@@ -75,11 +75,10 @@ public static class SpeedPlan
     static readonly string[] HeldActs = ActRules.Held.Append(CommandArgs.Hold).ToArray();
 
     /// <summary>
-    /// Why a scenario defaults to 1x, or null when it defaults to <see cref="DefaultSpeed"/>. These are checks whose subject is
-    /// a reaction or a held input, and the game's AI, the held buttons and the runner's command timing each work in a window
-    /// that does not shrink with sim speed: an AI gun pass failed at 4x (validation, decision 10). A group refuses
-    /// <c>time</c>. A video records game time at the time scale, and the steps after it run during the recording, so the whole
-    /// run holds 1x for a clip that plays at real speed. A scenario that wants its own speed opts in with <c>"speed"</c>.
+    /// Why a scenario defaults to 1x, or null when it defaults to <see cref="DefaultSpeed"/>: its subject is a reaction or a
+    /// held input, and the game's AI, the held buttons and the runner's command timing each work in a window that does not
+    /// shrink with sim speed. A group refuses <c>time</c>. A video records game time at the time scale, and the steps after
+    /// it run during the recording, so the whole run holds 1x.
     /// </summary>
     public static string? RealtimeReason(Scenario scenario)
     {
@@ -162,11 +161,10 @@ public static class SpeedPlan
 
     /// <summary>
     /// The scale step <paramref name="index"/> runs at, or null when the runner injects none (1x, or the scenario's own
-    /// <c>time</c> steps). The run starts at 1x and holds it through the first wait, the settle gate, which is where validation
-    /// placed the switch; a scenario with no wait settles at mission ready. 1x also covers a perf bracket (an unlabeled
-    /// <c>perf</c> through the labeled one that closes it), every screenshot and slices step, which measure or photograph
-    /// real time, and every restart, which reloads the mission and settles again. Nothing is injected from a freeze through its
-    /// unfreeze, which puts back the scale the freeze found.
+    /// <c>time</c> steps). The run starts at 1x and holds it through the first wait, the settle gate; a scenario with no wait
+    /// settles at mission ready. 1x also covers a perf bracket (an unlabeled <c>perf</c> through the labeled one that closes
+    /// it), every screenshot and slices step, which measure or photograph real time, and every restart. Nothing is injected
+    /// from a freeze through its unfreeze, which puts back the scale the freeze found.
     /// </summary>
     public static double? ScaleDuring(IReadOnlyList<Step> steps, int index, double speed)
     {
@@ -212,11 +210,10 @@ public static class SpeedPlan
     public const double SlowBelow = 0.9;
 
     /// <summary>
-    /// The speed the mission really played at, from the trace's own clocks, or null when no mission ran. The mission runs from
-    /// the first sample (the plugin samples only a running mission) to the last record, and again from the first sample after
-    /// each restart. Time at scale 0 (a pause, a freeze, an end screen) is left out, since nobody asked it to pass. The asked
-    /// speed is the traced scale averaged over the same wall seconds, so a run whose scale changes is held to what each stretch
-    /// asked for. <paramref name="headlessHelps"/> (<see cref="HeadlessHelps"/>) adds the suggestion to a slow run's note.
+    /// The speed the mission really played at, from the trace's own clocks, or null when no mission ran: from the first
+    /// sample to the last record, and again from the first sample after each restart. Time at scale 0 (a pause, a freeze, an
+    /// end screen) is left out, since nobody asked it to pass. The asked speed is the traced scale averaged over the same
+    /// wall seconds.
     /// </summary>
     public static PlayedSpeed? Played(IReadOnlyList<TraceRecord> trace, bool headlessHelps)
     {
