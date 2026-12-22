@@ -37,9 +37,7 @@
     <Compile Include="..\..\src\NoAgenticFramework.Runner\Digest.cs" Link="Runner\Digest.cs" />
     <Compile Include="..\..\src\NoAgenticFramework.Runner\ScenarioChecks.cs" Link="Runner\ScenarioChecks.cs" />
     <Compile Include="..\..\src\NoAgenticFramework.Runner\WindowLayout.cs" Link="Runner\WindowLayout.cs" />
-    <Compile Include="..\..\src\NoAgenticFramework.Runner\Sweep.cs" Link="Runner\Sweep.cs" />
     <Compile Include="..\..\src\NoAgenticFramework.Runner\RunQueue.cs" Link="Runner\RunQueue.cs" />
-    <Compile Include="..\..\src\NoAgenticFramework.Runner\ModCost.cs" Link="Runner\ModCost.cs" />
     <Compile Include="..\..\src\NoAgenticFramework.Runner\RunPrune.cs" Link="Runner\RunPrune.cs" />
     <Compile Include="..\..\src\NoAgenticFramework.Runner\RunGame.cs" Link="Runner\RunGame.cs" />
     <Compile Include="..\..\src\NoAgenticFramework.Runner\GameVersion.cs" Link="Runner\GameVersion.cs" />

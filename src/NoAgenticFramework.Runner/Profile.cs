@@ -168,7 +168,7 @@ public static class Profile
     }
 
     /// <summary>A content file's name with the version after its last <c>_</c> left out: one addon at any version (baanish-armory.nobp).</summary>
-    internal static string AddonName(string file)
+    static string AddonName(string file)
     {
         string name = Path.GetFileNameWithoutExtension(file);
         return (name.Contains('_') ? name[..name.LastIndexOf('_')] : name) + Path.GetExtension(file);

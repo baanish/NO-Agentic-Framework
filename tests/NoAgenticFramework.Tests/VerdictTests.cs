@@ -141,6 +141,7 @@ internal static class VerdictTests
         ExpectText($"{verdict.Outcome} {verdict.Reason}", "Fail the game crashed with 0xC0000005 before the runner asked it to quit");
         var takeover = Step(StepKinds.Gate, Outcome.Inconclusive, Verdict.OwnerTookOver(5, "F6", "", null));
         Expect(Verdict.Decide([takeover], 1, [], gameExit: exit).Reason == takeover.Detail, "a takeover still decides the run");
+        Expect(Verdict.Decide([], 0, ["the game changed the time scale"], gameExit: exit).Reason == exit!.Reason, "a crash outranks a touch from outside the scenario");
     }
 
     static void ClosedBeforeQuit()

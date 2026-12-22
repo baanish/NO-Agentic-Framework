@@ -74,12 +74,12 @@ give the runner drive paths like `--root C:/runs`, not `--root /c/runs`.
   session open, the run of the session that ended last (`last.json` beside the session file), from
   any install; and only before any session has ended under a runner that writes `last.json`, the
   newest folder in `.agentic/runs/` under the current directory. `command` is the command that
-  started the session (`run`, `launch`, `sweep`, `queue`, `batch`, `smoke` or `selftest`),
-  `command_folder` the sweep, queue or batch folder it runs in (null for a command on its own), and
+  started the session (`run`, `launch`, `queue`, `batch`, `smoke` or `selftest`),
+  `command_folder` the queue or batch folder it runs in (null for a command on its own), and
   `session_runner` the path of the runner that started it; all three are null for a run another
-  session owns, or one started by a runner from before they were recorded. A sweep or queue opens a
+  session owns, or one started by a runner from before they were recorded. A queue opens a
   session for each run, so between its runs `live` is false and `status` names the run that just
-  ended, with the sweep's or queue's `command` and `command_folder`. A batch's session is the batch
+  ended, with the queue's `command` and `command_folder`. A batch's session is the batch
   folder (`run`), live while any member's game runs; each member's run folder is inside it. A
   session other than the named run's is reported in `other_session` with the same fields.
 - `no-agentic version` (or `--version`) prints one line: the runner's version, its bundled plugin's
@@ -363,7 +363,7 @@ assertions stay in SI.
 ## MCP
 
 - `no-agentic mcp` serves these commands as MCP tools over stdio: `lint`, `run`, `smoke`,
-  `selftest`, `sweep`, `queue`, `digest`, `trace`, `launch`, `call`, `stop`, `doctor`, `status`, and
+  `selftest`, `queue`, `digest`, `trace`, `launch`, `call`, `stop`, `doctor`, `status`, and
   `result`, which returns a run's digest once it ends, since a run outlasts a client's tool timeout.
   Every CLI flag of `run`, `launch`, `smoke`, `selftest` and `queue` has an MCP parameter.
 - The server reports its runner version and SHA-256, and says when the installed `.cache/tools` copy
@@ -586,7 +586,7 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   a group's tiled windows always do.
 - The plugin refuses every activation of the game window from the moment it loads until the owner's
   takeover, a `handoff` or the game's exit, with a CBT hook on the game's main thread, in every
-  `run`, `smoke`, `selftest` and `sweep` and in a `launch` without `--input` or `--stage`. A
+  `run`, `smoke` and `selftest` and in a `launch` without `--input` or `--stage`. A
   group's games that load the plugin (every peer but a `mods: none` one) and a `--join` client do
   the same, following the command that started them. That covers the game's own
   request for the foreground at launch and any Windows makes later, such as activating the window as
@@ -671,7 +671,7 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   PlayerPrefs, which the runner restores after the run. To test the saved input source, use
   `--no-rawinput` (MCP `no_rawinput=true`). An explicit `--game-arg -directinput` or
   `--game-arg -rawinput` replaces the default. Replay follows the source run's choice.
-- `--game-arg <arg>` on `run`, `launch`, `smoke`, `selftest`, `batch`, `queue` or `sweep` (MCP `game_arg`, a
+- `--game-arg <arg>` on `run`, `launch`, `smoke`, `selftest`, `batch` or `queue` (MCP `game_arg`, a
   list), once per argument, adds it to the game's command line after the runner's own (with or
   without `--steam` on `run` and `launch`):
   `--game-arg -force-d3d12` runs the game on DirectX 12. In a group, and in a batch, every game gets
@@ -1417,7 +1417,7 @@ Reads and frame cap changes do not change the sim.
 - `--uncapped` on `run`, `launch`, `smoke` or `selftest` (MCP `uncapped`) launches with
   `-limitframerate 1000` for a scenario with no `slices` or `perf` step, for frame times measured
   from outside the game, such as by PresentMon.
-- `--potato` on `run`, `launch`, `smoke`, `selftest` or `sweep` (MCP `potato`) is for a PC with a
+- `--potato` on `run`, `launch`, `smoke` or `selftest` (MCP `potato`) is for a PC with a
   weak GPU. The plugin cuts the game's graphics in that process only, never in PlayerPrefs or a
   settings file, and reapplies the cuts every second so a scene load or the graphics menu can't undo
   them: shadows, soft shadows and extra lights off, MSAA 1, render scale 0.1, HDR and the camera
@@ -1483,88 +1483,6 @@ Reads and frame cap changes do not change the sim.
 - Record a figure in a measurement with
   `{ "record": { "event": "mass", "field": "mass_kg", "since": "<mark>" } }`, or check it with an
   event condition (`examples/actions/mass_after_launch`).
-
-### Mod cost sweep
-
-`no-agentic sweep <name>.sweep.jsonc` (MCP `sweep`) measures what each mod in a list costs in frame
-time, one game at a time, and writes a ranked report.
-
-```jsonc
-{
-  "scenario": "war",          // a template by name (templates/<name>.scenario.jsonc), or a scenario path from this file; war unless named
-  "tier": "clean",            // clean (the default) or mirror: each run's profile is built in its own run folder, never in the install;
-                              // mirror loads the enabled stack in every run, the baseline's included, so it refuses an entry the install enables or one it would swap in for an enabled copy
-  "repeats": 1,               // runs of each mod
-  "baseline_every": 3,        // condition runs between two baselines
-  "mods": [
-    { "name": "blueprinter", "plugins": ["installed:com.nikkorap.blueprinter"] },
-    { "name": "mymod", "plugins": ["../MyMod/bin/Release"], "deps": ["blueprinter"] },
-    { "name": "myjet@flown", "plugins": ["../MyJet/bin/Release"], "deps": ["blueprinter"], "aircraft": "MyJet1" }
-  ]
-}
-```
-
-- Each mod runs the scenario with its own plugins and every plugin its `deps` reach, in plugins
-  entries' forms, paths from the sweep file's folder. `aircraft` sets the scenario's `"aircraft"` to
-  the jsonKey the player flies, and replaces the scenario's `"aircraft"` in each `own.type` require
-  that names it while the player flies the mission's starting aircraft (from the start, and after a
-  `restart`, but not after a `hangar` step that presses Fly), inside `all`, `any` and `not` too.
-  Only an aircraft the scenario names in its own `"aircraft"` is replaced, never one it takes from
-  its mission.
-- A baseline runs the scenario with no plugins entry: first, after every `baseline_every` condition
-  runs, and last. Every condition's scenario is linted before the first launch, and one with neither
-  a labelled `perf` step after another `perf` step nor a `slices` step is refused, since no run of
-  it would measure a frame.
-- A run counts when every scenario step finished, it ended PASS, FAIL or MEASURED, and it has a
-  `frames` event and no person's input in a perf window. A FAIL can count because another mod's log
-  line fails a run that still measured its frames. A crash leaves that run out, even if the final
-  window finished. Each run's figure is the mean over its `frames` events of `mean_ms`, `p95_ms`,
-  `p99_ms` and `gc_count`.
-- Frame time drifts over a session, so each run is taken against the baseline interpolated at its
-  start time between the baselines before and after it. A mod's change is its own change less its
-  dependency set's: the change of the listed mod with no `aircraft` that loads exactly that set, or
-  of a condition the sweep adds for the set, named for its mods, each after a `+`. A mod with no
-  `deps` has its change over the baseline.
-- The noise band is twice the population SD of each baseline against the interpolation of the other
-  baselines, times the root of 1/n plus 1/n of the dependency set (over the root of n with no deps).
-  A change inside the band reads `no measurable cost`. The report needs two baselines that count,
-  else it exits 2.
-- `report.md` leads each mod with average FPS (1000 over the mean frame time) and 5% low FPS (1000
-  over the p95), each as baseline FPS, mod FPS and change. Its FPS band is the FPS change a frame
-  time change of exactly the band would make, so the FPS change leaves its band exactly when the
-  frame time change does. Then come the frame time changes in ms, then PresentMon's, ranked by the
-  biggest drop in average FPS. A dependency set the sweep added follows the ranked mods, unranked,
-  since it is a reference for its dependents and not a mod. Then come the scenario's records, a row
-  per condition and a column per record label, so a reader can see whether the conditions ran
-  comparable fights: each cell is the mean over the condition's counted runs, with the lowest and
-  highest in brackets when several read it, `missing` when no counted run read it, `missing in n`
-  for counted runs that did not, and `-` for a condition with no counted run. A `record` step that
-  reads a number appears, frame times included; the figures a perf window records on its own do not.
-  Then comes every run with its folder.
-- `--presentmon <PresentMon exe>` records each run with PresentMon 2 (`--v2_metrics`) into the sweep
-  folder, every process, and stops its own session once the run ends. It takes the game's frames by
-  name, or by the game PID in the run's `run.json`, since an unelevated PresentMon can name the game
-  `<unknown>`. It adds its mean and p95 frame time, 1% low FPS and GPU busy time per perf window.
-  PresentMon's clock has no shared zero with the trace, so the sweep lines the two up at the offset
-  with the lowest frame count error among those within 1% of the sampler's count in every window. A
-  run with no such offset, whose best such offsets lie over half a second apart, or whose capture is
-  empty or lacks `Application`, `CPUStartTime` or `FrameTime` gets no PresentMon figures. The report
-  says how many runs lined up, and lists each counted run whose capture failed with the reason (no
-  capture written, an empty capture, a missing column, no frames of the game, or counts that fix no
-  single offset) and PresentMon's exit code when it has one. GPU busy time comes from `GPUBusy` when
-  the capture has it. Capture starts only when no Nuclear Option runs, so a run the one-game rule
-  refuses records nothing. PresentMon needs the rights to start an ETW session: an administrator
-  shell, or membership in Performance Log Users.
-- `--monitor` puts every run's window on one monitor. Frame times compare only within one window
-  size.
-- The sweep writes `.agentic/sweeps/<stamp>-<name>/`: `sweep.json` after every run, so a sweep cut
-  short keeps its runs, each with its records by label, then `report.md`. Each run keeps its own
-  folder under `.agentic/runs/`.
-- To end a sweep early without cutting a run short, put a file named `stop` in its folder, the
-  newest under `.agentic/sweeps/`, which the sweep also prints when it starts. Before each run the
-  sweep looks for it, and when it is there writes `sweep.json` and `report.md` from the runs so far,
-  opens the report with `Stopped before run <i> of <n>`, and exits 2. Ctrl+C also ends the sweep,
-  but ends the run in progress as INCONCLUSIVE.
 
 ### A number from a log line
 
@@ -2495,7 +2413,7 @@ the game during a recording is recorded too; any agent may run it.
 
 ### Sound stays off unless `--sound`
 
-- Every run and session is silent: `run`, `launch` in every mode, `smoke`, `selftest`, `sweep`,
+- Every run and session is silent: `run`, `launch` in every mode, `smoke`, `selftest`,
   groups, `--join` clients and `--steam` launches. `--sound` on `run` or `launch` (MCP `sound=true`)
   leaves the game's sound on, for a person listening to a check or playing a build. `--mute` says
   the default explicitly and is refused with `--sound`. The takeover key hands the owner the sound

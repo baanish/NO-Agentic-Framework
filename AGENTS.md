@@ -67,9 +67,8 @@ before a version bump (`docs/REFERENCE.md`, "Install and run").
 `no-agentic smoke <mod build folder>` loads a mod with the installed stack and checks its log, with
 no scenario.
 
-`no-agentic sweep <name>.sweep.jsonc` runs a scenario (the war template unless it names another)
-once per mod with baselines between, and ranks the mods by the FPS each costs over its dependencies,
-with the noise band (`docs/REFERENCE.md`, "Mod cost sweep").
+To compare what several mods cost in frame time, loop a script over a one-mod run
+(`docs/WRITING-SCENARIOS.md`, "Measure what each of several mods costs").
 
 `no-agentic queue <queue file>` runs the scenarios its file lists, one path a line, one after
 another, reading the file again before each run so a line appended meanwhile runs too; a restarted
@@ -93,7 +92,7 @@ argument after the runner's own (`--game-arg -force-d3d12` for DirectX 12). Comp
 between runs started the same way with the same arguments: `run.json`'s `launched_by` and
 `game_args`, the story's `Launch:` line and `status` say which.
 
-`--potato` on `run`, `launch`, `smoke`, `selftest` or `sweep` cuts the game's graphics for that game
+`--potato` on `run`, `launch`, `smoke` or `selftest` cuts the game's graphics for that game
 only (shadows, lights, post processing, grass, render scale 0.1, lowest LOD), for a PC whose GPU
 can't keep up. Flight, AI and every value a check reads except frame times are unchanged, so those
 verdicts hold; frame times and pictures compare only with other `--potato` runs. Never use it when a
