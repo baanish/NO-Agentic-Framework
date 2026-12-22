@@ -49,8 +49,9 @@ Run `live` scenarios and checks with `perf`, `slices`, `time` or `freeze` steps 
 Do the same for checks that need another speed or can't finish within their timeout at 1x.
 Keep their intended speed: `--realtime` overrides a scenario's `speed` but not its `time` steps.
 
-A batch refuses more games than `NO_AGENTIC_BATCH_MAX`, 2 when unset. Before you raise it, measure
-how many the PC runs at full speed, as
+A batch refuses more games than `NO_AGENTIC_BATCH_MAX`, 2 when unset. Before you raise it for good,
+raise it in one shell (`$env:NO_AGENTIC_BATCH_MAX = 3`) and measure how many the PC runs at full
+speed, as
 [docs/REFERENCE.md](https://github.com/baanish/NO-Agentic-Framework/blob/main/docs/REFERENCE.md#a-batch-of-single-player-runs)
 describes, and measure again for heavier missions, mods, flags or resolutions.
 
