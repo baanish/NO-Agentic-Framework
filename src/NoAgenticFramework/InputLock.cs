@@ -8,13 +8,11 @@ namespace NoAgenticFramework;
 
 /// <summary>
 /// Decision 7, for every run and launch session but <c>launch --input</c>: switches off every Keyboard and Joystick map on
-/// the player's Rewired player (ChatBox's pattern, ChatBox.cs:54-61, widened to joysticks) and Rewired's Mouse controller
-/// itself, leaving the Mouse maps as the game and mods set them, since a scroll reads them to tell whether the wheel would
-/// reach Zoom View (<see cref="InputController.Scroll"/>); and holds
-/// GameplayUI.AllowPauseKeybind false for GameplayUI.Update alone, which keeps Escape from pausing (GameplayUI.cs:267, 286) and
-/// leaves the flag as the game and mods set it everywhere else, since a mod reads it false as chat owning the keyboard. The maps
-/// and the mouse are re-asserted every frame, since the game turns the maps back on (ChatBox.cs:72-84). A key or mouse button that still goes down, which a mod's own hotkey could read
-/// through UnityEngine.Input, is written as human_input, unless it is the framework's own (VirtualInput). <see cref="Release"/> gives back only the maps and mouse it switched off.
+/// the player's Rewired player and Rewired's Mouse controller itself, leaving the Mouse maps as the game and mods set them,
+/// since a scroll reads them (<see cref="InputController.Scroll"/>). It holds GameplayUI.AllowPauseKeybind false for
+/// GameplayUI.Update alone, which keeps Escape from pausing, since a mod reads that flag false as chat owning the keyboard.
+/// The maps and the mouse are re-asserted every frame, since the game turns the maps back on. A key or mouse button that
+/// still goes down is written as human_input, unless it is the framework's own (VirtualInput).
 /// </summary>
 internal sealed class InputLock(Trace trace)
 {

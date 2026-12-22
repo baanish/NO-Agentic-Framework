@@ -13,12 +13,11 @@ using UnityEngine.InputSystem.LowLevel;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// A virtual keyboard and mouse under UnityEngine.Input, for what reads it, such as a mod's hotkey. Prefixes on Input's getters
-/// answer with the framework's keys, pointer and scroll while it drives one and pass through to Unity otherwise, so they work
-/// with the game unfocused, where Unity reads no device. A change from the input command shows from the next frame on, so every
-/// reader in a frame sees the same state, and a down, an up, a scroll and typed text last that one frame, as Unity's do. The game's UI reads
-/// the Input System instead, so while the pointer is driven a virtual Input System mouse carries it to the game's own
-/// InputSystemUIInputModule, which sends hover, press, drag and scroll as for a person.
+/// A virtual keyboard and mouse under UnityEngine.Input, for what reads it, such as a mod's hotkey. Prefixes on Input's
+/// getters answer while the framework drives one and pass through to Unity otherwise, so they work with the game unfocused,
+/// where Unity reads no device. A change shows from the next frame on, so every reader in a frame sees the same state. The
+/// game's UI reads the Input System instead, so a virtual Input System mouse carries the pointer to its
+/// InputSystemUIInputModule.
 /// </summary>
 internal static class VirtualInput
 {
@@ -145,12 +144,9 @@ internal static class VirtualInput
     }
 
     /// <summary>
-    /// <c>input</c>, one action a step (<see cref="InputRules"/>): a key combo or mouse button pressed down, up or tapped, a
-    /// pointer move or <c>pointer=off</c> to give the pointer back, a drag with a button held from one place to another, a scroll
-    /// in notches, up positive, or text typed through Input.inputString or into the selected field. A place in pixels is from the bottom left, as
-    /// Input.mousePosition reads; a place by name is the centre of that UI graphic, as act click aims. A pointer move or
-    /// pointer=off waits for a mouse button already due to go up, and is refused while a seconds= tap holds one, since a button
-    /// let go after the pointer left its place, or after the virtual mouse is gone, releases somewhere else and the UI sends no click.
+    /// <c>input</c>, one action a step (<see cref="InputRules"/>). A pointer move or pointer=off waits for a mouse button
+    /// already due to go up, and is refused while a seconds= tap holds one, since a button let go after the pointer left its
+    /// place, or after the virtual mouse is gone, releases somewhere else and the UI sends no click.
     /// </summary>
     public static Dictionary<string, object?> Command(Dictionary<string, string> args)
     {
@@ -427,10 +423,9 @@ internal static class VirtualInput
     }
 
     /// <summary>
-    /// Each frame, from the plugin's Update: gives the pointer back once a pointer=off's frame comes, lets go of a tap timed in
-    /// seconds once its sim time is up, moves a drag on toward its end, letting go of its button the frame after the pointer reaches it,
-    /// sets a taps= step's next tap the frame before it goes down, and writes input_up for a tap or a drag the frame after its last
-    /// key or button went up (a taps= step's last tap's), so its step ends with the release frame whole behind it.
+    /// Each frame, from the plugin's Update: lets go of what is due, moves a drag on, sets a taps= step's next tap the frame
+    /// before it goes down, and writes input_up the frame after a tap's or a drag's last key or button went up, so its step
+    /// ends with the release frame whole behind it.
     /// </summary>
     public static void Tick(Trace trace)
     {
@@ -550,12 +545,10 @@ internal static class VirtualInput
     static int mouseFrame = -1;
 
     /// <summary>
-    /// Before each EventSystem's update: while the pointer is driven, a virtual Input System mouse holds the pointer, buttons and
-    /// scroll, written to its state directly since the game's event queue drops events while unfocused, the EventSystem counts as
-    /// focused, and the cursor is unlocked, since the UI module puts a locked cursor's pointer off screen and starts no drag.
-    /// The real mice are disabled meanwhile, since the UI module shares one pointer among every mouse, so the slightest move of
-    /// the PC's own mouse would take the pointer to the real cursor, unfocused, until the virtual pointer next moves.
-    /// Once the pointer is let go, the focus is the game window's again and the real mice are enabled.
+    /// Before each EventSystem's update: while the pointer is driven, a virtual Input System mouse holds the pointer, buttons
+    /// and scroll, written to its state directly since the game's event queue drops events while unfocused. The cursor is
+    /// unlocked, since the UI module puts a locked cursor's pointer off screen and starts no drag. The real mice are disabled
+    /// meanwhile, since the UI module shares one pointer among every mouse.
     /// </summary>
     static void EventSystemUpdatePrefix(ref bool ___m_HasFocus)
     {

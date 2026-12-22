@@ -13,21 +13,14 @@ using A = NoAgenticFramework.Shared.CommandArgs;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// <c>video</c> (<see cref="VideoRules"/>): records the game's main camera into a render target of the asked size, so neither the
-/// window's size nor its being minimized matters, and no screen-space UI is in it: not the 2D HUD, not the game's messages, so not
-/// the player's Steam name in a "joined the game" notice. Overlay cameras stacked on it (URP) render into the same target,
-/// the game's post-processing among them, so the video is graded as the screen is. The 3D HUD comes along, upright (<see cref="FlipHud"/>).
-/// Game time is locked to the frame rate with Time.captureFramerate, so each frame advances 1/fps of game time (times the time
-/// scale, which the runner holds at 1x around a video) however long saving takes; physics keeps its own fixed step, and the
-/// game interpolates aircraft between steps. The frame rate is capped at fps with vsync off while it records, since a game
-/// drawing faster ran game time ahead of wall time (about 3.3 times at 200 fps for a 60 fps video), and anything the game
-/// animates on wall time, a VideoPlayer among them, fell behind in the video. Below fps the game time runs slower than wall
-/// time, as before. The cap and vsync are put back as they were when the recording stops (GameManager.LimitFrameRate and
-/// GraphicsHelper.SetVSync set them again only on a game state change or a settings apply). Each frame is read back from the
-/// GPU asynchronously, its callback copying it into a pooled buffer, and a writer thread puts the frames back in order, turns
-/// them into RGB and appends them to one raw file; the render waits only when <see cref="Buffers"/> frames are between the
-/// GPU and the disk. The steps after the command run meanwhile, so a camera step during the recording is what it records. One
-/// recording at a time.
+/// <c>video</c> (<see cref="VideoRules"/>): records the game's main camera into a render target of the asked size, so neither
+/// the window's size nor its being minimized matters, and no screen-space UI is in it, so not the player's Steam name in a
+/// "joined the game" notice. Overlay cameras stacked on it (URP) render into the same target, and the 3D HUD comes along,
+/// upright (<see cref="FlipHud"/>). Game time is locked to the frame rate with Time.captureFramerate, so each frame advances
+/// 1/fps of game time however long saving takes. The frame rate is capped at fps with vsync off while it records, since a
+/// game drawing faster runs game time ahead of wall time, and anything it animates on wall time, a VideoPlayer among them,
+/// falls behind in the video. Each frame is read back from the GPU asynchronously, and a writer thread appends it to one raw
+/// file. One recording at a time.
 /// </summary>
 internal sealed class VideoRecorder : MonoBehaviour
 {
@@ -259,11 +252,10 @@ internal sealed class VideoRecorder : MonoBehaviour
 
     /// <summary>
     /// Turns the 3D HUD's texture upside down once its camera has drawn it, while a video records. The game's HUD composite
-    /// (HUDUnifiedGlowFeature) draws that texture over the scene with a full-screen triangle that never flips, which comes out
-    /// upright only on the screen's back buffer, whose rows run top down. A camera rendering into a texture has its rows bottom
-    /// up (URP imports it with a bottom-left UV origin), so the composite lands upside down in the video while the scene does
-    /// not. The HUD camera draws before the main camera (one lower depth) and clears its texture every frame, so each frame's
-    /// composite reads the flipped HUD, and the first frame after the recording reads an upright one again.
+    /// (HUDUnifiedGlowFeature) draws that texture with a full-screen triangle that never flips, which comes out upright only
+    /// on the screen's back buffer, whose rows run top down; a camera rendering into a texture has its rows bottom up. The
+    /// HUD camera draws before the main camera and clears its texture every frame, so each frame's composite reads the
+    /// flipped HUD.
     /// </summary>
     static RenderTexture? FlipHud(ScriptableRenderContext context, Camera rendered, CommandBuffer flip, RenderTexture? flipped)
     {

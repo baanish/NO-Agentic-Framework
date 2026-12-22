@@ -7,11 +7,10 @@ namespace NoAgenticFramework;
 
 /// <summary>
 /// Fly (decision 1): holds the player aircraft at an altitude and heading through the game's own AutoAim, the controller
-/// every AI pilot flies with. A prefix on <c>PilotPlayerState.FixedUpdateState</c> keeps the game's GLOC step, aims 5 km
-/// ahead on the target heading at the target altitude, and skips the original; AutoAim runs <c>FilterInputs</c> itself. The
-/// hold never leaves <c>PilotPlayerState</c>. A face hold flies a helicopter through <c>AutopilotHelo.BoresightAim</c> instead, the
-/// call the game's helicopter combat AI points its nose at a target with (AIHeloCombatState.cs:573). <see cref="Handoff"/> hands the pilot to the game's own AI states for
-/// <c>fly mode=ai|takeoff|land|taxi</c>, and <see cref="Release"/> gives it back.
+/// every AI pilot flies with. A prefix on <c>PilotPlayerState.FixedUpdateState</c> keeps the game's GLOC step and skips the
+/// original; AutoAim runs <c>FilterInputs</c> itself, and the hold never leaves <c>PilotPlayerState</c>. A face hold flies a
+/// helicopter through <c>AutopilotHelo.BoresightAim</c> instead, as the game's helicopter combat AI does.
+/// <see cref="Handoff"/> hands the pilot to the game's own AI states.
 /// </summary>
 internal static class Fly
 {
@@ -133,7 +132,7 @@ internal static class Fly
             harmony.Patch(fixedUpdate, prefix: new HarmonyMethod(typeof(Fly), nameof(FixedUpdatePrefix)));
 
             // Last, so it pins the throttle after every other mod's postfix; a physical axis resting past 0.5 would otherwise drag
-            // simulatedThrottle at deltaTime per frame (PilotPlayerState.cs:249-253).
+            // simulatedThrottle at deltaTime per frame (PilotPlayerState.cs).
             harmony.Patch(throttleControls, postfix: new HarmonyMethod(typeof(Fly), nameof(ThrottlePostfix)) { priority = Priority.Last });
 
             // First, so own.ap's sample records the yaw error the controller is given.
@@ -266,7 +265,7 @@ internal static class Fly
                     }
                     else
                     {
-                        // Hover adds altitudeHold to destination.y - current.y (Autopilot.cs:260-282).
+                        // Hover adds altitudeHold to destination.y - current.y (Autopilot.cs).
                         if (ac.radarAlt >= 1f && !ac.IsAutoHoverEnabled() && ac.GetControlsFilter().HasAutoHover())
                             ac.GetControlsFilter().SetAutoHover(true);
                         hoverPoint.y = here.y - ac.radarAlt;
@@ -370,11 +369,9 @@ internal static class Fly
     }
 
     /// <summary>
-    /// Turns the gun line onto the game AI's own gun lead (AIPilotCombatModes.cs:696-728): the lead time from the game's
-    /// bullet drag model (TargetCalc.TargetLeadTime), then the target's velocity and acceleration over it, raised by the
-    /// bullet's drop. The bank rolls the lead into the lift plane and the load pulls the gun line onto it, each under the
-    /// command's limits (<see cref="FlightPath.GunSteer"/>, <see cref="FlightPath.GunLoad"/>); a projected floor crossing
-    /// takes priority with the path's wings level pull. Rudder trims the last 5 degrees sideways.
+    /// Turns the gun line onto the game AI's own gun lead (AIPilotCombatModes): the lead time from the game's bullet drag
+    /// model (TargetCalc.TargetLeadTime), then the target's velocity and acceleration over it, raised by the bullet's drop. A
+    /// projected floor crossing takes priority with the path's wings level pull.
     /// </summary>
     static void FollowGun(Aircraft ac, FlightPath command, float strength)
     {
@@ -416,10 +413,9 @@ internal static class Fly
 
     /// <summary>
     /// AutoAim steers the ground track onto the heading with pitch and roll, but its yaw error turns the nose onto that same
-    /// heading (AutopilotPlane.cs:82). In a crosswind both can't hold, so the jet flew wing low: rudder holding a sideslip and
-    /// a steady bank against the drift. During the hold's AutoAim the yaw error is the sideslip against the air instead, so the
-    /// nose crabs into the wind with the wings level; in calm air the two agree. Under negative g the roll error levels the
-    /// wings (<see cref="FlightRules.HoldRollErrDeg"/>).
+    /// heading (AutopilotPlane.cs), so in a crosswind the jet would fly wing low against the drift. During the hold's
+    /// AutoAim the yaw error is the sideslip against the air instead, so the nose crabs into the wind with the wings level.
+    /// Under negative g the roll error levels the wings (<see cref="FlightRules.HoldRollErrDeg"/>).
     /// </summary>
     static void ApplyInputsPrefix(ref Vector3 error)
     {
@@ -448,9 +444,9 @@ internal static class Fly
     }
 
     /// <summary>
-    /// The simulated stick that the player's own mapping turns back into <paramref name="throttle"/>, so letting go doesn't snap it:
-    /// PilotPlayerState.cs:271-279 maps it through throttleUseNegative, then inverts it on a collective (takeoffDistance 0, :41)
-    /// when invertCollective is set.
+    /// The simulated stick that the player's own mapping turns back into <paramref name="throttle"/>, so letting go doesn't
+    /// snap it: PilotPlayerState.cs maps it through throttleUseNegative, then inverts it on a collective
+    /// (takeoffDistance 0) when invertCollective is set.
     /// </summary>
     internal static float StickFor(Aircraft ac, float throttle)
     {

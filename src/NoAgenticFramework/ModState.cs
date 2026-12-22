@@ -10,11 +10,10 @@ using NoAgenticFramework.Shared;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// The opt-in seam (decision 6): every loaded plugin whose class declares a public <c>AgenticState()</c> with no parameters is
-/// called on each sample, and what it returns goes under <c>mods.&lt;guid&gt;</c> as Newtonsoft serializes it. A null leaves the
-/// mod out of that sample; a throw or a value that won't serialize does too, logged once per mod as a Warning naming it.
-/// In the trace a mod's block is written only when it changes: a sample whose block serializes the same as the one last
-/// written for that mod names the mod under <c>mods_unchanged</c> instead, since a mod's state is often the same all run.
+/// The opt-in seam (decision 6): every loaded plugin whose class declares a public <c>AgenticState()</c> with no parameters
+/// is called on each sample, and what it returns goes under <c>mods.&lt;guid&gt;</c> as Newtonsoft serializes it. A null, a
+/// throw or a value that won't serialize leaves the mod out of that sample. In the trace a block is written only when it
+/// changes; otherwise the sample names the mod under <c>mods_unchanged</c>.
 /// </summary>
 internal static class ModState
 {

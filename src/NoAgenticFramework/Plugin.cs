@@ -177,7 +177,7 @@ public sealed class Plugin : BaseUnityPlugin
 
         if (throttleRelative is not null || throttleNegative is not null || imperial is not null)
         {
-            // The game reads these from PlayerPrefs at startup and when a settings menu opens (PlayerSettings.cs:210-213,342-349), so they
+            // The game reads these from PlayerPrefs at startup and when a settings menu opens (PlayerSettings.cs), so they
             // are set again after each read, in memory only: PlayerPrefs keep the player's own.
             var loadPrefs = AccessTools.DeclaredMethod(typeof(PlayerSettings), nameof(PlayerSettings.LoadPrefs));
             if (PatchSite(harmony, "holding the run's player settings (PlayerSettings.LoadPrefs)", () =>
@@ -301,9 +301,8 @@ public sealed class Plugin : BaseUnityPlugin
             RequestQuit(steamMp ? why : $"{why}. The framework runs only in offline single player{(group != null ? " or its private loopback group" : "")}.");
         }
 
-        // The runner pings during long windows, so silence this long means nobody is driving the game.
-        // In a `launch --input` session a person flies with their own controls and sends no commands, so
-        // silence there means nothing; the person ends the session by closing the game.
+        // The runner pings during long windows, so silence this long means nobody is driving the game. In a launch --input
+        // session a person flies and sends no commands, so silence there means nothing.
         if (!personDriving && !takenOver && Time.realtimeSinceStartup - lastCommandAt > Protocol.IdleQuitS && !quitRequested)
         {
             Logger.LogWarning($"Quitting: no command for {Protocol.IdleQuitS} s.");
@@ -390,11 +389,11 @@ public sealed class Plugin : BaseUnityPlugin
     }
 
     /// <summary>
-    /// The takeover key in the game window (decision 7): the owner takes the run over, or hands it back. Taking over undoes what a run holds:
-    /// the input lock gives the owner's keyboard, mouse and joysticks back, the game's sound comes back, the time scale drops to
-    /// 1x, and the framework lets go of whatever it flew, held or framed, then refuses fly, act, camera, video and hangar from the
-    /// runner (<see cref="Handle"/>). owner_takeover tells the runner, which sends no step from there and ends the run INCONCLUSIVE
-    /// owner:. Handing back locks the input and mutes as the run started, and owner_return ends the runner's wait.
+    /// The takeover key in the game window (decision 7): the owner takes the run over, or hands it back. Taking over undoes
+    /// what a run holds (input lock, mute, time scale, flight, buttons, camera), then <see cref="Handle"/> refuses fly, act,
+    /// camera, video and hangar from the runner. owner_takeover tells the runner, which sends no step from there and ends the
+    /// run INCONCLUSIVE owner:. Handing back locks the input and mutes as the run started, and owner_return ends the runner's
+    /// wait.
     /// </summary>
     void ToggleTakeover()
     {
@@ -496,10 +495,9 @@ public sealed class Plugin : BaseUnityPlugin
     }
 
     /// <summary>
-    /// The game's own Restart Mission button (RestartMissionButton.cs:19-28): MissionManager.RestartMission, which reloads the
-    /// mission while the gate reads not ready (decision 11); mission_ready reports the new one running. Fly (a game AI state
-    /// flying the player's pilot giving it back), the held buttons, the old mission's missiles and the AI pins are let go
-    /// first, since the new mission's units are other units.
+    /// The game's own Restart Mission button: MissionManager.RestartMission, which reloads the mission while the gate reads
+    /// not ready (decision 11). Everything held on the old mission's units is let go first, since the new mission's units are
+    /// other units.
     /// </summary>
     Dictionary<string, object?> RestartCommand(Dictionary<string, string> args)
     {
@@ -849,10 +847,9 @@ public sealed class Plugin : BaseUnityPlugin
 
     /// <summary>
     /// The hardpoint sets of an aircraft type's prefab WeaponManager, in the order a mission's savedLoadout lists one mount
-    /// key per set, each with the default loadout's mount (aircraftParameters.loadouts[1], what an empty savedLoadout loads,
-    /// Aircraft.cs:1200) and the weaponOptions the loadout menu offers (WeaponChecker.GetAvailableWeaponsNonAlloc), which a
-    /// content addon that adds a weapon to a hardpoint extends: a mount the game disables, or event content in a mission
-    /// without it, is left out, as is a null option, the menu's empty choice; no faction's restrictions apply.
+    /// key per set, each with the default loadout's mount (aircraftParameters.loadouts[1], what an empty savedLoadout loads)
+    /// and the weaponOptions the loadout menu offers (WeaponChecker.GetAvailableWeaponsNonAlloc), which a content addon can
+    /// extend. No faction's restrictions apply.
     /// </summary>
     static Dictionary<string, object?> Hardpoints(string type)
     {
@@ -989,7 +986,7 @@ public sealed class Plugin : BaseUnityPlugin
 
     /// <summary>
     /// <c>fly mode=hold face=|x= z= alt_agl_m=</c>: a helicopter only, since AutopilotHelo's BoresightAim flies it and the
-    /// fixed-wing's is an empty virtual (Autopilot.cs:288). A tiltwing has its own BoresightAim, so it is refused too.
+    /// fixed-wing's is an empty virtual (Autopilot.cs). A tiltwing has its own BoresightAim, so it is refused too.
     /// </summary>
     static Dictionary<string, object?> FaceCommand(Aircraft ac, Dictionary<string, string> args)
     {
@@ -1124,11 +1121,10 @@ public sealed class Plugin : BaseUnityPlugin
     internal static Dictionary<string, object?> Refuse(string reason) => new() { [ReplyFields.Ok] = false, [ReplyFields.Refused] = reason };
 
     /// <summary>
-    /// Runs a patch site's setup and returns its Missing: empty, or what this game build lacks. Harmony throws on a missing method, and
-    /// when a game update renames a field a patch injects or a parameter it binds by name, as FieldRefAccess and MethodDelegate
-    /// do on a changed type, so this disables only <paramref name="feature"/>, not the whole plugin. Harmony keeps a failed
-    /// patch registered, where it would break any other mod's patch of that method, so the site's patches come off again. Only
-    /// the patches this setup added come off: another site's patch of the same method (Fly's and own.ap's of ApplyInputs) stays.
+    /// Runs a patch site's setup and returns its Missing: empty, or what this game build lacks. Harmony throws on a missing
+    /// method or a renamed field, so this disables only <paramref name="feature"/>, not the whole plugin. Harmony keeps a
+    /// failed patch registered, where it would break any other mod's patch of that method, so the patches this setup added
+    /// come off again; another site's patch of the same method stays.
     /// </summary>
     internal static string PatchSite(Harmony harmony, string feature, Action setup, params MethodBase?[] originals)
     {
@@ -1178,7 +1174,7 @@ public sealed class Plugin : BaseUnityPlugin
 
     static void LoadPrefsPostfix() => HoldPlayerSettings();
 
-    // GameplayMenu.cs:85,118 copies the HUD units into the dropdown and saves it even when applying an unrelated change.
+    // GameplayMenu.cs copies the HUD units into the dropdown and saves it even when applying an unrelated change.
     static void GameplayLabelsPostfix(UnityEngine.UI.Dropdown ___unitSystemDropdown) =>
         ___unitSystemDropdown.SetValueWithoutNotify(PlayerPrefs.GetInt("UnitSystem", (int)PlayerSettings.UnitSystem.Metric));
 

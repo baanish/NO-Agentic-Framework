@@ -14,16 +14,12 @@ namespace NoAgenticFramework;
 
 /// <summary>
 /// UI readback (decision 6): for each watched GameObject name, every instance whose Graphic is enabled and active in the
-/// hierarchy, with whether it can be seen (<see cref="Rules.UiVisible"/>), where, how it is turned, its alpha and its text.
-/// While any name is watched, a sample finds the instances through the CanvasRenderers on active GameObjects (every Graphic
-/// has one, a native type is found without scanning every script, and only an active one is ever listed), and reads each
-/// instance's parent chain then, so an instance a mod has just made, moved or switched on is in it. Names are what cost: a
-/// renderer's name is read when it first appears after the first sample, again over its first <see cref="RenameGraceS"/>
-/// (a mod may rename a clone a frame after making it), every sample while it carries a watched name (so one renamed away
-/// drops out), and once every <see cref="UiNameSweep.PeriodS"/> by a sweep that reads a slice of the renderers each sample
-/// (so one renamed to a watched name later, or given a Graphic later, is seen within that period, or two when the renderers
-/// change meanwhile, each plus one sample). When the renderers are the very ones of the sample before, nothing was made, destroyed, switched on or
-/// off, so only those names are read. The cost shows in the sample's sample_ms.
+/// hierarchy, with whether it can be seen (<see cref="Rules.UiVisible"/>). Instances are found through the CanvasRenderers on
+/// active GameObjects: every Graphic has one, and a native type is found without scanning every script. Names are what cost,
+/// so a renderer's name is read when it first appears, again over its first <see cref="RenameGraceS"/> (a mod may rename a
+/// clone a frame after making it), every sample while it carries a watched name, and once every
+/// <see cref="UiNameSweep.PeriodS"/> by a sweep that reads a slice of the renderers each sample. The cost shows in the
+/// sample's sample_ms.
 /// </summary>
 internal sealed class UiReadback
 {

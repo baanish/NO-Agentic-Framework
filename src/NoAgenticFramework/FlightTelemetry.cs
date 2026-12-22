@@ -11,11 +11,10 @@ using static NoAgenticFramework.Observation;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// The flight part of a sample's <c>own</c> (decision 5): body rates, air angles, equivalent airspeed and load factor read at
-/// sample time, and what the physics step did between samples, caught by patches on the player's aircraft alone: the control
-/// chain around Aircraft.FilterInputs, the fly-by-wire's pitch rate target, and the fixed-wing autopilot's aim and errors. A
-/// caught step older than <see cref="FreshS"/> sim seconds is left out, so a stage that stopped running never reads as current.
-/// A patch site a game update breaks disables only its own group.
+/// The flight part of a sample's <c>own</c> (decision 5): what is read at sample time, and what the physics step did between
+/// samples, caught by patches on the player's aircraft alone. A caught step older than <see cref="FreshS"/> sim seconds is
+/// left out, so a stage that stopped running never reads as current. A patch site a game update breaks disables only its own
+/// group.
 /// </summary>
 internal static class FlightTelemetry
 {
@@ -42,7 +41,7 @@ internal static class FlightTelemetry
         var fbw = AccessTools.DeclaredMethod(typeof(ControlsFilter.FlyByWire), nameof(ControlsFilter.FlyByWire.Filter));
         Plugin.PatchSite(harmony, "own.fbw (ControlsFilter.FlyByWire.Filter)", () => harmony.Patch(fbw, postfix: new HarmonyMethod(typeof(FlightTelemetry), nameof(FlyByWirePostfix))), fbw);
 
-        // The protected ForwardFlightController's three-argument ApplyInputs: AutopilotPlane.AutoAim is its only caller (AutopilotPlane.cs:121).
+        // The protected ForwardFlightController's three-argument ApplyInputs: AutopilotPlane.AutoAim is its only caller.
         var controller = AccessTools.Inner(typeof(Autopilot), "ForwardFlightController");
         var apply = controller == null ? null : AccessTools.DeclaredMethod(controller, "ApplyInputs", new[] { typeof(ControlInputs), typeof(float), typeof(Vector3) });
         var autoAim = AccessTools.DeclaredMethod(typeof(AutopilotPlane), nameof(AutopilotPlane.AutoAim),
@@ -169,8 +168,8 @@ internal static class FlightTelemetry
             Field(w, F.MaxThrustN, Math.Round(engine.GetMaxThrust(), 0));
             Field(w, F.RpmFrac, Math.Round(engine.GetRPMRatio(), 3));
 
-            // The throttle the engine reads: the aircraft's for a jet or a prop (Turbojet.cs:264, Turbofan.cs:376, PropFan.cs:275,
-            // ConstantSpeedProp.cs:705), a turboshaft's own, which its transmission sets (Transmission.cs:55). A ducted fan or a
+            // The throttle the engine reads: the aircraft's for a jet or a prop (Turbojet.cs, Turbofan.cs, PropFan.cs,
+            // ConstantSpeedProp.cs), a turboshaft's own, which its transmission sets (Transmission.cs). A ducted fan or a
             // rotor takes power from a turboshaft instead, so it has none.
             float? throttle = engine switch
             {

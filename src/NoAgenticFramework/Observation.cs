@@ -35,19 +35,19 @@ internal sealed class Observation
     /// <summary>The missile inside Missile.TakeDamage, so a detonation there reads as shot down.</summary>
     static Missile? damaging;
 
-    // Private in the game (Airbrake.cs:19,44, ControlSurface.cs:42,68,70); null when this game build lacks one, which leaves own.airbrake out.
+    // Private in the game (Airbrake.cs, ControlSurface.cs); null when this game build lacks one, which leaves own.airbrake out.
     static AccessTools.FieldRef<Airbrake, float>? airbrakeOpen;
     static AccessTools.FieldRef<Airbrake, UnitPart>? airbrakePart;
     static AccessTools.FieldRef<ControlSurface, float>? maxSplit, splitAmount;
     static AccessTools.FieldRef<ControlSurface, Aircraft>? surfaceAircraft;
 
-    // Private in the game (JetNozzle.cs:234,239, its nested Afterburner class at :7, whose afterburnerAmount is public at :48); null when
-    // this game build lacks one, which leaves own.afterburner out.
+    // Private in the game (JetNozzle.cs, its nested Afterburner class, whose afterburnerAmount is public); null when this
+    // game build lacks one, which leaves own.afterburner out.
     static AccessTools.FieldRef<JetNozzle, Aircraft>? nozzleAircraft;
     static FieldInfo? nozzleStages, stageAmount;
 
-    // Protected in the game (UnitPart.cs:120, its nested AttachInfo's Broken at :19, set on the part torn off alone, UnitPart.Break); null
-    // when this game build lacks one, which leaves part_detached out.
+    // Protected in the game (UnitPart.cs, its nested AttachInfo's Broken, set on the part torn off alone, UnitPart.Break);
+    // null when this game build lacks one, which leaves part_detached out.
     static FieldInfo? partAttach, attachBroken;
 
     static readonly Dictionary<LandingGear.GearState, string> GearWords = Enum.GetValues(typeof(LandingGear.GearState)).Cast<LandingGear.GearState>()
@@ -124,10 +124,9 @@ internal sealed class Observation
     public bool IsBound(Aircraft aircraft) => bound == aircraft && parts.Count > 0;
 
     /// <summary>
-    /// For a restart: the missiles watched and named in the mission going away, which a reload destroys without the disable
-    /// their missile_end waits for, and the old aircraft's subscriptions and queued damage, which the next Update would
-    /// otherwise write inside the new mission's event window. Spawn names may be used again in the new mission; the new
-    /// mission's first Update binds its aircraft.
+    /// For a restart: drops the missiles watched and named in the mission going away, which a reload destroys without the
+    /// disable their missile_end waits for, and the old aircraft's subscriptions and queued damage, which the next Update
+    /// would otherwise write inside the new mission's event window.
     /// </summary>
     public void Forget()
     {
@@ -273,7 +272,7 @@ internal sealed class Observation
 
     void Bind(Aircraft? ac)
     {
-        // The warning component is added at runtime (Aircraft.cs:1176); until it is there, the next frame tries again.
+        // The warning component is added at runtime (Aircraft.cs); until it is there, the next frame tries again.
         var mws = ac != null ? ac.GetMissileWarningSystem() : null;
         if (ac == null || mws == null)
         {
@@ -298,7 +297,7 @@ internal sealed class Observation
         if (airbrakeOpen != null)
         {
             // A scene-wide search by owner, not the aircraft's hierarchy: a locally simulated aircraft's jointed parts are
-            // unparented (Aircraft.SetComplexPhysics, AeroPart.cs:319-340), and its split surfaces with them.
+            // unparented (Aircraft.SetComplexPhysics, AeroPart.cs), and its split surfaces with them.
             airbrakes.AddRange(UnityEngine.Object.FindObjectsByType<Airbrake>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID).Where(a => airbrakePart!(a) != null && airbrakePart!(a).parentUnit == ac));
             splits.AddRange(UnityEngine.Object.FindObjectsByType<ControlSurface>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID).Where(s => surfaceAircraft!(s) == ac && maxSplit!(s) > 0f));
             Plugin.Log.LogInfo($"own.airbrake reads {airbrakes.Count} Airbrake components and {splits.Count} split surfaces on {ac.definition.jsonKey}.");
@@ -576,10 +575,10 @@ internal sealed class Observation
     }
 
     /// <summary>
-    /// Each of the player's missiles from its first physics step, which sets Missile.speed from the launch velocity (Missile.cs:841,
-    /// 1558-1559): the launch event comes before it (Missile.cs:798), while speed is still 0. Mach is the speed over
-    /// LevelInfo.GetSpeedOfSound, as the missile's own supersonic drag reads it (Missile.cs:1256). A detonated missile is disabled
-    /// at once and destroyed 2 s later (Missile.cs:1458-1467), so it leaves the list at the disable, with its missile_end.
+    /// Each of the player's missiles from its first physics step, which sets Missile.speed from the launch velocity: the
+    /// launch event comes before it, while speed is still 0. Mach is the speed over LevelInfo.GetSpeedOfSound, as the
+    /// missile's own supersonic drag reads it. A detonated missile is disabled at once and destroyed 2 s later, so it leaves
+    /// the list at the disable, with its missile_end.
     /// </summary>
     void WriteOwnMissiles(JsonTextWriter w)
     {
@@ -636,7 +635,7 @@ internal sealed class Observation
             }
         }
 
-        // A unit with no HQ gets its marker as it registers (UnitRegistry.cs:136-139), whether or not anyone spotted it.
+        // A unit with no HQ gets its marker as it registers (UnitRegistry.cs), whether or not anyone spotted it.
         foreach (var unit in UnitRegistry.allUnits)
         {
             if (unit.NetworkHQ == null && unit is not Building)
@@ -675,7 +674,7 @@ internal sealed class Observation
     /// <summary>
     /// A contact at the position its HUD marker shows: the HQ's known one, or when <paramref name="untracked"/> (a unit with no
     /// HQ, which the caller has picked out) the unit itself, live: its marker took no track as the unit registered, so it never
-    /// grows outdated, whether or not the HQ spots the unit later (HUDUnitMarker.cs:64, 218-222, 292-296).
+    /// grows outdated, whether or not the HQ spots the unit later (HUDUnitMarker.cs).
     /// </summary>
     void Consider(Unit unit, Aircraft ac, FactionHQ hq, GlobalPosition own, bool untracked)
     {
@@ -690,7 +689,7 @@ internal sealed class Observation
 
     /// <summary>
     /// Known missiles (MissileWarning.knownMissiles) and RWR emitters as the map's ping lines show them (RadarMapVis,
-    /// DynamicMap.cs:13-56): each for its ping's life (<see cref="Rules.RwrLifeS"/>), dropped once the emitter or the player's
+    /// DynamicMap.cs): each for its ping's life (<see cref="Rules.RwrLifeS"/>), dropped once the emitter or the player's
     /// aircraft is disabled.
     /// </summary>
     void WriteThreats(JsonTextWriter w, Aircraft? ac, double heading)
@@ -725,11 +724,11 @@ internal sealed class Observation
                 continue;
             }
 
-            // The map's ping line draws from the emitter's live position (DynamicMap.cs:47, RadarMapVis.Refresh).
+            // The map's ping line draws from the emitter's live position (DynamicMap.cs, RadarMapVis.Refresh).
             var to = emitter.GlobalPosition() - ac.GlobalPosition();
             w.WriteStartObject();
 
-            // Only for an emitter the HQ knows: for any other the TacScreen shows a direction alone (TacScreen.cs:164-198).
+            // Only for an emitter the HQ knows: for any other the TacScreen shows a direction alone.
             if (ac.NetworkHQ != null && ac.NetworkHQ.TryGetKnownPosition(emitter, out _))
             {
                 Field(w, F.Id, emitter.persistentID.Id);
@@ -749,7 +748,7 @@ internal sealed class Observation
     }
 
     /// <summary>
-    /// One known missile. Range and bearing from its true position, as the HUD's threat list reads the range (ThreatItem.cs:78);
+    /// One known missile. Range and bearing from its true position, as the HUD's threat list reads the range (ThreatItem.cs);
     /// <c>cam</c> toward where its HUD marker shows it: the missile while the marker is live, the HQ's known position once the
     /// marker is outdated (HUDUnitMarker.UpdatePosition), by the rule of the HUD in use (<see cref="Rules.MissileMarker"/>).
     /// </summary>
@@ -831,8 +830,8 @@ internal sealed class Observation
             ownLaunches = 0;
         }
 
-        // The launch event comes before StartMissile sets the rigidbody to startingVelocity (Missile.cs:798, 841), which the
-        // spawn gave it with startPosition (Spawner.cs:577-579); the first physics step reads that velocity as its speed.
+        // The launch event comes before StartMissile sets the rigidbody to startingVelocity (Missile.cs), which the
+        // spawn gave it with startPosition (Spawner.cs); the first physics step reads that velocity as its speed.
         float speed = missile.startingVelocity.magnitude, alt = missile.GlobalPosition().y;
         ownMissiles.Add((missile, (++ownLaunches).ToString(System.Globalization.CultureInfo.InvariantCulture), Round(speed),
             Math.Round(speed / LevelInfo.GetSpeedOfSound(alt), 3)));
@@ -841,16 +840,15 @@ internal sealed class Observation
     }
 
     /// <summary>
-    /// Returning the aircraft to its side's inventory (an eject stopped at an airbase, Aircraft.ReturnToInventory) disables it
-    /// too, which is no loss but the sortie's end, told as returned; and so does the ejection sequence once the pilot is out
-    /// (Aircraft.cs:264-276), whose loss the eject event already tells. ReturnToInventory sets Returned just before it disables
-    /// the aircraft and ReportKilled changes the state after the disable, so the state is read now. The game disables the
-    /// aircraft before the killing hit's damage applies (UnitPart.cs:317-325), so destroyed waits for <see cref="Update"/>.
+    /// Returning the aircraft to its side's inventory (Aircraft.ReturnToInventory) disables it too, which is no loss but the
+    /// sortie's end, told as returned; and so does the ejection sequence once the pilot is out, whose loss the eject event
+    /// already tells. ReportKilled changes the state after the disable, so it is read now. The game disables the aircraft
+    /// before the killing hit's damage applies (UnitPart.cs), so destroyed waits for <see cref="Update"/>.
     /// </summary>
     void OwnDisabled(Unit unit)
     {
-        // A landed eject only opens the canopy and never raises onEject (Aircraft.cs:2775-2782); the pilot is out by the
-        // disable (Aircraft.cs:2137), so the eject is told here.
+        // A landed eject only opens the canopy and never raises onEject (Aircraft.cs); the pilot is out by the
+        // disable, so the eject is told here.
         if (!ejected && unit is Aircraft ac && ac.pilots.Any(p => p.ejected))
         {
             Eject();
@@ -869,7 +867,7 @@ internal sealed class Observation
     void MissileDisabled(Unit unit) => End(unit as Missile, null);
 
     /// <summary>
-    /// Aircraft.onEject, raised as the canopy goes in the air (Aircraft.cs:2791), before the sequence disables the aircraft; a
+    /// Aircraft.onEject, raised as the canopy goes in the air, before the sequence disables the aircraft; a
     /// landed eject is told at that disable instead (<see cref="OwnDisabled"/>).
     /// </summary>
     void Eject()
@@ -894,7 +892,7 @@ internal sealed class Observation
 
     /// <summary>
     /// The wreck's fire and break-up after destroyed tell nothing; the killing hit still counts, since the disable that queues
-    /// destroyed comes before its damage applies (UnitPart.cs:317-325).
+    /// destroyed comes before its damage applies (UnitPart.cs).
     /// </summary>
     bool Wrecked => bound != null && bound.disabled && pendingDestroyed is null;
 
@@ -911,10 +909,9 @@ internal sealed class Observation
 
     /// <summary>
     /// A part leaving the aircraft, torn off or with the part it hangs from (UnitPart.Break, UnitPart_OnParentDetach), and a
-    /// landing gear breaking (LandingGear.BreakWheel) apply no damage, so each counts as a part with no amount: in run
-    /// 20261003-183742-sortie the taxi broke the nose gear in the dirt by Sandrift's service point, then a part came off,
-    /// and no damage event was written. A part counts once: in simple physics a part that went with its parent then breaks
-    /// too (AeroPart.UnitPart_OnParentDetach), raising OnDetach again.
+    /// landing gear breaking (LandingGear.BreakWheel) apply no damage, so each counts as a part with no amount. A part counts
+    /// once: in simple physics a part that went with its parent then breaks too (AeroPart.UnitPart_OnParentDetach), raising
+    /// OnDetach again.
     /// </summary>
     void PartLost(UnitPart part)
     {
@@ -932,7 +929,7 @@ internal sealed class Observation
     }
 
     /// <summary>
-    /// The part torn off at its joint (UnitPart.Break marks it Broken before its first OnDetach, UnitPart.cs:406-415), not the
+    /// The part torn off at its joint (UnitPart.Break marks it Broken before its first OnDetach, UnitPart.cs), not the
     /// parts that go with it, whose first OnDetach comes from their parent's. Told after destroyed too, unlike damage: the
     /// order a break-up took is the point.
     /// </summary>
@@ -1005,7 +1002,7 @@ internal sealed class Observation
 
     /// <summary>
     /// Every impact on a damageable collider goes through Missile.PenetrateObject before the impact fuse detonates, at once or
-    /// after its delay (Missile.cs:1361, 1386, 1426), so the part it hit names the unit; a map building has none (MapBuilding.GetUnit).
+    /// after its delay, so the part it hit names the unit; a map building has none (MapBuilding.GetUnit).
     /// </summary>
     static void PenetratePrefix(Missile __instance, IDamageable damageable)
     {
@@ -1017,10 +1014,10 @@ internal sealed class Observation
 
     /// <summary>
     /// Runs as Missile.Detonate starts, before the missile disables, with the arguments that say what it hit. The game passes
-    /// hitTerrain false for the sea: below its surface (Missile.cs:1319) and within 0.2 m of a hit below it (Missile.cs:1381).
+    /// hitTerrain false for the sea: below its surface and within 0.2 m of a hit below it.
     /// </summary>
     /// <summary>
-    /// mission_end as the game decides the mission (GameManager.cs:181): once, since the game ignores a second FinishGame until
+    /// mission_end as the game decides the mission (GameManager.cs): once, since the game ignores a second FinishGame until
     /// the next mission resets it. Its log line is at Info, which never reaches the trace.
     /// </summary>
     static void FinishGamePrefix(GameResolution resolution)
@@ -1033,9 +1030,9 @@ internal sealed class Observation
     }
 
     /// <summary>
-    /// kill from the game's kill report: Unit.ReportKilled (Unit.cs:1535) credits the unit with the most damage and sends
-    /// RpcKillMessage for every unit killed (Unit.cs:1602), on the host only. The kill feed names both units the same way
-    /// (MessageManager.cs:331), through the registry, which keeps a killer already gone.
+    /// kill from the game's kill report: Unit.ReportKilled credits the unit with the most damage and sends
+    /// RpcKillMessage for every unit killed, on the host only. The kill feed names both units the same way
+    /// (MessageManager.cs), through the registry, which keeps a killer already gone.
     /// </summary>
     static void KillMessagePrefix(PersistentID killerID, PersistentID killedID)
     {

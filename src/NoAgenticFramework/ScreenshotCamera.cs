@@ -14,16 +14,12 @@ namespace NoAgenticFramework;
 
 /// <summary>
 /// <c>camera</c>, through the game's own camera states (CameraStateManager), never a camera moved behind their back. An orbit
-/// follows the unit as a click on its map icon does (UnitMapIcon.cs:259), then takes the Camera Control panel's controlled
-/// camera with its pivot level (CameraControlledState.cs:175-180) and the camera distance_m behind the pivot, looking along
-/// it, so the camera sits hdg_deg clockwise from the unit's nose and pitch_deg above it, eased there by View Smoothing. attached
-/// takes the same controlled camera with the pivot on the unit's own up (EnterState's VectorUp.Unit), so the pivot is the
-/// unit's frame, and <see cref="AttachedCamera"/> sets the pose in that frame every frame after the game's camera has eased it,
-/// with no smoothing: an orbit holds a level world heading, so following a manoeuvre means re-issuing it, and each re-issue
-/// re-enters the state and swings back through the smoothing. free is SetCameraPosition, and game what a spawn sets
-/// (Aircraft.SetupLocalPlayerAndUI). cockpit is game with the pilot's head turned: <see cref="AttachedCamera"/> holds the
-/// cockpit state's own look angles, panView and tiltView, that the mouse and the Pan and Tilt View axes move. blend_s, a free
-/// camera's look_at and fov_deg are set over the game's camera every frame in the same way (<see cref="Shot"/>).
+/// is the Camera Control panel's controlled camera with its pivot level, eased by View Smoothing; it holds a level world
+/// heading, so following a manoeuvre means re-issuing it, and each re-issue swings back through the smoothing. attached takes
+/// the same camera with the pivot on the unit's own up (VectorUp.Unit), and <see cref="AttachedCamera"/> sets the pose every
+/// frame after the game's camera has eased it, with no smoothing. cockpit holds the cockpit state's own look angles, panView
+/// and tiltView. blend_s, a free camera's look_at and fov_deg are set over the game's camera every frame in the same way
+/// (<see cref="Shot"/>).
 /// </summary>
 internal static class ScreenshotCamera
 {
@@ -251,10 +247,9 @@ internal static class ScreenshotCamera
     }
 
     /// <summary>
-    /// The held shot, set over whatever the game's camera eased to this frame: an attached camera's pose in its unit's frame, a
-    /// free camera turned to its unit, the blend's pose while it runs, and the field of view. It lets go once the game's camera
-    /// leaves the step's state or unit (a lost track, a destroyed unit, the Switch View key), and once an orbit's or a fixed free
-    /// camera's blend ends with no field of view to hold, handing the pose back to the game's camera, which has eased there.
+    /// The held shot, set over whatever the game's camera eased to this frame. It lets go once the game's camera leaves the
+    /// step's state or unit (a lost track, a destroyed unit, the Switch View key), and once an orbit's or a fixed free
+    /// camera's blend ends with no field of view to hold.
     /// </summary>
     static void Hold()
     {
@@ -361,12 +356,7 @@ internal static class ScreenshotCamera
         }
     }
 
-    /// <summary>
-    /// A screenshot sidecar's camera block: the pose the camera holds in that frame in the camera command's terms, an orbit on a
-    /// unit in the game's controlled camera, an attached camera where it sits in its unit's own frame, a cockpit look where the
-    /// head looks in the aircraft's frame, otherwise the global pose
-    /// of its free camera (free) or of any other state (game).
-    /// </summary>
+    /// <summary>A screenshot sidecar's camera block: the pose the camera holds in that frame, in the camera command's terms.</summary>
     public static void Write(JsonTextWriter w)
     {
         var cam = SceneSingleton<CameraStateManager>.i;
@@ -415,7 +405,7 @@ internal static class ScreenshotCamera
         }
 
         // Where the camera looks, from north and the horizon; in an orbit where it sits, opposite its look, from the unit's nose
-        // as the game's pivot adds the nose's angles to the step's (CameraControlledState.cs:177).
+        // as the game's pivot adds the nose's angles to the step's (CameraControlledState.cs).
         Vector3 look = t.forward, nose = unit != null ? unit.transform.forward : Vector3.forward;
         float s = unit != null ? -1f : 1f;
         Observation.Field(w, A.HdgDeg, Rules.RelativeDeg(Rules.CompassDeg(s * look.x, s * look.z), Rules.CompassDeg(nose.x, nose.z)));

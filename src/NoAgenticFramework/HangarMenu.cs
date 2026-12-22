@@ -18,15 +18,10 @@ using H = NoAgenticFramework.Shared.HangarRules;
 namespace NoAgenticFramework;
 
 /// <summary>
-/// <c>hangar</c> (<see cref="HangarRules"/>): the game's aircraft selection menu, driven down the path a player's clicks take.
-/// <c>open</c> is the map's airbase click and its Select Aircraft button (GameplayUI.SelectAirbase and SelectAircraft), after
-/// the faction screen's Join for a player with no faction (LeaderboardMenu.JoinFactionCallback). <c>select</c> is a click in
-/// the aircraft list (AircraftInventoryMenu.SetSelectedType), <c>buy</c> its Buy button (BuyAirframe), <c>livery</c>,
-/// <c>weapon</c> and <c>fuel</c> the loadout panel's dropdowns and slider set by value, which fires their own listeners, and
-/// <c>fly</c> the Fly button (AircraftSelectionMenu.FlyAircraft). What the menu disables for a player is refused: a greyed-out
-/// weapon dropdown, a disabled Fly button. A call that throws in the game, as a mod aircraft's preview
-/// can, is logged as Unity logs a button's and refused with the exception. The menu's private members are read by name, so a
-/// game update that renames one disables <c>hangar</c> alone, and <c>ready</c> names it.
+/// <c>hangar</c> (<see cref="HangarRules"/>): the game's aircraft selection menu, driven down the path a player's clicks
+/// take. What the menu disables for a player is refused, and a call that throws in the game, as a mod aircraft's preview can,
+/// is logged as Unity logs a button's and refused with the exception. The menu's private members are read by name, so a game
+/// update that renames one disables <c>hangar</c> alone, and <c>ready</c> names it.
 /// </summary>
 static class HangarMenu
 {
