@@ -89,7 +89,7 @@ internal sealed class Trace : ILogListener
     /// Once per frame, on the main thread; <paramref name="sample"/> writes a sample's groups when one is due, and
     /// <paramref name="truth"/>, when given, a truth record's right after it, from the same frame.
     /// </summary>
-    public void Tick(bool sampling, Action<JsonTextWriter, Dictionary<string, string>?> sample, Action<JsonTextWriter>? truth, bool forceSample = false)
+    public void Tick(bool sampling, Action<JsonTextWriter, Dictionary<string, string>?> sample, Action<JsonTextWriter>? truth)
     {
         if (focused != UnityEngine.Application.isFocused)
         {
@@ -127,9 +127,9 @@ internal sealed class Trace : ILogListener
         }
 
         float now = Time.realtimeSinceStartup;
-        if (sampling && (forceSample || now >= nextSampleAt))
+        if (sampling && now >= nextSampleAt)
         {
-            nextSampleAt = forceSample ? now + 1f / hz : Math.Max(nextSampleAt + 1f / hz, now);
+            nextSampleAt = Math.Max(nextSampleAt + 1f / hz, now);
             LastSample = Write(RecordKinds.Sample, w => sample(w, modsWritten)) ?? LastSample;
             if (truth != null)
             {

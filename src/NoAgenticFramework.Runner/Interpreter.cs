@@ -163,10 +163,6 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 {
                     frozen = step.Kind == CommandNames.Freeze;
                 }
-                if (result.Outcome == Outcome.Pass && step.IsLockstep)
-                {
-                    lockstep = step.HoldsClock;
-                }
 
                 LastStepT = peers[0].Trace.LatestT;
                 if (result.Outcome == Outcome.Inconclusive || stage && result.Outcome != Outcome.Pass)
@@ -210,8 +206,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     }
 
     /// <summary>A freeze step passed and no unfreeze has yet: sim time stands still, so waits and checks count wall time (<see cref="Clock"/>).</summary>
-    bool frozen, lockstep;
-    bool WallClock => frozen || lockstep;
+    bool frozen;
 
     /// <summary>
     /// Ends a freeze the steps left standing, after a step that failed inside it, so the game a launch session keeps runs on
@@ -233,7 +228,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     }
 
     /// <summary>A record's time on the clock waits and checks run on: sim time, or while frozen the wall time it was written at.</summary>
-    double Clock(TraceRecord record) => WallClock && record.Fields.GetValueOrDefault(RecordFields.WallTime) is double wall ? wall : record.T;
+    double Clock(TraceRecord record) => frozen && record.Fields.GetValueOrDefault(RecordFields.WallTime) is double wall ? wall : record.T;
 
     double LatestClock => trace.Records.Count > 0 ? Clock(trace.Records[^1]) : 0;
 
@@ -838,10 +833,6 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 reply = channel.Send(step.Kind, step.Args);
             }
             trace.ReadNew();
-            if (step.IsLockstep && Interrupted() is { } interruption)
-            {
-                return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, interruption);
-            }
 
             // The plugin refuses a name no Graphic carries yet, and a clone a mod makes in the frame the runner reacted in can
             // land just after the watch did; a name is judged at the first sample after the watch.
@@ -1149,7 +1140,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         var window = new Window(start, step.DeadlineS, step.HoldS, Protocol.MaxGapPeriods / (double)Math.Min(SpeedPlan.SampleHz(scenario, speed), Protocol.TraceHz));
         var records = trace.Records;
         var scale = records.Take(cursor).LastOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == EventNames.TimeScale);
-        window.TimeScale(start, WallClock ? 1 : scale?.Fields.GetValueOrDefault(RecordFields.To) is double to ? to : 1);
+        window.TimeScale(start, frozen ? 1 : scale?.Fields.GetValueOrDefault(RecordFields.To) is double to ? to : 1);
         double lastT = start;
         var lastAdvance = Now;
         while (true)
@@ -1159,7 +1150,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             for (; cursor < end; cursor++)
             {
                 var sample = records[cursor];
-                if (!WallClock && sample.Kind == RecordKinds.Event && sample.Text(RecordFields.Name) == EventNames.TimeScale && sample.Fields.GetValueOrDefault(RecordFields.To) is double changed)
+                if (!frozen && sample.Kind == RecordKinds.Event && sample.Text(RecordFields.Name) == EventNames.TimeScale && sample.Fields.GetValueOrDefault(RecordFields.To) is double changed)
                 {
                     window.TimeScale(sample.T, changed);
                 }
@@ -1219,7 +1210,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
 
             if (Halted(ref lastT, ref lastAdvance) is { } why)
             {
-                return (new StepResult(step.Kind, step.Label, Outcome.Inconclusive, WallClock ? trace.LatestT : lastT, why), new Handoff(current, cursor, cursor));
+                return (new StepResult(step.Kind, step.Label, Outcome.Inconclusive, frozen ? trace.LatestT : lastT, why), new Handoff(current, cursor, cursor));
             }
 
             Pause();
@@ -1227,7 +1218,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     }
 
     /// <summary>The sim time a step is told at: the window's, or while frozen the sample's, since the window ran on wall time.</summary>
-    double DecidedAt(Window window, TraceRecord sample) => WallClock ? sample.T : window.DecidedAt;
+    double DecidedAt(Window window, TraceRecord sample) => frozen ? sample.T : window.DecidedAt;
 
     bool Recording => videos.Any(v => v.Peer == current && Now < v.Until && VideoEvent(v) is null);
 
@@ -1246,7 +1237,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         }
 
         return Interrupted() ?? ((Now - lastAdvance).TotalSeconds <= StallS ? null
-            : WallClock ? $"harness: no trace record for {StallS} s while frozen (hung)"
+            : frozen ? $"harness: no trace record for {StallS} s while frozen (hung)"
             : EndScreen() is { } end ? $"setup: the mission ended ({end.Text(EventFields.Resolution)} at mission time {end.Text(EventFields.MissionTimeS)} s) and its end screen stopped sim time at t={Format.Number(lastT)}; end the steps with a wait on mission_end"
             : $"harness: sim time stopped at t={Format.Number(lastT)} for {StallS} s (paused or hung)");
     }
