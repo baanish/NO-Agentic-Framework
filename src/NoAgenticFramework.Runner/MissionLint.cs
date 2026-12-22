@@ -52,16 +52,7 @@ public static class MissionLint
     /// </summary>
     public static List<string> Errors(string json, int peers = 0, IReadOnlyList<(string Peer, string SpawnAt)>? airbaseJoins = null, bool steamHost = false, bool observe = false, bool joined = false)
     {
-        JsonElement root;
-        try
-        {
-            root = JsonDocument.Parse(json).RootElement;
-        }
-        catch (JsonException e)
-        {
-            return new List<string> { "not valid JSON: " + e.Message };
-        }
-
+        var root = JsonDocument.Parse(json).RootElement;
         var errors = new List<string>();
         errors.AddRange(LoadoutErrors(json));
         if (!root.TryGetProperty("JsonVersion", out var version) || version.ValueKind != JsonValueKind.Number || version.GetDouble() != JsonVersion)
@@ -178,73 +169,36 @@ public static class MissionLint
     /// <summary>The names <c>fly mode=land target=</c> can take from the mission: each airbase's UniqueName and DisplayName, and each ship's UniqueName, a carrier's.</summary>
     public static List<string> LandingNames(string json, bool includeShips = true)
     {
-        try
-        {
-            var root = JsonDocument.Parse(json).RootElement;
-            return List(root, "airbases").Where(a => a.ValueKind == JsonValueKind.Object).SelectMany(a => new[] { Text(a, "UniqueName"), Text(a, "DisplayName") }).Concat(includeShips ? Names(json, false, "ships") : Array.Empty<string>())
-                .Where(n => n.Length > 0).Distinct().ToList();
-        }
-        catch (JsonException)
-        {
-            return new List<string>();
-        }
+        var root = JsonDocument.Parse(json).RootElement;
+        return List(root, "airbases").Where(a => a.ValueKind == JsonValueKind.Object).SelectMany(a => new[] { Text(a, "UniqueName"), Text(a, "DisplayName") }).Concat(includeShips ? Names(json, false, "ships") : Array.Empty<string>())
+            .Where(n => n.Length > 0).Distinct().ToList();
     }
 
-    /// <summary>Whether the mission has the "environment" object a scenario's wind is written into. A mission that is not JSON counts as having one, since <see cref="Errors"/> already refuses it.</summary>
-    public static bool HasEnvironment(string json)
-    {
-        try
-        {
-            return JsonDocument.Parse(json).RootElement is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("environment", out var env) && env.ValueKind == JsonValueKind.Object;
-        }
-        catch (JsonException)
-        {
-            return true;
-        }
-    }
+    /// <summary>Whether the mission has the "environment" object a scenario's wind is written into.</summary>
+    public static bool HasEnvironment(string json) =>
+        JsonDocument.Parse(json).RootElement is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("environment", out var env) && env.ValueKind == JsonValueKind.Object;
 
     /// <summary>The types of the aircraft, vehicles and ships the mission places, which the game looks up in its Encyclopedia as it spawns them.</summary>
     public static List<string> UnitTypes(string json)
     {
-        try
-        {
-            var root = JsonDocument.Parse(json).RootElement;
-            return new[] { "aircraft", "vehicles", "ships" }.SelectMany(key => List(root, key)).Select(u => Text(u, "type")).Where(t => t.Length > 0).Distinct().ToList();
-        }
-        catch (JsonException)
-        {
-            return new List<string>();
-        }
+        var root = JsonDocument.Parse(json).RootElement;
+        return new[] { "aircraft", "vehicles", "ships" }.SelectMany(key => List(root, key)).Select(u => Text(u, "type")).Where(t => t.Length > 0).Distinct().ToList();
     }
 
     public static (int Count, string? SingleType) PlayerSlots(string json)
     {
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            var players = List(doc.RootElement, "aircraft")
-                .Where(a => a.ValueKind == JsonValueKind.Object && a.TryGetProperty("playerControlled", out var p) && p.ValueKind == JsonValueKind.True).ToList();
-            return (players.Count, players.Count == 1 ? Text(players[0], "type") : null);
-        }
-        catch (JsonException)
-        {
-            return default;
-        }
+        using var doc = JsonDocument.Parse(json);
+        var players = List(doc.RootElement, "aircraft")
+            .Where(a => a.ValueKind == JsonValueKind.Object && a.TryGetProperty("playerControlled", out var p) && p.ValueKind == JsonValueKind.True).ToList();
+        return (players.Count, players.Count == 1 ? Text(players[0], "type") : null);
     }
 
     static List<string> Names(string json, bool slots, params string[] keys)
     {
-        try
-        {
-            var root = JsonDocument.Parse(json).RootElement;
-            return keys.SelectMany(key => List(root, key))
-                .Where(u => slots || !(u.TryGetProperty("playerControlled", out var p) && p.ValueKind == JsonValueKind.True))
-                .Select(u => Text(u, "UniqueName")).Where(n => n.Length > 0).Distinct().ToList();
-        }
-        catch (JsonException)
-        {
-            return new List<string>();
-        }
+        var root = JsonDocument.Parse(json).RootElement;
+        return keys.SelectMany(key => List(root, key))
+            .Where(u => slots || !(u.TryGetProperty("playerControlled", out var p) && p.ValueKind == JsonValueKind.True))
+            .Select(u => Text(u, "UniqueName")).Where(n => n.Length > 0).Distinct().ToList();
     }
 
     static List<JsonElement> List(JsonElement obj, string key) =>
