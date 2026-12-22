@@ -9,9 +9,10 @@ namespace NoAgenticFramework;
 
 /// <summary>
 /// A group peer that joins at an airbase (<see cref="Protocol.SpawnAtFlag"/>), down the path the map and the aircraft menu
-/// take for a player: Player.SetFaction, CmdPurchaseAirframe when the player owns none, then Spawner.RequestSpawnAtAirbase
-/// with the menu's first loadout (loadouts[1]). A refused spawn, such as every hangar busy, is asked again every 5 s. With
-/// <c>sortie</c> the peer flies one as soon as it is in, without waiting for the scenario's steps.
+/// take for a player: Player.SetFaction, CmdPurchaseAirframe when the player owns none and can afford it, then
+/// Spawner.RequestSpawnAtAirbase with the menu's first loadout (loadouts[1]). A refused spawn, such as every hangar busy, is
+/// asked again every 5 s. With <c>sortie</c> the peer flies one as soon as it is in, without waiting for the scenario's
+/// steps.
 /// </summary>
 sealed class AirbaseSpawn
 {

@@ -17,10 +17,10 @@ namespace NoAgenticFramework;
 /// the window's size nor its being minimized matters, and no screen-space UI is in it, so not the player's Steam name in a
 /// "joined the game" notice. Overlay cameras stacked on it (URP) render into the same target, and the 3D HUD comes along,
 /// upright (<see cref="FlipHud"/>). Game time is locked to the frame rate with Time.captureFramerate, so each frame advances
-/// 1/fps of game time however long saving takes. The frame rate is capped at fps with vsync off while it records, since a
-/// game drawing faster runs game time ahead of wall time, and anything it animates on wall time, a VideoPlayer among them,
-/// falls behind in the video. Each frame is read back from the GPU asynchronously, and a writer thread appends it to one raw
-/// file. One recording at a time.
+/// 1/fps of game time (times the time scale) however long saving takes. The frame rate is capped at fps with vsync off while
+/// it records, since a game drawing faster runs game time ahead of wall time, and anything it animates on wall time, a
+/// VideoPlayer among them, falls behind in the video. Each frame is read back from the GPU asynchronously, and a writer
+/// thread appends it to one raw file. One recording at a time.
 /// </summary>
 internal sealed class VideoRecorder : MonoBehaviour
 {

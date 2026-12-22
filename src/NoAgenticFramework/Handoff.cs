@@ -406,9 +406,9 @@ internal static class Handoff
 
     /// <summary>
     /// <c>fly mode=land target=</c> lands at <see cref="landAt"/>. The landing state searches for its side's nearest usable
-    /// airbase in EnterState and again every 10 s, so an airbase set after EnterState would be replaced. The search itself is
-    /// pointed at the named one instead: the nearest while the player's side holds it, and none once it doesn't, which ends
-    /// the landing.
+    /// airbase in EnterState and again every 10 s, so an airbase set after EnterState would be replaced. Inside the search
+    /// the nearest airbase is the named one while the player's side holds it, and none once it doesn't, which ends the
+    /// landing.
     /// </summary>
     static void LandSearchPrefix(AIPilotLandingState __instance) => searchingLandAt = landAt is not null && pilot != null && __instance == pilot.AILandingState;
 
@@ -628,11 +628,11 @@ internal static class Handoff
     }
 
     /// <summary>
-    /// A switch an AI state makes on its own while it flies the player's jet. In ai the turn home to land is refused, since
-    /// landing is <c>fly mode=land</c>'s; a takeoff's hand-over to combat becomes the hold; a landing's hand-over to taxi,
-    /// and a taxi's to takeoff or parked, become the game's parked state, which brakes until <see cref="Tick"/> sees the
-    /// aircraft stopped; a landing's switch to combat becomes a fresh approach. Anything else gives the pilot back and drops
-    /// the switch.
+    /// A switch an AI state makes on its own while it flies the player's jet. A dead pilot is given back, then dies as a
+    /// player does. In ai the turn home to land is refused, since landing is <c>fly mode=land</c>'s; a takeoff's hand-over to
+    /// combat becomes the hold; a landing's hand-over to taxi, and a taxi's to takeoff or parked, become the game's parked
+    /// state, which brakes until <see cref="Tick"/> sees the aircraft stopped; a landing's switch to combat becomes a fresh
+    /// approach. Anything else gives the pilot back and drops the switch.
     /// </summary>
     static bool SwitchPrefix(Pilot __instance, ref PilotBaseState? state)
     {

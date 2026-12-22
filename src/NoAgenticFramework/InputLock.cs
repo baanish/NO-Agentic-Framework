@@ -10,9 +10,9 @@ namespace NoAgenticFramework;
 /// Decision 7, for every run and launch session but <c>launch --input</c>: switches off every Keyboard and Joystick map on
 /// the player's Rewired player and Rewired's Mouse controller itself, leaving the Mouse maps as the game and mods set them,
 /// since a scroll reads them (<see cref="InputController.Scroll"/>). It holds GameplayUI.AllowPauseKeybind false for
-/// GameplayUI.Update alone, which keeps Escape from pausing, since a mod reads that flag false as chat owning the keyboard.
-/// The maps and the mouse are re-asserted every frame, since the game turns the maps back on. A key or mouse button that
-/// still goes down is written as human_input, unless it is the framework's own (VirtualInput).
+/// GameplayUI.Update alone, which keeps Escape from pausing, and leaves the flag alone everywhere else, since a mod reads it
+/// false as chat owning the keyboard. The maps and the mouse are re-asserted every frame, since the game turns the maps back
+/// on. A key or mouse button that still goes down is written as human_input, unless it is the framework's own (VirtualInput).
 /// </summary>
 internal sealed class InputLock(Trace trace)
 {

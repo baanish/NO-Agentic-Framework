@@ -279,7 +279,7 @@ internal static class GameAi
     /// with <paramref name="target"/> the unit: a live unit (own is the player) of another faction, on
     /// <paramref name="side"/>, that the shooter's side has an accurate track on. A pin never gives its side a track: one
     /// counts as accurate for 4 s (FactionHQ.cs), so an AI inside its weapon's reach would fire at once on a track its
-    /// sensors never made, and the player tier would show a unit no sensor found.
+    /// sensors never made, and on the player's side the player tier would show a unit no sensor found.
     /// </summary>
     internal static string? TargetRefusal(Aircraft shooter, string targetName, string side, out Unit? target)
     {
@@ -573,8 +573,9 @@ internal static class GameAi
 
     /// <summary>
     /// The truth block's AI list (<see cref="TruthFields"/>): the player's own pilot, then every aircraft the game's AI
-    /// flies, nearest the player first. A target is a combat AI's own (AIPilotCombatModes.currentTarget): the game never sets
-    /// Pilot.GetPrimaryTarget. A weapon is the station selected, which a combat AI sets with every assessment.
+    /// flies, nearest the player first, at most <see cref="Protocol.MaxContacts"/>. A target is a combat AI's own
+    /// (AIPilotCombatModes.currentTarget): the game never sets Pilot.GetPrimaryTarget. A weapon is the station selected,
+    /// which a combat AI sets with every assessment.
     /// </summary>
     public static void WriteAi(JsonTextWriter w)
     {

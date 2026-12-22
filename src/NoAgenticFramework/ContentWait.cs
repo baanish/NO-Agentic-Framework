@@ -19,7 +19,7 @@ namespace NoAgenticFramework;
 /// end after the mission has seated its player, who then spawns no aircraft. A client that connects first registers its
 /// spawnable prefabs without the late units (NetworkManagerNuclearOption.RegisterPrefabs) and reads each unit the host sends
 /// by its index in the Encyclopedia's list (DefinitionWriters.ReadNetworkDefinition). After
-/// <see cref="Protocol.AwaitKeysTimeoutS"/> it goes on, and the log names the missing keys.
+/// <see cref="Protocol.AwaitKeysTimeoutS"/> the start or join goes on, and the log names the missing keys.
 /// </summary>
 static class ContentWait
 {

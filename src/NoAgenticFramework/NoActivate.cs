@@ -12,7 +12,8 @@ namespace NoAgenticFramework;
 /// (<see cref="ActivationRules.PersonsActivation"/>) until <see cref="Dispose"/>. The game asks for the foreground about 3 s
 /// after launch, and Windows may later activate the window as the next one in Z order. By the time the hook is called,
 /// Windows has already moved the foreground to the game's thread and deactivated the person's window, so the hook also gives
-/// the foreground back to the last other window that held it.
+/// the foreground back to the last other window that held it, which Windows allows while the game's thread holds the
+/// foreground.
 /// </summary>
 internal sealed class NoActivate : IDisposable
 {

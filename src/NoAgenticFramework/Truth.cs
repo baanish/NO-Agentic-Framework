@@ -48,10 +48,10 @@ internal static class Truth
 
     /// <summary>
     /// Every unit the mission places or a spawn names, from the game's own name registry, nearest the player first and
-    /// destroyed ones last. The map's own units carry the game's internal key and are left out, as is the local player's own
-    /// aircraft; another player's is listed under its playerControlled slot's UniqueName. The registry keeps a unit once it
-    /// is disabled, and a destroyed one as a Unity null, so either reads alive false; a destroyed one carries its name and
-    /// alive alone.
+    /// destroyed ones last, at most <see cref="Protocol.MaxContacts"/>. The map's own units carry the game's internal key and
+    /// are left out, as is the local player's own aircraft; another player's is listed under its playerControlled slot's
+    /// UniqueName. The registry keeps a unit once it is disabled, and a destroyed one as a Unity null, so either reads alive
+    /// false; a destroyed one carries its name and alive alone.
     /// </summary>
     static void WriteUnits(JsonTextWriter w, Aircraft? own, FactionHQ? hq)
     {

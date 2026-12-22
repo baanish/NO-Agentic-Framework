@@ -13,7 +13,7 @@ namespace NoAgenticFramework;
 /// <summary>
 /// With <c>--potato</c> (<see cref="Protocol.PotatoFlag"/>): holds the game's graphics at the lightest GPU load for this
 /// process. No cut goes through a settings property, since those write PlayerPrefs. The game re-applies its own settings when
-/// a scene loads or the graphics menu changes, so the cuts are applied again then and once a second.
+/// a scene loads or the graphics menu changes, so the cuts are applied again after a scene loads and once a second.
 /// <para>
 /// Left out on purpose: the texture mip limit, since the game reads textures on the CPU for AI pathing (NodeGrid.cs),
 /// terrain colour (MapSettings.cs) and clouds (CloudLayer.cs), and anything the simulation reads. Post processing
