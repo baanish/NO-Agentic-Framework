@@ -49,24 +49,20 @@ Run `live` scenarios and checks with `perf`, `slices`, `time` or `freeze` steps 
 Do the same for checks that need another speed or can't finish within their timeout at 1x.
 Keep their intended speed: `--realtime` overrides a scenario's `speed` but not its `time` steps.
 
-To size a batch, start with one game and repeat the MEASURED scenario at 1x (`--realtime`, no
-`time` or `freeze` steps) at the `--resolution` you mean to batch at, adding one game at a time.
-Stop when the `Speed:` line in any game's story shows it 0.05x or more slower than it ran alone, or
-the commit charge comes within 4 GB of the
-commit limit (Task Manager, Performance, Memory, Committed), which free RAM doesn't show. Use the
-largest count that passed both checks. Split larger sets across batches and measure again for heavier missions, mods, flags or resolutions.
-A batch refuses more games than `NO_AGENTIC_BATCH_MAX`, 2 when unset: raise it for the sizing
-shell (`$env:NO_AGENTIC_BATCH_MAX = 3`), and set the count you keep as that user's value.
+A batch refuses more games than `NO_AGENTIC_BATCH_MAX`, 2 when unset. Before you raise it for good,
+raise it in one shell (`$env:NO_AGENTIC_BATCH_MAX = 3`) and measure how many the PC runs at full
+speed, as
+[docs/REFERENCE.md](https://github.com/baanish/NO-Agentic-Framework/blob/main/docs/REFERENCE.md#a-batch-of-single-player-runs)
+describes, and measure again for heavier missions, mods, flags or resolutions.
 
-For checks that must run one at a time, put the paths in a fresh `.queue` file, one per line.
-Run `no-agentic doctor` and `no-agentic lint checks.queue`, then
-`no-agentic queue checks.queue --stop-on-failure --receipt`. It ends at the first failure and
-prints one short report. It doesn't run `doctor` or lint for you, or confirm that the restore
-finished: after a failure, run `no-agentic status <run folder>` on the folder the receipt names. It
-has no time limit: put a `stop` file in `.agentic/queues/checks.queue/` to end it after the current
-run, since Ctrl+C cuts that run short. If the shell can't wait that long, use MCP `queue`
-(`stop_on_failure=true`, `receipt=true`) and `result` from the start: MCP can't retrieve a queue
-started in the shell. Use a fresh name for each build so earlier results cannot count.
+For checks that must run one at a time, put the paths in a fresh `.queue` file, one per line. Run
+`no-agentic doctor` and `no-agentic lint checks.queue`, then
+`no-agentic queue checks.queue --stop-on-failure --receipt`. It ends at the first failure and prints
+one short report. Use a fresh name for each build so earlier results cannot count. What it leaves to
+you, such as confirming the restore after a failure or ending it early, is in
+[docs/REFERENCE.md](https://github.com/baanish/NO-Agentic-Framework/blob/main/docs/REFERENCE.md#a-queue-of-runs).
+If the shell can't wait for the whole queue, use MCP `queue` (`stop_on_failure=true`,
+`receipt=true`) and `result` from the start: MCP can't retrieve a queue started in the shell.
 
 One session at a time: the framework refuses to start while any Nuclear Option process runs. When a run is
 refused over an earlier session, read `no-agentic status`: a live game is someone playing, so wait
@@ -182,15 +178,10 @@ ask it for only the receipt, and judge that against the criteria you set beforeh
 
 ## Hand a build to the user to play
 
-1. Confirm no game and no framework session is running.
-2. Run `no-agentic launch <scenario> --input --sound`. The default `mirror` tier runs the user's
-   enabled mods with your build swapped in. Add `--monitor <w>x<h>` or `--monitor primary` for the
-   screen the user named, and `--steam` for Steam's overlay and its FPS counter.
-3. In one message, give the user the PID, the run folder, and which requested changes this build
-   includes and which it lacks.
-4. Wait on the PID. A `launch --input` session stays up until the user closes the game, so it needs
-   no keepalive calls.
-5. Run `no-agentic stop`.
+Follow "Hand a build to a person to play" in the framework's
+[AGENTS.md](https://github.com/baanish/NO-Agentic-Framework/blob/main/AGENTS.md#hand-a-build-to-a-person-to-play):
+the launch command, what to tell the user, and the `stop` after they close the game. A
+`launch --input` session stays up until then, so it needs no keepalive calls.
 
 Hand over the newest build that passes its automated checks, and list its open defects in the
 message. Never keep the user on an older build behind a gate of your own.
