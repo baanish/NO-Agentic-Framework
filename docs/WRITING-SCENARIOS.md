@@ -1383,22 +1383,6 @@ engages on step 1800 since the mission started in every run. An external pilot r
 from a sample and sends `at_step=<that step + k>`, or `at_step=next`. Check `late` in the reply: a
 stamp already past ran a step later than asked (`docs/REFERENCE.md`, "Time and sampling").
 
-## Replay the steps a run chose
-
-Use `"at_step": "next"` when you want to repeat an input without choosing its step in advance.
-Leave a few seconds before the first input so replay can queue it. The example lowers and raises
-the gear. Replay reads the actual steps from `replay.jsonl` instead of asking for `next` again.
-
-```text
-no-agentic run examples/determinism/replay.scenario.jsonc --seed 7
-no-agentic replay <source run folder>
-python tools/compare_timelines.py <source run folder> <replay run folder>
-```
-
-Use a clean mission without mods or local C# checks. Stamp marks as well as sim commands. Use only
-`fly` and `act` with `gear`, `station`, `target` or `eject` to change the sim. A wait still checks
-the replay, but cannot delay a recorded input. See "Replay a seeded run" in `docs/REFERENCE.md`.
-
 ## Measure what varies, don't check it
 
 A check that passes 1 run in 4 can't catch a regression, and a FAIL on it would blame the mod for

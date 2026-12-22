@@ -8,7 +8,6 @@ namespace NoAgenticFramework.Runner;
 
 public sealed record Scenario
 {
-    internal string? SourceFile { get; init; }
     public string? Aircraft { get; init; }
     public int? Livery { get; init; }
 
@@ -112,7 +111,6 @@ public sealed record ConfigSetting(string Guid, string Section, string Key, stri
 /// </summary>
 public sealed record Step
 {
-    internal bool Replayed { get; init; }
     public string Kind { get; init; } = "";
     public string On { get; init; } = "";
     public string Label { get; init; } = "";
@@ -217,7 +215,7 @@ public static class ScenarioFile
         string full = Path.GetFullPath(path);
         string name = Path.GetFileName(full);
         name = name.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) ? name[..^Extension.Length] : Path.GetFileNameWithoutExtension(name);
-        return Parse(File.ReadAllText(full), Path.GetDirectoryName(full)!, name, templatesDir, launch, gameDir, steamHost, stage, joined, speedFlag) with { SourceFile = full };
+        return Parse(File.ReadAllText(full), Path.GetDirectoryName(full)!, name, templatesDir, launch, gameDir, steamHost, stage, joined, speedFlag);
     }
 
     internal static string? HeadlessRefusal(Scenario scenario, bool headless) =>
@@ -267,7 +265,7 @@ public static class ScenarioFile
             : Load(Path.Combine(templatesDir, "smoke" + Extension), templatesDir) with { Plugins = new[] { plugin! }, RepoDir = plugin!.Location, Tier = tier };
     }
 
-    internal static JsonElement ParseRoot(string json)
+    static JsonElement ParseRoot(string json)
     {
         var errors = new List<string>();
         JsonElement root;
@@ -924,7 +922,6 @@ public static class ScenarioFile
         void Line(string heading, IEnumerable<string> names) => sb.Append(heading).Append(": ").AppendJoin(", ", names).Append('\n');
         Line("Top-level fields", TopFields);
         Line("Rewired input source (launch flag)", new[] { "-rawinput by default", "--no-rawinput keeps the saved setting", "MCP no_rawinput=true" });
-        Line("replay <run folder> (clean --seed run, replay.jsonl supplies at_step)", StepStamps.Acts.Select(a => $"act {a}").Prepend("fly").Prepend("mark"));
         Line("Launch staging (runs steps before handing the frozen scene to a person)", new[] { "--stage", "MCP launch stage=true" });
         Line($"  call-only {CommandNames.Handoff} arguments", CommandNames.CallArgs[CommandNames.Handoff]);
         Line($"Tiers (\"mods\", default {DefaultTier})", Tiers);

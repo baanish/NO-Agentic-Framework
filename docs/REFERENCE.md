@@ -672,7 +672,7 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   for DirectInput to find devices, which can delay the main menu. The game saves that choice in
   PlayerPrefs, which the runner restores after the run. To test the saved input source, use
   `--no-rawinput` (MCP `no_rawinput=true`). An explicit `--game-arg -directinput` or
-  `--game-arg -rawinput` replaces the default. Replay follows the source run's choice.
+  `--game-arg -rawinput` replaces the default.
 - `--game-arg <arg>` on `run`, `launch`, `smoke`, `selftest`, `batch` or `queue` (MCP `game_arg`, a
   list), once per argument, adds it to the game's command line after the runner's own (with or
   without `--steam` on `run` and `launch`):
@@ -1354,31 +1354,6 @@ Known ways two runs of one seed split earlier:
   once it goes stale (TrackingInfo.GetPosition).
 - **An outside camera view.** It follows its aircraft on wall time, and the coordinate origin follows
   the camera. The game switches to one when the player's aircraft is lost.
-
-## Replay a seeded run
-
-`no-agentic replay <run folder> [--game-dir <dir>]` runs the original scenario again with its seed,
-speed, HUD units, requested window size and graphics mode.
-It writes a new run folder and returns the new verdict. Compare the game events separately with
-`python tools/compare_timelines.py <source run folder> <replay run folder>`. Matching commands do not
-pin AI track reads (see "Seeded runs").
-
-The game writes `replay.jsonl` beside the trace, one row per successful sim command or mark in
-execution order. `name` and `args` omit the stamp. `step` counts physics steps since mission start,
-null before it. `at_step` is the step that ran the command, including for `next`, or null for a
-command between steps. A queued reply is not an execution. Marks keep `since` checks in order.
-Reads and frame cap changes do not change the sim.
-
-- Use a finished `run` with `--seed`, one mission start, `"mods": "clean"`, no plugins or local C#
-  checks, no takeover and no Steam launch or extra game arguments. Keep the scenario at its original
-  path. Replay requires a known matching game build and checks the runner, plugin, scenario and
-  mission hashes before launch.
-- Stamp every `mark`, `fly` and `act` (`gear`, `station`, `target` or `eject`). Replay refuses other
-  sim commands, duplicate mark labels and unstamped commands: moving a command
-  from between steps into a physics step can change its effect.
-- Replay queues up to 64 recorded commands at ready, in order. Leave time before the first one.
-  A late or refused command makes the run INCONCLUSIVE. The original checks and waits still run,
-  but they no longer decide when a queued command fires.
 
 ## Measurements
 
