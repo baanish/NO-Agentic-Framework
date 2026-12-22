@@ -27,7 +27,6 @@ internal static class BatchRun
     /// <summary>Written in the batch folder on Ctrl+C: each member's game runs without the batch's console, so it watches for this.</summary>
     internal const string CancelFile = "cancel";
 
-    const string GamesFile = Session.BatchGamesFile;
     internal const string Summary = "batch.json";
 
     /// <summary>
@@ -67,7 +66,7 @@ internal static class BatchRun
 
         try
         {
-            string games = Path.Combine(batchDir, GamesFile);
+            string games = Path.Combine(batchDir, Session.BatchGamesFile);
             var game = launch(File.Exists(games) ? File.ReadAllLines(games).Select(int.Parse).ToList() : []);
             File.AppendAllLines(games, [game.Id.ToString()]);
             return game;

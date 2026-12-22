@@ -33,20 +33,6 @@ public static class WindowLayout
     public static (int Columns, int Rows) Grid(int n) => n <= 2 ? (n, 1) : n <= 4 ? (2, 2) : (3, (n + 2) / 3);
 
     /// <summary>
-    /// Window <paramref name="i"/>'s cell of <paramref name="n"/> over <paramref name="area"/>, by rows from the top left: the
-    /// largest 16:9 rectangle centred in its share of the area, so a group's UI geometry and screenshots keep one aspect on any
-    /// monitor.
-    /// </summary>
-    public static Rect Cell(Rect area, int i, int n)
-    {
-        var (columns, rows) = Grid(n);
-        int shareW = area.Width / columns, shareH = area.Height / rows;
-        int width = Math.Min(shareW, shareH * 16 / 9), height = width * 9 / 16;
-        int x = area.Left + i % columns * shareW + (shareW - width) / 2, y = area.Top + i / columns * shareH + (shareH - height) / 2;
-        return new Rect(x, y, x + width, y + height);
-    }
-
-    /// <summary>
     /// Window <paramref name="i"/>'s client area of <paramref name="n"/> normal (bordered, movable) windows tiled over
     /// <paramref name="area"/> in <see cref="Grid"/>'s cells, by rows from the top left: <paramref name="size"/> (<c>--resolution</c>)
     /// when given, else the largest 16:9 client whose window, the client plus <paramref name="frame"/>, fits its share of the area.
