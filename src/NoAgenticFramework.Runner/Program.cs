@@ -33,7 +33,7 @@ namespace NoAgenticFramework.Runner;
 /// </summary>
 internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAfterMark = null, bool Launch = false, bool Input = false, bool Digest = false,
     (int Width, int Height)? Window = null, bool SteamMp = false, Display? Monitor = null,
-    bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Mute = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
+    bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
     string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false, (int Width, int Height)? Resolution = null,
     Action<string, bool>? OnAttempt = null, string? Units = null, int? Seed = null, bool NoRawInput = false);
 
@@ -148,7 +148,7 @@ internal static class Program
 
         var options = new RunOptions(CliArguments.Value(args, "game-dir"), CliArguments.Has(args, "show") || monitor is not null, Input: CliArguments.Has(args, "input"),
             Digest: CliArguments.Has(args, "digest"), Window: window ?? monitor?.Bounds.Size, SteamMp: steamMp, Monitor: monitor,
-            Uncapped: CliArguments.Has(args, "uncapped"), Speed: speedFlag, Stage: CliArguments.Has(args, "stage"), Mute: CliArguments.Has(args, "mute"),
+            Uncapped: CliArguments.Has(args, "uncapped"), Speed: speedFlag, Stage: CliArguments.Has(args, "stage"),
             Sound: CliArguments.Has(args, "sound"), Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.NoActivate(args),
             NoRawInput: CliArguments.Has(args, "no-rawinput"),
             Potato: CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"), Headless: CliArguments.Has(args, "headless"), Resolution: window,
@@ -162,11 +162,6 @@ internal static class Program
         {
             string flag = options.Headless ? "--headless" : "--potato";
             Console.Error.WriteLine($"--stage stages a scene for a picture, which {flag} would spoil; drop {flag}");
-            return 2;
-        }
-        if (options.Sound && options.Mute)
-        {
-            Console.Error.WriteLine("--sound and --mute contradict each other; give one");
             return 2;
         }
         Console.CancelKeyPress += (_, e) =>
@@ -1027,10 +1022,6 @@ internal static class Program
             }
 
             var previousWindow = Game.GetForegroundWindow();
-            if (options.Show)
-            {
-                focus["previous_window"] = previousWindow != IntPtr.Zero;
-            }
 
             if (Cancelled())
             {
@@ -1331,11 +1322,6 @@ internal static class Program
             // A launch that reached ready leaves its game, PlayerPrefs and mission to stop (or to the next command's recovery).
             if (!handedOff)
             {
-                if (!options.Show && game is { HasExited: false })
-                {
-                    focus["minimized_at_end"] = Game.IsMinimized(game);
-                }
-
                 // A game the runner killed earlier has exited by the time it is stopped; it keeps the kill as its cause.
                 string StopPeer(RunPeer peer)
                 {
@@ -1352,7 +1338,6 @@ internal static class Program
                     // loopback kills the whole group, as GroupTick does.
                     bool outside = GroupRun.OutsideBind(udp) is not null;
                     peers.Where(p => p.Game is { HasExited: false } && (outside || (!p.Bare && p.Trace.Header is null))).Reverse().ToList().ForEach(p => p.ExitCause = RunEnding.Kill(p.Game!));
-                    record["port_binds"] = GroupRun.PortBinds(udp);
                     record["client_exits"] = peers.Skip(1).ToDictionary(p => p.Name, StopPeer);
                 }
 

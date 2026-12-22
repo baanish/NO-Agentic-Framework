@@ -62,7 +62,6 @@ internal static class Mcp
         ["monitor"] = ("string", "The monitor the game window opens on: <w>x<h>, the one monitor of that size and orientation (such as 2560x1440), or primary. "
             + "The window is borderless at that monitor's size unless resolution names another, and stays shown there with focus handed back, as show does."),
         ["input"] = ("boolean", "Leave physical input on, so a person can take over the game window."),
-        ["mute"] = ("boolean", "Keep the game's sound off, the default in every run and session."),
         ["sound"] = ("boolean", "Leave the game's sound on, for a person listening; every run and session is silent without it."),
         ["stage"] = ("boolean", "Run every scenario step with input locked, then freeze at 0x and hand the person the game's free camera. A failed step ends the session."),
         ["steam_mp"] = ("boolean", "Host the scenario's mission as a Steam game instead of offline single player, and allow Steam or UDP multiplayer; "
@@ -95,7 +94,6 @@ internal static class Mcp
         ["activate"] = ("boolean", "Turn off the plugin's refusal of the game window's activations, for a session a person plays or watches: the game may take the foreground at launch, and the runner "
             + "hands it back as usual. Without it the game's own foreground request leaves the person's window in front. input and stage on launch imply it."),
         ["no_activate"] = ("boolean", "The default, spelled out: refuse every activation of the game window but a click in it, for the whole run."),
-        ["digest"] = ("boolean", "Return the compact verdict digest. MCP verdict tools always return it."),
     };
 
     static readonly string Still = "It takes longer than a tool call may last, so it answers that it is still running, and result returns its output once it ends.";
@@ -111,11 +109,11 @@ internal static class Mcp
             + "lints, launches Nuclear Option minimized with physical input locked, runs the steps on sim time at 4x by default (realtime=true for 1x, in a final check), restores the PC and returns the digest: the "
             + $"verdict line, every step that did not pass with the values that decided it, and the run folder under {RunsDir}, whose story.md tells the "
             + $"whole run. INCONCLUSIVE setup: means fix the scenario; harness: means the framework or the PC. A run takes one to five minutes. {Still}",
-            ["path", "game_dir", "show", "resolution", "monitor", "save_mission", "steam_mp", "speed", "realtime", "uncapped", "steam", "no_rawinput", "game_arg", "join", "activate", "no_activate", "sound", "potato", "headless", "units", "seed", "digest"], ["path"], Verdict: true),
+            ["path", "game_dir", "show", "resolution", "monitor", "save_mission", "steam_mp", "speed", "realtime", "uncapped", "steam", "no_rawinput", "game_arg", "join", "activate", "no_activate", "sound", "potato", "headless", "units", "seed"], ["path"], Verdict: true),
         new("smoke", "Smoke-tests a mod with no scenario: loads it with the installed mod stack, holds 3,000 m for 60 s and checks its log for errors; "
-            + $"returns the digest, the run folder under {RunsDir}. Takes about 90 s. {Still}", ["entry", "live", "game_dir", "show", "resolution", "monitor", "uncapped", "no_rawinput", "game_arg", "potato", "digest"], ["entry"], Verdict: true),
+            + $"returns the digest, the run folder under {RunsDir}. Takes about 90 s. {Still}", ["entry", "live", "game_dir", "show", "resolution", "monitor", "uncapped", "no_rawinput", "game_arg", "potato"], ["entry"], Verdict: true),
         new("selftest", "Runs the framework's six self-test scenarios on the real game (six launches, about six minutes) and prints each one's expected and "
-            + $"actual exit code, exit 0 when all match: use it when verdicts look wrong or after a game update. {Still}", ["game_dir", "show", "resolution", "monitor", "uncapped", "no_rawinput", "game_arg", "potato", "digest"], [], Verdict: true),
+            + $"actual exit code, exit 0 when all match: use it when verdicts look wrong or after a game update. {Still}", ["game_dir", "show", "resolution", "monitor", "uncapped", "no_rawinput", "game_arg", "potato"], [], Verdict: true),
         new("queue", "Runs the scenarios a queue file lists, one path a line relative to the file (blank lines and lines starting with # skipped), one ordinary run after another, "
             + "each line optionally followed by its own run flags (--speed, --realtime, --uncapped, --steam, --no-rawinput, --game-arg, --activate, --no-activate, --sound, --potato, --headless), "
             + "which replace the queue's of the same kind for that run; a path holding spaces goes in double quotes. "
@@ -123,13 +121,13 @@ internal static class Mcp
             + $"in {RunQueue.StateFile}, so a queue started again skips the lines already run, and {RunQueue.SummaryFile} with each run's line, run folder, verdict and duration. "
             + $"To end it before its next run, put a file named {RunQueue.StopFile} in that folder. Before each run it also stops when a Nuclear Option runs, "
             + $"when Steam reports a running game, or when a process named in stop_if_running runs, with the reason in {RunQueue.SummaryFile}; started again, it resumes at that line. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE, a stop, or a start that ran nothing because every line had already run. {Still}",
-            ["path", "game_dir", "show", "resolution", "monitor", "speed", "realtime", "uncapped", "steam", "no_rawinput", "game_arg", "activate", "no_activate", "sound", "potato", "headless", "units", "seed", "stop_if_running", "stop_on_failure", "rerun", "digest", "receipt"], ["path"], Verdict: true),
+            ["path", "game_dir", "show", "resolution", "monitor", "speed", "realtime", "uncapped", "steam", "no_rawinput", "game_arg", "activate", "no_activate", "sound", "potato", "headless", "units", "seed", "stop_if_running", "stop_on_failure", "rerun", "receipt"], ["path"], Verdict: true),
         new("digest", "Prints a finished run's digest from its folder: the verdict line, the speed the run played at, every step that did not pass with the values that decided it, the "
             + "steps never run. A launch session's folder has none; read its story.md.", ["folder"], ["folder"], Verdict: true),
         new("launch", "Boots a scenario's mission on the real game and leaves it running for call, ignoring the scenario's steps (a draft with none "
             + "launches). Prints {\"pid\", \"port\", \"run\"} once the mission is ready, usually within 30 s; when it takes longer, result returns that line. "
             + "While the session is live, run, smoke and launch refuse. End it with stop; a session with no call for 600 s quits by itself, and the next "
-            + "run, smoke, selftest, launch, call or stop restores the PC. input=true or stage=true never idle-quits. stage=true runs the steps first and hands over only if every step passes.", ["path", "game_dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "save_mission", "steam_mp", "uncapped", "steam", "no_rawinput", "game_arg", "activate", "potato", "headless", "units", "seed"], ["path"]),
+            + "run, smoke, selftest, launch, call or stop restores the PC. input=true or stage=true never idle-quits. stage=true runs the steps first and hands over only if every step passes.", ["path", "game_dir", "show", "resolution", "monitor", "input", "stage", "sound", "save_mission", "steam_mp", "uncapped", "steam", "no_rawinput", "game_arg", "activate", "potato", "headless", "units", "seed"], ["path"]),
         new("trace", "Prints the lines of a run's trace (trace.jsonl, or the trace.jsonl.gz a finished run leaves) that contain grep and are records of "
             + "kind, one JSON object per line; give at least one, since a whole trace runs to hundreds of megabytes. A group's run takes peer.", ["folder", "grep", "kind", "peer", "limit"], ["folder"]),
         new("doctor", "Tests the session lock, PlayerPrefs export, game and BepInEx files, Missions write access, Steam and game build id without launching. Each probe reports ok or blocked with its path and error; exit 0 all ok, 2 otherwise.", ["game_dir"], []),
@@ -320,7 +318,6 @@ internal static class Mcp
         {
             if (flag == "list") continue;
             string key = flag.Replace('-', '_');
-            if (flag == "digest" && tool.Verdict) continue;
             if (given[key] is JsonArray items)
             {
                 foreach (var item in items)

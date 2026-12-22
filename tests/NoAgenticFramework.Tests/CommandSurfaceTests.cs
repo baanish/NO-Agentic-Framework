@@ -126,8 +126,8 @@ internal static class CommandSurfaceTests
         string[] shadowed = ["run", "x", "--game-arg", "--steam-mp", "--game-arg", "--live", "--digest"];
         Expect(!CliArguments.Has(shadowed, "steam-mp") && !CliArguments.Has(shadowed, "live") && CliArguments.Has(shadowed, "digest")
             && CliArguments.IndexOf(shadowed, "digest") == 6, "a --game-arg value is never read as the runner's own flag");
-        ExpectText(string.Join(' ', CliArguments.PositionalFirst(["launch", "--stage", "--monitor", "3840x2160", "scene.jsonc", "--mute"])),
-            "launch scene.jsonc --stage --monitor 3840x2160 --mute");
+        ExpectText(string.Join(' ', CliArguments.PositionalFirst(["launch", "--stage", "--monitor", "3840x2160", "scene.jsonc", "--sound"])),
+            "launch scene.jsonc --stage --monitor 3840x2160 --sound");
         ExpectText(string.Join(' ', CliArguments.PositionalFirst(["launch", "--stage", "scene.jsonc"])), "launch scene.jsonc --stage");
         ExpectText(string.Join(' ', CliArguments.PositionalFirst(["lint", "--list"])), "lint --list");
     }
@@ -200,7 +200,7 @@ internal static class CommandSurfaceTests
         foreach (string verb in new[] { "run", "launch", "smoke", "selftest", "queue" })
         {
             var properties = tools.Single(t => t!["name"]!.GetValue<string>() == verb)!["inputSchema"]!["properties"]!.AsObject();
-            foreach (string flag in CliArguments.Flags[verb]) Expect(properties.ContainsKey(flag.Replace('-', '_')), $"{verb} missing {flag}");
+            foreach (string flag in CliArguments.Flags[verb].Where(f => f != "digest")) Expect(properties.ContainsKey(flag.Replace('-', '_')), $"{verb} missing {flag}");
             var given = new JsonObject { [verb == "smoke" ? "entry" : "path"] = "scenario", ["uncapped"] = true };
             Expect(Mcp.Arguments(verb, given).Contains("--uncapped"), $"{verb} forwards uncapped");
         }
