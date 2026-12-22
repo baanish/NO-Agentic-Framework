@@ -58,7 +58,7 @@ internal static class CliArguments
         replay <run folder> [--game-dir <dir>]: runs a seeded run again with the same commands.
         doctor [--game-dir <dir>]: checks everything a launch needs, without launching.
         game-version [<file or mod folder> ...] [--game-dir <dir>]: prints the game's version, or checks a mod's labels against it.
-        prune [--root <dir>] [--older-than <days>] [--media|--all] [--apply]: lists what old runs take on disk; deletes it with --apply.
+        prune [--root <dir>] [--older-than <days>] [--media|--all] [--apply]: prints what it would clear from old run folders, and clears it only when told to apply.
         version: prints the version of the tool and its plugin.
         mcp: serves these commands as MCP tools over stdio.
 
