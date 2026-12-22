@@ -298,9 +298,9 @@ assertions stay in SI.
 - `stop` ends a live session only from the folder its command was started in, since another agent may
   share the PC. From any other folder, a parent or subfolder included, it exits 2, touches nothing
   and names that folder, the command, the game's PID and the run folder.
-  `no-agentic stop --any-folder` (MCP `any_folder=true`) ends the session from anywhere. Two cases
-  need no flag: a session whose game is gone, which any folder recovers, and a live one started by a
-  runner too old to record its folder.
+  `no-agentic stop --any-folder` (MCP `any_folder=true`) does what `stop` does in that folder. Two
+  cases need no flag: a session whose game is gone, which any folder recovers, and a live one started
+  by a runner too old to record its folder.
 - While a session is live, `run`, `smoke` and `launch` refuse.
 - Physical input is locked as in a scripted run (`input_locked` in the trace), since Rewired hands
   keyboard and joystick input to the game even while it is minimized and unfocused. The game's sound

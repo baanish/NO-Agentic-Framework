@@ -127,6 +127,7 @@ internal static class SessionTests
         Expect(Session.StopRefusal(launch, own.ToUpperInvariant() + Path.DirectorySeparatorChar) is null, "the session's own folder stops it");
         Expect(Session.StopRefusal(Session.ParseMarker(File.ReadAllText(Fixture(Path.Combine("status", "older-runner.session.json")))), other) is null, "an older runner's marker names no folder");
         Expect(Session.StopRefusal(null, other) is null, "no session refuses nothing");
+        ExpectContains(Session.StopRefusal(Session.Stamp(Launched), other) ?? "", $"started in another folder, {Directory.GetCurrentDirectory()} (");
     }
 
     /// <summary>A crashed scripted run's marker refuses nobody either, so a dead run never locks commands out; Take recovers it.</summary>

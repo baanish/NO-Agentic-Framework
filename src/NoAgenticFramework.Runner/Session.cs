@@ -273,9 +273,14 @@ public sealed class Session : IDisposable
     /// <summary>run and launch, and SetGame: the marker goes down before anything outside the run folder changes.</summary>
     public void Write(SessionMarker marker)
     {
-        Marker = marker with { Written = DateTime.UtcNow, Command = Command, CommandFolder = CommandFolder, Runner = Environment.ProcessPath, StartedIn = Directory.GetCurrentDirectory() };
+        Marker = Stamp(marker);
         WriteMarker(MarkerPath, Marker);
     }
+
+    internal static SessionMarker Stamp(SessionMarker marker) => marker with
+    {
+        Written = DateTime.UtcNow, Command = Command, CommandFolder = CommandFolder, Runner = Environment.ProcessPath, StartedIn = Directory.GetCurrentDirectory(),
+    };
 
     internal static void WriteMarker(string path, SessionMarker marker)
     {
