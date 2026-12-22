@@ -96,63 +96,7 @@ public sealed class ConditionScope(IReadOnlyList<TraceRecord> records, int from)
             end--;
         }
 
-        return new ConditionScope(new Prefix(Records, end), From) { ExcludeContaminated = ExcludeContaminated };
-    }
-
-    /// <summary>
-    /// The first <paramref name="count"/> records of <paramref name="all"/>, read in place: a check reads on every sample, so a
-    /// copy would grow with the run. An <see cref="IList{T}"/>, so LINQ's Skip jumps to an index instead of walking to it.
-    /// </summary>
-    sealed class Prefix(IReadOnlyList<TraceRecord> all, int count) : IReadOnlyList<TraceRecord>, IList<TraceRecord>
-    {
-        public int Count => count;
-
-        public bool IsReadOnly => true;
-
-        public TraceRecord this[int index]
-        {
-            get => index >= 0 && index < count ? all[index] : throw new ArgumentOutOfRangeException(nameof(index));
-            set => throw new NotSupportedException();
-        }
-
-        public int IndexOf(TraceRecord item)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                if (ReferenceEquals(all[i], item))
-                {
-                    return i;
-                }
-            }
-
-            return -1;
-        }
-
-        public bool Contains(TraceRecord item) => IndexOf(item) >= 0;
-
-        public void CopyTo(TraceRecord[] array, int arrayIndex)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                array[arrayIndex + i] = all[i];
-            }
-        }
-
-        public IEnumerator<TraceRecord> GetEnumerator()
-        {
-            for (int i = 0; i < count; i++)
-            {
-                yield return all[i];
-            }
-        }
-
-        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
-
-        public void Add(TraceRecord item) => throw new NotSupportedException();
-        public void Clear() => throw new NotSupportedException();
-        public void Insert(int index, TraceRecord item) => throw new NotSupportedException();
-        public bool Remove(TraceRecord item) => throw new NotSupportedException();
-        public void RemoveAt(int index) => throw new NotSupportedException();
+        return new ConditionScope(Records.Take(end).ToArray(), From) { ExcludeContaminated = ExcludeContaminated };
     }
 
     /// <summary>The sim time of the record just before position <paramref name="from"/>, for "since t=" in a detail.</summary>
