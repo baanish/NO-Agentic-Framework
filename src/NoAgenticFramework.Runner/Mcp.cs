@@ -89,7 +89,7 @@ internal static class Mcp
         ["speed"] = ("number", $"Sim speed for the run, {CommandArgs.SpeedRange}. Without it a run plays at 4x after its first wait (1x for fly mode=ai, held acts and groups), and a scenario's \"speed\" field applies; this overrides both."),
         ["realtime"] = ("boolean", "Play the run at 1x, the same as speed=1: for final checks, debugging, and breakup distributions."),
         ["uncapped"] = ("boolean", "Launch with -limitframerate 1000 for frame-cost measurements."),
-        ["potato"] = ("boolean", "Cut the game's graphics for a PC with a weak GPU, in that game only (no shadows, extra lights, MSAA, post processing or grass, half render scale, "
+        ["potato"] = ("boolean", "Cut the game's graphics for a PC with a weak GPU, in that game only (no shadows, extra lights, MSAA, post processing or grass, render scale 0.1, "
             + "lowest LOD and detail). Flight, AI and check values other than frame times are unchanged; frame times and pictures compare only with other potato runs. Never for a run whose picture a person judges. Refused with stage."),
         ["units"] = ("string", "HUD units for this run: imperial or metric. Omit to use the game's saved setting. Samples stay in SI."),
         ["seed"] = ("integer", "Pin the game's random stream to this seed at each mission start and run one physics step a frame, the frame cap setting sim speed, "
