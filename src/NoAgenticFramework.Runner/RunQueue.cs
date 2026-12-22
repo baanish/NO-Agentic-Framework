@@ -367,12 +367,6 @@ public static class RunQueue
             if (first.Verdict == "FAIL" && reason.Length > ReasonLimit && dir.Length > 0)
             {
                 int offset = first.FailureDetailOffset;
-                if (offset == 0)
-                {
-                    var run = Evidence(() => JsonSerializer.Deserialize<RunSummary>(File.ReadAllText(path), Runs.Json));
-                    var step = run?.Steps?.FirstOrDefault(s => s?.Outcome == Outcome.Fail && $"{s.Kind} {s.Label}: {s.Detail}" == reason);
-                    if (step?.Detail is { } detail) offset = reason.Length - detail.Length;
-                }
                 if (offset > 100 && offset < reason.Length) reason = Clip(reason, 100) + ": " + reason[offset..];
                 if (reason.Length > ReasonLimit) reason = Clip(reason, ReasonLimit - 300) + reason[^300..];
             }
