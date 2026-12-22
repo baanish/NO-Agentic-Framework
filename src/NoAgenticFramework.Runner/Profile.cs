@@ -378,9 +378,9 @@ public static class LiveInstall
     /// What in the install's BepInEx a finished restore could not put back or check because the snapshot isn't whole, for a
     /// person to look at; null when it is whole, or when the run wrote nothing into the install.
     /// </summary>
-    internal static string? Unrestored(string runDir, string gameDir) => LostFiles(runDir) is { } lost
+    internal static string? Unrestored(string runDir) => LostFiles(runDir) is { } lost
         ? lost.Count == 0 ? null : string.Join(", ", lost.Select(f => f.Replace('\\', '/')))
-        : File.Exists(Path.Combine(runDir, Created)) || Directory.Exists(Path.Combine(gameDir, "BepInEx", FrameworkFolder))
+        : File.Exists(Path.Combine(runDir, Created)) || File.Exists(Path.Combine(runDir, SnapshotFiles))
             ? "plugins/NoAgenticFramework, config, cache and LogOutput.log" : null;
 
     /// <summary>

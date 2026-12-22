@@ -101,6 +101,12 @@ internal static class Interactive
                 var running = Session.ReadMarker();
                 RefuseOtherFolder(running);
                 string run = Session.RequestStop(running);
+                if (Digest.Read(run)?.Steps.FirstOrDefault(r => r.Label == Verdict.RestoreLabel && r.Outcome == Outcome.Inconclusive) is { } problem)
+                {
+                    Console.WriteLine($"the runner finished {run}, but {problem.Detail}");
+                    return 2;
+                }
+
                 Console.WriteLine($"the runner finished and verified the restore for {run}");
                 return 0;
             }
@@ -136,13 +142,13 @@ internal static class Interactive
                 if (RunGame.Ended(game, cause) is { } end) exits[marker.GamePid] = end;
             }
 
-            if (!End(marker, "stop, " + how, playedSince: false, Console.WriteLine, exits))
+            var (closed, whole) = End(marker, "stop, " + how, playedSince: false, Console.WriteLine, exits);
+            if (closed)
             {
-                return 2;
+                session.Release();
             }
 
-            session.Release();
-            return 0;
+            return whole ? 0 : 2;
         }
         catch (Exception e) when (e is HarnessException or IOException or UnauthorizedAccessException or JsonException)
         {
@@ -186,7 +192,7 @@ internal static class Interactive
                 + "to the pre-run snapshot, so a setting changed by hand since is lost, and its LogOutput.log stays as that play left it, not judged as the session's");
         }
 
-        if (!End(marker, "the game exited without stop, and the next no-agentic command recovered the session", playedSince, say))
+        if (!End(marker, "the game exited without stop, and the next no-agentic command recovered the session", playedSince, say).Closed)
         {
             throw new HarnessException($"recovering the session in {marker.Run} didn't finish its restore; the next no-agentic command retries it");
         }
@@ -197,9 +203,10 @@ internal static class Interactive
     /// leaving PlayerPrefs and the install's LogOutput.log alone when the game was <paramref name="playedSince"/> by hand. A
     /// launch session that reached ready also gets its built-in log checks, from the plugins its ready gate found, with every
     /// expected error's miss judged, since the calls made to a session are what provoke it, and story.md told from its trace
-    /// with no verdict, since a session checks nothing. Returns whether the restore went through.
+    /// with no verdict, since a session checks nothing. Returns whether the session is over (the restore went through, or can't
+    /// be retried) and whether the restore put everything back.
     /// </summary>
-    static bool End(SessionMarker marker, string ended, bool playedSince, Action<string> say, IReadOnlyDictionary<int, GameEnd>? exits = null)
+    internal static (bool Closed, bool Whole) End(SessionMarker marker, string ended, bool playedSince, Action<string> say, IReadOnlyDictionary<int, GameEnd>? exits = null)
     {
         string runDir = marker.Run, prefsFile = Path.Combine(runDir, Runs.PrefsJson), recordFile = Path.Combine(runDir, Runs.Record);
         var results = new List<StepResult>();
@@ -208,6 +215,7 @@ internal static class Interactive
         string mission = Path.GetFileName(marker.Mission);
         var restore = RunEnding.Restore(() => restored = true, prefsBefore, marker.Mission, Game.MissionNames().Where(m => m != mission).ToList(), runDir,
             marker.LiveGameDir, results.Add, takeLog: !playedSince, batchMissions: marker.BatchMissions);
+        bool whole = restored && results.Count == 0;
         RunEnding.Collect(runDir, results.Add);
         new[] { "restored", "install" }.SelectMany(k => restore.GetValueOrDefault(k) as List<string> ?? new()).ToList().ForEach(line => say("  " + line));
 
@@ -223,7 +231,7 @@ internal static class Interactive
             }
 
             results.ForEach(r => say(RunEnding.StepLine(r)));
-            return restored;
+            return (restored, whole);
         }
 
         var record = JsonSerializer.Deserialize<Dictionary<string, object?>>(File.ReadAllText(recordFile))!;
@@ -233,7 +241,7 @@ internal static class Interactive
         {
             File.WriteAllText(recordFile, JsonSerializer.Serialize(record, Runs.Json));
             results.ForEach(r => say(RunEnding.StepLine(r)));
-            return restored;
+            return (restored, whole);
         }
 
         JsonElement Field(string key) => record.TryGetValue(key, out var v) && v is JsonElement e ? e : default;
@@ -288,7 +296,7 @@ internal static class Interactive
             }
         }
         say($"{runDir}  {string.Join(" ", files)}");
-        return restored;
+        return (restored, whole);
     }
 
     /// <summary>

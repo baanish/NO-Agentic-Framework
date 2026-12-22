@@ -2389,9 +2389,9 @@ only the command that needs it, and `ready` names it.
 - After the game exits, or in the next command's recovery (the session file records the install), it
   copies back every snapshotted file that differs, deletes the files it created, and checks each
   snapshotted file byte for byte and each created file gone. Anything left is INCONCLUSIVE
-  `harness:`, and the next command retries. When part of the snapshot itself is gone from the run
-  folder, a retry can't help: the run is INCONCLUSIVE `harness:` naming what to check by hand, and
-  its session ends.
+  `harness:`, and the next command retries. When a snapshotted file, `snapshot.json` or `live.json`
+  is gone from the run folder, a retry can't help: the run is INCONCLUSIVE `harness:` naming what to
+  check by hand, its session ends, and a `stop` that ends it exits 2.
 - A file BepInEx or a mod creates under `config/` or `cache/` during the run (a first-run config) is
   named in the restore lines and left, unchecked. A plugin's config that a config step or
   `call config` sets a value in is the run's, listed and deleted when it did not exist before.
