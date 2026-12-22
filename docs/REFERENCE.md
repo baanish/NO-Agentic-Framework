@@ -318,7 +318,7 @@ assertions stay in SI.
   aircraft already placed when the mission places one. For a person to pick and spawn their own
   aircraft, launch a scenario on the `menu_start` template with `"observe": true`, which starts on
   the game's faction screen with no aircraft; or `--save-mission "<title>"` writes the mission for
-  the person to open from the game's own menu.
+  the person to open from the game's own menu. The ready gate refuses any mission but the scenario's.
 
 ### Session lifetime
 
@@ -583,8 +583,8 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
 - The window is minimized as soon as it appears, with `SW_SHOWMINNOACTIVE`, so no other window is
   activated in its place. When the game takes the foreground, the runner hands it back to the window
   that had it before launch the moment Windows reports the change, then minimizes it. `--show` on
-  `run`, `smoke` or `selftest` keeps it restored and hands focus back instead, as a batch's games and
-  a group's tiled windows always do.
+  `run`, `launch`, `queue`, `smoke` or `selftest` keeps it restored and hands focus back instead, as
+  a batch's games and a group's tiled windows always do.
 - The plugin refuses every activation of the game window from the moment it loads until the owner's
   takeover, a `handoff` or the game's exit, with a CBT hook on the game's main thread, in every
   `run`, `smoke` and `selftest` and in a `launch` without `--input` or `--stage`. A
@@ -607,7 +607,7 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
 - Without `--show`, a game whose monitor shows no other app's window also stays restored with its
   focus handed back, and `focus.window` reads `restored on an empty monitor`. A window counts unless
   it is minimized, cloaked, a tool window, the desktop or a taskbar.
-- It is a 1280x720 window. `--resolution 2560x1440` (on those commands and `launch`, MCP
+- It is a 1280x720 window. `--resolution 2560x1440` (on those commands, MCP
   `resolution`) requests a borderless window of that size. Screenshots use the actual game frame,
   even when minimized. Unity can clamp the window to the monitor. The runner warns if the requested
   size does not fit any detected monitor, or does not fit the one named by `--monitor`. A `peers`
@@ -1193,7 +1193,8 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   per wall second. `call time scale=4` does the same in a launch session.
 - `no-agentic run` plays at 4x by default, switching after the first `wait`, and holds 1x around
   `perf` brackets, `screenshot`, `slices` and `restart` steps (decision 10 in `docs/DESIGN.md`).
-  - Override: `--realtime` or `--speed <n>` on the command line, `"speed"` in a scenario.
+  - Override: `--realtime` or `--speed <n>` (above 0, up to 4) on the command line, `"speed"` in a
+    scenario.
   - 1x by default for `fly mode=ai`, held `act`s and groups.
   - Nothing is injected into a scenario with its own `time` steps, nor from a `freeze` through its
     `unfreeze`.

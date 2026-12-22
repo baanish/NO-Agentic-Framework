@@ -21,111 +21,49 @@ internal static class CliArguments
     internal static readonly string[] Values = ["units", "seed", "game-dir", "resolution", "monitor", "save-mission", "speed", "game-arg", "join", "grep", "kind", "peer", "limit", "root", "older-than", "stop-if-running"];
 
     internal const string Usage = """
-        usage: no-agentic run <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
-                                 [--save-mission <title>] [--speed <n>|--realtime] [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...]
-                                 [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate|--no-activate] [--potato|--headless] [--units imperial|metric]
-                                 [--seed <n>]
-               no-agentic queue <queue file> [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt] [--speed <n>|--realtime]
-                                 [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...] [--sound] [--activate|--no-activate] [--potato|--headless] [--units imperial|metric]
-                                 [--seed <n>] [--stop-if-running <name>[,<name>...]] [--stop-on-failure] [--rerun]
-               no-agentic batch <check>.scenario.jsonc ... [--game-dir <dir>] [--resolution <w>x<h>] [--speed <n>|--realtime] [--uncapped] [--no-rawinput] [--game-arg <arg> ...] [--potato|--headless] [--units imperial|metric] [--seed <n>]
-               no-agentic smoke <build folder>|installed:<id> [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--no-rawinput] [--game-arg <arg> ...] [--potato]
-               no-agentic lint <check>.scenario.jsonc [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
-               no-agentic lint <file>.queue [--game-dir <dir>]
-               no-agentic lint --list
-               no-agentic selftest [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped] [--no-rawinput] [--game-arg <arg> ...] [--potato]
-               no-agentic replay <run folder> [--game-dir <dir>]
-               no-agentic digest <run folder>
-               no-agentic trace <run folder> [--grep <text>] [--kind h|s|e|c|l|truth] [--peer <name>] [--limit <n>]
-               no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--sound]
-                                 [--steam-mp] [--save-mission <title>] [--uncapped]
-                                 [--steam] [--no-rawinput] [--game-arg <arg> ...] [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>]
-               no-agentic call <command> [key=value ...]
-               no-agentic stop [--any-folder]
-               no-agentic doctor [--game-dir <dir>]
-               no-agentic game-version [<file or mod folder> ...] [--game-dir <dir>]
-               no-agentic status [<run folder>]
-               no-agentic version
-               no-agentic prune [--root <dir>] [--older-than <days>] [--media|--all] [--apply]
-               no-agentic mcp
-        Exit code 0 PASS (or MEASURED), 1 FAIL, 2 INCONCLUSIVE; lint exits 0 when clean, 2 on errors. Run folders go
-        under .agentic/runs/ in the current directory. smoke runs in mirror; smoke installed:<id> --live runs the real install in live. The game window is minimized as soon as it appears,
-        without activating another; --show keeps it restored and hands focus back to the window that had it, as does a monitor that shows
-        no other app's window. The window is 1280x720; --resolution <w>x<h> on run, batch, queue, smoke, selftest or launch requests a
-        borderless window of that size instead. Unity can clamp sizes that exceed the monitor. A batch's games and a group's
-        windowed peers tile the monitor as normal windows with a title bar, restored with focus handed back; on batch,
-        --resolution sets each game's frame size.
-        --monitor <w>x<h> (the one monitor of that size and orientation, such as
-        2560x1440) or --monitor primary moves the window onto that monitor, borderless at its full size unless --resolution
-        names another, and keeps it shown there with focus handed back, as --show does. A group's windows tile the host's
-        monitor, or the --monitor one; a group whose only windowed peer is the host takes --resolution for that window.
-        run plays the scenario at 4x sim speed by default, switching after its first wait step and running perf brackets, screenshots,
-        slices and restarts at 1x; --speed <n> (above 0, up to 4) or --realtime (1x) overrides the scenario's "speed". A scenario
-        with fly mode=ai, a held act or peers plays at 1x unless its "speed" says otherwise; its own time steps are never overridden.
-        --digest prints only the verdict line, the speed the run played at, every step that did not pass with the values that
-        decided it, the steps never run, other mods' noise as one count and the run folder; digest prints the same for a finished run's folder.
-        The plugin refuses every activation of the game window but a click in it, from the moment it loads until the owner takes
-        over, so neither the game's own request for the foreground nor one Windows makes later moves the person's focus. launch --input and --stage
-        turn the refusal off, as does --activate on run or launch. --no-activate on run is the default spelled out.
-        launch boots the scenario's mission, ignoring its steps, and prints {"pid", "port", "run"} once it is ready.
-        --stage runs every step with input locked first, then freezes at 0x and gives the person free camera and input.
-        For a helicopter, call fly mode=hold alt_agl_m=150 hdg_deg=90 [pitch_deg=5]. See lint --list for takeoff and landing.
-        call prints the plugin's JSON reply (exit 0 ok, 1 refused by the game, 2 not delivered); stop quits, restores and writes
-        story.md, and refuses a live session started in another folder unless --any-folder is given.
-        A launch session ends after 600 s without a call, and the next run, smoke, selftest, launch, call or stop
-        recovers it. launch --input and a completed --stage never idle-quit.
-        doctor tests launch permissions and prerequisites without launching; exit 0 when all are ok, 2 when blocked.
-        status reads session and restore state without changing it; an optional run folder selects a finished run.
-        version (or --version) prints the runner's version, its bundled plugin's version and the commit it was built from, when known.
-        --steam-mp on run or launch hosts the scenario's mission as a Steam game (another PC joins with -autoConnect <host
-        SteamID64> from a different Steam account) and allows Steam or UDP multiplayer; it refuses peers and restart. The game has no
-        password: any account that knows the host's SteamID64 can join while it runs.
-        --join on run is the other half: the game boots to its menu, waits there until the game lists the units it needs (up to
-        60 s) and the aircraft catalog settles, joins the target as the game's -autoConnect would (a SteamID64 over Steam,
-        <address>:<port> over UDP), and runs the steps as that client at 1x, net.* in its sample; it quits if the host drops
-        or refuses it, and refuses time, restart and spawn steps. @<file> (a relative path is taken from the current directory) deletes the file and <file>.menu, writes a fresh
-        <file>.menu when the menu is ready, then joins once the file holds the same target on two reads a second apart:
-        write it whole after the marker appears, with a password after a space only there, never on the command line. The ready
-        gate waits the scenario's whole timeout. It refuses peers and --steam-mp. Use lint --join to check the client scenario.
-        --steam on run or launch starts the game through Steam (steam.exe -applaunch) instead of directly, so Steam's overlay
-        and its FPS counter come up and the player's Steam launch options apply; the run is otherwise the same offline one.
-        It refuses peers. It is not --steam-mp, which changes how the mission is hosted, not how the game is started.
-        --no-rawinput keeps the game's saved input source instead of adding -rawinput to avoid slow DirectInput startup.
-        --game-arg <arg>, once per argument, adds it to the game's command line after the runner's own (such as
-        --game-arg -force-d3d12); an argument the runner sets itself is refused.
-        --potato on run, launch, smoke or selftest cuts the game's graphics for a PC with a weak GPU, in that game only and
-        never in the player's settings: no shadows, extra lights, MSAA, anisotropic filtering, post processing or grass, render
-        scale 0.1, LOD bias 0.01, no trees, least cloud detail, 2 km draw distance. Flight, AI and every value a check reads except
-        frame times are unchanged; frame times and pictures compare only with other --potato runs. launch --stage refuses it.
-        --headless on run or launch is --potato with no scene drawn: every camera culls everything, and screenshot and video
-        are refused. Frame times compare only with other --headless runs. launch --stage refuses it.
-        --seed <n> on run, launch, batch or queue pins the game's random stream to n at each mission start and runs one physics
-        step a frame, the frame cap setting sim speed, so two runs of one seed repeat each other until the first command that
-        changes the sim, or another split docs/REFERENCE.md names. It needs offline single player and refuses --uncapped and
-        perf or slices steps, since it paces the frames.
-        In single player or on the host, use call act service=true for parked resupply. After leaving the aircraft,
-        call respawn "airbase=<name>" aircraft=<owned jsonKey> requests another. Scenario steps wait for respawned.
-        A different mission still fails the ready gate. For a person to pick their own aircraft, launch a scenario on the
-        menu_start template with "observe": true, which starts on the game's faction screen with no aircraft, or write the
-        mission with --save-mission <title> and let them open it from the game's menu.
-        Physical input stays off in every run and session; launch --input leaves it on for a person to take over.
-        The game's sound stays off in every run and session, by AudioListener.volume in the game, never the PC's volume;
-        --sound on run or launch leaves it on, for a person listening.
-        In every run and session the takeover key (F6 by default) in the game window hands the owner their input and the
-        game's sound until it is pressed again, and the panel key (F7 by default) opens the in-game panel: camera views of
-        the player's aircraft, and flight, combat and spawn buttons. The takeover key or
-        a panel button takes a scripted run over from the scenario, which then ends INCONCLUSIVE owner:.
-        --save-mission <title> on lint, run or launch writes the scenario's mission as Missions/<title>/ for the player, its
-        aircraft, vehicle and ship spawns carried over as mission units (timed by the mission's own objectives), never over a
-        folder already there and never removed; fly, act, ai, config and missile spawns are a run's commands and stay out.
-        queue runs the scenarios a queue file lists, one path a line (blank lines and lines starting with # skipped), one run
-        after another with the queue's flags, reading the file again before each run, so a line appended meanwhile runs too.
-        A line may add run flags after its path (perf.scenario.jsonc --realtime), which replace the queue's of the same kind.
-        --stop-on-failure ends the queue after the first new FAIL or INCONCLUSIVE, including a refused line.
-        .agentic/queues/<file name>/ keeps each line's run and verdict, so a queue started again skips the lines already run; a
-        stop file there ends the queue before its next run. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an
-        INCONCLUSIVE or a stop.
-        mcp serves these commands as MCP tools over stdio, for an agent's MCP client.
+        usage: no-agentic <command> [options]
+
+        run <check>.scenario.jsonc: runs a scenario on the game and prints its verdict.
+            [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
+            [--save-mission <title>] [--speed <n>|--realtime] [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...]
+            [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate|--no-activate] [--potato|--headless]
+            [--units imperial|metric] [--seed <n>]
+        queue <queue file>: runs the scenarios a file lists, one path a line, one after another.
+            [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt]
+            [--speed <n>|--realtime] [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...] [--sound]
+            [--activate|--no-activate] [--potato|--headless] [--units imperial|metric] [--seed <n>]
+            [--stop-if-running <name>[,<name>...]] [--stop-on-failure] [--rerun]
+        batch <check>.scenario.jsonc ...: runs several single-player scenarios at once, each in its own game.
+            [--game-dir <dir>] [--resolution <w>x<h>] [--speed <n>|--realtime] [--uncapped] [--no-rawinput]
+            [--game-arg <arg> ...] [--potato|--headless] [--units imperial|metric] [--seed <n>]
+        smoke <build folder>|installed:<id>: loads a mod with no scenario and checks its log for errors.
+            [--live] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest]
+            [--uncapped] [--no-rawinput] [--game-arg <arg> ...] [--potato]
+        selftest: runs the framework's own six scenarios on the game and checks each exit code.
+            [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--uncapped]
+            [--no-rawinput] [--game-arg <arg> ...] [--potato]
+        lint <check>.scenario.jsonc: checks a scenario and its mission without the game.
+            [--game-dir <dir>] [--save-mission <title>] [--steam-mp|--join <SteamID64>|<address>:<port>|@<file>]
+        lint <file>.queue [--game-dir <dir>]: checks a queue file and every scenario it lists.
+        lint --list: prints every step, argument, condition, path and event a scenario can use.
+        launch <check>.scenario.jsonc: boots a scenario's mission and keeps the game running for call.
+            [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--sound]
+            [--steam-mp] [--save-mission <title>] [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...]
+            [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>]
+        call <command> [key=value ...]: sends one command to the launched game and prints its JSON reply.
+        stop [--any-folder]: ends the live session and restores the PC.
+        status [<run folder>]: prints whether a session is live and whether the last restore finished.
+        digest <run folder>: prints a finished run's verdict and every step that did not pass.
+        trace <run folder> [--grep <text>] [--kind h|s|e|c|l|truth] [--peer <name>] [--limit <n>]: prints matching trace lines.
+        replay <run folder> [--game-dir <dir>]: runs a seeded run again with the same commands.
+        doctor [--game-dir <dir>]: checks everything a launch needs, without launching.
+        game-version [<file or mod folder> ...] [--game-dir <dir>]: prints the game's version, or checks a mod's labels against it.
+        prune [--root <dir>] [--older-than <days>] [--media|--all] [--apply]: lists what old runs take on disk; deletes it with --apply.
+        version: prints the version of the tool and its plugin.
+        mcp: serves these commands as MCP tools over stdio.
+
+        A run exits 0 PASS or MEASURED, 1 FAIL, 2 INCONCLUSIVE or refused. Runs are written to .agentic/runs/ in the current directory.
+        What each option does: https://github.com/baanish/no-agentic-framework/blob/main/docs/REFERENCE.md
         """;
 
     /// <summary>The one flag given once per value; its value may start with "--", so a Doorstop flag reaches <see cref="Game.GameArgError"/> to be refused by name.</summary>
