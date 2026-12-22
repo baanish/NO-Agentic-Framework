@@ -861,17 +861,6 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, $"setup: {step.Kind} refused: {reply.GetProperty(ReplyFields.Refused)}");
             }
 
-            if (reply.TryGetProperty(ReplyFields.Late, out var late) && late.GetBoolean())
-            {
-                return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT,
-                    $"setup: {step.Kind} reached the game after its step had passed, so it runs late on step {reply.GetProperty(CommandArgs.AtStep)}; stamp a later step");
-            }
-
-            if (reply.TryGetProperty(ReplyFields.Queued, out _) && AwaitStamped(step, from) is { } unrun)
-            {
-                return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, unrun);
-            }
-
             if (step.Kind == CommandNames.Perf && step.Args.Any(a => a.StartsWith(CommandArgs.Label + "=", StringComparison.Ordinal))
                 && FramePacingProblem(trace.Records.Skip(from)) is { } pacing)
             {
@@ -1119,37 +1108,6 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     }
 
     /// <summary>Waits for a sample at or after position <paramref name="from"/> in the trace; the reason instead when none comes.</summary>
-    /// <summary>
-    /// A stamped command (<see cref="StepStamps"/>) the plugin queued: waits for its trace record on its step, so the step's
-    /// outcome and every later step follow what ran there. Why it can't pass, or null once it ran.
-    /// </summary>
-    string? AwaitStamped(Step step, int from)
-    {
-        double lastT = LatestClock;
-        var lastAdvance = Now;
-        int seen = from;
-        while (true)
-        {
-            trace.ReadNew();
-            for (; seen < trace.Records.Count; seen++)
-            {
-                var ran = trace.Records[seen];
-                if (ran.Kind != RecordKinds.Command || ran.Text(RecordFields.Name) != step.Kind
-                    || (!ran.Fields.ContainsKey(RecordFields.Reply + "." + ReplyFields.RanAtStep) && ran.Fields.GetValueOrDefault(RecordFields.Reply + "." + ReplyFields.Ok) is not false))
-                    continue;
-                return ran.Fields.GetValueOrDefault(RecordFields.Reply + "." + ReplyFields.Ok) is true ? null
-                    : $"setup: {step.Kind} refused on its step: {ran.Text(RecordFields.Reply + "." + ReplyFields.Refused)}";
-            }
-
-            if (Halted(ref lastT, ref lastAdvance) is { } why)
-            {
-                return why;
-            }
-
-            Pause();
-        }
-    }
-
     string? AwaitSample(int from)
     {
         var lastAdvance = Now;

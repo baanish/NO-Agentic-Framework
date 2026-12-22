@@ -64,7 +64,6 @@ internal static class Program
         tests.AddRange(HangarTests.All);
         tests.AddRange(AgentNoticeTests.All);
         tests.AddRange(QueueTests.All);
-        tests.AddRange(StepStampsTests.All);
         tests.AddRange(QueueReceiptTests.All);
         tests.AddRange(PluginBuildTests.All);
         tests.AddRange(GameVersionTests.All);

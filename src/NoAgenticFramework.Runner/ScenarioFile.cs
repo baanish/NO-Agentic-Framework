@@ -579,10 +579,6 @@ public static class ScenarioFile
                             errors.Add($"{at}.time.lockstep: needs offline single player");
                         lockstep = step.HoldsClock;
                     }
-                    else if (lockstep && step.Args.Any(a => a.StartsWith(CommandArgs.AtStep + "=", StringComparison.Ordinal)))
-                    {
-                        errors.Add($"{at}: a scenario waits for at_step to run; use time lockstep=off first");
-                    }
                     else if (lockstep && step.Kind == CommandNames.Input && step.Args.Any(a => a.StartsWith(CommandArgs.Seconds + "=", StringComparison.Ordinal)))
                     {
                         errors.Add($"{at}: lockstep holds sim time, so an input timed in seconds would never let go; time it in frames or use time lockstep=off first");
@@ -1219,34 +1215,6 @@ public static class ScenarioFile
     /// </summary>
     static Step? ParseCommand(string kind, JsonElement s, JsonElement body, string at, List<string> errors, Earlier earlier)
     {
-        if (body.ValueKind == JsonValueKind.Object && CommandNames.Stamped.Contains(kind) && body.TryGetProperty(CommandArgs.AtStep, out var stamp))
-        {
-            string text = ArgText(stamp);
-            if (StepStamps.Resolve(text, 0) is null)
-            {
-                errors.Add($"{at}.{kind}.{CommandArgs.AtStep}: {StepStamps.Valid}");
-            }
-
-            var fields = body.EnumerateObject().Where(p => p.Name != CommandArgs.AtStep).ToDictionary(p => p.Name, p => p.Value);
-            if (StepStamps.Refusal(kind, fields.Keys) is { } stampRefused)
-            {
-                errors.Add($"{at}.{kind}.{CommandArgs.AtStep}: {stampRefused}");
-            }
-
-            if (ParseCommand(kind, s, JsonSerializer.SerializeToElement(fields), at, errors, earlier) is not { } step)
-            {
-                return null;
-            }
-
-            string[] stamped = [.. step.Args, $"{CommandArgs.AtStep}={text}"];
-            if (Channel.SizeError(kind, stamped) is { } size)
-            {
-                errors.Add($"{at}.{kind}: {size}");
-            }
-
-            return step with { Args = stamped, Label = $"{step.Label} {CommandArgs.AtStep}={text}".TrimStart() };
-        }
-
         var valid = CommandNames.StepArgs[kind];
         Unknown(s, earlier.Fields(kind), at, errors);
         if (earlier.Peer is { } peer && GroupRules.Refusal(peer.Role, kind) is { } refused)

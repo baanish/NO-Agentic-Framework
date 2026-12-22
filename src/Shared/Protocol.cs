@@ -312,14 +312,6 @@ public static class CommandNames
     /// </summary>
     public const string Track = "track";
 
-    /// <summary>
-    /// The commands that take <see cref="CommandArgs.AtStep"/>: those whose effect lands inside the command, so they can act on
-    /// a physics step rather than the frame their message is read in (<see cref="StepStamps"/>, which limits act further).
-    /// Time, freeze and unfreeze are left out since a paused game runs no physics step to run them on. The stamp is taken off before the
-    /// command's own arguments are checked, so it is not in <see cref="StepArgs"/>.
-    /// </summary>
-    public static readonly IReadOnlyList<string> Stamped = new[] { Fly, Act, Mark };
-
     /// <summary>The commands a scenario step may send and the arguments each takes; the plugin refuses any other argument.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> StepArgs = new Dictionary<string, string[]>
     {
@@ -384,12 +376,6 @@ public static class CommandNames
 /// </summary>
 public static class CommandArgs
 {
-    /// <summary>
-    /// <c>at_step=&lt;n&gt;|next</c> on a <see cref="CommandNames.Stamped"/> command: the plugin queues it and runs it on that physics
-    /// step since the mission started (<see cref="SampleFields.MissionStep"/>), before the game's own physics code on that step.
-    /// </summary>
-    public const string AtStep = "at_step";
-
     public const string Damage = "damage";
     public const string Amount = "amount";
     public const string Unit = "unit";
@@ -616,12 +602,6 @@ public static class ReplyFields
     /// <summary><c>mass</c>: each attached part of the player's aircraft, its GameObject name, mass and centre of mass in aircraft axes.</summary>
     public const string Parts = "parts";
     public const string Ready = "ready";
-
-    /// <summary>A stamped command's reply (<see cref="StepStamps"/>): queued for its step, and late when that step had already passed, so it runs on the next.</summary>
-    public const string Queued = "queued", Late = "late";
-
-    /// <summary>A stamped command's own reply, as the trace records it when it runs: the step it ran on.</summary>
-    public const string RanAtStep = "ran_at_step";
     public const string Units = "units";
     public const string Gate = "gate";
     public const string GameState = "game_state";
@@ -1564,10 +1544,7 @@ public static class SampleFields
     public const string OwnMissiles = Own + "." + Missiles;
     public const string MissionTimeS = Mission + "." + TimeS;
 
-    /// <summary>
-    /// The physics steps the running mission has completed since MissionManager.StartMission, the clock <c>at_step</c> counts on:
-    /// a pilot that reads step s from a sample stamps s + k to act k steps on.
-    /// </summary>
+    /// <summary>The physics steps the running mission has completed since MissionManager.StartMission.</summary>
     public const string MissionStep = Mission + "." + Step;
     public const string Step = "step";
 

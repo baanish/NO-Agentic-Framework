@@ -83,10 +83,9 @@ Use `lockstep` in offline single player when a decision needs the state at a sto
 
 The second reading is seven steps after the first, however long the decision takes. The first
 command starts when it arrives, not at mission step zero. While stopped, a `check` with `for`
-counts wall seconds. Don't wait for motion or stamp a scenario command with `at_step` there:
-advance again, or use `"off"` to resume at 1x before changing `scale`. See
-`examples/determinism/lockstep.scenario.jsonc` and `REFERENCE.md`, "Advance by physics steps",
-for the limits of `--seed` and what still runs while stopped.
+counts wall seconds. Don't wait for motion there: advance again, or use `"off"` to resume at 1x
+before changing `scale`. See `examples/determinism/lockstep.scenario.jsonc` and `REFERENCE.md`,
+"Advance by physics steps", for the limits of `--seed` and what still runs while stopped.
 
 ## Play at 4x, and when to run `--realtime`
 
@@ -1348,7 +1347,8 @@ stream whose order follows frame timing. `--seed <n>` pins that stream and runs 
 frame, so two runs of one seed repeat each other for the first minutes (`docs/REFERENCE.md`, "Seeded
 runs", has the measured limit). To get the most out of it:
 
-- Use `wait`, `sleep`, `check`, `record` and `mark`, or stamp sim commands with `at_step`.
+- Use `wait`, `sleep`, `check`, `record` and `mark`. A command that changes the sim, such as `fly`,
+  `act` or `spawn`, lands on whatever frame the game reads it in, so it can split two runs.
   Speed switches under a seed change only how fast the frames pass.
 - Leave the `camera` alone, or expect a split from the step it moves on.
 - Check the window you need by comparing two runs over it. A one-on-one fight has matched for its
@@ -1373,15 +1373,6 @@ A scenario that plays a mission to its end, a time trial or a whole sortie, mark
 earlier step still counts, then records `mission_end`'s `mission_time_s` and `resolution` since the
 same mark. Put nothing that needs sim time after it: the end screen pauses the game, so a later wait
 or sleep stalls and the run ends INCONCLUSIVE `setup:`, naming the end.
-
-## Act on a physics step with at_step
-
-A command acts on the frame the game reads its message in, which wall time decides, so the same
-scenario run twice acts a few physics steps apart. Where that matters (a seeded pair, a reaction
-timed to the step, a pilot script), stamp it: `{ "fly": { "mode": "hold", ..., "at_step": 1800 } }`
-engages on step 1800 since the mission started in every run. An external pilot reads `mission.step`
-from a sample and sends `at_step=<that step + k>`, or `at_step=next`. Check `late` in the reply: a
-stamp already past ran a step later than asked (`docs/REFERENCE.md`, "Time and sampling").
 
 ## Measure what varies, don't check it
 

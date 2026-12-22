@@ -1218,20 +1218,9 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   step. At 4x, a 300-second check needs at least 75 wall seconds, or 300 inside a `perf` bracket.
   The first `wait` also runs at 1x. Leave extra time for boot and for the game to run slower than
   requested.
-- `at_step=<n>` or `at_step=next` on `fly`, `mark`, or `act` `station`, `target`, `gear` or `eject`
-  (a scenario step's `"at_step"`, or `call fly ... at_step=900`) queues the command for that physics
-  step since the mission started, where it runs before the game's own physics code, instead of on
-  whatever frame its message is read in. Other act actions take effect on a later frame (held
-  buttons, virtual input, another peer), and a paused game runs no step for `time`, `freeze` or
-  `unfreeze`, so those refuse a stamp. The reply says `queued`, the step, and `late` when that step
-  had passed, so it runs on the next. The trace records the command again when it runs, its reply
-  carrying `ran_at_step`. A scenario step with a stamp ends when its command runs: a late stamp, or
-  a refusal or drop on its step, ends the run INCONCLUSIVE `setup:`. Since each stamped step waits
-  for its own run, two stamped steps can't share a step: stamp the later one on a later step, with
-  room for the runner to send it. Every sample's `mission.step` counts the steps completed, so a
-  pilot that reads step s stamps s + k. At most 64 stamps wait at once, and a mission start (a
-  restart) or the owner's takeover drops those pending, each traced as refused.
-  `examples/flight/stamped_hold.scenario.jsonc` engages a hold on step 1800.
+- Every sample's `mission.step` counts the physics steps completed since the mission started, and a
+  restart starts the count again. A command acts on whatever frame the game reads its message in, so
+  two runs of one scenario can act a few steps apart.
 - `{ "sleep": 3 }` waits three sim seconds without testing a condition. Give it a number above zero
   up to 18,000, optionally with a `label`. It ends on the first sample at least that many sim
   seconds after its first sample. Unlike `wait`, it never triggers the switch to run speed.
@@ -1274,10 +1263,8 @@ commands at the stop. Only another `time lockstep=<positive integer>` advances t
   it the frame rate determines how long the advance takes. Use short advances: after 12 wall
   seconds an unfinished command reports the step it reached and holds there. Send a shorter count
   or `time lockstep=off` to resume.
-- In a launch session, queue `call mark label=next at_step=next` at a stop. It runs on the first
-  step of the next advance. A later stamp stays queued until the clock reaches it. A scenario
-  waits for a stamped command to run, so lint refuses stamps, `sleep` and `slices` during a hold,
-  and an `input` timed in `seconds=`, which would never let go.
+- Lint refuses `sleep` and `slices` during a hold, and an `input` timed in `seconds=`, which would
+  never let go.
 - At a stop, physics and sim time stand still. Rendering, `Update`, input, UI, trace sampling,
   command handling and idle quit continue. Scenario waits, holds and deadlines count wall seconds.
   Mission objectives still run their checks every frame. A mod can read a wall clock or draw random
@@ -1346,7 +1333,7 @@ Known ways two runs of one seed split earlier:
 
 - **A command that changes the sim.** The runner's message lands on whatever frame the game reads it
   in, so `fly`, `act`, `spawn`, `ai`, `config`, `respawn`, `restart`, `freeze` and the like act on a
-  different step each run unless the command takes `at_step` and names the same step each time.
+  different step each run and can split two runs from there.
   `camera` counts too: the game keeps its coordinate origin near the camera, so moving the camera on
   another step rounds every position differently.
 - **AI input reads.** The framework's samples read the player's side's tracks on wall-clock frames,

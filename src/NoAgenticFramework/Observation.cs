@@ -408,7 +408,7 @@ internal sealed class Observation
             w.WritePropertyName(F.Mission);
             w.WriteStartObject();
             Field(w, F.TimeS, missionTime);
-            if (StepQueue.Step is { } step)
+            if (StepClock.Step is { } step)
             {
                 Field(w, F.Step, step);
             }

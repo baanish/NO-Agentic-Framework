@@ -147,7 +147,7 @@ public sealed class Plugin : BaseUnityPlugin
         FlightTelemetry.Patch(harmony);
         GameAi.Patch(harmony);
         SeededRun.Install(args, harmony, trace, RequestQuit);
-        StepQueue.Patch(harmony);
+        StepClock.Patch(harmony);
         var restart = AccessTools.DeclaredMethod(typeof(MissionManager), nameof(MissionManager.RestartMission));
         if (PatchSite(harmony, "reporting tracks lost to a menu restart",
             () => harmony.Patch(restart, prefix: new HarmonyMethod(typeof(Plugin), nameof(RestartPrefix))), restart) == "")
@@ -277,7 +277,6 @@ public sealed class Plugin : BaseUnityPlugin
             }
         });
         gameObject.AddComponent<ScreenshotCamera.AttachedCamera>();
-        gameObject.AddComponent<StepQueue>();
         video = gameObject.AddComponent<VideoRecorder>();
         if (args.Contains(Protocol.PotatoFlag))
         {
@@ -422,7 +421,6 @@ public sealed class Plugin : BaseUnityPlugin
         {
             // Told first, so the runner stops before anything else changes.
             trace!.Event(EventNames.OwnerTakeover, (EventFields.TakeoverKey, takeoverKey.Value.ToString()), (EventFields.MissionTimeS, at), (RecordFields.By, EventNames.ByHuman));
-            StepQueue.DropAll("dropped: the owner took over");
             Fly.Release("owner takeover");
             held.Clear();
             VirtualInput.Release();
@@ -796,7 +794,7 @@ public sealed class Plugin : BaseUnityPlugin
 
         if (args.TryGetValue(CommandArgs.Lockstep, out var count))
         {
-            if (steamMp || takenOver || !MissionManager.IsRunning || StepQueue.Step is not { } now)
+            if (steamMp || takenOver || !MissionManager.IsRunning || StepClock.Step is not { } now)
                 return Refuse("lockstep needs a running offline single-player mission under framework control");
             if (args.Count != 1 || CommandArgs.LockstepSteps(count) is not { } steps)
                 return Refuse($"lockstep={count} is refused: use {CommandArgs.LockstepRange}");
@@ -855,7 +853,7 @@ public sealed class Plugin : BaseUnityPlugin
     {
         if (!lockstep)
             return null;
-        if (!active || !MissionManager.IsRunning || StepQueue.Step is not { } now || now < advanceFrom || now > advanceTo
+        if (!active || !MissionManager.IsRunning || StepClock.Step is not { } now || now < advanceFrom || now > advanceTo
             || SeededRun.Speed != (advance == null ? 0f : 1f))
         {
             EndLockstep("the mission or its clock changed during lockstep");
@@ -1133,7 +1131,7 @@ public sealed class Plugin : BaseUnityPlugin
                 if (name == CommandNames.Time && caller == Environment.CurrentManagedThreadId && arguments.Any(a => a.StartsWith(CommandArgs.Lockstep + "=", StringComparison.Ordinal)))
                     return (true, JsonConvert.SerializeObject(Refuse("lockstep needs a remote command")));
                 lastCommandAt = Time.realtimeSinceStartup;
-                string reply = JsonConvert.SerializeObject(Stamped(name, arguments, handler) ?? Handle(name, arguments, handler));
+                string reply = JsonConvert.SerializeObject(Handle(name, arguments, handler));
                 if (name == CommandNames.Time && advance != null)
                     completion = advance.Task;
                 else
@@ -1146,32 +1144,6 @@ public sealed class Plugin : BaseUnityPlugin
                 Body = Encoding.UTF8.GetBytes(completion?.Result ?? body ?? ""),
             };
         });
-
-    /// <summary>
-    /// A command stamped <c>at_step</c> (<see cref="StepStamps"/>): queued with its stamp removed, then handled as any command on
-    /// its step, the reply traced there with the step it ran on. Null for a command without a stamp.
-    /// </summary>
-    Dictionary<string, object?>? Stamped(string name, string[] arguments, Func<Dictionary<string, string>, Dictionary<string, object?>> handler)
-    {
-        string prefix = CommandArgs.AtStep + "=";
-        if (!CommandNames.Stamped.Contains(name) || arguments.FirstOrDefault(a => a.StartsWith(prefix, StringComparison.Ordinal)) is not { } stamp)
-        {
-            return null;
-        }
-
-        var rest = arguments.Where(a => a != stamp).ToArray();
-        if (StepStamps.Refusal(name, rest.Select(a => a.Split('=')[0])) is { } refused)
-        {
-            return Refuse(refused);
-        }
-
-        return StepQueue.Enqueue(stamp.Substring(prefix.Length), step =>
-        {
-            var reply = Handle(name, rest, handler);
-            reply[ReplyFields.RanAtStep] = step;
-            trace!.Command(name, arguments, JsonConvert.SerializeObject(reply));
-        }, why => trace!.Command(name, arguments, JsonConvert.SerializeObject(Refuse(why))));
-    }
 
     Dictionary<string, object?> Handle(string name, string[] arguments, Func<Dictionary<string, string>, Dictionary<string, object?>> handler)
     {

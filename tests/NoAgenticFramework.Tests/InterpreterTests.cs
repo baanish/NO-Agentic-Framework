@@ -29,7 +29,6 @@ internal static class InterpreterTests
         ("at 4x the runner sends time scale before the step the plan names, in the trace as the framework's own write, and nothing at 1x", SpeedSwitches),
         ("the speed plan never resumes the end screen's pause, and steps that need no sim time still run", EndScreenKeepsItsPause),
         ("a tap or a drag step ends on its input_up event, so the next step's input lands after the release, and a down ends at once", InputStepAwaitsRelease),
-        ("a stamped step ends when its command runs on its step, and a refusal there or a late stamp makes it INCONCLUSIVE", StampedStepAwaitsItsRun),
         ("an observer is ready once the mission's clock runs, with no aircraft and no bound events, in the game's own mission of the scenario's name, and its later steps' events are checked once a hangar fly gives it an aircraft", ObserverGate),
         ("perf brackets reject VSync and frame caps with the slices setup message, and accept uncapped frames", PerfPacing),
         ("physical input marks the runner's record window while the following check still passes", MeasurementInput),
@@ -426,20 +425,6 @@ internal static class InterpreterTests
         ExpectText(string.Join("; ", requests), "kind=hardpoints type=mod_jet");
     }
 
-    /// <summary>A stamped step ends when its command runs on its step, and a drop there decides it, not the queued reply.</summary>
-    static void StampedStepAwaitsItsRun()
-    {
-        const string steps = """{ "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8, "at_step": 150 } }, { "check": { "path": "own.alive", "eq": true } }""";
-        var ran = RunSteps(steps, 1, stampRuns: true).Results;
-        Expect(ran.All(r => r.Outcome == Outcome.Pass), string.Join("; ", ran.Select(r => r.Detail)));
-        var fly = ran.First(r => r.Kind == CommandNames.Fly);
-        Expect(fly.T > 2, $"the fly step ends on its step, at t={fly.T}, not on the queued reply");
-        var dropped = RunSteps(steps, 1, stampRuns: false).Results.First(r => r.Kind == CommandNames.Fly);
-        ExpectText(dropped.Detail, "setup: fly refused on its step: dropped: the owner took over");
-        var late = RunSteps(steps.Replace("\"at_step\": 150", "\"at_step\": 3"), 1, stampRuns: true).Results.First(r => r.Kind == CommandNames.Fly);
-        ExpectText(late.Detail, "setup: fly reached the game after its step had passed, so it runs late on step 151; stamp a later step");
-    }
-
     /// <summary>A drag's next step is sent only once the plugin says its button went up, the bug where a key landed mid-drag.</summary>
     static void InputStepAwaitsRelease()
     {
@@ -674,7 +659,7 @@ internal static class InterpreterTests
     }
 
     static (List<string> Sent, List<StepResult> Results, IReadOnlyList<TraceRecord> Trace) RunSteps(string steps, double speed, int vsync = 0, int cap = 1000, bool stage = false, Action<Interpreter>? finished = null,
-        double recordingHoldS = 0, bool stopAfterScreenshot = false, string[]? respawnEvents = null, bool endScreenAfterFirst = false, bool? stampRuns = null,
+        double recordingHoldS = 0, bool stopAfterScreenshot = false, string[]? respawnEvents = null, bool endScreenAfterFirst = false,
         Action<TestClock, List<TraceRecord>>? duringAdvance = null, List<(string Args, double T)>? inputs = null)
     {
         var clock = new TestClock();
@@ -692,7 +677,6 @@ internal static class InterpreterTests
         double videoAtS = 0;
         const string videoFile = "videos/clip.rgb";
 
-        bool stampPending = false;
         double? inputUpAt = null;
         JsonElement? Handle(string command, IReadOnlyList<string> args)
         {
@@ -702,13 +686,6 @@ internal static class InterpreterTests
                 if (args.Any(a => a.StartsWith("drag=", StringComparison.Ordinal) || a == "press=tap"))
                     inputUpAt = sampleT + 0.5;
                 return JsonSerializer.SerializeToElement(new Dictionary<string, object> { [ReplyFields.Ok] = true, [ReplyFields.Frame] = 100 });
-            }
-
-            if (stampRuns is not null && args.Any(a => a.StartsWith(CommandArgs.AtStep + "=", StringComparison.Ordinal)))
-            {
-                sent.Add(string.Join(" ", args.Prepend(command)));
-                stampPending = true;
-                return JsonSerializer.SerializeToElement(new Dictionary<string, object> { [ReplyFields.Ok] = true, [ReplyFields.Queued] = true, [CommandArgs.AtStep] = 151, [ReplyFields.Late] = args.Contains(CommandArgs.AtStep + "=3") });
             }
 
             if (command is not (CommandNames.Respawn or CommandNames.Time or CommandNames.Screenshot or CommandNames.Perf or CommandNames.Video or CommandNames.Freeze or CommandNames.Unfreeze))
@@ -787,13 +764,6 @@ internal static class InterpreterTests
             {
                 records.Add(Record(RecordKinds.Event, sampleT, (RecordFields.Name, EventNames.InputUp), (EventFields.Key, "Mouse0")));
                 inputUpAt = null;
-            }
-            if (stampPending && sampleT > 2)
-            {
-                records.Add(stampRuns == true
-                    ? Record(RecordKinds.Command, sampleT, (RecordFields.Name, CommandNames.Fly), ("reply.ok", true), ("reply." + ReplyFields.RanAtStep, 150.0))
-                    : Record(RecordKinds.Command, sampleT, (RecordFields.Name, CommandNames.Fly), ("reply.ok", false), ("reply.refused", "dropped: the owner took over")));
-                stampPending = false;
             }
             if (videoRecording && clock.Seconds < videoAtS + recordingHoldS)
             {
