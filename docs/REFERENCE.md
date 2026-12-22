@@ -552,8 +552,7 @@ while it runs. Use it for a list of checks that grows while the first ones run.
   line whose game launched, even on FAIL or INCONCLUSIVE and even if the flags changed. Use
   `--rerun` (MCP `rerun: true`) to start from the first line. Once the queue finds its first line,
   it resets saved progress before checking whether the PC is free. It keeps pending refusals and
-  records earlier run folders with incomplete restores separately in `queue.json` for the receipt.
-  It does not delete earlier run folders. A queue started again that runs nothing, since every line
+  does not delete earlier run folders. A queue started again that runs nothing, since every line
   had already run or the file lists none, opens its summary with `Ran nothing:` and why, and
   exits 2. A folder holding another queue file's state of the same name is refused. A second process
   started on the same queue while it runs is refused.
@@ -577,11 +576,9 @@ while it runs. Use it for a list of checks that grows while the first ones run.
   counts runs by verdict (including earlier runs) and gives any stop reason. `refused` counts this
   invocation's refusals, even if the line was removed while it ran, plus earlier refusals still
   awaiting retry.
-- Restore counts cover every run folder in `queue.json`, even for removed lines. A complete restore
-  requires `restore.completed` in `run.json` and, for a live install, the full snapshot and evidence
-  for each recorded write. A failed or skipped restore, including PlayerPrefs deliberately left
-  alone after hand play, counts as incomplete. Missing, unreadable and older records without the
-  field count as unknown.
+- The receipt doesn't count restores. A failed restore ends a run INCONCLUSIVE unless a check had
+  already failed: that run stays FAIL and the receipt doesn't mention its restore.
+  `no-agentic status <run folder>` reports any run's restore.
 - For the first FAIL, or the first INCONCLUSIVE if nothing failed, the receipt gives the line,
   reason, actual value when recorded and path to `verdict.json`. Long fields are shortened. Follow
   the path to `summary.md` for all runs. A refusal before a run folder exists has no verdict file.

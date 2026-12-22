@@ -18,9 +18,8 @@ internal static class QueueReceiptTests
         ("receipt explains a long nonnumeric mod value alongside a failed altitude check", Unreadable),
         ("receipt keeps the failed reading between a long label and trailing readings after pruning", LongCheck),
         ("receipt locates a refused attempt with an oversized path in queue state", RefusedPath),
-        ("receipt distinguishes refusals, stops and missing evidence", Stopped),
-        ("receipt keeps recovery evidence when a retry cannot prepare", Retry),
-        ("receipt cannot verify a missing live config snapshot", MissingSnapshot)
+        ("receipt distinguishes refusals and stops, and points at the refused run", Stopped),
+        ("receipt keeps recovery evidence when a retry cannot prepare", Retry)
     };
 
     static void Logging()
@@ -66,7 +65,6 @@ internal static class QueueReceiptTests
         ExpectContains(receipt, "line 1");
         ExpectContains(receipt, "count 7 (expected 3)");
         Expect(!receipt.Contains("later"), "extra failure printed");
-        ExpectContains(receipt, "2 complete");
         ExpectContains(receipt, Path.Combine("checks", "summary.md"));
         ExpectContains(receipt, Path.Combine(folder, "verdict.json"));
         ExpectContains(File.ReadAllText(Path.Combine(folder, "verdict.json")), "count 9");
@@ -162,36 +160,31 @@ internal static class QueueReceiptTests
     {
         QueueRun refused = new(1, "bad", 1, "", "INCONCLUSIVE", "invalid flag", default, 0);
         var passed = refused with { Line = 2, Folder = Fixture("queue/missing"), Verdict = "PASS" };
+        string prepared = Fixture("queue/prepared");
         List<QueueRun> saved = [];
         RunQueue.Drive([refused], () => "attempt\nbad", () => saved.Count > 0, () => false,
             _ => ("", new Verdict(Outcome.Inconclusive, "launch refused")), rows => saved = rows,
-            prepared: () => Fixture("queue/incomplete"));
-        var legacy = passed with { Line = 4, Folder = Fixture("queue/legacy"), Verdict = "MEASURED" };
-        string receipt = RunQueue.Receipt("checks", [.. saved, passed, legacy], "Stopped before line 5");
+            prepared: () => prepared);
+        string receipt = RunQueue.Receipt("checks", [.. saved, passed], "Stopped before line 5");
         ExpectContains(receipt, "1 PASS");
         ExpectContains(receipt, "2 refused");
         ExpectContains(receipt, "launch refused");
-        ExpectContains(receipt, "Restore: 0 complete, 1 incomplete, 2 unknown");
+        ExpectContains(receipt, Path.Combine(prepared, "verdict.json"));
         ExpectContains(receipt, "Stopped before line 5");
-    }
-
-    static void MissingSnapshot()
-    {
-        QueueRun live = new(1, "live", 1, Fixture("queue/live"), "PASS", "ok", default, 1);
-        ExpectContains(RunQueue.Receipt("checks", [live], null), "Restore: 0 complete, 0 incomplete, 1 unknown");
     }
 
     static void Retry()
     {
         QueueRun old = new(1, "attempt", 1, "", "INCONCLUSIVE", "launch refused", default, 0)
-            { RefusedFolder = Fixture("queue/incomplete") };
+            { RefusedFolder = Fixture("queue/prepared") };
+        string evidence = Path.Combine(old.RefusedFolder!, "verdict.json");
         var (runs, _) = RunQueue.Drive([old], () => "attempt", () => false, () => false,
             _ => ("", new Verdict(Outcome.Inconclusive, "recovery failed")), _ => { });
-        ExpectContains(RunQueue.Receipt("checks", runs, null), "1 incomplete");
+        ExpectContains(RunQueue.Receipt("checks", runs, null), evidence);
         var saved = new List<QueueRun>();
         RunQueue.Drive([old], () => "attempt", () => false, () => false,
             _ => ("", new Verdict(Outcome.Inconclusive, "recovery failed")), rows => saved = rows, rerun: true);
-        ExpectContains(RunQueue.Receipt("checks", saved, null), "1 incomplete");
+        ExpectContains(RunQueue.Receipt("checks", saved, null), evidence);
         var launched = old with { Folder = old.RefusedFolder!, RefusedFolder = null };
         var (failed, _) = RunQueue.Drive([old, launched], () => "new", () => false, () => false,
             _ => ("runs/new", new Verdict(Outcome.Fail, "failed")), rows => saved = rows, stopOnFailure: true, rerun: true);
@@ -204,18 +197,11 @@ internal static class QueueReceiptTests
         var (_, unreadable) = RunQueue.Drive([old], () => ++reads == 1 ? "new" : throw new IOException(), () => false, () => false,
             _ => ("runs/new", new Verdict(Outcome.Fail, "failed")), _ => { }, stopOnFailure: true, rerun: true);
         ExpectContains(unreadable ?? "", "could not reread the queue");
-        Expect(RunQueue.IncompleteRestores([], ["unavailable"]).SequenceEqual(["unavailable"]), "an unreadable restore stays tracked");
-        RunQueue.Drive([launched], () => "new", () => false, () => false,
-            _ => throw new Exception("busy"), rows => saved = rows, () => "busy", rerun: true);
-        var state = RunQueue.StateJson("check.queue", saved, RunQueue.IncompleteRestores([launched], []));
-        var resumed = RunQueue.ParseState(state, "check.queue", out var incomplete);
-        ExpectContains(RunQueue.Receipt("checks", resumed, "busy", incomplete: incomplete), "1 incomplete");
         var previous = new[] { old with { Text = "pending" }, old with { Text = "removed" } };
         var pending = RunQueue.Receipt("checks", [.. runs, .. previous], "PC busy", previous, () => "attempt\npending");
         ExpectContains(pending, "2 refused");
         string removed = RunQueue.Receipt("checks", [old], "PC busy", [old], () => "other");
         ExpectContains(removed, "0 refused");
-        ExpectContains(removed, "1 incomplete");
         string during = RunQueue.Receipt("checks", [old], null, [], () => "other");
         ExpectContains(during, "1 refused");
         ExpectContains(during, "launch refused");

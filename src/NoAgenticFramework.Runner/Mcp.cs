@@ -75,7 +75,7 @@ internal static class Mcp
         ["steam"] = ("boolean", "Start the game through Steam (steam.exe -applaunch) instead of directly, so Steam's overlay and its FPS counter come up and the player's "
             + "Steam launch options apply; the run is otherwise the same offline one. Not steam_mp, which changes how the mission is hosted. Refused with peers. "
             + "Compare frame times only between runs started the same way."),
-        ["receipt"] = ("boolean", "Return a short report in place of the summary table: counts by verdict, restore status, any stop reason, the first failure with its actual value, and paths to the evidence. Progress goes to output.log in the queue's folder."),
+        ["receipt"] = ("boolean", "Return a short report in place of the summary table: counts by verdict, any stop reason, the first failure with its actual value, and paths to the evidence. Progress goes to output.log in the queue's folder."),
         ["stop_if_running"] = ("string", "Process names, comma separated, such as a game started outside Steam: the queue stops before its next run while any of them runs."),
         ["rerun"] = ("boolean", "Start the queue from its first line instead of resuming saved progress."),
         ["stop_on_failure"] = ("boolean", "End the queue after the first new FAIL or INCONCLUSIVE, including a refused line."),

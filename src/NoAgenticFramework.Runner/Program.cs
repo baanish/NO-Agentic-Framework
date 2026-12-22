@@ -795,10 +795,9 @@ internal static class Program
         }
 
         List<QueueRun> done;
-        string[] incomplete;
         try
         {
-            done = RunQueue.ParseState(File.Exists(state) ? File.ReadAllText(state) : null, file, out incomplete);
+            done = RunQueue.ParseState(File.Exists(state) ? File.ReadAllText(state) : null, file);
         }
         catch (Exception e) when (e is InvalidDataException or JsonException)
         {
@@ -836,8 +835,7 @@ internal static class Program
             },
             runs =>
             {
-                if (rerun && saved == done) incomplete = RunQueue.IncompleteRestores(done, incomplete);
-                File.WriteAllText(state + ".tmp", RunQueue.StateJson(file, runs, incomplete));
+                File.WriteAllText(state + ".tmp", RunQueue.StateJson(file, runs));
                 File.Move(state + ".tmp", state, overwrite: true);
                 saved = runs;
             },
@@ -846,7 +844,7 @@ internal static class Program
         var (runs, stopped) = receipt ? RunQueue.LogOutput(folder, Drive) : Drive();
         string summary = RunQueue.Summary(file, runs, stopped);
         File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);
-        if (receipt) Console.Write(RunQueue.Receipt(folder, saved, stopped, done, () => stopped is null ? lastRead! : ReadQueueFile(file), lastRead, incomplete));
+        if (receipt) Console.Write(RunQueue.Receipt(folder, saved, stopped, done, () => stopped is null ? lastRead! : ReadQueueFile(file), lastRead));
         else
         {
             Console.WriteLine(summary);
