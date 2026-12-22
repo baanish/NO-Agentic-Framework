@@ -507,10 +507,12 @@ INCONCLUSIVE, prints one short report when it ends, and returns the queue's exit
 
 - run `doctor` or lint the queue: run `no-agentic doctor` and `no-agentic lint checks.queue` first;
 - start over when a queue of that file name has run before: it skips the lines that ran, and their
-  verdicts still count, so use a new file name or `--rerun` for a new build;
-- limit its own time: put a `stop` file in the queue's folder to end it after the current run, or
-  start it with MCP `queue` and poll `result` when your shell can't wait that long;
-- confirm that a run's restore finished: after a failure, run `no-agentic status`.
+  verdicts still count, so use a new file name for a new build;
+- limit its own time: put a `stop` file in the queue's folder to end it after the current run. When
+  your shell can't wait that long, start it with MCP `queue` (`stop_on_failure=true`,
+  `receipt=true`) and poll `result`;
+- confirm that a run's restore finished: after a failure, run `no-agentic status <run folder>` on
+  the folder the receipt names.
 
 `no-agentic queue <queue file> [--rerun] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt] [--speed <n>|--realtime] [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...] [--sound] [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>] [--stop-if-running <name>[,<name>...]] [--stop-on-failure]`
 runs the scenarios a queue file lists one after another, one game at a time, and takes new lines
