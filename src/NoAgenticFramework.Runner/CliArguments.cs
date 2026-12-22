@@ -64,8 +64,8 @@ internal static class CliArguments
         run plays the scenario at 4x sim speed by default, switching after its first wait step and running perf brackets, screenshots,
         slices and restarts at 1x; --speed <n> (above 0, up to 4) or --realtime (1x) overrides the scenario's "speed". A scenario
         with fly mode=ai, a held act or peers plays at 1x unless its "speed" says otherwise; its own time steps are never overridden.
-        --digest prints only the verdict line, every step that did not pass with the values that decided it, the steps
-        never run, other mods' noise as one count and the run folder; digest prints the same for a finished run's folder.
+        --digest prints only the verdict line, the speed the run played at, every step that did not pass with the values that
+        decided it, the steps never run, other mods' noise as one count and the run folder; digest prints the same for a finished run's folder.
         The plugin refuses every activation of the game window but a click in it, from the moment it loads until the owner takes
         over, so neither the game's own request for the foreground nor one Windows makes later moves the person's focus. launch --input, --stage and --computer-use
         turn the refusal off, as does --activate on run or launch. --no-activate on run is the default spelled out.

@@ -216,7 +216,7 @@ public static class SpeedPlan
     /// the first sample (the plugin samples only a running mission) to the last record, and again from the first sample after
     /// each restart. Time at scale 0 (a pause, a freeze, an end screen) is left out, since nobody asked it to pass. The asked
     /// speed is the traced scale averaged over the same wall seconds, so a run whose scale changes is held to what each stretch
-    /// asked for. <paramref name="headlessHelps"/>: the run could be repeated with <c>--headless</c>, so a slow one says so.
+    /// asked for. <paramref name="headlessHelps"/> (<see cref="HeadlessHelps"/>) adds the suggestion to a slow run's note.
     /// </summary>
     public static PlayedSpeed? Played(IReadOnlyList<TraceRecord> trace, bool headlessHelps)
     {
@@ -258,6 +258,14 @@ public static class SpeedPlan
             : $"Slow: below {Format.Number(SlowBelow)}x of what was asked." + (headlessHelps ? " Try --headless: no step takes a picture or video." : "");
         return new PlayedSpeed(Math.Round(sim / wall, 3), Math.Round(asked / wall, 3), Math.Round(wall, 1), note);
     }
+
+    /// <summary>
+    /// Whether a slow run of <paramref name="scenario"/> could be repeated with <c>--headless</c>: <paramref name="command"/> takes
+    /// the flag, no step takes a picture or video, and none measures frame time, which headless changes.
+    /// </summary>
+    public static bool HeadlessHelps(string command, Scenario scenario) =>
+        CliArguments.Flags[command].Contains("headless") && ScenarioFile.HeadlessRefusal(scenario, headless: true) is null
+        && !scenario.Steps.Any(s => s.Kind is CommandNames.Perf or StepKinds.Slices);
 
     public static SpeedReport Report(SpeedChoice choice, int sampleHz, IReadOnlyList<TraceRecord> trace, bool headlessHelps = false) =>
         new(choice.Speed, choice.Why, sampleHz, choice.Speed > 1 ? Switches(trace) : new(), Played(trace, headlessHelps));

@@ -132,7 +132,7 @@ internal static class Mcp
             + $"To end it before its next run, put a file named {RunQueue.StopFile} in that folder. Before each run it also stops when a Nuclear Option runs, "
             + $"when Steam reports a running game, or when a process named in stop_if_running runs, with the reason in {RunQueue.SummaryFile}; started again, it resumes at that line. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE, a stop, or a start that ran nothing because every line had already run. {Still}",
             ["path", "game_dir", "show", "resolution", "monitor", "speed", "realtime", "uncapped", "steam", "no_rawinput", "game_arg", "activate", "no_activate", "sound", "potato", "headless", "units", "seed", "stop_if_running", "stop_on_failure", "rerun", "digest", "receipt"], ["path"], Verdict: true),
-        new("digest", "Prints a finished run's digest from its folder: the verdict line, every step that did not pass with the values that decided it, the "
+        new("digest", "Prints a finished run's digest from its folder: the verdict line, the speed the run played at, every step that did not pass with the values that decided it, the "
             + "steps never run. A launch session's folder has none; read its story.md.", ["folder"], ["folder"], Verdict: true),
         new("launch", "Boots a scenario's mission on the real game and leaves it running for call, ignoring the scenario's steps (a draft with none "
             + "launches). Prints {\"pid\", \"port\", \"run\"} once the mission is ready, usually within 30 s; when it takes longer, result returns that line. "

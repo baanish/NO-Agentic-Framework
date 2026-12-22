@@ -22,6 +22,7 @@ internal static class SpeedPlanTests
         ("a run that kept up tells its played speed, with the boot, a freeze and a restart's loading left out", PlayedKeptUp),
         ("a run whose scale changes is held to what each stretch asked for, not to its top speed", PlayedSwitches),
         ("a run below 0.9x of what its changing scale asked for is called slow, and pointed at --headless only when that can help", PlayedSlow),
+        ("--headless is suggested only for a command that takes it and a scenario with no picture, video or frame-time step", HeadlessSuggested),
         ("a trace with no running mission has no played speed", PlayedNothing),
     };
 
@@ -176,6 +177,19 @@ internal static class SpeedPlanTests
             + played + " Try --headless: no step takes a picture or video.");
         ExpectText(SpeedPlan.DigestLine(report)!, "Speed: 4x (default)." + played + " Try --headless: no step takes a picture or video.");
         ExpectText(SpeedPlan.DigestLine(SpeedPlan.Report(new SpeedChoice(4, "default"), 40, trace))!, "Speed: 4x (default)." + played);
+    }
+
+    static void HeadlessSuggested()
+    {
+        const string Shot = "{ \"screenshot\": { \"name\": \"a\" } }", Perf = "{ \"perf\": {} }";
+        var plain = Parse($"{Wait}, {Check}");
+        ExpectText(string.Join(" ", CliArguments.Flags.Keys.Where(c => SpeedPlan.HeadlessHelps(c, plain))), "run launch queue batch");
+        foreach (string step in new[] { Shot, Perf })
+        {
+            Expect(!SpeedPlan.HeadlessHelps("run", Parse($"{Wait}, {step}, {Check}")), $"no suggestion with {step}");
+        }
+
+        Expect(!SpeedPlan.HeadlessHelps("run", Parse($"{Wait}, {Slicing}, {Check}", Mirror)), "no suggestion with slices");
     }
 
     static void PlayedNothing()

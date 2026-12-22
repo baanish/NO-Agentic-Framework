@@ -468,9 +468,10 @@ is free, wait.
   will pass. Stop at the first N where a member falls behind its speed alone or, with every game
   running, the commit charge comes within 4 GB of the commit limit (Task Manager's Performance,
   Memory, Committed, or the `\Memory\Committed Bytes` and `\Memory\Commit Limit` counters). A member
-  falls behind when the `Speed:` line in its story and digest shows it played 0.02x or more slower
+  falls behind when the `Speed:` line in its story and digest shows it played 0.05x or more slower
   than the same scenario did alone ("Time and sampling"), or when it ends INCONCLUSIVE
-  `harness: sim time stopped`. Use the largest N clear of both. That N holds for that scenario's
+  `harness: sim time stopped`. Size with a scenario that plays for a minute or more, since the hitch
+  at a mission's start weighs on a short one. Use the largest N clear of both. That N holds for that scenario's
   mission, mods, flags and resolution, so find it again for a heavier one. Each game kept about 2
   to 4 GB in RAM on the PCs measured; a rendered game commits about 4 GB at 1280x720
   (`docs/MULTIPLAYER.md`, "What each peer costs"), more at a larger `--resolution`, and CPU can run
@@ -1196,9 +1197,10 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   `freeze`, the end screen) are left out. The second is the time scale asked for, averaged over the
   same wall seconds, so a run that mixes 1x and 4x is held to what each stretch asked for.
   - Below 0.9x of what was asked, the line adds `Slow:`, and suggests `--headless` when the command
-    takes it and no step takes a picture or video. It is a note only: it never changes the verdict
-    or the exit code.
+    takes it and no step takes a picture or video or measures frame time. It is a note only: it
+    never changes the verdict or the exit code.
   - A mission that runs only a few seconds can read slow from the hitch as it starts.
+  - An advance under `time lockstep` counts as 1x asked, though it plays at the frame rate.
   - `verdict.json` holds the same under `speed.played`: `realised`, `asked`, `running_s` and
     `note`. It is null when no mission ran, and a group's is its host's.
 - Holds, waits and step deadlines remain sim seconds, except during a lockstep hold or between a
