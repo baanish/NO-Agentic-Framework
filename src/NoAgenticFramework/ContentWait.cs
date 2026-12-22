@@ -6,6 +6,8 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using HarmonyLib;
 using NoAgenticFramework.Shared;
+using NuclearOption.Networking;
+using NuclearOption.SceneLoading;
 using UnityEngine;
 
 namespace NoAgenticFramework;
@@ -26,13 +28,35 @@ static class ContentWait
 {
     static string[] keys = Array.Empty<string>();
     static bool holding;
+    static bool startupLoaded;
 
     public static void Patch(Harmony harmony, string runDir)
     {
         string file = Path.Combine(runDir, Protocol.AwaitKeysFileName);
         keys = File.Exists(file) ? File.ReadAllLines(file).Where(k => k.Length > 0).ToArray() : Array.Empty<string>();
         var wait = AccessTools.DeclaredMethod(typeof(MainMenu), nameof(MainMenu.WaitForLoaded));
-        Plugin.PatchSite(harmony, "holding the mission start for the main menu and content addons", () => harmony.Patch(wait, postfix: new HarmonyMethod(typeof(ContentWait), nameof(WaitForLoadedPostfix))), wait);
+        var load = AccessTools.DeclaredMethod(typeof(MainMenuResourceLoader), nameof(MainMenuResourceLoader.FinishLoad));
+        Plugin.PatchSite(harmony, "holding the mission start for the main menu and content addons", () =>
+        {
+            harmony.Patch(load, postfix: new HarmonyMethod(typeof(ContentWait), nameof(FinishLoadPostfix)));
+            harmony.Patch(wait, postfix: new HarmonyMethod(typeof(ContentWait), nameof(WaitForLoadedPostfix)));
+        }, load, wait);
+    }
+
+    /// <summary>Last, so the task it awaits includes what a content addon host's own postfix adds to it.</summary>
+    [HarmonyPriority(Priority.Last)]
+    static void FinishLoadPostfix(ref UniTask __result) => __result = ThenStartupLoaded(__result);
+
+    static async UniTask ThenStartupLoaded(UniTask load)
+    {
+        try
+        {
+            await load;
+        }
+        finally
+        {
+            startupLoaded = true;
+        }
     }
 
     static void WaitForLoadedPostfix(ref UniTask __result, CancellationToken cancellation) => __result = ThenKeys(__result, cancellation);
@@ -58,37 +82,43 @@ static class ContentWait
 
         float started = Time.realtimeSinceStartup;
         string held = Lacking();
+        bool temporaryGame = false;
         Plugin.Log.LogInfo($"Holding the {what} for {held}");
         holding = true;
         try
         {
-            await UniTask.WaitUntil(() => GoesOn(Time.realtimeSinceStartup - started), PlayerLoopTiming.Update, cancellation);
+            await UniTask.WaitUntil(() =>
+            {
+                temporaryGame |= !startupLoaded && NetworkManagerNuclearOption.i.Server.Active;
+                return GoesOn(Time.realtimeSinceStartup - started);
+            }, PlayerLoopTiming.Update, cancellation);
         }
         finally
         {
             holding = false;
         }
 
+        string meanwhile = temporaryGame ? "; a temporary game was up meanwhile" : "";
         if (!GoesOn(0))
         {
-            Plugin.Log.LogWarning($"Releasing the {what} after {Protocol.AwaitKeysTimeoutS} s without {Lacking()}");
+            Plugin.Log.LogWarning($"Releasing the {what} after {Protocol.AwaitKeysTimeoutS} s without {Lacking()}{meanwhile}");
             return;
         }
 
-        Plugin.Log.LogInfo($"Releasing the {what} after {Time.realtimeSinceStartup - started:0.0} s, held for {held}");
+        Plugin.Log.LogInfo($"Releasing the {what} after {Time.realtimeSinceStartup - started:0.0} s, held for {held}{meanwhile}");
     }
 
     /// <summary>
     /// Whether the main menu's last startup step (MainMenu.StartAsync: GameManager.SetGameState(Menu), then SetupGame) has run.
-    /// The game state starts Uninitialized, and nothing else sets one before a command-line start or a join.
+    /// The game state starts Uninitialized, and only a temporary game hosted inside the startup load sets one before that step.
     /// </summary>
     static bool MenuStarted => GameManager.gameState != GameState.Uninitialized;
 
-    static bool GoesOn(double heldS) => StartRules.StartGoesOn(MenuStarted, Missing().Count, heldS);
+    static bool GoesOn(double heldS) => StartRules.StartGoesOn(MenuStarted, startupLoaded, Missing().Count, heldS);
 
     static string Lacking() => string.Join(" and ", new[]
     {
-        MenuStarted ? null : "the main menu's last startup step",
+        MenuStarted && startupLoaded ? null : "the main menu's startup",
         Missing() is { Count: > 0 } missing ? string.Join(", ", missing) + " in the Encyclopedia" : null,
     }.Where(s => s is not null));
 }

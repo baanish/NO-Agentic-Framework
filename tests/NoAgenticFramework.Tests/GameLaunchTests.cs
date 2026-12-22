@@ -26,15 +26,19 @@ internal static class GameLaunchTests
         ("status reports how the game was started and its extra arguments", Status),
         ("the session rule refuses session 0, where ssh shells run, naming the desktop session to run from, and passes any other session id", DesktopSession),
         ("the command-line start waits for the main menu's last startup step as well as the awaited keys, and goes on after the timeout", StartWaitsForMenu),
+        ("the command-line start waits for the startup load to end when a temporary game inside it has already set a game state", StartWaitsForStartupLoad),
     };
 
     static void StartWaitsForMenu()
     {
-        Expect(!StartRules.StartGoesOn(menuStarted: false, missingKeys: 0, heldS: 2), "every key listed while the menu is still starting up holds the start");
-        Expect(StartRules.StartGoesOn(menuStarted: true, missingKeys: 0, heldS: 2), "the menu started up and every key is listed");
-        Expect(!StartRules.StartGoesOn(menuStarted: true, missingKeys: 1, heldS: 2), "a key still missing holds the start");
-        Expect(StartRules.StartGoesOn(menuStarted: false, missingKeys: 1, heldS: Protocol.AwaitKeysTimeoutS + 0.1), "the timeout releases the start");
+        Expect(!StartRules.StartGoesOn(menuStarted: false, startupLoaded: true, missingKeys: 0, heldS: 2), "every key listed while the menu is still starting up holds the start");
+        Expect(StartRules.StartGoesOn(menuStarted: true, startupLoaded: true, missingKeys: 0, heldS: 2), "the menu started up and every key is listed");
+        Expect(!StartRules.StartGoesOn(menuStarted: true, startupLoaded: true, missingKeys: 1, heldS: 2), "a key still missing holds the start");
+        Expect(StartRules.StartGoesOn(menuStarted: false, startupLoaded: false, missingKeys: 1, heldS: Protocol.AwaitKeysTimeoutS + 0.1), "the timeout releases the start");
     }
+
+    static void StartWaitsForStartupLoad() =>
+        Expect(!StartRules.StartGoesOn(menuStarted: true, startupLoaded: false, missingKeys: 0, heldS: 2), "a game state set before the startup load has ended holds the start");
 
     static void BatchLimit()
     {
