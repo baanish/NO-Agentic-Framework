@@ -68,7 +68,7 @@ public static class SpeedPlan
             return (new SpeedFlag(1, "--realtime"), null);
         }
 
-        return at + 1 < args.Length && TryParse(args[at + 1], out double speed) ? (new SpeedFlag(speed, "--speed " + Format.Number(speed)), null)
+        return TryParse(CliArguments.Value(args, "speed"), out double speed) ? (new SpeedFlag(speed, "--speed " + Format.Number(speed)), null)
             : (null, $"--speed takes {CommandArgs.SpeedRange}");
     }
 

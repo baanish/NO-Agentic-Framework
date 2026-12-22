@@ -90,12 +90,10 @@ internal static class Program
         if (args[0] == "prune") return Prune(args);
         if (args[0] == "doctor") return RunnerDiagnostics.Doctor(args.Length > 1 ? args[2] : null);
 
-        int at = CliArguments.IndexOf(args, "game-dir");
-        int res = CliArguments.IndexOf(args, "resolution");
         (int, int)? window = null;
-        if (res >= 0)
+        if (CliArguments.Value(args, "resolution") is { } resolution)
         {
-            if (!(res + 1 < args.Length && args[res + 1].Split('x') is [var w, var h]
+            if (!(resolution.Split('x') is [var w, var h]
                 && int.TryParse(w, out int width) && width > 0 && int.TryParse(h, out int height) && height > 0))
             {
                 Console.WriteLine(CliArguments.Usage);
@@ -105,13 +103,12 @@ internal static class Program
             window = (width, height);
         }
 
-        int mon = CliArguments.IndexOf(args, "monitor");
         Display? monitor = null;
-        if (mon >= 0)
+        if (CliArguments.Value(args, "monitor") is { } selector)
         {
             try
             {
-                monitor = WindowLayout.PickDisplay(mon + 1 < args.Length ? args[mon + 1] : "", WindowLayout.Displays());
+                monitor = WindowLayout.PickDisplay(selector, WindowLayout.Displays());
             }
             catch (ArgumentException e)
             {
@@ -120,21 +117,14 @@ internal static class Program
             }
         }
 
-        int save = CliArguments.IndexOf(args, "save-mission");
-        string? saveTitle = save >= 0 && save + 1 < args.Length ? args[save + 1] : null;
-        if (save >= 0 && (saveTitle is null || args is not ["lint" or "run" or "launch", not "--list", ..]))
+        string? saveTitle = CliArguments.Value(args, "save-mission");
+        if (saveTitle is not null && args is not ["lint" or "run" or "launch", not "--list", ..])
         {
             Console.WriteLine(CliArguments.Usage);
             return 2;
         }
 
         bool steamMp = CliArguments.Has(args, "steam-mp");
-        if (steamMp && args is not ["run" or "launch" or "lint", _, ..])
-        {
-            Console.Error.WriteLine("--steam-mp requires run, launch or lint");
-            return 2;
-        }
-
         var (join, joinError) = CliArguments.Join(args, Directory.GetCurrentDirectory());
         if (joinError is not null || join is not null && steamMp)
         {
@@ -156,7 +146,7 @@ internal static class Program
             return 2;
         }
 
-        var options = new RunOptions(at >= 0 && at + 1 < args.Length ? args[at + 1] : null, CliArguments.Has(args, "show") || monitor is not null, Input: CliArguments.Has(args, "input"),
+        var options = new RunOptions(CliArguments.Value(args, "game-dir"), CliArguments.Has(args, "show") || monitor is not null, Input: CliArguments.Has(args, "input"),
             Digest: CliArguments.Has(args, "digest"), Window: window ?? monitor?.Bounds.Size, SteamMp: steamMp, Monitor: monitor,
             Uncapped: CliArguments.Has(args, "uncapped"), Speed: speedFlag, Stage: CliArguments.Has(args, "stage"), Mute: CliArguments.Has(args, "mute"),
             Sound: CliArguments.Has(args, "sound"), Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.NoActivate(args),

@@ -164,26 +164,11 @@ internal static class CliArguments
 
     internal static bool Has(string[] args, string flag) => IndexOf(args, flag) >= 0;
 
-    /// <summary>The value after <c>--&lt;flag&gt;</c>, never a <c>--game-arg</c> value that happens to spell the flag; null without one.</summary>
     /// <summary><c>--seed</c>'s value, which <see cref="Validate"/> has already checked is a whole number; null without it.</summary>
     internal static int? Seed(string[] args) => Value(args, "seed") is { } seed ? int.Parse(seed, CultureInfo.InvariantCulture) : null;
 
-    internal static string? Value(string[] args, string flag)
-    {
-        for (int i = 1; i < args.Length; i++)
-        {
-            if (args[i] == "--" + GameArg)
-            {
-                i++;
-            }
-            else if (args[i] == "--" + flag)
-            {
-                return i + 1 < args.Length ? args[i + 1] : null;
-            }
-        }
-
-        return null;
-    }
+    /// <summary>The value after <c>--&lt;flag&gt;</c>, null without one.</summary>
+    internal static string? Value(string[] args, string flag) => IndexOf(args, flag) is >= 0 and var at && at + 1 < args.Length ? args[at + 1] : null;
 
     /// <summary>
     /// <c>--join</c>'s target as the game gets it, or why it is refused: a SteamID64 or <c>&lt;address&gt;:&lt;port&gt;</c> with no
