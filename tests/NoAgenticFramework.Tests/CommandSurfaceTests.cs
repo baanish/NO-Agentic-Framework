@@ -22,7 +22,7 @@ internal static class CommandSurfaceTests
         ("queue rejects both a dangling file link and a link cycle", UnreadableInputLinks),
         ("every launch CLI flag has an MCP parameter", Parity),
         ("MCP answers a refused input as an error and an INCONCLUSIVE verdict as a result, on every verb that refuses input", McpRefusals),
-        ("the usage lists every flag each command accepts", UsageFlags),
+        ("the usage says what each command does, lists every flag it accepts and links the reference", UsageFlags),
         ("status distinguishes live, pending, complete and unknown restore", Status),
         ("status names the command, its folder and the runner behind a session, live or ended", StatusOwner),
         ("MCP reports its runner identity and a newer installed copy", Identity),
@@ -173,14 +173,17 @@ internal static class CommandSurfaceTests
 
     static void UsageFlags()
     {
+        ExpectContains(CliArguments.Usage, "https://github.com/baanish/no-agentic-framework/blob/main/docs/REFERENCE.md");
         var synopsis = new Dictionary<string, string>();
-        string? verb = null;
-        foreach (string line in CliArguments.Usage[..CliArguments.Usage.IndexOf("Exit code", StringComparison.Ordinal)].Split('\n'))
+        string verb = "";
+        foreach (string line in CliArguments.Usage.ReplaceLineEndings("\n").Split("\n\n")[1].Split('\n'))
         {
-            string text = line.Trim();
-            if (text.StartsWith("usage: ", StringComparison.Ordinal)) text = text["usage: ".Length..];
-            if (text.StartsWith("no-agentic ", StringComparison.Ordinal)) verb = text.Split(' ')[1];
-            if (verb is not null) synopsis[verb] = synopsis.GetValueOrDefault(verb, "") + " " + text;
+            if (!line.StartsWith(' '))
+            {
+                verb = line.Split(' ', ':')[0];
+                Expect(Regex.IsMatch(line, @": [a-z].+\.$"), $"usage says what {verb} does: {line}");
+            }
+            synopsis[verb] = synopsis.GetValueOrDefault(verb, "") + " " + line;
         }
         foreach (var (command, flags) in CliArguments.Flags)
         {
