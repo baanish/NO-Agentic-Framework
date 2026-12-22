@@ -410,12 +410,14 @@ public static class LiveInstall
 
     /// <summary>
     /// Before a <c>call config</c> sets a value in a live launch session: lists the plugin's config as the run's to delete when
-    /// neither the snapshot nor live.json has it, since BepInEx saves the value into it.
+    /// neither snapshot.json nor live.json lists it, since BepInEx saves the value into it. A copy missing from snapshot/ may be
+    /// a lost one, so it never makes the player's config the run's; with snapshot.json gone nothing is listed.
     /// </summary>
     public static void Track(string runDir, string guid)
     {
-        string file = Path.Combine("config", Profile.ConfigFile(guid)), list = Path.Combine(runDir, Created);
-        if (File.Exists(list) && !File.Exists(Path.Combine(runDir, "snapshot", file))
+        string file = Path.Combine("config", Profile.ConfigFile(guid)), list = Path.Combine(runDir, Created), originals = Path.Combine(runDir, SnapshotFiles);
+        if (File.Exists(list) && File.Exists(originals)
+            && !JsonSerializer.Deserialize<List<string>>(File.ReadAllText(originals))!.Contains(file, StringComparer.OrdinalIgnoreCase)
             && JsonSerializer.Deserialize<List<string>>(File.ReadAllText(list))! is var created && !created.Contains(file, StringComparer.OrdinalIgnoreCase))
         {
             File.WriteAllText(list, JsonSerializer.Serialize(created.Append(file)));
