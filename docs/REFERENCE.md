@@ -805,7 +805,9 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   Pitch, Roll, Yaw, Throttle; element `Axis`), as a stick held at that deflection; with `fly`
   engaged the autopilot overrides Pitch, Roll and Yaw, so leave it at `mode=off`
   (`examples/actions/held_axis.scenario.jsonc`). Both work with the game unfocused. `lint --list`
-  names the game's own actions and the axes.
+  names the game's own actions and the axes. A hold refuses three of the game's actions:
+  `VoteKickYes` and `VoteKickNo`, which vote on kicking a player, and `TacviewToggleRecording`,
+  which records to a file outside the run folder.
   - A control a mod adds to Rewired holds as a button too, by its action name:
     `{ "act": { "hold": "Some Mod: Open Menu", "dir": "+", "seconds": 0.2 } }`. It works while the
     mod's own key map is switched off. Lint can't see a mod's actions, so for any name that isn't

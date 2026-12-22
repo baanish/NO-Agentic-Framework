@@ -107,6 +107,11 @@ internal static class ActRulesTests
 
         ExpectText(Error(("hold", "Throttle"), ("dir", "+"), ("seconds", "3"), ("fire", "1"))!, "hold takes dir or value, and seconds, not fire");
         Expect(Error(("hold", "Some Mod: Open Menu"), ("dir", "+"), ("seconds", "0.2")) is null, "a name outside the game's own is left to the game, which knows its mods' actions");
+        ExpectText(Error(("hold", " "), ("dir", "+"), ("seconds", "3"))!, "hold=<action>: name an action (lint --list prints the game's own)");
+        foreach (var never in new[] { "VoteKickYes", "VoteKickNo", "TacviewToggleRecording" })
+        {
+            Expect(Error(("hold", never), ("dir", "+"), ("seconds", "1"))?.StartsWith($"hold={never} is never pressed: ") == true, $"{never} reaches past the test, so a hold refuses it");
+        }
         ExpectText(Error(("hold", "Throttle"), ("dir", "up"), ("seconds", "3"))!, "dir=up: hold the action's positive (dir=+) or negative (dir=-) direction, or an axis at value=<-1..1>");
         ExpectText(Error(("hold", "Throttle"), ("seconds", "3"))!, "dir=: hold the action's positive (dir=+) or negative (dir=-) direction, or an axis at value=<-1..1>");
         ExpectContains(Error(("hold", "Some Mod: Open Menu"), ("value", "1"), ("seconds", "3"))!, ": hold Some Mod: Open Menu with dir=+|-");

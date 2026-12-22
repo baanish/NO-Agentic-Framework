@@ -60,17 +60,27 @@ public static class ActRules
     }
 
     /// <summary>
-    /// The game's own Rewired actions. A mod can add more, so lint only warns about a hold of a name outside this list; in game
-    /// the controller carries every action in Rewired's own list, a mod's included, and refuses a name that isn't there.
+    /// The game's own Rewired actions, less the <see cref="NeverHeld"/> ones. A mod can add more, so lint only warns
+    /// about a hold of a name outside this list; in game the controller carries every action in Rewired's own list, a mod's
+    /// included, and refuses a name that isn't there.
     /// </summary>
     public static readonly string[] GameActions =
     {
         "Axis Modifier", "Brake", "Cancel", "Cancel Chat", "Center", "Change Spectate Faction", "Countermeasures", "Custom Axis 1",
-        "Cycle Look At", "Eject", "Fire", "Flight Assist", "FOV", "Free Look", "Gear", "Jump Map", "Link Guns", "Map", "Move Lateral",
-        "Move Longitudinal", "Move Map Horizontal", "Move Map Vertical", "Move Vertical", "Nav Lights", "Next Countermeasure",
-        "Next Weapon", "Night Vis", "Open Chat", "Pan View", "Pause", "Pitch", "Previous Weapon", "Radar", "Radial Menu",
-        "Radial Menu Horizontal", "Radial Menu Vertical", "Roll", "Select", "Slow Motion", "Spectate Next Aircraft", "Submit Chat",
-        "Switch View", "Throttle", "Tilt View", "Toggle Engine", "Turret Control", "Weapon Wheel", "Yaw", "Zoom View",
+        "Cycle Look At", "DeleteUnit", "Eject", "Fire", "Flight Assist", "FocusUnit", "FOV", "Free Look", "Gear", "GraphDebug", "Jump Map",
+        "Link Guns", "Map", "MissionDebug", "Move Lateral", "Move Longitudinal", "Move Map Horizontal",
+        "Move Map Vertical", "Move Vertical", "Nav Lights", "Next Countermeasure", "Next Weapon", "Night Vis", "Open Chat", "Pan View", "Pause", "PerfDebug", "Pitch", "Previous Weapon", "Radar", "Radial Menu",
+        "Radial Menu Horizontal", "Radial Menu Vertical", "Roll", "RotateUnitMode", "Select", "SelectUnitMode", "Slow Motion",
+        "Spectate Next Aircraft", "Spectate Previous Aircraft", "Submit Chat", "Switch View", "Throttle", "Tilt View", "Toggle Engine",
+        "ToggleHoldSelectedUnits", "ToggleLeftPanel", "TranslateUnitMode", "Turret Control", "Weapon Wheel", "Yaw", "Zoom View",
+    };
+
+    /// <summary>The game's actions a hold refuses, with why: each reaches past the test, to other players or to files outside the run folder.</summary>
+    static readonly Dictionary<string, string> NeverHeld = new()
+    {
+        ["VoteKickYes"] = "it votes on kicking a player",
+        ["VoteKickNo"] = "it votes on kicking a player",
+        ["TacviewToggleRecording"] = "it records to a file outside the run folder",
     };
 
     /// <summary>The actions the controller also carries as an axis, held at a value from -1 to 1 with <c>value=</c>.</summary>
@@ -104,6 +114,8 @@ public static class ActRules
         args.TryGetValue(CommandArgs.Dir, out var dir);
         args.TryGetValue(CommandArgs.Seconds, out var seconds);
         if (args.Keys.Except(Hold).FirstOrDefault() is { } other) return $"hold takes dir or value, and seconds, not {other}";
+        if (string.IsNullOrWhiteSpace(action)) return "hold=<action>: name an action (lint --list prints the game's own)";
+        if (NeverHeld.TryGetValue(action, out var never)) return $"hold={action} is never pressed: {never}";
         if (args.TryGetValue(CommandArgs.Value, out var axisValue))
         {
             return dir != null ? "hold takes dir (a button) or value (an axis), not both"

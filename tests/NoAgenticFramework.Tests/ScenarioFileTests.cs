@@ -502,7 +502,7 @@ internal static class ScenarioFileTests
         var warnings = MissionLint.Warnings(Parse(Hold("Throttle") + Hold("Throtle") + Check)).ToList();
         Expect(warnings.Count == 1 && warnings[0].StartsWith("steps[1].act: \"Throtle\" is not one of the game's own actions (closest: Throttle, "),
             $"one warning, for the unknown name: {string.Join(" | ", warnings)}");
-        Expect(!MissionLint.Warnings(Parse(Hold("Throttle") + Check)).Any(), "a stock action gives no warning");
+        Expect(!MissionLint.Warnings(Parse(Hold("Throttle") + Hold("Spectate Previous Aircraft") + Check)).Any(), "a stock action gives no warning");
     }
 
     static void ShipSpawn()
