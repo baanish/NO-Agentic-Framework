@@ -226,8 +226,8 @@ Each has its full statement in `docs/REFERENCE.md` "What the framework guarantee
   loopback group included, it sends to all players:
   `This player is driven by an AI agent testing a mod. If this is a real match, it should not be here: please vote to kick it.`
   It sends it at the start of the session, 5 wall seconds after another player joins (at most once
-  every 15 s), and every five minutes (`src/Shared/AgentNoticeRules.cs`). Never remove or silence it
-  for a run.
+  every 15 s of game time), and every five minutes of game time (`src/Shared/AgentNoticeRules.cs`).
+  Never remove or silence it for a run.
 - **Offline single player, or a private loopback group, unless the person passes `--steam-mp` or
   `--join`.** `--join` connects to exactly the host it names (`docs/MULTIPLAYER.md`, "A scripted
   client on the second machine" and "The address file handoff") and hosts nothing; it plays at 1x,
