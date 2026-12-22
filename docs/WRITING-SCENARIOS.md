@@ -24,12 +24,9 @@ flags. Omit `--rerun` to resume instead.
 
 ## Run longer than ten minutes
 
-Set `"timeout"` in wall seconds, including boot and settling time, up to 18,000 s, five hours.
-Groups with a bare peer remain capped at 540 s. While the interpreter waits, it sends an internal
-no-op `ping` to every launched framework peer every 240 wall seconds. The plugin's 600 s idle
-watchdog still ends an abandoned run or launch session; a `launch --input` session,
-where a person flies, never idle-quits. `-closeafter` follows the scenario timeout with 60 s of
-cleanup margin for framework peers.
+Set `"timeout"` in wall seconds, including boot and settling time, up to 18,000 s, five hours, or
+540 s in a group with a bare peer. The runner keeps a waiting game from idling out
+(`docs/REFERENCE.md`, "Session lifetime").
 
 Use `"sample_hz": 1` for a long observation that can tolerate missing changes between samples.
 `examples/observation/long_run.scenario.jsonc` holds a 700 s window at 1 Hz. The timeout and
@@ -39,10 +36,8 @@ steps early.
 
 A run already plays at 4x by default (the next section), so a long flight usually needs no `time`
 step. A scenario with `time` steps of its own keeps its timing exactly as written: the runner
-injects nothing. To set the scale yourself, add a `time` step before its wait or check. `scale`
-takes any number from 0 to 4: 0 pauses, 1 is normal speed, and 4 requests four sim seconds per wall
-second through the game's camera-tool time control. Give the player's jet to its AI first, for
-example:
+injects nothing. To set the scale yourself, from 0 to 4, add a `time` step before its wait or check,
+and give the player's jet to its AI first:
 
 ```jsonc
 { "fly": { "mode": "ai" } },
@@ -51,22 +46,15 @@ example:
 { "time": { "scale": 1 } },
 ```
 
-The 1,800 sim seconds request about 450 wall seconds at 4x, plus boot and setup time.
+The 1,800 sim seconds take about 450 wall seconds at 4x, plus boot and setup time, so
 `examples/observation/accelerated_flight.scenario.jsonc` runs these steps with a 600 wall-second
-timeout. Keep `timeout` large enough for those costs and for the game running slower than requested.
-Lint's minimum budget follows the requested acceleration, resumes and restarts; it does not predict
-boot time or achieved speed. Waits, holds and step deadlines still use sim seconds; the run timeout
-and the stalled-sim check still use wall seconds. A wait while paused still ends INCONCLUSIVE after
-five wall seconds without sim progress. Between a `freeze` and its `unfreeze` they count wall
-seconds instead, for setting up a screenshot (`docs/REFERENCE.md`, "Freeze time for a capture"). In
-a launch session, use `no-agentic call time scale=4`. Groups refuse `time` at every scale.
+timeout. Leave room for the game running slower than requested, which lint's minimum budget does not
+predict. A wait while paused ends INCONCLUSIVE after five wall seconds without sim progress, except
+between a `freeze` and its `unfreeze` (`docs/REFERENCE.md`, "Time and sampling" and "Freeze time for
+a capture").
 
-Sampling stays on wall time. Gap checks divide each sim-time segment by its traced scale when above
-1, including scale changes between samples. At 10 Hz, a 0.4 sim-second gap at 4x is valid; a gap
-over 1.2 sim seconds at steady 4x ends INCONCLUSIVE. Below 10 Hz the limit is three requested sample
-periods, and above it the limit remains 0.3 seconds before acceleration correction. Scales below 1
-keep the existing sim-time gap limit. Acceleration makes brief sim-time changes easier to miss, so
-raise `sample_hz` for checks that need them.
+Acceleration makes brief sim-time changes easier to miss, so raise `sample_hz` for checks that need
+them.
 
 ## Play at 4x, and when to run `--realtime`
 
@@ -242,13 +230,11 @@ fails on a label that names another ([REFERENCE.md](REFERENCE.md#install-and-run
 
 ## Name what loads: build folders, installed plugins, content addons
 
-`"mods"` picks the tier, what loads beside the entries: `mirror` (the default) a copy of the
-installed mod stack with each build in place of its installed copy, `clean` the framework and the
-entries alone, `live` the install itself (below). `"plugins"` names a build folder for the fresh
-build, `installed:<id>` for a plugin already in the install (its NOMM (Nuclear Option Mod Manager)
-`meta.json` id, or its folder name when it has none), and
+`"mods"` picks the tier, what loads beside the entries (`docs/REFERENCE.md`, "Tiers"): `mirror`, the
+default, for most checks, `clean` to judge a mod alone, and `live` only as a last resort (below).
+`"plugins"` names a build folder, `installed:<id>` for a plugin already in the install, or
 `content:<file> host=<guid> keys=<jsonKey>[,...]` for a content addon with no plugin of its own,
-such as a Blueprinter `.nobp`:
+such as a Blueprinter `.nobp` (`docs/REFERENCE.md`, "Plugins entries"):
 
 ```jsonc
 "plugins": [
@@ -257,27 +243,18 @@ such as a Blueprinter `.nobp`:
 ],
 ```
 
-The ready gate holds the host loaded and `catalog` listing every key, so a check on the addon's
-content never runs against a game that lacks it; list the keys the steps use, and the host as an
-entry of its own in `clean`, or in `mirror` when the install has it disabled (`clean` loads only the
-entries, and `mirror` loads a `disabledPlugins` folder only when an entry names it). An installed
-addon folder, which holds no plugin, is named by its file as a `content:` entry; `installed:`
-refuses it. In `mirror` an enabled installed copy of the same addon (the same file name without its
-version) is left out, so the entry's file is the one that loads; the host still scans every other
-addon the install holds, and its errors about any of them count against the run, so use `clean` to
-judge the addon alone. The host's startup makes the mission start a few seconds later than without
-it, since the start waits for the main menu to finish starting up as well as for the keys
-(`docs/REFERENCE.md`, "How the game is started").
+List every key the steps use, since the run waits for those keys and a check never runs against a
+game that lacks them. List the host as an entry of its own in `clean`, or in `mirror` when the
+install has it disabled: `clean` loads only the entries, and `mirror` loads a `disabledPlugins`
+folder only when an entry names it. Use `clean` to judge an addon alone, since in `mirror` the
+host's errors about any other installed addon count against the run.
 
-`"mods": "live"` runs the real install as it is, to test what players have after a mod's own install
-script, a NOMM install or a release: it takes only `installed:` entries enabled in `BepInEx/plugins`
-and `content:` files already under it (the gate checks those in place; nothing is copied), adds the
-framework for the run, and puts `LogOutput.log`, the configs and BepInEx's cache back afterwards.
-`no-agentic smoke installed:<id> --live` is the quickest such check; without `--live`, smoke runs a
-copy of the install in `mirror`. End a `live` launch session with `stop`: until then the install
-keeps the framework, the scenario's seeds and NOBlackBox recording into the run folder. `live` also
-refuses while a mod's `Build.ps1 -Install` waits for the game to exit to copy into the install; let
-it finish first.
+`"mods": "live"` is a last resort, after `mirror`, for debugging in the real game folder: it runs
+what players have after a mod's own install script, a NOMM (Nuclear Option Mod Manager) install or a
+release, adds the framework to it for the run, then puts back the files it changed.
+`docs/REFERENCE.md`, "What the framework guarantees", says which files created there meanwhile stay.
+`no-agentic smoke installed:<id> --live` is the quickest such check. End a `live` launch session
+with `stop`: until then the install keeps the framework and the scenario's settings.
 
 ## Start on another map
 
@@ -327,10 +304,8 @@ tested by giving the player's jet a loadout that carries it and firing it:
    },
    ```
 
-4. Fire it: `act station=<i>`, `act target=<UniqueName>[,<UniqueName>...]` (the whole target list in
-   that order) or `act target=all:<kind>` (every HUD-marked live unit of kind `missiles`,
-   `aircraft`, `vehicles`, `ships` or `all`, refused when none are marked; every named target also
-   needs a HUD marker), `act fire=<s>`, then check `own_launch` with the mount's `launches` type and
+4. Fire it: `act station=<i>`, `act target=<UniqueName>`, `act fire=<s>` (`docs/REFERENCE.md`, "Act,
+   spawn, respawn and restart"), then check `own_launch` with the mount's `launches` type and
    `missile_end` with `"result": "hit"`. Stations number each distinct weapon in hardpoint-set order
    from 0, a set whose weapon an earlier set already carries joining that station; every sample
    lists them under `own.stations` (`own.stations.3.weapon`, `own.stations.3.ammo`), so a check
@@ -497,14 +472,11 @@ radar's view, not the missile's
 `act fire`, `flares`, `gear` and the rest call what the game's own controls call, which is all a
 flight, weapon or HUD check needs. A mod that reads the controls itself, as Throttle Detents reads
 `GetAxisRaw("Throttle")` and `GetCurrentInputSources`, needs the input to arrive through Rewired:
-`act hold=Throttle dir=+ seconds=3` holds a button on the framework's Rewired controller bound to
-that action, which the game and every mod read as a physical button, from the next frame until the
-frame after the hold ends. Any of the game's actions holds this way, and Pitch, Roll, Yaw and the
-view axes also hold as an axis at a deflection: `act hold=Roll value=0.5 seconds=2`. A control a mod
-adds to Rewired holds as a button too, by its action name:
-`act hold="Some Mod: Open Menu" dir=+ seconds=0.2`. An act step doesn't wait out its hold, and a
-hold is refused while an earlier one is still down, so separate taps need a wait between them (a
-check on the mod's release).
+`act hold=Throttle dir=+ seconds=3` holds a button on the framework's Rewired controller, which the
+game and every mod read as a physical one, from the next frame until the frame after the hold ends.
+`docs/REFERENCE.md`, "Act, spawn, respawn and restart", has the axes, a mod's own controls and what
+a hold refuses. An act step doesn't wait out its hold, and a hold is refused while an earlier one is
+still down, so separate taps need a wait between them (a check on the mod's release).
 
 ```jsonc
 { "mark": { "label": "hold" } },
@@ -513,13 +485,10 @@ check on the mod's release).
 ```
 
 Check what the mod did with it (a log line, a UI element, a config it saves) and, where it matters,
-what the game did (`own.inputs.throttle`; it reads an idle just above 0 and a closed throttle both
-as 0, but only the closed one opens the air brake, which `own.airbrake` reads). Leave
-`fly mode=hold` off meanwhile: Fly pins the throttle every frame. The source reads as a `Custom`
-controller's `Button`, which Detents counts as a key; a check that needs a keyboard or an analog
-axis specifically can't be made this way. `examples/fixture/held_throttle.scenario.jsonc` PASSes
-against the fixture mod's known-good reader and FAILs against its known-bad one, which reads a held
-axis as one tap.
+what the game did (`own.inputs.throttle`, and `own.airbrake` for a fully closed throttle). Leave
+`fly mode=hold` off meanwhile: Fly pins the throttle every frame.
+`examples/fixture/held_throttle.scenario.jsonc` PASSes against the fixture mod's known-good reader
+and FAILs against its known-bad one, which reads a held axis as one tap.
 
 A mod that reads the keyboard or mouse itself (a hotkey through `Input.GetKeyDown`, a cursor tool, a
 UI it builds) takes an `input` step instead: a key or combo, a mouse button, a pointer placed on a
@@ -530,8 +499,8 @@ mid-press; give the check after it a `within` for the mod's reaction, and end wi
 `pointer=off` when a later step needs the cursor back.
 
 For a map tooltip, point at another unit's unselected icon
-(`examples/actions/map_tooltip.scenario.jsonc`). The player's own icon and selected icons
-ignore pointer hits.
+(`examples/actions/map_tooltip.scenario.jsonc`): the player's own icon and selected icons ignore
+pointer hits.
 
 ```jsonc
 { "mark": { "label": "key" } },
@@ -539,10 +508,9 @@ ignore pointer hits.
 { "check": { "log": "^Fixture input Space up at frame \\d+ after 3 frames held$", "source": "NO Agentic Fixture", "since": "key" }, "within": 2, "label": "a three frame tap reads as held three frames" },
 ```
 
-A double tap goes in one step, since any step between two taps can push their gap past a mod's
-window: `{ "input": { "key": "Space", "press": "tap", "frames": 2, "taps": 2, "gap": 3 } }` taps
-Space twice with the key up for 3 frames between, and the step ends after the second release. Size
-the gap in frames to sit well inside the mod's window at the run's frame rate and speed.
+A double tap goes in one step, with `taps` and `gap`, since any step between two taps can push their
+gap past a mod's window. Size the gap in frames to sit well inside the mod's window at the run's
+frame rate and speed.
 
 `examples/fixture/input_keys_and_pointer.scenario.jsonc` drives a key, a double tap, a combo read by
 name, a hover, scroll, a drag and typed text against the fixture mod.
@@ -562,29 +530,26 @@ the field actually shows. TextMeshPro adds a zero-width space at the end of the 
 `examples/fixture/input_field.scenario.jsonc` also checks the value the field sent to its listener.
 
 When a mod makes several graphics of one name, aim at one by its path as `call ui` prints it
-(`Strip/Option`). When they share that whole path too, as a row of buttons made in one loop does,
-count them from 1 in hierarchy order: `Option[2]` or `Strip/Option[2]` is the second active one,
-the order Unity's Hierarchy window lists them in, for `pointer`, `drag`, `from` and `act click`
-alike. A `watch` takes the bare name, since it reads every graphic of it. Never read the pixel from a trace instead: a count follows the button when the layout moves
+(`Strip/Option`), or by its count from 1 in hierarchy order when they share that whole path too
+(`Option[2]` or `Strip/Option[2]`), for `pointer`, `drag`, `from` and `act click` alike. Never read
+the pixel from a trace instead: a count follows the button when the layout moves
 (`examples/fixture/click_by_count.scenario.jsonc`).
 
 ## Capture a setting's tooltip
 
-Use `{ "config_menu": { "show": true, "search": "agenticfixture BusyMs", "hover": "BusyMs" } }`. The
-virtual pointer from `input` does not reach this IMGUI window. Search by plugin and setting to bring
-the label into view, then give the menu time to draw before `screenshot`. Inspect the picture:
-opening the window does not prove the label matched or had a tooltip. See
-`examples/fixture/config_menu_hover.scenario.jsonc`.
+Use `{ "config_menu": { "show": true, "search": "agenticfixture BusyMs", "hover": "BusyMs" } }`.
+Search by plugin and setting to bring the label into view, then give the menu time to draw before
+`screenshot`. Inspect the picture: opening the window does not prove the label matched or had a
+tooltip. See `examples/fixture/config_menu_hover.scenario.jsonc`.
 
 ## Click a setting in Configuration Manager
 
 Open the window with a search that brings the setting up, then flip it with `click`:
 `{ "config_menu": { "show": true, "search": "agenticfixture centre" } }`, then
-`{ "config_menu": { "show": true, "click": "Button" } }`. It does what a click on that setting's
-toggle does, through Configuration Manager's own setting, and is refused unless the window lists the
-setting by that label. Check the mod's reaction, and take a `screenshot` to show the toggle's new
-state. The `input` pointer can't press IMGUI controls. Use `config` when the window isn't under
-test. See `examples/fixture/config_menu_click.scenario.jsonc`.
+`{ "config_menu": { "show": true, "click": "Button" } }` (`docs/REFERENCE.md`, "A mod's UI, config
+and screenshots", has what it refuses). Check the mod's reaction, and take a `screenshot` to show
+the toggle's new state. Use `config` when the window isn't under test. See
+`examples/fixture/config_menu_click.scenario.jsonc`.
 
 ## Click through a UI
 
@@ -634,72 +599,57 @@ mark, take `fly.boresight_err_deg` from the samples whose `contacts.T1.live` is 
 slower target, so the example climbs away once the range is under 300 m. To test hits, wait for a small error inside the range,
 then `act fire=` a burst and check for its `kill` event.
 
-`fly mode=hold` is for exact, repeatable flight: the same altitude, heading and throttle every run,
-on a fixed-wing (`fly` refuses a helicopter or tiltwing). A helicopter takes one hold, `face`, which
-points its nose at a unit or a ground point for a boresight shot (`docs/REFERENCE.md`, "Flight"). To
-reverse course, give the hold a heading a few degrees off the exact reciprocal of the current one:
-an exact reciprocal made one test singular. `fly mode=ai`, `taxi`, `takeoff` and `land` hand the
-player's pilot to the game's own AI states, which fly like the game's AI pilots do and vary from run
-to run, so check outcomes (alive, damage, `touchdown`, `fly.mode`), never a path.
+`fly mode=hold` is for exact, repeatable flight: the same altitude, heading and throttle every run.
+A helicopter, which takes no throttle, holds a heading at a height above the ground, with a nose
+attitude if you give one, or points its nose at a unit or a ground point for a boresight shot. It
+also takes `takeoff` and `land`, but not `ai`, `taxi`, `path` or `gun`. A tiltwing takes only
+`fly mode=off`. `docs/REFERENCE.md`, "Flight", has every mode's arguments and limits. To reverse
+course, give the hold a heading a few degrees off the exact reciprocal of the current one: an exact
+reciprocal made one test singular.
 
-- **Takeoff** starts on a runway: the `runway_start` template parks a Multirole1 on Sandrift
-  Airbase's. The game's takeoff state lines up, runs and lifts off, and at 75 m above the ground the
-  hold the step names takes over, gear coming up. A Multirole1 at throttle 0.8 is within 100 m of
-  1,200 m about 75 s after the command (`examples/flight/takeoff.scenario.jsonc`). A hold turned 90
-  degrees soon after takeoff zooms about 1,000 m and sinks back only slowly: below about 530 m above
-  the ground and under the corner speed (180 m/s on the Multirole1 and the Fighter1) the game's
-  AutoAim caps the bank, so aim such a hold low (`examples/flight/sortie.scenario.jsonc`).
-- **Land** picks a runway of the nearest airbase of the player's side, or of the airbase or carrier
-  `target=` names, by how well it lines up with the aircraft's heading, so point the jet at the
-  runway from far out first. From 19 km out at 1,200 m, heading north, a Multirole1 touched down 98
-  s later and stopped 13 s after that (`examples/flight/landing.scenario.jsonc`); from 7 km out at
-  3,000 m the game's landing state once spiralled down and stalled away from the runway. Wait for
-  `fly.mode` to read `off` with `own.gs_mps` near 0 (on a carrier `own.gs_mps` reads the ship's
-  speed, so wait for `fly.mode` with `own.alt_agl_m` below 1 instead, which also tells a landing
-  from a hand-back in the air when the side loses the carrier): the hand-off ends once the aircraft
-  has stopped on the ground or on the deck, or once it is destroyed, so check `own.alive` and damage
-  too. After a successful stop, the pilot stays in the game's parked state with zero throttle and
-  full brakes, with `fly.mode` still `off`. A later `fly` command or `act hold=Throttle` releases
-  parking; unrelated actions leave it braked. Owner takeover, eject, restart and the end of the run
-  also release it. A crash that reaches the ground before the game disables the jet writes
-  `touchdown` first, so `touchdown` alone never proves a landing. The landing AI turns final only on
-  its 2 s tick, while the point it steers for lies behind the jet: from the extended centreline that
-  lasts under 100 m of flight, so it turns final there only now and then and otherwise flies a
-  circuit of about 50 s. Hand over with the jet flying straight at its aim point (3 turning radii
-  before touchdown on the glideslope: 5.1 km out and 451 m up for a Multirole1) from 40 to 50
-  degrees off the runway's course, 3.5 to 5 km short of it, and the next tick turns final there
-  (`examples/flight/sortie.scenario.jsonc`).
-- **Taxi** runs on the ground at an airbase of the player's side, with the game's taxi AI. Before
-  the first takeoff it goes to the end of the takeoff runway nearest the jet and parks there, where
-  `fly mode=takeoff` starts; the `hangar_start` template starts a Multirole1 where the game spawns
-  one at Sandrift Airbase, in its first shelter, and the taxi opens the shelter's doors as a spawn
-  does and holds its brakes 8 s while they open (42 to 46 s to the runway). After a landing it
-  leaves the runway by the exit the landing rolled to and parks at the airbase's service point (25
-  to 60 s at Sandrift, by where the landing stopped); send it from where the landing stopped. The
-  framework holds the taxi to 12 m/s, under the 12.9 m/s (25 kt) past which a taxi is unsafe. Wait
-  for `fly.mode` to read `off` with `own.gs_mps` near 0, and check where the jet stands;
-  `truth.ai.own.state` reads `taxiing to takeoff` or `taxiing to resupply` meanwhile.
-- **End the sortie** with `act eject=true` stopped at an airbase of the player's side: it is the
-  game's Eject key there, which returns the aircraft to the side's inventory. Wait for the
-  `returned` event, which follows the `eject` about 1.5 s after the act; `own` then leaves the
-  sample.
-- **AI** takes a `target` it holds as `ai pin` holds one, refused until the player's side tracks it
-  (`contacts.<name>.live`). Without one it picks its own at once and again every 5 s, and with none
-  to pick it flies toward the nearest objective or airbase; its turn home to land is refused, so it
-  stays in combat. Its evasion of a missile starts on the game's warning plus a random 1 to 4 s
-  reaction, which head-on at 18 nm left a Fighter1 about 6 s to beam: against Bandit1's AAM2 it
-  dodged untouched in 1 of 5 runs and was hit in 4 (destroyed once, 21 to 65% damage otherwise),
-  where the same shot did 84% and 87% to a jet held level. Don't count on it to dodge; count on it
-  to fight. `examples/flight/survival.scenario.jsonc` measures that comparison rather than checking
-  it (below).
-- **Ejection** is refused while the AI flies, whoever starts it: the game's AI states, a mod, a
-  mission's Remove Unit outcome, the radial menu's Eject. A Warning names the method that asked; the
-  taxi's own disembark at its stop is logged as Info instead. A scenario that tests a mod's eject
+`fly mode=ai`, `taxi`, `takeoff` and `land` hand the player's pilot to the game's own AI states,
+which fly like the game's AI pilots do and vary from run to run, so check outcomes (alive, damage,
+`touchdown`, `fly.mode`), never a path.
+
+- **Takeoff** starts on a runway, as the `runway_start` template does (a helicopter from any
+  ground), and hands over to the hold the step names at 75 m above the ground, or above 20 m in a
+  helicopter. A Multirole1 at throttle 0.8 is within 100 m of 1,200 m about 75 s after the command
+  (`examples/flight/takeoff.scenario.jsonc`). A hold turned 90 degrees soon after takeoff zooms
+  about 1,000 m and sinks back only slowly: below about 530 m above the ground and under the corner
+  speed (180 m/s on the Multirole1 and the Fighter1) the game's AutoAim caps the bank, so aim such a
+  hold low (`examples/flight/sortie.scenario.jsonc`).
+- **Land** picks the airbase's runway by how well it lines up with the aircraft's heading, so point
+  the jet at the runway from far out first. From 19 km out at 1,200 m, heading north, a Multirole1
+  touched down 98 s later and stopped 13 s after that (`examples/flight/landing.scenario.jsonc`).
+  Wait for `fly.mode` to read `off` with `own.gs_mps` near 0. On a carrier `own.gs_mps` reads the
+  ship's speed, so wait for `fly.mode` with `own.alt_agl_m` below 1 instead, which also tells a
+  landing from a hand-back in the air when the side loses the carrier. Check `own.alive` and damage
+  too: a crash that reaches the ground before the game disables the jet writes `touchdown` first, so
+  `touchdown` alone never proves a landing. For a straight-in final rather than a circuit of about
+  50 s, hand over as `examples/flight/sortie.scenario.jsonc` does: flying straight at the AI's aim
+  point (5.1 km out and 451 m up for a Multirole1) from 40 to 50 degrees off the runway's course,
+  3.5 to 5 km short of it.
+- **Taxi** to the runway from the `hangar_start` template takes 42 to 46 s, 8 s of it with the
+  brakes held while the shelter's doors open. After a landing, send it from where the landing
+  stopped; it takes 25 to 60 s to the service point at Sandrift. Wait for `fly.mode` to read `off`
+  with `own.gs_mps` near 0, and check where the jet stands; `truth.ai.own.state` reads
+  `taxiing to takeoff` or `taxiing to resupply` meanwhile.
+- **End the sortie** with `act eject=true` stopped at an airbase of the player's side, and wait for
+  the `returned` event, about 1.5 s after the act; `own` then leaves the sample.
+- **AI** takes a `target` once the player's side tracks it (`contacts.<name>.live`). Without one it
+  picks its own at once and again every 5 s, and with none to pick it flies toward the nearest
+  objective or airbase and stays in combat. Its evasion of a missile starts on the game's warning
+  plus a random 1 to 4 s reaction, which head-on at 18 nm left a Fighter1 about 6 s to beam: against
+  Bandit1's AAM2 it dodged untouched in 1 of 5 runs and was hit in 4 (destroyed once, 21 to 65%
+  damage otherwise), where the same shot did 84% and 87% to a jet held level. Don't count on it to
+  dodge; count on it to fight. `examples/flight/survival.scenario.jsonc` measures that comparison
+  rather than checking it (below).
+- **Ejection** is refused while the AI flies, whoever starts it. A scenario that tests a mod's eject
   gives the pilot back first, with `fly mode=hold` or `off`, or ejects with `act eject=true`, which
   gives it back itself.
 - **Read the AI's intent** in the truth tier: `truth.ai.own.state` (`taking off`, `Joining Pattern`,
-  `Using Missiles`, `player controlled` once the pilot is back), `.target` and `.weapon`. A step on
-  a truth path makes the run record truth, and `story.md` then tells each change.
+  `Using Missiles`, `player controlled` once the pilot is back), `.target` and `.weapon`.
+  If any step reads a truth path, `story.md` tells each change through the whole run.
 
 ## Set the wind
 
@@ -740,14 +690,12 @@ each field's game source):
   not destroyed, so check `own.alive` and the parts apart.
 
 Samples default to 10 Hz. A limit cycle or a rotation that goes wrong between samples needs more:
-`"sample_hz": 50` in the header samples the whole run at that rate (1 to 100, capped by the plugin
-at the game's physics rate; the trace header's `hz` says what it took). At rates below 10 Hz,
-windows allow gaps of up to three requested sample periods; at 10 Hz and above the limit stays 0.3
-s. Above 1x, each sim-time gap segment is divided by its traced scale before that limit is applied.
-Each sample's `sample_ms` is its cost, and the story header of a faster run says the rate and the
-cost per second. Raise it for the run that needs it, not by default: every sample is a trace line.
-The story tells events, never samples, so read a fast trace through a subagent with one question
-(the pitch rate's period, the first `part_detached`).
+`"sample_hz": 50` in the header samples the whole run at that rate, up to 100 and the game's physics
+rate (`docs/REFERENCE.md`, "Time and sampling"; the trace header's `hz` says what it took). Each
+sample's `sample_ms` is its cost, and the story header of a faster run says the rate and the cost
+per second. Raise it for the run that needs it, not by default: every sample is a trace line. The
+story tells events, never samples, so read a fast trace through a subagent with one question (the
+pitch rate's period, the first `part_detached`).
 `examples/observation/flight_telemetry.scenario.jsonc` reads every flight field on a stock KR-67 in
 a hold at 50 Hz.
 
@@ -755,22 +703,15 @@ a hold at 50 Hz.
 
 A sample holds what the player could know: `contacts.<name>` follow the HUD's rules, live while
 spotted in the last 4 s and frozen where last seen after. The truth tier holds what nobody in the
-cockpit sees: `truth.units.<name>` (where each mission or spawned unit is, `alive`, false once it is
-killed, `side`, `vel_mps` for movers, `range_m` from the player, `seen_by_enemy`),
-`truth.missiles.<spawn name>` (`owner`, `target`, `seeker`, `seeker_mode`, `range_m` to its target),
-`truth.own_missiles.<launch number>` (the player's missiles in flight: `pos`, `target`, `range_m`
-and `closing_mps` to it) and `truth.seen_by_enemy` (a side hostile to the player holds a track on
-the player's aircraft, `truth.seen_by_enemy_age_s` old). A condition reads one tier, so a comparison
-is two steps, one per tier; the truth side has `truth.units.<name>.track_error_m`, how far the unit
-is from where the player tier shows it, which grows once its track is outdated
+cockpit sees: where each unit is, what each missile is guiding on and how close it is, and whether
+the enemy tracks the player (`docs/REFERENCE.md`, "Truth paths"). A condition reads one tier, so a
+comparison is two steps, one per tier; the truth side has `truth.units.<name>.track_error_m`, how
+far the unit is from where the player tier shows it, which grows once its track is outdated
 (`examples/truth/outdated_track.scenario.jsonc`). Truth never reaches a player-tier path, and
 `run.json`'s `truth` says whether the run recorded it.
 
-A missile's `threats.missiles.<name>.marker` follows the HUD in use: under the default 3D HUD
-(`hud.mode` `3d`) it is `live` while the player's side spotted the missile in the last 4 s and
-`outdated` after, with `cam` toward its last known position; under the 2D HUD it reads the 2D
-marker's own flag. Require the HUD mode a check is about
-(`examples/observation/missile_marker_3d_hud.scenario.jsonc`).
+A missile's `threats.missiles.<name>.marker` follows the HUD in use, so require the HUD mode a check
+is about: `hud.mode`, `3d` by default (`examples/observation/missile_marker_3d_hud.scenario.jsonc`).
 
 ## Measure a per-frame cost in interleaved slices
 
@@ -786,38 +727,22 @@ sides share the drift and the harness's cost, then compare the sides:
 { "check": { "on_minus_off": { "field": "mean_ms", "since": "ab", "lt": 0.5 } }, "label": "the mod costs under 0.5 ms a frame" },
 ```
 
-The slices step sets the setting as a config step does, in the order on, off, off, on, repeated, so
-a steady drift lands on both sides alike; `count` is a multiple of 4. After each flip it waits
-`settle_s` before it counts, which keeps a rebuild the setting triggers out of the slice, and it
-sends only keepalive pings while a slice runs. It leaves the setting at `off`. Each slice is a
-`frames` event in the story (frame count, unscaled `mean_ms`, `p95_ms` and `p99_ms`, `gc_count`, the
-garbage collections during the slice, `trace_ms`, the trace's own writing per frame inside the mean,
-and the game's `vsync` and `fps_cap`), and `on_minus_off` takes each side's mean over its slices and
-their difference, of `mean_ms`, `p95_ms`, `p99_ms`, `gc_count`, `trace_ms` or `frames`. The fixture
-mod's 2 ms busy wait read 1.97 to 2.38 ms over five runs
+The step flips the setting on, off, off, on, repeated, so a steady drift lands on both sides alike,
+and leaves it at `off`. `docs/REFERENCE.md`, "Per-frame cost", has its arguments and what each
+`frames` event holds. The fixture mod's 2 ms busy wait read 1.97 to 2.38 ms over five runs
 (`examples/fixture/frame_cost.scenario.jsonc`), so give a check on a cost about half a millisecond
 of room.
 
-Frame times mean something only uncapped. With vsync on or a frame limit, a cost smaller than the
-cap's headroom doesn't show, so a scenario with a `slices` or `perf` step launches with the game's
-own `-limitframerate 1000`, and a slice or labelled `perf` whose `frames` event still reads `vsync`
-above 0 or an `fps_cap` under 1000 ends INCONCLUSIVE `setup:` (a reported `fps_cap` of `-1` is the
-game's Unlimited, `Application.targetFrameRate`, and passes): set VSync off in the game's graphics
-settings. A person's key press or a focus change during a slice marks it contaminated; in a
-`record`, `on_minus_off` leaves it out and says so (a check still uses every slice), and every slice
-contaminated ends the measurement INCONCLUSIVE `setup:`. Measure with nobody touching the game.
-Unity keeps running minimized, so a minimized window (the default) measures as a restored one does
-once uncapped; the slices step's line says which it was.
+Frame times mean something only uncapped. The runner lifts the game's frame limit for a scenario
+with a `slices` or `perf` step, and a window that still reads capped ends INCONCLUSIVE `setup:`: set
+VSync off in the game's graphics settings. Measure with nobody touching the game, since a key press
+or a focus change marks a slice contaminated.
 
-How the game was started is part of a measurement. `--steam` starts it through Steam, which runs
-Steam's overlay in it (a person watching reads its FPS counter) and applies the player's Steam
-launch options; `--game-arg` adds arguments such as `-force-d3d12`. Both are recorded (`run.json`'s
-`launched_by` and `game_args`, the story's `Launch:` line), and a frame time compares only with one
-taken the same way. The default `-rawinput` avoids slow DirectInput startup. For a baseline taken
-with the game's saved input source, pass `--no-rawinput` to both runs and keep that setting fixed.
-`-limitframerate 1000` holds under `--steam`, and on the fixture the overlay's
-cost stayed inside the run-to-run spread (off slices 3.16 ms direct against 3.33 ms through Steam,
-three runs each), but measure both sides of a comparison with the same launch.
+How the game was started is part of a measurement, so measure both sides of a comparison with the
+same `--steam` and `--game-arg`. On the fixture the Steam overlay's cost stayed inside the
+run-to-run spread (off slices 3.16 ms direct against 3.33 ms through Steam, three runs each). For a
+baseline taken with the game's saved input source, pass `--no-rawinput` to both runs and keep that
+setting fixed.
 
 `perf` on its own measures a period no setting toggles: a `perf` step starts counting, and a later
 `{ "perf": { "label": "busy" } }` writes the frames since as a `frames` event, which a `record` of
@@ -825,33 +750,26 @@ an event field reads.
 
 A mod whose work grows with the number of units, such as a recorder, a map or a HUD that tracks
 contacts, costs little in an empty sky. Measure it in a busy game with the `war` template,
-`templates/war.scenario.jsonc`. It places 32 AI fighters and 150 ground units of both sides around
-the player, who holds 3,000 m in the middle of the fight, and measures three 20 s `perf` windows.
-Copy it beside your scenario and add your plugins entries. For a fixed-wing aircraft mod, also set
-the header's `"aircraft"` and the `own.type` require to its jsonKey; a helicopter or tiltwing can't
-fly the template, since `fly mode=hold` refuses it. For a mod that leaves the player's aircraft as
-it is, compare the result with runs of the same copy without the mod, with its host and any other
-mod it needs still loaded, so the comparison charges the mod alone. A mod aircraft can't run without
-its mod, so compare it with the stock KR-67 on the same copy, which measures the whole swap, or
-compare two builds of it. Alternate the two, since frame time drifts from run to run. A window
-counts only if the fight is still on. Each one opens only if every ground type and each side's
-fighters are above a floor at its start, requires a ground unit near the player at its start and its
-end, and closes only after a `require` that at least one missile was launched during it. The ground
-gates prove the player is over the fight. Each side's fighters alive at the start and a missile
-launched during the window show the fight is on, though not who fired. No gate puts an aircraft near
-the player: each window records the nearest AI aircraft's range, `truth.ai.nearest_range_m`, just
-before it opens and just after it closes instead, since over five runs it read 6 to 9 km through w1
-and from under 1 km to 8 km through w2 and w3. For a mod that tracks aircraft, count the aircraft it
+`templates/war.scenario.jsonc`: it starts 32 AI fighters and 150 ground units around the player,
+sends more fighters in before w2 and w3, and measures three 20 s `perf` windows
+(`docs/REFERENCE.md`, "Per-frame cost", has what each window requires). Copy it beside your scenario
+and add your plugins entries. For a fixed-wing aircraft mod, also set the header's `"aircraft"` and
+the `own.type` require to its jsonKey; a helicopter or tiltwing can't fly the template, whose hold
+is a fixed-wing one. For a mod that leaves the player's aircraft as it is, compare the result with
+runs of the same copy without the mod, with its host and any other mod it needs still loaded, so the
+comparison charges the mod alone. A mod aircraft can't run without its mod, so compare it with the
+stock KR-67 on the same copy, which measures the whole swap, or compare two builds of it. Alternate
+the two, since frame time drifts from run to run. A window whose fight has thinned out by its start,
+that leaves the player away from the ground lines or that sees no launch ends INCONCLUSIVE `setup:`
+and never passes as a busy one. Nothing requires an aircraft near the player: over five runs the
+nearest AI aircraft was 6 to 9 km away through w1 and from under 1 km to 8 km through w2 and w3, and
+it's recorded at each window's start and end. For a mod that tracks aircraft, count the aircraft it
 would process during each measured window, from the same source in both runs: the mod's own log or
 state when both builds have it, or, against a run without the mod, a counter that picks aircraft by
 the mod's rules. Compare only windows with similar counts above zero: a window with none measures
 the mod with no aircraft to track. `contacts` gives that count only for a mod that reads exactly
-that list, since it holds only the 32 nearest known units and in w1 often no aircraft. A window that
-starts on a thinned-out fight, leaves the player away from the ground lines, or sees no launch ends
-INCONCLUSIVE `setup:` and never passes as a busy one. The units are spawns rather than mission
-units, since a spawn puts a vehicle on the ground under it and a mission file would need the
-ground's height, which only the game knows. `tools/make_war.py` writes it and gives the measured
-runs behind each number.
+that list, since it holds only the 32 nearest known units and in w1 often no aircraft.
+`tools/make_war.py` writes the template and gives the measured runs behind each number.
 
 ## Measure what each of several mods costs
 
@@ -916,10 +834,9 @@ time drifts as the PC warms up. To compare the mods fairly:
 - For one mod with a setting that turns it off, a `slices` step in one run is finer than any
   comparison between runs.
 
-`batch` refuses `perf` and `slices` steps, since its games run side by side. Its games tile the
-primary monitor as normal windows a person can watch and drag aside, restored and never in front, so
-a batch suits a check a person wants to see; `examples/batch/watch_tiled.scenario.jsonc` is one to
-batch three times.
+`batch` refuses `perf` and `slices` steps, since its games run side by side. Their windows tile the
+primary monitor, so a batch suits a check a person wants to watch;
+`examples/batch/watch_tiled.scenario.jsonc` is one to batch three times.
 
 ## Check a log line written during restart
 
@@ -1076,68 +993,36 @@ the aircraft, read what the menu shows, buy it and press Fly:
 { "check": { "path": "own.type", "eq": "Multirole1" }, "label": "it is the aircraft the menu selected" },
 ```
 
-- `open=<airbase>` joins the airbase's faction from the faction screen, as its Join button does,
-  then opens the menu there as the map's Select Aircraft button does. An airbase of another faction
-  than the player's is refused naming both, and a wrong name is refused with the mission's airbases.
-- `select=<jsonKey>` is a click in the aircraft list; an aircraft the airbase doesn't offer is
-  refused with the ones it does, and so is one the menu leaves out of its list (event content the
-  mission does not allow). `buy=true` is the Buy button, refused unless the player's funds are above
-  the price, as the menu's own button is.
-- `livery=<name>` takes the name the livery dropdown shows;
-  `weapon=<mount jsonKey|none> station=<i>` sets one hardpoint set's dropdown
-  (`call catalog kind=hardpoints type=<jsonKey>` lists the sets and mounts, and a wrong mount is
-  refused with the ones that station offers); `fuel=<0..1>` moves the fuel slider. The game saves
-  these per aircraft, so they hold when the menu is closed and opened again in the same session. The
-  menu picks a random livery the first time it shows an aircraft and loads it in the background, and
-  the game drops a livery set meanwhile, so `livery` is refused while `hangar.livery_loading` is
-  true: wait on `hangar.livery_loading` false before a `livery` step, and set the livery before a
-  check reads it.
-- `fly=true` presses Fly, and `close=true` returns to the map. `fly` answers ok once Fly is pressed,
-  but the spawn request is asynchronous, and a spawn the server refuses only raises the menu's own
-  panel: such a refusal shows as the wait on `own.alive` timing out, or, in an observer's scenario
-  when a later step waits on or checks an event the plugin binds on the player's aircraft (`damage`,
-  `touchdown` and the like), as an INCONCLUSIVE `harness:` result 10 s after Fly.
+`docs/REFERENCE.md`, "The aircraft selection menu", has every action, what each refuses and every
+`hangar` path. Each action calls what the menu's own button or control calls, so treat a refusal, or
+an exception the game throws, as a finding about the aircraft and not about the scenario.
 
-Each action calls what the menu's own button or control calls, so a refusal is the menu's own
-answer, and what the menu disables for a player is refused: a weapon dropdown it greys out (a weapon
-on another hardpoint set blocks it, so empty that set first), a change the menu sets back, a
-disabled Fly button, a full airbase. A call that throws in the game, as a mod aircraft's preview
-spawn can, is logged as an exception and refused with it. Treat either as a finding about the
-aircraft, not about the scenario.
+- Follow each action with a `wait` on the path it should change before a `check` reads the menu,
+  since the menu refreshes some readouts on its next frame.
+- Wait on `hangar.livery_loading` false before a `livery` step, and set the livery before a check
+  reads it: the menu picks a random livery the first time it shows an aircraft, and the game drops a
+  livery set while that one loads.
+- A weapon on another hardpoint set can block a dropdown, so empty that set first.
+- A spawn the server refuses shows as the wait on `own.alive` timing out, since `fly` answers ok
+  once Fly is pressed. In an observer's scenario whose later steps use the aircraft's events, it
+  shows as INCONCLUSIVE `harness:`.
 
-The sample's `hangar` group reads what the menu shows while it is open (only `hangar.open` while it
-is closed), and each maps to a defect:
+What the paths tell you about a mod aircraft:
 
 - `hangar.preview` false: the game's preview spawn threw or found no ground, so the menu has no
   aircraft to show.
-- `hangar.name` and `hangar.description`: the text the menu shows; check them against the mod's own
-  text.
-- `hangar.liveries` (and `.count`), with the chosen `hangar.livery`: an empty list means the menu
-  found no livery for the aircraft.
-- `hangar.weapons` (and `.count`): each hardpoint set's mount, `none` for an empty one; the count is
-  the aircraft's hardpoint sets.
-- `hangar.blocked`: why Fly is disabled, `no_preview`, `not_owned`, `loadout_cost`, `warheads` or
-  `none`; `hangar.can_fly` is true only with `none` and the button enabled.
-- `hangar.aircraft` (and `.count`): the jsonKeys the menu lists at the airbase, so a mod aircraft
-  missing from it is visible. `hangar.livery_loading`: true while the preview is loading its livery.
-  `hangar.owned`, `hangar.fuel_frac`, `hangar.allocation` and `hangar.cost` read the rest.
+- `hangar.name` and `hangar.description`: check them against the mod's own text.
+- `hangar.liveries` empty: the menu found no livery for the aircraft.
+- `hangar.weapons`: each hardpoint set's mount, `none` for an empty one.
+- `hangar.blocked`: why Fly is disabled.
+- `hangar.aircraft`: the aircraft the airbase lists, so a mod aircraft missing from it is visible.
 
-A list reads as one space-separated string. The menu refreshes some readouts on its next frame: the
-Fly button, and the name and description after a `select` (the reply to `select` can still show the
-previous aircraft's text while `hangar.selected` is already the new one). So follow each action with
-a `wait` on the path it should change before a `check` reads the menu. In a `launch` session,
-`call hangar select=<jsonKey>` and the rest work the same way, and the reply carries the `hangar`
-fields; read them again with `call state` a frame later.
+After `fly` the later steps may fly, act, spawn and read `own`, and the plugin sends `mission_ready`
+for the new aircraft. An event they use that the plugin can't bind to it within 10 s ends the run
+INCONCLUSIVE `harness:`; with none in them, an aircraft that never comes is left to the scenario's
+wait on `own.alive`. `restart` stays refused, since it would reload the mission to the faction
+screen.
 
-Every menu action but `open` needs an `open` before it since the last `close` or `fly` (an accepted
-Fly leaves no menu), which lint checks. After `fly`, the observer has an aircraft: lint lets the
-later steps fly, act, spawn and read `own`, its contacts and its events, and the plugin sends
-`mission_ready` for it. The runner then asks `ready` for up to 10 s until it reports the aircraft,
-and an event the later steps use that the plugin could not bind to it ends the run INCONCLUSIVE
-`harness:`, as at the ready gate. An aircraft that never comes ends it INCONCLUSIVE `harness:` too
-when the later steps wait on or check such an event, since it could not be checked as bound; with
-none in them, it is left to the scenario's wait on `own.alive`. `restart` stays refused, since it
-would reload the mission to the faction screen with no aircraft for `mission_ready` to wait on.
 `examples/hangar/take_an_aircraft.scenario.jsonc` takes a KR-67 from Sandrift: on a stock install
 the menu offers it two liveries (`PALA Matte Black` and `PALA Navy`; workshop skins installed on the
 PC add to them) and 7 hardpoint sets, and the wait on `own.alive` passed 0.35 s after Fly.
@@ -1173,13 +1058,11 @@ camera back to the cockpit after it:
 An orbit keeps a level heading in the world, so it can't follow a manoeuvring aircraft: re-issuing
 it re-enters the game's camera state and swings back through the smoothing. To film from a fixed
 angle relative to the aircraft, such as dead head-on while it pulls and pushes, attach the camera
-instead: `mode=attached` takes orbit's arguments, but `hdg_deg` and `pitch_deg` are in the unit's
-own frame (clockwise from its nose, above its wing plane), and the camera turns with the unit's
-heading, pitch and roll. The framework sets that pose every frame after the game's camera has moved,
-with no smoothing, until another camera step replaces it or the game's camera leaves the unit (a
-lost track, a destroyed unit). While it holds, every sample carries `camera.mode`, `camera.target`,
-`camera.distance_m`, `camera.hdg_deg` and `camera.pitch_deg`, where the camera sits in the unit's
-frame, so a check can hold it and the trace shows any drift:
+instead: `mode=attached` takes orbit's arguments in the unit's own frame and turns with it,
+unsmoothed, until another camera step or until the game's camera leaves the unit (a lost track, a
+destroyed unit). While it holds, every sample carries the pose (`camera.mode`, `camera.target`,
+`camera.distance_m`, `camera.hdg_deg`, `camera.pitch_deg`), so a check can hold it and the trace
+shows any drift:
 
 ```jsonc
 { "camera": { "mode": "attached", "target": "own", "distance_m": 25, "hdg_deg": 0, "pitch_deg": 0 } },
@@ -1193,21 +1076,15 @@ sidecar's `camera` block holds the pose the camera reached in the shot's frame, 
 so compare it with the step before trusting the picture. Orbit a friendly unit or `own` where you
 can: the game follows an enemy only while the player's side tracks it accurately, refuses the step
 without such a track and drops the orbit once the track goes stale (the block then reads `free`).
-`mode=free x= z= alt_msl_m= hdg_deg= pitch_deg=` holds a global pose looking `hdg_deg` from north
-and `pitch_deg` up (negative looks down); keep it near the action, since the floating origin and
-level of detail follow the camera. `mode=map` opens the game's full map, the player's own M-key
-view, for a shot of where everyone is; any other mode closes it.
+Keep a `mode=free` pose near the action, since the floating origin and level of detail follow the
+camera. `mode=map` opens the game's full map, for a shot of where everyone is.
 
-To look around inside the cockpit, `mode=cockpit hdg_deg= pitch_deg=` gives the cockpit view with
-the pilot's head turned, in the player's aircraft's frame: `hdg_deg` clockwise from the nose
-(negative looks left), `pitch_deg` up (negative looks down), inside the game's own head limits of
-165 and 65 degrees either way. It sets the look the mouse and the Pan and Tilt View axes move in the
-game's cockpit camera, every frame and with no smoothing, so the shot needs no settling time, and it
-holds until another camera step replaces it or the game's camera leaves the cockpit. The cockpit's
-renderers and the HUD show as in the plain cockpit view, and the game's own head shift and shake
-still apply. It is refused while the game's head tracking setting is on, since the tracker turns the
-view then. The sidecar's block reads `mode`, `hdg_deg` and `pitch_deg`, where the head looked in
-that frame:
+To look around inside the cockpit, `mode=cockpit hdg_deg= pitch_deg=` turns the pilot's head in the
+aircraft's frame: `hdg_deg` clockwise from the nose (negative looks left), `pitch_deg` up (negative
+looks down). It has no smoothing, so the shot needs no settling time. The cockpit and the HUD show
+as in the plain cockpit view, and the game's own head shift and shake still apply. It is refused
+while the game's head tracking setting is on, since the tracker turns the view then. The sidecar's
+block reads `mode`, `hdg_deg` and `pitch_deg`, where the head looked:
 
 ```jsonc
 { "camera": { "mode": "cockpit", "hdg_deg": -65, "pitch_deg": -40 } },
@@ -1221,53 +1098,26 @@ moved camera, so take the UI readback and `cam` checks with the cockpit view bac
 
 ## Record a video
 
-A run of screenshots makes a choppy clip: each one is a request, a render, a GPU readback, a PNG and
-a disk write, a handful a second. A `video` step records a smooth one instead:
+A run of screenshots makes a choppy clip, a handful of frames a second. A `video` step records a
+smooth one instead (`docs/REFERENCE.md`, "Video", has how it records, encodes and what it refuses):
 
 ```jsonc
 { "video": { "name": "flyby", "seconds": 10, "fps": 60, "resolution": "3840x2160" } },
 ```
 
-- **Game time follows the frames.** While it records, the game's `Time.captureFramerate` is the
-  `fps`, so each rendered frame advances exactly 1/fps of game time however long saving it takes: a
-  4K frame that takes 50 ms to save slows the game, never the clip. The physics keeps its own fixed
-  step, and the game interpolates aircraft between steps, so they move smoothly. The game also draws
-  at most `fps` frames a second with vsync off, so game time keeps to wall time while the game keeps
-  up. The previous values come back after the last frame. A `perf` window can't span a recording:
-  a video ends an open one, and `perf` is refused until the video event.
 - **It records at the time scale.** A scenario with a `video` step plays at 1x unless it names a
   `"speed"` or has its own `time` steps, since 4x would make a time-lapse; a scenario that does set
   one records at it, on purpose (a `time` step at 0.25 for slow motion).
 - **The steps after it run while it records,** so a `camera` step before or during the recording is
-  what it records. The step passes once the recording starts; the runner encodes it when the game
-  reports it done, after any later step, and after the last step it waits for one still recording.
-  One video records at a time.
-- **What it records** is the game's main camera rendered into a target of the `resolution`, whatever
-  the window's size and minimized or not; the cameras stacked on it come along, the game's
-  post-processing among them (its ACES tonemapping, exposure, bloom and vignette run on the stack's
-  last camera), so a frame matches the screen's colours: a video frame and a screenshot of the same
-  view measured within about a level per channel. The target is half-float, as the screen's HDR
-  buffer is, and each frame is converted to 8-bit sRGB on the GPU before it is read back.
-  Screen-space UI does not come along: no 2D HUD, no game messages, so no player name from a "joined
-  the game" notice. Take a `screenshot` for the 2D HUD. The 3D HUD, the game's default, is drawn
-  over the cockpit view by its own camera and comes along the same way up as on the screen. It is
-  drawn at the window's size and scaled to the video's, so record it at the window's aspect.
-- **Saving:** each frame is read back from the GPU asynchronously into a writer thread that appends
-  it as raw RGB to `videos/<name>.rgb`, which needs room: 25 MB a 4K frame, 15 GB for 10 s at 60 fps
-  (the plugin refuses when the run folder's drive lacks it). Then ffmpeg, which must be on the PATH,
-  encodes `videos/<name>.mp4` at exactly `fps` (H.264 at preset slow and CRF 21, yuv420p, faststart;
-  a 30 s 4K clip at 60 fps comes out about 65 MB, and an optional `"crf"` from 0 to 51 trades size
-  for detail, lower being bigger), ffprobe counts its frames, and the raw file is deleted once the
-  game wrote `seconds` times `fps` frames and the MP4 holds them all; otherwise the step ends
-  INCONCLUSIVE `harness:` and the raw file stays.
-- **The story's line** for the step tells the MP4's path, the frames, the wall seconds the recording
-  took, the encode's and the size. Rendering and saving can take longer than the clip, so give
-  `timeout` room: 10 s at 60 fps in 4K took 19 s of wall time to record (the game ran at half speed
-  meanwhile) and about 15 s to encode at preset slow, and the runner allows a minute plus half a
-  second a frame for the recording.
-- It is refused while the owner holds the controls, and a takeover during it stops it.
-- Before a long take, record a few seconds at the same `fps` and `resolution` and read the story's
-  line: the frame count and wall seconds tell you what the full take costs in time and disk.
+  what it records.
+- **Screen-space UI does not come along:** no 2D HUD and no game messages. Take a `screenshot` for
+  the 2D HUD. The 3D HUD, the game's default, does, scaled from the window's size, so record it at
+  the window's aspect.
+- **It needs disk and wall time.** A raw 4K frame takes 25 MB, 15 GB for 10 s at 60 fps. That clip
+  took 19 s of wall time to record (the game ran at half speed meanwhile) and about 15 s to encode,
+  so give `timeout` room. Before a long take, record a few seconds at the same `fps` and
+  `resolution` and read the story's line, which tells the frames, the wall seconds of the recording
+  and the encode, and the size.
 
 `examples/camera/flyby_video.scenario.jsonc` records the player's jet crossing a fixed free camera, and
 `examples/camera/cockpit_hud_video.scenario.jsonc` the 3D HUD from the cockpit beside a screenshot of
@@ -1277,36 +1127,24 @@ the same view.
 
 A mod's network behaviour needs a second peer. `"peers"` names a host and one or more clients, each
 with its own `mods`, `plugins` and `config`; the top level then takes no `mods`, `plugins`, `config`
-or `ui`. A framework client (`clean` or `mirror`) can fly, act and read back like the host; a bare
-client (`"mods": "none"`) is a truly vanilla game, read only through its `player.log` and
-`peer.alive`. `"headless": true` runs a framework client with no window or rendering. To capture
-the host at a fixed size, set it on every client and run
-`no-agentic run examples/group/headless_client.scenario.jsonc --resolution 1920x1080`.
-Keep a client windowed if you need to check its HUD markers or camera shake.
-`"spawn_at": { "faction": "Primeva", "airbase": "Sandrift Airbase", "aircraft": "COIN" }` joins a
-framework peer at an airbase as a player does from the map (faction, airframe bought from the
-player's allowance, spawn in a free hangar) instead of taking a mission slot, so a stock-style
-mission with no `playerControlled` aircraft works; lint checks the airbase is in the mission and
-starts with that faction. `"sortie": true` beside it flies one as soon as the peer is in, without
-waiting for the steps: `fly mode=taxi`, `mode=takeoff` along that runway, then `mode=ai`. Name the
-peer a step runs against with `"on"` (the host when left out). Use `group_airborne`, whose four
-airborne slots go to the host and then each client as it joins, and start with
-`{ "require": { "path": "net.players", "eq": <peers> } }`, since every later step assumes the whole
-group is in. A message from one peer reaches another after the step that sent it, often before the
-receiver's next step begins. That step's events and log lines start where the first command on
-another peer since its own last step was sent (a command step opens its own window instead), so a
-client's log require after the host's clicks reads the line the clicks caused. When other commands
-came first, put a `mark` on the receiving peer just before the sending step and read the
-receiver's log `since` it with a `within`:
-`examples/group/fixture_message.scenario.jsonc` marks the client, sets the host's `Net.Send`, and
-checks the client's log within 10 s. For a vanilla peer, check `peer.alive` with a `for` (a bare
-`-autoConnect` client quits on any disconnect) and `not` an `Exception` in its log, which reads its
-whole `player.log`; on the host, `net.error_kicks` stays 0 unless a client sent messages the host
-can't handle (200 error points, refilled 50 a second, kick it: 60 for an unknown message, 20 for one
-with no handler). A client never kicks the host, so a mod's stray message to a vanilla client shows
-only in that client's log. `"lag": { "latency_ms": 100, "drop": 0.01 }` (or `true`, the game's
-shipped profile) delays and drops what the host receives, which a client's `net.rtt_ms` shows.
-`time`, `restart` and a client's `spawn` are refused.
+or `ui`. [MULTIPLAYER.md](MULTIPLAYER.md#test-on-one-pc-with-a-private-loopback-group) has a worked
+scenario, the kinds of peer and what each can run, `spawn_at` and `sortie`, `lag` and what a group
+refuses.
+
+- Name the peer a step runs against with `"on"` (the host when left out). Start with
+  `{ "require": { "path": "net.players", "eq": <peers> } }`, since every later step assumes the
+  whole group is in.
+- To capture the host at a fixed size, set `"headless": true` on every client and run
+  `no-agentic run examples/group/headless_client.scenario.jsonc --resolution 1920x1080`. Keep a
+  client windowed if you need to check its HUD markers or camera shake.
+- A client's log require right after the host's clicks reads the line the clicks caused. When other
+  commands came first, put a `mark` on the receiving peer just before the sending step and read the
+  receiver's log `since` it with a `within`: `examples/group/fixture_message.scenario.jsonc` marks
+  the client, sets the host's `Net.Send`, and checks the client's log within 10 s.
+- For a vanilla peer, check `peer.alive` with a `for` (a bare `-autoConnect` client quits on any
+  disconnect) and `not` an `Exception` in its log. On the host, `net.error_kicks` stays 0 unless a
+  client sent messages the host can't handle. A client never kicks the host, so a mod's stray
+  message to a vanilla client shows only in that client's log.
 
 To test a mod through a fight, put the peers on opposing sides with `group_furball`: the host's
 KR-67 for Primeva at the airborne start, the first client's Fighter1 for Boscali flying at it, and
@@ -1375,33 +1213,17 @@ the missile ended. `examples/truth/sam_detection.scenario.jsonc` records from th
 ## When the owner watches or takes over
 
 A run locks the owner's keyboard, mouse and joysticks off the game and mutes it; each press is a
-`human_input` line in the story that never decides the verdict. The owner has two ways in, and
-either one taken over taints the run.
+`human_input` line in the story that never decides the verdict. The owner has two ways in
+(`docs/REFERENCE.md`, "The owner's takeover key and panel"):
 
-- **The takeover key (F6 by default) in the game window takes the run over:** the input lock lets
-  go, so the owner's own keys, mouse and controller fly the aircraft, open free cam or the pause
-  menu; the game's sound comes back; the time scale drops to 1x; and the framework lets go of what
-  it was flying (`fly`), holding (`act`) or framing (an attached or cockpit camera). A small
-  `Takeover: <key> to return` box sits in the bottom-left corner. The key again hands back: input
-  locked and sound muted as the run started. Each toggle is an `owner_takeover` or `owner_return`
-  event (`takeover_key` naming the key, `mission_time_s`, `by: human`) and an Info line in
-  LogOutput.log. The steps are skipped, not paused: from the first press the runner sends no step,
-  and the run ends INCONCLUSIVE
-  `owner: taken over by the player at mission time <s> s (t=<t>) with <key>, ...; run the scenario again for a verdict`,
-  whatever passed or failed before or the log checks find after. The runner waits until the
-  hand-back, the game's exit or the timeout, then ends the run. In a launch session the plugin
-  refuses `fly`, `act` and `camera` from `call` while the owner holds the controls, and answers
-  again after the hand-back. In a group only the host's window takes over.
-- **The panel key (F7 by default) opens the owner's panel,** which works with input locked. Its
-  **views** (Cockpit; behind, side, front quarter or below the player's aircraft at 60, 150 or 400
-  m) move the camera alone: each is an `owner_view` event (`by: human`), and the steps go on. Your
-  own `camera` and `screenshot` steps still set the view they need. A view outside the cockpit hides
-  the flight HUD, as a camera step does, so a UI readback or `cam` check while the owner looks from
+- **Taking the run over,** with the takeover key (F6 by default) or one of the panel's action
+  buttons, ends it INCONCLUSIVE `owner:`, whatever passed or failed. The steps are skipped, not
+  paused: run the scenario again for a verdict.
+- **Looking around,** with the panel's views, moves the camera alone, and the steps go on. Your own
+  `camera` and `screenshot` steps still set the view they need. A view outside the cockpit hides the
+  flight HUD, as a camera step does, so a UI readback or `cam` check while the owner looks from
   outside reads what that view shows; frame a UI check right after a `camera mode=game` step if the
-  owner may be watching. Its **other buttons** (Hold here, Takeoff, Land, Taxi, Combat, Off, a
-  spawn) take the run over as the takeover key does, with the input still locked: an
-  `owner_takeover` event naming the button, the run INCONCLUSIVE `owner:`, and the story telling the
-  owner's commands as `owner` lines in time order.
+  owner may be watching.
 
 ## Save the mission for a person to play
 

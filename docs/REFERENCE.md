@@ -382,7 +382,7 @@ What the sections on each command leave out:
   session: restore, logs and `story.md`. `lint` and `digest` leave it.
 - Scripted runs send an internal `ping` to every framework peer every 240 wall seconds while
   waiting. Their `timeout` can be up to 18,000 s, five hours. Groups with a bare peer remain capped
-  at 540 s.
+  at 540 s. The game's own `-closeafter` is the timeout plus 60 s of cleanup margin.
 - End a `live` launch session with `stop`. Until `stop` or the next of the commands above, the
   install keeps the framework plugin, the scenario's seeds, the framework's `BepInEx.cfg` keys and
   NOBlackBox recording into the run folder, and a game started by hand meanwhile runs with them.
@@ -1183,12 +1183,13 @@ since the lock keeps it off the aircraft. `examples/actions/` and
     until it turns final, the landing ends and the pilot is given back.
   - On a carrier the aircraft counts as stopped once it's stopped relative to the deck, while
     `own.gs_mps` still reads the ship's speed.
-  - A later `fly` command or `act hold=Throttle` releases parking; unrelated actions leave it
-    braked.
+  - A later `fly` command, any `act hold`, an owner takeover, an eject, a restart or the end of
+    the run releases parking; unrelated actions leave it braked.
   - Give it room for a straight-in approach (`examples/flight/landing` holds 19 km out first): from
     7 km out at 3,000 m the game's landing state once stalled away from the runway.
-  - The landing AI turns final only on its 2 s tick, and from the extended centreline it does so
-    only now and then, flying a circuit of about 50 s otherwise. Handed over flying straight at its
+  - The landing AI turns final only on its 2 s tick, while the point it steers for lies behind the
+    jet. From the extended centreline that lasts under 100 m of flight, so it turns final there only
+    now and then, flying a circuit of about 50 s otherwise. Handed over flying straight at its
     aim point (3 turning radii before touchdown on the glideslope: 5.1 km out for a Multirole1) from
     40 to 50 degrees off the runway's course, it turned final there (`examples/flight/sortie`).
   - `own.land` reads the approach against the runway the landing AI picked, in metres from its
@@ -1400,8 +1401,8 @@ Known ways two runs of one seed split earlier:
   `{ "slices": { "guid": "<guid>", "section": "<section>", "key": "<key>", "on": <value>, "off": <value>, "count": 8, "slice_s": 3, "settle_s": 1 } }`:
   - sets a mod's setting to `on` and `off` in turn, as a config step sets it, for `count` slices (a
     multiple of 4: on, off, off, on, repeated) of `slice_s` sim seconds;
-  - discards `settle_s` after each flip, sends only keepalive pings while a slice runs, and leaves
-    the setting at `off`;
+  - discards `settle_s` after each flip (set it longer than any rebuild the setting triggers), sends
+    only keepalive pings while a slice runs, and leaves the setting at `off`;
   - is dry-run with both values by the ready gate.
 - The plugin's frame-time sampler sums up each slice's frames as a `frames` event labelled `on` or
   `off`: `frames`, unscaled `mean_ms`, `p95_ms` and `p99_ms`, `gc_count` (the garbage collections
@@ -1866,7 +1867,8 @@ A `camera` step frames a shot through the game's own camera.
 - `mode=game` gives back the cockpit view.
 - `mode=cockpit hdg_deg= pitch_deg=` is the cockpit view with the pilot's head turned in the
   aircraft's frame, within 165 and 65 degrees (the game's limits), held every frame through the
-  game's own cockpit look with no smoothing until another camera step.
+  game's own cockpit look with no smoothing until another camera step or until the game's camera
+  leaves the cockpit.
 - `mode=map` opens the game's full map; any other mode closes it.
 - The game eases onto a pose in about a second (its View Smoothing), so wait 3 s before the
   screenshot. The sidecar's `camera` block holds the pose in the step's own terms.
@@ -1908,13 +1910,23 @@ A `camera` step frames a shot through the game's own camera.
   `{ "video": { "name": "flyby", "seconds": 10, "fps": 60, "resolution": "3840x2160" } }`, records
   the game's main camera stack, its post-processing included, into an HDR target of that size.
 - Game time is locked to the frame rate (`Time.captureFramerate`), so every frame is 1/fps of game
-  time however long saving takes.
+  time however long saving takes. The physics keeps its own fixed step, and the game interpolates
+  aircraft between steps, so they move smoothly.
 - The steps after it run while it records, so a `camera` step before or during it is what it
-  records. A scenario with one plays at 1x unless it names a speed.
+  records. The step passes once the recording starts. The runner encodes it when the game reports it
+  done, after any later step, and after the last step it waits for one still recording. One video
+  records at a time. A scenario with one plays at 1x unless it names a speed.
+- The target is half-float, as the screen's HDR buffer is, and each frame is converted to 8-bit sRGB
+  on the GPU. A video frame and a screenshot of the same view measured within about a level per
+  channel.
 - Frames go raw to `videos/<name>.rgb` through an asynchronous GPU readback and a writer thread, 25
-  MB a 4K frame. The runner then encodes `videos/<name>.mp4` with ffmpeg (H.264 at preset slow, CRF
-  21 or the step's optional `crf`, yuv420p, faststart) and deletes the raw file once the MP4 holds
-  `seconds` times `fps` frames.
+  MB a 4K frame; the plugin refuses when the run folder's drive lacks the room. The runner then
+  encodes `videos/<name>.mp4` with ffmpeg, which must be on the PATH (H.264 at preset slow, CRF 21
+  or the step's optional `crf` from 0 to 51, lower being bigger, yuv420p, faststart). A 30 s 4K clip
+  at 60 fps comes out about 65 MB. It deletes the raw file once ffprobe counts `seconds` times `fps`
+  frames in the MP4; otherwise the step ends INCONCLUSIVE `harness:` and the raw file stays.
+- The story's line for the step tells the MP4's path, its frames and size, and the wall seconds the
+  recording and the encode took.
 - While it records, the game draws at most `fps` frames a second with vsync off, so game time keeps
   to wall time and what the game animates on wall time (a video player) keeps to game time in the
   video. A game that can't draw `fps` runs game time slower than wall time instead. The frame cap
@@ -1928,8 +1940,8 @@ A `camera` step frames a shot through the game's own camera.
   in the cockpit view, the same way up as on the screen
   (`examples/camera/cockpit_hud_video.scenario.jsonc`). The game draws it at the window's size, so
   it is scaled to the video's: give the video the window's aspect, or the HUD is stretched.
-- Refused during a takeover. `docs/WRITING-SCENARIOS.md` "Record a video" and
-  `examples/camera/flyby_video.scenario.jsonc` have the detail.
+- Refused during a takeover, which also stops a recording in progress. `docs/WRITING-SCENARIOS.md`
+  "Record a video" and `examples/camera/flyby_video.scenario.jsonc` have the detail.
 
 ## A mod's own state, and checks in C#
 
@@ -1975,7 +1987,11 @@ A `camera` step frames a shot through the game's own camera.
   authenticated players on the host, including the host itself, and reads 0 on clients.
   `"lag": true` (or `{ "latency_ms", "drop" }`) runs the host on `LagUdp`.
 - The mission needs one `playerControlled` slot per peer (`group_airborne` has four); lint checks
-  the count.
+  the count, leaving out a framework peer with `spawn_at`. That peer joins its faction, buys the
+  airframe from the player's allowance and spawns in a free hangar, unless the game has already
+  given it a mission slot. Slots go to the host and then to each client as it joins, so give
+  `spawn_at` to the last peers and leave no spare slot. Lint checks the airbase is in the mission
+  and starts with that faction.
 - `time`, `freeze`, `unfreeze` and `restart` are refused in a group, `spawn` runs on the host only,
   and `launch` refuses a group.
 - The peers' windows tile the work area of the monitor the host's window lands on, a normal window
@@ -2069,8 +2085,8 @@ carries the same fields.
 
 - `hangar.open`, `hangar.airbase`, and `hangar.selected` (the jsonKey), `hangar.name` and
   `hangar.description` (the menu's text for it).
-- `hangar.owned` and `hangar.can_fly`; `hangar.preview`, false when the game's preview spawn threw
-  or found no ground.
+- `hangar.owned`; `hangar.can_fly`, true only when `hangar.blocked` is `none` and the Fly button is
+  enabled; `hangar.preview`, false when the game's preview spawn threw or found no ground.
 - `hangar.blocked`: why Fly is disabled, in the menu's own order, `no_preview`, `not_owned`,
   `loadout_cost` or `warheads`, else `none`.
 - `hangar.aircraft` (the jsonKeys the menu lists here), `hangar.livery` and `hangar.liveries`,
@@ -2238,11 +2254,17 @@ separate entry with `min` for each required fault.
 - The takeover key (F6 by default) in the game window hands the owner their keyboard, mouse,
   controller and the game's sound at 1x, with a `Takeover: <key> to return` box in the corner, until
   the key again locks and mutes as before. Each toggle is an `owner_takeover` or `owner_return`
-  event with `takeover_key` and `mission_time_s`.
+  event with `takeover_key` and `mission_time_s`, and an Info line in `LogOutput.log`.
+- When the key takes over, the framework lets go of what it was flying, holding (`act`) or framing
+  (an attached or cockpit camera), and the owner's own input flies the aircraft and opens free cam
+  or the pause menu. While the owner holds the controls, a launch session refuses `fly`, `act`,
+  `respawn`, `camera`, `video`, `hangar`, `config_menu` and `input` from `call`. In a group only the
+  host's window takes over.
 - The panel key (F7 by default) opens an IMGUI panel that works with input locked. Its views
   (cockpit, and orbits of `own` behind, side, front quarter and below at 60, 150 or 400 m) move the
   camera alone, `owner_view` in the trace, and the run goes on. Its other buttons (hold, takeoff,
-  land, taxi, combat, off, spawns) take over as the takeover key does, input still locked. The
+  land, taxi, combat, off, spawns) take over as the takeover key does, input still locked: the event
+  names the button, and the story tells the owner's commands as `owner` lines in time order. The
   button beside Land picks where Land lands: each click steps through the player's side's airbases
   and carriers, nearest first, then back to the nearest.
 - Two settings of the framework's own plugin set the keys: `Keys.Takeover` and `Keys.Panel` under
@@ -2251,8 +2273,8 @@ separate entry with `min` for each required fault.
   plugin logs both keys at load, as `Takeover key F6, panel key F7`.
 - A takeover taints the run from its first press. The runner sends nothing more, waits for the
   hand-back, the game's exit or the timeout, and ends INCONCLUSIVE
-  `owner: taken over by the player at mission time <s> s ...`, whatever else passed or failed. Run
-  it again for a verdict.
+  `owner: taken over by the player at mission time <s> s (t=<t>) with <key>, ...; run the scenario again for a verdict`,
+  whatever else passed or failed.
 
 ## A locked or idle PC
 
