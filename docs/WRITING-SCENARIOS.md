@@ -903,7 +903,7 @@ foreach ($mod in @('baseline') + ($mods.Keys | ForEach-Object { $_, 'baseline' }
         $verdict = Get-Content "$run/verdict.json" -Raw | ConvertFrom-Json
         $times = $verdict.records | Where-Object label -like '* frame time (ms)'
         # The template has three windows and records the mean and the p95 of each.
-        if ($times.Count -ne 6 -or $times.contaminated -contains $true -or $verdict.reason -match 'crashed') {
+        if ($times.Count -ne 6 -or $times.contaminated -contains $true -or $verdict.reason -match '^the game crashed') {
             $times = $null
         }
     }
