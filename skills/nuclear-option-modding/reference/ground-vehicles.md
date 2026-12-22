@@ -71,6 +71,9 @@ Start from the stock vehicle closest in mass:
   - A sling hook enables the root's first `BoxCollider` while the vehicle hangs and disables it on
     release (`GroundVehicle.cs:637-658`). If the first one is your hull box, the hull has no box
     after its first sling drop.
+  - A ramp drop uses up the spare box, so a later sling takes the next `BoxCollider` on the root.
+    Put the hull's own boxes on child objects, where the sling hook doesn't look, or use a mesh
+    collider (code reading).
 
 ## Turrets
 

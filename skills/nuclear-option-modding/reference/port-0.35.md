@@ -48,7 +48,13 @@ logs an error and is ignored (`NuclearOption/SafeEvent.cs:36-62`).
 | `DynamicMap.onShowTypesChanged` | static `SafeEvent` |
 | `PlayerSettings.OnApplyOptions`, `ThemeManager.ThemeGroupChanged`, `MissionSaveLoad.AfterSave` | static `SafeEvent` |
 | `DynamicMap.onMapChanged` | a normal event on the instance: `SceneSingleton<DynamicMap>.i.onMapChanged += ...`, again for each new map |
-| `UnitPart.onParentDetached`, `onPartDetached` | gone; use `UnitPart.OnDetach` |
+| `UnitPart.onParentDetached`, `onPartDetached` | gone; `UnitPart.OnDetach` covers both, with the difference below |
+
+`OnDetach` fires like the old `onParentDetached`: when the part breaks off itself and when it goes
+with a parent. For `onPartDetached`, which meant the part's own break, check `Broken` in the part's
+protected `attachInfo`. In simple physics a part that goes with its parent then breaks too, so
+`OnDetach` fires twice: handle the first and ignore the rest (`UnitPart.cs:228-233,403-417`,
+`AeroPart.cs:317-324`).
 
 ## Types and members
 

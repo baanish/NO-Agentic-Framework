@@ -38,7 +38,8 @@ Citations and markers follow [aircraft.md](aircraft.md).
 - A part that slides or telescopes must update its attach pose (`AeroPart.RefreshAttachInfo`), or
   `CheckAttachment` can break it off.
 - A powered attachment that must clean up subscribes to `UnitPart.OnDetach`, which also fires when a
-  parent part comes off (`UnitPart.cs:134,229-232`).
+  parent part comes off and can fire twice for one part ([port-0.35.md](port-0.35.md#events);
+  `UnitPart.cs:134,229-232`).
 
 ### Which physics mode an aircraft is in
 
