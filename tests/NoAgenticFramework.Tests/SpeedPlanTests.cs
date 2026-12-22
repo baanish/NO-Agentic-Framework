@@ -19,6 +19,10 @@ internal static class SpeedPlanTests
         ("own time steps beat the command line, which beats the scenario's speed, which beats the default", Precedence),
         ("--speed and --realtime apply to run, one at a time, to a speed above 0 up to 4", Flags),
         ("the speed line tells the speed, why and every switch the runner made, and not the game's", SpeedLine),
+        ("a run that kept up tells its played speed, with the boot, a freeze and a restart's loading left out", PlayedKeptUp),
+        ("a run whose scale changes is held to what each stretch asked for, not to its top speed", PlayedSwitches),
+        ("a run below 0.9x of what its changing scale asked for is called slow, and pointed at --headless only when that can help", PlayedSlow),
+        ("a trace with no running mission has no played speed", PlayedNothing),
     };
 
     const string Wait = "{ \"wait\": { \"path\": \"own.alive\", \"eq\": true }, \"timeout\": 5 }";
@@ -146,5 +150,37 @@ internal static class SpeedPlanTests
         ExpectText(SpeedPlan.Line(SpeedPlan.Report(new SpeedChoice(1, "--realtime"), 10, trace)), "Speed: 1x (--realtime).");
         Expect(SpeedPlan.Report(new SpeedChoice(1, "the scenario's own time steps set it"), 10, trace).Switches.Count == 0,
             "a scenario's own time steps are its author's, not switches the runner made");
+    }
+
+    /// <summary>25 s of play at 1x around a 7.6 s freeze and a restart that took 5.2 s to load.</summary>
+    static void PlayedKeptUp()
+    {
+        var report = SpeedPlan.Report(new SpeedChoice(1, "--realtime"), 10, LoadTrace("played_speed_restart.trace.jsonl"), headlessHelps: true);
+        ExpectText($"{report.Played}", "PlayedSpeed { Realised = 0.956, Asked = 1, RunningS = 24.9, Note =  }");
+        ExpectText(SpeedPlan.Line(report), "Speed: 1x (--realtime). Played at 0.96x of 1x asked, over 24.9 s of running mission.");
+        ExpectText(SpeedPlan.DigestLine(report)!, SpeedPlan.Line(report));
+    }
+
+    /// <summary>20 s at 1x, then 4x to the end, both kept.</summary>
+    static void PlayedSwitches() =>
+        ExpectText(SpeedPlan.DigestLine(SpeedPlan.Report(new SpeedChoice(4, "default"), 40, LoadTrace("played_speed_switches.trace.jsonl")))!,
+            "Speed: 4x (default). Played at 2.35x of 2.35x asked, over 37.1 s of running mission.");
+
+    /// <summary>About a second of play at 1x, then 4x, around a 19.8 s freeze.</summary>
+    static void PlayedSlow()
+    {
+        var trace = LoadTrace("played_speed_slow.trace.jsonl");
+        var report = SpeedPlan.Report(new SpeedChoice(4, "default"), 40, trace, headlessHelps: true);
+        const string played = " Played at 2.17x of 2.62x asked, over 1 s of running mission. Slow: below 0.9x of what was asked.";
+        ExpectText(SpeedPlan.Line(report), "Speed: 4x (default), sampled at 40 Hz on wall time. Switches: t=5.48 1 to 4; t=7.03 4 to 0; t=7.03 0 to 4."
+            + played + " Try --headless: no step takes a picture or video.");
+        ExpectText(SpeedPlan.DigestLine(report)!, "Speed: 4x (default)." + played + " Try --headless: no step takes a picture or video.");
+        ExpectText(SpeedPlan.DigestLine(SpeedPlan.Report(new SpeedChoice(4, "default"), 40, trace))!, "Speed: 4x (default)." + played);
+    }
+
+    static void PlayedNothing()
+    {
+        var report = SpeedPlan.Report(new SpeedChoice(1, "--realtime"), 10, LoadTrace("played_speed_slow.trace.jsonl").Where(r => r.Kind == RecordKinds.Event).ToList());
+        Expect(report.Played is null && SpeedPlan.DigestLine(report) is null, "events alone, with no sample, are no running mission");
     }
 }

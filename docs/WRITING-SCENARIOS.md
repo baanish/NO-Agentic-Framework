@@ -98,7 +98,8 @@ and restores 4x after. From a `freeze` through its `unfreeze` it switches nothin
 speed at launch (within 1 to 100), so samples stay as far apart in sim time as you wrote, except in
 a scenario with a `perf` bracket or `slices`: the rate is fixed at launch, so it keeps the written
 rate and its frame-time windows pay the same sampling cost as a 1x baseline. `story.md`'s header and
-`verdict.json` give the speed used and every switch.
+`verdict.json` give the speed asked for, every switch and the speed the run really played at
+(`docs/REFERENCE.md`, "Time and sampling").
 
 - `--realtime` (MCP `realtime: true`) is `--speed 1`. Use it for a mod's final check, to debug a
   step, and for breakup distributions: after a missile hit, 4x matched 1x up to the first breaks but

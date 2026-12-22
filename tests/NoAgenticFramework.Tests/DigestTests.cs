@@ -44,6 +44,7 @@ internal static class DigestTests
         },
         NotRun = new[] { "check   gone after the hit" },
         Noise = new[] { new NoiseLine("Error", "NoWingmen", "NullReferenceException", 2) },
+        Speed = new SpeedReport(1, "--realtime", 10, new List<SpeedSwitch>(), new PlayedSpeed(0.612, 1, 31, "Slow: below 0.9x of what was asked.")),
     };
 
     static void RoundTrip()
@@ -57,6 +58,7 @@ internal static class DigestTests
                 Failed.Headline,
                 "  player aircraft destroyed at t=8.5, during the step from t=1.3 to t=9 that did not pass",
                 "  check arrow: off by 40 at t=9",
+                "  Speed: 1x (--realtime). Played at 0.61x of 1x asked, over 31 s of running mission. Slow: below 0.9x of what was asked.",
                 "t=9     FAIL check   arrow: off by 40 at t=9",
                 "              state: ui.Arrow.count 1",
                 "end     NOT RUN check   gone after the hit",
@@ -66,6 +68,7 @@ internal static class DigestTests
                 Failed.Headline,
                 "  player aircraft destroyed at t=8.5, during the step from t=1.3 to t=9 that did not pass",
                 "  check arrow: off by 40 at t=9",
+                "  Speed: 1x (--realtime). Played at 0.61x of 1x asked, over 31 s of running mission. Slow: below 0.9x of what was asked.",
                 "  other-mod noise, not judged: 2 error lines from NoWingmen",
                 $"{folder}  story.md verdict.json"));
         }

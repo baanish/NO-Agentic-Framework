@@ -12,8 +12,15 @@ public sealed record SpeedChoice(double Speed, string Why);
 /// <summary>One time_scale write by the runner, as the trace holds it.</summary>
 public sealed record SpeedSwitch(double T, double From, double To);
 
-/// <summary>The speed a run used and every switch the runner made, as verdict.json keeps them.</summary>
-public sealed record SpeedReport(double Requested, string Why, int SampleHz, IReadOnlyList<SpeedSwitch> Switches);
+/// <summary>The speed a run asked for, every switch the runner made and the speed it really played at, as verdict.json keeps them.</summary>
+public sealed record SpeedReport(double Requested, string Why, int SampleHz, IReadOnlyList<SpeedSwitch> Switches, PlayedSpeed? Played = null);
+
+/// <summary>
+/// The speed a run really played at (<see cref="SpeedPlan.Played"/>): sim seconds per wall second over the
+/// <paramref name="RunningS"/> wall seconds the mission ran, the mean time scale asked for over the same seconds, and a note
+/// when it fell short, else empty. The note never changes a verdict.
+/// </summary>
+public sealed record PlayedSpeed(double Realised, double Asked, double RunningS, string Note);
 
 /// <summary>
 /// The sim speed a run plays at (decision 10): which speed, the 1x stretches the injected switches leave around the steps that
@@ -201,22 +208,81 @@ public static class SpeedPlan
 
     static double Number(TraceRecord r, string field) => r.Fields.GetValueOrDefault(field) is double value ? value : 0;
 
-    public static SpeedReport Report(SpeedChoice choice, int sampleHz, IReadOnlyList<TraceRecord> trace) =>
-        new(choice.Speed, choice.Why, sampleHz, choice.Speed > 1 ? Switches(trace) : new());
+    /// <summary>The share of the asked speed, to two decimals, below which a run is called slow.</summary>
+    public const double SlowBelow = 0.9;
 
     /// <summary>
-    /// The line story.md's header carries, so a reader can tell a 4x run from a 1x one: the speed and why, and for an
-    /// accelerated run each switch with the wall-time rate it sampled at.
+    /// The speed the mission really played at, from the trace's own clocks, or null when no mission ran. The mission runs from
+    /// the first sample (the plugin samples only a running mission) to the last record, and again from the first sample after
+    /// each restart. Time at scale 0 (a pause, a freeze, an end screen) is left out, since nobody asked it to pass. The asked
+    /// speed is the traced scale averaged over the same wall seconds, so a run whose scale changes is held to what each stretch
+    /// asked for. <paramref name="headlessHelps"/>: the run could be repeated with <c>--headless</c>, so a slow one says so.
+    /// </summary>
+    public static PlayedSpeed? Played(IReadOnlyList<TraceRecord> trace, bool headlessHelps)
+    {
+        double scale = 1, sim = 0, wall = 0, asked = 0;
+        (double T, double Wall)? last = null;
+
+        // Log records are left out: a collapsed run of repeats is written late with its first line's time.
+        foreach (var r in trace.Where(r => r.Kind is RecordKinds.Sample or RecordKinds.Event))
+        {
+            if ((last is not null || r.Kind == RecordKinds.Sample) && r.Fields.GetValueOrDefault(RecordFields.WallTime) is double at)
+            {
+                if (last is { } from && scale > 0)
+                {
+                    sim += r.T - from.T;
+                    wall += at - from.Wall;
+                    asked += scale * (at - from.Wall);
+                }
+
+                last = (r.T, at);
+            }
+
+            string name = r.Kind == RecordKinds.Event ? r.Text(RecordFields.Name) : "";
+            if (name == EventNames.TimeScale)
+            {
+                scale = Number(r, RecordFields.To);
+            }
+            else if (name == EventNames.MissionRestart)
+            {
+                last = null;
+            }
+        }
+
+        if (wall <= 0)
+        {
+            return null;
+        }
+
+        string note = Math.Round(sim / asked, 2) >= SlowBelow ? ""
+            : $"Slow: below {Format.Number(SlowBelow)}x of what was asked." + (headlessHelps ? " Try --headless: no step takes a picture or video." : "");
+        return new PlayedSpeed(Math.Round(sim / wall, 3), Math.Round(asked / wall, 3), Math.Round(wall, 1), note);
+    }
+
+    public static SpeedReport Report(SpeedChoice choice, int sampleHz, IReadOnlyList<TraceRecord> trace, bool headlessHelps = false) =>
+        new(choice.Speed, choice.Why, sampleHz, choice.Speed > 1 ? Switches(trace) : new(), Played(trace, headlessHelps));
+
+    /// <summary>
+    /// The line story.md's header carries, so a reader can tell a 4x run from a 1x one: the speed and why, for an accelerated
+    /// run each switch with the wall-time rate it sampled at, and the speed it really played at.
     /// </summary>
     public static string Line(SpeedReport report)
     {
         string speed = $"{Format.Number(report.Requested)}x ({report.Why})";
         if (report.Requested <= 1)
         {
-            return $"Speed: {speed}.";
+            return $"Speed: {speed}." + PlayedText(report);
         }
 
         string switches = report.Switches.Count > 0 ? string.Join("; ", report.Switches.Select(s => $"t={Format.Number(s.T)} {Format.Number(s.From)} to {Format.Number(s.To)}")) : "never switched";
-        return $"Speed: {speed}, sampled at {report.SampleHz} Hz on wall time. Switches: {switches}.";
+        return $"Speed: {speed}, sampled at {report.SampleHz} Hz on wall time. Switches: {switches}." + PlayedText(report);
     }
+
+    /// <summary>The digest's line, the story's without the switches; null for a run that recorded no played speed.</summary>
+    public static string? DigestLine(SpeedReport? report) => report?.Played is null ? null
+        : $"Speed: {Format.Number(report.Requested)}x ({report.Why})." + PlayedText(report);
+
+    static string PlayedText(SpeedReport report) => report.Played is not { } played ? ""
+        : $" Played at {Format.Number(played.Realised)}x of {Format.Number(played.Asked)}x asked, over {Format.Number(played.RunningS)} s of running mission."
+            + (played.Note.Length > 0 ? " " + played.Note : "");
 }
