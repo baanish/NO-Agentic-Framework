@@ -57,7 +57,7 @@ NuclearOption.exe (offline single-player host)
 | `InputLock.cs` | In game, every frame of a run or launch session launched with `-agenticLockInput` (all but `launch --input`) | Switches off every Keyboard and Joystick map on the player's Rewired player and Rewired's Mouse controller, and holds `GameplayUI.AllowPauseKeybind` false while `GameplayUI.Update` runs, re-asserting the maps and the mouse each frame; on quit re-enables only the maps and mouse it switched off. Writes `input_locked` and `input_released` with the maps it holds, and `human_input` on a key or mouse press; the per-sample `focused` flag is Observation's. Details in decision 7. |
 | `Trace.cs` | In game, end of frame | `trace.jsonl`, written with the game's own Newtonsoft.Json (no new dependency): samples at 10 Hz, a truth record beside each sample when the run was launched with `-agenticTruth`, events, every command received, and log records. Flushed per line. Keeps the latest sample for `state`; sampling pauses while the gate reads not ready. |
 | `UiReadback.cs` | In game | For each watched GameObject name, every instance whose `Graphic.enabled` and `activeInHierarchy` are true: `visible`, `x_px`, `y_px` (the centre of the rect's screen bounds, top-left origin like the PNGs), `w_px`, `h_px`, `rot_deg` (the rect's up axis as drawn, from its corners projected to the screen, so a rect mirrored by scale reads as drawn, counter-clockwise from screen up), `alpha` (the graphic's colour alpha times its CanvasRenderer alpha, which `CrossFadeAlpha` fades, times every enabled parent CanvasGroup alpha, up to one that ignores its parents), `canvas` (every Canvas above it enabled), `culled` (`CanvasRenderer.cull`: a RectMask2D it lies wholly outside), `text` (TextMeshPro or UI.Text only). `visible` is true only when `canvas` holds, it isn't culled, that alpha is above zero, and the rect is at least partly on screen (`ObservationRules.UiVisible`). Each sample also carries `screen` (`w_px`, `h_px`). While any name is watched, every sample finds the instances through the CanvasRenderers on active GameObjects (every Graphic has one, a native type is found without scanning every script, and only an active one is listed), and reads each instance's parent chain then, so an instance a mod has just made, moved or switched on is in it. A renderer's name is read when it first appears after the first sample, again over its first second (a mod may rename a clone a frame after making it), and every sample while it carries a watched name, so one renamed away drops out; when the renderers are the very ones of the sample before, nothing was made, destroyed, switched on or off, and only those names are read. A sweep also reads a slice of the names every sample, sized so that every name is read once a second, so an object renamed to a watched name later, or a GameObject with that name that gets its Graphic later, shows within a second and one sample, or two seconds and one sample when the renderers change meanwhile, since a change shifts the sweep's place in the list (measured on a war mission with a UI watch on the stock HUD: median `sample_ms` 0.73 ms with the sweep and 0.73 ms without, p95 0.90 against 0.89; on the fixture scenarios 0.38 ms either way, against 4.1 to 4.4 ms for a per-sample search of every Graphic). The cost shows in `sample_ms`, and a run that watches nothing searches nothing. `watch` answers each name with how many Graphics carry it, inactive ones included, and refuses a name none carries with the closest names that exist; `ui` lists the graphics under active canvases with their path and `visible`, filtered by part of a name. |
-| `GameAi.cs` | In game, main thread and fixed step | Decision 1's depth 1. `ai`: `pin` holds a fixed-wing AI's target through a prefix on the private `AIPilotCombatModes.AssessHQTargets`, which for a pinned AI weighs only that target, scoring each station as `CombatAI.ChooseHQTarget` scores one, with no bravery veto, and gives its HQ a track on the target when it has none; `path` switches the AI pilot to `AgenticPathState`, a `PilotBaseState` flying AutoAim through the points; `release` drops both, handing a path's pilot to a new `AIPilotCombatModes` (the old one's `LeaveState` dropped its missile-warning handler, which only its constructor adds). `analyze` and `suggest` call `CombatAI.AnalyzeTarget`, `InterceptViability` and `ChooseHQTarget` for the player from its HQ's tracks. The truth block's AI list. A missing private member disables only `ai`, and `ready` names it |
+| `GameAi.cs` | In game, main thread and fixed step | Decision 1's depth 1. `ai`: `pin` holds a fixed-wing AI's target through a prefix on the private `AIPilotCombatModes.AssessHQTargets`, which for a pinned AI weighs only that target, scoring each station as `CombatAI.ChooseHQTarget` scores one, with no bravery veto, and is refused until its HQ tracks the target; `path` switches the AI pilot to `AgenticPathState`, a `PilotBaseState` flying AutoAim through the points; `release` drops both, handing a path's pilot to a new `AIPilotCombatModes` (the old one's `LeaveState` dropped its missile-warning handler, which only its constructor adds). `analyze` and `suggest` call `CombatAI.AnalyzeTarget`, `InterceptViability` and `ChooseHQTarget` for the player from its HQ's tracks. The truth block's AI list. A missing private member disables only `ai`, and `ready` names it |
 | `Truth.cs` | In game, beside every sample of a run that reads truth, and on `state tier=truth` | The truth tier of decision 5: the block with `GameAi`'s AI list, every mission or spawned unit, every missile in flight and whether a side hostile to the player tracks the player's aircraft; written only into truth records and the `state` reply, never into a sample |
 | `LoopbackGroup.cs` | In game, every frame of a group peer (a `peer.json` beside its trace) | Decision 11's private loopback group: the bind prefix on `UdpSocketFactory.GetBindEndPoint`, the run token as the host's password and its own connection's client password, the host's `LagUdp` values, the peer proof as the framework's own Mirage message, the error-rate kick count, the `net` block of each sample, and the group's gate in place of the single-player one |
 | `Shared/GroupRules.cs` | Unity-free, compiled by plugin, runner and tests | The group's shared rules: `peer.json`'s fields, the bind address, the proof's HMAC, the commands a group refuses, the group gate's states and reasons, the `net.*` and `peer.alive` paths |
@@ -90,32 +90,7 @@ NuclearOption.exe (offline single-player host)
 | Scenario files | Each mod's repo, `tests/agentic/` | `<check>.scenario.jsonc`, plus `<check>.mission.json` when no template fits. Versioned with the mod, so a check changes in the same commit as the behaviour it checks. |
 | Agent docs | Framework repo | `AGENTS.md` and `docs/WRITING-SCENARIOS.md`, harness-neutral: read `story.md` first, search the trace with `no-agentic trace` for the lines one question needs, what UI readback can't see. |
 
-**Commands.** Each takes `k=v` strings and returns one JSON object. While the gate reads not ready, every command except `ready` and `quit` refuses with that reason. A scenario's command steps and `no-agentic call` send the same commands.
-
-| Command | Arguments | Does |
-| --- | --- | --- |
-| `ready` | | Ready flag (`ready:false` with the gate state while the mission loads, and until the observation events are bound to the player aircraft), loaded mission name, aircraft type, game state, loaded plugins (guid, name, version, path), bound events (`bound`), disabled commands with the missing member |
-| `state` | `tier=player\|truth` | The latest sample as one JSON object, `own`, `contacts` and `threats` included (`t`, `rt` and `f` too); `tier=truth` adds the `truth` block beside it, read when called. A call, not a scenario step: steps read the trace |
-| `fly` | `mode=hold\|takeoff alt_msl_m= hdg_deg= throttle=` (throttle required: the cruise setting is 0.99 to 1.0 on Fighter1, COIN and EW1, which is afterburner on the Fighter1), `mode=ai [target=<UniqueName>]`, `mode=land`, `mode=taxi`, `mode=off` | Every mode but `off` flies a fixed-wing only and is refused on a helicopter or tiltwing, naming its autopilot. `hold` engages Fly's hold on one heading; `off` lets go. `ai`, `takeoff` and `land` hand the player's pilot to the game's own combat, takeoff and landing AI (decision 1, depth 3): `ai` in the air only, its `target` held through `ai pin`'s prefix and refused until the player's side has an accurate track on it; `takeoff` from a runway of the nearest airbase of the player's side, ending in the hold it names at 75 m above the ground, gear up; `land` to the nearest airbase of the player's side with a runway it can use, refused without one, ending stopped on the ground in the game's parked state, zero throttle and full brakes held until a later `fly` command or `act hold=Throttle`. `taxi` hands it to the game's taxi AI on the ground at an airbase of the player's side: before the first takeoff to the end of the takeoff runway nearest the jet, parked there, where `takeoff` starts; after it from the landing runway by an exit ahead to the airbase's service point, parked there; refused with no airbase in range, no takeoff runway, or after a landing with no runway exit ahead. A refusal leaves the flight as it was, except a `land` with no runway it can use, which the landing state finds only once it starts: an earlier hold is kept, an earlier hand-off is not. `fly.mode` reads the mode |
-| `act` | exactly one of `station=<i>`, `target=<UniqueName>`, `fire=<s>`, `gear=up\|down`, `flares=<s>`, `chaff=<s>`, `jammer=<s>`, `eject=true`, or `hold=<action> dir=+\|- seconds=<s>` or `hold=<axis> value=<-1..1> seconds=<s>` (a hold lasts at most 30 sim seconds) | Discrete actions through the calls `PlayerControls` makes (decision 7). `station`: `Aircraft.SetActiveStation` and `CombatHUD.ShowWeaponStation`, as Next Weapon does; refused out of range with the aircraft's stations listed, each with the jsonKey of the missile it launches. `target`: `CombatHUD.DeselectAll` then `SelectUnit`, so the unit is the whole target list; refused for a unit with no HUD marker yet. `fire`: `Pilot.Fire` every frame for that long, which launches again each fire interval; refused with no station, with a gear or ground safety on (`WeaponStation.SafetyIsOn`), out of ammo, and for a guided missile with an empty target list, which the game would launch unguided 50 km ahead. The hold ends early once another station is selected or its guided missile loses its last target, which the act would have refused. A target with no HQ gets a fresh track from the player's HQ as the act fires, since no radar sees such a unit and an IR seeker drops a target its HQ has no position for. `gear`: `SetGear`, only in the air and only from locked up or down. `flares`, `chaff` and `jammer`: Next Countermeasure presses select the flare, chaff or radar jammer station (the jammer, a countermeasure against ARH and SARH seekers, jams while the trigger is held, on the aircraft's power), then the countermeasure trigger held, only in the air, and held with none left too, as a player can, so a check can show release stops when they run out; refused naming what the aircraft carries. `eject`: `StartEjectionSequence`, and stopped at an airbase of the player's side the game's end of a sortie: it returns the aircraft to the side's inventory, `returned`. `hold`: presses the `InputController` button for that direction of that action for that many sim seconds, a held input the game and mods read through Rewired (decision 7); refused for an action the controller doesn't carry, and while an earlier hold is still down |
-| `spawn` | `kind=missile\|aircraft\|vehicle\|ship type= faction= target=own\|none\|<UniqueName> back_m= left_m= down_m= speed_mps= name=` (offsets 0 when left out; `speed_mps` required for a missile or aircraft; `target`, a missile's, defaults to `own`, and `none` spawns it with no target, flying the player's heading; `down_m` and `speed_mps` refused for a vehicle or ship) | Placed in the player's level heading frame, facing its heading. A missile: gives its HQ a track on the target (`CmdUpdateTrackingInfo`), then `Spawner.SpawnSavedMissile` aimed at the target, then copies the missile's transform pose onto its Rigidbody (spike D); answers its id, name and range. An aircraft, vehicle or ship: a mission unit through `Spawner.SpawnSavedUnit`, which registers `name` as its UniqueName; an aircraft flies at `speed_mps`, its AI pilot starting in combat, a vehicle sits on the ground and a ship on the sea, both holding position, found by a cast straight down onto the statics; a vehicle or ship with no `faction` is inert, with no HQ; answers its id, name and range. Refuses an aircraft with no faction (the game's missile code reads an aircraft target's HQ, MissileWarning.cs:86, ARHSeeker.cs:133), a type of another kind, a faction the mission lacks (with the ones it has), a name a live unit already has, land for a ship and sea for a vehicle, and a target without a UniqueName |
-| `config` | `guid= section= key= [value=] [dry_run=true]` | Read (`value` as BepInEx writes it, and `type`), or set through `ConfigEntryBase.BoxedValue` (raises `SettingChanged`), traced as a `config_set` event. With `dry_run` it converts the value as a set would and answers it as BepInEx writes it, setting nothing (the ready gate's check; a step takes no `dry_run`). Refuses a plugin that isn't loaded and a setting it doesn't bind, each with the valid list, and a value that doesn't convert to the setting's type |
-| `watch` | `ui=<name>[,<name>] [absent_ok=true]` | Add UI names to the readback (no dot or comma in a name); answers every watched name with how many scene Graphics carry it, inactive ones included. Refuses, adding nothing, a name no Graphic carries (a typo, a container, a clone not made yet), with the closest names that exist; `absent_ok=true` watches it instead, listed with no instances until one appears, so a check can assert an element never shows. The runner sends a refused watch once more after the next sample, so a name is judged at the first sample after its watch and a clone made in the frame the watch landed still counts |
-| `ui` | `[filter=]` | Discovery, a call and not a step: the Graphics under active canvases whose GameObject name holds `filter` (any case), each with its path from the scene root and `visible` now, by path; at most 250, with `more` counting the rest |
-| `screenshot` | `name=` (letters, digits, `_`, `-`) | Answers `accepted` and `file`; at the end of that frame writes `shots/<name>.png` and `shots/<name>.json` (a sample from the same frame, with the camera's pose in a `camera` block), then a `screenshot` event with `file`, `w_px`, `h_px` |
-| `camera` | `mode=orbit target=<UniqueName>\|own distance_m= hdg_deg= pitch_deg=`, `mode=free x= z= alt_msl_m= hdg_deg= pitch_deg=`, or `mode=game` | Frames screenshots through the game's own camera states (decision 8). `orbit`: `SetFollowingUnit`, then the Camera Control panel's controlled camera with its pivot level, the camera `distance_m` from the unit looking at it, `hdg_deg` clockwise from its nose and `pitch_deg` above it (negative below); refused for a unit not alive and an enemy the player's side has no accurate track on. `free`: `SetCameraPosition` at a global point, looking along `hdg_deg` and `pitch_deg`. `game`: the player's aircraft followed from the cockpit, as a spawn sets it. Refuses a pitch outside -90 to 90 and a distance not above 0 (`CameraRules`) |
-| `video` | `name= seconds= fps= resolution= [crf=]` | Starts recording game frames into `videos/<name>.rgb` and reports completion with a `video` event. In a scenario, the runner encodes and verifies `videos/<name>.mp4` before deleting the raw frames |
-| `hangar` | exactly one of `open=<airbase>`, `select=<aircraft jsonKey>`, `buy=true`, `livery=<name>`, `weapon=<mount jsonKey\|none> station=<i>`, `fuel=<0..1>`, `fly=true`, `close=true` | For a player with no aircraft: drives the aircraft selection menu as a player's clicks do (decision 7), joining the airbase's faction from the faction screen on `open`, and answers with the menu's state as the sample's `hangar` group has it (`fly` answers the jsonKey it flew). Refuses what the menu disables for a player, a choice the menu doesn't offer (with the ones it does), and a call that throws in the game (with the exception) |
-| `handoff` | `[mute=true]` | Pauses the mission, opens the free camera and gives input back to the player in offline single player, with the game's sound only in a `--sound` session. Use `mute=true` to keep sound off there too |
-| `mark` | `label=` | Writes a mark event for slicing the trace, and logs `mark <label>` at Info so `LogOutput.log` and `player.log` line up with it |
-| `time` | `scale=<number from 0 to 4>` | Set sim speed through `TimeScaleManager.Scale`, traced as `by: agentic`; 0 pauses, 1 is normal, any value outside the range is refused |
-| `restart` | | Answers `accepted`; lets go of Fly, the held buttons, the old mission's missiles and the AI pins, then `MissionManager.RestartMission`, the game's Restart Mission button, reloads the mission while the gate reads not ready; a `mission_ready` event marks the new mission running with every subscription rebound |
-| `ai` | exactly one of `pin=<UniqueName> target=<UniqueName>\|own`, `path=<UniqueName> points=x,z,alt_m;...`, `release=<UniqueName>` | Scripts a fixed-wing game AI aircraft of a faction. `pin`: its combat AI weighs only that target, from now on and at once (decision 1); refused for a target with no faction or on its own side, for an AI not in its combat, taxi or takeoff state, and when the AI's HQ has no accurate track on the target (none, or one frozen more than 1,000 m from it). `path`: flies it through the global points in order, each reached within 1,000 m measured level, then round the last, at its cruise throttle, or a helicopter through AutopilotHelo's AutoAim at its own speed, each reached within 100 m, hovering at the last; its truth `state` reads `agentic path`. `release`: drops both, a path's aircraft going back to a fresh combat AI; answers what it released |
-| `analyze` | `target=<UniqueName>` | A shot from the player's selected station at that unit, judged from the player's HQ's track: `CombatAI.AnalyzeTarget`'s `opportunity` and `threat`, `InterceptViability` as `intercept` for a missile, `range_m` to the known position with the weapon's `min_range_m` and `max_range_m`, `angle_deg` off the nose with its `max_angle_deg`, the player's `speed_mps` with its `min_speed_mps`, and the verdict `valid` with `why` (`AiRules.Shot`). Refuses no station, a station with a safety on or out of ammo (as `act fire` does), a unit of the player's own side, and a unit its HQ has no accurate track on (a unit with no HQ is judged from where it is) |
-| `suggest` | | What `CombatAI.ChooseHQTarget` picks for the player from its HQ's tracks, stations and bravery: `target`, `station`, `weapon`, `opportunity`, `out_of_ammo`. A call, not a step |
-| `catalog` | `kind=missile\|aircraft\|vehicle\|ship\|loadout`, or `kind=hardpoints type=<aircraft jsonKey>` | jsonKeys from `Encyclopedia`, including any a content addon registered; for `hardpoints`, the aircraft prefab's `WeaponManager.hardpointSets` in savedLoadout order, each with its default mount and the mounts the loadout menu offers (key, name, weapon, count, and the missile type `own_launch` carries), a content addon's included |
-| `perf` | `[label=]` | The frame-time sampler: from the first `perf` on, every frame's unscaled time (`Time.unscaledDeltaTime`) kept in memory, never sent per frame; with a label, a `frames` event under it summing up the frames since the previous `perf` (decision 5), then, labelled or not, counting afresh. A slices step brackets each slice with a `perf` and a labelled one (decision 4) |
-| `quit` | | Flush the trace, give back the input maps InputLock switched off, `Application.Quit` |
+**Commands.** Each takes `k=v` strings and returns one JSON object. While the gate reads not ready, every command except `ready` and `quit` refuses with that reason. A scenario's command steps and `no-agentic call` send the same commands. [`docs/REFERENCE.md`](REFERENCE.md) describes them, and `no-agentic lint --list` prints the arguments each step takes.
 
 **Run folder** (`.agentic/runs/<stamp>-<scenario>/` in the mod repo; the runner writes `.agentic/.gitignore` holding `*` on first use, so a mod repo needs no edit): `story.md`, `verdict.json`, `run.json`, `trace.jsonl` (gzipped to `trace.jsonl.gz` once the verdict is decided and the restore has finished, unless the run ends INCONCLUSIVE `harness:`), `player.log`, `LogOutput.log`, `shots/`, `outputs/<mod>/` (what mods with a known output path wrote, decision 9). In `clean` and `mirror`, `profile/` exists while the session is live. After the game exits and restore runs, normal completion, `stop` and abandoned-session recovery copy its `LogOutput.log` to the run root and delete the whole profile. Groups do this for each `peers/<name>/`, keeping each log beside its peer's trace. Log checks and story writing read those kept logs; `digest` reads only `verdict.json`. In `live`, `snapshot/` and `live.json` remain (the install's `LogOutput.log`, `config/` and `cache/` as they were before the run, and the files the run creates in the install).
 
@@ -131,7 +106,7 @@ A run folder holds the player's Steam name and SteamID (in `player.log`, `LogOut
 - A Harmony prefix on `PilotPlayerState.FixedUpdateState` runs while Fly is engaged. It keeps the game's GLOC step (`pilotStrength = gloc.SimulateGLOC(pilot.gForce)`, PilotPlayerState.cs:64, through two field refs), calls AutoAim toward a point 5 km ahead on the target heading at the target altitude, and skips the original. AutoAim calls `FilterInputs` itself (AutopilotPlane.cs:122), so fly-by-wire runs once per step, as it does for AI pilots.
 - AutoAim's yaw error turns the nose onto the heading (AutopilotPlane.cs:82) while its pitch and roll steer the ground track there, so in a crosswind it flew wing low, holding a sideslip with the rudder and 7 to 9 degrees of bank against the drift. A `Priority.First` prefix on `ForwardFlightController.ApplyInputs` replaces that yaw error, during the hold's AutoAim only, with the sideslip against the air, so the hold crabs into the wind with the wings level. In calm air the two errors agree.
 - A `Priority.Last` postfix on `PlayerThrottleAxis1Controls` writes `ControlInputs.throttle` and pins the private `simulatedThrottle` through the player's own mapping (`PlayerSettings.throttleUseNegative`, then `invertCollective` on a collective, PilotPlayerState.cs:271-279; the hand-back from a game AI state does the same). A physical throttle axis resting past 0.5 would otherwise drag `simulatedThrottle` at deltaTime per frame (PilotPlayerState.cs:249-253), and `fly mode=off` would snap.
-- Fly holds a fixed-wing only: `AutopilotHelo` and `AutopilotTiltwing` override only the 5-argument AutoAim, the 9-argument overload being an empty virtual on them (Autopilot.cs:284-294), so `fly` refuses a helicopter or tiltwing in every mode but `off`, naming the autopilot it flies with.
+- Fly's aim-point hold is fixed-wing only: `AutopilotHelo` and `AutopilotTiltwing` override only the 5-argument AutoAim, the 9-argument overload being an empty virtual on them (Autopilot.cs:284-294), so a helicopter has holds, a takeoff and a landing of its own, and `fly` refuses a tiltwing in every mode but `off`.
 - The pilot never leaves `PilotPlayerState`. Leaving it nulls `CombatHUD.aircraft` for good (PilotPlayerState.cs:44-50), which would blank every HUD mod under test.
 
 NO-Autopilot is tested like any other mod. Spike B measured the AutoAim hold at worst 2.95 m and 0.26 deg over 60 s on Fighter1, COIN and EW1, so the framework carries no PID controller of its own.
@@ -152,7 +127,7 @@ Depth 3 in detail (`Handoff.cs`, `Shared/FlightRules.cs`):
 - The hand-off never calls `PilotPlayerState.LeaveState` or `EnterState`: it sets `Pilot.currentState` to the new AI state and calls only that state's `EnterState`, and gives back by calling the AI state's `LeaveState` and setting `currentState` back to the pilot's own `playerState`, whose GLOC component, HUD and private state were never touched. LeaveState's GLOC reset still runs at the hand-off. So `CombatHUD.aircraft`, its markers and the flight HUD stay up with no patch, and no GLOC component leaks: NO-Autopilot patches `LeaveState`, `FlightHud.EnableCanvas` and `EnterState` (PreventLeaveStateCleanup, KeepFlightHudAlivePatch, FixGLOCLeakPatch) because it switches through `Pilot.SwitchState`; its code is credited as the approach, and none is copied, so no third-party notice is needed. Live: the fixture's arrow, which reads `CombatHUD.aircraft`, pointed within 0.2 deg of an incoming missile while the AI flew, and the flight HUD's `compass` stayed visible through every hand-off and back.
 - The ticks start once per pilot (`StartSlowUpdateDelayed` on the private `Pilot.SlowCheck_*`, as `SetStartingAiState` does) and run on after the hand-back with nothing subscribed. Each hand-off builds its state new, and fills the pilot's AICombatState and AILandingState as `SetStartingAiState` does (Pilot.cs:278-279), since landing switches to combat (AIPilotLandingState.cs:443, 468) and combat to landing (AIPilotCombatModes.cs:290, 353) without a null check; the game fills taxi and takeoff itself before it switches to them.
 - Ejection: a prefix on `Aircraft.StartEjectionSequence` refuses every ejection while an AI state flies the player's jet, a mod's, a mission's Remove Unit outcome's and the radial menu's included (logged once per hand-off as a Warning naming the method that asked; the taxi's own disembark at Info); `act eject=true` gives the pilot back first, so the player's own eject goes through, and a scenario testing a mod's eject gives the pilot back first.
-- Switches: a prefix on `Pilot.SwitchState` applies the rules to each switch the AI state makes on its own, changing the state a park or a fresh approach switches to. A dead pilot is given back and then switched to no state as a dead player is; any other switch to no state or the parked state gives the pilot back; in `ai` the combat AI's turn home to land (low fuel, or 15 s with no target) is refused, so it stays in combat; in `takeoff` the hand-over to combat at 75 m above the ground becomes the hold the step named, gear up as the combat state's own entry raises it; in `land` the hand-over to taxi (whose stop disembarks the pilot) becomes the game's parked state, brakes on and stick centred, and an abort or inbound missiles become a fresh approach. A landing ends in the game's parked state with zero throttle and full brakes once the aircraft is stopped on the ground whatever its state, since the landing state's own way out of a stop off the runway or short of it is an ejection (AIPilotLandingState.cs:381-389, 542). Parking persists until a later `fly` command, `act hold=Throttle`, a takeover (decision 7), eject, restart or the end of the run. The aircraft destroyed also gives the pilot back.
+- Switches: a prefix on `Pilot.SwitchState` applies the rules to each switch the AI state makes on its own, changing the state a park or a fresh approach switches to. A dead pilot is given back and then switched to no state as a dead player is; any other switch to no state or the parked state gives the pilot back; in `ai` the combat AI's turn home to land (low fuel, or 15 s with no target) is refused, so it stays in combat; in `takeoff` the hand-over to combat at 75 m above the ground becomes the hold the step named, gear up as the combat state's own entry raises it; in `land` the hand-over to taxi (whose stop disembarks the pilot) becomes the game's parked state, brakes on and stick centred, and an abort or inbound missiles become a fresh approach. A landing ends in the game's parked state with zero throttle and full brakes once the aircraft is stopped on the ground whatever its state, since the landing state's own way out of a stop off the runway or short of it is an ejection (AIPilotLandingState.cs:381-389, 542). Parking persists until a later `fly` command, any `act hold`, a takeover (decision 7), eject, restart or the end of the run. The aircraft destroyed also gives the pilot back.
 - The HUD follows the AI: the combat AI selects a station by writing `weaponManager.currentWeaponStation` (AIPilotCombatModes.cs:234, 404), and only `CombatHUD.ShowWeaponStation` rebinds the HUD's weapon UI and status panel (CombatHUD.cs:382-405), so every frame of a hand-off shows the station the AI holds, guarded as the game guards its own call (the HUD showing this aircraft), and the give-back sets the station active as Next Weapon does. `ai` deselects the HUD's targets as it starts and the AI's targets as it ends, since the AI fills the target list without drawing a marker selected.
 - Missile warnings: the combat AI keeps the player's own `MissileWarning.knownMissiles` as its alert list (AIPilotCombatModes.cs:127) and its 1 s `ChooseEvadeMode` drops a missile no longer aimed at the jet without raising anything (:1019-1025), while `offMissileWarning` comes only from `MissileWarning`'s own pass, at most every 0.2 s (MissileWarning.cs:70-74, 104-117). A missile ending between the two would get no `warning_off` and stay in the HUD's threat list, so a prefix on `ChooseEvadeMode` runs `MissileWarning`'s pass first whenever it holds a missile the AI would drop. The takeoff is the game's own `AIPilotTakeoffState`.
 - `fly mode=ai` assesses its targets at once rather than at its first 5 s tick, and `target=` pins its own combat AI through `ai pin`'s prefix, refused until the player's side has an accurate track (the prefix never gives a track).
@@ -368,7 +343,7 @@ The rest of the truth block (`Truth.cs`):
 **Why.**
 - The player tier copies the vanilla HUD's rules (live tracks show the true position, frozen after 4 s), the rule a fair-play HUD mod follows. A check therefore compares a mod against what the game itself shows.
 - Truth in its own block lets a fair-play check put both side by side without an agent mistaking one for the other.
-- Unit-suffixed names remove the traps in the game's own numbers: MSL versus AGL, track versus heading, `g_kin` versus the HUD's load factor (HUD-derived values would come under their own names; see Later). The same names are the scenario paths, so lint knows every valid one.
+- Unit-suffixed names remove the traps in the game's own numbers: MSL versus AGL, track versus heading, `g_kin` versus the HUD's load factor (HUD-derived values would come under their own names). The same names are the scenario paths, so lint knows every valid one.
 - A subscription made once would go silent after the first restart, and a check would read that silence as "no missile, no launch". Rebinding plus the bound-set gate turns it into INCONCLUSIVE.
 - JSONL keeps nested state, events, commands and logs in one file the runner and jq read directly, and a crash still leaves a usable partial trace.
 
@@ -480,7 +455,7 @@ Screenshots:
 | --- | --- | --- | --- |
 | `clean` | NoAgenticFramework and the mods under test (build folders or named installed folders), in a throwaway Doorstop profile | nothing | the fresh build in isolation |
 | `mirror` (default) | `clean` plus every enabled plugin and config from the install, build swapped in for the installed copy, throwaway profile | nothing | the fresh build against the real mod stack (conflicts) |
-| `live` | the real install exactly as it is, NoAgenticFramework added to `BepInEx/plugins` for the run and removed after; the `LogOutput.log`, configs and BepInEx cache files that existed before the run snapshotted and restored | NoAgenticFramework, the framework's `BepInEx.cfg` keys (`WriteUnityLog` among them), the scenario's seeds and NOBlackBox's `OutputPath`, for the run | the installed artifact itself (after `Build.ps1 -Install`, a NOMM install, a release) |
+| `live` | the real install exactly as it is, NoAgenticFramework added to `BepInEx/plugins` for the run and removed after; the `LogOutput.log`, configs and BepInEx cache files that existed before the run snapshotted and restored | NoAgenticFramework, the framework's `BepInEx.cfg` keys (`WriteUnityLog` among them), the scenario's seeds and NOBlackBox's `OutputPath`, for the run | the installed artifact itself (after `Build.ps1 -Install`, a NOMM install, a release), as a last resort after `mirror` for debugging in the real game folder |
 
 For `clean` and `mirror`, the runner builds `<run>/profile/BepInEx/`:
 - `core/`, copied from the install (1.8 MB).
@@ -665,17 +640,6 @@ Also measured: `RestartMission` takes about 1.2 s and picks up mission edits mad
 
 Spike D rests on the decompile. `SpawnSavedMissile` sets the missile's HQ from the faction (Spawner.cs:523). `StartMissile` calls `TargetIDChanged` (Missile.cs:804), which reaches `LockedByMissile` only with a non-null HQ and a seeker with `triggerMissileWarning` (Missile.cs:1171-1184). The warning then needs the missile within 5,000 m with line of sight (MissileWarning.cs:22, 83). A faction-less owner would give a null HQ and no warning, ever. The live spike added the two `spawn` changes in the table above.
 
-## Later
-
-Unordered; each lands with the framework test that exercises it:
-- **Control runs.** `--control` reruns a scenario with its `"control"` config (for example Enabled false) and passes only if exactly the declared checks fail.
-- Re-judging a stored trace offline with an edited scenario: the interpreter already runs outside the game, so this covers every step except command steps.
-- k-of-N repeats (a measurement scenario run N times is the first form).
-- HUD-derived fields (`g_hud`, HUD AoA, missile envelope).
-- Log attribution through Harmony patch targets; a known game-noise list per build.
-- Replay mining for calibration: a deterministic Tacview ACMI parser (NOBlackBox recordings; truth positions at 5 Hz, launcher inferred from spawn position, locks recorded only with two or more targets) turns recordings into compact tables of launches, kills, engagements and per-missile outcomes, with player names and SteamIDs hashed before anything reaches a model; a cheap model reads only those tables, and the main agent reads only its findings. Used to calibrate scenario templates, check tolerances, and validate the game-AI layer's oracles against real fights. NOBlackBox has no license, so only its output is read, never its code.
-- A redacted, shareable run bundle.
-
 ## Excluded on purpose
 
 - A NO-Autopilot fork, or requiring any third-party mod for the framework to work.
@@ -695,139 +659,6 @@ Unordered; each lands with the framework test that exercises it:
 - JSON Schemas, a semver'd contract document, or a mission generator library: templates plus the five-rule lint.
 - Daemons, job queues and retry layers.
 - Linux and headless dedicated-server clients.
-
-## Example scenario
-
-Check: NO Missile Indicators gives a missile closing from behind-left, off screen, exactly one visible arrow pointing at the game's HUD marker for it. The arrow is gone once the missile is, and the mod survives the hit (the `Disabled after an error` shoot-down bug). The mod needs no change.
-
-**Mission:** the framework's `airborne` template (excerpt; the template carries the full faction and settings objects):
-
-```json
-{
-  "JsonVersion": 6,
-  "aircraft": [{ "type": "Multirole1", "faction": "Primeva", "UniqueName": "Agentic_Own", "playerControlled": true,
-                 "globalPosition": {"x": 27342, "y": 3000, "z": -25992}, "rotation": {"x": 0, "y": 0, "z": 0, "w": 1},
-                 "startingSpeed": 220, "fuel": 1.0 }],
-  "factions": [{"factionName": "Boscali"}, {"factionName": "Primeva"}],
-  "objectives": [{"Type": "None", "UniqueName": "Mission Start", "Hidden": true, "Outcomes": []}]
-}
-```
-
-Both factions are present, so `spawn faction=Boscali` gets a hostile HQ (`FactionRegistry.HqFromName` returns null for a faction the mission lacks).
-
-**Scenario:** `NO-Missile-Indicators/tests/agentic/missile_behind_left.scenario.jsonc`
-
-```jsonc
-// A missile closing from behind-left, off screen, gets one visible arrow that points at the
-// game's HUD marker for it, and the arrow is gone once the missile is. The built-in log check
-// covers the shoot-down path ("Disabled after an error").
-{
-  "mission": "airborne",                 // Multirole1, Primeva, 3,000 m MSL, heading 0, 220 m/s
-  "plugins": ["../../src/NoMissileIndicators/bin/Release/netstandard2.1/"],   // the build folder, copied as one unit
-  "timeout": 150,
-  "steps": [
-    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
-    { "wait": { "all": [ { "path": "own.alt_msl_m", "near": 3000, "tol": 50 },
-                         { "path": "own.roll_deg", "near": 0, "tol": 5 } ] },
-      "timeout": 45, "hold": 3, "label": "level at 3,000 m" },
-
-    // AAM2 is the radar missile examples/observation/spawned_missile uses; `no-agentic call catalog kind=missile` lists the rest
-    { "spawn": { "kind": "missile", "type": "AAM2", "faction": "Boscali", "target": "own",
-                 "back_m": 3500, "left_m": 2000, "down_m": 200, "speed_mps": 400, "name": "m1" } },
-    { "wait": { "event": "warning_on", "missile": "m1" }, "timeout": 5,
-      "label": "the game warned about m1" },                 // inside 5 km, line of sight
-    { "watch": { "ui": "NoMissileIndicator" } },   // the name the mod gives the arrow clones it makes once a missile needs one
-
-    { "check": { "path": "ui.NoMissileIndicator.count", "eq": 1 }, "within": 2,
-      "label": "one visible arrow within 2 s of the warning" },
-    { "screenshot": { "name": "arrow" } },   // for a human: sprite, size, colour, edge placement
-    { "check": { "ui_points_at": { "ui": "NoMissileIndicator", "missile": "m1", "tol_deg": 15 } }, "for": 3,
-      "label": "the arrow stays within 15 deg of the HUD marker for 3 s" },
-
-    { "wait": { "event": "missile_end", "missile": "m1" }, "timeout": 60, "label": "m1 hit or missed" },
-    { "check": { "path": "ui.NoMissileIndicator.count", "eq": 0 }, "within": 2,
-      "label": "no visible arrow once the missile is gone" },
-  ],
-}
-```
-
-`ui_points_at` reads `cam`, the vector to the position the HUD marker shows: the missile while the track is live, the frozen known position once it's outdated. So the same check also covers the fair-play rule the mod once broke. An outdated track's arrow is drawn at half alpha (IncomingMissileArrows.cs:75-78) and still counts as visible; a configured arrow colour with alpha 0 would not.
-
-**What `no-agentic run tests/agentic/missile_behind_left.scenario.jsonc` prints** (illustrative numbers), exit 0: a line as the game launches, a line for each step as it is decided, then the verdict block.
-
-```
-launched pid 12345, run folder C:\src\NoMissileIndicators\.agentic\runs\20261001-141210-missile_behind_left
-  PASS         gate    ready  _agentic airborne, Multirole1; loaded NO Missile Indicators
-  PASS         fly     mode=hold alt_msl_m=3000 hdg_deg=0 throttle=0.8  sent
-  PASS         wait    level at 3,000 m  worst own.alt_msl_m 3,012 (3,000 +/- 50), own.roll_deg 1.2 (0 +/- 5), held 3 s over 31 samples
-  PASS         spawn   kind=missile type=AAM2 faction=Boscali target=own back_m=3500 left_m=2000 down_m=200 speed_mps=400 name=m1  sent
-  PASS         wait    the game warned about m1  event warning_on missile=m1 at t=8.6
-  PASS         watch   ui=NoMissileIndicator  sent
-  PASS         check   one visible arrow within 2 s of the warning  ui.NoMissileIndicator.count 1 (= 1)
-  PASS         screenshot name=arrow  shots/arrow.png
-  PASS         check   the arrow stays within 15 deg of the HUD marker for 3 s  worst NoMissileIndicator rot_deg 113.2 vs m1 117.4 (off by 4.2, tol 15), held 3 s over 31 samples
-  PASS         wait    m1 hit or missed  event missile_end missile=m1 at t=19.4
-  PASS         check   no visible arrow once the missile is gone  ui.NoMissileIndicator.count 0 (= 0)
-  PASS         builtin no errors from NO Missile Indicators  0 lines
-PASS missile_behind_left  68 s  mirror  focused 0 s  game build 24724372 (cb745d6c44f1)  NO Missile Indicators
-  10 steps passed
-C:\src\NoMissileIndicators\.agentic\runs\20261001-141210-missile_behind_left  story.md verdict.json run.json trace.jsonl.gz player.log LogOutput.log shots/arrow.json shots/arrow.png
-```
-
-**The start of its `story.md`** (illustrative):
-
-```
-# missile_behind_left: PASS
-68 s, tier mirror, focused 0 s, window minimized. Game build 24724372 (cb745d6c44f1).
-Reason: 10 steps passed
-Repo: C:/src/NoMissileIndicators at 1a2b3c4, clean
-Plugin under test: NO Missile Indicators 0.2.0 (com.baanish.nuclearoption.missileindicators), from C:\src\NoMissileIndicators\src\NoMissileIndicators\bin\Release\netstandard2.1
-
-t=0.0   mission_ready   Multirole1 Agentic_Own, 3,004 m MSL, hdg 0, 220 m/s
-t=0.3   sent  fly mode=hold alt_msl_m=3000 hdg_deg=0 throttle=0.8
-t=7.9   PASS wait   level at 3,000 m: own.alt_msl_m 3,012 (3,000 +/- 50), own.roll_deg 1.2 (0 +/- 5), held 3.0 s
-t=8.0   sent  spawn kind=missile type=AAM2 faction=Boscali target=own back_m=3500 left_m=2000 down_m=200 speed_mps=400 name=m1: ok
-t=8.6   event warning_on missile=m1 missile_id=123 type=AAM2 range_m=4,010 bearing_deg=209.7
-t=8.6   PASS wait   the game warned about m1
-t=8.6   sent  watch ui=NoMissileIndicator: ok
-t=8.7   PASS check  one visible arrow within 2 s of the warning: ui.NoMissileIndicator.count 1 after 0.1 s
-        state: arrow x_px 12, y_px 610, rot_deg 120.0, alpha 1.0; m1 cam (-0.82, -0.41, -0.40), marker live
-t=8.7   event screenshot file=shots/arrow.png w_px=1,280 h_px=720
-t=11.7  PASS check  the arrow stays within 15 deg of the HUD marker for 3 s: worst 4.2 deg at t=10.1 (30 samples)
-t=19.4  event missile_end missile=m1 missile_id=123 type=AAM2 result=hit reason=proximity flight_s=11.4
-t=19.4  event damage amount=4,120 parts=31 hp_frac=0.62
-...
-```
-
-If a refactor flipped the arrow's sign, that check's line would read `FAIL         check   the arrow stays within 15 deg of the HUD marker for 3 s  NoMissileIndicator rot_deg 300 vs m1 116.6 (off by 176.6, tol 15) at t=9.3`, `story.md` would show the arrow and `cam` at that moment, `verdict.json` would hold the sample, and the exit code would be 1. Siblings reuse the template: a second `spawn` and `ui_points_at` without `missile` cover two missiles, a `config` step toggles the mod at runtime, and a `restart` step plus a second spawn check it across a mission reload.
-
-## Agent workflow end to end
-
-Once per machine: BepInEx 5 in the game (as any NO mod needs), the .NET 8 SDK (as any C# mod build needs), and `dotnet tool install -g NoAgenticFramework.Runner` from the package this repo builds (it is on no package feed), which provides `no-agentic` and carries the plugin DLL. A locally built package installs the same way with `--add-source <folder>`. There are no other dependencies.
-
-1. **Build** the mod as today: `pwsh ./build/Build.ps1`. `-Install` isn't needed, because the run copies the build folder into its own profile. `"mods": "live"` is the exception: it tests what `Build.ps1 -Install`, NOMM or a release put in the install.
-2. **Write the check.** Copy a template into `tests/agentic/<check>.scenario.jsonc`. `no-agentic lint --list` shows every step, condition, path and event. To learn keys and geometry, poke a live game:
-   - `no-agentic launch tests/agentic/<check>.scenario.jsonc` boots it and returns `{"pid", "port", "run"}`.
-   - `no-agentic call catalog kind=missile`, `no-agentic call state`, `no-agentic call spawn ...`.
-   - `no-agentic call time scale=0` while thinking, `no-agentic call screenshot name=look`, `no-agentic call ui filter=arrow` to find the GameObject name of a mod's UI element.
-   - `no-agentic stop`.
-   - Write the commands that worked into `steps`, add the `wait`, `require` and `check` steps, and run `no-agentic lint tests/agentic/<check>.scenario.jsonc` until it is clean.
-3. **Run it:** `no-agentic run tests/agentic/<check>.scenario.jsonc`. The runner:
-   - lints the scenario and the mission, and stops with the valid list on any error;
-   - takes the session file, refusing if another run or launch holds it, and recovers a crashed run only once that run's game PID is gone;
-   - preflights (game found, Steam running, no game running that the runner didn't start, the current directory outside the install and every plugins entry, BepInEx core present, Missions folder and PlayerPrefs key writable, and for `live` no pending `Build.ps1 -Install` waiter);
-   - builds the profile for the tier (or, for `live`, takes the snapshot, then adds the plugin and writes the config), installs the mission, snapshots the whole PlayerPrefs key;
-   - launches, waits for the trace header, and polls `ready` until it answers `ready:true` (about 6 s in `clean`, 12 s with the full installed stack), requiring the mission name, plugin paths, content keys and bound subscriptions to match, having minimized the game window as soon as it appeared (`--show`: hands focus back instead);
-   - checks the seeds and config steps against what the game's plugins bind, switches off the player's input maps, sends `watch` for the UI names, runs the steps, and applies the built-in log checks;
-   - quits, collects the logs, restores, removes the mission, writes `verdict.json` and `story.md`, and releases the session file.
-
-   The run takes 1 to 2 minutes with no clicks and no human flying.
-4. **Read the result:** one stdout line per step result, the verdict line with tier and focused seconds, the run folder, and the exit code: 0 PASS, 1 FAIL, 2 INCONCLUSIVE. An INCONCLUSIVE reason starting `setup:` means fix the scenario; `harness:` means a framework or game-update problem to report, except a game-side time-scale change (a pause menu), after which the run should be repeated. A key or mouse press in the game window is told in the story and never decides the verdict.
-5. **On FAIL or INCONCLUSIVE:** read `story.md` first: the failing step, the values that decided it and the state at that moment. Open `shots/*.png` with their sidecars. For anything the story doesn't answer, search the trace with `no-agentic trace`, or hand it to a cheaper subagent with one specific question and take back a short answer; never read the trace into your own context. Grep `player.log` and `LogOutput.log` for a specific line. Or `no-agentic launch` the same scenario and poke it live.
-6. **Fix,** rebuild, and rerun until PASS.
-7. **Report** to the human in one message: the verdict line, game build and commit, the run folder, the parts of `story.md` that matter, and the PNGs for the look-and-feel calls that stay with a human.
-
-A mod with no scenario yet still gets `no-agentic smoke <build folder>`: it loads, holds 3,000 m for 60 s and logs no errors, with zero mod code.
 
 ## Risks and mitigations
 
