@@ -6,9 +6,8 @@ using System.Linq;
 namespace NoAgenticFramework.Shared;
 
 /// <summary>
-/// The pure rules of the game-AI layer (decision 1): reading an <c>ai path</c>'s points, when a point counts as reached, and
-/// the verdict on a planned shot from the numbers <c>analyze</c> takes from the game's CombatAI. Unit-tested outside Unity;
-/// the plugin applies them in game, and the runner's <c>shot_valid</c> check applies the same verdict to a recorded reply.
+/// The pure rules of the game-AI layer (decision 1): an <c>ai path</c>'s points, when one counts as reached, and the verdict
+/// on a planned shot, in game and in the runner's <c>shot_valid</c> check alike.
 /// </summary>
 public static class AiRules
 {
@@ -20,7 +19,7 @@ public static class AiRules
 
     /// <summary>
     /// A helicopter's path point counts as reached within this many metres, measured level: its autopilot flies to the point
-    /// and slows over the last 300 m (AutopilotHelo.cs:163-165), so it gets there, where a jet's turn needs the 1 km.
+    /// and slows over the last 300 m (AutopilotHelo.cs), where a jet's turn needs the 1 km.
     /// </summary>
     public const double HelicopterPointReachedM = 100;
 
@@ -122,15 +121,12 @@ public static class AiRules
 
     /// <summary>
     /// A planned shot from the player's selected station. The range, minimum range, arc and own-speed limits are the checks
-    /// the game's AI makes before it fires (AIPilotCombatModes.cs:305, 904); the minimum range, arc and own speed are also the
-    /// HUD shoot cue's (HUDMissileState.cs:221-232), while the HUD's maximum comes from Missile.CalcRange, which varies with
-    /// launch speed and altitude, and this one is the AI's static targetRequirements.maxRange, the one its opportunity and
-    /// intercept are tied to. <c>intercept</c> above 0 (CombatAI.InterceptViability; null for a weapon it doesn't apply to)
-    /// is the framework's own pessimistic gate, not a game check: the game applies it only to missile targets
-    /// (CombatAI.cs:151-168), and called with the target's current speed it assumes the target runs from the missile. Last,
-    /// an opportunity above 0, the AI's score, which is 0 for a target outside the weapon's altitude, speed, signature or armor
-    /// limits, or with enough of the side's missiles already in flight at it (CombatAI.cs:112). The first reason that fails is
-    /// the why.
+    /// the game's AI makes before it fires (AIPilotCombatModes); the maximum is its static targetRequirements.maxRange, not
+    /// the HUD's, which Missile.CalcRange varies with launch speed and altitude. <c>intercept</c> above 0
+    /// (CombatAI.InterceptViability; null for a weapon it doesn't apply to) is the framework's own pessimistic gate: the game
+    /// applies it only to missile targets, and it assumes the target runs from the missile. An opportunity of 0 is a target
+    /// outside the weapon's altitude, speed, signature or armor limits, or one with enough of the side's missiles already in
+    /// flight at it. The first reason that fails is the why.
     /// </summary>
     public static (bool Valid, string Why) Shot(double opportunity, double? intercept, double rangeM, double minRangeM, double maxRangeM,
         double angleDeg, double maxAngleDeg, double speedMps, double minSpeedMps)

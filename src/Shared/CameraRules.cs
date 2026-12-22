@@ -6,9 +6,9 @@ using System.Linq;
 namespace NoAgenticFramework.Shared;
 
 /// <summary>
-/// The pure rule of <c>camera</c>'s arguments: a mode with every one of its arguments and no other, each number finite, an
-/// orbit's or an attached camera's distance above 0 and a pitch inside 90 degrees either way (past it the game's level pivot
-/// turns the heading round), a cockpit look inside the game's own head limits. The plugin applies it in game and lint before launch.
+/// The pure rule of <c>camera</c>'s arguments, which the plugin applies in game and lint before launch. A pitch stays inside
+/// 90 degrees either way, since past it the game's level pivot turns the heading round, and a cockpit look inside the game's
+/// own head limits.
 /// </summary>
 public static class CameraRules
 {

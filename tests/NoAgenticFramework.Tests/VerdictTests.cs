@@ -511,9 +511,9 @@ internal static class VerdictTests
     }
 
     /// <summary>
-    /// A mirror run's errors, shaped as in 20261001-162903-smoke: NO_Tactitools' patch failure (thrown in its Awake, through
-    /// HarmonyLib) twice, NoWingmen's quit error (first frame the game's), a mod logging an error itself, the game's own
-    /// exception, and errors judged elsewhere: the mod under test's thrown frame and the framework's error.
+    /// A mirror run's errors: NO_Tactitools' patch failure (thrown in its Awake, through HarmonyLib) twice, NoWingmen's quit
+    /// error (first frame the game's), a mod logging an error itself, the game's own exception, and errors judged elsewhere:
+    /// the mod under test's thrown frame and the framework's error.
     /// </summary>
     static void OtherModErrorsAreNoise()
     {

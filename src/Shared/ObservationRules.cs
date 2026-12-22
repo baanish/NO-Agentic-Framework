@@ -39,7 +39,7 @@ public static class ObservationRules
         return speed < 1 ? (0, 0) : (Math.Atan2(-vy, vz) * 180 / Math.PI, Math.Asin(vx / speed) * 180 / Math.PI);
     }
 
-    /// <summary>The sea-level air density the game's fly-by-wire measures dynamic pressure against (ControlsFilter.cs:226).</summary>
+    /// <summary>The sea-level air density the game's fly-by-wire measures dynamic pressure against (ControlsFilter.cs).</summary>
     public const double SeaLevelDensity = 1.225;
 
     /// <summary>Equivalent airspeed: the true airspeed at sea-level density that gives the same dynamic pressure.</summary>
@@ -114,9 +114,9 @@ public static class ObservationRules
 
     /// <summary>
     /// Whether a missile's HUD marker shows it live or outdated, by the HUD in use. The 2D HUD keeps the flag on its marker
-    /// (HUDUnitMarker.outdated), which 0.35 stops updating under the 3D HUD, since CombatHUD.UpdateMarkers runs the check only
-    /// while drawUnitMarkers (CombatHUD.cs:958, 279-281). The 3D HUD draws a track spotted in the last 4 s at the missile and an
-    /// older one at its last known position (PhysicalHUDMarkerManager.cs:557-576, TrackingInfo.Observed).
+    /// (HUDUnitMarker.outdated), which stops updating under the 3D HUD, since CombatHUD.UpdateMarkers runs the check only
+    /// while drawUnitMarkers. The 3D HUD draws a track spotted in the last 4 s at the missile and an older one at its last
+    /// known position (PhysicalHUDMarkerManager, TrackingInfo.Observed).
     /// </summary>
     public static string MissileMarker(bool hud3d, bool markerOutdated, bool trackObserved) =>
         (hud3d ? !trackObserved : markerOutdated) ? SampleFields.MarkerOutdated : SampleFields.MarkerLive;
@@ -126,7 +126,7 @@ public static class ObservationRules
 
     /// <summary>
     /// How long an RWR ping stays in <c>threats.rwr</c>: the life of the map's ping line, the one vanilla display every ping
-    /// gets and the one that follows the emitter's live position (RadarMapVis, DynamicMap.cs:21-48).
+    /// gets and the one that follows the emitter's live position (RadarMapVis, DynamicMap.cs).
     /// </summary>
     public static float RwrLifeS(bool detected, bool isTarget) => isTarget ? 4f : detected ? 2f : 1f;
 
@@ -194,12 +194,10 @@ public static class ObservationRules
     }
 
     /// <summary>
-    /// An aircraft's mass, centre of mass and inertia tensor about that centre, all in aircraft axes, from the rigid bodies its
-    /// parts ride on. Each body comes as its mass, its centre of mass, Unity's principal moments (Rigidbody.inertiaTensor) and the
-    /// three principal axes they act about (Rigidbody.inertiaTensorRotation applied to x, y and z). The game never sets an inertia
-    /// tensor, so Unity's own, from each body's colliders, is the one it flies. Each body's tensor moves to the common centre by
-    /// the parallel axis theorem, I + m (|d|^2 E - d d^T). With simple physics every part rides the root body, so the sum is that
-    /// one body as Unity holds it.
+    /// An aircraft's mass, centre of mass and inertia tensor about that centre, all in aircraft axes, from the rigid bodies
+    /// its parts ride on: each one's mass, centre of mass, principal moments (Rigidbody.inertiaTensor) and principal axes
+    /// (inertiaTensorRotation). The game never sets an inertia tensor, so Unity's own, from each body's colliders, is the one
+    /// it flies. Each body's tensor moves to the common centre by the parallel axis theorem.
     /// </summary>
     public static (double MassKg, double[] Com, double[,] Inertia) MassProperties(IReadOnlyList<(double MassKg, double[] Com, double[] Principal, double[][] Axes)> bodies)
     {
@@ -248,10 +246,9 @@ public static class ObservationRules
 }
 
 /// <summary>
-/// Which renderers' names UI readback reads again at a sample, so a graphic that takes a watched name at any time, by a
-/// rename or by a Graphic added to its GameObject, is seen within <see cref="PeriodS"/> of wall time and one sample. Each
-/// sample takes the next slice of the renderer list, sized by the wall time since the sample before, so the whole list is
-/// read once a period at any sample rate and the reads spread over the period's samples instead of landing in one.
+/// Which renderers' names UI readback reads again at a sample, so a graphic that takes a watched name later is seen within
+/// <see cref="PeriodS"/> of wall time and one sample. Each sample takes the next slice of the renderer list, sized by the
+/// wall time since the sample before, so the reads spread over the period instead of landing in one sample.
 /// </summary>
 public sealed class UiNameSweep
 {

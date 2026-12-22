@@ -5,14 +5,9 @@ using System.Linq;
 namespace NoAgenticFramework.Shared;
 
 /// <summary>
-/// The pure rules of <c>input</c>, the virtual keyboard and mouse under UnityEngine.Input. One action a step: <c>key=&lt;combo&gt;</c>
-/// or <c>button=left|right|middle</c> with <c>press=down|up|tap</c>, a tap lasting <c>frames=</c> or <c>seconds=</c>, and a frames= tap
-/// repeated <c>taps=</c> times with <c>gap=</c> frames up between;
-/// <c>pointer=&lt;at&gt;|off</c>; <c>drag=&lt;at&gt; from=&lt;at&gt;</c> with an optional <c>button</c> and <c>frames=</c> or
-/// <c>seconds=</c>; <c>scroll=&lt;notches&gt;</c>; <c>text=&lt;characters&gt;</c>. A place is <c>&lt;x&gt;,&lt;y&gt;</c> in screen pixels
-/// from the bottom left or a UI graphic's name, as act click takes. For a named graphic, <c>anchor=&lt;x&gt;,&lt;y&gt;</c> aims the
-/// pointer or the drag's end at fractions of its rect; <c>from_anchor=&lt;x&gt;,&lt;y&gt;</c> aims the drag's start.
-/// The plugin applies it in game and lint before launch.
+/// The pure rules of <c>input</c>, the virtual keyboard and mouse under UnityEngine.Input, one action a step; the plugin
+/// applies it in game and lint before launch. A place is <c>&lt;x&gt;,&lt;y&gt;</c> in screen pixels from the bottom left or
+/// a UI graphic's name, as act click takes, and an anchor is fractions of that graphic's rect.
 /// </summary>
 public static class InputRules
 {
@@ -280,10 +275,10 @@ public static class InputRules
     }
 
     /// <summary>
-    /// Each tap's down and up frame for <c>taps=</c> taps of <c>frames=</c> frames sent on the frame before <paramref name="next"/>:
-    /// the first goes down on <paramref name="next"/>, and each later one <paramref name="gap"/> frames after the one before went up,
-    /// so the key reads up for <paramref name="gap"/> frames between taps. The gap is at least 2 because the plugin sets each later
-    /// tap on the frame before it goes down, which must come after the frame the last one went up.
+    /// Each tap's down and up frame for <c>taps=</c> taps of <c>frames=</c> frames sent on the frame before
+    /// <paramref name="next"/>, the first down on it; the key reads up for <paramref name="gap"/> frames between taps. The
+    /// gap is at least 2 because the plugin sets each later tap on the frame before it goes down, which must come after the
+    /// frame the last one went up.
     /// </summary>
     public static (int Down, int Up)[] TapFrames(int next, int frames, int taps, int gap) =>
         Enumerable.Range(0, taps).Select(i => next + i * (frames + gap)).Select(down => (down, down + frames)).ToArray();

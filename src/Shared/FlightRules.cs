@@ -5,10 +5,7 @@ using System.Linq;
 
 namespace NoAgenticFramework.Shared;
 
-/// <summary>
-/// The pure rule of <c>fly</c>'s arguments (decision 1): which ones each mode takes. Unit-tested outside Unity; the plugin
-/// applies it in game and lint applies it before launch.
-/// </summary>
+/// <summary>The pure rule of <c>fly</c>'s arguments (decision 1), which the plugin applies in game and lint before launch.</summary>
 public static class FlightRules
 {
     /// <summary>Why <paramref name="args"/> fit none of <paramref name="mode"/>'s shapes in the switch below, or null when one fits.</summary>
@@ -88,7 +85,7 @@ public static class FlightRules
         _ => null,
     };
 
-    /// <summary>The highest <c>alt_agl_m</c> a face hold takes: the game's helicopter combat AI clamps its own desired height to it (AIHeloCombatState.cs:567).</summary>
+    /// <summary>The highest <c>alt_agl_m</c> a face hold takes: the game's helicopter combat AI clamps its own desired height to it (AIHeloCombatState.cs).</summary>
     public const double FaceMaxAglM = 1000;
 
     /// <summary>
@@ -132,10 +129,9 @@ public static class FlightRules
             : $"{CommandArgs.ThrottleRampS}={text}: sim seconds above 0, at most {CommandArgs.MaxHoldS}";
 
     /// <summary>
-    /// The throttle a ramped hold holds <paramref name="elapsedS"/> sim seconds after it was set: a straight line from the
-    /// throttle the inputs held then to the hold's, over <paramref name="rampS"/> seconds, then the hold's. The hold itself
-    /// writes the input each frame, so without a ramp a new throttle is a step the engine spools after, and a nozzle or
-    /// afterburner drawn from the input jumps with it (JetNozzle.cs:402).
+    /// The throttle a ramped hold holds <paramref name="elapsedS"/> sim seconds after it was set: a straight line over
+    /// <paramref name="rampS"/> seconds, then the hold's own. Without a ramp a new throttle is a step, and a nozzle or
+    /// afterburner drawn from the input jumps with it (JetNozzle.cs).
     /// </summary>
     public static double RampedThrottle(double from, double to, double elapsedS, double rampS) =>
         elapsedS >= rampS ? to : from + (to - from) * Math.Max(elapsedS, 0) / rampS;
@@ -150,17 +146,13 @@ public static class FlightRules
     public const double HoldDiveRateDps = 4;
 
     /// <summary>
-    /// The climb angle the hold aims AutoAim at this step, from the one it aimed at last: the held angle, which for an altitude
-    /// hold is the angle to its altitude <see cref="HoldAimAheadM"/> ahead, but
-    /// lowered toward it at no more than <see cref="HoldDiveRateDps"/> from the last aim or the flight path, whichever is lower,
-    /// and never more than <see cref="HoldDiveLeadDeg"/> below the flight path. AutoAim banks to put the lift toward its aim after biasing the aim up by 1 / max(error, 5 deg)
-    /// (AutopilotPlane.cs:79), so an aim more than about 7.6 degrees below the flight path asks for an inverted bank (clamped to
-    /// its bank allowance, AutopilotPlane.cs:105-108) and cuts the pitch error to a tenth until the bank is reached (:116): a
-    /// -25 degree hold from level flight rolled to 140 degrees one way and 80 the other before it pushed. Within the lead the
-    /// bias keeps the wanted bank level and the push comes from pitch alone. An aim held at the lead's full depth pushed a
-    /// Multirole1 at 300 m/s to -5.6 g, where it yawed off the heading and rolled 50 degrees to turn back, so the aim also
-    /// descends at a set rate (about -1 g at that speed). A climb aims at the held angle at once, since the bias only adds to it. An altitude hold 2,000 m above its
-    /// altitude asks for 22 degrees below level flight, so a large descent gets the same lead and rate.
+    /// The climb angle the hold aims AutoAim at this step: the held angle (for an altitude hold, the angle to its altitude
+    /// <see cref="HoldAimAheadM"/> ahead), but lowered toward it at no more than <see cref="HoldDiveRateDps"/> from the last
+    /// aim or the flight path, whichever is lower, and never more than <see cref="HoldDiveLeadDeg"/> below the flight path.
+    /// AutoAim banks to put the lift toward its aim after biasing the aim up by 1 / max(error, 5 deg) (AutopilotPlane.cs),
+    /// so an aim more than about 7.6 degrees below the flight path asks for an inverted bank. The rate keeps the push near
+    /// -1 g at 300 m/s, short of the negative g that yaws a jet off its heading. A climb aims at the held angle at once,
+    /// since the bias only adds to it.
     /// </summary>
     public static double HoldAimClimbDeg(double? pitchDeg, double altToGoM, double lastAimDeg, double flightPathDeg, double dtS) =>
         Math.Max(pitchDeg ?? Math.Atan2(altToGoM, HoldAimAheadM) * 180 / Math.PI,
@@ -168,10 +160,9 @@ public static class FlightRules
 
 
     /// <summary>
-    /// The roll error the hold passes to AutoAim's controller, in degrees with positive rolling right: AutoAim's own, but the way
-    /// to wings level while the load is negative. AutoAim corrects the heading by banking the lift toward it, and under negative
-    /// g the banked lift turns the jet the other way, so a heading drift and the bank grow together until the load turns
-    /// positive: a Multirole1 pushing from a 30 degree climb at 325 m/s held -1.5 to -2 g for 8 s and banked 7.5 degrees.
+    /// The roll error the hold passes to AutoAim's controller, in degrees with positive rolling right: AutoAim's own, but the
+    /// way to wings level while the load is negative. AutoAim corrects the heading by banking the lift toward it, and under
+    /// negative g the banked lift turns the jet the other way, so the drift and the bank would grow together.
     /// </summary>
     public static double HoldRollErrDeg(double autoAimRollErrDeg, double rollDeg, double loadG) => loadG < 0 ? -rollDeg : autoAimRollErrDeg;
 }

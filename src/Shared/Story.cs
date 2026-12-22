@@ -273,10 +273,8 @@ public static class Story
     public static string NotRunLine(string step) => Stamp(double.MaxValue) + "NOT RUN " + step;
 
     /// <summary>
-    /// The lines a truth record tells, each labelled truth: an AI aircraft's intent (state, target, weapon, path progress), a
-    /// missile in flight (type, owner, target, seeker and its mode) and whether a side hostile to the player tracks it, each
-    /// when it differs from what the story last told (<paramref name="told"/>, by key), and one when something told before is
-    /// gone. Truth records come ten a second, so the story tells changes only.
+    /// The lines a truth record tells, each labelled truth, when it differs from what the story last told
+    /// (<paramref name="told"/>, by key) and when something told before is gone: truth records come ten a second.
     /// </summary>
     static IEnumerable<string> TruthLines(TraceRecord truth, Dictionary<string, string> told)
     {

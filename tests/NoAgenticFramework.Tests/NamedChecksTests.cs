@@ -128,10 +128,7 @@ internal static class NamedChecksTests
         Expect(Rules.FrameStats(new List<float> { 2.5f }) == (2.5, 2.5, 2.5), "one frame is its own mean and percentiles");
     }
 
-    /// <summary>
-    /// Samples from real fixture runs: observe.sample.jsonl from 20261001-194752-arrow_points_at_missile with m1 behind and to
-    /// the left, ui.samples.jsonl from 20261001-194838-arrow_on_bottom_edge with m2 astern and below.
-    /// </summary>
+    /// <summary>Samples from real fixture runs: observe.sample.jsonl has m1 behind and to the left, ui.samples.jsonl m2 astern and below.</summary>
     static void RecordedArrow()
     {
         var points = LoadTrace("observe.sample.jsonl").Single();

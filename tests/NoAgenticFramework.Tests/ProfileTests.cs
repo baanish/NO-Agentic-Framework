@@ -313,10 +313,9 @@ internal static class ProfileTests
     static IReadOnlyList<string> LintErrors(Fake fake, string plugins, string mods = Profile.Mirror) => ScenarioFileTests.Refused(() => Lint(fake, plugins, mods));
 
     /// <summary>
-    /// The game rewrites the log, the cache and a mod's config during the run; the restore must put back exactly those, delete
-    /// the framework and the config files the run made (seeded, or saved by a config step or a call config's set), leave the
-    /// player's config the run changed as it was, and name the
-    /// config a mod made on its first run without deleting it. An installed content file is gated where it is.
+    /// The game rewrites the log, the cache and a mod's config during the run; the restore must put back exactly those,
+    /// delete the framework and the config files the framework seeded or set, leave the player's config the run changed as it
+    /// was, and name the config a mod made on its first run without deleting it.
     /// </summary>
     static void LiveRestoresTheInstall()
     {
@@ -438,9 +437,7 @@ internal static class ProfileTests
 
     /// <summary>
     /// With BepInEx's AppendLog on, the game writes this session's lines after the install's earlier log, whose error the run
-    /// never logged. The setting is read as the session ran with it, after the framework's config went in. With it off, a log
-    /// is the run's whole even when it starts with the earlier one's bytes, and so is a log that doesn't start with them, its
-    /// own error included.
+    /// never logged. With it off, or when the log doesn't start with the earlier one's bytes, a log is the run's whole.
     /// </summary>
     static void LiveRunLogIsThisSessions()
     {

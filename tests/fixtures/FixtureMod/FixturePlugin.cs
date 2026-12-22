@@ -18,27 +18,10 @@ using UnityEngine.UI;
 namespace NoAgenticFixture;
 
 /// <summary>
-/// The framework's fixture mod (build step 4): a HUD element cloned the way the owner's mods clone one, held in known states
-/// by its config, so UI readback reads something whose truth is known. An arrow (a copy of CombatHUD's target arrow) is
-/// pinned on the screen edge toward the nearest known missile's HUD marker, or points straight up above the screen centre
-/// with none; a label (a copy of the target text) reads the Label setting. Both sit under a nested Canvas of their own.
-/// Hide picks how both disappear: Enabled (Graphic.enabled false), Alpha (colour alpha 0), Canvas (their Canvas disabled),
-/// OffScreen, or CrossFade (CrossFadeAlpha to 0, which fades the CanvasRenderer as Unity's Toggle hides its checkmark and
-/// leaves the colour alpha at 1). Each change of state is logged as "Fixture state: ...". A held-input reader (build step 10)
-/// reads the Throttle action through Rewired the way Throttle Detents does, in the mode its HeldReader setting picks. A
-/// deliberate per-frame cost (build step 11) busy-waits BusyMs milliseconds every frame, each change logged with its size. Its
-/// AgenticState() (build step 12) hands the framework the reader's hold time and the arrow's state line. Its Button setting
-/// shows a button that logs each click, for act click, and each pointer enter, exit, down, up, drag and scroll on it, for the
-/// input command; its Twin setting adds a second button of the same name that logs its own clicks, for a UI name's path
-/// suffix. Its InputReader setting names a key whose down, hold and up it logs as UnityEngine.Input reads them, with every
-/// mouse button, pointer move and scroll, a left shift read by name and typed text, for the input command. Its RepeatLine
-/// setting logs the same warning every frame, for the trace's collapsing of repeated log lines. Its LateName setting makes
-/// two graphics that take a watched name some seconds later, one by a rename and one by an Image added to its bare
-/// CanvasRenderer, for UI readback of a name taken late. Its SuspendMouseMaps setting switches the player's Rewired Mouse
-/// maps off as a mod that takes the wheel for its own UI does, for a scroll that honours it. In
-/// a multiplayer game (M1) a host sends each new Send setting to every client as a network message of its own, through the
-/// game's Mirage messaging, and a client with the mod logs the text it receives; a client without it has no handler for the
-/// message. It ships only in the framework repo and loads only when a scenario lists it.
+/// The framework's fixture mod: UI, input, frame cost, log lines and mod state held in known states by its config, so a check
+/// reads something whose truth is known. The arrow and label are copies of CombatHUD's own, cloned the way HUD mods clone
+/// them, under a nested Canvas. Hide picks how both disappear: CrossFade fades the CanvasRenderer as Unity's Toggle hides its
+/// checkmark, and leaves the colour alpha at 1. It ships only in the framework repo and loads only when a scenario lists it.
 /// </summary>
 [BepInPlugin(Guid, "NO Agentic Fixture", "0.1.0")]
 public sealed class FixturePlugin : BaseUnityPlugin
@@ -133,10 +116,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
         };
     }
 
-    /// <summary>
-    /// The input reader: what a mod's hotkey and pointer code read through UnityEngine.Input, logged as "Fixture input ..." with
-    /// the frame, so a log shows each getter answering, from a mod's own call site.
-    /// </summary>
+    /// <summary>What a mod's hotkey and pointer code read through UnityEngine.Input, logged as "Fixture input ..." with the frame.</summary>
     void ReadInput(KeyCode key)
     {
         int frame = Time.frameCount;
@@ -194,16 +174,15 @@ public sealed class FixturePlugin : BaseUnityPlugin
     }
 
     /// <summary>
-    /// The framework's AgenticState() seam (build step 12), read as mods.com.baanish.nuclearoption.agenticfixture.held_s and
-    /// .state: the held-input reader's hold time so far, which nothing draws or configures, and the arrow's state line.
+    /// The framework's AgenticState() seam: the held-input reader's hold time so far, which nothing draws or configures, and
+    /// the arrow's state line.
     /// </summary>
     public Dictionary<string, object> AgenticState() => new() { ["held_s"] = Math.Round(heldS, 3), ["state"] = state };
 
     /// <summary>
-    /// The held-input reader, every frame after Rewired's update: in Taps a held axis reads as one tap and its hold time starts
-    /// over on the next frame, the bug class Throttle Detents had (a held key seen as -1, 0, -1, 0 never reached its 200 ms
-    /// hold). Logs the press with its sources (GetCurrentInputSources, which Detents reads to tell a key from an axis), "held
-    /// 1 s" once a hold has lasted that long, and the release.
+    /// The held-input reader, every frame after Rewired's update: in Taps a held axis reads as one tap and its hold time
+    /// starts over on the next frame, so a held key seen as -1, 0, -1, 0 never reaches a 200 ms hold. The press logs its
+    /// sources (GetCurrentInputSources), which tell a key from an axis.
     /// </summary>
     void Update()
     {

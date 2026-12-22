@@ -8,10 +8,8 @@ using Item = System.Collections.Generic.IReadOnlyDictionary<string, object>;
 namespace NoAgenticFramework.Shared;
 
 /// <summary>
-/// The named checks (decision 4): conditions that need arithmetic rather than one field. The UI ones read the instances
-/// listed for a watched name (<c>ui.&lt;name&gt;</c>, Graphic enabled and active) and, where they name one, the known
-/// missiles' <c>cam</c> vectors; <c>shot_valid</c> reads an <c>analyze</c> reply; the named values read a log line's number
-/// and a slices step's frames events. What a check needs and the trace lacks reads as unreadable, never as a pass.
+/// The named checks (decision 4): conditions that need arithmetic rather than one field. What a check needs and the trace
+/// lacks reads as unreadable, never as a pass.
 /// </summary>
 public static class NamedChecks
 {
@@ -56,10 +54,9 @@ public static class NamedChecks
 
     /// <summary>
     /// Pairs each instance with one missile and returns each pair's error in degrees: the rotation that points an instance's
-    /// up axis along the missile's <c>cam</c> vector against its <c>rot_deg</c>. Of the pairings, it takes the one whose worst
-    /// error is least; closest pair first is not enough, since arrows at 0 and 8 degrees for missiles at 6 and 14 would pair
-    /// 8 with 6 (off by 2) and leave 0 with 14 (off by 14), where 0 with 6 and 8 with 14 are off by 6 each. An instance or a
-    /// missile left over when the lists differ in length stays unpaired; an instance with no <c>rot_deg</c> pairs last.
+    /// up axis along the missile's <c>cam</c> vector against its <c>rot_deg</c>. Of the pairings, it takes the one whose
+    /// worst error is least; closest pair first is not enough. An instance or a missile left over when the lists differ in
+    /// length stays unpaired; an instance with no <c>rot_deg</c> pairs last.
     /// </summary>
     internal static List<(Item Instance, Item Missile, double Expected, double Error)> Pair(IReadOnlyList<Item> instances, IReadOnlyList<Item> missiles)
     {
@@ -256,9 +253,8 @@ public sealed class PointsAtCondition : UiCheck
 
 /// <summary>
 /// <c>{ "shot_valid": "T1" }</c>: the latest <c>analyze target=T1</c> the game answered, at or before the sample, calls the
-/// shot it planned valid: the player's selected station then at T1, judged by <see cref="AiRules.Shot"/> from the numbers the
-/// reply carries (the game's CombatAI opportunity and intercept, the range, the angle off the nose and the speed against the
-/// weapon's limits), so a stored trace judges the same way. No such reply reads as unreadable, so <c>not</c> over it stays false.
+/// shot it planned valid, judged by <see cref="AiRules.Shot"/> from the numbers the reply carries. No such reply reads as
+/// unreadable, so <c>not</c> over it stays false.
 /// </summary>
 public sealed class ShotValidCondition : Condition
 {
