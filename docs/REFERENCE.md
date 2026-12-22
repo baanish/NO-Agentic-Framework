@@ -501,19 +501,16 @@ is free, wait.
 
 ## A queue of runs
 
-For checks that must run one at a time, run
-`python examples/queue-lifecycle/lifecycle.py checks/ready.queue` from the repository root with
-Python 3.10 or later. The [prepared queue example](../examples/queue-lifecycle/) runs `doctor`,
-checks `status`, lints a fresh queue and runs it with `--stop-on-failure`. It prints one summary
-only if every line ran, passed or measured, and `status` confirmed restoration for every run. Use a
-new file name and leave the file unchanged. The example sets `NO_AGENTIC_UTF8=1` to read CLI output
-as UTF-8 instead of the console code page.
+For checks that must run one at a time, lint the queue, then run
+`no-agentic queue checks.queue --stop-on-failure --receipt`. It ends at the first FAIL or
+INCONCLUSIVE, prints one short report when it ends, and returns the queue's exit code. It does not:
 
-To wait in one call instead of polling MCP `result`, lint the queue, then run
-`python examples/queue-wait/wait_queue.py --timeout 1800 checks.queue` from the checkout with the
-local install. The [queue client](../examples/queue-wait/README.md) prints one JSON receipt and
-returns the queue's exit code. The timeout (seconds) or Ctrl+C asks the queue to stop before its
-next run. Allow time for the current run and restore to finish.
+- run `doctor` or lint the queue: run `no-agentic doctor` and `no-agentic lint checks.queue` first;
+- start over when a queue of that file name has run before: it skips the lines that ran, and their
+  verdicts still count, so use a new file name or `--rerun` for a new build;
+- limit its own time: put a `stop` file in the queue's folder to end it after the current run, or
+  start it with MCP `queue` and poll `result` when your shell can't wait that long;
+- confirm that a run's restore finished: after a failure, run `no-agentic status`.
 
 `no-agentic queue <queue file> [--rerun] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt] [--speed <n>|--realtime] [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...] [--sound] [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>] [--stop-if-running <name>[,<name>...]] [--stop-on-failure]`
 runs the scenarios a queue file lists one after another, one game at a time, and takes new lines
