@@ -461,6 +461,7 @@ internal static class ProfileTests
 
             // A mod's first Bind writes its config before the call sets a value in it, so the file's presence in the install doesn't make it the player's.
             File.WriteAllText(Path.Combine(config, "com.example.new.cfg"), "a mod's first Bind");
+            LiveInstall.Track(run, "com.example.called");
             LiveInstall.Track(run, "COM.example.called");
             LiveInstall.Track(run, "com.example.new");
             LiveInstall.Restore(run, fake.Game);
