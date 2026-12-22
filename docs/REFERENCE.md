@@ -322,9 +322,9 @@ assertions stay in SI.
 ### Session lifetime
 
 - The plugin's idle watchdog quits a game that gets no command for 600 s. It applies to scripted
-  runs, plain `launch` sessions and `--computer-use` sessions. A `launch --input` session never
-  idle-quits: the person ends it by closing the game, then `stop` restores. Nor does a
-  `launch --stage` session once its staging has completed.
+  runs and plain `launch` sessions. A `launch --input` session never idle-quits: the person ends
+  it by closing the game, then `stop` restores. Nor does a `launch --stage` session once its
+  staging has completed.
 - The next `run`, `smoke`, `selftest`, `launch`, `call` or `stop` recovers an ended or abandoned
   session: restore, logs and `story.md`. `lint` and `digest` leave it.
 - Scripted runs send an internal `ping` to every framework peer every 240 wall seconds while
@@ -336,6 +336,8 @@ assertions stay in SI.
 
 ### Drive the window yourself
 
+- First try the steps that click with input locked and the game minimized
+  (`docs/WRITING-SCENARIOS.md`, "Click through a UI").
 - The runner's input reaches only what `act` and `input` drive. For the full map (M) or map clicks,
   run `launch --input` and use `pwsh tools/Drive-GameWindow.ps1`:
   - `-Action key -Key 0x4D` presses a key.
@@ -356,27 +358,6 @@ assertions stay in SI.
 - Check a visual change this way before handing it to a person.
 - On a second PC it runs in that desktop through a scheduled task with `/IT`, and the PNG comes back
   over scp.
-
-### Computer use
-
-- `no-agentic launch <check>.scenario.jsonc --computer-use` starts a session for Codex's own
-  computer use (the ChatGPT desktop app in Codex mode, with the Computer Use plugin on) to drive a
-  UI no command reaches: a mouse-driven map tool, an IMGUI window, a menu flow. Never flight or
-  timed input.
-- It boots as `launch` does, with physical input on, a 1920x1080 window (`--resolution` names
-  another) brought to the front once the mission is ready, and `run.json`'s `input` reading
-  `computer_use`.
-- On stderr it prints the `[computer_use.windows] always_allowed_app_ids` entries Codex needs
-  (`NuclearOption.exe` plus each `--allow-apps <exe or app id>,...` entry for a mod that opens a
-  window of its own) and a prompt that points Codex at the game.
-- The person allows them at Codex's own prompt (Always allow) or in `$CODEX_HOME/config.toml`. An
-  agent never edits a Codex config.
-- Every key or mouse press in the game is written as `human_input`. In that session it is Codex's
-  own input and never a spoiler, since a session has no verdict.
-- Judge what Codex did with `call state`, `ui` and `config`, then `stop` and `story.md`. Its clicks
-  send no command, so call something within 600 s.
-- `docs/WRITING-SCENARIOS.md` "Drive a UI no command reaches with computer use" has the flow and
-  which model to pick.
 
 ## MCP
 
@@ -607,9 +588,9 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   a group's tiled windows always do.
 - The plugin refuses every activation of the game window from the moment it loads until the owner's
   takeover, a `handoff` or the game's exit, with a CBT hook on the game's main thread, in every
-  `run`, `smoke`, `selftest` and `sweep` and in a `launch` without `--input`, `--stage` or
-  `--computer-use`. A group's games that load the plugin (every peer but a `mods: none` one) and a
-  `--join` client do the same, following the command that started them. That covers the game's own
+  `run`, `smoke`, `selftest` and `sweep` and in a `launch` without `--input` or `--stage`. A
+  group's games that load the plugin (every peer but a `mods: none` one) and a `--join` client do
+  the same, following the command that started them. That covers the game's own
   request for the foreground at launch and any Windows makes later, such as activating the window as
   the next in Z order when another app's window goes away. Windows has already taken the foreground
   from the person's window when the hook sees the activation, so the hook also gives the foreground
@@ -622,8 +603,8 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   each activation, and say whether it was refused and given back or a click.
 - `--activate` on `run` or `launch` (MCP `activate`) turns that refusal off, for a session a person
   plays or watches: the game may take the foreground at launch, and the runner hands it back as
-  above. `launch --input`, `--stage` and `--computer-use` imply it, since a person or Codex works in
-  that window. `--no-activate` on `run` (MCP `no_activate`) is the default spelled out.
+  above. `launch --input` and `--stage` imply it, since a person works in that window.
+  `--no-activate` on `run` (MCP `no_activate`) is the default spelled out.
 - Without `--show`, a game whose monitor shows no other app's window also stays restored with its
   focus handed back, and `focus.window` reads `restored on an empty monitor`. A window counts unless
   it is minimized, cloaked, a tool window, the desktop or a taskbar.
@@ -2490,8 +2471,7 @@ only the command that needs it, and `ready` names it.
 A scenario's screenshots and videos are the game's own frame (`ScreenCapture` and the camera stack
 inside the game), minimized windows included. `tools/Drive-GameWindow.ps1` records the screen region
 of the game window, and starts only while the game is the foreground window, so a window raised over
-the game during a recording is recorded too; any agent may run it. Other windows are captured only
-by Codex in a computer-use session (`launch --computer-use`), for the apps the person allowed.
+the game during a recording is recorded too; any agent may run it.
 
 ### One game at a time
 

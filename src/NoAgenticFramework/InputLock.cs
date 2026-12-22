@@ -15,9 +15,8 @@ namespace NoAgenticFramework;
 /// leaves the flag as the game and mods set it everywhere else, since a mod reads it false as chat owning the keyboard. The maps
 /// and the mouse are re-asserted every frame, since the game turns the maps back on (ChatBox.cs:72-84). A key or mouse button that still goes down, which a mod's own hotkey could read
 /// through UnityEngine.Input, is written as human_input, unless it is the framework's own (VirtualInput). <see cref="Release"/> gives back only the maps and mouse it switched off.
-/// Without <paramref name="locks"/>, in a computer-use session, it only writes human_input, which there is Codex's input (decision 15).
 /// </summary>
-internal sealed class InputLock(Trace trace, bool locks)
+internal sealed class InputLock(Trace trace)
 {
     static readonly ControllerType[] Locked = { ControllerType.Keyboard, ControllerType.Joystick };
 
@@ -58,7 +57,7 @@ internal sealed class InputLock(Trace trace, bool locks)
             trace.Event(EventNames.HumanInput, (EventFields.Device, mouse ? EventFields.Mouse : EventFields.Key));
         }
 
-        if (!locks || suspended)
+        if (suspended)
         {
             return;
         }
@@ -97,11 +96,6 @@ internal sealed class InputLock(Trace trace, bool locks)
 
     public void Release()
     {
-        if (!locks)
-        {
-            return;
-        }
-
         foreach (var map in switchedOff)
         {
             map.enabled = true;

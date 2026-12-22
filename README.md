@@ -56,7 +56,6 @@ Open a GitHub issue. Say what failed and the command that failed, your agent (Cl
 
 - Windows only.
 - One game at a time: the tool refuses to start while Nuclear Option runs, and a run locks your keyboard and mouse out of the game.
-- The computer-use lane (`launch --computer-use`, Codex driving the game window) and the recipe for borrowing Codex's computer use from Claude Code are optional. Skip both unless your mod has a UI only a mouse reaches.
 
 ## Install globally (optional)
 

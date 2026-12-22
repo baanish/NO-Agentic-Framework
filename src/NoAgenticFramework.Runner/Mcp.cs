@@ -82,8 +82,6 @@ internal static class Mcp
         ["no_rawinput"] = ("boolean", "Keep the saved input source instead of adding -rawinput to avoid slow DirectInput startup."),
         ["game_arg"] = ("array", "Extra arguments for the game's command line, one per item, after the runner's own, such as [\"-force-d3d12\"]. "
             + "An argument the runner sets itself (the mission, network, window, frame cap and log flags, -agentic and --doorstop- ones) is refused."),
-        ["computer_use"] = ("boolean", "A session for Codex's computer use to drive a UI no command reaches: input on, a 1920x1080 window kept in front, "
-            + "and the always_allowed_app_ids entries and Codex prompt printed."),
         ["save_mission"] = ("string", "Also write the scenario's mission as Missions/<title>/ in the game's mission list, for the player to play, with its aircraft, vehicle "
             + "and ship spawns as mission units timed by the mission's own objectives (fly, act, ai, config and missile spawns stay out). Refused when the folder exists; never removed."),
         ["speed"] = ("number", $"Sim speed for the run, {CommandArgs.SpeedRange}. Without it a run plays at 4x after its first wait (1x for fly mode=ai, held acts and groups), and a scenario's \"speed\" field applies; this overrides both."),
@@ -96,10 +94,9 @@ internal static class Mcp
             + "so two runs of one seed repeat each other until the first command that changes the sim or another known split. Offline single player only; refused with uncapped and with perf or slices steps."),
         ["headless"] = ("boolean", "Potato graphics with no scene drawn: every camera culls everything, for the lightest load a check can run at. Screenshot and video are refused; frame times compare only with other headless runs. Refused with stage."),
         ["activate"] = ("boolean", "Turn off the plugin's refusal of the game window's activations, for a session a person plays or watches: the game may take the foreground at launch, and the runner "
-            + "hands it back as usual. Without it the game's own foreground request leaves the person's window in front. input, stage and computer_use on launch imply it."),
+            + "hands it back as usual. Without it the game's own foreground request leaves the person's window in front. input and stage on launch imply it."),
         ["no_activate"] = ("boolean", "The default, spelled out: refuse every activation of the game window but a click in it, for the whole run."),
         ["digest"] = ("boolean", "Return the compact verdict digest. MCP verdict tools always return it."),
-        ["allow_apps"] =("string", "With computer_use, more executables or app ids Codex may use besides NuclearOption.exe, comma-separated, for a mod's own window."),
     };
 
     static readonly string Still = "It takes longer than a tool call may last, so it answers that it is still running, and result returns its output once it ends.";
@@ -137,8 +134,8 @@ internal static class Mcp
             + "steps never run. A launch session's folder has none; read its story.md.", ["folder"], ["folder"], Verdict: true),
         new("launch", "Boots a scenario's mission on the real game and leaves it running for call, ignoring the scenario's steps (a draft with none "
             + "launches). Prints {\"pid\", \"port\", \"run\"} once the mission is ready, usually within 30 s; when it takes longer, result returns that line. "
-            + "While the session is live, run, smoke and launch refuse. End it with stop; a session with no call for 600 s quits by itself, computer_use=true included, and the next "
-            + "run, smoke, selftest, launch, call or stop restores the PC. input=true or stage=true never idle-quits. stage=true runs the steps first and hands over only if every step passes.", ["path", "game_dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer_use", "allow_apps", "save_mission", "steam_mp", "uncapped", "steam", "no_rawinput", "game_arg", "activate", "potato", "headless", "units", "seed"], ["path"]),
+            + "While the session is live, run, smoke and launch refuse. End it with stop; a session with no call for 600 s quits by itself, and the next "
+            + "run, smoke, selftest, launch, call or stop restores the PC. input=true or stage=true never idle-quits. stage=true runs the steps first and hands over only if every step passes.", ["path", "game_dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "save_mission", "steam_mp", "uncapped", "steam", "no_rawinput", "game_arg", "activate", "potato", "headless", "units", "seed"], ["path"]),
         new("trace", "Prints the lines of a run's trace (trace.jsonl, or the trace.jsonl.gz a finished run leaves) that contain grep and are records of "
             + "kind, one JSON object per line; give at least one, since a whole trace runs to hundreds of megabytes. A group's run takes peer.", ["folder", "grep", "kind", "peer", "limit"], ["folder"]),
         new("doctor", "Tests the session lock, PlayerPrefs export, game and BepInEx files, Missions write access, Steam and game build id without launching. Each probe reports ok or blocked with its path and error; exit 0 all ok, 2 otherwise.", ["game_dir"], []),

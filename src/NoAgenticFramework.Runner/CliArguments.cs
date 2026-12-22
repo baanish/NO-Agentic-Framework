@@ -8,7 +8,7 @@ internal static class CliArguments
     internal static readonly Dictionary<string, string[]> Flags = new()
     {
         ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "no-rawinput", "game-arg", "join", "activate", "no-activate", "sound", "potato", "headless", "units", "seed"],
-        ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "computer-use", "allow-apps", "steam-mp", "save-mission", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "potato", "headless", "units", "seed"],
+        ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "steam-mp", "save-mission", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "potato", "headless", "units", "seed"],
         ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped", "no-rawinput", "game-arg", "potato"],
         ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "no-rawinput", "game-arg", "potato"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
@@ -19,7 +19,7 @@ internal static class CliArguments
         ["replay"] = ["game-dir"],
         ["doctor"] = ["game-dir"], ["game-version"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = ["any-folder"], ["mcp"] = [], ["version"] = [],
     };
-    internal static readonly string[] Values = ["units", "seed", "game-dir", "resolution", "monitor", "save-mission", "speed", "allow-apps", "game-arg", "join", "presentmon", "grep", "kind", "peer", "limit", "root", "older-than", "stop-if-running"];
+    internal static readonly string[] Values = ["units", "seed", "game-dir", "resolution", "monitor", "save-mission", "speed", "game-arg", "join", "presentmon", "grep", "kind", "peer", "limit", "root", "older-than", "stop-if-running"];
 
     internal const string Usage = """
         usage: no-agentic run <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
@@ -40,7 +40,7 @@ internal static class CliArguments
                no-agentic digest <run folder>
                no-agentic trace <run folder> [--grep <text>] [--kind h|s|e|c|l|truth] [--peer <name>] [--limit <n>]
                no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--sound|--mute]
-                                 [--computer-use [--allow-apps <exe or app id>,...]] [--steam-mp] [--save-mission <title>] [--uncapped]
+                                 [--steam-mp] [--save-mission <title>] [--uncapped]
                                  [--steam] [--no-rawinput] [--game-arg <arg> ...] [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>]
                no-agentic call <command> [key=value ...]
                no-agentic stop [--any-folder]
@@ -67,15 +67,15 @@ internal static class CliArguments
         --digest prints only the verdict line, the speed the run played at, every step that did not pass with the values that
         decided it, the steps never run, other mods' noise as one count and the run folder; digest prints the same for a finished run's folder.
         The plugin refuses every activation of the game window but a click in it, from the moment it loads until the owner takes
-        over, so neither the game's own request for the foreground nor one Windows makes later moves the person's focus. launch --input, --stage and --computer-use
+        over, so neither the game's own request for the foreground nor one Windows makes later moves the person's focus. launch --input and --stage
         turn the refusal off, as does --activate on run or launch. --no-activate on run is the default spelled out.
         launch boots the scenario's mission, ignoring its steps, and prints {"pid", "port", "run"} once it is ready.
         --stage runs every step with input locked first, then freezes at 0x and gives the person free camera and input.
         For a helicopter, call fly mode=hold alt_agl_m=150 hdg_deg=90 [pitch_deg=5]. See lint --list for takeoff and landing.
         call prints the plugin's JSON reply (exit 0 ok, 1 refused by the game, 2 not delivered); stop quits, restores and writes
         story.md, and refuses a live session started in another folder unless --any-folder is given.
-        A launch session ends after 600 s without a call, a --computer-use one included, and the next run, smoke,
-        selftest, launch, call or stop recovers it. launch --input and a completed --stage never idle-quit.
+        A launch session ends after 600 s without a call, and the next run, smoke, selftest, launch, call or stop
+        recovers it. launch --input and a completed --stage never idle-quit.
         doctor tests launch permissions and prerequisites without launching; exit 0 when all are ok, 2 when blocked.
         status reads session and restore state without changing it; an optional run folder selects a finished run.
         version (or --version) prints the runner's version, its bundled plugin's version and the commit it was built from, when known.
@@ -117,9 +117,6 @@ internal static class CliArguments
         game's sound until it is pressed again, and the panel key (F7 by default) opens the in-game panel: camera views of
         the player's aircraft, and flight, combat and spawn buttons. The takeover key or
         a panel button takes a scripted run over from the scenario, which then ends INCONCLUSIVE owner:.
-        launch --computer-use leaves it on for Codex's computer use, in a 1920x1080 window kept in front unless --resolution
-        names another, and prints the always_allowed_app_ids entries Codex needs (NuclearOption.exe, plus each --allow-apps
-        one, for a mod's own window) and the prompt that points Codex at the game.
         --save-mission <title> on lint, run or launch writes the scenario's mission as Missions/<title>/ for the player, its
         aircraft, vehicle and ship spawns carried over as mission units (timed by the mission's own objectives), never over a
         folder already there and never removed; fly, act, ai, config and missile spawns are a run's commands and stay out.
@@ -149,11 +146,11 @@ internal static class CliArguments
     /// <summary>
     /// Whether the plugin refuses the game window's activations but a click in it (<see cref="Protocol.NoActivateFlag"/>).
     /// On by default, so a run, smoke, selftest, sweep or launch nobody watches leaves the person's window in front. A launch a
-    /// person plays or Codex drives (<c>--input</c>, <c>--stage</c>, <c>--computer-use</c>) and <c>--activate</c> turn the refusal
+    /// person plays (<c>--input</c>, <c>--stage</c>) and <c>--activate</c> turn the refusal
     /// off; the runner's own focus hand-back still applies. <c>--no-activate</c> is the default spelled out.
     /// </summary>
     internal static bool NoActivate(string[] args) =>
-        !Has(args, "activate") && !(args is ["launch", ..] && (Has(args, "input") || Has(args, "stage") || Has(args, "computer-use")));
+        !Has(args, "activate") && !(args is ["launch", ..] && (Has(args, "input") || Has(args, "stage")));
 
     /// <summary>Where <c>--&lt;flag&gt;</c> stands among the arguments, never a <c>--game-arg</c> value that happens to spell it; -1 without one.</summary>
     internal static int IndexOf(string[] args, string flag)

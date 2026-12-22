@@ -15,7 +15,7 @@ public sealed record StoryRun
     public double DurationS { get; init; }
     public double FocusedS { get; init; }
 
-    /// <summary>What the runner did with the game window: "minimized", "shown" with <c>--show</c>, or "computer use" with <c>launch --computer-use</c>.</summary>
+    /// <summary>What the runner did with the game window: "minimized", or "shown" with <c>--show</c>.</summary>
     public string Window { get; init; } = "";
 
     /// <summary>The mod repo's root, commit and dirty flag ("E:\repo at 1a2b3c4, dirty"), or empty outside a git repo.</summary>

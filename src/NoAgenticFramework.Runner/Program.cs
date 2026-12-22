@@ -20,8 +20,6 @@ namespace NoAgenticFramework.Runner;
 /// <paramref name="Digest"/> prints the digest at the end instead of a line per step (<see cref="Runner.Digest"/>);
 /// <paramref name="Window"/> requests a borderless window of that size instead of the 1280x720 one, for a person watching (with
 /// <paramref name="Show"/>); screenshots use the actual frame size;
-/// <paramref name="ComputerUse"/>, for <c>launch --computer-use</c>, is the app ids Codex's computer use needs allowed, the
-/// game first: the session keeps the window restored and in front with input on, for Codex to drive (decision 15);
 /// <paramref name="Monitor"/>, from <c>--monitor</c>, is the monitor the window is moved onto, shown as with
 /// <paramref name="Show"/> and at the monitor's size unless <c>--resolution</c> names another (a group tiles its work area);
 /// <paramref name="Speed"/>, from <c>--speed</c> or <c>--realtime</c>, overrides the scenario's speed (<see cref="SpeedPlan.Choose"/>);
@@ -31,10 +29,10 @@ namespace NoAgenticFramework.Runner;
 /// <paramref name="Seed"/>, from <c>--seed</c>, pins the game's random stream and frame clock (<see cref="Protocol.SeedFlag"/>);
 /// <paramref name="GameArgs"/>, from <c>--game-arg</c>, go on the game's command line after the runner's own;
 /// <paramref name="Resolution"/> is <c>--resolution</c>'s size alone, the only size a group's window takes, and only when the
-/// host is its one windowed peer, since <paramref name="Window"/> also carries the monitor's or computer use's default.
+/// host is its one windowed peer, since <paramref name="Window"/> also carries the monitor's default.
 /// </summary>
 internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAfterMark = null, bool Launch = false, bool Input = false, bool Digest = false,
-    (int Width, int Height)? Window = null, IReadOnlyList<string>? ComputerUse = null, bool SteamMp = false, Display? Monitor = null,
+    (int Width, int Height)? Window = null, bool SteamMp = false, Display? Monitor = null,
     bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Mute = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
     string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false, (int Width, int Height)? Resolution = null,
     Action<string, bool>? OnAttempt = null, string? Units = null, int? Seed = null, bool NoRawInput = false);
@@ -43,12 +41,6 @@ internal static class Program
 {
     static readonly string Templates = Path.Combine(AppContext.BaseDirectory, "templates");
     internal static readonly string FrameworkDll = Path.Combine(AppContext.BaseDirectory, "plugin", "NoAgenticFramework.dll");
-
-    /// <summary>
-    /// A computer-use session's window unless --resolution names another: Codex reads the game from its screenshots, so the
-    /// window is big enough for the HUD and menu text to read there; a smaller screen takes --resolution.
-    /// </summary>
-    static readonly (int, int) ComputerUseWindow = (1920, 1080);
 
     /// <summary>What smoke, selftest and launch play at: they check the framework or poke a live game, not a scenario's behaviour, so none is accelerated.</summary>
     static readonly SpeedFlag NormalSpeed = new(1, "this command plays at 1x");
@@ -132,17 +124,6 @@ internal static class Program
             }
         }
 
-        int allow = CliArguments.IndexOf(args, "allow-apps");
-        string[]? computerUse = CliArguments.Has(args, "computer-use")
-            ? new[] { Game.ProcessName + ".exe" }.Concat(allow >= 0 && allow + 1 < args.Length ? args[allow + 1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [])
-                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
-            : null;
-        if (allow >= 0 && (computerUse is null || allow + 1 >= args.Length))
-        {
-            Console.WriteLine(CliArguments.Usage);
-            return 2;
-        }
-
         int save = CliArguments.IndexOf(args, "save-mission");
         string? saveTitle = save >= 0 && save + 1 < args.Length ? args[save + 1] : null;
         if (save >= 0 && (saveTitle is null || args is not ["lint" or "run" or "launch", not "--list", ..]))
@@ -186,9 +167,9 @@ internal static class Program
             NoRawInput: CliArguments.Has(args, "no-rawinput"),
             Potato: CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"), Headless: CliArguments.Has(args, "headless"), Resolution: window,
             Units: CliArguments.Value(args, "units"), Seed: CliArguments.Seed(args));
-        if (options.Stage && (computerUse is not null || steamMp))
+        if (options.Stage && steamMp)
         {
-            Console.Error.WriteLine("--stage needs offline single player and hands control to a person; drop --computer-use and --steam-mp");
+            Console.Error.WriteLine("--stage needs offline single player and hands control to a person; drop --steam-mp");
             return 2;
         }
         if (options.Stage && options.Potato)
@@ -347,7 +328,7 @@ internal static class Program
                 Console.SetOut(Console.Error);
                 return Load(() => ScenarioFile.Load(path, Templates, launch: true, gameDir: install, steamHost: options.SteamMp, stage: options.Stage, speedFlag: NormalSpeed), launching: true) is { } session
                     && !Refused(ScenarioFile.SeedRefusal(session, options.Seed, options.Uncapped, options.SteamMp)) && SaveMission(session, saveTitle, launching: true)
-                    ? Execute(session, options with { Launch = true, ComputerUse = computerUse, Window = options.Window ?? (computerUse is null ? null : ComputerUseWindow), Speed = NormalSpeed }).ExitCode : 2;
+                    ? Execute(session, options with { Launch = true, Speed = NormalSpeed }).ExitCode : 2;
             case ["call", var command, .. var arguments]:
                 return Interactive.Call(command, arguments);
             case ["sweep", var path, ..]:
@@ -1060,17 +1041,15 @@ internal static class Program
         // focus back to the window that had it first; with --show it hands focus back alone. Both act until the steps start, and the first time after that if they haven't yet; a
         // later grab is a person's click. Without --show, a game whose monitor shows no other app's window (alone) stays
         // restored instead, its focus handed back as with --show; a group's windows tile the work area of the monitor its host's
-        // window lands on (hostArea). A computer-use session instead brings the restored game to the front once its ready
-        // gate passes, for Codex. run.json records which path ran, when it acted, and every move of the foreground between
+        // window lands on (hostArea). run.json records which path ran, when it acted, and every move of the foreground between
         // the game and other apps that Windows reports (Game.ForegroundWatch), never which app: that would log what the person at the PC was doing.
-        bool computerUse = options.ComputerUse is not null;
         var focusTimes = new List<double>();
         var foreground = new List<string>();
         Game.ForegroundWatch? foregroundWatch = null;
         var focus = new Dictionary<string, object?>
         {
-            ["window"] = computerUse ? "computer use" : options.Show ? "shown" : "minimized",
-            [computerUse ? "in_front_s" : options.Show ? "handed_back_s" : "minimized_s"] = focusTimes, ["refused"] = 0,
+            ["window"] = options.Show ? "shown" : "minimized",
+            [options.Show ? "handed_back_s" : "minimized_s"] = focusTimes, ["refused"] = 0,
             ["foreground"] = foreground,
         };
         record["focus"] = focus;
@@ -1154,11 +1133,10 @@ internal static class Program
             }
 
             // A launch session has no end time to give -closeafter: the plugin's idle watchdog ends one nobody calls. Physical
-            // input is locked in every run and session (decision 7), unless launch --input leaves it on for a person to take over,
-            // or launch --computer-use for Codex, whose presses the plugin still records (decision 15). Truth records are
-            // written only for a scenario whose steps read truth paths (decision 5). A group's peers run at 60 fps, which several
+            // input is locked in every run and session (decision 7), unless launch --input leaves it on for a person to take over.
+            // Truth records are written only for a scenario whose steps read truth paths (decision 5). A group's peers run at 60 fps, which several
             // rendered processes need, unless a slices step measures frame times.
-            bool inputOn = options.Launch && !options.Stage && (options.Input || computerUse);
+            bool inputOn = options.Launch && !options.Stage && options.Input;
             Rect? hostArea = options.Monitor?.Work;
             var windowed = peers.Where(p => !p.Spec.Headless).ToList();
             var hostWindow = windowed.Count == 1 ? options.Resolution : null;
@@ -1186,7 +1164,7 @@ internal static class Program
                 peer.Bare ? ["--doorstop-enabled", "false"] : live ? null : ["--doorstop-enabled", "true", "--doorstop-target-assembly", Profile.Preloader(peer.Dir)],
                 peer.Bare ? null : [Protocol.LaunchFlag, peer.Dir], peer.Bare || inputOn ? null : [Protocol.LockInputFlag], !peer.Bare && scenario.ReadsTruth ? [Protocol.TruthFlag] : null,
                 !peer.Bare && sampleHz != Protocol.TraceHz ? [Protocol.SampleHzFlag, $"{sampleHz}"] : null,
-                computerUse ? [Protocol.ComputerUseFlag] : null, !peer.Bare && options.Sound ? [Protocol.SoundFlag] : null,
+                !peer.Bare && options.Sound ? [Protocol.SoundFlag] : null,
                 !peer.Bare && options.NoActivate ? [Protocol.NoActivateFlag] : null, !peer.Bare && options.Potato ? [Protocol.PotatoFlag] : null, !peer.Bare && options.Headless ? [Protocol.HeadlessFlag] : null,
                 peer.Spec.SpawnAt is { } spawnAt ? [Protocol.SpawnAtFlag, spawnAt] : null,
                 peer.Bare ? null : Game.ThrottleArgs(scenario.ThrottleRelative, scenario.ThrottleNegative),
@@ -1213,12 +1191,7 @@ internal static class Program
                 record["peers"] = launched;
             }
 
-            record["input"] = computerUse ? "computer_use" : inputOn ? "on" : "locked";
-            if (options.ComputerUse is { } apps)
-            {
-                record["computer_use_apps"] = apps;
-            }
-
+            record["input"] = inputOn ? "on" : "locked";
             record["truth"] = scenario.ReadsTruth;
             var placed = new List<string>();
             Rect? target = options.Monitor is { } display && !group ? WindowLayout.Centered(display.Bounds, options.Window!.Value) : null;
@@ -1281,11 +1254,11 @@ internal static class Program
             }
 
             // The empty-monitor rule, checked once, as soon as the host's window shows; the group's own games are no other app.
-            // Null under --show, in computer use, and until then.
+            // Null under --show and until then.
             bool? alone = null;
             bool? MonitorEmpty()
             {
-                if (alone is null && !options.Show && !computerUse && game is { HasExited: false }
+                if (alone is null && !options.Show && game is { HasExited: false }
                     && WindowLayout.MonitorEmpty(Game.MainWindow(game), peers.Where(p => p.Game is not null).Select(p => p.Game!.Id).ToHashSet()) is { } empty)
                 {
                     alone = empty;
@@ -1365,16 +1338,12 @@ internal static class Program
             {
                 var front = peers.FirstOrDefault(p => p.Game?.Id == pid)?.Game;
                 bool show = options.Show || MonitorEmpty() == true;
-                bool due = computerUse ? interpreter?.Ready == true && pid != game.Id : front is not null || !show;
+                bool due = front is not null || !show;
                 bool? done = null;
                 // Once the owner has taken over, the window and its focus are theirs.
                 if (due && interpreter?.TakenOver != true && (interpreter?.FirstStepT is null || focusTimes.Count == 0) && (grab || (DateTime.UtcNow - lastFocusAction).TotalSeconds > 1))
                 {
-                    if (computerUse)
-                    {
-                        done = Game.BringToFront(game);
-                    }
-                    else if (show)
+                    if (show)
                     {
                         done = Game.HandBackFocus(front!, previousWindow);
                     }
@@ -1514,11 +1483,6 @@ internal static class Program
                 record["expected_errors"] = scenario.ExpectedErrors;
                 WriteRecord();
                 artifactLines.ForEach(Console.Error.WriteLine);
-                if (options.ComputerUse is { } allowed)
-                {
-                    ComputerUseLines(allowed, game!.Id, runDir).ForEach(Console.WriteLine);
-                }
-
                 using (var stdout = new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true })
                 {
                     stdout.WriteLine(JsonSerializer.Serialize(new { pid = game!.Id, port = host.Channel!.Port, run = runDir }, Runs.OneLine));
@@ -1635,22 +1599,6 @@ internal static class Program
         (options.Digest ? Digest.Lines(summary, runDir) : Digest.VerdictBlock(summary, runDir, files)).ForEach(Console.WriteLine);
         return verdict;
     }
-
-    /// <summary>
-    /// What a computer-use session prints at its hand-off (decision 15): the always_allowed_app_ids entries that let Codex's
-    /// computer use act on the session's apps without asking, which Codex keeps in <c>$CODEX_HOME/config.toml</c> and the
-    /// framework never writes, and the prompt that points Codex at the game. A JSON array of strings is a TOML array as written.
-    /// </summary>
-    static List<string> ComputerUseLines(IReadOnlyList<string> apps, int pid, string runDir) =>
-    [
-        "computer use: Codex asks before it uses an app; choose Always allow for these, or merge this into $CODEX_HOME/config.toml:",
-        "  [computer_use.windows]",
-        $"  always_allowed_app_ids = {JsonSerializer.Serialize(apps, Runs.OneLine)}",
-        "computer use: prompt Codex in the ChatGPT desktop app (Codex mode, Computer Use on) like this:",
-        $"  @Computer In the Nuclear Option window ({apps[0]}, pid {pid}), <the UI interaction>. Drive only that "
-            + "interaction, never the flight controls. After each action read what changed with no-agentic call state (or call ui filter=<name>, "
-            + $"call config); call something at least every 10 minutes or the session quits. When done, run no-agentic stop and read story.md in {runDir}.",
-    ];
 
     /// <summary>
     /// The path of <c>.agentic/runs/&lt;stamp&gt;-&lt;scenario&gt;/</c> under the current directory, created once the session is
