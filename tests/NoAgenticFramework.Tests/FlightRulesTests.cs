@@ -214,7 +214,6 @@ internal static class FlightRulesTests
             Expect((FlightRules.ArgsError(mode, heading.Append("pitch_deg")) is null) == (mode == "hold"), mode + " with pitch");
         }
 
-        Expect(FlightRules.HeightError(170, 150) == 20 && FlightRules.HeightError(120, 150) == -30, "positive above, negative below");
         ExpectText(ObservationRules.PilotWord("AIHeloTakeoffState", false), "takeoff");
         ExpectText(ObservationRules.PilotWord("AIHeloLandingState", false), "landing");
     }

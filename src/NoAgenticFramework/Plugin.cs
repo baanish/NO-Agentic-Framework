@@ -457,9 +457,7 @@ public sealed class Plugin : BaseUnityPlugin
             EndLockstep("the owner took over");
             if (SeededRun.Speed != 1f)
             {
-                float from = SeededRun.Speed;
-                SeededRun.SetSpeed(1f);
-                trace.TimeScale(from, 1f, EventNames.ByHuman);
+                SetSpeed(1f, EventNames.ByHuman);
             }
 
             Logger.LogInfo($"Takeover on at mission time {at:0.##} s: the owner has the controls and the sound; the run can't PASS or FAIL. {takeoverKey.Value} hands back.");
@@ -918,10 +916,8 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse("already frozen: unfreeze first");
         }
 
-        float from = SeededRun.Speed;
-        frozenFrom = from;
-        SeededRun.SetSpeed(0f);
-        trace!.TimeScale(from, 0f, EventNames.ByAgentic);
+        frozenFrom = SeededRun.Speed;
+        SetSpeed(0f);
         return Ok();
     }
 
@@ -932,10 +928,8 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse("not frozen: no freeze to end");
         }
 
-        float from = SeededRun.Speed;
         frozenFrom = null;
-        SeededRun.SetSpeed(to);
-        trace!.TimeScale(from, to, EventNames.ByAgentic);
+        SetSpeed(to);
         return Ok();
     }
 

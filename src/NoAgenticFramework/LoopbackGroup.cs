@@ -47,8 +47,6 @@ internal sealed class LoopbackGroup
         this.target = target;
     }
 
-    public string Name => (string)peer[GroupRules.Name]!;
-
     public string Role => (string)peer[GroupRules.Role]!;
 
     string Token => (string)peer[GroupRules.Token]!;

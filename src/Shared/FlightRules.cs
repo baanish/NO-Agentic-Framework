@@ -76,8 +76,6 @@ public static class FlightRules
         }
     }
 
-    public static float HeightError(float radarAlt, float desiredAgl) => radarAlt - desiredAgl;
-
     public const string TiltwingError = "tiltwing flight is unsupported: its autopilot steers to a waypoint, ignores aim direction and changes flight assist";
 
     public static string? HelicopterError(string? mode, bool agl, bool named) => mode switch

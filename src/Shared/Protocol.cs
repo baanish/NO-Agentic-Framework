@@ -1338,8 +1338,8 @@ public static class SampleFields
     public const string RollErrDeg = "roll_err_deg";
 
     /// <summary>
-    /// Where the player's aircraft is against the runway the game's landing AI picked (the runwayUsage of AIPilotLandingState or
-    /// AIPilotShortLandingState), at sample time; present only while one of them flies the pilot and holds a runway. Measured from
+    /// Where the player's aircraft is against the runway the game's landing AI picked (the runwayUsage of AIPilotLandingState),
+    /// at sample time; present only while it flies the pilot and holds a runway. Measured from
     /// the runway's touchdown point (RunwayUsage.GetTouchdownPoint, Airbase.cs:207-213: the start of a runway of 500 m or less, a
     /// carrier's deck among them, and 20 to 300 m into a longer one) along its landing direction, where a moving deck is now rather
     /// than where the AI leads it to.
