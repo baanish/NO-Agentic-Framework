@@ -11,6 +11,12 @@ namespace NoAgenticFramework.Runner;
 internal static class RunEnding
 {
     /// <summary>
+    /// How long to wait for a game that was killed or has its exit code to leave the process list. Windows can take over 10 s to
+    /// finish ending one, and a restore refuses while any game is listed.
+    /// </summary>
+    internal const int ExitWaitMs = 60_000;
+
+    /// <summary>
     /// Asks the plugin to quit, then kills the game by PID if it hasn't exited 30 s later. Returns how it went, for run.json's
     /// exit, and who ended the game, a <see cref="GameExit"/> word.
     /// </summary>
@@ -25,7 +31,7 @@ internal static class RunEnding
         {
             // HasExited turns true once the exit code is set; a killed or crashed game still holds its files and its place in
             // the process list until the wait returns, and the restore refuses while it is listed.
-            game.WaitForExit(10_000);
+            game.WaitForExit(ExitWaitMs);
             return ($"exited by itself, code {game.ExitCode}", GameExit.Itself);
         }
 
@@ -55,7 +61,7 @@ internal static class RunEnding
         }
 
         game.Kill();
-        game.WaitForExit(10_000);
+        game.WaitForExit(ExitWaitMs);
         return ("killed after 30 s", GameExit.Killed);
     }
 
@@ -82,8 +88,9 @@ internal static class RunEnding
     }
 
     /// <summary>
-    /// Kills a game, waits until it is gone, and returns who ended it: <see cref="GameExit.Itself"/> when it had already exited,
-    /// so a game that crashed while the runner was stopping another keeps its crash.
+    /// Kills a game, waits up to 10 s for it to go, and returns who ended it: <see cref="GameExit.Itself"/> when it had already
+    /// exited, so a game that crashed while the runner was stopping another keeps its crash. A group's games are killed one after
+    /// another, so the longer <see cref="ExitWaitMs"/> is left to <see cref="Stop"/>, once every one has been killed.
     /// </summary>
     internal static string Kill(Process game)
     {
@@ -103,11 +110,12 @@ internal static class RunEnding
     internal static Dictionary<string, object> Restore(Action released, IReadOnlyDictionary<string, string>? prefsBefore, string? missionFolder,
         IReadOnlyList<string> missionsBefore, string runDir, string? liveGameDir, Action<StepResult> report, bool takeLog = true, string[]? batchMissions = null)
     {
-        if (Game.AnyGameRunning())
+        if (Game.RunningGamePids() is { Count: > 0 } running)
         {
+            string still = $"Nuclear Option is still running (PID {string.Join(", ", running)})";
             report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null,
-                "harness: another Nuclear Option is running, so PlayerPrefs, the mission and a live install were left for the next no-agentic call to restore"));
-            return new() { ["completed"] = false, ["skipped"] = "another Nuclear Option is running" };
+                $"harness: {still}, so PlayerPrefs, the mission and a live install were left for the next no-agentic call to restore"));
+            return new() { ["completed"] = false, ["skipped"] = still };
         }
 
         var restored = new List<string>();
