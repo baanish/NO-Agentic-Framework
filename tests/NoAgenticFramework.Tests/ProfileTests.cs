@@ -33,6 +33,8 @@ internal static class ProfileTests
         ("lint refuses a bundle supplied by both a build folder and a content entry, or two content files", DuplicateContent),
         ("live snapshots the install before writing, and its restore puts back every file the run changed and deletes what it created", LiveRestoresTheInstall),
         ("a lost snapshot of a mod-written file prevents a verified live restore", LostSnapshot),
+        ("a live run whose restore records are lost ends INCONCLUSIVE naming what to check, or keeps its failure with a note, and closes its session", LostRestoreRecords),
+        ("the end or recovery of a live launch session is not whole when it lost its run folder or a snapshotted file, but for the log after hand play", EndAfterLostSnapshot),
         ("live refuses a framework folder it did not make and an install whose BepInEx never ran, and a restore with no live.json changes nothing and names the folder", LiveTouchesOnlyItsOwn),
         ("a restore after hand play leaves that play's LogOutput.log, whether or not the install had one before the run", LiveLeavesAHandPlayLog),
         ("a live run keeps and judges only its own session of an install log BepInEx appended to under AppendLog, and the whole of one it started fresh", LiveRunLogIsThisSessions),
@@ -375,6 +377,69 @@ internal static class ProfileTests
         LiveInstall.Restore(run, fake.Game);
         ExpectText(File.ReadAllText(fake.P(@"game\BepInEx\config\BOTE\UnitConfig.jsonc")), "changed");
         Expect(!LiveInstall.SnapshotComplete(run), "lost snapshot reported complete");
+    }
+
+    static void LostRestoreRecords()
+    {
+        WindowsOnly("the restore reads PlayerPrefs from the registry");
+        const string Config = @"game\BepInEx\config\BOTE\UnitConfig.jsonc", Everything = "plugins/NoAgenticFramework, config, cache and LogOutput.log";
+        foreach (var (lost, named) in new[] { ("", ""), (@"snapshot\config\BOTE\UnitConfig.jsonc", "config/BOTE/UnitConfig.jsonc"), ("snapshot.json", Everything), ("live.json", Everything) })
+        {
+            using var fake = new Fake();
+            string run = Directory.CreateDirectory(fake.P("run")).FullName;
+            LiveInstall.Prepare(run, fake.Game, fake.Framework, [], [], []);
+            fake.Write(Config, "changed");
+            if (lost.Length > 0)
+            {
+                File.Delete(Path.Combine(run, lost));
+            }
+
+            var results = new List<StepResult> { new(StepKinds.Check, "x", Outcome.Pass, null, "yes") };
+            bool released = false;
+            var restore = RunEnding.Restore(() => released = true, null, null, Game.MissionNames(), run, fake.Game, results.Add);
+            var verdict = Verdict.Decide(results, 1, []);
+            ExpectText($"{lost}: {Verdict.Word(verdict.Outcome)} {verdict.Reason}", $"{lost}: " + (lost.Length == 0 ? "PASS 1 steps passed"
+                : $"INCONCLUSIVE harness: {run} doesn't hold the whole snapshot of the install, so the restore couldn't finish; check in {Path.Combine(fake.Game, "BepInEx")} by hand: {named}"));
+            Expect(released, $"{lost}: a retry can't bring the snapshot back, so the session closes");
+            Expect(!((List<string>)restore["install"]).Any(l => l.Contains("UnitConfig") && l.StartsWith("left")), $"{lost}: a file the install had is not told as created during the run");
+            results[0] = results[0] with { Outcome = Outcome.Fail };
+            var failed = Verdict.Decide(results, 1, []);
+            ExpectText($"{lost}: {Verdict.Word(failed.Outcome)} {Verdict.RestoreProblem(results, failed)}", $"{lost}: FAIL {(lost.Length == 0 ? "" : verdict.Reason)}");
+        }
+
+        // The player's own framework folder makes live refuse before it writes anything, so nothing was lost.
+        using var refused = new Fake();
+        refused.Write(@"game\BepInEx\plugins\NoAgenticFramework\NoAgenticFramework.dll", "a copy the player installed");
+        var none = new List<StepResult>();
+        RunEnding.Restore(() => { }, null, null, Game.MissionNames(), Directory.CreateDirectory(refused.P("run")).FullName, refused.Game, none.Add);
+        ExpectText(string.Join(", ", none.Select(r => r.Detail)), "");
+    }
+
+    static void EndAfterLostSnapshot()
+    {
+        WindowsOnly("the restore reads PlayerPrefs from the registry");
+        const string Config = @"snapshot\config\BOTE\UnitConfig.jsonc", Log = @"snapshot\LogOutput.log", Folder = ".";
+        foreach (var (lost, recovered, handPlay, whole) in new[] { ("", false, false, true), (Config, false, false, false), (Config, true, false, false), (Folder, true, false, false),
+            (Log, false, false, false), (Log, false, true, true) })
+        {
+            using var fake = new Fake();
+            string run = Directory.CreateDirectory(fake.P("run")).FullName;
+            LiveInstall.Prepare(run, fake.Game, fake.Framework, [], [], []);
+            if (lost == Folder)
+            {
+                Directory.Delete(run, recursive: true);
+            }
+            else if (lost.Length > 0)
+            {
+                File.Delete(Path.Combine(run, lost));
+            }
+
+            var said = new List<string>();
+            var marker = new SessionMarker(Session.Launch, run, "", Written: DateTime.UtcNow, LiveGameDir: fake.Game);
+            bool told = recovered ? Interactive.Recover(marker, said.Add) : Interactive.End(marker, "stop, quit", handPlay, said.Add) is (true, true);
+            string at = $"lost '{lost}', recovered {recovered}, hand play {handPlay}";
+            ExpectText($"{at}: whole {told}, INCONCLUSIVE {said.Any(l => l.Contains("INCONCLUSIVE"))}", $"{at}: whole {whole}, INCONCLUSIVE {!whole}");
+        }
     }
 
     static void LiveTouchesOnlyItsOwn()

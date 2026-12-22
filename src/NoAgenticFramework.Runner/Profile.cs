@@ -357,18 +357,39 @@ public static class LiveInstall
     static readonly string[] Snapshotted = { Runs.LogOutput, "config", "cache" };
     static readonly string FrameworkFolder = Path.Combine("plugins", "NoAgenticFramework"), Framework = Path.Combine(FrameworkFolder, "NoAgenticFramework.dll");
 
-    internal static bool SnapshotComplete(string runDir)
+    internal static bool SnapshotComplete(string runDir) => LostFiles(runDir) is { Count: 0 };
+
+    /// <summary>The snapshotted files no longer in the run's snapshot/; null when live.json or snapshot.json is gone or unreadable.</summary>
+    static List<string>? LostFiles(string runDir)
     {
-        if (!File.Exists(Path.Combine(runDir, Created))) return false;
+        if (!File.Exists(Path.Combine(runDir, Created))) return null;
         try
         {
-            var files = JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(runDir, SnapshotFiles)));
-            return files is not null && files.All(file => File.Exists(Path.Combine(runDir, "snapshot", file)));
+            return JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(runDir, SnapshotFiles)))
+                ?.Where(file => !File.Exists(Path.Combine(runDir, "snapshot", file))).ToList();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
         {
-            return false;
+            return null;
         }
+    }
+
+    /// <summary>
+    /// What in the install's BepInEx a finished restore could not put back or check because the snapshot isn't whole, for a
+    /// person to look at; null when it is whole, or when the run wrote nothing into the install. With <paramref name="takeLog"/>
+    /// false the install's LogOutput.log is a hand play's, so its lost snapshot doesn't matter.
+    /// </summary>
+    internal static string? Unrestored(string runDir, string gameDir, bool takeLog)
+    {
+        if (LostFiles(runDir) is { } lost)
+        {
+            var named = lost.Where(f => takeLog || !f.Equals(Runs.LogOutput, StringComparison.OrdinalIgnoreCase)).Select(f => f.Replace('\\', '/')).ToList();
+            return named.Count == 0 ? null : string.Join(", ", named);
+        }
+
+        bool wrote = Directory.Exists(runDir) ? File.Exists(Path.Combine(runDir, Created)) || File.Exists(Path.Combine(runDir, SnapshotFiles))
+            : Directory.Exists(Path.Combine(gameDir, "BepInEx", FrameworkFolder));
+        return wrote ? "plugins/NoAgenticFramework, config, cache and LogOutput.log" : null;
     }
 
     /// <summary>
@@ -474,7 +495,9 @@ public static class LiveInstall
             Directory.Delete(framework);
         }
 
-        var known = snapped.Concat(created).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var lost = (LostFiles(runDir) ?? []).Where(Ours).ToList();
+        lines.AddRange(lost.Select(f => $"could not restore BepInEx/{f.Replace('\\', '/')} (gone from the snapshot)"));
+        var known = snapped.Concat(created).Concat(lost).ToHashSet(StringComparer.OrdinalIgnoreCase);
         lines.AddRange(new[] { "config", "cache" }.Select(d => Path.Combine(bep, d)).Where(Directory.Exists)
             .SelectMany(d => Directory.GetFiles(d, "*", SearchOption.AllDirectories)).Select(f => Path.GetRelativePath(bep, f)).Where(f => !known.Contains(f))
             .Order(StringComparer.OrdinalIgnoreCase).Select(f => $"left BepInEx/{f.Replace('\\', '/')} (created during the run)"));

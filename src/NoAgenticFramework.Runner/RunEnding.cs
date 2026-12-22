@@ -153,6 +153,11 @@ internal static class RunEnding
         {
             released();
             completed = prefsBefore is not null && (liveGameDir is null || LiveInstall.SnapshotComplete(runDir));
+            if (liveGameDir is not null && LiveInstall.Unrestored(runDir, liveGameDir, takeLog) is { } unrestored)
+            {
+                report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null,
+                    $"harness: {runDir} doesn't hold the whole snapshot of the install, so the restore couldn't finish; check in {Path.Combine(liveGameDir, "BepInEx")} by hand: {unrestored}"));
+            }
         }
 
         if (!Game.WaitSteamCleared(Game.SteamRunningAppId, Thread.Sleep))
