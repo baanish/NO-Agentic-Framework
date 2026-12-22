@@ -35,10 +35,7 @@ internal sealed class StepQueue : MonoBehaviour
     internal static void Patch(Harmony harmony)
     {
         var startMission = AccessTools.DeclaredMethod(typeof(MissionManager), nameof(MissionManager.StartMission));
-        if (startMission is null || Plugin.PatchSite(harmony, "the step clock", () => harmony.Patch(startMission, prefix: new HarmonyMethod(typeof(StepQueue), nameof(StartMissionPrefix))), startMission) != "")
-        {
-            Plugin.Log.LogWarning("at_step is refused: MissionManager.StartMission is missing in this game build.");
-        }
+        Plugin.PatchSite(harmony, "at_step (MissionManager.StartMission)", () => harmony.Patch(startMission, prefix: new HarmonyMethod(typeof(StepQueue), nameof(StartMissionPrefix))), startMission);
     }
 
     static void StartMissionPrefix()

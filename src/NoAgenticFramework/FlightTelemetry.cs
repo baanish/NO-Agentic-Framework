@@ -36,31 +36,22 @@ internal static class FlightTelemetry
     public static void Patch(Harmony harmony)
     {
         var filter = AccessTools.DeclaredMethod(typeof(Aircraft), nameof(Aircraft.FilterInputs));
-        if (filter != null)
-        {
-            Plugin.PatchSite(harmony, "own.ctl", () => harmony.Patch(filter, prefix: new HarmonyMethod(typeof(FlightTelemetry), nameof(FilterPrefix)),
-                postfix: new HarmonyMethod(typeof(FlightTelemetry), nameof(FilterPostfix))), filter);
-        }
+        Plugin.PatchSite(harmony, "own.ctl (Aircraft.FilterInputs)", () => harmony.Patch(filter, prefix: new HarmonyMethod(typeof(FlightTelemetry), nameof(FilterPrefix)),
+            postfix: new HarmonyMethod(typeof(FlightTelemetry), nameof(FilterPostfix))), filter);
 
         var fbw = AccessTools.DeclaredMethod(typeof(ControlsFilter.FlyByWire), nameof(ControlsFilter.FlyByWire.Filter));
-        if (fbw != null)
-        {
-            Plugin.PatchSite(harmony, "own.fbw", () => harmony.Patch(fbw, postfix: new HarmonyMethod(typeof(FlightTelemetry), nameof(FlyByWirePostfix))), fbw);
-        }
+        Plugin.PatchSite(harmony, "own.fbw (ControlsFilter.FlyByWire.Filter)", () => harmony.Patch(fbw, postfix: new HarmonyMethod(typeof(FlightTelemetry), nameof(FlyByWirePostfix))), fbw);
 
         // The protected ForwardFlightController's three-argument ApplyInputs: AutopilotPlane.AutoAim is its only caller (AutopilotPlane.cs:121).
         var controller = AccessTools.Inner(typeof(Autopilot), "ForwardFlightController");
         var apply = controller == null ? null : AccessTools.DeclaredMethod(controller, "ApplyInputs", new[] { typeof(ControlInputs), typeof(float), typeof(Vector3) });
         var autoAim = AccessTools.DeclaredMethod(typeof(AutopilotPlane), nameof(AutopilotPlane.AutoAim),
             new[] { typeof(GlobalPosition), typeof(bool), typeof(bool), typeof(bool), typeof(float), typeof(float), typeof(bool), typeof(float), typeof(Vector3) });
-        if (apply != null && autoAim != null)
+        Plugin.PatchSite(harmony, "own.ap (ForwardFlightController.ApplyInputs or AutopilotPlane.AutoAim)", () =>
         {
-            Plugin.PatchSite(harmony, "own.ap", () =>
-            {
-                harmony.Patch(apply, prefix: new HarmonyMethod(typeof(FlightTelemetry), nameof(ApplyInputsPrefix)));
-                harmony.Patch(autoAim, postfix: new HarmonyMethod(typeof(FlightTelemetry), nameof(AutoAimPostfix)));
-            }, apply, autoAim);
-        }
+            harmony.Patch(apply, prefix: new HarmonyMethod(typeof(FlightTelemetry), nameof(ApplyInputsPrefix)));
+            harmony.Patch(autoAim, postfix: new HarmonyMethod(typeof(FlightTelemetry), nameof(AutoAimPostfix)));
+        }, apply, autoAim);
 
         try
         {
@@ -69,14 +60,6 @@ internal static class FlightTelemetry
         catch (Exception e)
         {
             Plugin.Log.LogWarning($"own.land is left out of the sample: the runwayUsage field it reads is missing or changed in this game build: {e.Message}");
-        }
-
-        foreach (var (missing, group) in new[] { (filter, "own.ctl"), (fbw, "own.fbw"), (apply, "own.ap"), (autoAim, "own.ap") })
-        {
-            if (missing == null)
-            {
-                Plugin.Log.LogWarning($"{group} is left out of the sample: a member it reads is missing in this game build.");
-            }
         }
     }
 

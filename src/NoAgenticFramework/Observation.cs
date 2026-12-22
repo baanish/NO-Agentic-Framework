@@ -154,26 +154,17 @@ internal sealed class Observation
     /// </summary>
     public static void Patch(Harmony harmony)
     {
-        var missing = Fly.MissingField(typeof(Airbrake), "openAmount") ?? Fly.MissingField(typeof(Airbrake), "part") ?? Fly.MissingField(typeof(ControlSurface), "maxSplit")
-            ?? Fly.MissingField(typeof(ControlSurface), "splitAmount") ?? Fly.MissingField(typeof(ControlSurface), "aircraft");
-        if (missing != null)
+        try
         {
-            Plugin.Log.LogWarning($"own.airbrake is left out of the sample: {missing} is missing in this game build.");
+            airbrakePart = AccessTools.FieldRefAccess<Airbrake, UnitPart>("part");
+            maxSplit = AccessTools.FieldRefAccess<ControlSurface, float>("maxSplit");
+            splitAmount = AccessTools.FieldRefAccess<ControlSurface, float>("splitAmount");
+            surfaceAircraft = AccessTools.FieldRefAccess<ControlSurface, Aircraft>("aircraft");
+            airbrakeOpen = AccessTools.FieldRefAccess<Airbrake, float>("openAmount");
         }
-        else
+        catch (Exception e)
         {
-            try
-            {
-                airbrakePart = AccessTools.FieldRefAccess<Airbrake, UnitPart>("part");
-                maxSplit = AccessTools.FieldRefAccess<ControlSurface, float>("maxSplit");
-                splitAmount = AccessTools.FieldRefAccess<ControlSurface, float>("splitAmount");
-                surfaceAircraft = AccessTools.FieldRefAccess<ControlSurface, Aircraft>("aircraft");
-                airbrakeOpen = AccessTools.FieldRefAccess<Airbrake, float>("openAmount");
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning($"own.airbrake is left out of the sample: {e.Message}");
-            }
+            Plugin.Log.LogWarning($"own.airbrake is left out of the sample: {e.Message}");
         }
 
         var stages = AccessTools.DeclaredField(typeof(JetNozzle), "afterburners");
@@ -216,54 +207,20 @@ internal sealed class Observation
 
         var takeDamage = AccessTools.DeclaredMethod(typeof(Missile), nameof(Missile.TakeDamage),
             new[] { typeof(float), typeof(float), typeof(float), typeof(float), typeof(float), typeof(PersistentID) });
-        if (takeDamage == null)
-        {
-            Plugin.Log.LogWarning("missile_end can't tell a missile shot down: Missile.TakeDamage is missing in this game build.");
-        }
-        else
-        {
-            Plugin.PatchSite(harmony, "telling a missile shot down", () => harmony.Patch(takeDamage, prefix: new HarmonyMethod(typeof(Observation), nameof(TakeDamagePrefix)),
-                finalizer: new HarmonyMethod(typeof(Observation), nameof(TakeDamageFinalizer))), takeDamage);
-        }
+        Plugin.PatchSite(harmony, "telling a missile shot down (Missile.TakeDamage)", () => harmony.Patch(takeDamage, prefix: new HarmonyMethod(typeof(Observation), nameof(TakeDamagePrefix)),
+            finalizer: new HarmonyMethod(typeof(Observation), nameof(TakeDamageFinalizer))), takeDamage);
 
         var penetrate = AccessTools.DeclaredMethod(typeof(Missile), "PenetrateObject", new[] { typeof(IDamageable), typeof(Vector3), typeof(Vector3) });
-        if (penetrate == null)
-        {
-            Plugin.Log.LogWarning("missile_end can't name the unit struck: Missile.PenetrateObject is missing in this game build.");
-        }
-        else
-        {
-            penetratePatched = Plugin.PatchSite(harmony, "naming the unit a missile struck", () => harmony.Patch(penetrate, prefix: new HarmonyMethod(typeof(Observation), nameof(PenetratePrefix))), penetrate).Length == 0;
-        }
+        penetratePatched = Plugin.PatchSite(harmony, "naming the unit a missile struck (Missile.PenetrateObject)", () => harmony.Patch(penetrate, prefix: new HarmonyMethod(typeof(Observation), nameof(PenetratePrefix))), penetrate).Length == 0;
 
         var finish = AccessTools.DeclaredMethod(typeof(GameManager), nameof(GameManager.FinishGame), new[] { typeof(GameResolution) });
-        if (finish == null)
-        {
-            Plugin.Log.LogWarning("mission_end is unbound: GameManager.FinishGame(GameResolution) is missing in this game build.");
-        }
-        else
-        {
-            finishPatched = Plugin.PatchSite(harmony, "mission_end", () => harmony.Patch(finish, prefix: new HarmonyMethod(typeof(Observation), nameof(FinishGamePrefix))), finish).Length == 0;
-        }
+        finishPatched = Plugin.PatchSite(harmony, "mission_end (GameManager.FinishGame)", () => harmony.Patch(finish, prefix: new HarmonyMethod(typeof(Observation), nameof(FinishGamePrefix))), finish).Length == 0;
 
         var killMessage = AccessTools.DeclaredMethod(typeof(MessageManager), nameof(MessageManager.RpcKillMessage), new[] { typeof(PersistentID), typeof(PersistentID), typeof(KillType), typeof(KillCause) });
-        if (killMessage == null)
-        {
-            Plugin.Log.LogWarning("kill is unbound: MessageManager.RpcKillMessage(PersistentID, PersistentID, KillType, KillCause) is missing in this game build.");
-        }
-        else
-        {
-            killPatched = Plugin.PatchSite(harmony, "kill", () => harmony.Patch(killMessage, prefix: new HarmonyMethod(typeof(Observation), nameof(KillMessagePrefix))), killMessage).Length == 0;
-        }
+        killPatched = Plugin.PatchSite(harmony, "kill (MessageManager.RpcKillMessage)", () => harmony.Patch(killMessage, prefix: new HarmonyMethod(typeof(Observation), nameof(KillMessagePrefix))), killMessage).Length == 0;
 
         var detonate = AccessTools.DeclaredMethod(typeof(Missile), nameof(Missile.Detonate), new[] { typeof(Vector3), typeof(bool), typeof(bool) });
-        if (detonate == null)
-        {
-            Plugin.Log.LogWarning("missile_end is unbound: Missile.Detonate(Vector3, bool, bool) is missing in this game build.");
-            return;
-        }
-
-        detonatePatched = Plugin.PatchSite(harmony, "missile_end", () => harmony.Patch(detonate, prefix: new HarmonyMethod(typeof(Observation), nameof(DetonatePrefix))), detonate).Length == 0;
+        detonatePatched = Plugin.PatchSite(harmony, "missile_end (Missile.Detonate)", () => harmony.Patch(detonate, prefix: new HarmonyMethod(typeof(Observation), nameof(DetonatePrefix))), detonate).Length == 0;
     }
 
     /// <summary>
