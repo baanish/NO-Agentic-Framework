@@ -48,6 +48,7 @@ internal static class Mcp
         ["list"] = ("boolean", "Print every step kind, argument, condition, sample path and event a scenario may use, instead of linting a file."),
         ["entry"] = ("string", $"A mod's build folder (absolute or relative to {Cwd}), or installed:<id> for a plugin already in the game's BepInEx/plugins."),
         ["live"] = ("boolean", "Smoke installed:<id> in the live tier: the player's real install with the framework added for the run and restored after. Without it, a copy of the install."),
+        ["any_folder"] = ("boolean", "End the live session even when it was started in another folder, as another agent's is on a shared PC. Without it stop refuses such a session and names it."),
         ["folder"] = ("string", $"A run folder, such as {Path.Combine(RunsDir, "<stamp>-<scenario>")}."),
         ["grep"] = ("string", "Only the trace lines that contain this text, matched as written (case-sensitive, no patterns)."),
         ["kind"] = ("string", $"Only the trace records of this kind: {RecordKinds.Header} header, {RecordKinds.Sample} sample, {RecordKinds.Event} event, {RecordKinds.Command} command, {RecordKinds.Log} log line, {RecordKinds.Truth} truth."),
@@ -151,7 +152,8 @@ internal static class Mcp
             + "While this server runs a queue or sweep, use no-agentic stop in another shell to interrupt the current run. "
             + "For a launch, quits the game if still running, restores PlayerPrefs, the mission folder and in the live tier the install, and "
             + "writes the launch session's story.md (every call in time order, no verdict) in its run folder. Exit 0 if the session ends or there is nothing to stop. "
-            + "A refusal to stop or a restore left for retry exits nonzero.", [], []),
+            + $"Refuses a live session started in a folder other than {Cwd}, where this server's own launches start, unless any_folder is true. "
+            + "A refusal to stop or a restore left for retry exits nonzero.", ["any_folder"], []),
         new("result", $"Returns the output of the latest run, smoke, selftest, sweep, queue, launch or stop, or a queue lint that outlasted its call. "
             + $"Waits up to {WaitS} s. If the command is still running, call result again.", [], []),
     };

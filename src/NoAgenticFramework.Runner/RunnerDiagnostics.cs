@@ -72,7 +72,7 @@ internal static class RunnerDiagnostics
     }
 
     /// <summary>A run folder named relatively or in another case is the same folder on Windows.</summary>
-    static bool SameFolder(string a, string? b) => b is not null && string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
+    internal static bool SameFolder(string a, string? b) => b is not null && string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
         Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>

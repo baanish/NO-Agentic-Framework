@@ -17,7 +17,7 @@ internal static class CliArguments
         ["batch"] = ["game-dir", "resolution", "speed", "realtime", "uncapped", "no-rawinput", "game-arg", "potato", "headless", "units", "seed"],
         ["prune"] = ["root", "older-than", "media", "all", "apply"],
         ["replay"] = ["game-dir"],
-        ["doctor"] = ["game-dir"], ["game-version"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = [], ["mcp"] = [], ["version"] = [],
+        ["doctor"] = ["game-dir"], ["game-version"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = ["any-folder"], ["mcp"] = [], ["version"] = [],
     };
     internal static readonly string[] Values = ["units", "seed", "game-dir", "resolution", "monitor", "save-mission", "speed", "allow-apps", "game-arg", "join", "presentmon", "grep", "kind", "peer", "limit", "root", "older-than", "stop-if-running"];
 
@@ -43,7 +43,7 @@ internal static class CliArguments
                                  [--computer-use [--allow-apps <exe or app id>,...]] [--steam-mp] [--save-mission <title>] [--uncapped]
                                  [--steam] [--no-rawinput] [--game-arg <arg> ...] [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>]
                no-agentic call <command> [key=value ...]
-               no-agentic stop
+               no-agentic stop [--any-folder]
                no-agentic doctor [--game-dir <dir>]
                no-agentic game-version [<file or mod folder> ...] [--game-dir <dir>]
                no-agentic status [<run folder>]
@@ -73,7 +73,8 @@ internal static class CliArguments
         --stage runs every step with input locked first, then freezes at 0x and gives the person free camera and input.
         For a helicopter, call fly mode=hold alt_agl_m=150 hdg_deg=90 [pitch_deg=5]. See lint --list for takeoff and landing.
         call prints the plugin's JSON reply (exit 0 ok, 1 refused by the game, 2 not delivered); stop quits, restores and writes
-        story.md. A launch session ends after 600 s without a call, a --computer-use one included, and the next run, smoke,
+        story.md, and refuses a live session started in another folder unless --any-folder is given.
+        A launch session ends after 600 s without a call, a --computer-use one included, and the next run, smoke,
         selftest, launch, call or stop recovers it. launch --input and a completed --stage never idle-quit.
         doctor tests launch permissions and prerequisites without launching; exit 0 when all are ok, 2 when blocked.
         status reads session and restore state without changing it; an optional run folder selects a finished run.
