@@ -694,9 +694,10 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   startup step, which sets the game state to `Menu`, can run later than that: a content addon
   host such as Blueprinter finishes its own startup first. A mission started before that step is
   set back to game state `Menu`, where the ready gate never opens. So the plugin holds the start
-  until the step has run and the game lists every awaited content key ("Plugins entries"), for at
-  most 60 s. When it holds, the log reads `Holding the mission start for ...`, then
-  `Releasing the mission start after ...`.
+  until the step has run, the host's own startup has ended and the game lists every awaited content
+  key ("Plugins entries"), for at most 60 s. When it holds, the log reads
+  `Holding the mission start for ...`, then `Releasing the mission start after ..., held for ...`.
+  The second line ends `a temporary game was up meanwhile` when the host ran one to load more assets.
 - `run.json`'s `launched_by` (`direct` or `steam`) and `game_args`, the story header's `Launch:`
   line and `status` say how the game was started. Frame times compare only between runs started the
   same way with the same arguments.
