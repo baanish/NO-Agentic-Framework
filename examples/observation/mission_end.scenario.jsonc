@@ -1,4 +1,4 @@
-// The mission's end reaches the trace: with respawn off, the player's eject ends the mission in defeat (Aircraft.cs:2800), and
+// The mission's end reaches the trace: with respawn off, the player's eject ends the mission in defeat (Aircraft.cs), and
 // mission_end tells it with the mission time. The end screen that follows pauses the game, and the check ends before it.
 // The vanilla game alone: clean tier.
 // From the repo root: no-agentic run examples/observation/mission_end.scenario.jsonc

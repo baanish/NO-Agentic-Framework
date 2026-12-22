@@ -36,7 +36,7 @@
     { "wait": { "event": "destroyed", "since": "crash" }, "timeout": 60, "label": "the aircraft hit the ground" },
     // A crash that reaches the ground before the game disables the jet writes touchdown just before destroyed. The mark lands
     // 0.1 to 0.2 s after destroyed, usually after the wreck's first impact, so the check reads the wreck's later lift-offs and
-    // re-landings, which the game raises as touchdowns for a disabled aircraft too (Aircraft.cs:1812-1824).
+    // re-landings, which the game raises as touchdowns for a disabled aircraft too (Aircraft.cs).
     { "mark": { "label": "wreck" } },
     { "check": { "all": [ { "path": "own.alive", "eq": false }, { "not": { "event": "touchdown", "since": "wreck" } } ] }, "for": 5,
       "label": "the wreck reads not alive, and its bounces are no touchdown" },

@@ -200,11 +200,10 @@ internal static class RunEnding
     }
 
     /// <summary>
-    /// The built-in log checks over the run's LogOutput.log: one result per plugin under test, which the scenario's
-    /// <paramref name="expected"/> errors don't fail, one per expected error, and one for any error the framework logged about
-    /// itself. A miss is judged only when <paramref name="judged"/> and the framework logged no error, since a framework error
-    /// means the run can't be judged. A missing log stops the run even when only the framework needs checking.
-    /// Returns everyone else's errors as noise, never judged.
+    /// The built-in log checks over the run's LogOutput.log: one result per plugin under test, one per
+    /// <paramref name="expected"/> error, and one for any error the framework logged about itself. A miss is judged only when
+    /// <paramref name="judged"/> and the framework logged no error, since a framework error means the run can't be judged. A
+    /// missing log stops the run even when only the framework needs checking. Returns everyone else's errors as noise.
     /// </summary>
     internal static List<NoiseLine> JudgeLogs(string runDir, IReadOnlyList<(string Source, string Guid, string[] FramePrefixes)> underTest,
         IReadOnlyList<(string Source, string Guid, string[] FramePrefixes)> loaded, IReadOnlyList<ExpectedError> expected, bool judged, Action<StepResult> report)
@@ -246,9 +245,8 @@ internal static class RunEnding
     }
 
     /// <summary>
-    /// Compresses each finished trace in <paramref name="dirs"/> (<see cref="TraceFile.Compress"/>) once the run is judged and
-    /// restored, since the trace is only searched afterwards and an hour's can pass half a gigabyte. A run the framework could
-    /// not judge or put back (a <c>harness:</c> <paramref name="reason"/> or result, the restore gate's included) keeps its
+    /// Compresses each finished trace in <paramref name="dirs"/> (<see cref="TraceFile.Compress"/>) once the run is judged
+    /// and restored, since an hour's can pass half a gigabyte. A run the framework could not judge or put back keeps its
     /// plain trace for whoever looks into it.
     /// </summary>
     internal static void CompressTraces(IEnumerable<string> dirs, IReadOnlyList<StepResult> results, string? reason)

@@ -1,6 +1,6 @@
 // A measurement in the truth tier: flying straight at a SAM site, how old its side's
 // track on the player is when the site launches, and the range it launches from. The side already tracks the player from
-// the start (a sensor's first scan comes within its check interval of the spawn, TargetDetector.cs:182, and a Boscali sensor
+// the start (a sensor's first scan comes within its check interval of the spawn, TargetDetector.cs, and a Boscali sensor
 // has the player in reach from there), so the run measures no detection range. It ends MEASURED with the two values, judged
 // by nobody; the waits still fail closed, so a site that never tracks or never fires ends INCONCLUSIVE. The vanilla game
 // alone: clean tier.

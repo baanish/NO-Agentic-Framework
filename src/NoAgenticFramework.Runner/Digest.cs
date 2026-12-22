@@ -3,11 +3,7 @@ using NoAgenticFramework.Shared;
 
 namespace NoAgenticFramework.Runner;
 
-/// <summary>
-/// A finished run as verdict.json keeps it: the verdict and its reason, the verdict line the run printed, the notes a reader
-/// needs before the reason (<see cref="Verdict.PlayerLoss"/>), every step result, what each record step read, the scenario
-/// steps the run stopped before, other mods' noise, and the sim speed it asked for and played at with every switch (<see cref="SpeedReport"/>).
-/// </summary>
+/// <summary>A finished run as verdict.json keeps it.</summary>
 public sealed record RunSummary
 {
     public string Verdict { get; init; } = "";
@@ -24,11 +20,9 @@ public sealed record RunSummary
 }
 
 /// <summary>
-/// What a run prints at its end. Every run prints the verdict block: the verdict line, the notes, the reason, the speed, the noise as one
-/// count line, and the run folder with its files. <c>--digest</c> and <c>no-agentic digest &lt;run folder&gt;</c> print the
-/// digest instead, the cheap read for an agent: the same block with every step that did not pass told as story.md tells
-/// it (the values that decided it, then the state), each step never run, and the folder alone. A few lines for a pass, about
-/// 1 to 2k tokens for a failure.
+/// What a run prints at its end: the verdict block, or with <c>--digest</c> and <c>no-agentic digest &lt;run folder&gt;</c>
+/// the digest, the cheap read for an agent: the same block with every step that did not pass told as story.md tells it, each
+/// step never run, and the folder alone.
 /// </summary>
 public static class Digest
 {

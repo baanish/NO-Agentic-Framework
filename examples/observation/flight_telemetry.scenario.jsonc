@@ -35,8 +35,8 @@
         { "path": "own.engines.0.thrust_n", "gt": 0 },
         { "path": "own.engines.0.rpm_frac", "between": [0.3, 1] },
         { "path": "own.engines.0.throttle", "near": 0.8, "tol": 0.01 },
-        // The story's Sampling line reports the cost; this only catches a pathological one, since a single garbage
-        // collection can spike one sample past 2 ms (6.9 ms max at a 0.09 ms median in the first live run).
+        // The story's Sampling line reports the cost; this only catches a pathological one, since a single garbage collection
+        // can spike one sample past 2 ms.
         { "path": "sample_ms", "lt": 10 },
       ] },
       "for": 5, "label": "the flight fields agree with a level hold for 5 s" },

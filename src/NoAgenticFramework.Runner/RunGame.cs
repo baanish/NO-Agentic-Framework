@@ -6,10 +6,8 @@ using NoAgenticFramework.Shared;
 namespace NoAgenticFramework.Runner;
 
 /// <summary>
-/// One game process a run started, an entry of run.json's <c>games</c>: a single-player run's one game, each peer's in a group,
-/// and a batch member's in that member's own run.json. The runner writes the PID and launch time as soon as the game starts, so
-/// a live run shows them, and the exit time once the game is gone, so whoever must end only a run's own games matches its PIDs
-/// rather than a start time read off the clock.
+/// One game process a run started, an entry of run.json's <c>games</c>. The runner writes the PID and launch time as soon as
+/// the game starts, so whoever must end only a run's own games matches its PIDs rather than a start time read off the clock.
 /// </summary>
 internal sealed class RunGame
 {

@@ -24,35 +24,27 @@ PLAYER = "Multirole1"
 
 # Two ground lines, one a side, either side of the player's track: three units abreast 100 m apart, the first 1.75 km to the
 # side, in 25 ranks 1.3 km apart from 1 km ahead. Each side's line has a gun or an anti-tank vehicle beside its armour, and
-# Primeva's SPAAG1s fire at Boscali's fighters too. The player moves about 0.8 km while the lines spawn, so they reach about
-# 33 km past the first spawn's place, 3 km beyond the end of w3: with ranks 915 m apart they ended at 24.7 km, and the player
-# flew w3 past their end, 5 to 6.6 km from the nearest ground unit.
+# Primeva's SPAAG1s fire at Boscali's fighters too. The lines reach about 3 km beyond the end of w3; ranks closer together end
+# before it.
 GROUND = (("GB", "Primeva", 1, ("MBT1", "Linebreaker_IFV", "SPAAG1")), ("GR", "Boscali", -1, ("MBT1", "Linebreaker_IFV", "6x6_1_AT")))
 RANKS, RANK_M, FIRST_M, SIDE_M, ABREAST_M = 25, 1300, 1000, 1750, 100
 
-# The fighters start ahead of the player, facing its way, Primeva's Multirole1s 9 km ahead and Boscali's Fighter1s 16 km
-# ahead, each side in a 4 x 4 block 1 km abreast and 500 m deep. Facing away, Boscali's fighters turn on Primeva's first and
-# leave the player be; spawned facing it, they shot it down. Two waves of 12 a side, before w2 and w3, keep the fight going
-# through the windows, since it thins out within a minute. A wave's Fighter1s start 20 km ahead: a Fighter1's radar finds a
-# KR-67 at 15.7 km (tools/make_missions.py), and from 16 km two w3-wave Fighter1s fired on the player at 12.7 and 13.3 km,
-# shooting it down in 2 of 5 runs, while the wave's Multirole1s, 9 km ahead, start well inside that range of them.
+# The fighters start ahead of the player, facing its way, each side in a 4 x 4 block 1 km abreast and 500 m deep: spawned
+# facing the player, Boscali's shoot it down. Two waves of 12 a side, before w2 and w3, keep the fight going through the
+# windows, since it thins out within a minute. A wave's Fighter1s start 20 km ahead: a Fighter1's radar finds a KR-67 at
+# 15.7 km (tools/make_missions.py), and from 16 km they fire on the player.
 AIR = (("Blue", "Primeva", "Multirole1", 9000, 9000), ("Red", "Boscali", "Fighter1", 16000, 20000))
 FIRST_WAVE, WAVE, AIR_SPEED = 16, 12, 250
 
 # Every window proves the player is over the fight at its start and its end: a live ground unit within 4 km, among the 32
-# nearest units truth.units lists. Over the lines the nearest ground unit read 3.1 to 3.4 km away (the player is about 2.5 km
-# above it and 1.75 km to its side). No aircraft distance is gated: truth.units and contacts each list only the 32 nearest
-# units, and over the lines ground vehicles can fill all 32 out to 4.1 to 4.8 km; in two traced runs no aircraft was among them
-# at w1's start. A window shows instead that each side's fighters are alive at its start and that an AI missile was launched
-# during it, which doesn't say who fired.
+# nearest units truth.units lists. No aircraft distance is gated: over the lines ground vehicles can fill all 32. A window
+# shows instead that each side's fighters are alive at its start and that an AI missile was launched during it, which doesn't
+# say who fired.
 GROUND_NEAR_M = 4000
 
-# How close the air fight comes is recorded instead, at each window's start and end: truth.ai.nearest_range_m, the nearest
-# AI aircraft's range among the 32 nearest truth.ai lists, the player's own pilot left out. Over five runs it read 6 to 9 km
-# through w1, 0.4 to 7.8 km through w2 and 0.6 to 5.9 km through w3, too spread for a gate. A record waits for the next truth
-# record, so both sit outside the perf bracket: the start's with the alive counts just before the window, the end's right after
-# its frames are written. Either reads absent when its truth record holds no live player aircraft or no AI aircraft with a
-# range.
+# How close the air fight comes is recorded instead, at each window's start and end: truth.ai.nearest_range_m, too spread
+# between runs for a gate. A record waits for the next truth record, so both sit outside the perf bracket. Either reads absent
+# when its truth record holds no live player aircraft or no AI aircraft with a range.
 NEAREST_AI = "truth.ai.nearest_range_m"
 AI_AT_START = 2 * FIRST_WAVE + 1
 

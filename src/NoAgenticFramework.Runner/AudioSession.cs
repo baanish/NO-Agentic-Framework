@@ -138,10 +138,8 @@ internal static class AudioSession
 }
 
 /// <summary>
-/// A peer's Windows audio as <see cref="AudioSession.Look"/> read it, run.json's <c>peers[].audio</c>, in wall seconds after the
-/// peer's launch, null for never: when its first session showed, when every session it held was muted (by the player, since
-/// the framework never sets it), the most sessions it held at once, and the first time and loudest peak (0 to 1) of sound
-/// read on an unmuted session, which reached the speakers.
+/// A peer's Windows audio as <see cref="AudioSession.Look"/> read it, run.json's <c>peers[].audio</c>, in wall seconds after
+/// the peer's launch, null for never. Sound counts only when read on an unmuted session, which reached the speakers.
 /// </summary>
 public sealed class PeerAudio
 {

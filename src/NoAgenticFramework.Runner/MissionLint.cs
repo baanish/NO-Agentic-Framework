@@ -52,13 +52,11 @@ public static class MissionLint
     }
 
     /// <summary>
-    /// The rules' errors; in a group of <paramref name="peers"/>, rule 3 asks for a playerControlled slot per peer but those in
-    /// <paramref name="airbaseJoins"/>, each of which needs its airbase in the mission, held by its faction. A single-peer run
-    /// that hosts over Steam (<paramref name="steamHost"/>) may carry more slots, for players joining from other PCs. An observer's
-    /// mission (<paramref name="observe"/>) must carry none, hosting over Steam too: the game seats the first player in a
-    /// playerControlled aircraft, so an observer given one is never on the faction screen the hangar steps start from. An observer
-    /// that joins a host (<paramref name="joined"/>) is not that first player and watches once the players before it hold every
-    /// slot, which no mission file shows, so its slots are not counted.
+    /// The rules' errors; in a group of <paramref name="peers"/>, rule 3 asks for a playerControlled slot per peer but those
+    /// in <paramref name="airbaseJoins"/>. A single-peer run that hosts over Steam (<paramref name="steamHost"/>) may carry
+    /// more slots. An observer's mission (<paramref name="observe"/>) must carry none: the game seats the first player in a
+    /// playerControlled aircraft, so an observer given one is never on the faction screen the hangar steps start from. An
+    /// observer that joins a host (<paramref name="joined"/>) is not that first player, so its slots are not counted.
     /// </summary>
     public static List<string> Errors(string json, int peers = 0, IReadOnlyList<(string Peer, string SpawnAt)>? airbaseJoins = null, bool steamHost = false, bool observe = false, bool joined = false)
     {
@@ -166,10 +164,10 @@ public static class MissionLint
     }
 
     /// <summary>
-    /// The UniqueNames a sample's contacts can carry: every unit the mission places (Mission.cs:25-39), but the player's
+    /// The UniqueNames a sample's contacts can carry: every unit the mission places (Mission.cs), but the player's
     /// own aircraft, which is never its own contact, and scenery, which contacts leave out. In a <paramref name="group"/>, or on a
     /// Steam host, each playerControlled slot but a player's own is another player's aircraft, spawned under the slot's UniqueName
-    /// (Spawner.cs:80-97, 433-442), which that player sees as a contact and a host's ai unit= damages, so the slots stay.
+    /// (Spawner.cs), which that player sees as a contact and a host's ai unit= damages, so the slots stay.
     /// </summary>
     public static List<string> ContactNames(string json, bool group = false) => Names(json, group, "aircraft", "vehicles", "ships", "buildings", "containers", "missiles", "pilots");
 

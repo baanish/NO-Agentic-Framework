@@ -72,10 +72,9 @@ internal static class CliArguments
         args.Select((a, i) => (a, i)).Where(p => p.a == "--" + GameArg && p.i + 1 < args.Length).Select(p => args[p.i + 1]).ToList();
 
     /// <summary>
-    /// Whether the plugin refuses the game window's activations but a click in it (<see cref="Protocol.NoActivateFlag"/>).
-    /// On by default, so a run, smoke, selftest or launch nobody watches leaves the person's window in front. A launch a
-    /// person plays (<c>--input</c>, <c>--stage</c>) and <c>--activate</c> turn the refusal
-    /// off; the runner's own focus hand-back still applies. <c>--no-activate</c> is the default spelled out.
+    /// Whether the plugin refuses the game window's activations but a click in it (<see cref="Protocol.NoActivateFlag"/>). On
+    /// by default, so a run nobody watches leaves the person's window in front; <c>--input</c>, <c>--stage</c> and
+    /// <c>--activate</c> turn it off.
     /// </summary>
     internal static bool NoActivate(string[] args) =>
         !Has(args, "activate") && !(args is ["launch", ..] && (Has(args, "input") || Has(args, "stage")));
@@ -133,8 +132,7 @@ internal static class CliArguments
 
     /// <summary>
     /// The arguments with a command's positional (the scenario, entry or folder) moved straight after the command, so options
-    /// may come before it: <c>launch --stage --monitor 3840x2160 scene.scenario.jsonc</c>. The first argument that is neither a
-    /// flag nor a flag's value is the positional; anything else is left for <see cref="Validate"/> to judge.
+    /// may come before it. The first argument that is neither a flag nor a flag's value is the positional.
     /// </summary>
     internal static string[] PositionalFirst(string[] args)
     {

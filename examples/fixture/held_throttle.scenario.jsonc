@@ -1,9 +1,9 @@
-// The input path: act hold presses a button on the framework's Rewired controller, so the Throttle action is
-// held through Rewired as a physical button bound to it would hold it, and the fixture mod's held-input reader reads it with
-// GetAxisRaw and GetCurrentInputSources, as Throttle Detents does. Its HeldReader setting picks the reader: Held, seeded here,
-// reads the hold as held and the run PASSes; Taps reads it as a single tap, the bug class Detents had, and the same steps
-// FAIL (seed "HeldReader": "Taps" to see it). The game's own throttle reads the same input, so no fly hold, which pins the
-// throttle. Clean tier: the framework and the fixture mod alone.
+// The input path: act hold presses a button on the framework's Rewired controller, so the Throttle action is held through
+// Rewired as a physical button bound to it would hold it, and the fixture mod's held-input reader reads it with GetAxisRaw
+// and GetCurrentInputSources. Its HeldReader setting picks the reader: Held, seeded here, reads the hold as held and the run
+// PASSes; Taps reads it as a single tap, and the same steps FAIL (seed "HeldReader": "Taps" to see it). The game's own
+// throttle reads the same input, so no fly hold, which pins the throttle.
+// Clean tier: the framework and the fixture mod alone.
 // From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/held_throttle.scenario.jsonc
 // Repeat with --no-rawinput to check the same hold with the saved input source instead of forcing Raw Input.
 {
