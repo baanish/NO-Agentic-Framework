@@ -251,7 +251,8 @@ host's errors about any other installed addon count against the run.
 
 `"mods": "live"` is a last resort, after `mirror`, for debugging in the real game folder: it runs
 what players have after a mod's own install script, a NOMM (Nuclear Option Mod Manager) install or a
-release, adds the framework to it for the run and puts the install back afterwards.
+release, adds the framework to it for the run, then puts back the files it changed. A file the game
+or a mod creates there during the run stays (`docs/REFERENCE.md`, "What the framework guarantees").
 `no-agentic smoke installed:<id> --live` is the quickest such check. End a `live` launch session
 with `stop`: until then the install keeps the framework and the scenario's settings.
 
@@ -611,11 +612,12 @@ which fly like the game's AI pilots do and vary from run to run, so check outcom
 `touchdown`, `fly.mode`), never a path.
 
 - **Takeoff** starts on a runway, as the `runway_start` template does, and hands over to the hold
-  the step names at 75 m above the ground. A Multirole1 at throttle 0.8 is within 100 m of 1,200 m
-  about 75 s after the command (`examples/flight/takeoff.scenario.jsonc`). A hold turned 90 degrees
-  soon after takeoff zooms about 1,000 m and sinks back only slowly: below about 530 m above the
-  ground and under the corner speed (180 m/s on the Multirole1 and the Fighter1) the game's AutoAim
-  caps the bank, so aim such a hold low (`examples/flight/sortie.scenario.jsonc`).
+  the step names at 75 m above the ground, or above 20 m in a helicopter. A Multirole1 at throttle
+  0.8 is within 100 m of 1,200 m about 75 s after the command
+  (`examples/flight/takeoff.scenario.jsonc`). A hold turned 90 degrees soon after takeoff zooms
+  about 1,000 m and sinks back only slowly: below about 530 m above the ground and under the corner
+  speed (180 m/s on the Multirole1 and the Fighter1) the game's AutoAim caps the bank, so aim such a
+  hold low (`examples/flight/sortie.scenario.jsonc`).
 - **Land** picks the airbase's runway by how well it lines up with the aircraft's heading, so point
   the jet at the runway from far out first. From 19 km out at 1,200 m, heading north, a Multirole1
   touched down 98 s later and stopped 13 s after that (`examples/flight/landing.scenario.jsonc`).
@@ -688,13 +690,14 @@ each field's game source):
   not destroyed, so check `own.alive` and the parts apart.
 
 Samples default to 10 Hz. A limit cycle or a rotation that goes wrong between samples needs more:
-`"sample_hz": 50` in the header samples the whole run at that rate (`docs/REFERENCE.md`, "Time and
-sampling"; the trace header's `hz` says what it took). Each sample's `sample_ms` is its cost, and
-the story header of a faster run says the rate and the cost per second. Raise it for the run that
-needs it, not by default: every sample is a trace line. The story tells events, never samples, so
-read a fast trace through a subagent with one question (the pitch rate's period, the first
-`part_detached`). `examples/observation/flight_telemetry.scenario.jsonc` reads every flight field on
-a stock KR-67 in a hold at 50 Hz.
+`"sample_hz": 50` in the header samples the whole run at that rate, up to 100 and the game's physics
+rate (`docs/REFERENCE.md`, "Time and sampling"; the trace header's `hz` says what it took). Each
+sample's `sample_ms` is its cost, and the story header of a faster run says the rate and the cost
+per second. Raise it for the run that needs it, not by default: every sample is a trace line. The
+story tells events, never samples, so read a fast trace through a subagent with one question (the
+pitch rate's period, the first `part_detached`).
+`examples/observation/flight_telemetry.scenario.jsonc` reads every flight field on a stock KR-67 in
+a hold at 50 Hz.
 
 ## Compare the player tier with the truth
 
@@ -756,15 +759,15 @@ is, compare the result with runs of the same copy without the mod, with its host
 it needs still loaded, so the comparison charges the mod alone. A mod aircraft can't run without its
 mod, so compare it with the stock KR-67 on the same copy, which measures the whole swap, or compare
 two builds of it. Alternate the two, since frame time drifts from run to run. A window whose fight
-has thinned out, that leaves the player away from the ground lines or that sees no launch ends
-INCONCLUSIVE `setup:` and never passes as a busy one. Nothing requires an aircraft near the player:
-over five runs the nearest AI aircraft was 6 to 9 km away through w1 and from under 1 km to 8 km
-through w2 and w3, and each window records it. For a mod that tracks aircraft, count the aircraft it
-would process during each measured window, from the same source in both runs: the mod's own log or
-state when both builds have it, or, against a run without the mod, a counter that picks aircraft by
-the mod's rules. Compare only windows with similar counts above zero: a window with none measures
-the mod with no aircraft to track. `contacts` gives that count only for a mod that reads exactly
-that list, since it holds only the 32 nearest known units and in w1 often no aircraft.
+has thinned out by its start, that leaves the player away from the ground lines or that sees no
+launch ends INCONCLUSIVE `setup:` and never passes as a busy one. Nothing requires an aircraft near
+the player: over five runs the nearest AI aircraft was 6 to 9 km away through w1 and from under 1 km
+to 8 km through w2 and w3, and each window records it. For a mod that tracks aircraft, count the
+aircraft it would process during each measured window, from the same source in both runs: the mod's
+own log or state when both builds have it, or, against a run without the mod, a counter that picks
+aircraft by the mod's rules. Compare only windows with similar counts above zero: a window with none
+measures the mod with no aircraft to track. `contacts` gives that count only for a mod that reads
+exactly that list, since it holds only the 32 nearest known units and in w1 often no aircraft.
 `tools/make_war.py` writes the template and gives the measured runs behind each number.
 
 ## Measure what each of several mods costs

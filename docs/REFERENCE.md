@@ -1933,8 +1933,10 @@ A `camera` step frames a shot through the game's own camera.
   authenticated players on the host, including the host itself, and reads 0 on clients.
   `"lag": true` (or `{ "latency_ms", "drop" }`) runs the host on `LagUdp`.
 - The mission needs one `playerControlled` slot per peer (`group_airborne` has four); lint checks
-  the count. A framework peer with `spawn_at` takes none: it joins that faction, buys the airframe
-  from the player's allowance and spawns in a free hangar. Lint checks the airbase is in the mission
+  the count, leaving out a framework peer with `spawn_at`. That peer joins its faction, buys the
+  airframe from the player's allowance and spawns in a free hangar, unless the game has already
+  given it a mission slot. Slots go to the host and then to each client as it joins, so give
+  `spawn_at` to the last peers and leave no spare slot. Lint checks the airbase is in the mission
   and starts with that faction.
 - `time`, `freeze`, `unfreeze` and `restart` are refused in a group, `spawn` runs on the host only,
   and `launch` refuses a group.
