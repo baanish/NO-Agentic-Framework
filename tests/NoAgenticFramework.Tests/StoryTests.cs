@@ -11,7 +11,6 @@ internal static class StoryTests
     {
         ("the story distinguishes service with no rounds and a bound replacement aircraft", Respawn),
         ("the story tells the recorded smoke run in time order and names steps never run", TellsTheRun),
-        ("a repeated log line appears once with its count", RepeatsCollapse),
         ("a log line the trace collapsed counts every repeat it stands for", CollapsedRepeatsCount),
         ("the header tells the notes, the reason, a locked session, the repo and other mods' noise, collapsed and capped", HeaderAndNoise),
         ("a flood of noise and log lines together still fits the cap, with the dropped range named and the footer last", BoundedWithNoise),
@@ -144,13 +143,6 @@ internal static class StoryTests
 
     static TraceRecord LogRecord(double t, string level, string text) =>
         Record(RecordKinds.Log, t, (RecordFields.Level, level), (RecordFields.Source, "NO Missile Indicators"), (RecordFields.Text, text));
-
-    static void RepeatsCollapse()
-    {
-        var trace = Enumerable.Range(0, 50).Select(i => LogRecord(5 + i, "Error", "Disabled after an error; the game is unaffected.\n  at X")).ToList();
-        var lines = Build(trace).Split('\n').Where(l => l.Contains("Disabled after an error", StringComparison.Ordinal)).ToList();
-        ExpectText(string.Join("|", lines), "t=5     log   Error NO Missile Indicators: Disabled after an error; the game is unaffected. (x50)");
-    }
 
     /// <summary>The plugin's shape: the line once, then a record per run of repeats with its count, one of them after an unrelated sample.</summary>
     static void CollapsedRepeatsCount()

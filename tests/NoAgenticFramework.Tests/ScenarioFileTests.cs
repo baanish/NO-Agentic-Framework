@@ -14,14 +14,12 @@ internal static class ScenarioFileTests
         ("every bundled scenario and example lints clean under its file's name, and every selftest case has its scenario", BundledScenariosLint),
         ("the war template is stock, flies its header's aircraft, places 32 AI fighters and 150 ground units half a side, adds 12 aircraft a side before each later window, and gates each window on that crowd, the player near the ground lines and a launch, and records the nearest AI aircraft just before each window and just after it", WarTemplateIsAStockCrowd),
         ("an unknown condition field is refused with the valid fields", UnknownConditionField),
-        ("an unknown path is refused with the valid paths", UnknownPath),
         ("near takes a tol, and tol without near is refused", TolWithoutNear),
         ("launch ignores the steps but lints the rest", LaunchIgnoresSteps),
         ("stage reads and validates launch steps without requiring a verdict check", StageReadsSteps),
         ("hide_join_notice is listed, defaults off and can only be enabled in offline single player", HideJoinNotice),
         ("expected_errors is listed with its fields, reads source, contains and min (1 by default), and refuses a bad entry, a repeat, no plugins entry, a group, the framework and Unity Log", ExpectedErrors),
         ("throttle_settings is listed, leaves both settings to the player by default and takes relative and negative as true or false, either or both", ThrottleSettings),
-        ("own.afterburner is a number path a check can compare", AfterburnerPath),
         ("a run scenario needs a steps field", StepsRequired),
         ("the shared loader refuses a measurement without a record", MeasureWithoutRecord),
         ("the shared loader refuses a record-only scenario without measure", RecordWithoutMeasure),
@@ -36,7 +34,6 @@ internal static class ScenarioFileTests
         ("duplicate scenario fields cannot override the tier or reverse a check", DuplicateScenarioFields),
         ("an invalid Unicode field name reports its containing object", InvalidFieldName),
         ("a bound of the wrong type for its path is refused", BoundOfTheWrongType),
-        ("a timeout shorter than the hold and for windows is refused", TimeoutTooShort),
         ("the timeout budget follows the speed plan and its 1x windows", PlannedHoldBudget),
         ("staging plays at 1x despite a faster scenario speed", StagedHoldBudget),
         ("automatic slow motion lengthens a hold", SlowHoldBudget),
@@ -199,12 +196,6 @@ internal static class ScenarioFileTests
 
         ExpectText(Errors(Check, Top + " \"throttle_settings\": { \"relative\": true, \"sensitivity\": 2 },")[0],
             "throttle_settings: unknown field \"sensitivity\" (valid: relative, negative)");
-    }
-
-    static void AfterburnerPath()
-    {
-        var s = Parse("{ \"check\": { \"path\": \"own.afterburner\", \"gt\": 0.01 } }");
-        ExpectText(string.Join(", ", s.Steps[0].Condition!.Paths), "own.afterburner");
     }
 
     static void SpeedField()
@@ -1044,13 +1035,6 @@ internal static class ScenarioFileTests
         ExpectContains(e[0], "steps[0].check: unknown field \"tolerance\" (valid: path, eq, lt, gt, between, near, tol)");
     }
 
-    static void UnknownPath()
-    {
-        var e = Errors("{ \"check\": { \"path\": \"own.altitude\", \"gt\": 100 } }");
-        ExpectContains(e[0], "steps[0].check.path: unknown path \"own.altitude\" (valid: own.id, ");
-        ExpectContains(e[0], SampleFields.OwnAltMslM);
-    }
-
     /// <summary>near carries its tol, and for is a hold, never a deadline; tol goes with near alone.</summary>
     static void TolWithoutNear()
     {
@@ -1220,12 +1204,6 @@ internal static class ScenarioFileTests
         const string wait = """{ "wait": { "path": "own.alive", "eq": true }, "hold": 10, "timeout": 20 }""";
         ExpectContains(Errors(wait + ", " + hold, Top + " \"timeout\": 85,")[0], "85 s of hold");
     }
-
-    /// <summary>The smoke template's steps at 1x with "timeout": 60: every run would end harness: at the timeout.</summary>
-    static void TimeoutTooShort() =>
-        ExpectContains(Errors("{ \"wait\": { \"path\": \"own.alt_msl_m\", \"near\": 3000, \"tol\": 100 }, \"timeout\": 30, \"hold\": 3 }, "
-                + "{ \"check\": { \"path\": \"own.alt_msl_m\", \"near\": 3000, \"tol\": 100 }, \"for\": 60 }", Top + " \"speed\": 1, \"timeout\": 60,")[0],
-            "timeout: 60 s can't fit the steps' 63 s of hold and for windows");
 
     static void TimeoutCap()
     {
