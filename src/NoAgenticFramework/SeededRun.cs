@@ -4,8 +4,12 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using HarmonyLib;
 using NoAgenticFramework.Shared;
+using NuclearOption.Networking.Authentication;
 using UnityEngine;
 
 namespace NoAgenticFramework;
@@ -13,19 +17,20 @@ namespace NoAgenticFramework;
 /// <summary>
 /// With <c>--seed</c> (<see cref="Protocol.SeedFlag"/>): makes two runs of one seed repeat each other, changing no game value.
 /// The game has one random stream (UnityEngine.Random; it constructs no System.Random outside a debug test), drawn in an order
-/// that follows frame timing, so three things are pinned:
+/// that follows frame timing, so four things are pinned:
 /// <list type="bullet">
-/// <item>The clock: from launch every frame advances exactly one physics step (Time.captureDeltaTime = Time.fixedDeltaTime, the
-/// time scale held at 1), so the game's Update and FixedUpdate code interleave the same way however fast the PC renders. Sim
-/// speed comes from the frame cap instead (<see cref="SetSpeed"/>), so a speed switch changes only how fast the same frames
-/// pass, and a PC that can't render the cap plays slower, never differently. Vsync is held off, in memory only, since it
-/// overrides the cap.</item>
+/// <item>The clock: every frame advances exactly one physics step (Time.captureDeltaTime = Time.fixedDeltaTime, the time
+/// scale held at 1 while a mission runs), so the game's Update and FixedUpdate code interleave the same way however fast the PC
+/// renders. Sim speed comes from the frame cap instead (<see cref="SetSpeed"/>), so a speed switch changes only how fast the same
+/// frames pass, and a PC that can't render the cap plays slower, never differently. Vsync is held off, in memory only, since it
+/// overrides the cap. Game time stands still while a mission loads (<see cref="Loading"/>).</item>
 /// <item>The stream: seeded in a prefix on MissionManager.StartMission (MissionManager.cs:356), before AddStartingUnits spawns
 /// the mission's units, again at every mission start.</item>
 /// <item>What would draw from the stream on wall-clock schedules: the <see cref="Cosmetic"/> methods (sound, particles, clouds,
 /// HUD jitter, loading screen), whose call counts follow the camera, audio and UI, draw from a stream of their own; and the slow
 /// updates registered before the mission started, whose first call offsets were drawn while loading took a wall-clock number of
 /// frames (SlowUpdateExtensions.Runner.AddCall), get a phase from the seed instead. Only their phase moves.</item>
+/// <item>What answers differently in each run without drawing: the <see cref="Unrepeatable"/> methods' calls.</item>
 /// </list>
 /// Left out: anything that reads a wall clock. A command lands on whatever frame the runner's message is read in, and the
 /// framework's samples read the player's side's tracks on wall-clock frames, which stores a live track's position as where it
@@ -40,16 +45,28 @@ internal static class SeededRun
     static readonly string[] Cosmetic =
     {
         "CloudLayer:Update", "Lightning:OnEnable", "Lightning:GenerateStrike", "Lightning:Update",
-        "Gun:Awake", "Gun+Heat:GunFired", "Gun:ShotSound", "AeroPart:Part_OnTensorBreak", "AeroPart:ApplyDamage",
+        "Gun+Heat:GunFired", "Gun:ShotSound", "AeroPart:Part_OnTensorBreak", "AeroPart:ApplyDamage",
         "Aircraft:ThrowSparks", "HUDUnitMarker:JammingDistortion", "UnitMapIcon:JammingDistortion", "CombatHUD:UpdateMarkers",
-        "CameraTVState:GetTVCamPoint", "ParticleEffectManager:EmitParticles", "ParticleEffectManager+PrefabEffect:Play",
+        "CameraTVState:GetTVCamPoint", "ParticleEffectManager:EmitParticles",
         "TrailEmitter:FixedUpdate", "SmokeEmitter:Emit", "VaporEmitter:Emit", "IRFlare:Emit", "SpecialFlare:Emit",
-        "DamageParticles:Awake", "ConstantSpeedProp:SetInteriorSounds", "ConstantSpeedProp:PropAnimate",
-        "DuctedFan:SetInteriorSounds", "PropFan:SetInteriorSounds", "RotorShaft:SetInteriorSounds", "RotorShaft:Awake",
-        "JetNozzle:Awake", "TurbineEngine:OnEnable", "LandingGear:FixedUpdate", "GroundVehicle:Update",
-        "MissileLauncher:Fire", "MountedMissile:PlayLaunchSound", "MountedCargo:PlayLaunchSound", "ExplosionAudio:Start",
-        "RandomSound:Start", "TurbineFireSound:Start", "LoadoutSelector:LoadDefaults", "HintsTipsDisplay:PickRandom",
+        "DamageParticles:Awake", "ConstantSpeedProp:SetCockpitSounds", "ConstantSpeedProp:PropAnimate",
+        "DuctedFan:SetCockpitSounds", "PropFan:SetCockpitSounds", "RotorShaft:SetCockpitSounds", "RotorShaft:Awake",
+        "Turbojet:SetCockpitSounds", "JetNozzle+Afterburner:SetCockpitSounds",
+        "Aircraft:SetCockpitSounds", "TurbineEngine:OnEnable", "LandingGear:FixedUpdate", "GroundVehicle:Update",
+        "MissileLauncher:Fire", "MountedMissile:PlayLaunchSound", "MountedUnit:PlayLaunchSound",
+        "ExplosionAudio:Start", "RandomSound:Play", "TurbineFireSound:Start", "LoadoutSelector:LoadDefaults", "HintsTipsDisplay:PickRandom",
         "HintsTipsDisplay:Shuffle", "LoadingScreen:ShowLoadingScreen",
+    };
+
+    /// <summary>
+    /// Methods with a call that <see cref="Repeatable"/> takes over. The capture check of a building waits in wall time. A
+    /// fire hurts what Physics.OverlapSphereNonAlloc finds in the order it happens to return. The Steam check waits in wall
+    /// time too, and UniTask moves its last waiting task into the place of one that ends, so it reorders the fires that burn
+    /// on the same step.
+    /// </summary>
+    static readonly string[] Unrepeatable =
+    {
+        "Building:CheckForCapture", "FuelTank:FuelTankFire", "NetworkAuthenticatorNuclearOption:OnStartServer",
     };
 
     static int? seed;
@@ -61,7 +78,7 @@ internal static class SeededRun
     internal static bool Active => seed is not null;
 
     /// <summary>The sim speed the time command sets and the trace's time_scale events report: the time scale, times the frame cap's speed while seeded.</summary>
-    internal static float Speed => Time.timeScale * (Active ? frameSpeed : 1f);
+    internal static float Speed => !Active ? Time.timeScale : Loading ? frameSpeed : Time.timeScale * frameSpeed;
 
     /// <summary>
     /// Sets sim speed through the game's TimeScaleManager, or while seeded, the frame cap that gives that speed at one physics
@@ -126,14 +143,14 @@ internal static class SeededRun
             return;
         }
 
-        var transpiler = new HarmonyMethod(typeof(SeededRun), nameof(CosmeticTranspiler));
-        foreach (string name in Cosmetic)
+        foreach (string name in Cosmetic.Concat(Unrepeatable))
         {
+            var (what, transpiler) = Cosmetic.Contains(name) ? ("moving its draws to the cosmetic stream", nameof(CosmeticTranspiler)) : ("making its calls repeatable", nameof(RepeatableTranspiler));
             string[] parts = name.Split(':');
             var type = AccessTools.TypeByName(parts[0]);
-            var methods = type is null ? new List<MethodInfo>() : AccessTools.GetDeclaredMethods(type).Where(m => m.Name == parts[1] && m.GetMethodBody() != null).ToList();
-            if (methods.Count == 0 || Plugin.PatchSite(harmony, "moving " + name + "'s draws to the cosmetic stream",
-                    () => methods.ForEach(m => harmony.Patch(m, transpiler: transpiler)), methods.ToArray()) != "")
+            var methods = type is null ? new List<MethodInfo>() : AccessTools.GetDeclaredMethods(type).Where(m => m.Name == parts[1] && m.GetMethodBody() != null).Select(Body).ToList();
+            if (methods.Count == 0 || Plugin.PatchSite(harmony, name + ": " + what,
+                    () => methods.ForEach(m => harmony.Patch(m, transpiler: new HarmonyMethod(typeof(SeededRun), transpiler))), methods.ToArray()) != "")
             {
                 missing.Add(name);
             }
@@ -173,10 +190,40 @@ internal static class SeededRun
         {
             Time.captureDeltaTime = Time.fixedDeltaTime;
         }
+
+        if (Loading && Time.timeScale != 0f && LevelStartsAtZero)
+        {
+            TimeScaleManager.Scale = 0f;
+            UnityEngine.Random.InitState(seed!.Value);
+        }
+    }
+
+    /// <summary>
+    /// From the host's start to the mission's. Loading takes a wall-clock number of frames, and the game's timers compare
+    /// Time.timeSinceLevelLoad, a float, with sums of it, so a mission that started at another level time would round some of
+    /// them a step apart. With game time stopped every mission starts at level time 0, and with the stream seeded what the
+    /// map's own units draw as they load (a radar's first sweep, a building's first capture check) is the same too.
+    /// </summary>
+    static bool Loading => GameManager.gameState == GameState.SinglePlayer && !MissionManager.IsRunning;
+
+    /// <summary>
+    /// Whether a level loaded at this game time reads timeSinceLevelLoad 0. Unity counts time in whole ticks but takes the load
+    /// time through seconds and back, which loses a tick at about one step in four (at most five in a row), and that tick
+    /// rounds the game's timers a step apart as another start time would.
+    /// </summary>
+    static bool LevelStartsAtZero
+    {
+        get
+        {
+            var now = Time.timeAsRational;
+            double rate = now.Ticks.Numerator;
+            return (long)(now.Count * (1 / rate) * rate) == now.Count;
+        }
     }
 
     static void StartMissionPrefix()
     {
+        TimeScaleManager.Scale = 1f;
         try
         {
             UnityEngine.Random.InitState(seed!.Value);
@@ -230,6 +277,24 @@ internal static class SeededRun
         return count;
     }
 
+    /// <summary>The method that holds <paramref name="method"/>'s own code: an async method's is its state machine's MoveNext.</summary>
+    static MethodInfo Body(MethodInfo method) =>
+        method.GetCustomAttribute<AsyncStateMachineAttribute>() is { } async ? AccessTools.DeclaredMethod(async.StateMachineType, "MoveNext") : method;
+
+    static IEnumerable<CodeInstruction> RepeatableTranspiler(IEnumerable<CodeInstruction> instructions)
+    {
+        foreach (var ins in instructions)
+        {
+            if (ins.operand is MethodInfo m && typeof(Repeatable).GetMethod(m.Name, (m.IsStatic ? Type.EmptyTypes : new[] { m.DeclaringType }).Concat(m.GetParameters().Select(p => p.ParameterType)).ToArray()) is { } standIn)
+            {
+                ins.opcode = OpCodes.Call;
+                ins.operand = standIn;
+            }
+
+            yield return ins;
+        }
+    }
+
     /// <summary>Counts its sites per method, since Harmony runs it again on the same method whenever another mod patches it.</summary>
     static IEnumerable<CodeInstruction> CosmeticTranspiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
     {
@@ -253,6 +318,35 @@ internal static class SeededRun
         }
 
         cosmeticSites[original] = sites;
+    }
+}
+
+/// <summary>
+/// Stand-ins for calls that answer differently in each run, by the names and parameters of the originals, an instance
+/// method's object first.
+/// </summary>
+public static class Repeatable
+{
+    static readonly IComparer<Collider> ByPlace = Comparer<Collider>.Create((a, b) =>
+    {
+        Vector3 p = a.bounds.center, q = b.bounds.center;
+        int order = p.x.CompareTo(q.x);
+        order = order != 0 ? order : p.y.CompareTo(q.y);
+        order = order != 0 ? order : p.z.CompareTo(q.z);
+        return order != 0 ? order : string.CompareOrdinal(a.name, b.name);
+    });
+
+    /// <summary>Not started: it drops players who lost Steam, whom an offline run has none of, and it starts before the level's clock.</summary>
+    public static UniTaskVoid CheckSteamSessionDisconnectsLoop(NetworkAuthenticatorNuclearOption _, CancellationToken cancellation) => default;
+
+    public static UniTask Delay(int milliseconds, bool ignoreTimeScale, PlayerLoopTiming timing, CancellationToken cancellation, bool cancelImmediately) =>
+        UniTask.Delay(milliseconds, false, timing, cancellation, cancelImmediately);
+
+    public static int OverlapSphereNonAlloc(Vector3 position, float radius, Collider[] results)
+    {
+        int count = Physics.OverlapSphereNonAlloc(position, radius, results);
+        Array.Sort(results, 0, count, ByPlace);
+        return count;
     }
 }
 

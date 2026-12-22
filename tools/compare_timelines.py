@@ -1,10 +1,10 @@
-"""Compare the game event timelines of two run folders, each from its seed event, and print where they first differ.
+"""Compare the game event timelines of two run folders, each from its seed events, and print where they first differ.
 
 Usage: python tools/compare_timelines.py <run folder> <run folder>
 
 Each run's game events (the ones the game raises, not the framework's own such as time_scale or mark) are listed with
-the physics steps since the run's first seed event and their fields. Under --seed each frame is one physics step, except
-the frames between a time_scale to 0 and the next one off 0, which count none. Exit 0 when both lists match, 1 at the first
+the physics steps since the last mission start's seed event and their fields. Under --seed each frame is one physics step,
+except the frames between a time_scale to 0 and the next one off 0, which count none. Exit 0 when both lists match, 1 at the first
 difference, 2 when a run has no trace, a malformed trace line or no seed event.
 """
 
@@ -40,13 +40,13 @@ def records(folder):
 def timeline(folder):
     rows = list(records(folder))
     events = [r for r in rows if r.get("k") == "e"]
-    pin = next((r for r in events if r.get("name") == "seed"), None)
-    if pin is None:
+    pins = [r for r in events if r.get("name") == "seed"]
+    if not pins:
         print(f"{folder}: no seed event; was it run with --seed?")
         sys.exit(2)
     pauses, paused_at = [], None
     for r in events:
-        if r.get("name") == "time_scale" and r["f"] >= pin["f"]:
+        if r.get("name") == "time_scale" and r["f"] >= pins[0]["f"]:
             if r.get("to") == 0 and paused_at is None:
                 paused_at = r["f"]
             elif r.get("to") != 0 and paused_at is not None:
@@ -56,11 +56,14 @@ def timeline(folder):
         pauses.append((paused_at, float("inf")))
 
     def step(f):
-        return f - pin["f"] - sum(min(f, end) - start for start, end in pauses if start < f)
+        starts = [p["f"] for p in pins if p["f"] <= f]
+        pin = starts[-1]
+        count = f - pin - sum(min(f, end) - max(start, pin) for start, end in pauses if start < f and end > pin)
+        return f"start {len(starts)} step {count}" if len(starts) > 1 else f"step {count}"
 
-    return pin.get("seed"), [
-        f"step {step(r['f'])} {r['name']} " + " ".join(f"{k}={v}" for k, v in sorted(r.items()) if k not in SKIP_FIELDS | {"name"})
-        for r in events if r.get("name") in GAME_EVENTS and r["f"] >= pin["f"]]
+    return pins[0].get("seed"), [
+        f"{step(r['f'])} {r['name']} " + " ".join(f"{k}={v}" for k, v in sorted(r.items()) if k not in SKIP_FIELDS | {"name"})
+        for r in events if r.get("name") in GAME_EVENTS and r["f"] >= pins[0]["f"]]
 
 
 def main():

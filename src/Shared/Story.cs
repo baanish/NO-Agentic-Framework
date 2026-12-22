@@ -111,8 +111,8 @@ public static class Story
         + (gameArgs.Count > 0 ? " Extra game arguments: " + string.Join(" ", gameArgs) + "." : "");
 
     /// <summary>
-    /// A <c>--seed</c> run's header line: the seed, where it was pinned (each mission start's seed event), and the cosmetic
-    /// methods the game build lacked, whose draws stayed on the game's stream.
+    /// A <c>--seed</c> run's header line: the seed, where it was pinned (each mission start's seed event), and the methods
+    /// it should have changed that the game build lacked.
     /// </summary>
     public static string SeedLine(int seed, IReadOnlyList<TraceRecord> trace)
     {
@@ -124,7 +124,7 @@ public static class Story
 
         string missing = pins[^1].Text(EventFields.Missing);
         return $"Seed: {seed} (--seed), pinned at t={string.Join(", ", pins.Select(p => Format.Number(p.T)))}, one physics step a frame. A run of the same seed repeats this one until a split point (docs/REFERENCE.md, \"Seeded runs\")."
-            + (missing.Length > 0 ? $" Left on the game's stream, missing in this build: {missing.Replace(",", ", ")}." : "");
+            + (missing.Length > 0 ? $" Missing in this build, so two runs may split sooner: {missing.Replace(",", ", ")}." : "");
     }
 
     /// <summary>A null <paramref name="verdict"/> tells an interactive session, which checks nothing: it says how it ended instead.</summary>

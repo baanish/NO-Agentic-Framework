@@ -68,7 +68,7 @@ internal static class StoryTests
             """{"k":"e","t":80.25,"name":"seed","seed":7,"cosmetic_sites":90,"slow_updates":18,"missing":"CloudLayer:Update,Gun:Awake"}""",
         }.Select(TraceFile.Parse).ToList();
         ExpectContains(Header(Run with { Seed = 7 }, pins), "\nSeed: 7 (--seed), pinned at t=12.5, 80.25, one physics step a frame. A run of the same seed repeats this one until a split point (docs/REFERENCE.md, \"Seeded runs\")."
-            + " Left on the game's stream, missing in this build: CloudLayer:Update, Gun:Awake.\n");
+            + " Missing in this build, so two runs may split sooner: CloudLayer:Update, Gun:Awake.\n");
         ExpectContains(Header(Run with { Seed = 7 }, pins.Take(1).ToList()), "split point (docs/REFERENCE.md, \"Seeded runs\").\n");
         ExpectContains(Header(Run with { Seed = 0 }, Array.Empty<TraceRecord>()), "\nSeed: 0 (--seed), never pinned: no mission started.\n");
         Expect(!Header(Run, pins).Contains("Seed:", StringComparison.Ordinal), "a run without --seed has no seed line");

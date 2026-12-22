@@ -963,7 +963,7 @@ public static class EventNames
     /// <summary>
     /// A <c>--seed</c> run pinned the game's random stream as a mission started (<c>seed</c>), before its units spawned: the
     /// cosmetic call sites moved to their own stream (<c>cosmetic_sites</c>), the slow updates given a seeded phase
-    /// (<c>slow_updates</c>), and the cosmetic methods this game build lacks (<c>missing</c>). Its <c>t</c> is the origin a
+    /// (<c>slow_updates</c>), and the methods it should have changed that this game build lacks (<c>missing</c>). Its <c>t</c> is the origin a
     /// same-seed run's timeline is compared from.
     /// </summary>
     public const string Seed = "seed";
