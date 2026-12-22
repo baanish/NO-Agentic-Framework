@@ -157,7 +157,7 @@ internal static class SpeedPlanTests
     static void PlayedKeptUp()
     {
         var report = SpeedPlan.Report(new SpeedChoice(1, "--realtime"), 10, LoadTrace("played_speed_restart.trace.jsonl"), headlessHelps: true);
-        ExpectText($"{report.Played}", "PlayedSpeed { Realised = 0.956, Asked = 1, RunningS = 24.9, Note =  }");
+        Expect(report.Played == new PlayedSpeed(0.956, 1, 24.9, ""), $"{report.Played}");
         ExpectText(SpeedPlan.Line(report), "Speed: 1x (--realtime). Played at 0.96x of 1x asked, over 24.9 s of running mission.");
         ExpectText(SpeedPlan.DigestLine(report)!, SpeedPlan.Line(report));
     }
