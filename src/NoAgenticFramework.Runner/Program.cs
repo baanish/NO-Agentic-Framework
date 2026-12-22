@@ -1597,7 +1597,7 @@ internal static class Program
         var files = RunEnding.Files(runDir, verdict: true);
         string tested = string.Join(", ", underTest.Select(u => u.Source).Distinct());
         var speedReport = SpeedPlan.Report(speed, sampleHz, trace.Records,
-            headlessHelps: !options.Headless && SpeedPlan.HeadlessHelps(Session.Command!, scenario));
+            headlessHelps: !options.Headless && !options.Stage && SpeedPlan.HeadlessHelps(Session.Command!, scenario));
         var summary = new RunSummary
         {
             Verdict = Verdict.Word(verdict.Outcome), Reason = verdict.Reason, ExitCode = verdict.ExitCode,
