@@ -1415,13 +1415,8 @@ public static class ScenarioFile
                 && (paint.ValueKind != JsonValueKind.String
                     || !body.TryGetProperty(CommandArgs.Kind, out var paintedKind) || paintedKind.GetString() != CommandArgs.KindAircraft))
                 errors.Add($"{at}.spawn: livery takes a livery name for kind=aircraft; leave it out for other kinds");
-            if (body.TryGetProperty(CommandArgs.Guide, out _))
-            {
-                if (!body.TryGetProperty(CommandArgs.Kind, out var guided) || guided.ValueKind != JsonValueKind.String || !guided.ValueEquals(CommandArgs.KindMissile))
-                    errors.Add($"{at}.spawn: guide names the radar unit that launches a kind=missile; leave it out for other kinds");
-                else
-                    UnitName(body, CommandArgs.Guide, $"{at}.spawn", errors, earlier);
-            }
+            if (body.TryGetProperty(CommandArgs.Kind, out var guided) && guided.ValueKind == JsonValueKind.String && guided.ValueEquals(CommandArgs.KindMissile))
+                UnitName(body, CommandArgs.Guide, $"{at}.spawn", errors, earlier);
             SpawnName(body, at, errors, earlier);
         }
 
@@ -1482,6 +1477,12 @@ public static class ScenarioFile
             if (ActRules.PoseError(fields) is { } poseError)
             {
                 errors.Add($"{at}.{kind}: {poseError}");
+            }
+
+            if (kind == CommandNames.Spawn && fields.GetValueOrDefault(CommandArgs.Kind) is { } spawnKind && CommandArgs.SpawnKinds.Contains(spawnKind)
+                && ActRules.SpawnArgsError(spawnKind, fields) is { } spawnError)
+            {
+                errors.Add($"{at}.spawn: {spawnError}");
             }
 
             if (kind == CommandNames.Fly && (fields.GetValueOrDefault(CommandArgs.Mode) is CommandArgs.ModePath or CommandArgs.ModeGun

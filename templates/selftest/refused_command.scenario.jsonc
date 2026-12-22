@@ -6,7 +6,7 @@
   "mods": "clean",
   "timeout": 60,
   "steps": [
-    { "spawn": { "kind": "aircraft", "type": "__agentic_missing_aircraft", "faction": "Boscali", "back_m": 3000, "name": "refused" } },
+    { "spawn": { "kind": "aircraft", "type": "__agentic_missing_aircraft", "faction": "Boscali", "back_m": 3000, "speed_mps": 200, "name": "refused" } },
     { "check": { "path": "own.alt_msl_m", "lt": 0 }, "label": "never evaluated" },
   ],
 }

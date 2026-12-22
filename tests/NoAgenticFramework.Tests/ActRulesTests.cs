@@ -11,6 +11,7 @@ internal static class ActRulesTests
         ("nearest sea keeps water, takes the first wet ring and stops at 25 km", NearestSea),
         ("act's arguments: one action, or hold with a game action and dir + or -, or an axis action and a value from -1 to 1, and seconds above 0 up to 30; fire and the countermeasures take the same seconds", Args),
         ("act fire's refusal of a guided missile with no target names the spawn, contact and target steps that give it one", NoTarget),
+        ("spawn's arguments: an aircraft or missile needs speed_mps, offsets are finite numbers, a vehicle or ship takes no height or speed, and only a missile a target or guide", SpawnArgs),
         ("act targets preserve exact names and order, accept each all-kind, and refuse empty names, duplicates and unknown kinds", Targets),
     };
 
@@ -29,6 +30,39 @@ internal static class ActRulesTests
             "AAM-29 is guided and the target list is empty, so the game would launch it unguided: act target=<UniqueName> first. "
             + "For a target to shoot at, spawn one ahead with spawn kind=aircraft|vehicle|ship type=<jsonKey> faction=<an opposing faction> back_m=-3000 name=T1 "
             + "(a negative back_m is ahead; an aircraft also needs speed_mps=<m/s>), wait for contacts.T1.live, then act target=T1, as examples/actions/fire_at_target.scenario.jsonc does");
+
+    static void SpawnArgs()
+    {
+        static string? Spawn(string kind, params (string Key, string Value)[] args) => ActRules.SpawnArgsError(kind, args.ToDictionary(a => a.Key, a => a.Value));
+        const string Flying = "speed_mps is a required number, and back_m, left_m and down_m are numbers (0 when left out)";
+        const string Resting = "back_m and left_m are numbers (0 when left out)";
+
+        foreach (var kind in new[] { "aircraft", "missile" })
+        {
+            Expect(Spawn(kind, ("speed_mps", "150"), ("back_m", "-2500"), ("left_m", "10.5"), ("down_m", "-300")) is null, $"{kind} at a speed and offsets");
+            Expect(Spawn(kind, ("speed_mps", "0")) is null, $"{kind} at rest, offsets left out");
+            ExpectText(Spawn(kind, ("back_m", "-2500")) ?? "", Flying);
+            foreach (var bad in new[] { "fast", "", "true", "NaN", "1E+39" })
+            {
+                ExpectText(Spawn(kind, ("speed_mps", bad)) ?? "", Flying);
+                foreach (var offset in new[] { "back_m", "left_m", "down_m" })
+                    ExpectText(Spawn(kind, ("speed_mps", "150"), (offset, bad)) ?? "", Flying);
+            }
+        }
+
+        foreach (var (kind, surface) in new[] { ("vehicle", "ground"), ("ship", "sea") })
+        {
+            Expect(Spawn(kind) is null && Spawn(kind, ("back_m", "-8000"), ("left_m", "50")) is null, $"{kind} with or without offsets");
+            ExpectText(Spawn(kind, ("back_m", "far")) ?? "", Resting);
+            ExpectText(Spawn(kind, ("left_m", "far")) ?? "", Resting);
+            foreach (var key in new[] { "down_m", "speed_mps" })
+                ExpectText(Spawn(kind, (key, "0")) ?? "", $"a {kind} sits on the {surface} at rest: leave out down_m and speed_mps");
+        }
+
+        Expect(Spawn("missile", ("speed_mps", "500"), ("target", "own"), ("guide", "R1")) is null, "a missile takes a target and a guide");
+        ExpectText(Spawn("aircraft", ("speed_mps", "150"), ("target", "own")) ?? "", "target aims a kind=missile; leave it out for other kinds");
+        ExpectText(Spawn("vehicle", ("guide", "R1")) ?? "", "guide names the radar unit that launches a kind=missile; leave it out for other kinds");
+    }
 
     static void Targets()
     {

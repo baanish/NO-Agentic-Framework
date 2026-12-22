@@ -38,6 +38,27 @@ public static class ActRules
         }
         return null;
     }
+
+    /// <summary>Why a <c>spawn</c> of <paramref name="kind"/> can't take its offsets, speed, target or guide, or null when it can.</summary>
+    public static string? SpawnArgsError(string kind, IReadOnlyDictionary<string, string> args)
+    {
+        bool flies = kind is CommandArgs.KindMissile or CommandArgs.KindAircraft;
+        if (!flies && (args.ContainsKey(CommandArgs.DownM) || args.ContainsKey(CommandArgs.SpeedMps)))
+            return $"a {kind} sits on the {(kind == CommandArgs.KindShip ? "sea" : "ground")} at rest: leave out {CommandArgs.DownM} and {CommandArgs.SpeedMps}";
+
+        bool Finite(string key) => !args.TryGetValue(key, out var value)
+            || (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && !float.IsNaN(n) && !float.IsInfinity(n));
+        if ((flies && !args.ContainsKey(CommandArgs.SpeedMps))
+            || !new[] { CommandArgs.BackM, CommandArgs.LeftM, CommandArgs.DownM, CommandArgs.SpeedMps }.All(Finite))
+            return flies ? $"{CommandArgs.SpeedMps} is a required number, and {CommandArgs.BackM}, {CommandArgs.LeftM} and {CommandArgs.DownM} are numbers (0 when left out)"
+                : $"{CommandArgs.BackM} and {CommandArgs.LeftM} are numbers (0 when left out)";
+
+        return kind == CommandArgs.KindMissile ? null
+            : args.ContainsKey(CommandArgs.Target) ? $"{CommandArgs.Target} aims a kind=missile; leave it out for other kinds"
+            : args.ContainsKey(CommandArgs.Guide) ? $"{CommandArgs.Guide} names the radar unit that launches a kind=missile; leave it out for other kinds"
+            : null;
+    }
+
     /// <summary>
     /// The game's Rewired actions, which the controller carries as a button per direction. Lint checks a hold against this list;
     /// in game the controller is made from Rewired's own action list, which refuses a name a game update dropped.

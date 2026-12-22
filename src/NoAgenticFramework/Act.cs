@@ -560,29 +560,12 @@ internal static class Act
                 + (inertAllowed ? "; leave faction out for an inert unit" : ""));
         }
 
-        bool flies = kind is CommandArgs.KindMissile or CommandArgs.KindAircraft;
+        if (ActRules.SpawnArgsError(kind, args) is { } argsError) return Plugin.Refuse(argsError);
         float back = 0, left = 0, down = 0, speed = 0;
-        if (!Number(args, CommandArgs.BackM, ref back) || !Number(args, CommandArgs.LeftM, ref left) || !Number(args, CommandArgs.DownM, ref down)
-            || (flies && !args.ContainsKey(CommandArgs.SpeedMps)) || !Number(args, CommandArgs.SpeedMps, ref speed))
-        {
-            return Plugin.Refuse(flies ? $"{CommandArgs.SpeedMps} is a required number, and {CommandArgs.BackM}, {CommandArgs.LeftM} and {CommandArgs.DownM} are numbers (0 when left out)"
-                : $"{CommandArgs.BackM} and {CommandArgs.LeftM} are numbers (0 when left out)");
-        }
-
-        if (!flies && (args.ContainsKey(CommandArgs.DownM) || args.ContainsKey(CommandArgs.SpeedMps)))
-        {
-            return Plugin.Refuse($"a {kind} sits on the {(kind == CommandArgs.KindShip ? "sea" : "ground")} at rest: leave out {CommandArgs.DownM} and {CommandArgs.SpeedMps}");
-        }
-
-        if (kind != CommandArgs.KindMissile && args.ContainsKey(CommandArgs.Target))
-        {
-            return Plugin.Refuse($"{CommandArgs.Target} aims a missile; a {kind} takes none");
-        }
-
-        if (kind != CommandArgs.KindMissile && args.ContainsKey(CommandArgs.Guide))
-        {
-            return Plugin.Refuse($"{CommandArgs.Guide} names a missile's launcher; a {kind} takes none");
-        }
+        Number(args, CommandArgs.BackM, ref back);
+        Number(args, CommandArgs.LeftM, ref left);
+        Number(args, CommandArgs.DownM, ref down);
+        Number(args, CommandArgs.SpeedMps, ref speed);
 
         Vector3 forward = own.transform.forward;
         forward.y = 0f;
