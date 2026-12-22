@@ -6,12 +6,7 @@ using System.Text;
 
 namespace NoAgenticFramework.Shared;
 
-/// <summary>
-/// Decision 11's private loopback group, the rules the plugin, the runner and the tests share: what peer.json holds, the one
-/// address a host may hold its game port on, the HMAC a host answers a client's nonce with, the commands a group refuses, the
-/// gate state of a group peer, and the paths a group peer's sample adds (<c>net.*</c>) or a bare peer's trace holds
-/// (<c>peer.alive</c>).
-/// </summary>
+/// <summary>Decision 11's private loopback group: the rules the plugin, the runner and the tests share.</summary>
 public static class GroupRules
 {
     public const string Host = "host", Client = "client";
@@ -59,11 +54,8 @@ public static class GroupRules
     };
 
     /// <summary>
-    /// A group peer's gate state (decision 11) and why, from what it sees: its role and game state, the transport its socket
-    /// factory runs, whether a Steam game server or the host's listener runs and how often the bind patch ran, the address a
-    /// client connected to, the host's players against the head count, whether the host proved itself and for how long the
-    /// mission has run, and whether it runs. Violation, which quits, for anything outside the private loopback group; not
-    /// ready while it boots, loads or waits for the host's proof; active once every condition holds.
+    /// A group peer's gate state (decision 11) and why. Violation, which quits, for anything outside the private loopback
+    /// group; not ready while it boots, loads or waits for the host's proof; active once every condition holds.
     /// </summary>
     public static (string State, string Why) Gate(string role, string gameState, string transport = "", bool steamServer = false, bool listening = false,
         int binds = 0, string target = "", int players = 0, int peers = 0, bool proven = false, double runningS = 0, bool missionRunning = false)

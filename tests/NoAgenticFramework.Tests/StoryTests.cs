@@ -191,7 +191,7 @@ internal static class StoryTests
         ExpectContains(many, "\n  ... 10 more distinct lines in verdict.json\n");
     }
 
-    /// <summary>As in 20261001-162712-paused_wait: the stalled wait and the quit after it both carry the frozen t=3.43.</summary>
+    /// <summary>The stalled wait and the quit after it both carry the frozen t=3.43.</summary>
     static void QuitComesLast()
     {
         var trace = new List<TraceRecord>

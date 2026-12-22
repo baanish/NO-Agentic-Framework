@@ -60,19 +60,8 @@ internal static class ObservationTests
     }
 
     /// <summary>
-    /// Eight samples: one recorded in a real fixture run while m1 closed (observe.sample.jsonl), one recorded from a stock jet in a hold
-    /// with its flight fields (flight.sample.jsonl, run 20261012-113600-flight_telemetry), and one from a stock jet in a 4 g pull with an
-    /// attached camera's block (camera.sample.jsonl, run 20261019-115715-attached_pull_push), and one from an observer in the open aircraft menu with the
-    /// KR-67 bought (hangar.sample.jsonl, run 20261129-155123-take_an_aircraft, its installed workshop liveries left out), one from a
-    /// Fighter1 with its air brake open (airbrake.sample.jsonl, run 20261201-231115-airbrake_fighter1), and one from a stock jet the game's
-    /// landing AI flies 6 km short of Sandrift's runway (landing.sample.jsonl, run 20261201-222106-landing), and one from a stock jet
-    /// with the full map closed (open_map.sample.jsonl, run 20261203-020611-open_map), and one from a stock helicopter in a face hold
-    /// (face.sample.jsonl, run 20261210-024913-face_target), and one from a stock jet just after it launched an IRM-S2
-    /// (own_missiles.sample.jsonl, run 20261210-220834-missile_speed), and one from a stock jet at its mission's first physics step
-    /// (mission_step.sample.jsonl, run 20261215-121807-stamped_hold), and one from a stock jet with a custom loadout's four stations just after
-    /// it fired one of them (stations.sample.jsonl, run 20261215-175016-loadout_stations). Every path they hold is in the catalog, a keyed item's paths (the missile
-    /// m1, the contacts m1 and T1, the watched UI names, the compass among them, the twin-engine jet's engines 0 and 1, the helicopter's rotor and tail rotor 2 and 3, the player's missile 1, the jet's stations 0 to 3) as their catalog template, and every catalog path is in one of them,
-    /// so the plugin and the catalog lint reads can't drift apart.
+    /// Recorded samples that between them hold every catalog path, a keyed item's paths as their catalog template, so the
+    /// plugin and the catalog lint reads can't drift apart. The hangar sample leaves out its installed workshop liveries.
     /// </summary>
     static void RecordedSampleMatchesCatalog()
     {
@@ -150,7 +139,7 @@ internal static class ObservationTests
         ExpectText(Format.Number(Rules.CompassDeg(-0.00001, 1)), "0");
         ExpectText(Format.Number(Rules.CompassDeg(-0.0001, 1)), "359.99");
 
-        // As run 20261001-184811-own_aircraft's state reply read before: 0.01 + 360 taken modulo 360 is 0.00999999999999091.
+        // 0.01 + 360 taken modulo 360 is 0.00999999999999091.
         Expect(Rules.CompassDeg(Math.Tan(0.01 * Math.PI / 180), 1) == 0.01 && Rules.CompassDeg(-Math.Tan(0.01 * Math.PI / 180), 1) == 359.99, "two decimals exactly");
     }
 

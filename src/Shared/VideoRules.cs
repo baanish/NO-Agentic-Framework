@@ -7,9 +7,8 @@ using System.Text.RegularExpressions;
 namespace NoAgenticFramework.Shared;
 
 /// <summary>
-/// The pure rules of <c>video</c> (<see cref="CommandNames.Video"/>): its arguments, how many frames it records, how big their raw
-/// file is, the ffmpeg command that encodes it, and the check that the MP4 holds every frame. The plugin applies the arguments in
-/// game, lint before launch, and the runner the rest after the recording.
+/// The pure rules of <c>video</c> (<see cref="CommandNames.Video"/>): the plugin applies the arguments in game, lint before
+/// launch, and the runner the rest after the recording.
 /// </summary>
 public static class VideoRules
 {

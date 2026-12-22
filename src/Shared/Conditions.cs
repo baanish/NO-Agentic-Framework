@@ -43,9 +43,8 @@ public enum Comparator { Eq, Lt, Gt, Between, Near }
 public readonly record struct Reading(bool Ok, double Margin, string Detail);
 
 /// <summary>
-/// What a condition sees besides the sample: the trace so far, and the position in it where its step's event window
-/// opened. Event and log conditions match records from <see cref="From"/>, or from a mark, up to the sample. A position,
-/// not a sim time: while paused every record carries the same t, and only file order still says what came first.
+/// What a condition sees besides the sample: the trace so far, and the position in it where its step's event window opened. A
+/// position, not a sim time: while paused every record carries the same t, and only file order still says what came first.
 /// </summary>
 public sealed class ConditionScope(IReadOnlyList<TraceRecord> records, int from)
 {
@@ -493,12 +492,11 @@ public sealed class NotCondition(Condition inner) : Condition
 public enum WindowState { Pending, Met, Failed, Gap }
 
 /// <summary>
-/// The sim-time rules a wait or check decides by (decision 4), fed one sample at a time. The condition may first hold
-/// at any sample until <c>deadline</c> seconds after the step starts, and must then hold for <c>hold</c> seconds without
-/// a break; a false sample at or past the deadline decides Failed, and so does a first true one past it, since samples
-/// fall between the deadline and the next. With neither, the first sample decides (read once).
-/// Two samples further apart than <c>maxGap</c> decide Gap, because a window with a hole in it proves nothing.
-/// Acceleration divides each gap segment by its traced scale; scales below 1 keep the existing sim-time gap limit.
+/// The sim-time rules a wait or check decides by (decision 4), fed one sample at a time. The condition may first hold at any
+/// sample until <c>deadline</c> seconds after the step starts, and must then hold for <c>hold</c> seconds without a break; a
+/// false sample at or past the deadline decides Failed, and so does a first true one past it, since samples fall between the
+/// deadline and the next. Two samples further apart than <c>maxGap</c> decide Gap, because a window with a hole in it proves
+/// nothing. Acceleration divides each gap segment by its traced scale; scales below 1 keep the existing sim-time gap limit.
 /// </summary>
 public sealed class Window(double start, double deadline, double hold, double maxGap)
 {

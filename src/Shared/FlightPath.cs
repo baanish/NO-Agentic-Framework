@@ -71,12 +71,10 @@ public sealed class FlightPath
     /// <summary>
     /// The bank that lines the lift up with the lead point, and the lead's height above the gun line in the current lift
     /// plane, which the pitch loop pulls (or, negative, pushes) onto. The lead sits <paramref name="errDeg"/> off the gun
-    /// line at <paramref name="rollToDeg"/>, the roll that would put it straight above the gun line (0 above, 90 right,
-    /// 180 below). The bank rolls toward the lead, up to <see cref="BankDeg"/>, while that leaves the lead above the wings.
-    /// A lead that stays below the wings even at the limit is rolled straight below for a push instead, when that bank is
-    /// within the limit. The choice depends on the current roll, so a lead straight below gives one bank, not a flip
-    /// between the two sides. Within 2 degrees the bank holds, and it blends in fully by 8, so the roll does not hunt
-    /// around a point on the gun line.
+    /// line at <paramref name="rollToDeg"/>, the roll that would put it straight above the gun line (0 above, 90 right, 180
+    /// below). A lead that stays below the wings even at <see cref="BankDeg"/> is rolled straight below for a push. The
+    /// choice depends on the current roll, so a lead straight below gives one bank, not a flip between the two sides. Within
+    /// 2 degrees the bank holds, and it blends in fully by 8, so the roll does not hunt around a point on the gun line.
     /// </summary>
     public (float Bank, float ElevDeg) GunSteer(float rollDeg, float errDeg, float rollToDeg)
     {

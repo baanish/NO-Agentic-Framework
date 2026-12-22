@@ -6,12 +6,8 @@ namespace NoAgenticFramework.Shared;
 
 /// <summary>
 /// The pure rules of <c>hangar</c>, which drives the game's aircraft selection menu through the calls its own buttons make
-/// (AircraftSelectionMenu, AircraftInventoryMenu, LoadoutSelector), for a player who has no aircraft: a run that starts as an
-/// observer, or one whose sortie ended. One action a step: <c>open=&lt;airbase&gt;</c> joins that airbase's faction when the
-/// player has none and opens the menu there, <c>select=&lt;aircraft jsonKey&gt;</c> picks an aircraft as a click in the list does,
-/// <c>buy=true</c> buys the selected airframe, <c>livery=&lt;name&gt;</c> picks a livery by the name the menu shows,
-/// <c>weapon=&lt;mount jsonKey|none&gt; station=&lt;i&gt;</c> sets one hardpoint set's mount, <c>fuel=&lt;0..1&gt;</c> moves the fuel
-/// slider, <c>fly=true</c> presses Fly, and <c>close=true</c> returns to the map. The plugin applies it in game and lint before launch.
+/// (AircraftSelectionMenu, AircraftInventoryMenu, LoadoutSelector), for a player who has no aircraft. One action a step; the
+/// plugin applies it in game and lint before launch.
 /// </summary>
 public static class HangarRules
 {

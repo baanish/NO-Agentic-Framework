@@ -5,9 +5,8 @@ using System.Linq;
 namespace NoAgenticFramework.Shared;
 
 /// <summary>
-/// The pure rule of <c>act</c>'s arguments (decision 7): one action, or <c>hold=&lt;action&gt; dir=+|- seconds=&lt;s&gt;</c> (or
-/// <c>value=&lt;-1..1&gt;</c> for an axis), a held input on the framework's Rewired controller. Unit-tested outside Unity; the plugin applies it in game and lint
-/// applies it before launch.
+/// The pure rule of <c>act</c>'s arguments (decision 7), which the plugin applies in game and lint before launch: one action,
+/// or a held input on the framework's Rewired controller.
 /// </summary>
 public static class ActRules
 {
@@ -134,10 +133,7 @@ public static class ActRules
             || !float.TryParse(amount, NumberStyles.Float, CultureInfo.InvariantCulture, out float n) || float.IsNaN(n) || n < 0 || n > 1
             ? "damage takes damage=<part name or all> amount=<0..1>, the fraction of 100 hit points to remove" : null;
 
-    /// <summary>
-    /// The refusal of <c>act fire</c> on a guided missile with an empty target list, which the game would launch unguided. It
-    /// names the steps that give it a target, since a scenario often has nothing to shoot at until it spawns one.
-    /// </summary>
+    /// <summary>The refusal of <c>act fire</c> on a guided missile with an empty target list, which the game would launch unguided.</summary>
     public static string NoTargetError(string weapon) =>
         $"{weapon} is guided and the target list is empty, so the game would launch it unguided: act target=<UniqueName> first. "
         + "For a target to shoot at, spawn one ahead with spawn kind=aircraft|vehicle|ship type=<jsonKey> faction=<an opposing faction> back_m=-3000 name=T1 "
