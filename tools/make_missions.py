@@ -49,7 +49,7 @@ SAM_LAUNCH = ("its radar finds a KR-67 at 9.8 km slant and it launches 4.7 to 8.
 
 # AAA1 on the player's track, its slant range from the start (3,000 m MSL) its gun's first engagement plus 1 nm. A SPAAG1
 # first hits a jet passing over it at 3,000 m at about 2.95 km slant range, once past it and going away; it launches no
-# missile. 2,954 m + 1,852 m = 4,806 m slant over 2,918 m of height is 3,819 m ahead.
+# missile. 2,954 m + 1,852 m = 4,806 m slant over 2,918 m of height is 3,819 m ahead. The ground there is 82.6 m, plus 2 m.
 AAA_SLANT_M = 2954.0 + NM
 AAA1 = (27342.0, 84.6, round(PLAYER_Z + (AAA_SLANT_M ** 2 - (3000.0 - 82.6) ** 2) ** 0.5, 1))
 AAA_HIT = ("its gun's first hit was measured at 2.95 km slant range on a Fighter1 and 3.08 km on a KR-67, each flying over it at 3,000 m "

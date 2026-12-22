@@ -59,13 +59,11 @@ public static class GroupRun
         ? new() { new RunPeer(new PeerSpec("", GroupRules.Host, scenario.Tier, scenario.Plugins, scenario.Config), runDir) }
         : scenario.Peers.Select(p => new RunPeer(p, Directory.CreateDirectory(Path.Combine(runDir, "peers", p.Name)).FullName)).ToList();
 
-    /// <summary>
     /// <summary>The arguments that make a peer the group's host, on loopback UDP (LagUdp with <c>"lag"</c>), or one of its
     /// clients, with the run token as password.</summary>
     /// <summary>
     /// Why a group run refuses <c>--resolution</c>, or null: two or more windowed peers tile the host monitor's work area, so
     /// the size would be dropped. A group whose only windowed peer is the host takes it.
-    /// </summary>
     /// </summary>
     public static string? ResolutionRefusal(Scenario scenario, string[] args) =>
         scenario.Peers.Count(p => !p.Headless) is var windowed and > 1 && CliArguments.Has(args, "resolution")

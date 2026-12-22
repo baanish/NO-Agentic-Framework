@@ -91,9 +91,9 @@ public static class SavedMission
     /// game knows: it sits at the player's start height when the player starts at rest (on the ground), and is left out from
     /// an airborne start.
     /// <para>
-    /// A spawn is timed at the earliest its step could run, in sim seconds from the first step: holds and slices count, every
-    /// wait, check and require is taken as met at once (their timeouts are upper bounds), and a restart starts the count
-    /// again.
+    /// A spawn is timed at the earliest its step could run, in sim seconds from the first step: each step's <c>hold</c>,
+    /// <c>for</c> or slices time counts, every wait, check and require is taken as met at once (their timeouts are upper
+    /// bounds), and a restart starts the count again.
     /// </para>
     /// </summary>
     public static SpawnsCarried WithSpawns(string missionJson, IReadOnlyList<Step> steps)

@@ -17,7 +17,8 @@ public static partial class GameVersion
     /// menu's "Early Access Version 0.x" is text in a scene that no game code writes, and which <c>level</c> file holds it
     /// varies by build, so every one is searched. A hotfix can leave <c>Application.version</c> behind the menu in its patch
     /// level, and then the menu's version is the label. Two that differ in more than the patch level are refused, as is more
-    /// than one version in either place, or none: a game that reaches 1.0 needs these patterns looked at again.
+    /// than one version in either place, or none: a game that reaches 1.0 needs these patterns looked at again, and
+    /// globalgamemanagers also holds two platform bundle versions of 1.0, which a wider one would match.
     /// </summary>
     public static string Read(string gameDir)
     {
