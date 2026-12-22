@@ -34,16 +34,7 @@ internal static class SelfTest
         foreach (var (name, exit, reason) in Cases)
         {
             Console.WriteLine($"== selftest {name}: expecting exit {exit}, reason containing \"{reason}\"");
-            Verdict verdict;
-            try
-            {
-                verdict = execute(ScenarioFile.Load(Path.Combine(templates, "selftest", name + ScenarioFile.Extension), templates));
-            }
-            catch (ScenarioException e)
-            {
-                verdict = new Verdict(Outcome.Inconclusive, "setup: the bundled scenario has lint errors: " + string.Join("; ", e.Errors));
-            }
-
+            var verdict = execute(ScenarioFile.Load(Path.Combine(templates, "selftest", name + ScenarioFile.Extension), templates));
             bool ok = verdict.ExitCode == exit && verdict.Reason.Contains(reason, StringComparison.Ordinal);
             mismatches += ok ? 0 : 1;
             rows.Add($"{name,-16} {$"{exit} {Word(exit)}",-15} {$"{verdict.ExitCode} {Verdict.Word(verdict.Outcome)}",-15} {(ok ? "ok" : "MISMATCH: " + verdict.Reason)}");

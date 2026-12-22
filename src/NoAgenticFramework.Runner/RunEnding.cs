@@ -82,11 +82,6 @@ internal static class RunEnding
     }
 
     /// <summary>
-    /// Kills a group's peer and waits until it is gone, since a kill returns before the process ends.
-    /// </summary>
-    internal static void Kill(RunPeer peer) => peer.ExitCause = Kill(peer.Game!);
-
-    /// <summary>
     /// Kills a game, waits until it is gone, and returns who ended it: <see cref="GameExit.Itself"/> when it had already exited,
     /// so a game that crashed while the runner was stopping another keeps its crash.
     /// </summary>

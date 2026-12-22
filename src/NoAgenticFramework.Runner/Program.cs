@@ -425,11 +425,6 @@ internal static class Program
         return 0;
     }
 
-    /// <summary><c>no-agentic digest &lt;run folder&gt;</c>: the digest a finished run printed with --digest; exit the run's own code.</summary>
-    /// <summary>
-    /// Prints which run folders under the root prune would empty of bulk, or with --apply empties them. Exit 0 when the plan
-    /// printed or every target was deleted, 2 on a bad argument or a target it could not delete.
-    /// </summary>
     /// <summary>
     /// Prints the installed game's version alone, for a release script or template to take; with files or mod folders,
     /// checks each game version label in them against it (exit 0 all match, 1 a mismatch, 2 no label or no game).
@@ -1010,7 +1005,7 @@ internal static class Program
                 options.Uncapped || scenario.Steps.Any(s => s.Kind is CommandNames.Perf or StepKinds.Slices) ? ["-limitframerate", $"{Interpreter.UncappedFrameRate}"] : group || batchDir is not null ? ["-limitframerate", "60"] : null,
                 peer.Spec.Headless ? ["-batchmode", "-nographics"]
                     : Tile(peer) is { } tile ? ["-screen-width", $"{tile.Width}", "-screen-height", $"{tile.Height}"]
-                    : (group ? hostWindow ?? WindowLayout.Cell(hostArea ?? WindowLayout.WorkArea(IntPtr.Zero), windowed.IndexOf(peer), windowed.Count).Size : options.Window) is { } size
+                    : (group ? hostWindow ?? WindowLayout.TiledClient(hostArea ?? WindowLayout.WorkArea(IntPtr.Zero), windowed.IndexOf(peer), windowed.Count, default, null).Size : options.Window) is { } size
                     ? ["-popupwindow", "-screen-width", $"{size.Width}", "-screen-height", $"{size.Height}"] : ["-screen-width", "1280", "-screen-height", "720"],
                 ["-logFile", Path.Combine(peer.Dir, Runs.PlayerLog)],
                 ["-crash-report-folder", Path.Combine(peer.Dir, Runs.Crashes)],
@@ -1122,7 +1117,7 @@ internal static class Program
                         {
                             WindowLayout.Place(window, hostWindow is { } size
                                 ? WindowLayout.Centered(options.Monitor?.Bounds ?? WindowLayout.MonitorBounds(window), size)
-                                : WindowLayout.Cell(hostArea.Value, windowed.IndexOf(peer), windowed.Count));
+                                : WindowLayout.TiledClient(hostArea.Value, windowed.IndexOf(peer), windowed.Count, default, null));
                         }
 
                         peer.Placed = true;
@@ -1153,7 +1148,7 @@ internal static class Program
 
                 if (GroupRun.OutsideBind(udp) is { } bind)
                 {
-                    peers.Where(p => p.Game is { HasExited: false }).Reverse().ToList().ForEach(p => RunEnding.Kill(p));
+                    peers.Where(p => p.Game is { HasExited: false }).Reverse().ToList().ForEach(p => p.ExitCause = RunEnding.Kill(p.Game!));
                     record["bind_violation"] = bind;
                     Report(new StepResult(StepKinds.Gate, "loopback", Outcome.Inconclusive, null, $"harness: {bind}; every process of the group was killed"));
                 }
@@ -1356,7 +1351,7 @@ internal static class Program
                     // -autoHost -socket UDP host binds every interface), so it is killed rather than waited on; a bind outside
                     // loopback kills the whole group, as GroupTick does.
                     bool outside = GroupRun.OutsideBind(udp) is not null;
-                    peers.Where(p => p.Game is { HasExited: false } && (outside || (!p.Bare && p.Trace.Header is null))).Reverse().ToList().ForEach(p => RunEnding.Kill(p));
+                    peers.Where(p => p.Game is { HasExited: false } && (outside || (!p.Bare && p.Trace.Header is null))).Reverse().ToList().ForEach(p => p.ExitCause = RunEnding.Kill(p.Game!));
                     record["port_binds"] = GroupRun.PortBinds(udp);
                     record["client_exits"] = peers.Skip(1).ToDictionary(p => p.Name, StopPeer);
                 }

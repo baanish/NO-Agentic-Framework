@@ -39,7 +39,7 @@ public sealed class RunPeer(PeerSpec spec, string dir)
 
     public bool Minimized { get; set; }
 
-    /// <summary>Its window is in its cell of the group's grid (<see cref="WindowLayout.Cell"/>).</summary>
+    /// <summary>Its window is in its cell of the group's grid (<see cref="WindowLayout.TiledClient"/>).</summary>
     public bool Placed { get; set; }
 
     public PeerAudio Audio { get; } = new();

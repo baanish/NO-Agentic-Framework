@@ -83,7 +83,7 @@ internal static class WindowLayoutTests
         var area = new Rect(-1920, 0, 0, 1040);
         foreach (int n in Enumerable.Range(2, 8))
         {
-            var cells = Enumerable.Range(0, n).Select(i => WindowLayout.Cell(area, i, n)).ToList();
+            var cells = Enumerable.Range(0, n).Select(i => WindowLayout.TiledClient(area, i, n, default, null)).ToList();
             string layout = string.Join(" ", cells.Select(c => $"{c.Left},{c.Top} {c.Width}x{c.Height}"));
             Expect(cells.All(c => c.Width > 0 && c.Left >= area.Left && c.Top >= area.Top && c.Right <= area.Right && c.Bottom <= area.Bottom), $"{n} cells inside the work area: {layout}");
             Expect(!cells.SelectMany((a, i) => cells.Skip(i + 1).Where(b => a.Left < b.Right && b.Left < a.Right && a.Top < b.Bottom && b.Top < a.Bottom)).Any(), $"{n} cells overlap: {layout}");
