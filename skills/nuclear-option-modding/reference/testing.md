@@ -85,7 +85,7 @@ which run outside the sandbox
 ## Report a queue
 
 Run a queue with `--receipt` (`no-agentic queue checks.queue --receipt`, MCP `receipt=true`)
-to get its result as one short report: counts by verdict, restore counts, any stop reason, and
+to get its result as one short report: counts by verdict, any stop reason, and
 the first failure with its actual value. Return the receipt and link the evidence instead of
 copying the full summary or each run's verdict into the reply.
 Decide the pass criteria before the queue runs, then judge the receipt against them. When a
