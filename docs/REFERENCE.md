@@ -576,9 +576,10 @@ while it runs. Use it for a list of checks that grows while the first ones run.
   counts runs by verdict (including earlier runs) and gives any stop reason. `refused` counts this
   invocation's refusals, even if the line was removed while it ran, plus earlier refusals still
   awaiting retry.
-- The receipt doesn't count restores. A failed restore ends a run INCONCLUSIVE unless a check had
-  already failed: that run stays FAIL and the receipt doesn't mention its restore.
-  `no-agentic status <run folder>` reports any run's restore.
+- The receipt doesn't count restores. A failed restore ends a run INCONCLUSIVE, but the receipt
+  doesn't mention it when a failed check or an earlier stop already decided the verdict. A `live` run
+  that lost part of its install snapshot can still pass. `no-agentic status <run folder>` reports the
+  restore in every case.
 - For the first FAIL, or the first INCONCLUSIVE if nothing failed, the receipt gives the line,
   reason, actual value when recorded and path to `verdict.json`. Long fields are shortened. Follow
   the path to `summary.md` for all runs. A refusal before a run folder exists has no verdict file.
