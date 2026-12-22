@@ -1208,12 +1208,10 @@ since the lock keeps it off the aircraft. `examples/actions/` and
     takes it and no step takes a picture or video or measures frame time. It is a note only: it
     never changes the verdict or the exit code.
   - A mission that runs only a few seconds can read slow from the hitch as it starts.
-  - An advance under `time lockstep` counts as 1x asked, though it plays at the frame rate.
   - `verdict.json` holds the same under `speed.played`: `realised`, `asked`, `running_s` and
     `note`. It is null when no mission ran, and a group's is its host's.
-- Holds, waits and step deadlines remain sim seconds, except during a lockstep hold or between a
-  `freeze` and its `unfreeze`. The run timeout and the 5 wall-second stall check use wall time.
-  A group refuses `time`.
+- Holds, waits and step deadlines remain sim seconds, except between a `freeze` and its `unfreeze`.
+  The run timeout and the 5 wall-second stall check use wall time. A group refuses `time`.
 - Lint adds up the minimum wall time for `sleep`, `hold` and `for` at the planned speed of each
   step. At 4x, a 300-second check needs at least 75 wall seconds, or 300 inside a `perf` bracket.
   The first `wait` also runs at 1x. Leave extra time for boot and for the game to run slower than
@@ -1247,29 +1245,6 @@ since the lock keeps it off the aircraft. `examples/actions/` and
 - Sample gaps over three periods at the requested rate, or over 0.3 s at rates above 10 Hz, end
   windows INCONCLUSIVE. Each sim-time gap segment is divided by its traced scale when above 1, so 10
   Hz wall samples 0.4 sim seconds apart at 4x are valid. Scales below 1 keep the sim-time gap limit.
-
-### Advance by physics steps
-
-`no-agentic call time lockstep=7` advances seven physics steps from the step where the game
-receives the command. The reply gives `from_step` and `step` after the game has stopped and
-sampled that last step. `call state` now reads that `mission.step`. Read, decide and send
-commands at the stop. Only another `time lockstep=<positive integer>` advances the clock again.
-`time lockstep=off` returns to normal play at 1x, even after a different `time scale`.
-
-- Offline single player only. Groups, `--steam-mp` and `--join` refuse lockstep. End a `freeze`
-  or video before starting. Use `off` before `scale`, `freeze`, video, restart, `perf` or handoff.
-  An advance invalidates an open `perf` window. Start a new one with an unlabelled `perf`.
-- Each advancing frame gets one physics step. `--seed` keeps its seed and frame pacing; without
-  it the frame rate determines how long the advance takes. Use short advances: after 12 wall
-  seconds an unfinished command reports the step it reached and holds there. Send a shorter count
-  or `time lockstep=off` to resume.
-- Lint refuses `sleep` and `slices` during a hold, and an `input` timed in `seconds=`, which would
-  never let go.
-- At a stop, physics and sim time stand still. Rendering, `Update`, input, UI, trace sampling,
-  command handling and idle quit continue. Scenario waits, holds and deadlines count wall seconds.
-  Mission objectives still run their checks every frame. A mod can read a wall clock or draw random
-  numbers even with zero delta time. Neither lockstep nor `--seed` makes those effects repeatable.
-  A takeover releases the clock. The game's own pause or resume can interrupt lockstep.
 
 ## Seeded runs
 
