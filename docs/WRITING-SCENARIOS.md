@@ -251,8 +251,8 @@ host's errors about any other installed addon count against the run.
 
 `"mods": "live"` is a last resort, after `mirror`, for debugging in the real game folder: it runs
 what players have after a mod's own install script, a NOMM (Nuclear Option Mod Manager) install or a
-release, adds the framework to it for the run, then puts back the files it changed. A file the game
-or a mod creates there during the run stays (`docs/REFERENCE.md`, "What the framework guarantees").
+release, adds the framework to it for the run, then puts back the files it changed.
+`docs/REFERENCE.md`, "What the framework guarantees", says which files created there meanwhile stay.
 `no-agentic smoke installed:<id> --live` is the quickest such check. End a `live` launch session
 with `stop`: until then the install keeps the framework and the scenario's settings.
 
