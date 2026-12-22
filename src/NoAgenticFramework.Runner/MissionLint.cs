@@ -1,4 +1,5 @@
 using System.Text.Json;
+using NoAgenticFramework.Shared;
 
 namespace NoAgenticFramework.Runner;
 
@@ -24,6 +25,15 @@ public static class MissionLint
         ("Ignus Archipelago", new[] { "Ignus Archipelago", "Terrain_naval", "Ignus" }),
         ("Inverno", new[] { "Inland", "Terrain_inland1" }),
     };
+
+    /// <summary>What <c>lint</c> prints about a scenario that may still run as written.</summary>
+    public static IEnumerable<string> Warnings(Scenario scenario) => new[] { ShipWarning(scenario) }.OfType<string>()
+        .Concat(scenario.Steps.SelectMany((step, index) => step.Kind != CommandNames.Act ? [] : step.Args
+            .Where(a => a.StartsWith(CommandArgs.Hold + "=", StringComparison.Ordinal)).Select(a => a[(CommandArgs.Hold.Length + 1)..])
+            .Where(action => !ActRules.GameActions.Contains(action))
+            .Select(action => $"steps[{index}].act: \"{action}\" is not one of the game's own actions (closest: "
+                + $"{string.Join(", ", ObservationRules.ClosestNames(action, ActRules.GameActions))}). Fix it if it is a typo. "
+                + "If it is a mod's action, the game checks the name when the step runs")));
 
     public static string? ShipWarning(Scenario scenario)
     {

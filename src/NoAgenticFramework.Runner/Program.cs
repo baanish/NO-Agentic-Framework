@@ -283,7 +283,7 @@ internal static class Program
                     return 2;
                 }
 
-                if (MissionLint.ShipWarning(linted) is { } warning) Console.WriteLine($"warning: {warning}");
+                foreach (string warning in MissionLint.Warnings(linted)) Console.WriteLine($"warning: {warning}");
                 Console.WriteLine($"OK {path}: {linted.Steps.Count} steps, mission {(linted.BuiltIn ? ScenarioFile.BuiltIn : "")}{linted.MissionName}, tier {linted.Tier}");
                 return SaveMission(linted, saveTitle, launching: false) ? 0 : 2;
             case ["selftest", ..]:

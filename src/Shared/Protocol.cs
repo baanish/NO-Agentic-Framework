@@ -434,7 +434,7 @@ public static class CommandArgs
     /// <summary>hangar's own (<see cref="HangarRules"/>): an airbase to open the aircraft menu at, an aircraft to select, and the menu's buttons and controls.</summary>
     public const string Open = "open", Select = "select", Buy = "buy", Weapon = "weapon", Fuel = "fuel", FlyNow = "fly", Close = "close";
 
-    /// <summary>An action of <see cref="ActRules.GameActions"/>, held with <see cref="Dir"/>, or <see cref="Value"/> for an axis, and <see cref="Seconds"/>.</summary>
+    /// <summary>A Rewired action by name, the game's (<see cref="ActRules.GameActions"/>) or a mod's, held with <see cref="Dir"/>, or <see cref="Value"/> for an axis, and <see cref="Seconds"/>.</summary>
     public const string Hold = "hold";
     public const string Dir = "dir";
     public const string Seconds = "seconds";

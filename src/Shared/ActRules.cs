@@ -60,8 +60,8 @@ public static class ActRules
     }
 
     /// <summary>
-    /// The game's Rewired actions, which the controller carries as a button per direction. Lint checks a hold against this list;
-    /// in game the controller is made from Rewired's own action list, which refuses a name a game update dropped.
+    /// The game's own Rewired actions. A mod can add more, so lint only warns about a hold of a name outside this list; in game
+    /// the controller carries every action in Rewired's own list, a mod's included, and refuses a name that isn't there.
     /// </summary>
     public static readonly string[] GameActions =
     {
@@ -104,7 +104,6 @@ public static class ActRules
         args.TryGetValue(CommandArgs.Dir, out var dir);
         args.TryGetValue(CommandArgs.Seconds, out var seconds);
         if (args.Keys.Except(Hold).FirstOrDefault() is { } other) return $"hold takes dir or value, and seconds, not {other}";
-        if (!GameActions.Contains(action)) return $"hold={action} is not an action of the game (valid: {string.Join(", ", GameActions)})";
         if (args.TryGetValue(CommandArgs.Value, out var axisValue))
         {
             return dir != null ? "hold takes dir (a button) or value (an axis), not both"

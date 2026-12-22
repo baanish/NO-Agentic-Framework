@@ -9,7 +9,7 @@ internal static class ActRulesTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("nearest sea keeps water, takes the first wet ring and stops at 25 km", NearestSea),
-        ("act's arguments: one action, or hold with a game action and dir + or -, or an axis action and a value from -1 to 1, and seconds above 0 up to 30; fire and the countermeasures take the same seconds", Args),
+        ("act's arguments: one action, or hold with any action name and dir + or -, or an axis action and a value from -1 to 1, and seconds above 0 up to 30; fire and the countermeasures take the same seconds", Args),
         ("act fire's refusal of a guided missile with no target names the spawn, contact and target steps that give it one", NoTarget),
         ("spawn's arguments: an aircraft or missile needs speed_mps, offsets are finite numbers, a vehicle or ship takes no height or speed, and only a missile a target or guide", SpawnArgs),
         ("act targets preserve exact names and order, accept each all-kind, and refuse empty names, duplicates and unknown kinds", Targets),
@@ -106,9 +106,10 @@ internal static class ActRulesTests
         }
 
         ExpectText(Error(("hold", "Throttle"), ("dir", "+"), ("seconds", "3"), ("fire", "1"))!, "hold takes dir or value, and seconds, not fire");
-        ExpectContains(Error(("hold", "Stick"), ("dir", "+"), ("seconds", "3"))!, "hold=Stick is not an action of the game (valid: Axis Modifier, Brake, ");
+        Expect(Error(("hold", "Some Mod: Open Menu"), ("dir", "+"), ("seconds", "0.2")) is null, "a name outside the game's own is left to the game, which knows its mods' actions");
         ExpectText(Error(("hold", "Throttle"), ("dir", "up"), ("seconds", "3"))!, "dir=up: hold the action's positive (dir=+) or negative (dir=-) direction, or an axis at value=<-1..1>");
         ExpectText(Error(("hold", "Throttle"), ("seconds", "3"))!, "dir=: hold the action's positive (dir=+) or negative (dir=-) direction, or an axis at value=<-1..1>");
+        ExpectContains(Error(("hold", "Some Mod: Open Menu"), ("value", "1"), ("seconds", "3"))!, ": hold Some Mod: Open Menu with dir=+|-");
         var notAxis = Error(("hold", "Brake"), ("value", "1"), ("seconds", "3"))!;
         Expect(notAxis.StartsWith("hold=Brake value= holds an axis, which the controller carries for Pan View, ") && notAxis.EndsWith(": hold Brake with dir=+|-"),
             $"a button action held at a value names the axes: {notAxis}");

@@ -156,7 +156,8 @@ assertions stay in SI.
 ## Lint
 
 - `no-agentic lint <check>.scenario.jsonc` checks the scenario and its mission without the game.
-  Exit 0 clean, 2 on errors, each error with the valid set.
+  Exit 0 clean, 2 on errors, each error with the valid set. A `warning:` line doesn't change the
+  exit code.
 - Each object in the scenario may name a field only once. A repeated field stops parsing before
   either value takes effect, with an error such as `steps[0].check: duplicate field "eq"`.
 - `no-agentic lint <file>.queue [--game-dir <dir>]` checks the queue's paths and per-line flags and
@@ -804,7 +805,18 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   Pitch, Roll, Yaw, Throttle; element `Axis`), as a stick held at that deflection; with `fly`
   engaged the autopilot overrides Pitch, Roll and Yaw, so leave it at `mode=off`
   (`examples/actions/held_axis.scenario.jsonc`). Both work with the game unfocused. `lint --list`
-  names the actions and axes.
+  names the game's own actions and the axes.
+  - A control a mod adds to Rewired holds as a button too, by its action name:
+    `{ "act": { "hold": "Some Mod: Open Menu", "dir": "+", "seconds": 0.2 } }`. It works while the
+    mod's own key map is switched off. Lint can't see a mod's actions, so for any name that isn't
+    the game's own it prints a warning with the closest ones and still exits 0. In game, a name
+    Rewired doesn't have ends the run INCONCLUSIVE `setup:` with every name it has, the mods'
+    included. Rewired reads its action list once, as the game starts, so a mod adds its actions
+    before that, in a prefix on `InputManager_Base.Awake`. When two actions share a name, the hold
+    presses the first, as Rewired's own lookup by name does.
+  - A hold never reaches a mod that reads the key itself. `input key=` reaches one that reads
+    `UnityEngine.Input`. Neither reaches one that reads only Rewired's keyboard
+    (`ReInput.controllers.Keyboard`).
   - The axis goes back to 0 when the hold ends, as a stick does when let go. The game's throttle
     settings decide what a Throttle value does. With the absolute throttle, it takes a step under
     0.5 at once and runs a larger one at its own rate, one full range a second; with the negative
