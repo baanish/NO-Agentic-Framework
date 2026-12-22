@@ -365,7 +365,8 @@ assertions stay in SI.
 - `no-agentic mcp` serves these commands as MCP tools over stdio: `lint`, `run`, `smoke`,
   `selftest`, `queue`, `digest`, `trace`, `launch`, `call`, `stop`, `doctor`, `status`, and
   `result`, which returns a run's digest once it ends, since a run outlasts a client's tool timeout.
-  Every CLI flag of `run`, `launch`, `smoke`, `selftest` and `queue` has an MCP parameter.
+  Every CLI flag of `run`, `launch`, `smoke`, `selftest` and `queue` has an MCP parameter, except
+  `--digest`, which the server always passes.
 - The server reports its runner version and SHA-256, and says when the installed `.cache/tools` copy
   is newer than the one it runs: reconnect the server to use the new build.
 - The repo's `.mcp.json` registers the `.cache/tools` copy for Claude Code, so a connected server
@@ -2415,9 +2416,8 @@ the game during a recording is recorded too; any agent may run it.
 
 - Every run and session is silent: `run`, `launch` in every mode, `smoke`, `selftest`,
   groups, `--join` clients and `--steam` launches. `--sound` on `run` or `launch` (MCP `sound=true`)
-  leaves the game's sound on, for a person listening to a check or playing a build. `--mute` says
-  the default explicitly and is refused with `--sound`. The takeover key hands the owner the sound
-  until it is pressed again.
+  leaves the game's sound on, for a person listening to a check or playing a build. The takeover key
+  hands the owner the sound until it is pressed again.
 - The framework mutes the game, never the PC: not the output device, its volume, the Windows volume
   mixer, or a process's audio session.
 - The plugin sets `AudioListener.volume = 0` at load, which every sound the game plays goes through

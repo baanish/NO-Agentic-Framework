@@ -8,7 +8,7 @@ internal static class CliArguments
     internal static readonly Dictionary<string, string[]> Flags = new()
     {
         ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "no-rawinput", "game-arg", "join", "activate", "no-activate", "sound", "potato", "headless", "units", "seed"],
-        ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "mute", "sound", "steam-mp", "save-mission", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "potato", "headless", "units", "seed"],
+        ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "sound", "steam-mp", "save-mission", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "potato", "headless", "units", "seed"],
         ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped", "no-rawinput", "game-arg", "potato"],
         ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "no-rawinput", "game-arg", "potato"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
@@ -37,7 +37,7 @@ internal static class CliArguments
                no-agentic replay <run folder> [--game-dir <dir>]
                no-agentic digest <run folder>
                no-agentic trace <run folder> [--grep <text>] [--kind h|s|e|c|l|truth] [--peer <name>] [--limit <n>]
-               no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--sound|--mute]
+               no-agentic launch <check>.scenario.jsonc [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--sound]
                                  [--steam-mp] [--save-mission <title>] [--uncapped]
                                  [--steam] [--no-rawinput] [--game-arg <arg> ...] [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>]
                no-agentic call <command> [key=value ...]
@@ -110,7 +110,7 @@ internal static class CliArguments
         mission with --save-mission <title> and let them open it from the game's menu.
         Physical input stays off in every run and session; launch --input leaves it on for a person to take over.
         The game's sound stays off in every run and session, by AudioListener.volume in the game, never the PC's volume;
-        --sound on run or launch leaves it on, for a person listening. --mute, the default, says so explicitly.
+        --sound on run or launch leaves it on, for a person listening.
         In every run and session the takeover key (F6 by default) in the game window hands the owner their input and the
         game's sound until it is pressed again, and the panel key (F7 by default) opens the in-game panel: camera views of
         the player's aircraft, and flight, combat and spawn buttons. The takeover key or

@@ -49,7 +49,7 @@ public sealed class Plugin : BaseUnityPlugin
     List<Dictionary<string, object?>>? plugins;
     List<Dictionary<string, object>>? discovered;
     bool quitRequested;
-    bool steamMp, multiplayerTold;
+    bool steamMp;
     AirbaseSpawn? airbaseSpawn;
     Respawn? respawn;
     float lastCommandAt;
@@ -308,12 +308,6 @@ public sealed class Plugin : BaseUnityPlugin
         Tracking.Tick(trace);
         SeededRun.Tick();
         string gate = Gate(out string why);
-        if (steamMp && group is null && !multiplayerTold && GameManager.gameState is GameState.Multiplayer or GameState.ServerWaiting)
-        {
-            multiplayerTold = true;
-            Logger.LogInfo("Session runs in multiplayer under --steam-mp.");
-        }
-
         if (gate == GateStates.Violation)
         {
             RequestQuit(steamMp ? why : $"{why}. The framework runs only in offline single player{(group != null ? " or its private loopback group" : "")}.");
