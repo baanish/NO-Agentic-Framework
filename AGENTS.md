@@ -57,12 +57,12 @@ story code that both halves and the tests share.
 5. `no-agentic run <check>.scenario.jsonc --digest`: the verdict. Exit 0 PASS or MEASURED, 1 FAIL, 2
    INCONCLUSIVE. `no-agentic digest <run folder>` reprints it; MCP `result` returns it.
 
-`no-agentic game-version [<file or mod folder> ...]` prints the installed game's version, read from its
-data files with no launch, or checks a mod's game version labels (README, INSTALL, modinfo, NOMNOM
-entries) against it: exit 0 all match, 1 a mismatch, 2 no label or no game. A release takes the
-game version from it, never from a hand-typed pin, and the framework's own labels (the README's and
-the skill's "Tested on") pass `no-agentic game-version README.md skills/nuclear-option-modding/SKILL.md`
-before a version bump (`docs/REFERENCE.md`, "Install and run").
+`no-agentic game-version [<file or mod folder> ...]` prints the installed game's version with no
+launch, or checks a mod's game version labels against it (exit 0 all match, 1 a mismatch, 2 no label
+or no game). A release takes the game version from it, never from a hand-typed pin, and the
+framework's own labels pass
+`no-agentic game-version README.md skills/nuclear-option-modding/SKILL.md` before a version bump
+(`docs/REFERENCE.md`, "Install and run").
 
 `no-agentic smoke <mod build folder>` loads a mod with the installed stack and checks its log, with
 no scenario.
@@ -77,36 +77,26 @@ its next run (`docs/REFERENCE.md`, "A queue of runs").
 
 `no-agentic batch <check>.scenario.jsonc ... [--resolution <w>x<h>]` runs one offline single-player
 scenario as `run`, or several at once, each in its own game with its own verdict, and restores
-PlayerPrefs once when the last game exits. Memory per game (about 2 to 4 GB of RAM, about 4 GB
-of commit at 1280x720) and CPU both limit N and vary by PC, so raise N one game at a time with
-the MEASURED scenario you mean to batch, at 1x and the `--resolution` you mean to use, and keep
-the largest N where every member's `Speed:` line shows it playing as fast as it did alone and the
-commit charge stays at least 4 GB under the commit limit, which free RAM doesn't show
-(`docs/REFERENCE.md`, "A batch of single-player runs"). A batch refuses more scenarios than
-`NO_AGENTIC_BATCH_MAX`, the PC's own limit, 2 when unset.
+PlayerPrefs once when the last game exits. It refuses more scenarios than `NO_AGENTIC_BATCH_MAX`,
+the PC's own limit, 2 when unset. Memory and CPU both limit that number and vary by PC, so measure
+it before you raise it (`docs/REFERENCE.md`, "A batch of single-player runs").
 
-`--steam` on `run` or `launch` starts the game through Steam (`steam.exe -applaunch`), so Steam's
-overlay and its FPS counter come up for a person watching and the player's Steam launch options
-apply; the run is otherwise the same offline one. `--game-arg <arg>`, repeatable, adds a game
-argument after the runner's own (`--game-arg -force-d3d12` for DirectX 12). Compare frame times only
-between runs started the same way with the same arguments: `run.json`'s `launched_by` and
-`game_args`, the story's `Launch:` line and `status` say which.
+Options that change how a run plays (`docs/REFERENCE.md` has each in full):
 
-`--potato` on `run`, `launch`, `smoke` or `selftest` cuts the game's graphics for that game
-only (shadows, lights, post processing, grass, render scale 0.1, lowest LOD), for a PC whose GPU
-can't keep up. Flight, AI and every value a check reads except frame times are unchanged, so those
-verdicts hold; frame times and pictures compare only with other `--potato` runs. Never use it when a
-person will judge the picture; `launch --stage` refuses it (`docs/REFERENCE.md`, "--potato").
-
-`--seed <n>` on `run`, `launch`, `batch` or `queue` pins the game's random stream at each mission
-start and runs one physics step a frame, so two runs of one seed repeat each other until the first
-command that changes the sim, or another split `docs/REFERENCE.md` names ("Seeded runs"). It needs
-offline single player and refuses `--uncapped` and frame-time steps;
-`python tools/compare_timelines.py` compares two runs' event timelines.
-
-`--headless` on `run` or `launch` is `--potato` with no scene drawn, the lightest load a check can
-run at: verdicts hold as under `--potato`, `screenshot` and `video` steps are refused, and frame
-times compare only with other `--headless` runs (`docs/REFERENCE.md`, "--headless").
+- `--steam` on `run` or `launch` starts the game through Steam, for its overlay and FPS counter; the
+  run is otherwise the same offline one. `--game-arg <arg>`, repeatable, adds a game argument
+  (`-force-d3d12` for DirectX 12). Compare frame times only between runs started the same way with
+  the same arguments.
+- `--potato` on `run`, `launch`, `batch`, `queue`, `smoke` or `selftest` cuts the game's graphics
+  for a PC whose GPU can't keep up. Verdicts hold; frame times and pictures compare only with other
+  `--potato` runs. Never use it when a person will judge the picture.
+- `--headless` on `run`, `launch`, `batch` or `queue` is `--potato` with no scene drawn, the
+  lightest load a check can run at. It refuses `screenshot` and `video` steps, and its frame times
+  compare only with other `--headless` runs.
+- `--seed <n>` on `run`, `launch`, `batch` or `queue` makes two runs of one seed repeat each other
+  until the first command that changes the sim, or another split "Seeded runs" names. It needs
+  offline single player and refuses `--uncapped` and frame-time steps;
+  `python tools/compare_timelines.py` compares two runs' events.
 
 `no-agentic doctor` tries every launch prerequisite without launching (exit 0 all ok, 2 when one is
 blocked, each with its path and error): run it first on a new machine and inside any sandbox before
@@ -184,28 +174,10 @@ other session and run quits after 600 s without a command.
 ## Working on the framework
 
 - **The fixture mod** (`tests/fixtures/FixtureMod`, GUID `com.baanish.nuclearoption.agenticfixture`)
-  is the framework's own test mod, never shipped. It holds:
-  - a cloned HUD arrow and label held in known states by its `Hide` and `Label` settings, each state
-    change logged;
-  - a held-input reader that logs how it reads the Throttle action, as held (`HeldReader` `Held`,
-    known good) or as taps (`Taps`, known bad);
-  - a busy wait of `BusyMs` milliseconds every frame, each change logged with its size;
-  - with its `RepeatLine` setting, the same warning logged every frame, for the trace's collapsing
-    of repeated log lines;
-  - with its `ErrorLine` setting, its text logged once as an error each time it is set, for a
-    scenario's expected errors;
-  - with its `LateName` setting, a graphic renamed to a watched name and an Image added to a bare
-    renderer of a watched name, that many seconds after the setting turns on, for UI readback of a
-    name taken late;
-  - with its `Button` setting, a Unity UI Button at the screen's centre that logs each click, for
-    `act click`, and with `Twin` too, a second Button of the same name beside it that logs its
-    clicks apart, for a `<Parent>/<name>` UI name;
-  - with its `SuspendMouseMaps` setting, the player's Rewired Mouse maps switched off and held off,
-    as a mod that takes the mouse wheel for its own UI does, for a scroll that honours it;
-  - an `AgenticState()` returning the reader's hold time (`held_s`) and the arrow's state line
-    (`state`);
-  - in a group, a host that sends each new `Net.Send` text to every client as the mod's own Mirage
-    message, which a client with the mod logs.
+  is the framework's own test mod, never shipped. Each of its settings turns on one known behaviour (a
+  HUD arrow and label, a held-input reader, a per-frame cost, a known error, a button), and the
+  `Config.Bind` text in `FixturePlugin.cs` says what each does. Its `AgenticState()` returns the
+  reader's hold time (`held_s`) and the arrow's state line (`state`).
 - `examples/fixture/` runs UI readback, the named checks, runtime config, screenshots, `act hold`,
   frame-time slices, mod state and a scenario-local check against it. Change those when the
   readback, the checks, the input path or the sampler change.
@@ -254,10 +226,8 @@ Each has its full statement in `docs/REFERENCE.md` "What the framework guarantee
   loopback group included, it sends to all players:
   `This player is driven by an AI agent testing a mod. If this is a real match, it should not be here: please vote to kick it.`
   It sends it at the start of the session, 5 wall seconds after another player joins (at most once
-  every 15 s), and every five minutes; the 15 s and five minutes are on the game's clock, which the
-  chat's rate limit counts, so they shrink in wall time on a host above 1x, and a game whose clock
-  is stopped sends nothing after the first notice (`src/Shared/AgentNoticeRules.cs`). Never remove
-  or silence it for a run.
+  every 15 s), and every five minutes (`src/Shared/AgentNoticeRules.cs`). Never remove or silence it
+  for a run.
 - **Offline single player, or a private loopback group, unless the person passes `--steam-mp` or
   `--join`.** `--join` connects to exactly the host it names (`docs/MULTIPLAYER.md`, "A scripted
   client on the second machine" and "The address file handoff") and hosts nothing; it plays at 1x,

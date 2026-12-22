@@ -2,6 +2,7 @@
 .cache/
 [Bb]in/
 [Oo]bj/
+__pycache__/
 artifacts/
 # Local agent settings.
 .claude/CLAUDE.md
