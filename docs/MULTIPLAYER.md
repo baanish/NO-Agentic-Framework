@@ -38,7 +38,7 @@ To test peers against each other on one PC, add a `peers` block to the scenario 
   "steps": [
     { "require": { "path": "net.players", "eq": 2 }, "label": "the vanilla client joined" },
     { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
-    { "spawn": { "kind": "missile", "type": "AAM2", "faction": "Boscali", "target": "own", "back_m": 3500, "name": "m1" } },
+    { "spawn": { "kind": "missile", "type": "AAM2", "faction": "Boscali", "target": "own", "back_m": 3500, "speed_mps": 450, "name": "m1" } },
     { "check": { "path": "net.error_kicks", "eq": 0 }, "for": 60, "label": "no peer was kicked for messages the host can't handle" },
     { "on": "vanilla", "check": { "path": "peer.alive", "eq": true }, "label": "the vanilla client is still connected" },
     { "on": "vanilla", "check": { "not": { "log": "Exception" } }, "label": "the vanilla client logged no exceptions" }

@@ -74,6 +74,7 @@ internal static class ScenarioFileTests
         ("nearest_sea is a ship boolean and avoids the warning for a spawn at a parked player", ShipSpawn),
         ("air_defence is a ship boolean passed to the spawn, and lint refuses it on other kinds", ShipAirDefence),
         ("a missile spawn's guide names an earlier unit spawn and is passed on, and lint refuses it on other kinds or an unknown unit", MissileGuide),
+        ("an aircraft spawn without speed_mps is a lint error", SpawnArgs),
         ("act rearm takes only true and only offline", Rearm),
         ("ai and analyze steps name units, shot_valid an earlier analysis, and a condition reads the player tier or the truth tier, never both", AiStepsAndTruthTier),
         ("a record step reads a path, or an event's field since a mark; a measurement needs a record and no check, any other scenario a check", RecordsAndMeasure),
@@ -528,6 +529,10 @@ internal static class ScenarioFileTests
         ExpectContains(Errors(radar + """{ "spawn": { "kind": "vehicle", "type": "HLT-R", "name": "R2", "guide": "R1" } }, """ + Check)[0], "guide names the radar unit that launches a kind=missile");
     }
 
+    static void SpawnArgs() =>
+        ExpectContains(string.Join(" | ", Errors("""{ "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "back_m": -2500, "name": "T1" } }, """ + Check)),
+            "steps[0].spawn: speed_mps is a required number");
+
     static void ActsAndUnitSpawns()
     {
         const string T1 = "{ \"spawn\": { \"kind\": \"aircraft\", \"type\": \"COIN\", \"back_m\": -3000, \"speed_mps\": 150, \"name\": \"T1\" } }, ";
@@ -891,7 +896,7 @@ internal static class ScenarioFileTests
         {
             ("{ \"fly\": { \"mode\": \"off\" } }", "fly mode=off needs the player's aircraft"),
             ("{ \"act\": { \"gear\": \"up\" } }", "act gear=up needs the player's aircraft"),
-            ("{ \"spawn\": { \"kind\": \"missile\", \"type\": \"AAM2\", \"faction\": \"Boscali\", \"back_m\": 3000, \"name\": \"m1\" } }", "spawn kind=missile type=AAM2 faction=Boscali back_m=3000 name=m1 needs the player's aircraft"),
+            ("{ \"spawn\": { \"kind\": \"missile\", \"type\": \"AAM2\", \"faction\": \"Boscali\", \"back_m\": 3000, \"speed_mps\": 450, \"name\": \"m1\" } }", "spawn kind=missile type=AAM2 faction=Boscali back_m=3000 speed_mps=450 name=m1 needs the player's aircraft"),
             ("{ \"analyze\": { \"target\": \"Bandit1\" } }", "analyze target=Bandit1 needs the player's aircraft"),
             ("{ \"restart\": {} }", "restart needs the player's aircraft"),
             ("{ \"camera\": { \"mode\": \"orbit\", \"target\": \"own\", \"distance_m\": 40, \"hdg_deg\": 0, \"pitch_deg\": 0 } }", "camera mode=orbit target=own distance_m=40 hdg_deg=0 pitch_deg=0 needs the player's aircraft"),
