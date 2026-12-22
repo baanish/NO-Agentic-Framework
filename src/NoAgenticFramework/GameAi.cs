@@ -75,28 +75,6 @@ internal static class GameAi
                 postfix: new HarmonyMethod(typeof(GameAi), nameof(IdlePostfix)),
                 finalizer: new HarmonyMethod(typeof(GameAi), nameof(IdleFinalizer))), idle);
         }
-
-        if (AccessTools.DeclaredMethod(typeof(FactionHQ), nameof(FactionHQ.GetAircraftThreat)) is { } threat)
-        {
-            Plugin.PatchSite(harmony, "the game AI on a client", () => harmony.Patch(threat, prefix: new HarmonyMethod(typeof(GameAi), nameof(ThreatPrefix))), threat);
-        }
-    }
-
-    /// <summary>
-    /// The game runs its combat AI only on the server, and only the server's HQ builds a threat tracker (FactionHQ.ServerSetup),
-    /// but a client's own aircraft under <c>fly mode=ai</c> runs it on that client, where CombatAI.ChooseHQTarget's far-target
-    /// veto read the missing tracker and threw, losing that cycle's target choice. With no tracker the threat reads 0, as the
-    /// tracker itself answers for a unit it doesn't know, so the veto never drops the target.
-    /// </summary>
-    static bool ThreatPrefix(ThreatTracker ___aircraftThreatTracker, ref float __result)
-    {
-        if (___aircraftThreatTracker != null)
-        {
-            return true;
-        }
-
-        __result = 0f;
-        return false;
     }
 
     /// <summary>For a restart: the pins and the launchers are the old mission's units.</summary>
