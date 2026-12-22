@@ -613,9 +613,8 @@ while it runs. Use it for a list of checks that grows while the first ones run.
   invocation's refusals, even if the line was removed while it ran, plus earlier refusals still
   awaiting retry.
 - The receipt doesn't count restores. A failed restore ends a run INCONCLUSIVE, but the receipt
-  doesn't mention it when a failed check or an earlier stop already decided the verdict. A `live` run
-  that lost part of its install snapshot can still pass. `no-agentic status <run folder>` shows the
-  restore that run recorded.
+  doesn't mention it when a failed check or an earlier stop already decided the verdict.
+  `no-agentic status <run folder>` shows the restore that run recorded.
 - For the first FAIL, or the first INCONCLUSIVE if nothing failed, the receipt gives the line,
   reason, actual value when recorded and path to `verdict.json`. Long fields are shortened. Follow
   the path to `summary.md` for all runs. A refusal before a run folder exists has no verdict file.
@@ -2390,7 +2389,9 @@ only the command that needs it, and `ready` names it.
 - After the game exits, or in the next command's recovery (the session file records the install), it
   copies back every snapshotted file that differs, deletes the files it created, and checks each
   snapshotted file byte for byte and each created file gone. Anything left is INCONCLUSIVE
-  `harness:`, and the next command retries.
+  `harness:`, and the next command retries. When part of the snapshot itself is gone from the run
+  folder, a retry can't help: the run is INCONCLUSIVE `harness:` naming what to check by hand, and
+  its session ends.
 - A file BepInEx or a mod creates under `config/` or `cache/` during the run (a first-run config) is
   named in the restore lines and left, unchecked. A plugin's config that a config step or
   `call config` sets a value in is the run's, listed and deleted when it did not exist before.
