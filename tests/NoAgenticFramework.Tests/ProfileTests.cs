@@ -34,7 +34,7 @@ internal static class ProfileTests
         ("live snapshots the install before writing, and its restore puts back every file the run changed and deletes what it created", LiveRestoresTheInstall),
         ("a lost snapshot of a mod-written file prevents a verified live restore", LostSnapshot),
         ("a live run whose restore records are lost ends INCONCLUSIVE naming what to check, or keeps its failure with a note, and closes its session", LostRestoreRecords),
-        ("the end of a live launch session that lost part of its snapshot closes it but is not whole, which stop exits 2 on", StopAfterLostSnapshot),
+        ("the end or recovery of a live launch session is not whole when it lost its run folder or a snapshotted file, but for the log after hand play", EndAfterLostSnapshot),
         ("live refuses a framework folder it did not make and an install whose BepInEx never ran, and a restore with no live.json changes nothing and names the folder", LiveTouchesOnlyItsOwn),
         ("a restore after hand play leaves that play's LogOutput.log, whether or not the install had one before the run", LiveLeavesAHandPlayLog),
         ("a live run keeps and judges only its own session of an install log BepInEx appended to under AppendLog, and the whole of one it started fresh", LiveRunLogIsThisSessions),
@@ -415,22 +415,30 @@ internal static class ProfileTests
         ExpectText(string.Join(", ", none.Select(r => r.Detail)), "");
     }
 
-    static void StopAfterLostSnapshot()
+    static void EndAfterLostSnapshot()
     {
         WindowsOnly("the restore reads PlayerPrefs from the registry");
-        foreach (bool lost in new[] { false, true })
+        const string Config = @"snapshot\config\BOTE\UnitConfig.jsonc", Log = @"snapshot\LogOutput.log", Folder = ".";
+        foreach (var (lost, recovered, handPlay, whole) in new[] { ("", false, false, true), (Config, false, false, false), (Config, true, false, false), (Folder, true, false, false),
+            (Log, false, false, false), (Log, false, true, true) })
         {
             using var fake = new Fake();
             string run = Directory.CreateDirectory(fake.P("run")).FullName;
             LiveInstall.Prepare(run, fake.Game, fake.Framework, [], [], []);
-            if (lost)
+            if (lost == Folder)
             {
-                File.Delete(fake.P(@"run\snapshot\config\BOTE\UnitConfig.jsonc"));
+                Directory.Delete(run, recursive: true);
+            }
+            else if (lost.Length > 0)
+            {
+                File.Delete(Path.Combine(run, lost));
             }
 
             var said = new List<string>();
-            var end = Interactive.End(new SessionMarker(Session.Launch, run, "", LiveGameDir: fake.Game), "stop, quit", playedSince: false, said.Add);
-            ExpectText($"lost {lost}: closed {end.Closed}, whole {end.Whole}, told {said.Any(l => l.Contains("INCONCLUSIVE"))}", $"lost {lost}: closed True, whole {!lost}, told {lost}");
+            var marker = new SessionMarker(Session.Launch, run, "", Written: DateTime.UtcNow, LiveGameDir: fake.Game);
+            bool told = recovered ? Interactive.Recover(marker, said.Add) : Interactive.End(marker, "stop, quit", handPlay, said.Add) is (true, true);
+            string at = $"lost '{lost}', recovered {recovered}, hand play {handPlay}";
+            ExpectText($"{at}: whole {told}, INCONCLUSIVE {said.Any(l => l.Contains("INCONCLUSIVE"))}", $"{at}: whole {whole}, INCONCLUSIVE {!whole}");
         }
     }
 

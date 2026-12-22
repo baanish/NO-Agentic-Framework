@@ -90,10 +90,10 @@ internal static class Interactive
 
         try
         {
-            bool recovered = false;
+            bool recovered = false, recoveredWhole = true;
             using var session = Session.TryTake(Session.Stop, m =>
             {
-                Recover(m, Console.WriteLine);
+                recoveredWhole = Recover(m, Console.WriteLine);
                 recovered = true;
             });
             if (session is null)
@@ -101,7 +101,7 @@ internal static class Interactive
                 var running = Session.ReadMarker();
                 RefuseOtherFolder(running);
                 string run = Session.RequestStop(running);
-                if (Digest.Read(run)?.Steps.FirstOrDefault(r => r.Label == Verdict.RestoreLabel && r.Outcome == Outcome.Inconclusive) is { } problem)
+                if (Digest.Read(run)?.Steps.FirstOrDefault(r => r.Kind == StepKinds.Gate && r.Label == Verdict.RestoreLabel && r.Outcome == Outcome.Inconclusive) is { } problem)
                 {
                     Console.WriteLine($"the runner finished {run}, but {problem.Detail}");
                     return 2;
@@ -117,7 +117,7 @@ internal static class Interactive
                 {
                     Console.WriteLine("no session is live; nothing to stop");
                 }
-                return 0;
+                return recoveredWhole ? 0 : 2;
             }
 
             RefuseOtherFolder(marker);
@@ -160,9 +160,9 @@ internal static class Interactive
     /// <summary>
     /// Ends a session whose game is gone, for the command that found it: a scripted run whose runner died, or a launch session
     /// whose game quit without stop (the plugin's idle watchdog, a crash, a kill). Throws to keep the marker when the restore
-    /// didn't go through, so the next command retries it.
+    /// didn't go through, so the next command retries it. Returns whether the restore put everything back.
     /// </summary>
-    public static void Recover(SessionMarker marker, Action<string> say)
+    public static bool Recover(SessionMarker marker, Action<string> say)
     {
         say($"recovering the {marker.Kind} session in {marker.Run}, whose game is gone");
 
@@ -192,10 +192,8 @@ internal static class Interactive
                 + "to the pre-run snapshot, so a setting changed by hand since is lost, and its LogOutput.log stays as that play left it, not judged as the session's");
         }
 
-        if (!End(marker, "the game exited without stop, and the next no-agentic command recovered the session", playedSince, say).Closed)
-        {
-            throw new HarnessException($"recovering the session in {marker.Run} didn't finish its restore; the next no-agentic command retries it");
-        }
+        var (closed, whole) = End(marker, "the game exited without stop, and the next no-agentic command recovered the session", playedSince, say);
+        return closed ? whole : throw new HarnessException($"recovering the session in {marker.Run} didn't finish its restore; the next no-agentic command retries it");
     }
 
     /// <summary>

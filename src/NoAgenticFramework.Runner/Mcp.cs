@@ -140,9 +140,9 @@ internal static class Mcp
         new("stop", "For run or batch, asks the runner to stop all active games as INCONCLUSIVE owner: and waits up to 120 s for restore. "
             + "While this server runs a queue, use no-agentic stop in another shell to interrupt the current run. "
             + "For a launch, quits the game if still running, restores PlayerPrefs, the mission folder and in the live tier the install, and "
-            + "writes the launch session's story.md (every call in time order, no verdict) in its run folder. Exit 0 if the session ends or there is nothing to stop. "
+            + "writes the launch session's story.md (every call in time order, no verdict) in its run folder. Exit 0 if the session ends with everything restored or there is nothing to stop. "
             + $"Refuses a live session started in a folder other than {Cwd}, where this server's own launches start, unless any_folder is true. "
-            + "A refusal to stop or a restore left for retry exits nonzero.", ["any_folder"], []),
+            + "A refusal to stop, or a restore left for retry or missing part of its snapshot, exits nonzero.", ["any_folder"], []),
         new("result", $"Returns the output of the latest run, smoke, selftest, queue, launch or stop, or a queue lint that outlasted its call. "
             + $"Waits up to {WaitS} s. If the command is still running, call result again.", [], []),
     };
