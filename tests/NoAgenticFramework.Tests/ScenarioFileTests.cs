@@ -584,6 +584,8 @@ internal static class ScenarioFileTests
         ExpectContains(Errors("{ \"spawn\": { \"kind\": \"vehicle\", \"hold_fire\": true } }, " + Check)[0], "hold_fire takes true or false");
         ExpectContains(Errors("{ \"spawn\": { \"kind\": \"aircraft\", \"livery\": 3 } }, " + Check)[0], "livery takes a livery name");
         ExpectContains(Errors("{ \"spawn\": { \"kind\": \"vehicle\", \"livery\": \"BDF Forest Green\" } }, " + Check)[0], "livery takes a livery name");
+        ExpectContains(Errors("{ \"spawn\": { \"kind\": 1, \"hold_fire\": true } }, " + Check)[0], "hold_fire takes true or false");
+        ExpectContains(Errors("{ \"spawn\": { \"kind\": 1, \"livery\": \"BDF Forest Green\" } }, " + Check)[0], "livery takes a livery name");
         const string Truth = "{ \"check\": { \"path\": \"truth.ai.Bandit1.state\", \"eq\": \"Using Missiles\" } }";
         var s = Parse("{ \"ai\": { \"pin\": \"Bandit1\", \"target\": \"own\" } }, { \"ai\": { \"path\": \"Bandit1\", \"points\": \"1000,2000,3000;4000,5000,3000\" } },"
             + " { \"ai\": { \"release\": \"Bandit1\" } }, { \"act\": { \"station\": 1 } }, { \"analyze\": { \"target\": \"Bandit1\" } }, { \"check\": { \"shot_valid\": \"Bandit1\" } },"

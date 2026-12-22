@@ -1409,11 +1409,11 @@ public static class ScenarioFile
                 errors.Add($"{at}.spawn: air_defence takes true or false for kind=ship; leave it out for other kinds");
             if (body.TryGetProperty(CommandArgs.HoldFire, out var held)
                 && (held.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
-                    || !body.TryGetProperty(CommandArgs.Kind, out var spawnedKind) || spawnedKind.GetString() != CommandArgs.KindAircraft))
+                    || !body.TryGetProperty(CommandArgs.Kind, out var spawnedKind) || spawnedKind.ValueKind != JsonValueKind.String || !spawnedKind.ValueEquals(CommandArgs.KindAircraft)))
                 errors.Add($"{at}.spawn: hold_fire takes true or false for kind=aircraft; leave it out for other kinds");
             if (body.TryGetProperty(CommandArgs.Livery, out var paint)
                 && (paint.ValueKind != JsonValueKind.String
-                    || !body.TryGetProperty(CommandArgs.Kind, out var paintedKind) || paintedKind.GetString() != CommandArgs.KindAircraft))
+                    || !body.TryGetProperty(CommandArgs.Kind, out var paintedKind) || paintedKind.ValueKind != JsonValueKind.String || !paintedKind.ValueEquals(CommandArgs.KindAircraft)))
                 errors.Add($"{at}.spawn: livery takes a livery name for kind=aircraft; leave it out for other kinds");
             if (body.TryGetProperty(CommandArgs.Kind, out var guided) && guided.ValueKind == JsonValueKind.String && guided.ValueEquals(CommandArgs.KindMissile))
                 UnitName(body, CommandArgs.Guide, $"{at}.spawn", errors, earlier);
