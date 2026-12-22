@@ -27,7 +27,7 @@ flags. Omit `--rerun` to resume instead.
 Set `"timeout"` in wall seconds, including boot and settling time, up to 18,000 s, five hours.
 Groups with a bare peer remain capped at 540 s. While the interpreter waits, it sends an internal
 no-op `ping` to every launched framework peer every 240 wall seconds. The plugin's 600 s idle
-watchdog still ends an abandoned run, launch or computer-use session; a `launch --input` session,
+watchdog still ends an abandoned run or launch session; a `launch --input` session,
 where a person flies, never idle-quits. `-closeafter` follows the scenario timeout with 60 s of
 cleanup margin for framework peers.
 
@@ -606,83 +606,20 @@ setting by that label. Check the mod's reaction, and take a `screenshot` to show
 state. The `input` pointer can't press IMGUI controls. Use `config` when the window isn't under
 test. See `examples/fixture/config_menu_click.scenario.jsonc`.
 
-## Drive a UI no command reaches with computer use
+## Click through a UI
 
-Some interactions have no command: a mod's mouse-driven map tool, an IMGUI window such as
-NO-Autopilot's F8 window, a menu or settings flow. Look for an in-process seam first (`config` sets
-what a Configuration Manager window would); for the rest, run a computer-use session, in which
-Codex's own computer use drives that one interaction and the framework sets up and judges. Never use
-it for flight or timed input: OS input arrives as taps rather than held keys, and Escape and the
-lock screen stop it.
+These steps work with input locked and the game minimized:
 
-1. Write the scenario as for `launch`: mission, plugins, config and `ui`. A launch ignores the
-   steps.
-2. Run `no-agentic launch <check>.scenario.jsonc --computer-use` (MCP: `launch` with
-   `computer_use: true`). It boots the mission with physical input on, in a 1920x1080 borderless
-   window brought to the front once the mission is ready (on a smaller screen,
-   `--resolution 1600x900`), and prints the allowlist entries and a prompt on stderr before the
-   usual `{"pid", "port", "run"}`. When Windows keeps the window behind, `run.json`'s `focus` counts
-   a refusal: click the window once.
-3. Codex asks before it uses an app. The person chooses Always allow at that prompt, or merges the
-   printed lines into `$CODEX_HOME/config.toml`:
-   ```toml
-   [computer_use.windows]
-   always_allowed_app_ids = ["NuclearOption.exe"]
-   ```
-   A mod that opens a window of its own adds it with `--allow-apps ModTool.exe` (MCP: `allow_apps`):
-   an executable name for a desktop app, an app user model ID for a packaged one, comma-separated.
-   An agent prints these lines and never edits a Codex config. Codex's computer-use docs place them
-   in the user's `$CODEX_HOME/config.toml` and don't say whether a project's `.codex/config.toml`
-   can carry them, so don't rely on one.
-4. Prompt Codex in the ChatGPT desktop app, in Codex mode with the Computer Use plugin on, using the
-   printed prompt with the interaction filled in. Start with a cheaper model, and step up to a
-   stronger one when it misses on-screen targets: computer-use accuracy differs widely between
-   models, and so does cost.
-5. Judge what changed the way any session does, between Codex's actions: `call state`,
-   `call ui filter=<name>`, `call config`. Codex's clicks send no command, and the plugin quits a
-   game that gets none for 600 s, so the prompt has Codex call something after each action.
-6. Run `no-agentic stop` and read `story.md`. Its header says `window computer use`, and every key
-   or mouse press in the game is a `human_input` line in time order, beside the events it caused:
-   Codex's own input, never a spoiler.
+- **A button drawn with Unity's UI, the game's or a mod's:** `{ "act": { "click": "<name>" } }`.
+  `call ui` lists the names.
+- **A hover, right click, drag, scroll or typed text:** `input` steps, whose pointer the game's UI
+  reads as a person's mouse.
+- **An on/off setting in Configuration Manager:** `config_menu` with `click`, above. `config` sets any
+  setting's value without the window.
 
-On Windows, computer use runs on the active desktop: it takes over the pointer and the foreground
-and needs the PC unlocked, so leave the PC alone while it runs, or run the whole thing in a virtual
-machine. A scripted `run` keeps input locked: a press in its window is a `human_input` line in its
-story and never decides the verdict, since the lock keeps it off the aircraft.
-
-### Borrow Codex's computer use from Claude Code (unofficial)
-
-Codex's installed `cua_repl` is a local stdio MCP server, and an MCP client other than Codex can
-drive native Windows windows through it while the Codex app runs (Codex app 26.930: a client outside
-Codex listed windows, captured Calculator, clicked 12 x 12 = and read 144). Input goes through
-SendInput: the real cursor moves and the target window comes to the front, so run it while nobody is
-using the PC. `python tools/codex_cu_probe.py <code.js> --allow <app>` is a minimal client that runs
-one `js` call this way, accepts the consent prompt only for the apps `--allow` names, and saves the
-images it returns under `.cache/`.
-
-1. Keep the Codex app running in Codex mode with Computer Use on: the entry's
-   `SKY_CUA_NATIVE_PIPE_DIRECTORY` is a pipe the app owns, and a restart of the app changes it.
-2. Read the newest version folder's entry under
-   `%USERPROFILE%/.codex/plugins/cache/openai-bundled/unified-computer-use/<version>/.mcp.json`
-   (`cua_repl`: its `command`, `args` and `env`) at run time; never commit it, since it holds
-   machine paths and the app's pipe address.
-3. Change three environment values: `CUA_REPL_ENABLED_SURFACES` to `computer` (the stock entry
-   enables only `browser`); remove `NODE_REPL_TRUSTED_SERVICES`, so the launcher builds the computer
-   surface's own service map; and leave `CODEX_WINDOWS_REGISTERED_CORE` unset, since with it set the
-   kernel demands the installed app's own launch and exits with "registered Core launch requires an
-   installed app".
-4. The client must answer MCP elicitations: the first use of each app raises the app's consent
-   prompt ("Allow Codex to use Calculator?") as a form elicitation, and nothing runs until it is
-   accepted. A person approves the app; never accept prompts for apps nobody chose.
-5. In `js`: `cua.listWindows({ emit: false })` returns window ids and titles,
-   `cua.getApp({ windowId })` binds one, `app.getScreenshot()` captures it and sets the coordinate
-   mapping, and `app.click([x, y])` clicks a point in that screenshot. Calculator, a Store app,
-   exposed no accessibility tree, so screenshots and coordinates were the way; take a fresh
-   screenshot before each round of clicks.
-
-This is unofficial and may break with any Codex update. The framework never ships the server, its
-runtime or its entry, only these instructions and the probe client, which read whatever Codex
-installed.
+No step clicks any other window a mod draws with IMGUI. For one of those, on a PC nobody is using,
+run `launch --input` and click with `tools/Drive-GameWindow.ps1` (`docs/REFERENCE.md`, "Drive the
+window yourself"), then read what changed with `call state`, `call ui` and `call config`.
 
 ## Let the game's AI fly: hold, ai, taxi, takeoff, land
 

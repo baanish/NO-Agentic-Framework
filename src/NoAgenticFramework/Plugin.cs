@@ -207,7 +207,7 @@ public sealed class Plugin : BaseUnityPlugin
         {
             PatchSite(harmony, "keeping the launch window size", () => harmony.Patch(loadResolution, prefix: new HarmonyMethod(typeof(Plugin), nameof(LoadResolutionPrefix))), loadResolution);
         }
-        inputLock = args.Contains(Protocol.LockInputFlag) || args.Contains(Protocol.ComputerUseFlag) ? new InputLock(trace, locks: args.Contains(Protocol.LockInputFlag)) : null;
+        inputLock = args.Contains(Protocol.LockInputFlag) ? new InputLock(trace) : null;
         personDriving = inputLock == null;
         writeTruth = args.Contains(Protocol.TruthFlag) ? w => Truth.Write(w, observation!) : null;
         if (args.Contains(Protocol.NoActivateFlag))

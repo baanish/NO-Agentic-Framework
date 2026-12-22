@@ -23,15 +23,9 @@ public static class Protocol
     /// <summary>
     /// Every run and launch session adds this flag: the plugin switches off the player's input maps and the pause key for the
     /// whole run and records any key or mouse press (decision 7). Only <c>launch --input</c> leaves it out, so a person can
-    /// take over, and <c>launch --computer-use</c>, which adds <see cref="ComputerUseFlag"/> instead.
+    /// take over.
     /// </summary>
     public const string LockInputFlag = "-agenticLockInput";
-
-    /// <summary>
-    /// A computer-use session's flag: input stays on for Codex, and every key or mouse press is still recorded as human_input,
-    /// the agent's own in that session (decision 15).
-    /// </summary>
-    public const string ComputerUseFlag = "-agenticComputerUse";
 
     /// <summary>
     /// <c>run --no-activate</c>'s flag: the plugin refuses every activation of the game's windows but a click in them, from its
@@ -911,8 +905,7 @@ public static class EventNames
 
     /// <summary>
     /// A key or mouse button went down while input was locked: the owner touched the game window, which the lock keeps off the
-    /// aircraft. Told in the story, never judged. In a computer-use session (<see cref="Protocol.ComputerUseFlag"/>) it is the
-    /// agent's own click or key.
+    /// aircraft. Told in the story, never judged.
     /// </summary>
     public const string HumanInput = "human_input";
     public const string FocusChanged = "focus_changed";

@@ -745,16 +745,15 @@ public static partial class Game
     }
 
     /// <summary>
-    /// With <c>launch --computer-use</c>: restores the game's window and brings it to the front for Codex to drive: null when it
-    /// has no window yet, else whether that worked. Attached to the input thread of the window in front, for the foreground
-    /// lock's sake, as <see cref="HandBackFocus"/> attaches to the game's.
+    /// At a <c>launch --stage</c> hand-off: restores the game's window and brings it to the front for the person.
+    /// Attached to the input thread of the window in front, for the foreground lock's sake, as <see cref="HandBackFocus"/> attaches to the game's.
     /// </summary>
-    public static bool? BringToFront(Process game)
+    public static void BringToFront(Process game)
     {
         var window = MainWindow(game);
         if (window == IntPtr.Zero)
         {
-            return null;
+            return;
         }
 
         if (IsIconic(window))
@@ -762,7 +761,7 @@ public static partial class Game
             ShowWindowAsync(window, SwRestore);
         }
 
-        return SetForeground(window, GetForegroundWindow());
+        SetForeground(window, GetForegroundWindow());
     }
 
     /// <summary>SetForegroundWindow on <paramref name="window"/>, run attached to the input thread of <paramref name="holder"/>, the window that holds the activation.</summary>

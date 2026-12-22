@@ -106,7 +106,7 @@ internal static class CommandSurfaceTests
     {
         foreach (string[] args in new string[][] { ["run", "x"], ["run", "x", "--show"], ["run", "x", "--no-activate"], ["launch", "x"], ["smoke", "x"], ["selftest"], ["sweep", "x"], ["queue", "x"] })
             Expect(CliArguments.NoActivate(args), string.Join(' ', args));
-        foreach (string[] args in new string[][] { ["run", "x", "--activate"], ["launch", "x", "--activate"], ["launch", "x", "--input"], ["launch", "x", "--stage"], ["launch", "x", "--computer-use"] })
+        foreach (string[] args in new string[][] { ["run", "x", "--activate"], ["launch", "x", "--activate"], ["launch", "x", "--input"], ["launch", "x", "--stage"] })
             Expect(!CliArguments.NoActivate(args), string.Join(' ', args));
     }
 

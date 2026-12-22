@@ -285,8 +285,7 @@ Each has its full statement in `docs/REFERENCE.md` "What the framework guarantee
 - **The framework captures only the game:** its own frame from inside the game, or, through
   `tools/Drive-GameWindow.ps1 -Action record`, the screen region of the game window, started only
   while the game is in front, so a window raised over it during a recording is recorded too (any
-  agent may run it). Other windows are captured only by Codex in a computer-use session, for the
-  apps the person allowed.
+  agent may run it).
 - **One game at a time.** The runner refuses while any Nuclear Option runs, including one it didn't
   start. There is no override. A group's or a `batch`'s own games run side by side under one
   session.
