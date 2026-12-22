@@ -259,8 +259,8 @@ assertions stay in SI.
     field must have editing focus, but the game window need not be in front. Each character goes
     through the field's key handler, so its selection, validation and length limit apply.
     This doesn't press Enter or submit the field. Check the displayed text separately.
-    A key press types nothing: a mod that reads Enter from `Input.inputString` needs `"text": "\n"`,
-    not `key=Return`.
+    A key press types nothing: a mod that reads Enter from `Input.inputString` needs it typed, as
+    `"text": "\r"` or `"text": "\n"`, whichever the mod looks for, not `key=Return`.
   - A change shows from the frame the reply names, and a down, an up, a scroll and `Input.inputString` text last
     that one frame, as Unity's do. A tap or a drag step ends on its `input_up` event, written the
     frame after its last key or button went up, so the next step's input never lands mid-press; a
