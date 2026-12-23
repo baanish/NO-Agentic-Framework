@@ -228,7 +228,7 @@ internal static class Interactive
         }
 
         using var held = SharedPc.Lock();
-        if (Session.Read(run.File)?.Run != name)
+        if (!RunnerDiagnostics.SameFolder(dir, Session.ReadMarker()?.Run) || Session.Read(run.File)?.Run != name)
         {
             if (SharedPc.RestorePending(dir))
             {

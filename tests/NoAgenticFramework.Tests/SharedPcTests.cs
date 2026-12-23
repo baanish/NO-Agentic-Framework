@@ -367,8 +367,8 @@ internal static class SharedPcTests
             var other = Task.Run(() =>
             {
                 Thread.Sleep(1000);
-                File.Delete(Path.Combine(run.Dir, run.Name + ".json"));
-                if (restored) File.Delete(Path.Combine(Session.Dir, "session.json"));
+                // An older runner's recovery restores and ends the session but leaves the run's file.
+                File.Delete(restored ? Path.Combine(Session.Dir, "session.json") : Path.Combine(run.Dir, run.Name + ".json"));
                 Pc.Quit(game);
             });
             string said = Printed(() => Expect(Interactive.Stop(anyFolder: false) == (restored ? 0 : 2), $"exit with the restore {(restored ? "made" : "pending")}"));
