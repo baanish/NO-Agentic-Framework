@@ -206,6 +206,7 @@ internal static class RunGameTests
 
         var crash = Crash(4242, launched, 0xC0000409);
         ExpectText(RunGame.ExitLine([crash]), "Exit: crashed with 0xC0000409 in example_sdk.dll.");
+        ExpectText(RunGame.ExitLine([Crash(4343, launched, 0xC0000374)]), "Exit: crashed with 0xC0000374 in unnamed_fields.dll.");
         var verdict = RunGame.UnexpectedExit([crash], Fixture("queue"))!;
         ExpectText($"{verdict.Outcome} {verdict.Reason}", "Fail the game crashed with 0xC0000409 in example_sdk.dll before the runner asked it to quit");
         ExpectContains(JsonSerializer.Serialize(crash, Compact), "\"crash_module\":\"example_sdk.dll\"");

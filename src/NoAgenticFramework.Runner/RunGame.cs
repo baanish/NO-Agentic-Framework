@@ -98,12 +98,14 @@ internal sealed class RunGame
         {
             foreach (var data in XDocument.Parse(applicationErrors).Descendants(ns + "EventData"))
             {
-                string Field(string name) => data.Elements(ns + "Data").FirstOrDefault(d => (string?)d.Attribute("Name") == name)?.Value ?? "";
-                long Hex(string name) => long.TryParse(Field(name).Replace("0x", ""), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long value) ? value : 0;
-                if (Hex("ProcessId") == game.Pid && Hex("ProcessCreationTime") == game.LaunchedUtc.Ticks - DateTime.FromFileTimeUtc(0).Ticks
-                    && (game.CrashDump || (int)Hex("ExceptionCode") == game.ExitCode))
+                // By position: Windows 10 writes the same values in the same order as Windows 11, but without their names.
+                string Field(int index) => data.Elements(ns + "Data").ElementAtOrDefault(index)?.Value ?? "";
+                long Hex(int index) => long.TryParse(Field(index).Replace("0x", ""), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long value) ? value : 0;
+                const int moduleName = 3, exceptionCode = 6, processId = 8, processCreationTime = 9;
+                if (Hex(processId) == game.Pid && Hex(processCreationTime) == game.LaunchedUtc.Ticks - DateTime.FromFileTimeUtc(0).Ticks
+                    && (game.CrashDump || (int)Hex(exceptionCode) == game.ExitCode))
                 {
-                    return Field("ModuleName") is "" or "unknown" ? null : Field("ModuleName");
+                    return Field(moduleName) is "" or "unknown" ? null : Field(moduleName);
                 }
             }
         }
