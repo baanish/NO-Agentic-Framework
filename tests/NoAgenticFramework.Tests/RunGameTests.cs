@@ -22,6 +22,7 @@ internal static class RunGameTests
         ("a quit accepted in the trace still counts when the reply is lost", LostQuitReply),
         ("an NTSTATUS error code is a crash only from a game that ended by itself, not one killed (0xFFFFFFFF) or asked to quit", CrashCodes),
         ("the story's Exit line tells each game's end by peer and names a crash's or a shutdown fault's code in hex", ExitLine),
+        ("a crash names the module Windows logged for that very process, and none for another process, code or an unknown module", CrashModule),
     };
 
     static void Launched()
@@ -189,5 +190,31 @@ internal static class RunGameTests
             "Exit: host quit when the runner asked, then faulted while shutting down with 0xC0000005; client killed by the runner; bare exited by itself, code 1; "
             + "late not seen by the runner (the game was gone before stop or recovery looked).");
         ExpectText(RunGame.ExitLine([]), "");
+    }
+
+    static void CrashModule()
+    {
+        string events = File.ReadAllText(Fixture("application_errors.xml"));
+        var launched = new DateTime(2026, 12, 6, 14, 30, 5, DateTimeKind.Utc).AddTicks(1234567);
+        RunGame Crash(int pid, DateTime at, uint code)
+        {
+            var game = new RunGame { Pid = pid, LaunchedUtc = at };
+            game.Stamp(new GameEnd(at.AddSeconds(20), unchecked((int)code), GameExit.Itself));
+            game.CrashModule = RunGame.FaultingModule(events, game);
+            return game;
+        }
+
+        var crash = Crash(4242, launched, 0xC0000409);
+        ExpectText(RunGame.ExitLine([crash]), "Exit: crashed with 0xC0000409 in example_sdk.dll.");
+        ExpectText(RunGame.ExitLine([Crash(4343, launched, 0xC0000374)]), "Exit: crashed with 0xC0000374 in unnamed_fields.dll.");
+        var verdict = RunGame.UnexpectedExit([crash], Fixture("queue"))!;
+        ExpectText($"{verdict.Outcome} {verdict.Reason}", "Fail the game crashed with 0xC0000409 in example_sdk.dll before the runner asked it to quit");
+        ExpectContains(JsonSerializer.Serialize(crash, Compact), "\"crash_module\":\"example_sdk.dll\"");
+        foreach (var other in new[] { Crash(4243, launched, 0xC0000409), Crash(4242, launched.AddTicks(1), 0xC0000409), Crash(4242, launched, 0xC0000374), Crash(5151, launched, 0xC0000005) })
+        {
+            ExpectText(RunGame.ExitLine([other]), $"Exit: crashed with 0x{(uint)other.ExitCode!:X8}.");
+        }
+
+        Expect(RunGame.FaultingModule("", crash) is null, "a log that can't be read names nothing");
     }
 }
