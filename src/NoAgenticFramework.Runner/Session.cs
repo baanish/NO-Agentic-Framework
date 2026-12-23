@@ -13,10 +13,13 @@ namespace NoAgenticFramework.Runner;
 /// command that wrote it (run, launch, queue, batch, smoke or selftest), <see cref="CommandFolder"/> the queue or
 /// batch folder it runs in, and <see cref="Runner"/> the runner that wrote it, so status from any install names the owner.
 /// <see cref="StartedIn"/> is the command's working folder, which <see cref="Session.StopRefusal"/> compares with the one stop runs
-/// in. A marker from a runner before these fields has them null.
+/// in. A marker from a runner before these fields has them null. A shared session's own marker (<see cref="SharedPc.Kind"/>)
+/// holds the build its runs use in <see cref="Framework"/>, and keeps in <see cref="Written"/> when its PlayerPrefs export was
+/// taken; each of its runs has a marker file of its own with the runner's and the game's PIDs and start times.
 /// </summary>
 public sealed record SessionMarker(string Kind, string Run, string Mission, int GamePid = 0, int Port = 0, DateTime Written = default, string? LiveGameDir = null,
-    int[]? ClientPids = null, string? Command = null, string? CommandFolder = null, string? Runner = null, string[]? BatchMissions = null, string? StartedIn = null)
+    int[]? ClientPids = null, string? Command = null, string? CommandFolder = null, string? Runner = null, string[]? BatchMissions = null, string? StartedIn = null,
+    string? Framework = null, int RunnerPid = 0, DateTime RunnerStarted = default, DateTime GameStarted = default)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public IEnumerable<int> Pids => (ClientPids ?? Array.Empty<int>()).Prepend(GamePid);
@@ -37,10 +40,11 @@ public sealed class Session : IDisposable
     public const string Run = "run", Launch = "launch", Call = "call", Stop = "stop";
 
     /// <summary>%LOCALAPPDATA%\no-agentic: the session files.</summary>
-    static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "no-agentic");
-    static readonly string MarkerPath = Path.Combine(Dir, "session.json");
-    static readonly string LastPath = Path.Combine(Dir, "last.json");
-    internal static readonly string LockPath = Path.Combine(Dir, "session.lock");
+    internal static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "no-agentic");
+    static string MarkerPath => Path.Combine(Dir, "session.json");
+    static string LastPath => Path.Combine(Dir, "last.json");
+    internal static string LockPath => Path.Combine(Dir, "session.lock");
+    internal static string LockHeld => $"another no-agentic command (a scripted run, a launch still booting, or a stop) holds {LockPath}; try again once it returns";
 
     /// <summary>
     /// The command this process runs and, for a queue or batch, its folder: <see cref="Write"/> stamps both on the marker.
@@ -56,7 +60,7 @@ public sealed class Session : IDisposable
     internal static SessionMarker? ReadLast() => Read(LastPath);
 
     /// <summary>Retry unlocked reads of markers written in place by older runners.</summary>
-    static SessionMarker? Read(string path)
+    internal static SessionMarker? Read(string path)
     {
         for (int attempt = 1; ; attempt++)
         {
@@ -100,7 +104,7 @@ public sealed class Session : IDisposable
         return File.Exists(games) ? ReadShared(games).Split('\n').Select(l => int.TryParse(l, out int pid) ? pid : 0).Where(pid => pid != 0).ToList() : [];
     }
 
-    static void End()
+    internal static void End()
     {
         if (File.Exists(MarkerPath))
         {
@@ -135,7 +139,8 @@ public sealed class Session : IDisposable
     /// launch start one, and call and stop have nothing to act on. A session whose game is gone refuses nobody, since
     /// <see cref="Take"/> recovers it first. A live launch session is call's and stop's and refuses run and launch. A scripted
     /// run holds session.lock from start to end, so one seen here with its game alive has lost its runner: stop quits that game
-    /// and restores, and everything else is refused.
+    /// and restores, and everything else is refused. A shared session with a live run takes only another run that shares
+    /// (<see cref="SharedPc.Join"/>); its stop and call never come here.
     /// </summary>
     public static string? Refusal(string command, SessionMarker? marker, bool gameAlive)
     {
@@ -148,6 +153,11 @@ public sealed class Session : IDisposable
         if (!gameAlive)
         {
             return null;
+        }
+
+        if (marker.Kind == SharedPc.Kind)
+        {
+            return command == SharedPc.Kind ? null : $"runs started with --share are playing on this PC: {SharedPc.List(SharedPc.Runs(marker))}; wait for them to end, or give run or launch --share to play beside them";
         }
 
         string which = $"game pid {marker.GamePid}, run folder {marker.Run}";
@@ -188,7 +198,7 @@ public sealed class Session : IDisposable
     /// the marker for the next command), or hands call and stop the live launch session in <see cref="Marker"/>.
     /// </summary>
     public static Session Take(string command, Action<SessionMarker> recover) =>
-        TryTake(command, recover) ?? throw new HarnessException($"another no-agentic command (a scripted run, a launch still booting, or a stop) holds {LockPath}; try again once it returns");
+        TryTake(command, recover) ?? throw new HarnessException(LockHeld);
 
     internal static Session? TryTake(string command, Action<SessionMarker> recover)
     {
@@ -205,7 +215,7 @@ public sealed class Session : IDisposable
         try
         {
             var marker = ReadMarker();
-            bool alive = marker is not null && marker.Pids.Any(GameAlive);
+            bool alive = marker is not null && (marker.Kind == SharedPc.Kind ? SharedPc.Runs(marker).Any(r => r.Live) : marker.Pids.Any(GameAlive));
             if (Refusal(command, marker, alive) is { } why)
             {
                 throw new HarnessException(why);
@@ -233,21 +243,25 @@ public sealed class Session : IDisposable
     internal static StepResult? OperatorStop(string run, string? batch) =>
         File.Exists(StopFile(batch ?? run)) ? new StepResult(StepKinds.Gate, "stop", Outcome.Inconclusive, null, $"{Verdict.OwnerPrefix} stopped by no-agentic stop") : null;
 
-    internal static string RequestStop(SessionMarker? marker)
+    /// <summary>
+    /// Asks a scripted run's own runner to stop it and waits for its restore. A <paramref name="shared"/> run's restore may be
+    /// another run's to make, so its runner's exit is the end, and it has left when its file no longer names it.
+    /// </summary>
+    internal static string RequestStop(SessionMarker? marker, SharedRun? shared = null)
     {
         if (marker is not { Kind: Run })
             throw new HarnessException($"another command holds {LockPath}; only a scripted run can be stopped while it holds the lock");
 
         File.Open(StopFile(marker.Run), FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite).Dispose();
         var wait = Stopwatch.StartNew();
-        while (ReadMarker()?.Run == marker.Run)
+        while (shared is null ? ReadMarker()?.Run == marker.Run : shared.RunnerAlive)
         {
             if (wait.Elapsed.TotalSeconds >= 120)
                 throw new HarnessException($"timed out after 120 s waiting for the runner to restore {marker.Run}; check no-agentic status");
             Thread.Sleep(250);
         }
 
-        if (ReadLast()?.Run != marker.Run)
+        if (shared is null ? ReadLast()?.Run != marker.Run : Read(shared.File)?.Run == marker.Run)
             throw new HarnessException($"could not confirm restore for {marker.Run}; check no-agentic status");
         return marker.Run;
     }
@@ -270,10 +284,13 @@ public sealed class Session : IDisposable
         held.Dispose();
     }
 
-    /// <summary>run and launch, and SetGame: the marker goes down before anything outside the run folder changes.</summary>
+    /// <summary>
+    /// run and launch, and SetGame: the marker goes down before anything outside the run folder changes. A shared session's
+    /// keeps its first stamp, so a later run joining can't hide that the game was played by hand since the export.
+    /// </summary>
     public void Write(SessionMarker marker)
     {
-        Marker = Stamp(marker);
+        Marker = marker.Kind == SharedPc.Kind && marker.Written != default ? marker : Stamp(marker);
         WriteMarker(MarkerPath, Marker);
     }
 

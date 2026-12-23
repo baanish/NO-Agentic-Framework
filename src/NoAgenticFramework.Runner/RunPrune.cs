@@ -36,10 +36,10 @@ public static class RunPrune
     static readonly EnumerationOptions NoLinks = new() { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
 
     /// <summary>Every run folder under <paramref name="root"/> whose run.json is at least <paramref name="olderThanDays"/> old.</summary>
-    public static List<PruneRun> Plan(string root, double olderThanDays, PruneScope scope, DateTime nowUtc, string? sessionRun)
+    public static List<PruneRun> Plan(string root, double olderThanDays, PruneScope scope, DateTime nowUtc, string? sessionRun, IEnumerable<string>? sharedRuns = null)
     {
         var plan = new List<PruneRun>();
-        string? session = sessionRun is null ? null : RealPath(sessionRun);
+        var sessions = (sharedRuns ?? []).Append(sessionRun).OfType<string>().Select(RealPath).ToList();
         foreach (string folder in RunFolders(root).Order(StringComparer.Ordinal))
         {
             double age = (nowUtc - File.GetLastWriteTimeUtc(Path.Combine(folder, Runs.Record))).TotalDays;
@@ -48,7 +48,7 @@ public static class RunPrune
                 continue;
             }
 
-            string? kept = session is not null && (Inside(RealPath(folder), session) || Inside(session, RealPath(folder))) ? SessionKept : null;
+            string? kept = sessions.Any(session => Inside(RealPath(folder), session) || Inside(session, RealPath(folder))) ? SessionKept : null;
             var targets = kept is null ? Targets(folder, scope) : new List<string>();
             plan.Add(new PruneRun(folder, age, Size(folder), ReadVerdict(folder), targets, targets.Sum(Size), kept));
         }

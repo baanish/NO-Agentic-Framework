@@ -1,0 +1,304 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text.Json;
+using NoAgenticFramework.Shared;
+
+namespace NoAgenticFramework.Runner;
+
+/// <summary>One run in a shared session: its marker, and the file in the shared folder that holds it while the run is registered.</summary>
+internal sealed record SharedRun(string File, SessionMarker Marker)
+{
+    /// <summary>False once a launch has handed its game over, since its runner exits then.</summary>
+    public bool RunnerAlive => Alive(Marker.RunnerPid, Marker.RunnerStarted);
+
+    public bool GameAlive => Alive(Marker.GamePid, Marker.GameStarted);
+
+    public bool Live => RunnerAlive || GameAlive;
+
+    /// <summary>By start time as well as PID, so neither a reused PID nor the owner's own game ever counts as a registered run's.</summary>
+    static bool Alive(int pid, DateTime startedUtc)
+    {
+        if (pid == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return process.StartTime.ToUniversalTime() == startedUtc;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+            return false;
+        }
+    }
+
+    public override string ToString() => $"{Marker.StartedIn} ({Marker.Kind}, {(GameAlive ? $"game pid {Marker.GamePid}" : "no game running")}, run folder {Marker.Run})";
+}
+
+/// <summary>
+/// <c>--share</c> on <c>run</c> and <c>launch</c>: independent commands, each in its own folder, whose games play at the same
+/// time. The shared session is a batch (<see cref="BatchRun"/>) that runs join and leave one by one. Its marker in session.json
+/// names a folder under <see cref="Session.Dir"/>, outside every run's own folder so that deleting one can't lose it, which holds
+/// the one PlayerPrefs export, taken before the first game started, and a marker file for each registered run. The last run
+/// to leave restores that export. session.lock is held only while a run joins, launches or leaves; the batch's members.lock
+/// is held by each runner until its run leaves, which is what keeps a runner from before --share from recovering the session.
+/// </summary>
+internal sealed class SharedPc : IDisposable
+{
+    /// <summary>The <see cref="SessionMarker.Kind"/> of a shared session's own marker, and the command a joining run takes the session with.</summary>
+    internal const string Kind = "share";
+
+    /// <summary>Longer than a sibling holds the lock: a leaving one may wait 60 s for its restore's games to go, then 10 s for Steam.</summary>
+    const int LockWaitS = 120;
+
+    readonly FileStream membership;
+    SharedRun run;
+    bool ended;
+
+    SharedPc(string dir, SharedRun run, FileStream membership) => (Dir, this.run, this.membership) = (dir, run, membership);
+
+    internal string Dir { get; }
+    internal string Name => Path.GetFileNameWithoutExtension(run.File);
+    internal SessionMarker Marker => run.Marker;
+
+    /// <summary>Why the command line can't share the PC, or null; <see cref="BatchRun.Refusal"/> judges the scenario.</summary>
+    internal static string? Refusal(RunOptions options) =>
+        !options.Share ? null
+        : options.SteamMp || options.Join is not null || options.Steam
+            ? "--share runs offline single-player games side by side, each started directly; drop " + (options.SteamMp ? "--steam-mp" : options.Join is not null ? "--join" : "--steam")
+        : null;
+
+    /// <summary>Every run registered in the shared session <paramref name="marker"/> names, dead ones included; none for any other session.</summary>
+    internal static List<SharedRun> Runs(SessionMarker? marker) => marker?.Kind != Kind || !Directory.Exists(marker.Run) ? []
+        : Directory.GetFiles(marker.Run, "m*.json").Order(StringComparer.Ordinal)
+            .Select(ReadRun).OfType<SharedRun>().ToList();
+
+    /// <summary>A file a power cut left unreadable is no run: nothing could end it, and the restore still waits for every game.</summary>
+    static SharedRun? ReadRun(string file)
+    {
+        try { return Session.Read(file) is { } marker ? new SharedRun(file, marker) : null; }
+        catch (JsonException) { return null; }
+    }
+
+    internal static string List(IEnumerable<SharedRun> runs) => string.Join("; ", runs);
+
+    /// <summary>
+    /// The run stop or call means: the one started in <paramref name="folder"/>, or with <paramref name="anyFolder"/> the only
+    /// live one. Anything else is refused with the list, so neither ever acts on a run nobody named.
+    /// </summary>
+    internal static SharedRun Pick(IReadOnlyList<SharedRun> runs, string folder, bool anyFolder) =>
+        runs.FirstOrDefault(r => RunnerDiagnostics.SameFolder(folder, r.Marker.StartedIn))
+        ?? (anyFolder && runs.Where(r => r.Live).ToList() is [var only] ? only : throw new HarnessException($"no shared run was started in {folder}"
+            + (anyFolder ? $", and --any-folder can't tell which of {runs.Count} is meant" : "") + $", so nothing was done; run this in the folder of the one you mean: {List(runs)}"));
+
+    /// <summary>Takes session.lock through <paramref name="take"/>, waiting while a sibling holds it to join, launch or leave.</summary>
+    static T WaitForLock<T>(Func<T?> take) where T : class
+    {
+        for (var wait = Stopwatch.StartNew(); ; Thread.Sleep(100))
+        {
+            if (take() is { } held)
+            {
+                return held;
+            }
+
+            if (Session.ReadMarker() is { Kind: not Kind } || wait.Elapsed.TotalSeconds > LockWaitS)
+            {
+                throw new HarnessException(Session.LockHeld);
+            }
+        }
+    }
+
+    /// <summary>session.lock, for a run already registered in <paramref name="dir"/>'s session.</summary>
+    internal static FileStream Hold(string dir)
+    {
+        var held = WaitForLock(() =>
+        {
+            try { return Session.OpenLock(); }
+            catch (IOException) { return null; }
+        });
+        if (RunnerDiagnostics.SameFolder(dir, Session.ReadMarker()?.Run))
+        {
+            return held;
+        }
+
+        held.Dispose();
+        throw new HarnessException($"the shared session in {dir} has ended");
+    }
+
+    /// <summary>
+    /// Registers this run: starts a shared session with the PlayerPrefs export when none is live, or joins the live one, whose
+    /// export stays the only one, since by now its games have changed PlayerPrefs. <paramref name="mission"/> is null for a
+    /// built-in one; <paramref name="preflight"/> gets the PIDs of the games registered runs launched.
+    /// </summary>
+    internal static SharedPc Join(string kind, string scenario, string? mission, Action<IReadOnlyCollection<int>> preflight, Action<string> say)
+    {
+        using var session = WaitForLock(() => Session.TryTake(Kind, m => Interactive.Recover(m, say)));
+        string framework = RunnerDiagnostics.VersionLine(), folder = Directory.GetCurrentDirectory();
+        if (session.Marker is { } other && other.Framework != framework)
+        {
+            throw new HarnessException($"the runs sharing this PC use another framework build ({other.Framework}; this is {framework}), so this one can't join them; wait for them to end: {List(Runs(other))}");
+        }
+
+        EndDead(session.Marker, say);
+        var marker = Session.ReadMarker();
+        var runs = Runs(marker);
+        if (runs.FirstOrDefault(r => RunnerDiagnostics.SameFolder(folder, r.Marker.StartedIn)) is { } same)
+        {
+            throw new HarnessException($"this folder already has a shared run: {same}. A folder holds one at a time, so stop and call know which is meant; wait for it, end it with no-agentic stop, or use another folder");
+        }
+
+        if (BatchRun.LimitRefusal(runs.Count + 1, Environment.GetEnvironmentVariable(BatchRun.LimitVariable), "a shared session") is { } over)
+        {
+            throw new HarnessException(over);
+        }
+
+        preflight(Games(runs));
+        string dir = marker?.Run ?? Path.Combine(Session.Dir, "shared", $"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..8]}");
+        string file = Enumerable.Range(1, runs.Count + 1).Select(i => Path.Combine(dir, $"m{i}.json")).First(f => runs.All(r => r.File != f));
+        string missionFolder = mission is null ? "" : Game.MissionFolder($"{mission} {Path.GetFileNameWithoutExtension(file)}");
+        if (mission is not null && new[] { missionFolder, Game.BatchStaging(missionFolder, dir) }.FirstOrDefault(Directory.Exists) is { } existing)
+        {
+            throw new HarnessException($"{existing} already exists and no session owns it; remove it by hand");
+        }
+
+        string runDir = Program.RunFolder(scenario);
+        Directory.CreateDirectory(runDir);
+        Directory.CreateDirectory(dir);
+        var membership = Session.HoldBatch(dir, recovering: false);
+        try
+        {
+            if (marker is null)
+            {
+                File.WriteAllText(Path.Combine(dir, NoAgenticFramework.Runner.Runs.PrefsJson), JsonSerializer.Serialize(Game.ReadPrefs(), NoAgenticFramework.Runner.Runs.Json));
+                Game.ExportPrefs(Path.Combine(dir, NoAgenticFramework.Runner.Runs.PrefsReg));
+                marker = new SessionMarker(Kind, dir, "", BatchMissions: [], Framework: framework);
+            }
+
+            session.Write(marker with { BatchMissions = marker.BatchMissions!.Append(missionFolder).Where(m => m.Length > 0).Distinct().ToArray() });
+            using var self = Process.GetCurrentProcess();
+            var run = new SharedRun(file, Session.Stamp(new SessionMarker(kind, runDir, missionFolder, RunnerPid: self.Id, RunnerStarted: self.StartTime.ToUniversalTime())));
+            Session.WriteMarker(run.File, run.Marker);
+            return new SharedPc(dir, run, membership);
+        }
+        catch
+        {
+            membership.Dispose();
+            throw;
+        }
+    }
+
+    static List<int> Games(IEnumerable<SharedRun> runs) => runs.Where(r => r.GameAlive).Select(r => r.Marker.GamePid).ToList();
+
+    /// <summary>Launches this run's game, telling <paramref name="start"/> the registered runs' games so any other refuses it, and records it before the lock goes.</summary>
+    internal Process Launch(int port, Func<IReadOnlyCollection<int>, Process> start)
+    {
+        using var held = Hold(Dir);
+        var game = start(Games(Runs(Session.ReadMarker())));
+        try
+        {
+            Save(run.Marker with { GamePid = game.Id, GameStarted = game.StartTime.ToUniversalTime(), Port = port });
+        }
+        catch
+        {
+            // Unregistered, it would refuse every launch on the PC until it ended by itself.
+            game.Kill();
+            throw;
+        }
+
+        return game;
+    }
+
+    /// <summary>A launch that reached ready leaves its registration to stop, or to the next command once its game is gone.</summary>
+    internal void HandOff()
+    {
+        Save(run.Marker with { RunnerPid = 0 });
+        ended = true;
+    }
+
+    void Save(SessionMarker marker) => Session.WriteMarker(run.File, (run = run with { Marker = marker }).Marker);
+
+    /// <summary>This run's restore, once its game is gone (<see cref="Release"/>), after ending every run that died without leaving.</summary>
+    internal Dictionary<string, object> Leave(Action<StepResult> report)
+    {
+        ended = true;
+        try
+        {
+            using var held = Hold(Dir);
+            EndDead(Session.ReadMarker(), Console.Error.WriteLine, except: run.File);
+            return Release(run, report);
+        }
+        catch (Exception e) when (e is HarnessException or IOException or UnauthorizedAccessException or JsonException)
+        {
+            report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null, "harness: leaving the shared session failed, the next no-agentic call finishes the restore: " + e.Message));
+            return new() { ["completed"] = false, ["skipped"] = e.Message };
+        }
+        finally
+        {
+            membership.Dispose();
+        }
+    }
+
+    static void EndDead(SessionMarker? marker, Action<string> say, string? except = null) => Runs(marker).Where(r => !r.Live && r.File != except).ToList().ForEach(r => End(r, Interactive.GoneEnding, say));
+
+    /// <summary>
+    /// Ends a registered run whose runner and game are both gone, under session.lock: its logs, story and record as
+    /// <see cref="Interactive.End"/> writes them, and its <see cref="Release"/>. A run folder that can't be read or written costs
+    /// that run its story, never another run's restore. Returns whether everything went through.
+    /// </summary>
+    internal static bool End(SharedRun run, string how, Action<string> say, IReadOnlyDictionary<int, GameEnd>? exits = null)
+    {
+        try
+        {
+            return Interactive.End(run.Marker, how, playedSince: false, say, exits, report => Release(run, report)).Whole;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or KeyNotFoundException)
+        {
+            say($"  the run in {run.Marker.Run} left the shared session, but its record is incomplete: {e.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Takes <paramref name="run"/> off the shared session, under session.lock: its mission folder goes, and then the settings
+    /// when it was the last one registered. Hours can pass between the export and that restore, so a game played by hand
+    /// meanwhile keeps its settings, as in <see cref="Interactive.Recover"/>.
+    /// </summary>
+    static Dictionary<string, object> Release(SharedRun run, Action<StepResult> report)
+    {
+        var marker = Session.ReadMarker()!;
+        var record = BatchRun.RestoreMember(marker.Run, run.Marker.Mission.Length == 0 ? null : run.Marker.Mission, report);
+        File.Delete(run.File);
+        if (Runs(marker).Count > 0)
+        {
+            record[RestoreNote] = "Other runs still shared the PC when this one ended, so PlayerPrefs are restored once the last of them ends.";
+            return record;
+        }
+
+        bool played = Interactive.PlayedSince(marker);
+        var prefs = played ? null : JsonSerializer.Deserialize<SortedDictionary<string, string>>(File.ReadAllText(Path.Combine(marker.Run, NoAgenticFramework.Runner.Runs.PrefsJson)));
+        var restore = RunEnding.Restore(Session.End, prefs, null, Game.MissionNames(), marker.Run, null, report, batchMissions: marker.BatchMissions);
+        if (played)
+        {
+            restore[RestoreNote] = Interactive.PlayedNote(marker);
+        }
+
+        // Where status looks for the last session's restore.
+        File.WriteAllText(Path.Combine(marker.Run, BatchRun.Summary), JsonSerializer.Serialize(new Dictionary<string, object> { ["restore"] = restore }, NoAgenticFramework.Runner.Runs.Json));
+        return restore;
+    }
+
+    /// <summary>In a run's <c>restore</c> record, what its story says about a restore that was left to another run or not made.</summary>
+    internal const string RestoreNote = "note";
+
+    public void Dispose()
+    {
+        if (!ended)
+        {
+            Leave(r => Console.Error.WriteLine(RunEnding.StepLine(r)));
+        }
+
+        membership.Dispose();
+    }
+}

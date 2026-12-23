@@ -36,8 +36,8 @@ internal static class BatchRun
     internal const string LimitVariable = "NO_AGENTIC_BATCH_MAX";
     internal const int DefaultLimit = 2;
 
-    /// <summary>Why a batch of <paramref name="count"/> scenarios can't start under <paramref name="setting"/>, the limit variable's value, or null.</summary>
-    internal static string? LimitRefusal(int count, string? setting)
+    /// <summary>Why <paramref name="what"/> of <paramref name="count"/> games can't start under <paramref name="setting"/>, the limit variable's value, or null.</summary>
+    internal static string? LimitRefusal(int count, string? setting, string what = "a batch")
     {
         bool unset = string.IsNullOrWhiteSpace(setting);
         int limit = DefaultLimit;
@@ -45,7 +45,7 @@ internal static class BatchRun
             return $"{LimitVariable}={setting} is not a whole number of games above 0";
 
         return count <= limit ? null
-            : $"a batch of {count} games is above this PC's limit of {limit} ({(unset ? LimitVariable + " is unset" : $"{LimitVariable}={setting}")}); "
+            : $"{what} of {count} games is above this PC's limit of {limit} ({(unset ? LimitVariable + " is unset" : $"{LimitVariable}={setting}")}); "
             + $"run at most {limit} at once, or set {LimitVariable} to the number of games this PC keeps up with";
     }
 

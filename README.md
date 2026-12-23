@@ -55,7 +55,7 @@ Open a GitHub issue. Say what failed and the command that failed, your agent (Cl
 ## Known limits
 
 - Windows only.
-- One game at a time: the tool refuses to start while Nuclear Option runs, and a run locks your keyboard and mouse out of the game.
+- One game at a time: the tool refuses to start while Nuclear Option runs, unless every run was started with `--share`, and a run locks your keyboard and mouse out of the game.
 
 ## Install globally (optional)
 

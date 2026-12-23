@@ -39,6 +39,7 @@ internal static class Program
         tests.AddRange(ScenarioFileTests.All);
         tests.AddRange(ProfileTests.All);
         tests.AddRange(SessionTests.All);
+        tests.AddRange(SharedPcTests.All);
         tests.AddRange(CommandSurfaceTests.All);
         tests.AddRange(RunPruneTests.All);
         tests.AddRange(RunGameTests.All);
