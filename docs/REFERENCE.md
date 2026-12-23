@@ -2181,8 +2181,9 @@ carries the same fields.
   for a live session or a finished run. `--peer` reads that peer's trace in a group's run folder.
   `--limit` stops after that many lines and says on stderr when more matched. MCP `trace` takes the
   same arguments, with `limit` 1000 when the call gives none.
-- The trace stamps each log line with `t` (sim seconds) and `rt` (wall seconds since launch), which
-  `LogOutput.log` lacks. To split a mod's periodic log lines by time, `--kind l --grep "<their text>"`
+- The trace stamps each line a plugin logs through BepInEx with `t` (sim seconds) and `rt` (wall
+  seconds since launch), which `LogOutput.log` lacks. It keeps Unity's own log, `Debug.Log` included,
+  only from Error up. To split a mod's periodic log lines by time, `--kind l --grep "<their text>"`
   prints them with both, and `--kind e --grep mark` prints when each `mark` step ran.
 - The game writes `trace.jsonl`. Once the verdict is decided and the restore has finished, the
   runner replaces it with `trace.jsonl.gz`, about a tenth of its size; a group compresses each
