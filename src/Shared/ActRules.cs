@@ -85,6 +85,11 @@ public static class ActRules
     /// <summary>The actions the controller also carries as an axis, held at a value from -1 to 1 with <c>value=</c>.</summary>
     public static readonly string[] AxisActions = { "Pan View", "Tilt View", "Zoom View", "Pitch", "Roll", "Yaw", "Throttle" };
 
+    /// <summary>The zoom levels the game's own wheel stops at on the full map (DynamicMap.MapControls).</summary>
+    public const float MinMapZoom = 1, MaxMapZoom = 40;
+
+    static readonly string[] MapView = { CommandArgs.Zoom, CommandArgs.Center };
+
     static readonly string[] Hold = { CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Value, CommandArgs.Seconds };
 
     /// <summary>The actions whose value is how many sim seconds the button is held.</summary>
@@ -98,16 +103,20 @@ public static class ActRules
             return DamageError(args);
         }
 
+        if (args.TryGetValue(CommandArgs.Map, out var map))
+        {
+            return MapError(map, args);
+        }
+
         if (!args.TryGetValue(CommandArgs.Hold, out var action))
         {
             var (key, value) = args.FirstOrDefault();
-            return args.Count != 1 || Hold.Contains(key)
-                ? $"takes exactly one action (valid: {string.Join(", ", CommandNames.StepArgs[CommandNames.Act].Except(Hold))}), or hold with dir or value, and seconds"
+            return args.Count != 1 || Hold.Contains(key) || MapView.Contains(key)
+                ? $"takes exactly one action (valid: {string.Join(", ", CommandNames.StepArgs[CommandNames.Act].Except(Hold).Except(MapView))}), or hold with dir or value, and seconds"
                 : key == CommandArgs.Service && value != "true" ? "use service=true"
                 : Held.Contains(key) ? SecondsError(key, value)
                 : key == CommandArgs.Click && string.IsNullOrWhiteSpace(value) ? "click=<name>: name a UI graphic's GameObject (call ui lists them)"
-                : key == CommandArgs.Click && InputRules.NthError(value) is { } uncounted ? $"click={uncounted}"
-                : key == CommandArgs.Map && value is not (CommandArgs.Open or CommandArgs.Close) ? $"map={value}: open or close the full map (map=open, map=close)" : null;
+                : key == CommandArgs.Click && InputRules.NthError(value) is { } uncounted ? $"click={uncounted}" : null;
         }
 
         args.TryGetValue(CommandArgs.Dir, out var dir);
@@ -125,6 +134,18 @@ public static class ActRules
 
         return dir is not (CommandArgs.Plus or CommandArgs.Minus) ? $"dir={dir}: hold the action's positive (dir=+) or negative (dir=-) direction, or an axis at value=<-1..1>"
             : SecondsError(CommandArgs.Seconds, seconds);
+    }
+
+    static string? MapError(string map, IReadOnlyDictionary<string, string> args)
+    {
+        if (map is not (CommandArgs.Open or CommandArgs.Close)) return $"map={map}: open or close the full map (map=open, map=close)";
+        if (args.Keys.FirstOrDefault(k => k != CommandArgs.Map && !(map == CommandArgs.Open && MapView.Contains(k))) is { } other)
+            return $"map={map} takes {(map == CommandArgs.Open ? "only zoom and center" : "no other argument")}, not {other}";
+        if (args.TryGetValue(CommandArgs.Zoom, out var zoom)
+            && !(float.TryParse(zoom, NumberStyles.Float, CultureInfo.InvariantCulture, out float level) && level >= MinMapZoom && level <= MaxMapZoom))
+            return $"zoom={zoom}: the full map's zoom level, a number from {MinMapZoom} to {MaxMapZoom} as the game's own wheel stops there";
+        return args.TryGetValue(CommandArgs.Center, out var center) && string.IsNullOrWhiteSpace(InputRules.MapIconUnit(center))
+            ? $"center={center}: name a unit, center=unit:<UniqueName> or center=unit:own" : null;
     }
 
     public static string? DamageError(IReadOnlyDictionary<string, string> args) =>

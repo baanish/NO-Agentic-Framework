@@ -1078,7 +1078,8 @@ so compare it with the step before trusting the picture. Orbit a friendly unit o
 can: the game follows an enemy only while the player's side tracks it accurately, refuses the step
 without such a track and drops the orbit once the track goes stale (the block then reads `free`).
 Keep a `mode=free` pose near the action, since the floating origin and level of detail follow the
-camera. `mode=map` opens the game's full map, for a shot of where everyone is.
+camera. `mode=map` opens the game's full map, for a shot of where everyone is; to frame one area of
+it, use `act` `map=open zoom= center=` (`docs/REFERENCE.md`, "Act, spawn, respawn and restart").
 
 To look around inside the cockpit, `mode=cockpit hdg_deg= pitch_deg=` turns the pilot's head in the
 aircraft's frame: `hdg_deg` clockwise from the nose (negative looks left), `pitch_deg` up (negative

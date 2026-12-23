@@ -1,0 +1,20 @@
+// The full map framed on one unit at two zoom levels, for a picture. The map panel shows 81.92 km across divided by the zoom,
+// so zoom=16 frames 5.12 km and zoom=4 frames 20.48 km. The map stays where the step put it while the player flies on.
+// From the repo root: no-agentic run examples/actions/frame_map.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "spawn": { "kind": "vehicle", "type": "Truck2-T", "faction": "Primeva", "back_m": -8000, "name": "Middle" } },
+    { "spawn": { "kind": "vehicle", "type": "Truck2-T", "faction": "Primeva", "back_m": -10000, "name": "North" } },
+    { "spawn": { "kind": "vehicle", "type": "Truck2-T", "faction": "Primeva", "back_m": -8000, "left_m": 2000, "name": "West" } },
+    { "act": { "map": "open", "zoom": 16, "center": "unit:Middle" } },
+    { "check": { "path": "map_zoom", "eq": 16 }, "within": 2, "label": "the map is at the zoom asked for" },
+    { "screenshot": { "name": "map_5km" } },
+    { "act": { "map": "open", "zoom": 4, "center": "unit:Middle" } },
+    { "check": { "path": "map_zoom", "eq": 4 }, "within": 2, "label": "an open map takes a new zoom" },
+    { "screenshot": { "name": "map_20km" } },
+  ],
+}

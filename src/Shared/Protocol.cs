@@ -342,7 +342,7 @@ public static class CommandNames
         [Act] = new[]
         {
             CommandArgs.Station, CommandArgs.Target, CommandArgs.Fire, CommandArgs.Rearm, CommandArgs.Service, CommandArgs.Gear, CommandArgs.Flares, CommandArgs.Chaff, CommandArgs.Jammer, CommandArgs.Eject, CommandArgs.Click, CommandArgs.Map,
-            CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Value, CommandArgs.Seconds, CommandArgs.Damage, CommandArgs.Amount,
+            CommandArgs.Zoom, CommandArgs.Center, CommandArgs.Hold, CommandArgs.Dir, CommandArgs.Value, CommandArgs.Seconds, CommandArgs.Damage, CommandArgs.Amount,
         },
         [Respawn] = new[] { CommandArgs.Airbase, CommandArgs.Aircraft },
         [Restart] = new string[0],
@@ -418,6 +418,9 @@ public static class CommandArgs
 
     /// <summary>act's full map: <see cref="Open"/> or <see cref="Close"/>, as the Map key does.</summary>
     public const string Map = "map";
+
+    /// <summary>With map=open: the full map's zoom level, and the unit (<see cref="InputRules.UnitPlace"/>) it is centred on.</summary>
+    public const string Zoom = "zoom", Center = "center";
 
     /// <summary>hangar's own (<see cref="HangarRules"/>): an airbase to open the aircraft menu at, an aircraft to select, and the menu's buttons and controls.</summary>
     public const string Open = "open", Select = "select", Buy = "buy", Weapon = "weapon", Fuel = "fuel", FlyNow = "fly", Close = "close";
