@@ -306,7 +306,8 @@ assertions stay in SI.
   run whose runner is still booting its game or restoring counts as live. Two cases need no flag: a
   session whose game and runner are both gone, which any folder recovers, and a live one started by a
   runner too old to record its folder. Shared runs have their own rule ("Runs that share one PC").
-- While a session is live, `run`, `smoke` and `launch` refuse, unless both sides use `--share`.
+- While a session is live, `smoke` refuses, and so do `run` and `launch` unless both sides use
+  `--share`.
 - Physical input is locked as in a scripted run (`input_locked` in the trace), since Rewired hands
   keyboard and joystick input to the game even while it is minimized and unfocused. The game's sound
   is off in every run and session unless `--sound` ("Sound stays off" below).
