@@ -49,7 +49,10 @@ internal static class RunnerDiagnostics
     {
         var marker = Session.ReadMarker();
         var last = marker is null ? Session.ReadLast() : null;
-        bool live = marker is not null && marker.Pids.Concat(Session.BatchGames(marker.Run)).Any(Session.GameAlive);
+        var shared = SharedPc.Runs(marker);
+        var mine = shared.FirstOrDefault(r => SameFolder(folder ?? Directory.GetCurrentDirectory(), folder is null ? r.Marker.StartedIn : r.Marker.Run));
+        bool live = mine?.Live ?? (shared.Count > 0 ? shared.Any(r => r.Live) : marker is not null && marker.Pids.Concat(Session.BatchGames(marker.Run)).Any(Session.GameAlive));
+        marker = mine?.Marker ?? marker;
         folder ??= marker?.Run ?? last?.Run;
         string runs = Path.Combine(Directory.GetCurrentDirectory(), ".agentic", "runs");
         folder ??= Directory.Exists(runs) ? Directory.EnumerateDirectories(runs).OrderDescending().FirstOrDefault() : null;
@@ -68,7 +71,16 @@ internal static class RunnerDiagnostics
                 catch (System.Text.Json.JsonException) { record = null; }
             }
         }
-        return Describe(marker, live, folder, record, last);
+        var status = Describe(marker, live, folder, record, last);
+        if (shared.Count > 0)
+        {
+            status["shared_runs"] = new JsonArray(shared.Select(r => (JsonNode)new JsonObject
+            {
+                ["live"] = r.Live, ["kind"] = r.Marker.Kind, ["pid"] = r.Marker.GamePid, ["run"] = r.Marker.Run, ["started_in"] = r.Marker.StartedIn,
+            }).ToArray());
+        }
+
+        return status;
     }
 
     /// <summary>A run folder named relatively or in another case is the same folder on Windows.</summary>
@@ -86,7 +98,8 @@ internal static class RunnerDiagnostics
         var owner = own ?? (last is not null && SameFolder(last.Run, folder) ? last : null);
         bool ownLive = own is not null && live;
         var restore = record?["restore"] as JsonObject;
-        bool? complete = restore is null ? null : own is null && restore["skipped"] is null
+        // A shared run that left its restore to the others can't say how that went.
+        bool? complete = restore is null || restore["batch"] is not null && record?["share"]?.GetValue<bool>() == true ? null : own is null && restore["skipped"] is null
             && restore["completed"]?.GetValue<bool>() != false
             && restore["prefs_differ"] is JsonArray { Count: 0 } && restore["missions_match"]?.GetValue<bool>() == true;
         var result = new JsonObject
@@ -95,7 +108,7 @@ internal static class RunnerDiagnostics
             ["command"] = owner?.Command, ["command_folder"] = owner?.CommandFolder, ["session_runner"] = owner?.Runner,
             ["tier"] = record?["tier"]?.DeepClone(), ["input"] = record?["input"]?.DeepClone(),
             ["launch_args"] = record?["args"]?.DeepClone(), ["launched_by"] = record?["launched_by"]?.DeepClone(), ["game_args"] = record?["game_args"]?.DeepClone(),
-            ["games"] = record?["games"]?.DeepClone(),
+            ["games"] = record?["games"]?.DeepClone(), ["share"] = record?["share"]?.DeepClone(),
             ["restore_pending"] = own is not null && !live,
             ["restore_completed"] = complete, ["restore"] = restore?.DeepClone(), ["runner"] = Identity(),
         };

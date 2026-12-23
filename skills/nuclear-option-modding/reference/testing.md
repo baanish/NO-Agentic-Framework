@@ -64,8 +64,8 @@ you, such as confirming the restore after a failure or ending it early, is in
 If the shell can't wait for the whole queue, use MCP `queue` (`stop_on_failure=true`,
 `receipt=true`) and `result` from the start: MCP can't retrieve a queue started in the shell.
 
-One session at a time: the framework refuses to start while any Nuclear Option process runs. When a run is
-refused over an earlier session, read `no-agentic status`: a live game is someone playing, so wait
+One session at a time, unless every run passes `--share`: the framework refuses to start while any
+Nuclear Option process runs. When a run is refused over an earlier session, read `no-agentic status`: a live game is someone playing, so wait
 or ask; a session whose game has exited is recovered by the next `no-agentic` command, so run it and
 report what it restored. When a scenario needs something `lint --list` does not offer, follow
 `AGENTS.md`.

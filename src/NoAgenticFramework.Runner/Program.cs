@@ -22,7 +22,7 @@ internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAft
     (int Width, int Height)? Window = null, bool SteamMp = false, Display? Monitor = null,
     bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
     string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false, (int Width, int Height)? Resolution = null,
-    Action<string, bool>? OnAttempt = null, string? Units = null, int? Seed = null, bool NoRawInput = false);
+    Action<string, bool>? OnAttempt = null, string? Units = null, int? Seed = null, bool NoRawInput = false, bool Share = false);
 
 internal static class Program
 {
@@ -139,7 +139,11 @@ internal static class Program
             Sound: CliArguments.Has(args, "sound"), Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.NoActivate(args),
             NoRawInput: CliArguments.Has(args, "no-rawinput"),
             Potato: CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"), Headless: CliArguments.Has(args, "headless"), Resolution: window,
-            Units: CliArguments.Value(args, "units"), Seed: CliArguments.Seed(args));
+            Units: CliArguments.Value(args, "units"), Seed: CliArguments.Seed(args), Share: CliArguments.Has(args, "share"));
+        if (Refused(SharedPc.Refusal(options)))
+        {
+            return 2;
+        }
         if (options.Stage && steamMp)
         {
             Console.Error.WriteLine("--stage needs offline single player and hands control to a person; drop --steam-mp");
@@ -490,7 +494,7 @@ internal static class Program
         try
         {
             runFolders = RunPrune.RunFolders(root).Count();
-            plan = RunPrune.Plan(root, olderThan, scope, DateTime.UtcNow, marker?.Run);
+            plan = RunPrune.Plan(root, olderThan, scope, DateTime.UtcNow, marker?.Run, SharedPc.Runs(marker).Select(r => r.Marker.Run));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -701,9 +705,9 @@ internal static class Program
     static Verdict Run(Scenario scenario, RunOptions options)
     {
         string? batchDir = Environment.GetEnvironmentVariable(BatchRun.DirVariable);
-        if (batchDir is not null && BatchRun.Refusal(scenario, options.Headless) is { } why)
+        if ((batchDir is not null || options.Share) && BatchRun.Refusal(scenario, options.Headless) is { } why)
         {
-            string reason = $"setup: {scenario.Name} can't run in a batch: {why}";
+            string reason = $"setup: {scenario.Name} can't {(options.Share ? "share the PC" : "run in a batch")}: {why}";
             Console.WriteLine("INCONCLUSIVE " + reason);
             return new Verdict(Outcome.Inconclusive, reason);
         }
@@ -761,8 +765,12 @@ internal static class Program
 
         int sampleHz = SpeedPlan.SampleHz(scenario, speed.Speed);
 
-        // A batch member: the batch holds the session, ran the preflight and restores PlayerPrefs once every member has exited.
-        string member = Environment.GetEnvironmentVariable(BatchRun.MemberVariable) ?? "";
+        // A batch member: the batch holds the session, ran the preflight and restores PlayerPrefs once every member has exited. A
+        // shared run is one whose batch is the shared session, which it joins here and leaves below.
+        using var share = options.Share ? SharedPc.Join(kind, scenario.Name, scenario.BuiltIn ? null : scenario.MissionName,
+            siblings => Game.Preflight(gameDir, live, options.Steam, siblings), Console.Error.WriteLine) : null;
+        batchDir = share?.Dir ?? batchDir;
+        string member = share?.Name ?? Environment.GetEnvironmentVariable(BatchRun.MemberVariable) ?? "";
         if (batchDir is not null && !scenario.BuiltIn)
         {
             scenario = scenario with { MissionName = $"{scenario.MissionName} {member}" };
@@ -789,9 +797,9 @@ internal static class Program
         }
 
         // Built-in missions load from the game's data. Joined clients load the host's mission.
-        string runDir = batchDir is null ? RunFolder(scenario.Name) : Path.Combine(batchDir, $"{member}-{scenario.Name}"), missionFolder = scenario.BuiltIn || options.Join is not null ? "" : Game.MissionFolder(scenario.MissionName);
+        string runDir = share?.Marker.Run ?? (batchDir is null ? RunFolder(scenario.Name) : Path.Combine(batchDir, $"{member}-{scenario.Name}")), missionFolder = scenario.BuiltIn || options.Join is not null ? "" : Game.MissionFolder(scenario.MissionName);
         string missionArg = scenario.BuiltIn ? scenario.MissionName : Path.GetFileName(missionFolder);
-        using var membership = batchDir is null ? null : Session.HoldBatch(batchDir, recovering: false);
+        using var membership = batchDir is null || share is not null ? null : Session.HoldBatch(batchDir, recovering: false);
         if (batchDir is not null && !(Session.ReadMarker() is { } batch && batch.Run == batchDir &&
             batch.BatchMissions is { } missions && (missionFolder.Length == 0 || missions.Contains(missionFolder))))
         {
@@ -808,7 +816,7 @@ internal static class Program
         Directory.CreateDirectory(runDir);
         session?.Write(new SessionMarker(kind, runDir, missionFolder, LiveGameDir: live ? gameDir : null));
         options.OnAttempt?.Invoke(runDir, false);
-        StepResult? OperatorStop() => options.Launch ? null : Session.OperatorStop(runDir, batchDir);
+        StepResult? OperatorStop() => options.Launch ? null : Session.OperatorStop(runDir, share is null ? batchDir : null);
         bool Cancelled() => cancelled || batchDir is not null && File.Exists(Path.Combine(batchDir, BatchRun.CancelFile));
 
         var peers = GroupRun.Peers(scenario, runDir);
@@ -820,7 +828,7 @@ internal static class Program
             ["scenario"] = scenario.Name, ["tier"] = scenario.Tier, ["game_dir"] = gameDir, ["game_build"] = Game.Build(gameDir),
             ["framework"] = Protocol.PluginVersion, ["mission"] = scenario.BuiltIn ? ScenarioFile.BuiltIn + scenario.MissionName : scenario.MissionFile, ["repo"] = repo, ["steam_mp"] = options.SteamMp,
             ["launch_kind"] = options.Launch ? "launch" : "run", ["launched_by"] = options.Steam ? LaunchedBy.Steam : LaunchedBy.Direct,
-            ["game_args"] = gameArgs, ["potato"] = options.Potato, ["headless"] = options.Headless, ["seed"] = options.Seed,
+            ["share"] = options.Share, ["game_args"] = gameArgs, ["potato"] = options.Potato, ["headless"] = options.Headless, ["seed"] = options.Seed,
             ["join"] = options.Join is { } joinTarget ? JoinRules.RecordKind(joinTarget) : null,
         };
         var results = new List<StepResult>();
@@ -908,9 +916,13 @@ internal static class Program
             }
 
             WriteRecord();
-            File.WriteAllText(Path.Combine(runDir, Runs.PrefsJson), JsonSerializer.Serialize(prefsBefore, Runs.Json));
-            Game.ExportPrefs(Path.Combine(runDir, Runs.PrefsReg));
-            prefsSaved = true;
+            if (share is null)
+            {
+                File.WriteAllText(Path.Combine(runDir, Runs.PrefsJson), JsonSerializer.Serialize(prefsBefore, Runs.Json));
+                Game.ExportPrefs(Path.Combine(runDir, Runs.PrefsReg));
+                prefsSaved = true;
+            }
+
             missionOwned = missionFolder.Length > 0 && !Directory.Exists(missionFolder);
             string? installedMission = missionFolder.Length > 0 ? Game.InstallMission(scenario.MissionFile, missionFolder, scenario.Aircraft, scenario.Livery, scenario.Wind, batchDir) : null;
 
@@ -1012,7 +1024,7 @@ internal static class Program
                     if (OperatorStop() is not null) throw new OperationCanceledException();
                     return Game.Launch(gameDir, args, [.. ours, .. siblings], options.Steam, () => options.OnAttempt?.Invoke(runDir, true));
                 }
-                peer.Game = batchDir is null ? Start([]) : BatchRun.LaunchMember(batchDir, Start);
+                peer.Game = share is not null ? share.Launch(peer.Channel!.Port, Start) : batchDir is null ? Start([]) : BatchRun.LaunchMember(batchDir, Start);
                 if (peer == host)
                 {
                     game = peer.Game;
@@ -1265,6 +1277,7 @@ internal static class Program
                 record["plugin_lines"] = host.PluginLines;
                 record["expected_errors"] = scenario.ExpectedErrors;
                 WriteRecord();
+                share?.HandOff();
                 artifactLines.ForEach(Console.Error.WriteLine);
                 using (var stdout = new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true })
                 {
@@ -1318,7 +1331,7 @@ internal static class Program
                 }
 
                 record["duration_s"] = Math.Round((DateTime.UtcNow - started).TotalSeconds, 1);
-                record["restore"] = session is null
+                record["restore"] = share is not null ? share.Leave(Report) : session is null
                     ? BatchRun.RestoreMember(batchDir!, missionOwned ? missionFolder : null, Report)
                     : RunEnding.Restore(session.Release, prefsSaved ? prefsBefore : null, missionOwned ? missionFolder : null, missionsBefore, runDir, live ? gameDir : null, Report);
                 RunEnding.Collect(runDir, Report, batchMember: session is null);
@@ -1343,7 +1356,8 @@ internal static class Program
         {
             Verdict = Verdict.Word(verdict.Outcome), Reason = verdict.Reason, ExitCode = verdict.ExitCode,
             Headline = $"{Verdict.Word(verdict.Outcome)} {scenario.Name}  {record["duration_s"]} s  {scenario.Tier}  focused {Format.Number(focused)} s  game build {record["game_build"]}{(tested.Length > 0 ? "  " + tested : "")}",
-            Notes = new[] { Verdict.RestoreProblem(results, verdict), Verdict.PlayerLoss(results, trace.Records), options.SteamMp ? "Multiplayer allowed under --steam-mp." : null,
+            Notes = new[] { Verdict.RestoreProblem(results, verdict), Verdict.PlayerLoss(results, trace.Records),
+                options.Share ? Story.ShareNote : null, ((Dictionary<string, object>)record["restore"]!).GetValueOrDefault(SharedPc.RestoreNote) as string, options.SteamMp ? "Multiplayer allowed under --steam-mp." : null,
                 options.Headless ? Story.HeadlessNote : options.Potato ? Story.PotatoNote : null }.OfType<string>().ToList(),
             Steps = results, Records = interpreter?.Records ?? new(), Noise = noise, Speed = speedReport,
             Artifacts = artifactLines,

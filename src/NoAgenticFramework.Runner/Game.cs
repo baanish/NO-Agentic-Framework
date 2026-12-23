@@ -19,11 +19,12 @@ namespace NoAgenticFramework.Runner;
 /// </summary>
 public static partial class Game
 {
-    public const string ProcessName = "NuclearOption";
+    // The process, key and folder are fields so that the tests can put a stand-in in place of the player's.
+    internal static string ProcessName = "NuclearOption";
     const string SteamAppId = "2168680";
-    const string PrefsKey = @"Software\Shockfront\NuclearOption";
+    internal static string PrefsKey = @"Software\Shockfront\NuclearOption";
 
-    public static string LocalLow => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow", "Shockfront", "NuclearOption");
+    internal static string LocalLow = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow", "Shockfront", "NuclearOption");
 
     public static string MissionsDir => Path.Combine(LocalLow, "Missions");
 
@@ -113,8 +114,11 @@ public static partial class Game
         ? "the runner is in Windows session 0, where services and ssh shells run. It has no desktop for the game's window, so the game would stall at startup with \"DX11 could not switch resolution\" in player.log. Run it from the signed-in user's desktop session: a terminal on the desktop, or a scheduled task that runs as that user with an interactive logon (docs/REFERENCE.md, \"How the game is started\", has the commands)"
         : null;
 
-    /// <summary>Every precondition a person would otherwise find out about mid-run, checked before anything is written.</summary>
-    public static void Preflight(string gameDir, bool live, bool steam)
+    /// <summary>
+    /// Every precondition a person would otherwise find out about mid-run, checked before anything is written.
+    /// <paramref name="siblings"/> are the games of the runs a shared one joins.
+    /// </summary>
+    public static void Preflight(string gameDir, bool live, bool steam, IReadOnlyCollection<int>? siblings = null)
     {
         using (var self = Process.GetCurrentProcess())
         {
@@ -124,7 +128,7 @@ public static partial class Game
             }
         }
 
-        RefuseOwnerGame(Array.Empty<int>());
+        RefuseOwnerGame(siblings ?? []);
 
         // A mod's Build.ps1 -Install waits for the game to exit, then copies into BepInEx/plugins: in live it would copy
         // under the run, and between the run's exit and its restore.

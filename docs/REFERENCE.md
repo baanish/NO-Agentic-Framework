@@ -305,8 +305,9 @@ assertions stay in SI.
   `no-agentic stop --any-folder` (MCP `any_folder=true`) does what `stop` does in that folder. A
   run whose runner is still booting its game or restoring counts as live. Two cases need no flag: a
   session whose game and runner are both gone, which any folder recovers, and a live one started by a
-  runner too old to record its folder.
-- While a session is live, `run`, `smoke` and `launch` refuse.
+  runner too old to record its folder. Shared runs have their own rule ("Runs that share one PC").
+- While a session is live, `smoke` refuses, and so do `run` and `launch` unless both sides use
+  `--share`.
 - Physical input is locked as in a scripted run (`input_locked` in the trace), since Rewired hands
   keyboard and joystick input to the game even while it is minimized and unfocused. The game's sound
   is off in every run and session unless `--sound` ("Sound stays off" below).
@@ -536,6 +537,41 @@ is free, wait.
   file to raise the limit.
 - Measured on a 16-thread desktop: 9 games at once stalled the harness, while 5 ran clean. Treat
   that as a ceiling to measure down from, not a safe N.
+
+## Runs that share one PC
+
+`--share` on `run` or `launch` (MCP `share`) lets independent commands play at the same time, each
+started in its own folder with its own scenario, mod build and start time. Every one of them needs
+the flag. Without it a run needs the PC to itself, as before.
+
+- Each shared run has its own game, run folder and verdict, and its window is a lone run's:
+  minimized at 1280x720 unless its own flags say otherwise. Its mission folder is
+  `_agentic <mission> m<n>`, so two runs can play the same mission.
+- PlayerPrefs are exported once, before the first shared game starts, to
+  `%LOCALAPPDATA%\no-agentic\shared\<time>-<id>\`, which is kept afterwards and which `prune` leaves
+  alone, since it holds the player's settings. The last run to end restores them whole. One that
+  ends earlier removes its own mission folder, and its story says the restore waits for the others,
+  which doesn't change its verdict. Runs that keep overlapping put the restore off until none is
+  left. If the game was played by hand after the export, nothing is restored, and the last run's
+  story gives the `reg import` that would roll the settings back.
+- When a runner dies, the other runs play on. The next shared run to join or end cleans up after it
+  once its game is gone too. If none is left, the next `no-agentic` command restores.
+- A folder holds one shared run at a time, so `stop` and `call` act on the run started in their own
+  folder. From any other folder both refuse and list the shared runs. `stop --any-folder` ends one
+  only when it is the only live one on the PC.
+- `NO_AGENTIC_BATCH_MAX` (2 when unset) limits the games across every shared run. One more is refused.
+- A game the framework can't match to a shared run, by PID and start time, refuses every launch: the
+  owner's own game, or a run without `--share`.
+- It refuses what `batch` refuses (a group, `live`, a `perf` or `slices` step), and `--steam`,
+  `--steam-mp` and `--join`. Only runs whose `no-agentic version` prints the same line can join each
+  other. While shared runs play, every command that needs the PC to itself is refused: `batch`,
+  `queue`, `smoke`, `selftest` and an ordinary `run` or `launch`. `doctor` reports their games as
+  blocking, since it checks for a run that needs the PC alone. The `prune` of a version before
+  `--share` doesn't know a live shared run's folder and can delete from it under
+  `--apply --older-than 0`.
+- The story and `verdict.json` carry a note that the PC was shared, and `run.json` holds
+  `"share": true`: other games may have played beside the run, so don't compare its frame times or
+  speed with a lone run's. `status` lists every shared run in `shared_runs`.
 
 ## A queue of runs
 
@@ -2387,7 +2423,8 @@ only the command that needs it, and `ready` names it.
   run's handoff files, which the person names for it: the runner deletes `<file>` and `<file>.menu`
   before launch and `<file>.menu` after the run (`docs/MULTIPLAYER.md`, "The address file handoff").
 - The only writes outside the run folder are `Missions/_agentic <name>/`, removed after the run, the
-  PlayerPrefs key, and a `--join @<file>` run's `<file>.menu` marker. One exception:
+  PlayerPrefs key, the session files in `%LOCALAPPDATA%\no-agentic\` (the `--share` export among
+  them), and a `--join @<file>` run's `<file>.menu` marker. One exception:
   `--save-mission`'s `Missions/<title>/`, written only on request, never over an existing folder,
   and never removed.
 
@@ -2451,6 +2488,8 @@ the game during a recording is recorded too; any agent may run it.
   after the launch, never Steam.
 - It checks again right before every launch for a game it didn't start, the owner's own, and refuses
   naming its PID: wait for it to end or close it. There is no override.
+- Runs that all pass `--share` play side by side ("Runs that share one PC"). A sibling's game counts
+  only while its registered PID and start time match, so the owner's game still refuses every launch.
 
 ### Sound stays off unless `--sound`
 

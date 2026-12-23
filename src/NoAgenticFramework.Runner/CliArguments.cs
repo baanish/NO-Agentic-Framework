@@ -7,8 +7,8 @@ internal static class CliArguments
 {
     internal static readonly Dictionary<string, string[]> Flags = new()
     {
-        ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "no-rawinput", "game-arg", "join", "activate", "no-activate", "sound", "potato", "headless", "units", "seed"],
-        ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "sound", "steam-mp", "save-mission", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "potato", "headless", "units", "seed"],
+        ["run"] = ["game-dir", "show", "resolution", "monitor", "digest", "steam-mp", "save-mission", "speed", "realtime", "uncapped", "steam", "no-rawinput", "game-arg", "join", "activate", "no-activate", "sound", "potato", "headless", "units", "seed", "share"],
+        ["launch"] = ["game-dir", "show", "resolution", "monitor", "input", "stage", "sound", "steam-mp", "save-mission", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "potato", "headless", "units", "seed", "share"],
         ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped", "no-rawinput", "game-arg", "potato"],
         ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "no-rawinput", "game-arg", "potato"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
@@ -26,7 +26,7 @@ internal static class CliArguments
             [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--steam-mp]
             [--save-mission <title>] [--speed <n>|--realtime] [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...]
             [--sound] [--join <SteamID64>|<address>:<port>|@<file>] [--activate|--no-activate] [--potato|--headless]
-            [--units imperial|metric] [--seed <n>]
+            [--units imperial|metric] [--seed <n>] [--share]
         queue <queue file>: runs the scenarios a file lists, one path a line, one after another.
             [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt]
             [--speed <n>|--realtime] [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...] [--sound]
@@ -48,7 +48,7 @@ internal static class CliArguments
         launch <check>.scenario.jsonc: boots a scenario's mission and keeps the game running for call.
             [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--input] [--stage] [--sound]
             [--steam-mp] [--save-mission <title>] [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...]
-            [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>]
+            [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>] [--share]
         call <command> [key=value ...]: sends one command to the launched game and prints its JSON reply.
         stop [--any-folder]: ends the live session and restores the PC.
         status [<run folder>]: prints whether a session is live and whether the last restore finished.
