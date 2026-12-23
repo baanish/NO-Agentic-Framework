@@ -218,6 +218,10 @@ public sealed class Plugin : BaseUnityPlugin
             HangarMenu.WriteSample(w);
         };
 
+        // The game's own Dispose never runs on a quit, and a command the side thread parses once the engine has unloaded its
+        // scripting classes crashes the game.
+        Application.quitting += ServerRemoteCommands.GetOrCreate().Dispose;
+
         // The command table is a plain Dictionary read from the server's side thread, so it is filled here, before the
         // header tells the runner it may connect.
         ServerRemoteCommands.GetOrCreate().AddCommands(new List<ServerCommand>

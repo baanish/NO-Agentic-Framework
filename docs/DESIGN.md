@@ -196,6 +196,7 @@ Accepted costs, all checked in ServerRemoteCommands.cs:
 - No token: loopback only, and the plugin acts only with `-agentic` in offline single player.
 - The startup line always says port 7779, whatever port was passed (CommandLineArgParser.cs:435); the listener uses the real one.
 - `Commands` is a plain Dictionary, so the plugin registers in Awake and the runner connects only after the trace header appears.
+- The game's own `Dispose` of the server waits on a UniTask loop that never resumes once the game quits (CommandLineArgParser.cs:601-611). A runner poll parsed after the engine unloads its scripting classes then crashes the game (0xC0000005 under `JsonUtility.FromJson`), so the plugin disposes the server on `Application.quitting`.
 
 **Rejected.**
 - Own `HttpListener` with a token: proven inside NO's Mono (NOXMFD), but about 100 lines of server and threading to own. It stays the fallback if a game update drops `ServerRemoteCommands`; only `Channel.cs` would change.
