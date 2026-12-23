@@ -11,7 +11,23 @@ internal static class CameraRulesTests
         ("camera's arguments: orbit, attached, free and cockpit take all of theirs, game none; numbers finite, distance above 0, pitch inside 90 either way, a cockpit look inside the game's head limits; lint names the target", Args),
         ("a camera target type@faction picks a unit by its type and faction, which lint takes without a mission name", TypeAtFaction),
         ("blend_s and fov_deg on an orbit, an attached or a free camera, look_at in place of a free camera's angles; lint names the look_at unit", BlendLookAtFov),
+        ("a camera blend carries the incoming speed through a reversal and lands at rest", BlendMotion),
     };
+
+    static void BlendMotion()
+    {
+        static float Position(float elapsed, float speed)
+        {
+            var (ease, carry) = CameraRules.Blend(elapsed, 4);
+            return 20 - 40 * ease + speed * carry;
+        }
+
+        Expect(Position(2, 16) == 8, "halfway through a reversal, carry 8 degrees of the incoming sweep");
+        Expect(Math.Abs((Position(0.001f, 348) - 20) / 0.001f - 348) < 0.2, "start with the chase camera's speed");
+        Expect(Math.Abs(Position(3.999f, 348) + 20) < 0.0002, "ease to a stop");
+        Expect(Position(1, 0) == 13.75f, "a stationary start keeps the original smoothstep");
+        Expect(CameraRules.Blend(0, 4) == (0, 0) && CameraRules.Blend(4, 4) == (1, 0) && CameraRules.Blend(0, 0) == (1, 0), "frozen, landed, cut");
+    }
 
     static string? Error(params (string Key, string Value)[] args) => CameraRules.ArgsError(args.ToDictionary(a => a.Key, a => a.Value));
 
