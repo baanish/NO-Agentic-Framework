@@ -240,7 +240,8 @@ internal sealed class SharedPc : IDisposable
         }
     }
 
-    static void EndDead(SessionMarker? marker, Action<string> say, string? except = null) => Runs(marker).Where(r => !r.Live && r.File != except).ToList().ForEach(r => End(r, Interactive.GoneEnding, say));
+    /// <summary>Under session.lock, before a run leaves: a dead one still registered would leave the restore to a run that never comes.</summary>
+    internal static void EndDead(SessionMarker? marker, Action<string> say, string? except = null) => Runs(marker).Where(r => !r.Live && r.File != except).ToList().ForEach(r => End(r, Interactive.GoneEnding, say));
 
     /// <summary>
     /// Ends a registered run whose runner and game are both gone, under session.lock: its logs, story and record as

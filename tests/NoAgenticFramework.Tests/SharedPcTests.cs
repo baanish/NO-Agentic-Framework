@@ -24,6 +24,7 @@ internal static class SharedPcTests
         ("a folder holds one shared run, and the PC's limit counts every folder's", FolderAndLimit),
         ("stop and call pick the run started in their folder and otherwise refuse with the list", PickRun),
         ("stop and call act only on the shared launch started here, and the other plays on", StopOne),
+        ("stop on the only live run also ends the ones that died beside it, and restores", StopSweeps),
         ("stop on a shared scripted run waits for its runner to exit, and fails when it never left", StopScripted),
         ("an unreadable run file and a dead run beside the only live one block neither the restore nor --any-folder", BrokenFile),
         ("settings changed by hand during a shared session stay, also when a run joined after", PlayedByHand),
@@ -219,6 +220,8 @@ internal static class SharedPcTests
         Pc.Quit(pc.Play(run));
         Expect(Leave(run).Count == 0 && !pc.Restored && !orphan.HasExited, "the live game keeps its settings");
         ExpectRefused(Pc.NextCommand, "runs started with --share are playing on this PC");
+        Directory.SetCurrentDirectory(pc.Folder("a"));
+        ExpectContains(Printed(() => Interactive.Call("ready", [])), "a scripted run whose runner is gone; no-agentic stop ends it");
         Pc.Quit(orphan);
         Pc.NextCommand();
         Expect(pc.Restored && pc.Ended, "restored once the orphan is gone");
@@ -335,6 +338,20 @@ internal static class SharedPcTests
         Pc.Quit(theirs);
         Pc.NextCommand();
         Expect(pc.Restored && pc.Ended, "the last one's recovery restores");
+    }
+
+    static void StopSweeps()
+    {
+        using var pc = new Pc();
+        var idle = pc.Join("a", Session.Launch);
+        var gone = pc.Play(idle);
+        var live = pc.Join("b", Session.Launch);
+        pc.Play(live, seconds: 4);
+        Pc.Die(idle);
+        Pc.Die(live);
+        Pc.Quit(gone);
+        Expect(Interactive.Stop(anyFolder: false) == 0 && pc.Restored && pc.Ended, "no game is left, so stop restores");
+        Expect(Game.MissionNames().Count == 0, "the dead run's mission folder goes too");
     }
 
     static string Printed(Action act)

@@ -36,9 +36,9 @@ internal static class Interactive
             if (shared.Any(r => r.Live))
             {
                 var run = SharedPc.Pick(shared, Directory.GetCurrentDirectory(), anyFolder: false);
-                if (run.RunnerAlive || !run.GameAlive)
+                if (run.Marker.Kind != Session.Launch || run.RunnerAlive || !run.GameAlive)
                 {
-                    return NotDelivered($"the shared run started here takes no calls ({(run.RunnerAlive ? "a scripted run, or a launch still booting" : "its game has exited; no-agentic stop ends it")}): {run}");
+                    return NotDelivered($"the shared run started here takes no calls ({(run.RunnerAlive ? "a scripted run, or a launch still booting" : $"{(run.GameAlive ? "a scripted run whose runner is gone" : "its game has exited")}; no-agentic stop ends it")}): {run}");
                 }
 
                 marker = run.Marker;
@@ -219,6 +219,7 @@ internal static class Interactive
             return Finished($"another command has already ended {name}");
         }
 
+        SharedPc.EndDead(Session.ReadMarker(), Console.WriteLine, except: run.File);
         return SharedPc.End(run, "stop, " + how, Console.WriteLine, exits) ? 0 : 2;
     }
 
