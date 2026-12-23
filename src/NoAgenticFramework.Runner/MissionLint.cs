@@ -12,6 +12,7 @@ public static class MissionLint
 {
     const int JsonVersion = 6;
     const int DialogueBox = 7, EndGame = 8;
+    enum MountType { Empty, Weapon, Cargo }
 
     /// <summary>
     /// Each map the game loads, by the name it shows, with the MapKey paths that load it, from its MapDetails assets (JsonKey.Path
@@ -142,13 +143,15 @@ public static class MissionLint
             string at = $"aircraft {Text(aircraft, "UniqueName")} ({Text(aircraft, "type")}).savedLoadout.Selected";
             if (loadout.ValueKind != JsonValueKind.Object || !loadout.TryGetProperty("Selected", out var selected) || selected.ValueKind != JsonValueKind.Array)
             {
-                errors.Add($"{at}: needs an array of {{ \"Key\": \"<mount key>\" }} entries, or [] for the default loadout");
+                errors.Add($"{at}: needs an array with one entry per hardpoint set, or [] for the default loadout");
                 continue;
             }
 
-            if (selected.EnumerateArray().Any(e => e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("Key", out var key) || key.ValueKind != JsonValueKind.String))
+            int firstBad = selected.EnumerateArray().TakeWhile(LoadsAsMount).Count();
+            if (firstBad < selected.GetArrayLength())
             {
-                errors.Add($"{at}: each entry needs a string Key (\"\" for an empty hardpoint set)");
+                errors.Add($"{at}[{firstBad}]: the game can't load this entry; use {{ \"Type\": \"Weapon\", \"Key\": \"<mount key>\" }}, {{ \"Type\": \"Empty\" }}, "
+                    + "{ \"Type\": \"Cargo\", \"Cargo\": [\"<unit key>\"] }, or a \"Key\" alone (\"\" for an empty hardpoint set)");
             }
             else if (selected.GetArrayLength() > 0 && hardpointCount is not null)
             {
@@ -162,6 +165,27 @@ public static class MissionLint
 
         return errors;
     }
+
+    /// <summary>
+    /// Whether the game loads a savedLoadout entry: what NewtonsoftHelper.SavedMountJsonConverter reads, less three entries
+    /// the game then throws on: a null entry (SavedLoadout.CreateLoadout), a Weapon with no Key
+    /// (MissionVersionUpgrade.ConvertRemovedCargoMounts) and a null Cargo unit (UnitCargo.SpawnFromLoadout).
+    /// </summary>
+    static bool LoadsAsMount(JsonElement entry)
+    {
+        if (entry.ValueKind != JsonValueKind.Object) return false;
+        bool hasKey = entry.TryGetProperty("Key", out var key) && key.ValueKind != JsonValueKind.Null;
+        if (!entry.TryGetProperty("Type", out var type)) return !hasKey || ReadsAsText(key);
+        return Enum.TryParse<MountType>(type.ToString(), ignoreCase: true, out var mount) && mount switch
+        {
+            MountType.Empty => true,
+            MountType.Weapon => hasKey && ReadsAsText(key),
+            MountType.Cargo => List(entry, "Cargo").All(ReadsAsText),
+            _ => false,
+        };
+    }
+
+    static bool ReadsAsText(JsonElement value) => value.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False;
 
     /// <summary>
     /// The UniqueNames a sample's contacts can carry: every unit the mission places (Mission.cs), but the player's

@@ -1,0 +1,33 @@
+{
+  "JsonVersion": 6,
+  "objectives": [{ "Type": "None", "UniqueName": "Mission Start" }],
+  "aircraft": [
+    {
+      "type": "mod_jet",
+      "UniqueName": "Saved",
+      "playerControlled": true,
+      "savedLoadout": {
+        "Selected": [
+          {
+            "Type": "Weapon",
+            "Key": "gun"
+          },
+          {
+            "Type": "Empty"
+          },
+          {
+            "Type": "Cargo",
+            "Cargo": [
+              "MunitionsPallet1",
+              "MunitionsPallet1"
+            ]
+          },
+          {
+            "Type": "Cargo",
+            "Cargo": []
+          }
+        ]
+      }
+    }
+  ]
+}
