@@ -899,10 +899,11 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
     across divided by it, so 1 shows 81.92 km, 4 shows 20.48 km, 16 shows 5.12 km and 40 shows
     2.05 km. To frame an area, divide 81.92 by its width in km. The wheel stops at 1 and 40, so lint
     refuses a value outside them. The map opens at 2.
-  - `center` puts that unit's icon in the middle of the panel and leaves the map there while the unit
-    and the player move. Without it, the map keeps following the player. An enemy's icon is where the
-    player's side last tracked it. The step is refused, with the map left as it was, when the unit is
-    not alive, has no icon on the player's map or is too far off the map for the game to pan to.
+  - `center` puts that unit's icon in the middle of the panel and leaves the map there while the
+    unit and the player move. A newly opened map follows the player without it. An enemy's icon is
+    where the player's side last tracked it. An observer has no `unit:own`. The step is refused,
+    with the map left as it was, when the unit is not alive, has no icon on the player's map or is
+    too far off the map for the game to pan to.
   - Pass both for a picture that repeats: an open map keeps whichever one a step leaves out.
 - `hold=<action> dir=+|- seconds=<s>` holds a button on the framework's Rewired controller, for a
   check whose subject is the input path itself. Any of the game's Rewired actions holds as a button,

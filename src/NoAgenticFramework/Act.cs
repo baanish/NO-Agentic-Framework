@@ -302,8 +302,13 @@ internal static class Act
         if (args.TryGetValue(CommandArgs.Zoom, out var zoom))
         {
             map.SetZoomLevel(float.Parse(zoom, CultureInfo.InvariantCulture));
+        }
 
-            // The game resizes a fifth of the icons a frame and the airbases ten times a second, so a shot taken at once would mix two zooms.
+        if (args.Count > 1)
+        {
+            // The game refreshes a fifth of the icons a frame and the airbases ten times a second, so a shot taken at once would mix
+            // old places and sizes with new ones. Maximize leaves the map turned to the player's heading until its next Update.
+            map.mapImage.transform.localEulerAngles = Vector3.zero;
             foreach (var icon in map.mapIcons)
             {
                 icon.UpdateIcon(map.mapDisplayFactor, 1f / map.mapImage.transform.localScale.x, map.mapImage.transform, true);
