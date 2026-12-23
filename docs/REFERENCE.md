@@ -776,6 +776,11 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   kind records it. A batch member and each queue run end their game as a single run does. All three
   fields stay null while the game runs and whenever `exited_utc` does, since no process handle
   outlives a runner that didn't see the exit.
+- A crashed game's `games` entry also has `crash_module`, the module it faulted in, when Windows'
+  Application log holds an Application Error event with that game's PID, exact start time and exit
+  code (a crash told by a dump alone needs no matching code). The story's `Exit:` line and the
+  verdict's reason then name it: `crashed with 0xC0000409 in UnityPlayer.dll`. With no such event
+  the field is left out and nothing is named. It never changes the outcome.
 - After a kill the runner waits up to 60 s for Windows to finish ending the game, since the restore
   refuses while any Nuclear Option is listed. If one still is, the run is INCONCLUSIVE `harness:`
   with its PID, which `games` lists when it is the run's own, and the next command after it is gone

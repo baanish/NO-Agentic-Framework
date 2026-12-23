@@ -1,6 +1,10 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Xml;
+using System.Xml.Linq;
 using NoAgenticFramework.Shared;
 
 namespace NoAgenticFramework.Runner;
@@ -38,6 +42,10 @@ internal sealed class RunGame
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool CrashDump { get; private set; }
 
+    /// <summary>The file name of the module Windows says a crash faulted in; null, and left out, when Windows logged none for this process.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CrashModule { get; set; }
+
     /// <summary>The entry for a game just started. A Steam launch's game, opened by PID, already holds the handle the times need.</summary>
     public static RunGame Launched(string? peer, Process game) => new() { Peer = peer, Pid = game.Id, LaunchedUtc = game.StartTime.ToUniversalTime() };
 
@@ -49,7 +57,7 @@ internal sealed class RunGame
 
     public void Stamp(GameEnd end) => (ExitedUtc, ExitCode, ExitCause) = (end.Utc, end.Code, end.Cause);
 
-    static void CheckDumps(IReadOnlyList<RunGame> games, string runDir)
+    static void CheckCrashes(IReadOnlyList<RunGame> games, string runDir)
     {
         foreach (var game in games.Where(g => g.ExitCause == GameExit.Itself && g.Crashed == false))
         {
@@ -59,11 +67,56 @@ internal sealed class RunGame
                 new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
                 .Any(path => File.GetLastWriteTimeUtc(path) >= game.LaunchedUtc);
         }
+
+        foreach (var game in games.Where(g => g.Crashed == true))
+        {
+            game.CrashModule ??= FaultingModule(ApplicationErrors(), game);
+        }
+    }
+
+    /// <summary>The newest Application Error events (ID 1000) in Windows' Application log as XML, newest first; empty when they can't be read.</summary>
+    static string ApplicationErrors()
+    {
+        try
+        {
+            return Game.Tool("wevtutil", ["qe", "Application", "/q:*[System[Provider[@Name='Application Error'] and EventID=1000]]", "/rd:true", "/c:50", "/f:xml", "/e:Events"]) is (0, var events, _) ? events : "";
+        }
+        catch (Win32Exception)
+        {
+            return "";
+        }
+    }
+
+    /// <summary>
+    /// The faulting module of the newest event that is this game's own: its PID and its exact start time, since Windows reuses
+    /// PIDs, and its exit code, unless a dump alone told the crash. Null with no such event, or when Windows knew no module.
+    /// </summary>
+    internal static string? FaultingModule(string applicationErrors, RunGame game)
+    {
+        XNamespace ns = "http://schemas.microsoft.com/win/2004/08/events/event";
+        try
+        {
+            foreach (var data in XDocument.Parse(applicationErrors).Descendants(ns + "EventData"))
+            {
+                string Field(string name) => data.Elements(ns + "Data").FirstOrDefault(d => (string?)d.Attribute("Name") == name)?.Value ?? "";
+                long Hex(string name) => long.TryParse(Field(name).Replace("0x", ""), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long value) ? value : 0;
+                if (Hex("ProcessId") == game.Pid && Hex("ProcessCreationTime") == game.LaunchedUtc.Ticks - DateTime.FromFileTimeUtc(0).Ticks
+                    && (game.CrashDump || (int)Hex("ExceptionCode") == game.ExitCode))
+                {
+                    return Field("ModuleName") is "" or "unknown" ? null : Field("ModuleName");
+                }
+            }
+        }
+        catch (XmlException)
+        {
+        }
+
+        return null;
     }
 
     public static Verdict? UnexpectedExit(IReadOnlyList<RunGame> games, string runDir, IReadOnlyList<PeerSpec>? peers = null)
     {
-        CheckDumps(games, runDir);
+        CheckCrashes(games, runDir);
         var early = games.Where(g => g.ExitCause == GameExit.Itself).ToList();
         var exited = early.FirstOrDefault(g => g.Crashed == true) ?? early.FirstOrDefault(g => g.ExitCode != 0)
             ?? early.FirstOrDefault(g => peers?.Any(p => p.Name == g.Peer && p.Bare) != true);
@@ -98,7 +151,7 @@ internal sealed class RunGame
             game.Stamp(exits[game.Pid]);
         }
 
-        if (runDir is not null) CheckDumps(games, runDir);
+        if (runDir is not null) CheckCrashes(games, runDir);
         record["games"] = games;
         return games;
     }
@@ -133,11 +186,13 @@ internal static class GameExit
 
     static bool Fault(int code) => (uint)code >= 0xC0000000;
 
+    static string Module(RunGame game) => game.CrashModule is { } module ? $" in {module}" : "";
+
     /// <summary>One game's end in words, with a crash's or a shutdown fault's code in hex.</summary>
     public static string Describe(RunGame game) => (game.ExitCode, game.ExitCause) switch
     {
-        ({ } c, { } k) when Crashed(c, k) => $"crashed with 0x{(uint)c:X8}",
-        ({ } c, Itself) when game.CrashDump => $"crashed (Unity dump, exit code {c})",
+        ({ } c, { } k) when Crashed(c, k) => $"crashed with 0x{(uint)c:X8}{Module(game)}",
+        ({ } c, Itself) when game.CrashDump => $"crashed{Module(game)} (Unity dump, exit code {c})",
         (_, Killed) => "killed by the runner",
         ({ } c, Quit) when Fault(c) => $"quit when the runner asked, then faulted while shutting down with 0x{(uint)c:X8}",
         ({ } c, Quit) => $"quit when the runner asked, code {c}",
