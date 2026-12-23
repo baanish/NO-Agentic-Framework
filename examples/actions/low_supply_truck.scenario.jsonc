@@ -1,0 +1,19 @@
+// Actions: a munitions truck spawned nearly empty beside one left as the game spawns it, each store read back.
+// supply_kg takes 0 to the type's full store; a unit with no store, such as the transport truck Truck2-T, is refused by name.
+// The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/actions/low_supply_truck.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1 for Primeva, 3,000 m MSL, heading 0, over land
+  "mods": "clean",
+  "timeout": 60,
+  "steps": [
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "spawn": { "kind": "vehicle", "type": "Truck2-M", "faction": "Primeva", "back_m": -8000, "name": "Low", "supply_kg": 10 } },
+    { "spawn": { "kind": "vehicle", "type": "Truck2-M", "faction": "Primeva", "back_m": -8000, "left_m": 50, "name": "Full" } },
+    { "require": { "all": [ { "path": "truth.units.Low.alive", "eq": true }, { "path": "truth.units.Full.alive", "eq": true } ] }, "within": 5, "label": "both trucks are up" },
+    { "sleep": 5 },
+    { "check": { "path": "truth.units.Low.supply_kg", "eq": 10 }, "label": "Low has 10 kg left" },
+    { "check": { "path": "truth.units.Full.supply_kg", "gt": 10 }, "label": "Full keeps the store its type spawns with" },
+    { "record": { "path": "truth.units.Full.supply_kg" }, "label": "a full truck's store, kg" },
+  ],
+}

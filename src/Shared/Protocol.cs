@@ -334,7 +334,7 @@ public static class CommandNames
         {
             CommandArgs.Kind, CommandArgs.Type, CommandArgs.Faction, CommandArgs.Target, CommandArgs.BackM, CommandArgs.LeftM, CommandArgs.DownM,
             CommandArgs.SpeedMps, CommandArgs.Name, CommandArgs.HoldFire, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.Livery, CommandArgs.NearestSea,
-            CommandArgs.AirDefence, CommandArgs.Guide,
+            CommandArgs.AirDefence, CommandArgs.Guide, CommandArgs.SupplyKg,
         },
         [Config] = new[] { CommandArgs.Guid, CommandArgs.Section, CommandArgs.Key, CommandArgs.Value },
         [Watch] = new[] { CommandArgs.Ui, CommandArgs.UiContainer, CommandArgs.AbsentOk },
@@ -398,6 +398,8 @@ public static class CommandArgs
     public const string AirDefence = "air_defence";
     /// <summary>A spawned missile's launching unit: its radar lights the target for a semi-active radar missile, which without one detonates at spawn (SARHSeeker.cs).</summary>
     public const string Guide = "guide";
+    /// <summary>What a spawned supplier has left in its ammunition store, kg (Rearmer.Capacity), from 0 to the full store its type spawns with.</summary>
+    public const string SupplyKg = "supply_kg";
     public const string LeftM = "left_m";
     public const string DownM = "down_m";
     public const string SpeedMps = "speed_mps";
@@ -1644,6 +1646,9 @@ public static class TruthFields
     /// </summary>
     public const string TrackErrorM = "track_error_m";
 
+    /// <summary>What a supplier has left in its ammunition store, kg (Rearmer.Capacity); absent for a unit with no store.</summary>
+    public const string SupplyKg = "supply_kg";
+
     /// <summary>A side hostile to the player (not the unit's own) holds a track on it, live or outdated (FactionHQ.trackingDatabase).</summary>
     public const string SeenByEnemy = "seen_by_enemy";
 
@@ -1713,7 +1718,7 @@ public static class TruthFields
         P(AiList, SampleFields.Pos, SampleFields.Z), P(AiList, SampleFields.RangeM), P(AiList, PointsReached), AiList + "." + NearestRangeM,
         UnitList + "." + SampleFields.Count, P(UnitList, SampleFields.Id), P(UnitList, SampleFields.Pos, SampleFields.X), P(UnitList, SampleFields.Pos, SampleFields.Y),
         P(UnitList, SampleFields.Pos, SampleFields.Z), P(UnitList, SampleFields.VelMps, SampleFields.X), P(UnitList, SampleFields.VelMps, SampleFields.Y),
-        P(UnitList, SampleFields.VelMps, SampleFields.Z), P(UnitList, SampleFields.RangeM), P(UnitList, TrackErrorM), P(UnitList, SeenByEnemyAgeS),
+        P(UnitList, SampleFields.VelMps, SampleFields.Z), P(UnitList, SampleFields.RangeM), P(UnitList, TrackErrorM), P(UnitList, SeenByEnemyAgeS), P(UnitList, SupplyKg),
         MissileList + "." + SampleFields.Count, P(MissileList, SampleFields.Id), P(MissileList, SampleFields.RangeM), SeenByEnemyAgePath,
         OwnMissileList + "." + SampleFields.Count, P(OwnMissileList, SampleFields.Id), P(OwnMissileList, SampleFields.Pos, SampleFields.X),
         P(OwnMissileList, SampleFields.Pos, SampleFields.Y), P(OwnMissileList, SampleFields.Pos, SampleFields.Z), P(OwnMissileList, SampleFields.RangeM), P(OwnMissileList, ClosingMps),
