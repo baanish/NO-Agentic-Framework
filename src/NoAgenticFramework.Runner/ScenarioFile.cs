@@ -946,7 +946,7 @@ public static class ScenarioFile
         Line("  instead of a comparator", new[] { """{ "path": "contacts.S1.live", "missing": true }""" });
         Line("  event fields", new[] { "since" }.Concat(EventNames.Fields.Values.SelectMany(f => f)).Distinct());
         Line("  a number event field takes a number, or an object of one comparator", BoundKeys);
-        Line("  log fields (since can name a mark before restart, or \"launch\" for every line since the game started)", LogKeys.Skip(1));
+        Line("  log fields (since can name a mark before restart, or \"launch\" to read from the game's start)", LogKeys.Skip(1));
         Line("  record fields (a path, an event's field since a mark with the event's filters, or a named value without its comparator)", RecordKeys);
         foreach (var (check, fields) in NamedCheckFields)
         {

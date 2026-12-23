@@ -869,15 +869,15 @@ unreadable, so `not` over it stays false. As a `record`, leave the comparator ou
 it counts from.
 
 A log step sees only lines written after its window opens. A line a plugin prints while it loads
-lands before every step and mark, so give the check `"since": "launch"`, which reads from the game's
-launch:
+lands before every step and mark, so use a `check`, `require` or `wait` with `"since": "launch"`,
+which reads from the game's launch:
 
 ```jsonc
 { "check": { "log": "^My Mod 1.2.0 loaded$", "source": "My Mod", "since": "launch" } }
 ```
 
-Without it the check fails, and its message names `"since": "launch"`. Only `log` conditions take
-`"launch"`; `examples/fixture/startup_log.scenario.jsonc` is one to copy. Copy each regex from a line
+Without it the check fails, and its message names `"since": "launch"`. Only a `log` condition takes
+`"launch"`, not a `log` step; `examples/fixture/startup_log.scenario.jsonc` is one to copy. Copy each regex from a line
 the mod really emitted (from a run's `LogOutput.log`), not from the source code's format string.
 
 ## Read a mod's own state, and check it in C#

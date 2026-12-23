@@ -426,8 +426,8 @@ public sealed class LogCondition : Condition
     string StartupNote(ConditionScope scope, int from, TraceRecord sample)
     {
         var startup = new ConditionScope(scope.Records.Take(from).TakeWhile(r => r.Kind != RecordKinds.Sample).ToList(), 0);
-        return Lines(startup, 0, sample, Source).Any(l => Pattern.IsMatch(l.Line))
-            ? $"; one was logged while the game started (\"since\": \"{ConditionScope.Launch}\" reads from the game's launch)" : "";
+        return Since != ConditionScope.Launch && Lines(startup, 0, sample, Source).Any(l => Pattern.IsMatch(l.Line))
+            ? $"; one was logged while the game started (a check, require or wait with \"since\": \"{ConditionScope.Launch}\" reads from the game's launch)" : "";
     }
 
     /// <summary>Each line of the log records from <paramref name="from"/> up to <paramref name="sample"/>, from <paramref name="source"/> or any but the framework's own.</summary>
