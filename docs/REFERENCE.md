@@ -300,7 +300,8 @@ assertions stay in SI.
   peer, restores the PC once and writes the stories. An interrupted run or batch member ends
   `INCONCLUSIVE owner: stopped by no-agentic stop`. Finished members keep their verdicts. `stop`
   waits up to 120 s for the runner to confirm the restore. A timeout leaves the runner in charge.
-  Check `no-agentic status` before starting another run.
+  Check `no-agentic status` before starting another run. Without `--share`, if the runner left no
+  verdict or batch summary, `stop` exits 2 and says the restore isn't confirmed.
 - After `launch`, `no-agentic stop` quits the game if it is still running and restores the session
   even if the game already exited. It writes the launch session's `story.md` with every call in time
   order and no verdict. For either kind of session, `stop` exits 0 if the session ends with
@@ -2459,8 +2460,9 @@ only the command that needs it, and `ready` names it.
   snapshotted file byte for byte and each created file gone. Anything left is INCONCLUSIVE
   `harness:`, and the next command retries. When a snapshotted file, `snapshot.json` or `live.json`
   is gone from the run folder, a retry can't help: the run is INCONCLUSIVE `harness:` naming what to
-  check by hand, its session ends, and a `stop` that ends it exits 2. When the whole `snapshot/`
-  folder is gone, the session stays and every command retries until the folder is back.
+  check by hand, its session ends, and a `stop` that ends it exits 2. The same holds when the whole
+  `snapshot/` folder or the run folder is gone. With `live.json` but no `snapshot/`, the restore
+  removes only the framework DLL. It leaves even configs the run created, in case the player changed them.
 - A file BepInEx or a mod creates under `config/` or `cache/` during the run (a first-run config) is
   named in the restore lines and left, unchecked. A plugin's config that a config step or
   `call config` sets a value in is the run's, listed and deleted when it did not exist before.

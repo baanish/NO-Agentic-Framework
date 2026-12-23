@@ -14,6 +14,7 @@ internal static class SessionTests
         ("a scripted run whose runner exited while its game runs is stop's alone", OrphanedRun),
         ("stop refuses a live session started in another folder and names it, and takes one from its own folder or an older runner", StopOtherFolder),
         ("a scripted stop outranks a failed check", OperatorStop),
+        ("stop from another shell calls a restore verified only when the run left a verdict or its batch a summary", RestoreConfirmed),
         ("batch members take the stop request from the batch folder", BatchStop),
         ("a session whose game is gone refuses no command, since Take recovers it first", GameGone),
         ("an interrupted marker rewrite leaves the previous recovery record intact", MarkerRewrite),
@@ -35,6 +36,16 @@ internal static class SessionTests
         var verdict = Verdict.Decide([new StepResult(StepKinds.Check, "check", Outcome.Fail, 1, "failed"), stop!], 1, []);
         Expect(verdict.Outcome == Outcome.Inconclusive, "a stop cannot fail the mod");
         ExpectText(verdict.Reason, "owner: stopped by no-agentic stop");
+    }
+
+    static void RestoreConfirmed()
+    {
+        foreach (var (folder, exit, word) in new[] { (Path.Combine("queue", "stopped"), 2, "INCONCLUSIVE harness:"), (Path.Combine("queue", "failure"), 0, "verified"), ("restored-batch", 0, "verified") })
+        {
+            var said = new List<string>();
+            ExpectText($"{folder}: {Interactive.ConfirmRestore(Fixture(folder), said.Add)}", $"{folder}: {exit}");
+            ExpectContains(said.Single(), word);
+        }
     }
 
     static void BatchStop()

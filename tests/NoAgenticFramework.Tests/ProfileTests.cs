@@ -35,6 +35,8 @@ internal static class ProfileTests
         ("a lost snapshot of a mod-written file prevents a verified live restore", LostSnapshot),
         ("a live run whose restore records are lost ends INCONCLUSIVE naming what to check, or keeps its failure with a note, and closes its session", LostRestoreRecords),
         ("the end or recovery of a live launch session is not whole when it lost its run folder or a snapshotted file, but for the log after hand play", EndAfterLostSnapshot),
+        ("a live run whose snapshot folder is lost ends INCONCLUSIVE and closes its session, deleting only the framework's DLL", LostSnapshotFolder),
+        ("a launched live session that lost both restore lists, or its run folder and the framework's, ends naming what to check in the install", LostEveryRestoreRecord),
         ("live refuses a framework folder it did not make and an install whose BepInEx never ran, and a restore with no live.json changes nothing and names the folder", LiveTouchesOnlyItsOwn),
         ("a restore after hand play leaves that play's LogOutput.log, whether or not the install had one before the run", LiveLeavesAHandPlayLog),
         ("a live restore never deletes a config the install had, even when its snapshot copy is lost, and still deletes one the run created", LostSnapshotKeepsConfigs),
@@ -440,6 +442,65 @@ internal static class ProfileTests
             bool told = recovered ? Interactive.Recover(marker, said.Add) : Interactive.End(marker, "stop, quit", handPlay, said.Add) is (true, true);
             string at = $"lost '{lost}', recovered {recovered}, hand play {handPlay}";
             ExpectText($"{at}: whole {told}, INCONCLUSIVE {said.Any(l => l.Contains("INCONCLUSIVE"))}", $"{at}: whole {whole}, INCONCLUSIVE {!whole}");
+        }
+    }
+
+    static void LostSnapshotFolder()
+    {
+        foreach (bool listLost in new[] { false, true })
+        {
+            using var fake = new Fake();
+            string run = Directory.CreateDirectory(fake.P("run")).FullName, bep = Path.Combine(fake.Game, "BepInEx"), dll = Path.Combine(bep, "plugins", "NoAgenticFramework", "NoAgenticFramework.dll");
+            LiveInstall.Prepare(run, fake.Game, fake.Framework, [], [new(MyMod, "General", "On", "true")], []);
+            File.WriteAllText(Path.Combine(bep, "config", MyMod + ".cfg"), "set by the player since");
+            string[] Files() => Directory.GetFiles(bep, "*", SearchOption.AllDirectories).Where(f => f != dll).Select(f => $"{f}={Convert.ToBase64String(File.ReadAllBytes(f))}").ToArray();
+            var before = Files();
+            Directory.Delete(Path.Combine(run, "snapshot"), recursive: true);
+            if (listLost)
+            {
+                File.Delete(Path.Combine(run, "snapshot.json"));
+            }
+
+            var results = new List<StepResult>();
+            bool released = false;
+            var restore = RunEnding.Restore(() => released = true, new SessionMarker(Session.Run, run, "", LiveGameDir: fake.Game), Game.MissionNames(), results.Add);
+            ExpectText($"snapshot.json lost {listLost}: {released} {string.Join(" | ", results.Select(r => $"{r.Kind} {r.Label} {r.Outcome}"))}",
+                $"snapshot.json lost {listLost}: True {StepKinds.Gate} {Verdict.RestoreLabel} {Outcome.Inconclusive}");
+            foreach (string named in new[] { bep, "plugins/NoAgenticFramework", "config", "cache", "LogOutput.log" })
+            {
+                ExpectContains(results[0].Detail, named);
+            }
+
+            ExpectText(string.Join(", ", (List<string>)restore["install"]), "removed BepInEx/plugins/NoAgenticFramework/NoAgenticFramework.dll");
+            Expect(!Directory.Exists(Path.GetDirectoryName(dll)), "the framework is out of the install");
+            ExpectText(string.Join("\n", Files()), string.Join("\n", before));
+        }
+    }
+
+    static void LostEveryRestoreRecord()
+    {
+        foreach (bool folderLost in new[] { false, true })
+        {
+            using var fake = new Fake();
+            string run = Directory.CreateDirectory(fake.P("run")).FullName;
+            LiveInstall.Prepare(run, fake.Game, fake.Framework, [], [], []);
+            if (folderLost)
+            {
+                Directory.Delete(run, recursive: true);
+                Directory.Delete(fake.P(@"game\BepInEx\plugins\NoAgenticFramework"), recursive: true);
+            }
+            else
+            {
+                File.Delete(Path.Combine(run, "live.json"));
+                File.Delete(Path.Combine(run, "snapshot.json"));
+            }
+
+            string before = fake.InstallState();
+            var said = new List<string>();
+            var ended = Interactive.End(new SessionMarker(Session.Launch, run, "", GamePid: 1, Written: DateTime.UtcNow, LiveGameDir: fake.Game), "stop, quit", playedSince: false, said.Add);
+            string named = $"check in {Path.Combine(fake.Game, "BepInEx")} by hand: plugins/NoAgenticFramework, config, cache and LogOutput.log";
+            ExpectText($"run folder lost {folderLost}: {ended}, named {said.Any(l => l.Contains("INCONCLUSIVE") && l.EndsWith(named))}", $"run folder lost {folderLost}: (True, False), named True");
+            ExpectText(fake.InstallState(), before);
         }
     }
 

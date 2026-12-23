@@ -357,10 +357,10 @@ public static class LiveInstall
 
     internal static bool SnapshotComplete(string runDir) => LostFiles(runDir) is { Count: 0 };
 
-    /// <summary>The snapshotted files no longer in the run's snapshot/; null when live.json or snapshot.json is gone or unreadable.</summary>
+    /// <summary>The snapshotted files no longer in the run's snapshot/; null when that folder, live.json or snapshot.json is gone or unreadable.</summary>
     static List<string>? LostFiles(string runDir)
     {
-        if (!File.Exists(Path.Combine(runDir, Created))) return null;
+        if (!File.Exists(Path.Combine(runDir, Created)) || !Directory.Exists(Path.Combine(runDir, "snapshot"))) return null;
         try
         {
             return JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(runDir, SnapshotFiles)))
@@ -375,9 +375,10 @@ public static class LiveInstall
     /// <summary>
     /// What in the install's BepInEx a finished restore could not put back or check because the snapshot isn't whole, for a
     /// person to look at; null when it is whole, or when the run wrote nothing into the install. With <paramref name="takeLog"/>
-    /// false the install's LogOutput.log is a hand play's, so its lost snapshot doesn't matter.
+    /// false the install's LogOutput.log is a hand play's, so its lost snapshot doesn't matter. <paramref name="launched"/> says
+    /// the run launched its game, so it did write into the install, whatever is left to show it.
     /// </summary>
-    internal static string? Unrestored(string runDir, string gameDir, bool takeLog)
+    internal static string? Unrestored(string runDir, string gameDir, bool takeLog, bool launched)
     {
         if (LostFiles(runDir) is { } lost)
         {
@@ -385,8 +386,8 @@ public static class LiveInstall
             return named.Count == 0 ? null : string.Join(", ", named);
         }
 
-        bool wrote = Directory.Exists(runDir) ? File.Exists(Path.Combine(runDir, Created)) || File.Exists(Path.Combine(runDir, SnapshotFiles))
-            : Directory.Exists(Path.Combine(gameDir, "BepInEx", FrameworkFolder));
+        bool wrote = launched || (Directory.Exists(runDir) ? File.Exists(Path.Combine(runDir, Created)) || File.Exists(Path.Combine(runDir, SnapshotFiles))
+            : Directory.Exists(Path.Combine(gameDir, "BepInEx", FrameworkFolder)));
         return wrote ? "plugins/NoAgenticFramework, config, cache and LogOutput.log" : null;
     }
 
@@ -450,7 +451,9 @@ public static class LiveInstall
     /// the framework did not create it. With <paramref name="takeLog"/> false the game was played by hand since, so the
     /// install's LogOutput.log is that play's and is left alone. Throws when anything still differs, so the session stays for
     /// the next command to retry. Does nothing for a run that never finished its snapshot, since nothing in the install was
-    /// written before it, and names what to check by hand when live.json is gone with the framework still installed.
+    /// written before it, and names what to check by hand when live.json is gone with the framework still installed. When the
+    /// snapshot folder is gone, it deletes the framework's own DLL and leaves every other file, since a config live.json lists
+    /// may hold what the player set since.
     /// </summary>
     public static List<string> Restore(string runDir, string gameDir, bool takeLog = true)
     {
@@ -473,8 +476,9 @@ public static class LiveInstall
         }
 
         bool Ours(string file) => takeLog || !file.Equals(Runs.LogOutput, StringComparison.OrdinalIgnoreCase);
-        var snapped = Directory.GetFiles(snapshot, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(snapshot, f)).Where(Ours).Order(StringComparer.OrdinalIgnoreCase).ToList();
-        var created = JsonSerializer.Deserialize<List<string>>(File.ReadAllText(list))!.Where(Ours).ToList();
+        bool kept = Directory.Exists(snapshot);
+        var snapped = (kept ? Directory.GetFiles(snapshot, "*", SearchOption.AllDirectories) : []).Select(f => Path.GetRelativePath(snapshot, f)).Where(Ours).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        var created = JsonSerializer.Deserialize<List<string>>(File.ReadAllText(list))!.Where(f => kept ? Ours(f) : f == Framework).ToList();
         bool Differs(string file) => !File.Exists(Path.Combine(bep, file)) || !File.ReadAllBytes(Path.Combine(snapshot, file)).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(bep, file)));
         foreach (var file in snapped.Where(Differs))
         {
@@ -499,7 +503,7 @@ public static class LiveInstall
         lines.AddRange(lost.Select(f => $"could not restore BepInEx/{f.Replace('\\', '/')} (gone from the snapshot)"));
         var known = snapped.Concat(created).Concat(lost).ToHashSet(StringComparer.OrdinalIgnoreCase);
         lines.AddRange(new[] { "config", "cache" }.Select(d => Path.Combine(bep, d)).Where(Directory.Exists)
-            .SelectMany(d => Directory.GetFiles(d, "*", SearchOption.AllDirectories)).Select(f => Path.GetRelativePath(bep, f)).Where(f => !known.Contains(f))
+            .SelectMany(d => Directory.GetFiles(d, "*", SearchOption.AllDirectories)).Select(f => Path.GetRelativePath(bep, f)).Where(f => kept && !known.Contains(f))
             .Order(StringComparer.OrdinalIgnoreCase).Select(f => $"left BepInEx/{f.Replace('\\', '/')} (created during the run)"));
 
         var left = snapped.Where(Differs).Concat(created.Where(f => File.Exists(Path.Combine(bep, f)))).Append(Directory.Exists(framework) ? framework : null).OfType<string>().ToList();
