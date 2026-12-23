@@ -198,7 +198,7 @@ internal static class Interactive
     /// </summary>
     static int StopShared(SharedRun run)
     {
-        string name = run.Marker.Run;
+        string name = run.Marker.Run, dir = Path.GetDirectoryName(run.File)!;
         if (run.RunnerAlive)
         {
             if (run.Marker.Kind == Session.Launch)
@@ -207,12 +207,25 @@ internal static class Interactive
             }
 
             Session.RequestStop(run.Marker, run);
-            return RestoreProblem(name) ? 2 : Finished($"the runner finished {name} and left the shared session");
+            if (RestoreProblem(name))
+            {
+                return 2;
+            }
+
+            // The lock only when it looks pending: a sibling may be restoring right now, and a run that needs the PC alone keeps the lock.
+            string left = $"the runner finished {name} and left the shared session";
+            if (!SharedPc.RestorePending(dir))
+            {
+                return Finished(left);
+            }
+
+            using var restoring = SharedPc.Lock();
+            return EndedElsewhere(dir, left);
         }
 
         // Before the lock, which another run's launch or leave may be waiting for: a hung game takes over 30 s to end.
         var exits = new Dictionary<int, GameEnd>();
-        string how = "the game had exited", dir = Path.GetDirectoryName(run.File)!;
+        string how = "the game had exited";
         try
         {
             if (run.GameAlive) how = StopGame(run.Marker, exits);
@@ -230,17 +243,23 @@ internal static class Interactive
         using var held = SharedPc.Lock();
         if (!RunnerDiagnostics.SameFolder(dir, Session.ReadMarker()?.Run) || Session.Read(run.File)?.Run != name)
         {
-            if (SharedPc.RestorePending(dir))
-            {
-                Console.WriteLine($"another command has already ended {name}, but the shared session's restore didn't go through; the next no-agentic call retries it");
-                return 2;
-            }
-
-            return Finished($"another command has already ended {name}");
+            return EndedElsewhere(dir, $"another command has already ended {name}");
         }
 
         SharedPc.EndDead(Session.ReadMarker(), Console.WriteLine, except: run.File);
         return SharedPc.End(run, "stop, " + how, Console.WriteLine, exits) ? 0 : 2;
+    }
+
+    /// <summary>Under session.lock: stop's answer for a run it didn't take off the shared session itself.</summary>
+    static int EndedElsewhere(string dir, string line)
+    {
+        if (!SharedPc.RestorePending(dir))
+        {
+            return Finished(line);
+        }
+
+        Console.WriteLine(line + ", but the shared session's restore didn't go through; the next no-agentic call retries it");
+        return 2;
     }
 
     internal const string GoneEnding = "the game exited without stop, and the next no-agentic command recovered the session";
