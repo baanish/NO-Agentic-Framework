@@ -106,7 +106,7 @@ ask it for only the receipt, and judge that against the criteria you set beforeh
   game, and a framework regression silently changes every mod's verdict, a bug players wouldn't
   notice. A framework change still runs only the in-game checks its diff can affect.
 
-## Test a long-range weapon or ship launch
+## Test a long-range weapon or a shot at a distant ship
 
 When a check fires at a target the player's own sensors may not reach, such as a ship 30 or 55 km
 out, hold a contact on it with a `track` step: nothing can target a unit that isn't a contact. Name
@@ -118,14 +118,14 @@ the unit, after its spawn if the scenario spawns it, and require the contact bef
 { "require": { "path": "contacts.S1.live", "eq": true }, "within": 5, "label": "the player's side tracks S1" },
 ```
 
-The track holds until `{ "track": { "release": "S1" } }`, so release it only when the check is about
-losing the target. Leave the step out when the check is whether a sensor finds the target, since
-`track` supplies the contact itself.
+The track holds until `{ "track": { "release": "S1" } }`, the unit's loss or a restart. Release it
+only when the check is about losing the target. Leave the step out when the check is whether a
+sensor finds the target, since `track` supplies the contact itself.
 
 Copy
-[long_range_ship_track.scenario.jsonc](https://github.com/baanish/NO-Agentic-Framework/blob/main/examples/actions/long_range_ship_track.scenario.jsonc),
-which fires an anti-ship missile at a ship 55 km out. What the step refuses, and what a release
-does, is in
+[long_range_ship_track.scenario.jsonc](https://github.com/baanish/NO-Agentic-Framework/blob/main/examples/actions/long_range_ship_track.scenario.jsonc)
+and the `anti_ship_loadout.mission.json` beside it: it fires an anti-ship missile at a ship 55 km
+out. What the step refuses, and what a release does, is in
 [docs/REFERENCE.md](https://github.com/baanish/NO-Agentic-Framework/blob/main/docs/REFERENCE.md#act-spawn-respawn-and-restart).
 
 ## Keep tests honest
