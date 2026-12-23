@@ -238,10 +238,29 @@ public static partial class Game
         File.WriteAllText(Path.Combine(target, "meta.json"), meta);
         if (batchDir is not null)
         {
-            Directory.Move(target, folder);
+            MoveOnceClosed(target, folder);
         }
 
         return json;
+    }
+
+    /// <summary>
+    /// Moves a folder just written, trying for up to 5 s: Windows refuses with access denied while another process, such as a
+    /// virus scanner, still has one of its files open.
+    /// </summary>
+    internal static void MoveOnceClosed(string from, string to)
+    {
+        for (var wait = Stopwatch.StartNew(); ; Thread.Sleep(50))
+        {
+            try
+            {
+                Directory.Move(from, to);
+                return;
+            }
+            catch (IOException) when (wait.Elapsed.TotalSeconds < 5)
+            {
+            }
+        }
     }
 
     /// <summary>

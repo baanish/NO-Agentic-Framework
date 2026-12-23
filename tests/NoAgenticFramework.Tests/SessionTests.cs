@@ -25,6 +25,7 @@ internal static class SessionTests
         ("batch recovery waits for surviving members even before their games launch", BatchLock),
         ("batch recovery cleans interrupted staging and retries a locked mission", InterruptedBatch),
         ("batch staging fits a mission whose published file uses the full filename limit", LongBatchName),
+        ("a mission folder with a file another process has open is moved once that file closes", MissionStillOpen),
     };
 
     static void OperatorStop()
@@ -199,6 +200,30 @@ internal static class SessionTests
             Game.InstallMission(Fixture("staged.mission.json"), folder, batchDir: dir);
             Game.RestoreBatchMissions(dir, [folder]);
             Expect(!Directory.Exists(folder), "a 255-character filename fits both installation and recovery");
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    static void MissionStillOpen()
+    {
+        WindowsOnly("elsewhere an open file doesn't hold its folder");
+        string dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            string from = Path.Combine(dir, "staging"), to = Path.Combine(dir, "published");
+            Directory.CreateDirectory(from);
+            var open = new FileStream(Path.Combine(from, "meta.json"), FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+            var closing = Task.Run(() =>
+            {
+                Thread.Sleep(300);
+                open.Dispose();
+            });
+            Game.MoveOnceClosed(from, to);
+            closing.Wait();
+            Expect(File.Exists(Path.Combine(to, "meta.json")) && !Directory.Exists(from), "the folder moves whole");
         }
         finally
         {
