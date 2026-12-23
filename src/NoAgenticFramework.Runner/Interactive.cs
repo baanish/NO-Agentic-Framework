@@ -212,10 +212,30 @@ internal static class Interactive
 
         // Before the lock, which another run's launch or leave may be waiting for: a hung game takes over 30 s to end.
         var exits = new Dictionary<int, GameEnd>();
-        string how = run.GameAlive ? StopGame(run.Marker, exits) : "the game had exited";
-        using var held = SharedPc.Hold(Path.GetDirectoryName(run.File)!);
+        string how = "the game had exited", dir = Path.GetDirectoryName(run.File)!;
+        try
+        {
+            if (run.GameAlive) how = StopGame(run.Marker, exits);
+        }
+        catch (ArgumentException)
+        {
+            // Closing: it has its exit code, and the wait below sees it out of the process list.
+        }
+
+        for (var wait = Stopwatch.StartNew(); run.GameAlive && wait.ElapsedMilliseconds < RunEnding.ExitWaitMs;)
+        {
+            Thread.Sleep(250);
+        }
+
+        using var held = SharedPc.Lock();
         if (Session.Read(run.File)?.Run != name)
         {
+            if (SharedPc.RestorePending(dir))
+            {
+                Console.WriteLine($"another command has already ended {name}, but the shared session's restore didn't go through; the next no-agentic call retries it");
+                return 2;
+            }
+
             return Finished($"another command has already ended {name}");
         }
 
@@ -304,6 +324,11 @@ internal static class Interactive
         if (restore.GetValueOrDefault(SharedPc.RestoreNote) is string note)
         {
             say("  " + note);
+        }
+
+        if (marker.Kind == SharedPc.Kind)
+        {
+            SharedPc.SaveRestore(marker, restore);
         }
 
         // A failed gate ends like a run with its own verdict and story; recovery only restores it, and records the restore for status.

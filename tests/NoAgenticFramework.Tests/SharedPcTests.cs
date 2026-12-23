@@ -25,6 +25,7 @@ internal static class SharedPcTests
         ("stop and call pick the run started in their folder and otherwise refuse with the list", PickRun),
         ("stop and call act only on the shared launch started here, and the other plays on", StopOne),
         ("stop on the only live run also ends the ones that died beside it, and restores", StopSweeps),
+        ("stop says whether the settings went back when another command ends its run first", StopRaced),
         ("stop on a shared scripted run waits for its runner to exit, and fails when it never left", StopScripted),
         ("an unreadable run file and a dead run beside the only live one block neither the restore nor --any-folder", BrokenFile),
         ("settings changed by hand during a shared session stay, also when a run joined after", PlayedByHand),
@@ -248,6 +249,7 @@ internal static class SharedPcTests
         Pc.Quit(owners);
         Pc.NextCommand();
         Expect(pc.Restored && pc.Ended, "and restored after");
+        ExpectText(RunnerDiagnostics.Status()["restore_completed"]?.ToJsonString() ?? "null", "true");
     }
 
     static void ReusedPid()
@@ -323,7 +325,7 @@ internal static class SharedPcTests
     {
         using var pc = new Pc();
         var a = pc.Join("a", Session.Launch);
-        var mine = pc.Play(a, seconds: 4);
+        var mine = pc.Play(a, seconds: 8);
         Pc.Die(a);
         var b = pc.Join("b", Session.Launch);
         var theirs = pc.Play(b);
@@ -352,6 +354,27 @@ internal static class SharedPcTests
         Pc.Quit(gone);
         Expect(Interactive.Stop(anyFolder: false) == 0 && pc.Restored && pc.Ended, "no game is left, so stop restores");
         Expect(Game.MissionNames().Count == 0, "the dead run's mission folder goes too");
+    }
+
+    static void StopRaced()
+    {
+        foreach (bool restored in new[] { true, false })
+        {
+            using var pc = new Pc();
+            var run = pc.Join("a", Session.Launch);
+            var game = pc.Play(run);
+            Pc.Die(run);
+            var other = Task.Run(() =>
+            {
+                Thread.Sleep(1000);
+                File.Delete(Path.Combine(run.Dir, run.Name + ".json"));
+                if (restored) File.Delete(Path.Combine(Session.Dir, "session.json"));
+                Pc.Quit(game);
+            });
+            string said = Printed(() => Expect(Interactive.Stop(anyFolder: false) == (restored ? 0 : 2), $"exit with the restore {(restored ? "made" : "pending")}"));
+            other.Wait();
+            ExpectContains(said, restored ? "another command has already ended" : "restore didn't go through");
+        }
     }
 
     static string Printed(Action act)

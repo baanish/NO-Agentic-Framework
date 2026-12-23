@@ -9,29 +9,43 @@ namespace NoAgenticFramework.Runner;
 internal sealed record SharedRun(string File, SessionMarker Marker)
 {
     /// <summary>False once a launch has handed its game over, since its runner exits then.</summary>
-    public bool RunnerAlive => Alive(Marker.RunnerPid, Marker.RunnerStarted);
+    public bool RunnerAlive
+    {
+        get
+        {
+            try
+            {
+                using var runner = Process.GetProcessById(Marker.RunnerPid);
+                return Marker.RunnerPid != 0 && Started(runner, Marker.RunnerStarted);
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
+    }
 
-    public bool GameAlive => Alive(Marker.GamePid, Marker.GameStarted);
+    /// <summary>
+    /// True until the game leaves the process list, as a launch and a restore refuse until then. Windows can take over 10 s to
+    /// finish ending one, and GetProcessById stops finding it as soon as it has its exit code.
+    /// </summary>
+    public bool GameAlive
+    {
+        get
+        {
+            var listed = Process.GetProcessesByName(Game.ProcessName);
+            try { return listed.Any(p => p.Id == Marker.GamePid && Started(p, Marker.GameStarted)); }
+            finally { Array.ForEach(listed, p => p.Dispose()); }
+        }
+    }
 
     public bool Live => RunnerAlive || GameAlive;
 
     /// <summary>By start time as well as PID, so neither a reused PID nor the owner's own game ever counts as a registered run's.</summary>
-    static bool Alive(int pid, DateTime startedUtc)
+    static bool Started(Process process, DateTime startedUtc)
     {
-        if (pid == 0)
-        {
-            return false;
-        }
-
-        try
-        {
-            using var process = Process.GetProcessById(pid);
-            return process.StartTime.ToUniversalTime() == startedUtc;
-        }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception)
-        {
-            return false;
-        }
+        try { return process.StartTime.ToUniversalTime() == startedUtc; }
+        catch (Exception e) when (e is InvalidOperationException or Win32Exception) { return false; }
     }
 
     public override string ToString() => $"{Marker.StartedIn} ({Marker.Kind}, {(GameAlive ? $"game pid {Marker.GamePid}" : "no game running")}, run folder {Marker.Run})";
@@ -110,14 +124,16 @@ internal sealed class SharedPc : IDisposable
         }
     }
 
-    /// <summary>session.lock, for a run already registered in <paramref name="dir"/>'s session.</summary>
-    internal static FileStream Hold(string dir)
+    internal static FileStream Lock() => WaitForLock(() =>
     {
-        var held = WaitForLock(() =>
-        {
-            try { return Session.OpenLock(); }
-            catch (IOException) { return null; }
-        });
+        try { return Session.OpenLock(); }
+        catch (IOException) { return null; }
+    });
+
+    /// <summary>session.lock, for a run already registered in <paramref name="dir"/>'s session.</summary>
+    static FileStream Hold(string dir)
+    {
+        var held = Lock();
         if (RunnerDiagnostics.SameFolder(dir, Session.ReadMarker()?.Run))
         {
             return held;
@@ -126,6 +142,10 @@ internal sealed class SharedPc : IDisposable
         held.Dispose();
         throw new HarnessException($"the shared session in {dir} has ended");
     }
+
+    /// <summary>Under session.lock: every run in <paramref name="dir"/>'s session has left, but its last restore didn't go through.</summary>
+    internal static bool RestorePending(string dir) =>
+        Session.ReadMarker() is { } marker && RunnerDiagnostics.SameFolder(dir, marker.Run) && Runs(marker).Count == 0;
 
     /// <summary>
     /// Registers this run: starts a shared session with the PlayerPrefs export when none is live, or joins the live one, whose
@@ -204,6 +224,7 @@ internal sealed class SharedPc : IDisposable
         {
             // Unregistered, it would refuse every launch on the PC until it ended by itself.
             game.Kill();
+            game.WaitForExit(RunEnding.ExitWaitMs);
             throw;
         }
 
@@ -285,9 +306,17 @@ internal sealed class SharedPc : IDisposable
             restore[RestoreNote] = Interactive.PlayedNote(marker);
         }
 
-        // Where status looks for the last session's restore.
-        File.WriteAllText(Path.Combine(marker.Run, BatchRun.Summary), JsonSerializer.Serialize(new Dictionary<string, object> { ["restore"] = restore }, NoAgenticFramework.Runner.Runs.Json));
+        SaveRestore(marker, restore);
         return restore;
+    }
+
+    /// <summary>Where status looks for the last session's restore.</summary>
+    internal static void SaveRestore(SessionMarker marker, Dictionary<string, object> restore)
+    {
+        if (Directory.Exists(marker.Run))
+        {
+            File.WriteAllText(Path.Combine(marker.Run, BatchRun.Summary), JsonSerializer.Serialize(new Dictionary<string, object> { ["restore"] = restore }, NoAgenticFramework.Runner.Runs.Json));
+        }
     }
 
     /// <summary>In a run's <c>restore</c> record, what its story says about a restore that was left to another run or not made.</summary>
