@@ -215,7 +215,13 @@ internal sealed class SharedPc : IDisposable
     internal Process Launch(int port, Func<IReadOnlyCollection<int>, Process> start)
     {
         using var held = Hold(Dir);
-        var game = start(Games(Runs(Session.ReadMarker())));
+        var runs = Runs(Session.ReadMarker());
+        if (runs.FirstOrDefault(r => r.Marker.Port == port && r.GameAlive) is { } holder)
+        {
+            throw new HarnessException($"command port {port} is already used by another shared run, so nothing was launched; run it again: {holder}");
+        }
+
+        var game = start(Games(runs));
         try
         {
             Save(run.Marker with { GamePid = game.Id, GameStarted = game.StartTime.ToUniversalTime(), Port = port });

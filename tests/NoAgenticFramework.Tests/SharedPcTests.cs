@@ -18,6 +18,7 @@ internal static class SharedPcTests
         ("a runner that dies first, in the middle or last neither restores early nor costs the restore", RunnerDies),
         ("a dead runner's game keeps the restore waiting until it ends, and the next command makes it", OrphanedGame),
         ("a game no shared run recorded refuses a join and a launch, and holds the last restore for the next command", ForeignGame),
+        ("a launch on a live shared run's command port is refused before its game starts", SamePort),
         ("a game under a registered PID but another start time is not a sibling", ReusedPid),
         ("a run that doesn't share is refused while shared runs live, and a shared one beside a run that doesn't", NeverMixed),
         ("another framework build can't join, and a runner from before --share can't recover a session whose runner lives", OtherBuild),
@@ -27,6 +28,7 @@ internal static class SharedPcTests
         ("stop on the only live run also ends the ones that died beside it, and restores", StopSweeps),
         ("stop says whether the settings went back when another command ends its run first", StopRaced),
         ("stop on a shared scripted run waits for its runner to exit, and fails when it never left", StopScripted),
+        ("stop on a shared scripted run whose runner died before the restore says it is pending", StopUnrestored),
         ("an unreadable run file and a dead run beside the only live one block neither the restore nor --any-folder", BrokenFile),
         ("settings changed by hand during a shared session stay, also when a run joined after", PlayedByHand),
         ("a run that fails before its game starts still leaves the shared session", FailedStart),
@@ -41,7 +43,7 @@ internal static class SharedPcTests
         readonly List<Process> games = new();
         readonly List<SharedPc> runs = new();
         readonly string original;
-        int changes;
+        int changes, ports;
 
         public Pc()
         {
@@ -92,9 +94,9 @@ internal static class SharedPcTests
         }
 
         /// <summary>A registered game that, like the real one, changes one value of the player's and adds one of its own.</summary>
-        public Process Play(SharedPc run, int seconds = 120)
+        public Process Play(SharedPc run, int seconds = 120, int? port = null)
         {
-            var game = run.Launch(1, siblings =>
+            var game = run.Launch(port ?? ++ports, siblings =>
             {
                 Game.RefuseOwnerGame(siblings);
                 return Start(seconds);
@@ -103,6 +105,14 @@ internal static class SharedPcTests
             key.SetValue("Width_h1", ++changes, RegistryValueKind.DWord);
             key.SetValue($"Session_h{changes}", changes, RegistryValueKind.DWord);
             return game;
+        }
+
+        /// <summary>Another command's runner, which no launch or restore takes for a game.</summary>
+        public Process StartRunner()
+        {
+            var runner = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "PING.EXE"), "-n 120 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+            games.Add(runner);
+            return runner;
         }
 
         public static void Quit(Process game)
@@ -252,6 +262,19 @@ internal static class SharedPcTests
         ExpectText(RunnerDiagnostics.Status()["restore_completed"]?.ToJsonString() ?? "null", "true");
     }
 
+    static void SamePort()
+    {
+        using var pc = new Pc();
+        var a = pc.Join("a");
+        var game = pc.Play(a, port: 5000);
+        var b = pc.Join("b");
+        ExpectRefused(() => pc.Play(b, port: 5000), "command port 5000 is already used by another shared run");
+        Expect(Process.GetProcessesByName(Game.ProcessName).Single().Id == game.Id, "no second game starts");
+        Pc.Quit(game);
+        Pc.Quit(pc.Play(b, port: 5000));
+        Expect(Leave(a).Count == 0 && Leave(b).Count == 0 && pc.Restored, "the port is free again once its game is gone");
+    }
+
     static void ReusedPid()
     {
         using var pc = new Pc();
@@ -393,7 +416,7 @@ internal static class SharedPcTests
         {
             using var pc = new Pc();
             var run = pc.Join("a");
-            var runner = pc.Start();
+            var runner = pc.StartRunner();
             Session.WriteMarker(Path.Combine(run.Dir, run.Name + ".json"), run.Marker with { RunnerPid = runner.Id, RunnerStarted = runner.StartTime.ToUniversalTime() });
             bool returned = false, early = false;
             var ending = Task.Run(() =>
@@ -416,6 +439,29 @@ internal static class SharedPcTests
             if (!leaves) run.HandOff();
             run.Dispose();
         }
+    }
+
+    static void StopUnrestored()
+    {
+        using var pc = new Pc();
+        var run = pc.Join("a");
+        Pc.Quit(pc.Play(run));
+        var runner = pc.StartRunner();
+        string file = Path.Combine(run.Dir, run.Name + ".json");
+        Session.WriteMarker(file, run.Marker with { RunnerPid = runner.Id, RunnerStarted = runner.StartTime.ToUniversalTime() });
+        var dying = Task.Run(() =>
+        {
+            while (!File.Exists(Path.Combine(run.Marker.Run, "stop"))) Thread.Sleep(20);
+            File.Delete(file);
+            Pc.Quit(runner);
+        });
+        string said = Printed(() => Expect(Interactive.Stop(anyFolder: false) == 2, "exit with the restore pending"));
+        dying.Wait();
+        ExpectContains(said, "restore didn't go through");
+        Expect(!pc.Restored && !pc.Ended, "the session is kept for the next command");
+        Pc.Die(run);
+        Pc.NextCommand();
+        Expect(pc.Restored && pc.Ended, "which restores");
     }
 
     static void BrokenFile()
