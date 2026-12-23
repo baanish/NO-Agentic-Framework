@@ -946,7 +946,7 @@ public static class ScenarioFile
         Line("  instead of a comparator", new[] { """{ "path": "contacts.S1.live", "missing": true }""" });
         Line("  event fields", new[] { "since" }.Concat(EventNames.Fields.Values.SelectMany(f => f)).Distinct());
         Line("  a number event field takes a number, or an object of one comparator", BoundKeys);
-        Line("  log fields (since can name a mark before restart)", LogKeys.Skip(1));
+        Line("  log fields (since can name a mark before restart, or \"launch\" for every line since the game started)", LogKeys.Skip(1));
         Line("  record fields (a path, an event's field since a mark with the event's filters, or a named value without its comparator)", RecordKeys);
         foreach (var (check, fields) in NamedCheckFields)
         {
@@ -1757,7 +1757,8 @@ public static class ScenarioFile
                 Unknown(c, LogKeys, at, errors);
                 var pattern = LogPattern(body, $"{at}.log", errors);
                 string source = Str(c, "source", $"{at}.source", errors) ?? "";
-                string? since = Since(c, at, errors, earlier with { Marks = earlier.LogMarks });
+                string? since = c.TryGetProperty("since", out var from) && from.ValueKind == JsonValueKind.String && from.GetString() == ConditionScope.Launch
+                    ? ConditionScope.Launch : Since(c, at, errors, earlier with { Marks = earlier.LogMarks });
                 return pattern is null ? null : new LogCondition { Pattern = pattern, Source = source, Since = since };
             case "not":
                 Unknown(c, new[] { kind }, at, errors);

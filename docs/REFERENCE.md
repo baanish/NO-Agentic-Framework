@@ -1355,6 +1355,10 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   from the reload after an intervening `require`, put a `mark` before `restart` and use
   `{ "check": { "log": "aircraft bound", "source": "My Mod", "since": "reload" } }`
   with that mark's label. The window starts just after the latest matching mark.
+- `"since": "launch"` on a `log` condition reads every line plugins logged since the game started, a
+  startup line included, unless an earlier `mark` has the label `launch`, which then counts instead.
+  Without `since` a log condition still reads only its own window; when it misses there and a
+  matching line was logged while the game started, the message names `"since": "launch"`.
 - In a group, a command on one peer can make another peer log or fire an event before that peer's
   next step begins, so that step's events and log lines start where the first command on another
   peer since its own last step was sent, unless that step is a command, which opens its own window.

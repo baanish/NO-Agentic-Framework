@@ -243,7 +243,7 @@ internal static class VerdictTests
     }
 
     static List<(string Level, string Source, string Text)> Log(string extra = "") =>
-        Verdict.ParseBepInExLog(File.ReadAllText(Fixture("clean.LogOutput.log")) + extra);
+        BepInExLog.Parse(File.ReadAllText(Fixture("clean.LogOutput.log")) + extra);
 
     static void GameNoiseIsClean()
     {
@@ -271,7 +271,7 @@ internal static class VerdictTests
             ["SameDll"] = [typeof(StoryTests)]
         });
         static string Thrown(string type) => $"[Error  : Unity Log] NullReferenceException\nStack trace:\nNoAgenticFramework.Tests.{type}.LateUpdate () (at <0>:0)\n";
-        var other = Verdict.ParseBepInExLog(Thrown("StoryTests"));
+        var other = BepInExLog.Parse(Thrown("StoryTests"));
         Expect(Verdict.LogCheck(other, "One", owners["One"]).Outcome == Outcome.Pass, "another plugin in the same namespace");
         Expect(Verdict.LogCheck(other, "Other", owners["Other"]).Outcome == Outcome.Fail, "the declaring plugin");
         Expect(Verdict.LogCheck(other, "SameDll", owners["SameDll"]).Outcome == Outcome.Fail, "the same declaring type under a second GUID");
@@ -304,7 +304,7 @@ internal static class VerdictTests
         var arrayHandler = Log("[Error  : Unity Log] Exception\n  at NoAgenticFramework.Tests.VerdictTests+NestedPatch.NoAgenticFramework.Tests.VerdictTests.IHandler<System.Int32[]>.Handle ()\n");
         Expect(Verdict.LogCheck(arrayHandler, "One", owners["One"]).Outcome == Outcome.Fail, "an explicit interface with an array argument");
         Expect(Verdict.LogCheck(Log(Thrown("VerdictTests.Child")), "One", owners["One"]).Outcome == Outcome.Pass, "a namespace named like a type");
-        var ambiguous = Verdict.ParseBepInExLog(Thrown("Program"));
+        var ambiguous = BepInExLog.Parse(Thrown("Program"));
         foreach (var plugin in owners)
             Expect(Verdict.LogCheck(ambiguous, plugin.Key, plugin.Value).Outcome == Outcome.Pass, "neither plugin owns a shared type");
         var loaded = owners.Select(p => (p.Key, p.Value)).ToList();
@@ -475,9 +475,9 @@ internal static class VerdictTests
         ExpectText(string.Join(" | ", alone.Select(r => $"{r.Label} {r.Outcome}")), "no errors from Radar Tweaks Fail");
 
         string log = File.ReadAllText(Path.Combine(Fixture("shared_name"), Runs.LogOutput)) + "[Error  : Unity Log] NullReferenceException\nStack trace:\nRadarTweaks.Sweep.Update () (at <0>:0)\n";
-        var thrown = Verdict.LogCheck(Verdict.ParseBepInExLog(log), tested.Item1, tested.Item3, null, tested.Item2, Verdict.Namesakes(loaded, tested.Item1));
+        var thrown = Verdict.LogCheck(BepInExLog.Parse(log), tested.Item1, tested.Item3, null, tested.Item2, Verdict.Namesakes(loaded, tested.Item1));
         ExpectText($"{thrown.Outcome} {thrown.Detail}", "Fail 1 error line, first: [Error Unity Log] NullReferenceException");
-        var unityNamed = Verdict.LogCheck(Verdict.ParseBepInExLog(log), "Unity Log", tested.Item3, null, tested.Item2, new[] { "com.a", "com.b" });
+        var unityNamed = Verdict.LogCheck(BepInExLog.Parse(log), "Unity Log", tested.Item3, null, tested.Item2, new[] { "com.a", "com.b" });
         ExpectText($"{unityNamed.Outcome} {unityNamed.Detail}", "Fail 1 error line, first: [Error Unity Log] NullReferenceException");
 
         var counted = new List<StepResult>();

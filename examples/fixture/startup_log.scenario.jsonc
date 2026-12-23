@@ -1,0 +1,15 @@
+// A plugin's startup line: the fixture mod logs "Fixture loaded" from its Awake, before the first step and here before the
+// framework itself loads. Without a since, a log check reads only from its own step on and misses the line; "since": "launch"
+// reads from the game's launch.
+// Clean tier: the framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/startup_log.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "timeout": 60,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "check": { "log": "^Fixture loaded$", "source": "NO Agentic Fixture", "since": "launch" }, "label": "the mod logged its startup line" },
+  ],
+}

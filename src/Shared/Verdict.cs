@@ -242,32 +242,6 @@ public sealed record Verdict(Outcome Outcome, string Reason)
         return (loss.T, $"{what} at t={Format.Number(loss.T)}");
     }
 
-    static readonly Regex RecordStart = new(@"^\[(Fatal|Error|Warning|Message|Info|Debug)\s*:\s*([^\]]*?)\] ?(.*)$");
-
-    /// <summary>
-    /// BepInEx's LogOutput.log as (level, source, text) records; a record's continuation lines (a stack trace) stay in its text.
-    /// It is complete for every source from the first line, unlike the trace, which starts at the framework's Awake.
-    /// </summary>
-    public static List<(string Level, string Source, string Text)> ParseBepInExLog(string log)
-    {
-        var records = new List<(string Level, string Source, string Text)>();
-        foreach (var line in log.Split('\n'))
-        {
-            var m = RecordStart.Match(line.TrimEnd('\r'));
-            if (m.Success)
-            {
-                records.Add((m.Groups[1].Value, m.Groups[2].Value.Trim(), m.Groups[3].Value));
-            }
-            else if (records.Count > 0)
-            {
-                var last = records[^1];
-                records[^1] = (last.Level, last.Source, last.Text + "\n" + line.TrimEnd('\r'));
-            }
-        }
-
-        return records;
-    }
-
     /// <summary>
     /// The GUIDs of the loaded plugins whose log source is <paramref name="name"/>. BepInEx names a plugin's log source after
     /// its name, not its GUID, so a line under a name more than one of them has carries nothing that says whose it is.

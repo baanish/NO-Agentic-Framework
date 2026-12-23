@@ -117,6 +117,7 @@ public sealed class Plugin : BaseUnityPlugin
         trace = new Trace(Path.Combine(runDir, Protocol.TraceFileName), hz);
         observation = new Observation(trace, ui);
         writeSample = observation.WriteSample;
+        trace.QueueEarlierLogs();
         BepInEx.Logging.Logger.Listeners.Add(trace);
         Logger.LogInfo($"Game sound {(muted ? "muted" : "on")}: AudioListener.volume reads {AudioListener.volume}.");
         string name = typeof(Plugin).Assembly.GetName().Name;

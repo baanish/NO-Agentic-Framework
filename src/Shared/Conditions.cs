@@ -52,6 +52,9 @@ public sealed class ConditionScope(IReadOnlyList<TraceRecord> records, int from)
     public int From { get; } = from;
     public bool ExcludeContaminated { get; init; }
 
+    /// <summary>The <c>"since"</c> of a log condition that reads from the game's launch, unless a mark step has that label.</summary>
+    public const string Launch = "launch";
+
     /// <summary>
     /// Where the window opens for a condition with an optional <c>"since"</c> mark: <see cref="From"/>, or right after the
     /// latest <c>mark</c> event with that label at or before <paramref name="sample"/>'s frame; null when that mark isn't in the trace yet.
@@ -408,15 +411,23 @@ public sealed class LogCondition : Condition
     public override Reading Read(TraceRecord sample, ConditionScope scope)
     {
         string what = $"/{Pattern}/{(Source.Length > 0 ? " from " + Source : "")}";
-        if (scope.Since(Since, sample) is not { } from)
+        if ((scope.Since(Since, sample) ?? (Since == ConditionScope.Launch ? 0 : null)) is not { } from)
         {
             return new Reading(false, -1, $"no mark \"{Since}\" yet");
         }
 
         var hit = Lines(scope, from, sample, Source).FirstOrDefault(l => Pattern.IsMatch(l.Line)).Record;
         return hit is null
-            ? new Reading(false, -1, $"no log line {what} since t={Format.Number(scope.OpenedAt(from))}")
+            ? new Reading(false, -1, $"no log line {what} since t={Format.Number(scope.OpenedAt(from))}" + StartupNote(scope, from, sample))
             : new Reading(true, 0, $"log [{hit.Text(RecordFields.Level)} {hit.Text(RecordFields.Source)}] {hit.Text(RecordFields.Text).Split('\n')[0]} at t={Format.Number(hit.T)}");
+    }
+
+    /// <summary>A miss's note that a matching line came before the window and the first sample, as a plugin's startup line does; else "".</summary>
+    string StartupNote(ConditionScope scope, int from, TraceRecord sample)
+    {
+        var startup = new ConditionScope(scope.Records.Take(from).TakeWhile(r => r.Kind != RecordKinds.Sample).ToList(), 0);
+        return Lines(startup, 0, sample, Source).Any(l => Pattern.IsMatch(l.Line))
+            ? $"; one was logged while the game started (\"since\": \"{ConditionScope.Launch}\" reads from the game's launch)" : "";
     }
 
     /// <summary>Each line of the log records from <paramref name="from"/> up to <paramref name="sample"/>, from <paramref name="source"/> or any but the framework's own.</summary>

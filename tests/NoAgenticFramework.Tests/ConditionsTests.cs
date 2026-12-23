@@ -19,6 +19,7 @@ internal static class ConditionsTests
         ("a negated focus loss check fails when the game loses focus", FocusLoss),
         ("since opens the window at the latest mark with that label", SinceMark),
         ("a log check since a pre-restart mark sees the reload but not the first load", RestartLog),
+        ("a log check since launch sees a line logged before its step and before the framework loaded, no earlier session's; without since the miss names launch", StartupLog),
         ("a log condition matches per line, from one source, or any but the framework's", LogPerLine),
         ("a number event filter may compare, and a miss names the closest event's value", EventNumberBound),
         ("a record reads a path's value, or a field of the latest matching event since its mark, and says so when either is absent", RecordReadings),
@@ -219,6 +220,29 @@ internal static class ConditionsTests
         var line = Log(3, "Fixture", "bound");
         Expect(check.Read(Sample(5), new ConditionScope([mark, Event(2, "mission_restart"), line, ready], 4)).Ok, "before mission_ready");
         Expect(!check.Read(Sample(5), new ConditionScope([Log(1, "Fixture", "bound"), mark, ready], 3)).Ok, "before the mark");
+    }
+
+    static void StartupLog()
+    {
+        var steps = ScenarioFileTests.Parse("""
+            { "check": { "log": "^Fixture loaded$", "source": "NO Agentic Fixture", "since": "launch" } },
+            { "check": { "log": "^Fixture loaded$", "source": "NO Agentic Fixture" } },
+            { "check": { "log": "earlier session", "since": "launch" } }
+            """).Steps;
+        var trace = BepInExLog.SincePluginsLoad(File.ReadAllText(Fixture("startup.LogOutput.log"))).Select(r => Log(0, r.Source, r.Text)).ToList();
+        ExpectText(string.Join(" | ", trace.Select(r => r.Text(RecordFields.Text))),
+            "2 plugins to load | Loading [NO Agentic Fixture 0.1.0] | Fixture loaded | Loading [NO Agentic Framework 0.6.0]");
+        trace.Add(Sample(4));
+        var step = new ConditionScope(trace, trace.Count);
+        ExpectText(steps[0].Condition!.Read(Sample(5), step).Detail, "log [Info NO Agentic Fixture] Fixture loaded at t=0");
+        var missed = steps[1].Condition!.Read(Sample(5), step);
+        Expect(!missed.Ok, "the default window opens at the step");
+        ExpectText(missed.Detail, "no log line /^Fixture loaded$/ from NO Agentic Fixture since t=4; one was logged while the game started (\"since\": \"launch\" reads from the game's launch)");
+        Expect(!steps[2].Condition!.Read(Sample(5), step).Ok, "AppendLog keeps an earlier session's lines in the file");
+
+        trace.Add(Event(4, EventNames.Mark, (RecordFields.Label, "launch")));
+        Expect(!steps[0].Condition!.Read(Sample(5), step).Ok, "a mark labelled launch opens the window, as it did before the word had a meaning");
+        ExpectContains(ScenarioFileTests.Errors("{ \"check\": { \"event\": \"damage\", \"since\": \"launch\" } }")[0], "no earlier mark step is labelled \"launch\"");
     }
 
     static void LogPerLine()
