@@ -32,7 +32,7 @@ internal static class InterpreterTests
         ("an observer is ready once the mission's clock runs, with no aircraft and no bound events, in the game's own mission of the scenario's name, and its later steps' events are checked once a hangar fly gives it an aircraft", ObserverGate),
         ("perf brackets reject VSync and frame caps with the slices setup message, and accept uncapped frames", PerfPacing),
         ("physical input marks the runner's record window while the following check still passes", MeasurementInput),
-        ("a launch that waited longer than the scenario's timeout leaves the steps all of it", LaunchWait),
+        ("a launch that waited longer than the scenario's timeout leaves the steps all of it, and the game's own start counts", LaunchWait),
         ("the ready gate refuses a saved loadout count mismatch before any scenario step", SavedLoadoutGate),
         ("one loaded plugin cannot hide a missing dependency, a shadowed copy or a broken plugin in the same folder", PluginGate),
         ("staging completes only after every step passes and stops at a failed check or require", StagingCompletion),
@@ -197,22 +197,29 @@ internal static class InterpreterTests
 
     static void LaunchWait()
     {
-        var clock = new TestClock();
-        using var process = Process.GetCurrentProcess();
-        var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", [], []), Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
-        var records = (List<TraceRecord>)peer.Trace.Records;
-        var scenario = new Scenario { MissionName = "long_run", Steps = [new Step { Kind = StepKinds.Check, Condition = new FieldCondition { Path = "own.alive", Op = Comparator.Eq, Value = true } }] };
-        double t = 0;
-        var results = new List<StepResult>();
-        new Interpreter(scenario, [peer], clock.GetUtcNow().UtcDateTime.AddSeconds(30), () => records.Add(Record(RecordKinds.Sample, t += 0.1, ("own.alive", true))),
-            results.Add, () => false, clock, clock.Advance).Run(p =>
+        Expect(Checked(waitMs: 40_000, startMs: 0), "a wait of 40 s leaves a 30 s scenario its steps");
+        Expect(!Checked(waitMs: 0, startMs: 40_000), "a game that takes 40 s to start uses up its 30 s");
+
+        static bool Checked(int waitMs, int startMs)
         {
-            clock.Advance(40_000);
-            p.Game = process;
-            p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => p.Trace.Header is not null);
-            p.Trace.ReadNew();
-        });
-        Expect(results.Any(r => r.Kind == StepKinds.Check && r.Outcome == Outcome.Pass), string.Join("; ", results.Select(r => r.Detail)));
+            var clock = new TestClock();
+            using var process = Process.GetCurrentProcess();
+            var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", [], []), Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
+            var records = (List<TraceRecord>)peer.Trace.Records;
+            var scenario = new Scenario { MissionName = "long_run", Steps = [new Step { Kind = StepKinds.Check, Condition = new FieldCondition { Path = "own.alive", Op = Comparator.Eq, Value = true } }] };
+            double t = 0;
+            var results = new List<StepResult>();
+            new Interpreter(scenario, [peer], clock.GetUtcNow().UtcDateTime.AddSeconds(30), () => records.Add(Record(RecordKinds.Sample, t += 0.1, ("own.alive", true))),
+                results.Add, () => false, clock, clock.Advance).Run(p =>
+            {
+                clock.Advance(waitMs + startMs);
+                p.LaunchWait = TimeSpan.FromMilliseconds(waitMs);
+                p.Game = process;
+                p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => p.Trace.Header is not null);
+                p.Trace.ReadNew();
+            });
+            return results.Any(r => r.Kind == StepKinds.Check && r.Outcome == Outcome.Pass);
+        }
     }
 
     static void ObserverGate()

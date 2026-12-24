@@ -51,11 +51,19 @@ internal sealed class PrefsGuard
         File.WriteAllText(prefsFile, JsonSerializer.Serialize(Game.ReadPrefs(), Runs.Json));
         held = new FileStream(prefsFile, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
 
-        // Whole or absent: a runner killed while it writes the export must not owe a restore from half of one.
-        string reg = Path.Combine(export, Runs.PrefsReg);
-        Game.ExportPrefs(reg + ".tmp");
-        File.Move(reg + ".tmp", reg);
-        before = ours = Game.ReadPlayerPrefs();
+        try
+        {
+            // Whole or absent: a runner killed while it writes the export must not owe a restore from half of one.
+            string reg = Path.Combine(export, Runs.PrefsReg);
+            Game.ExportPrefs(reg + ".tmp");
+            File.Move(reg + ".tmp", reg);
+            before = ours = Game.ReadPlayerPrefs();
+        }
+        catch
+        {
+            LetGo();
+            throw;
+        }
     }
 
     /// <summary>

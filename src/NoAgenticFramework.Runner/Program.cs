@@ -695,18 +695,22 @@ internal static class Program
             },
             Busy, stopOnFailure, () => prepared, rerun);
 
-        List<QueueRun> runs;
-        string? stopped, note;
-        try
+        string? note = null;
+        (List<QueueRun>, string?) DriveAndLeave()
         {
-            (runs, stopped) = receipt ? RunQueue.LogOutput(folder, Drive) : Drive();
-            note = share?.Leave(r => stopped = $"The queue's cleanup had a problem: {r.Detail} {stopped}".TrimEnd()).GetValueOrDefault(RunEnding.RestoreNote) as string;
-        }
-        finally
-        {
-            share?.Dispose();
+            try
+            {
+                var (ran, why) = Drive();
+                note = share?.Leave(r => why = $"The queue's cleanup had a problem: {r.Detail} {why}".TrimEnd()).GetValueOrDefault(RunEnding.RestoreNote) as string;
+                return (ran, why);
+            }
+            finally
+            {
+                share?.Dispose();
+            }
         }
 
+        var (runs, stopped) = receipt ? RunQueue.LogOutput(folder, DriveAndLeave) : DriveAndLeave();
         string summary = RunQueue.Summary(file, runs, stopped) + (note is null ? "" : Environment.NewLine + note + Environment.NewLine);
         File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);
         if (receipt) Console.Write(RunQueue.Receipt(folder, saved, stopped, done, () => stopped is null ? lastRead! : ReadQueueFile(file), lastRead));
@@ -1085,16 +1089,18 @@ internal static class Program
             {
                 var args = Args(peer);
                 var ours = peers.Where(p => p.Game is not null).Select(p => p.Game!.Id).ToList();
+                var asked = Stopwatch.StartNew();
                 Process Start(IReadOnlyCollection<int> siblings)
                 {
                     peer.Prefs = new PrefsGuard(batchDir ?? runDir, peer.Dir, mayLaunch: () =>
                     {
                         // A group's peers share a runner: the peer before this one settles here, since nothing else ticks while this waits.
-                        PrefsTick();
+                        if (PrefsTick()) throw new HarnessException("a game of this run wrote into the player's PlayerPrefs, so no other was launched");
                         if (Cancelled()) throw new HarnessException("cancelled before launch");
                         if (OperatorStop() is not null) throw new OperationCanceledException();
                         Game.RefuseOwnerGame([.. ours, .. siblings]);
                     });
+                    peer.LaunchWait = asked.Elapsed;
                     return peer.Prefs.AwaitCopy(Game.Launch(gameDir, args, options.Steam, () => options.OnAttempt?.Invoke(runDir, true)), options.Steam);
                 }
                 peer.Game = share is not null ? share.Launch(peer.Channel!.Port, Start) : batchDir is null ? Start([]) : BatchRun.LaunchMember(batchDir, Start);
@@ -1169,8 +1175,10 @@ internal static class Program
 
             // Each game shows once where its PlayerPrefs writes land, and by when: a framework peer before its trace starts, a bare
             // one before the steps. One that doesn't keep to its private copy ends the run, and what it wrote goes back at once.
-            void PrefsTick()
+            // Returns whether one didn't.
+            bool PrefsTick()
             {
+                bool leaked = false;
                 foreach (var peer in peers.Where(p => p.Prefs is not null && p.Game is not null))
                 {
                     bool marked = peer.Bare ? interpreter?.Ready == true : peer.Trace.Header is not null;
@@ -1179,6 +1187,7 @@ internal static class Program
                         peers.Where(p => p.Game is { HasExited: false }).Reverse().ToList().ForEach(p => p.ExitCause = RunEnding.Kill(p.Game!));
                         Report(new StepResult(StepKinds.Gate, "player settings", Outcome.Inconclusive, null, "harness: " + peer.Prefs.PutBack(leak)));
                         peer.Prefs = null;
+                        leaked = true;
                     }
                     else if (peer.Prefs.Shown(peer.Game.Id))
                     {
@@ -1186,6 +1195,8 @@ internal static class Program
                         peer.Prefs = null;
                     }
                 }
+
+                return leaked;
             }
 
             // A group's windows are placed and go down unless the monitor is empty, every peer's audio sessions are read (never
