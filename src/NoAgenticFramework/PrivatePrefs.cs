@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using HarmonyLib;
 using NoAgenticFramework;
 using NoAgenticFramework.Shared;
 using UnityEngine;
@@ -27,9 +28,10 @@ namespace Doorstop
             int bepInEx = Array.IndexOf(args, Protocol.BepInExFlag);
             bool bare = bepInEx < 0;
             string preloader = bare ? "" : Path.Combine(args[bepInEx + 1], "core", "BepInEx.Preloader.dll");
+            string plugin = bare ? "" : Path.Combine(args[bepInEx + 1], "plugins", "NoAgenticFramework", "NoAgenticFramework.dll");
             try
             {
-                if (!bare && !File.Exists(Path.Combine(args[bepInEx + 1], "plugins", "NoAgenticFramework", "NoAgenticFramework.dll")))
+                if (!bare && !File.Exists(plugin))
                 {
                     throw new FileNotFoundException("the framework is gone from " + args[bepInEx + 1] + ", so this game's run has ended");
                 }
@@ -58,12 +60,42 @@ namespace Doorstop
             // BepInEx takes its root folder from this variable, which names this DLL.
             Environment.SetEnvironmentVariable("DOORSTOP_INVOKE_DLL_PATH", preloader);
             Assembly.LoadFile(preloader).GetType("Doorstop.Entrypoint", throwOnError: true)!.GetMethod("Start")!.Invoke(null, null);
+            SingleCopy.Keep(plugin);
         }
     }
 }
 
 namespace NoAgenticFramework
 {
+    /// <summary>
+    /// Makes BepInEx run the copy of this DLL that Doorstop started. A second copy from the profile would leave this one idle,
+    /// and a mod's lookup by name, compiled reference or Harmony patch would reach the idle one without an error.
+    /// </summary>
+    static class SingleCopy
+    {
+        static string plugin = "";
+
+        /// <summary>Call it once BepInEx's preloader has started, which loads Harmony, and before its chainloader loads the plugins.</summary>
+        internal static void Keep(string pluginPath)
+        {
+            plugin = Path.GetFullPath(pluginPath);
+            new Harmony(Protocol.PluginGuid).Patch(AccessTools.Method(typeof(Assembly), nameof(Assembly.LoadFile), new[] { typeof(string) }),
+                prefix: new HarmonyMethod(typeof(SingleCopy), nameof(LoadFilePrefix)) { priority = Priority.First });
+        }
+
+        /// <summary>
+        /// Mono returns the assembly it already has for a path it loaded before. Only the path is changed, since BepInEx's own
+        /// prefix on LoadFile loads whatever path it is given, even when the original is skipped.
+        /// </summary>
+        static void LoadFilePrefix(ref string __0)
+        {
+            if (string.Equals(__0, plugin, StringComparison.OrdinalIgnoreCase))
+            {
+                __0 = typeof(SingleCopy).Assembly.Location;
+            }
+        }
+    }
+
     /// <summary>
     /// The game's own copy of the player's PlayerPrefs, a registry file in the run folder, so nothing a test game reads, writes
     /// or deletes there ever reaches the player's key, whenever the player starts the game. Unity opens the key by name through

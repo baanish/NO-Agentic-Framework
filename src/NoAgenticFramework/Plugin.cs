@@ -119,6 +119,12 @@ public sealed class Plugin : BaseUnityPlugin
         writeSample = observation.WriteSample;
         BepInEx.Logging.Logger.Listeners.Add(trace);
         Logger.LogInfo($"Game sound {(muted ? "muted" : "on")}: AudioListener.volume reads {AudioListener.volume}.");
+        string name = typeof(Plugin).Assembly.GetName().Name;
+        if (AppDomain.CurrentDomain.GetAssemblies().Count(a => a.GetName().Name == name) > 1)
+        {
+            Logger.LogWarning($"{name}.dll is loaded twice, so another mod's lookup of a framework type by name, or its patch on one, can reach the copy that isn't running. Does a mod's folder carry its own copy?");
+        }
+
         var harmony = new Harmony(Protocol.PluginGuid);
         if ((group = LoopbackGroup.Load(runDir, args, harmony)) is { } peer)
         {
