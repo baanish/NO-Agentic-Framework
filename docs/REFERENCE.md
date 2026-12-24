@@ -1713,7 +1713,9 @@ Truth paths read what no player sees.
 - `truth.seen_by_enemy` and `truth.seen_by_enemy_age_s`: whether and how freshly a side hostile to
   the player tracks the player's aircraft (`examples/truth/`).
 - A condition reads player paths or truth paths, never both. The run records truth only when a step
-  reads a truth path or waits on `ai_launch`.
+  reads a truth path or waits on `ai_launch`, or the scenario has a `"checks"` file. Lint can't see
+  which records a check's code reads, so any checks file turns truth on. That adds one truth record
+  to each sample: about 1 KB with one unit in `truth.units` and up to about 10 KB with 32.
 - `state` is the game's own name for what the pilot is doing: `No Target`, `Flying To Target`,
   `Using Missiles`, `Using Guns`, `Breaking Off Attack`, `Retreating to Standoff` and the other
   attack modes, `agentic path` on a path, and `Joining Pattern` and other landing states once it

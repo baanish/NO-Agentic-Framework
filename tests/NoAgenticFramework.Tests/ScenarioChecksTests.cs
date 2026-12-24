@@ -12,6 +12,7 @@ internal static class ScenarioChecksTests
     {
         ("a scenario-local check compiles at lint and reads through a custom condition with its args, under not like a named check; a throw is the scenario's", CompiledAndCalled),
         ("a scenario-local check's scope ends at its sample's frame, so at one frozen sim time it reads no record of a later frame", ScopeThroughFrame),
+        ("a scenario with a checks file records truth, since no step says what a check reads", ChecksRecordTruth),
         ("a missing checks file, a compile error, a public static method of another shape and a custom name no check has are lint errors", CheckLintErrors),
         ("a mods.<guid>.<key> path takes any key and bound, reads under a dotted GUID, and the ready gate wants a plugin with an AgenticState() for it", ModStatePaths),
     };
@@ -47,6 +48,10 @@ internal static class ScenarioChecksTests
         ExpectText(seen.Read(first, scope).Detail, "1 records, mark none");
         ExpectText(seen.Read(last, scope).Detail, "3 records, mark 2");
     }
+
+    static void ChecksRecordTruth() =>
+        Expect(Parse("{ \"check\": { \"custom\": { \"name\": \"AltAbove\", \"args\": { \"m\": 3000 } } } }", WithChecks("alt_checks.cs"), Fixture("")).ReadsTruth,
+            "a custom check alone, with no truth path in any step, records truth");
 
     static void CheckLintErrors()
     {

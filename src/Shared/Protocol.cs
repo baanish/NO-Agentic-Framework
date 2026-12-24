@@ -80,8 +80,8 @@ public static class Protocol
     public const string SpawnAtSortie = "sortie";
 
     /// <summary>
-    /// A scripted run whose steps read a truth path adds this flag: the plugin then writes a truth record beside every sample
-    /// (decision 5). Without it the trace holds the player tier alone.
+    /// A scripted run whose steps read a truth path, or whose scenario has checks files, adds this flag: the plugin then writes
+    /// a truth record beside every sample (decision 5). Without it the trace holds the player tier alone.
     /// </summary>
     public const string TruthFlag = "-agenticTruth";
 
@@ -784,7 +784,7 @@ public static class RecordKinds
     public const string Command = "c";
     public const string Log = "l";
 
-    /// <summary>The truth tier's record, written beside each sample only when a scenario reads truth paths (<see cref="TruthFields"/>).</summary>
+    /// <summary>The truth tier's record, written beside each sample only in a run that records truth (<see cref="Protocol.TruthFlag"/>, <see cref="TruthFields"/>).</summary>
     public const string Truth = "truth";
 }
 
@@ -1608,7 +1608,7 @@ public static class SampleFields
 
 /// <summary>
 /// The truth tier (decision 5): what no player could see, never in a sample. It is in <c>state tier=truth</c>, and in trace
-/// records of kind <see cref="RecordKinds.Truth"/>, written only when a scenario's steps read a truth path
+/// records of kind <see cref="RecordKinds.Truth"/>, written only in a run that records truth
 /// (<see cref="Protocol.TruthFlag"/>). A condition reads one tier, so lint refuses one that mixes the two. The AI list keeps
 /// the nearest <see cref="Protocol.MaxContacts"/>, so it reaches aircraft that <c>units</c> misses when nearer ground units
 /// fill that list; a combat state with no display name yet reads as its first mode, Flying To Target. Only a missile a spawn
