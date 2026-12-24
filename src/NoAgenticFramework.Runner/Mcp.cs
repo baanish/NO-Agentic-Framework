@@ -82,7 +82,7 @@ internal static class Mcp
             + "An argument the runner sets itself (the mission, network, window, frame cap and log flags, -agentic and --doorstop- ones) is refused."),
         ["save_mission"] = ("string", "Also write the scenario's mission as Missions/<title>/ in the game's mission list, for the player to play, with its aircraft, vehicle "
             + "and ship spawns as mission units timed by the mission's own objectives (fly, act, ai, config and missile spawns stay out). Refused when the folder exists; never removed."),
-        ["speed"] = ("number", $"Sim speed for the run, {CommandArgs.SpeedRange}. Without it a run plays at 4x after its first wait (1x for fly mode=ai, held acts and groups), and a scenario's \"speed\" field applies; this overrides both."),
+        ["speed"] = ("number", $"Sim speed for the run, {CommandArgs.SpeedRange}. Without it a run plays at 4x after its first wait, or from mission ready when that wait's timeout is over 60 s (1x for fly mode=ai, held acts and groups), and a scenario's \"speed\" field applies; this overrides both."),
         ["realtime"] = ("boolean", "Play the run at 1x, the same as speed=1: for final checks, debugging, and breakup distributions."),
         ["uncapped"] = ("boolean", "Launch with -limitframerate 1000 for frame-cost measurements."),
         ["potato"] = ("boolean", "Cut the game's graphics for a PC with a weak GPU, in that game only (no shadows, extra lights, MSAA, post processing or grass, render scale 0.1, "

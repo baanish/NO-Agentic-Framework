@@ -161,10 +161,11 @@ public static class SpeedPlan
 
     /// <summary>
     /// The scale step <paramref name="index"/> runs at, or null when the runner injects none (1x, or the scenario's own
-    /// <c>time</c> steps). The run starts at 1x and holds it through the first wait, the settle gate; a scenario with no wait
-    /// settles at mission ready. 1x also covers a perf bracket (an unlabeled <c>perf</c> through the labeled one that closes
-    /// it), every screenshot and slices step, which measure or photograph real time, and every restart. Nothing is injected
-    /// from a freeze through its unfreeze, which puts back the scale the freeze found.
+    /// <c>time</c> steps). The run starts at 1x and holds it through the first wait, the settle gate; a scenario with no wait,
+    /// or whose first wait has a timeout over <see cref="SettleGateMaxS"/>, settles at mission ready. 1x also covers a perf
+    /// bracket (an unlabeled <c>perf</c> through the labeled one that closes it), every screenshot and slices step, which
+    /// measure or photograph real time, and every restart. Nothing is injected from a freeze through its unfreeze, which puts
+    /// back the scale the freeze found.
     /// </summary>
     public static double? ScaleDuring(IReadOnlyList<Step> steps, int index, double speed)
     {
@@ -173,7 +174,7 @@ public static class SpeedPlan
             return null;
         }
 
-        bool settled = !steps.Any(s => s.Kind == StepKinds.Wait), bracket = false, frozen = false;
+        bool settled = !StartsWithSettleGate(steps), bracket = false, frozen = false;
         for (int i = 0; ; i++)
         {
             var step = steps[i];
@@ -194,10 +195,15 @@ public static class SpeedPlan
             }
             else if (step.Kind == CommandNames.Restart)
             {
-                settled = !steps.Skip(i + 1).Any(s => s.Kind == StepKinds.Wait);
+                settled = !StartsWithSettleGate(steps.Skip(i + 1));
             }
         }
     }
+
+    /// <summary>The longest timeout, in sim seconds, a first wait can have and still be the settle gate. A longer one is for a flight leg or the test's own event.</summary>
+    public const double SettleGateMaxS = 60;
+
+    static bool StartsWithSettleGate(IEnumerable<Step> steps) => steps.FirstOrDefault(s => s.Kind == StepKinds.Wait) is { DeadlineS: <= SettleGateMaxS };
 
     /// <summary>Every time_scale write the runner made, in trace order.</summary>
     public static List<SpeedSwitch> Switches(IReadOnlyList<TraceRecord> trace) => trace

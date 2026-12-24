@@ -58,14 +58,15 @@ them.
 
 ## Play at 4x, and when to run `--realtime`
 
-`no-agentic run` plays a scenario at 4x sim speed. It starts at 1x, switches to 4x once the first
-`wait` step completes (with no `wait`, at mission ready), drops to 1x for every `perf` bracket (an
-unlabeled `perf` through the labeled one that closes it), `screenshot`, `slices` step and `restart`,
-and restores 4x after. From a `freeze` through its `unfreeze` it switches nothing. Each switch is a
-`time` command, so the story tells it and the verdict ignores it. `sample_hz` is multiplied by the
-speed at launch (within 1 to 100), so samples stay as far apart in sim time as you wrote, except in
-a scenario with a `perf` bracket or `slices`: the rate is fixed at launch, so it keeps the written
-rate and its frame-time windows pay the same sampling cost as a 1x baseline. `story.md`'s header and
+`no-agentic run` plays a scenario at 4x sim speed. It starts at 1x and switches to 4x once the first
+`wait` step completes, or at mission ready when that wait's `timeout` is over 60 s or there is no
+`wait`. It drops to 1x for every `perf` bracket (an unlabeled `perf` through the labeled one that
+closes it), `screenshot`, `slices` step and `restart`, and restores 4x after. From a `freeze`
+through its `unfreeze` it switches nothing. Each switch is a `time` command, so the story tells it
+and the verdict ignores it. `sample_hz` is multiplied by the speed at launch (within 1 to 100), so
+samples stay as far apart in sim time as you wrote, except in a scenario with a `perf` bracket or
+`slices`: the rate is fixed at launch, so it keeps the written rate and its frame-time windows pay
+the same sampling cost as a 1x baseline. `story.md`'s header and
 `verdict.json` give the speed asked for, every switch and the speed the run really played at
 (`docs/REFERENCE.md`, "Time and sampling").
 
@@ -836,7 +837,7 @@ time drifts as the PC warms up. To compare the mods fairly:
 
 `batch` refuses `perf` and `slices` steps, since its games run side by side. Their windows tile the
 primary monitor, so a batch suits a check a person wants to watch;
-`examples/batch/watch_tiled.scenario.jsonc` is one to batch three times.
+`examples/batch/watch_tiled.scenario.jsonc` is one to batch three times, with `--realtime`.
 
 ## Check a log line written during restart
 
