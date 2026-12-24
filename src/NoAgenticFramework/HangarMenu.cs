@@ -9,6 +9,7 @@ using HarmonyLib;
 using Newtonsoft.Json;
 using NoAgenticFramework.Shared;
 using NuclearOption.Networking;
+using NuclearOption.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -33,6 +34,7 @@ static class HangarMenu
         (typeof(AircraftSelectionMenu), "insufficientWarheads"), (typeof(AircraftSelectionMenu), "fuelLevel"),
         (typeof(LoadoutSelector), "liveryDropdown"), (typeof(LoadoutSelector), "weaponSelectors"),
         (typeof(WeaponSelector), "dropdown"), (typeof(WeaponSelector), "dropdownOptions"),
+        (typeof(LeaderboardMenu), "currentMode"),
     };
 
     static readonly Dictionary<(Type, string), FieldInfo> Fields = new();
@@ -161,6 +163,13 @@ static class HangarMenu
             return Plugin.Refuse($"{name} has no working hangar, so the game opens no aircraft menu there");
         }
 
+        if (!StartScreenShown())
+        {
+            var early = Plugin.Refuse("the game has not opened its faction screen or map yet, which it does 1 s of sim time after the player joins (never while time is frozen), and a menu opened before it leaves the full map over the cockpit: ask again");
+            early[ReplyFields.Pending] = true;
+            return early;
+        }
+
         if (player.HQ == null)
         {
             if (hq.preventJoin)
@@ -192,6 +201,18 @@ static class HangarMenu
         ui.SelectAirbase(at);
         ui.SelectAircraft();
         return menu == null ? Plugin.Refuse($"the game opened no aircraft menu at {name}") : State(menu, player);
+    }
+
+    /// <summary>
+    /// Whether the game has given a player with no aircraft its first screen: a second of sim time after the player starts,
+    /// Player.WaitShowJoinMenu opens the faction screen, or the map for a player who already has a faction. The map takes its
+    /// small cockpit size only when it closes after having been open (DynamicMap.Minimize), which also moves it under
+    /// hudMapAnchor, so an aircraft taken from the menu before then has the full-size map over its cockpit.
+    /// </summary>
+    static bool StartScreenShown()
+    {
+        var map = SceneSingleton<DynamicMap>.i;
+        return ScreenshotCamera.JoinMenu() != null || DynamicMap.mapMaximized || (map != null && map.transform.parent == map.hudMapAnchor);
     }
 
     static Dictionary<string, object?> Select(AircraftSelectionMenu open, string key)

@@ -28,6 +28,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// </summary>
     const double FlyReadyTimeoutS = 10;
 
+    /// <summary>How long a command refused as <see cref="ReplyFields.Pending"/> is asked again, in wall time, since frozen sim time never brings what it waits for.</summary>
+    const double PendingTimeoutS = 30;
+
     /// <summary>120 s from launch, or a run --join's whole timeout, since its client waits at the menu for a host to come up.</summary>
     readonly double ReadyTimeoutS = readyTimeoutS ?? 120;
     const int PollMs = 50;
@@ -844,6 +847,20 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, why);
                 }
 
+                reply = channel.Send(step.Kind, step.Args);
+                trace.ReadNew();
+            }
+
+            var until = Now.AddSeconds(PendingTimeoutS);
+            while (reply.TryGetProperty(ReplyFields.Pending, out _))
+            {
+                string? why = Interrupted() ?? (Now > until ? $"setup: {step.Kind} refused for {Format.Number(PendingTimeoutS)} s: {reply.GetProperty(ReplyFields.Refused)}" : null);
+                if (why is not null)
+                {
+                    return new StepResult(step.Kind, step.Label, Outcome.Inconclusive, trace.LatestT, why);
+                }
+
+                Pause(250);
                 reply = channel.Send(step.Kind, step.Args);
                 trace.ReadNew();
             }

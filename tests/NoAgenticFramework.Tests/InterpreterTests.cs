@@ -29,7 +29,7 @@ internal static class InterpreterTests
         ("at 4x the runner sends time scale before the step the plan names, in the trace as the framework's own write, and nothing at 1x", SpeedSwitches),
         ("the speed plan never resumes the end screen's pause, and steps that need no sim time still run", EndScreenKeepsItsPause),
         ("a tap or a drag step ends on its input_up event, so the next step's input lands after the release, and a down ends at once", InputStepAwaitsRelease),
-        ("an observer is ready once the mission's clock runs, with no aircraft and no bound events, in the game's own mission of the scenario's name, and its later steps' events are checked once a hangar fly gives it an aircraft", ObserverGate),
+        ("an observer is ready once the mission's clock runs, with no aircraft and no bound events, in the game's own mission of the scenario's name, its later steps' events are checked once a hangar fly gives it an aircraft, and a hangar open asked too early is asked again for 30 s at most", ObserverGate),
         ("perf brackets reject VSync and frame caps with the slices setup message, and accept uncapped frames", PerfPacing),
         ("physical input marks the runner's record window while the following check still passes", MeasurementInput),
         ("a launch that waited longer than the scenario's timeout leaves the steps all of it", LaunchWait),
@@ -254,19 +254,24 @@ internal static class InterpreterTests
 
         // The wiring: the plugin says not ready for want of an aircraft, and the observer's gate passes on the clock alone. After a
         // hangar fly, ready reports the aircraft as flownReady says, with the events flownBound lists.
-        (Interpreter Interpreter, List<StepResult> Results, Queue<double> Clocks, int FlownAsks) Run(string steps, bool flownReady = true, string[]? flownBound = null)
+        (Interpreter Interpreter, List<StepResult> Results, Queue<double> Clocks, int FlownAsks) Run(string steps, bool flownReady = true, string[]? flownBound = null, int earlyOpens = 0, double timeoutS = 60)
         {
             var clock = new TestClock();
             using var process = Process.GetCurrentProcess();
             var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", Array.Empty<PluginEntry>(), Array.Empty<ConfigSetting>()),
                 Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
             var records = (List<TraceRecord>)peer.Trace.Records;
-            var scenario = ScenarioFileTests.Parse(steps, ScenarioFileTests.Observer) with { TimeoutS = 60 };
+            var scenario = ScenarioFileTests.Parse(steps, ScenarioFileTests.Observer) with { TimeoutS = timeoutS };
             var clocks = new Queue<double>(new[] { 0.0, 0.0, 0.5 });
             bool flown = false;
             int flownAsks = 0;
             JsonElement? Handle(string command, IReadOnlyList<string> args)
             {
+                if (command == CommandNames.Hangar && args.Contains($"{CommandArgs.Open}=Sandrift Airbase") && earlyOpens-- > 0)
+                {
+                    return JsonSerializer.SerializeToElement(new Dictionary<string, object?> { [ReplyFields.Ok] = false, [ReplyFields.Refused] = "ask again", [ReplyFields.Pending] = true });
+                }
+
                 if (command == CommandNames.Hangar)
                 {
                     flown |= args.Contains($"{CommandArgs.FlyNow}=true");
@@ -327,6 +332,15 @@ internal static class InterpreterTests
         Expect(refused.FlownAsks == 21, Details(refused.Results));
         var eventless = Run("{ \"hangar\": { \"open\": \"Sandrift Airbase\" } }, { \"hangar\": { \"fly\": true } }, " + ScenarioFileTests.ObserverCheck, flownReady: false);
         Expect(eventless.Results.Count == 4 && eventless.Results.All(r => r.Outcome == Outcome.Pass) && eventless.FlownAsks == 21, Details(eventless.Results));
+
+        // An open the plugin refuses as pending is asked again until it takes it, and ends the run when that never comes.
+        const string Open = "{ \"hangar\": { \"open\": \"Sandrift Airbase\" } }, ";
+        var early = Run(Open + ScenarioFileTests.ObserverCheck, earlyOpens: 4);
+        Expect(early.Results.Count == 3 && early.Results.All(r => r.Outcome == Outcome.Pass), Details(early.Results));
+        var never = Run(Open + ScenarioFileTests.ObserverCheck, earlyOpens: int.MaxValue);
+        ExpectText(Details(never.Results.Skip(1).ToList()), "hangar Inconclusive setup: hangar refused for 30 s: ask again");
+        var outOfTime = Run(Open + ScenarioFileTests.ObserverCheck, earlyOpens: int.MaxValue, timeoutS: 10);
+        ExpectText(Details(outOfTime.Results.Skip(1).ToList()), "hangar Inconclusive harness: the run hit its 10 s timeout");
     }
 
     static void PluginGate()
