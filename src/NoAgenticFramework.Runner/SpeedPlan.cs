@@ -141,7 +141,8 @@ public static class SpeedPlan
             return new SpeedChoice(own, "\"speed\" in the scenario");
         }
 
-        return RealtimeReason(scenario) is { } reason ? new SpeedChoice(1, "1x by default: " + reason) : new SpeedChoice(DefaultSpeed, "default");
+        return RealtimeReason(scenario) is { } reason ? new SpeedChoice(1, "1x by default: " + reason)
+            : new SpeedChoice(DefaultSpeed, scenario.Steps.Any(s => s.Kind == StepKinds.Wait) && !StartsWithSettleGate(scenario.Steps) ? $"default, from mission ready: the first wait allows over {SettleGateMaxS} s" : "default");
     }
 
     /// <summary>

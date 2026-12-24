@@ -55,6 +55,8 @@ internal static class SpeedPlanTests
         ExpectText(Scales($"{arrival}, {Check}"), "4 4");
         ExpectText(Scales($"{Hold}, {arrival}, {Wait}, {Check}"), "4 4 4 4");
         ExpectText(Scales($"{Wait}, {restart}, {arrival}, {Check}"), "1 1 4 4");
+        ExpectText(SpeedPlan.Choose(Parse($"{arrival}, {Check}"), null).Why, "default, from mission ready: the first wait allows over 60 s");
+        ExpectText(SpeedPlan.Choose(Parse($"{gate}, {Check}"), null).Why, "default");
     }
 
     static void OneXStretches()
