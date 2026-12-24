@@ -2,8 +2,8 @@
 
 Covers what changed between game 0.34.6 and 0.35.4 that breaks a mod, and what replaces it. Read it
 before you update a mod last built for 0.34, and when an old mod throws `MissingMethodException`,
-`MissingFieldException` or `TypeLoadException`. For a mod built for 0.35.3, only the changes
-marked "(0.35.4)" are new.
+`MissingFieldException` or `TypeLoadException`. On this page, the changes marked
+"(0.35.4)" are the ones new since 0.35.3.
 
 Read from a comparison of the decompiles (Steam builds 26327221, 27560655 and 27635720). Citations
 are 0.35.4. It lists what mods are known or likely to use, not every change: search your own
