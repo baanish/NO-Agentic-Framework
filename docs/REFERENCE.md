@@ -2473,8 +2473,9 @@ only the command that needs it, and `ready` names it.
   `prefs.hive`, points Unity's two calls that open the key at the copy, writes `ready` to
   `prefs-private.txt`, and then starts BepInEx. Only the game's own key path is redirected: Steam, the
   graphics driver and mods that use the registry see the real one.
-- The runner checks both sides of every launch. The game has 5 s to make its copy, and then writes
-  its PID through Unity's PlayerPrefs, which must be in `prefs.hive` and never in the player's key.
+- The runner checks both sides of every launch. If the player's key changes before the game has its
+  copy, the runner ends the game at once, and it ends one that has no copy after 30 s. The game then
+  writes its PID through Unity's PlayerPrefs, which must be in `prefs.hive` and never in the player's key.
   If either check fails, the runner ends the game and puts back what it wrote, and the run is
   INCONCLUSIVE `harness:`. While the player's own game runs, it puts back only values that still hold
   what the test game wrote, and names the others it left.

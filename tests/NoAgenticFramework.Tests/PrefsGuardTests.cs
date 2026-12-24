@@ -11,7 +11,8 @@ internal static class PrefsGuardTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
-        ("a game that never makes its private PlayerPrefs is ended, and what it wrote is put back", NoCopy),
+        ("a game that writes before it has its private PlayerPrefs is ended at once, and what it wrote is put back", NoCopy),
+        ("a game slow to make its private PlayerPrefs plays on, and one that never does is ended when the wait is over", SlowStart),
         ("a game that says why it has no private PlayerPrefs has that told, and one that is ready plays on", CopyState),
         ("a game whose launch fails while it is watched, here on a locked export, is ended", WatchFails),
         ("while the player's own game runs, only values that still hold what the test game wrote are put back", PlayerRuns),
@@ -27,9 +28,23 @@ internal static class PrefsGuardTests
         var game = pc.Start();
         SharedPcTests.Pc.SetPref("Width_h1", 1280);
         SharedPcTests.Pc.SetPref("Session_h3", 1);
-        ExpectContains(Refused(guard, game, waitMs: 200), "Doorstop did not start the framework), so the game was ended; 2 PlayerPrefs values it wrote were put back");
+        var took = System.Diagnostics.Stopwatch.StartNew();
+        ExpectContains(Refused(guard, game, waitMs: 20_000), "Doorstop did not start the framework), so the game was ended; 2 PlayerPrefs values it wrote were put back");
+        Expect(took.Elapsed.TotalSeconds < 10, "it is ended at its first write, not once the wait is over");
         Expect(game.HasExited && pc.Restored, "the game is gone and the settings are as they were");
         Expect(!File.Exists(Path.Combine(run, Runs.PrefsReg)) && !guard.Changed(), "nothing is owed after it");
+    }
+
+    static void SlowStart()
+    {
+        using var pc = new SharedPcTests.Pc();
+        string run = pc.Folder("run");
+        var guard = new PrefsGuard(run, run);
+        var late = Task.Delay(6000).ContinueWith(_ => File.WriteAllText(Path.Combine(run, Protocol.PrivatePrefsState), Protocol.PrivatePrefsReady));
+        Expect(!guard.AwaitCopy(pc.Start()).HasExited, "a copy made after 6 s is in time");
+        late.Wait();
+
+        ExpectContains(Refused(new PrefsGuard(pc.Folder("silent"), pc.Folder("silent")), pc.Start(), waitMs: 200), "0 PlayerPrefs values it wrote were put back");
     }
 
     static void CopyState()

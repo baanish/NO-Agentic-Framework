@@ -13,10 +13,10 @@ namespace NoAgenticFramework.Runner;
 internal sealed class PrefsGuard
 {
     /// <summary>
-    /// How long a game may take to make its copy, which it does 0.2 s after it starts, before it has a window. A game without a
-    /// copy writes the player's key from about 2 s on, and those values stay there until this has passed.
+    /// How long a game may take to make its copy. It does so 0.2 s after it starts, before it has a window, and a loaded PC takes
+    /// longer. A game that writes the player's key first is ended at that write.
     /// </summary>
-    internal static int CopyWaitMs = 5_000;
+    internal static int CopyWaitMs = 30_000;
 
     static readonly string Mark = Protocol.PrefName(Protocol.PrivatePrefsMark);
 
@@ -49,12 +49,12 @@ internal sealed class PrefsGuard
         {
             for (var wait = Stopwatch.StartNew(); said.Length == 0 && wait.ElapsedMilliseconds < CopyWaitMs; Thread.Sleep(50))
             {
-                Look();
-                bool exited = game.HasExited;
+                bool changed = Differs(Look()), exited = game.HasExited;
                 try { said = File.Exists(state) ? File.ReadAllText(state) : ""; }
                 catch (IOException) { }
 
-                if (exited)
+                // Whoever made the change, a game with no copy may not play on: ending it costs a run, never a setting.
+                if (exited || changed)
                 {
                     break;
                 }
@@ -99,8 +99,7 @@ internal sealed class PrefsGuard
     /// </summary>
     internal string PutBack(string why)
     {
-        Look();
-        var now = Game.ReadPlayerPrefs();
+        var now = Look();
         var changed = before.Keys.Union(now.Keys).Where(n => now.GetValueOrDefault(n) != before.GetValueOrDefault(n)).ToList();
         var wrote = changed.Where(n => n == Mark || ours.GetValueOrDefault(n) != before.GetValueOrDefault(n) && now.GetValueOrDefault(n) == ours.GetValueOrDefault(n)).ToList();
         wrote.ForEach(n => Game.WritePlayerPref(n, before.GetValueOrDefault(n)));
@@ -118,18 +117,21 @@ internal sealed class PrefsGuard
     /// <summary>Whether the key holds something no-agentic's games wrote, for a game that ended before it had shown where its writes land.</summary>
     internal bool Changed()
     {
-        Look();
-        return ours.Count != before.Count || ours.Any(v => before.GetValueOrDefault(v.Key) != v.Value) || Game.ReadPlayerPrefs().ContainsKey(Mark);
+        return Look().ContainsKey(Mark) || Differs(ours);
     }
 
+    bool Differs(Dictionary<string, Game.RegValue> values) => values.Count != before.Count || values.Any(v => before.GetValueOrDefault(v.Key) != v.Value);
+
     /// <summary>Read before asking whether the player has played: his game logs from its first moment, seconds before it opens PlayerPrefs.</summary>
-    void Look()
+    Dictionary<string, Game.RegValue> Look()
     {
         var now = Game.ReadPlayerPrefs();
         if (!Interactive.PlayedSince(since))
         {
             ours = now;
         }
+
+        return now;
     }
 
     void DeleteExport()
