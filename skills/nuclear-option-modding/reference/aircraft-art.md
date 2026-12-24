@@ -157,17 +157,22 @@ From the skill folder, use [panel_plan.py](../scripts/panel_plan.py) with Python
 (Pillow for `draw`). Use metres throughout: x right, y up, z forward.
 
 ```sh
-python scripts/panel_plan.py draw plan.json mesh.csv plan.png --scale 40
+python scripts/panel_plan.py draw plan.json mesh.csv plan.png --scale 40 --depth 0.002
 python scripts/panel_plan.py check plan.json paint.csv --tolerance 0.01
 ```
 
 - `plan.json` maps names to lines on the skin, for example
   `{"spar": [[-1, 0.25, 0], [1, 0.25, 0]]}`. Follow the surface with straight segments, start
   a new line after a break and repeat the first point to close a hatch.
-- `mesh.csv`: one `x,y,z,shade` row per baked skin texel, shade 0 to 255. Both CSVs have no
-  header. Pick a scale in pixels per metre low enough that the samples fill the drawing.
-- `paint.csv`: one `x,y,z` row per texel in the painter's actual line mask, before bleed, without
+- `mesh.csv`: one `x,y,z,shade` row per baked skin sample, shade 0 to 255.
+  Pick a scale in pixels per metre low enough that the samples fill the drawing. `--depth`
+  is how far a line may lie from the front skin at a pixel, in metres. Keep it below the gap
+  between skins so a line on top of a thin wing doesn't show underneath.
+- `paint.csv`: one `x,y,z` row per skin sample in the painter's line mask, before bleed, without
   rivets or lettering. Don't generate it from the plan as a second copy of the expected result.
+
+Both CSVs have no header. Write every position a texel covers in both files. If two wings share
+one UV island, a painted texel has a row on the left wing and another on the right.
 
 `check` samples each segment at most half the tolerance apart, including its ends. It exits 1
 if any sample has no painted texel within the tolerance, or any painted texel has no sample that

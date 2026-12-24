@@ -31,10 +31,19 @@ class PanelPlan(unittest.TestCase):
     def test_top_line_does_not_show_through_the_wing(self):
         mesh = [(x / 20, y, z / 20, shade) for x in range(-20, 21) for z in range(-10, 11)
                 for y, shade in [(0.25, 180), (-0.25, 150)]]
-        sheet = draw(PLAN, mesh, 20)
+        sheet = draw(PLAN, mesh, 20, 0.002)
         centre = sheet.width // 2
         self.assertEqual(sheet.getpixel((centre, 32 + 10)), 0)
         self.assertEqual(sheet.getpixel((centre, 32 + 21 + 32 + 10)), 150)
+
+    def test_skin_thinner_than_a_pixel_still_hides_the_spar(self):
+        plan = {"spar": [[-1, 0.005, 0], [1, 0.005, 0]]}
+        mesh = [(x / 40, y, z / 40, 180) for x in range(-40, 41) for z in range(-10, 11)
+                for y in [0.005, -0.005]]
+        sheet = draw(plan, mesh, 40, 0.002)
+        centre = sheet.width // 2
+        self.assertEqual(sheet.getpixel((centre, 32 + 10)), 0)
+        self.assertEqual(sheet.getpixel((centre, 32 + 21 + 32 + 10)), 180)
 
 
 if __name__ == "__main__":

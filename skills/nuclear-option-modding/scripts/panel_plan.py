@@ -63,7 +63,7 @@ def check(plan, paint, tolerance):
                 return
 
 
-def draw(plan, mesh, scale):
+def draw(plan, mesh, scale, depth_tolerance):
     from PIL import Image, ImageDraw, ImageFilter
 
     columns = [array("d") for _ in range(4)]
@@ -91,7 +91,7 @@ def draw(plan, mesh, scale):
         for p in lines:
             i, j = round((p[u] - left) * scale), round((top - p[v]) * scale)
             if 0 <= i < width and 0 <= j < height:
-                if abs(sign * p[depth] - front.getpixel((i, j))) <= 1 / scale:
+                if abs(sign * p[depth] - front.getpixel((i, j))) <= depth_tolerance:
                     ink.putpixel((i, j), 255)
         skin.paste(0, mask=ink.filter(ImageFilter.MaxFilter(3)))
         views.append((title, skin))
@@ -106,28 +106,32 @@ def draw(plan, mesh, scale):
     return sheet
 
 
+def positive(text):
+    value = float(text)
+    if not math.isfinite(value) or value <= 0:
+        raise argparse.ArgumentTypeError("expected a positive finite number")
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
     drawing = modes.add_parser("draw")
     drawing.add_argument("plan", type=Path)
-    drawing.add_argument("mesh", type=Path, help="CSV: x,y,z,shade per skin texel")
+    drawing.add_argument("mesh", type=Path, help="CSV: x,y,z,shade per skin sample")
     drawing.add_argument("output", type=Path)
-    drawing.add_argument("--scale", type=float, required=True, help="pixels per metre")
+    drawing.add_argument("--scale", type=positive, required=True, help="pixels per metre")
+    drawing.add_argument("--depth", type=positive, required=True, help="depth tolerance in metres")
     checking = modes.add_parser("check")
     checking.add_argument("plan", type=Path)
-    checking.add_argument("paint", type=Path, help="CSV: x,y,z per painted line texel")
-    checking.add_argument("--tolerance", type=float, required=True, help="match radius in metres")
+    checking.add_argument("paint", type=Path, help="CSV: x,y,z per painted line sample")
+    checking.add_argument("--tolerance", type=positive, required=True, help="match radius in metres")
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8"))
         if args.mode == "draw":
-            if not math.isfinite(args.scale) or args.scale <= 0:
-                parser.error("scale must be positive and finite")
-            draw(plan, rows(args.mesh, 4), args.scale).save(args.output)
+            draw(plan, rows(args.mesh, 4), args.scale, args.depth).save(args.output)
         else:
-            if not math.isfinite(args.tolerance) or args.tolerance <= 0:
-                parser.error("tolerance must be positive and finite")
             faults = list(check(plan, rows(args.paint, 3), args.tolerance))
             for fault in faults:
                 print(fault)
