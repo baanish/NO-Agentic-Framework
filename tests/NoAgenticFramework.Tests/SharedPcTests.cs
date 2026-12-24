@@ -43,6 +43,7 @@ internal static class SharedPcTests
         ("a queue whose last cleanup fails exits 2 and says so, and a full PC stops it before its first run", QueueProblems),
         ("a queue that leaves last tells how to undo settings it left because the game was played by hand", QueueTellsNote),
         ("a queue's next run is refused while its own last game still runs", QueueOwnGame),
+        ("a queue's next run puts back what a launch that died beside the queue owes before it takes its own export", QueueBesideDeadLaunch),
         ("a queue waits for a game that is slow to close before its next run", QueueSlowClose),
         ("a queue's next run removes the mission folder the one before it couldn't", QueueLeftMission),
         ("a queue goes on when its session file is briefly held open", QueueFileHeld),
@@ -419,6 +420,22 @@ internal static class SharedPcTests
     {
         queue.Next("check", "airborne", siblings => Game.RefuseOwnerGame(siblings));
         Game.InstallMission(Fixture("staged.mission.json"), queue.Marker.Mission, batchDir: queue.Dir);
+    }
+
+    static void QueueBesideDeadLaunch()
+    {
+        using var pc = new Pc();
+        var queue = QueueAfterOneRun(pc);
+        queue.EndRun(r => throw new Exception(r.Detail));
+        queue.BetweenRuns();
+        Pc.DieLaunching(pc.Join("beside"));
+
+        NextRun(queue);
+        Pc.Quit(pc.PlayGuarded(queue));
+        var now = Game.ReadPlayerPrefs();
+        Expect(now["Width_h1"].Hex == "000a0000" && !now.ContainsKey("Session_h3"), "the player's settings are back before the next game plays");
+        queue.EndRun(r => throw new Exception(r.Detail));
+        Expect(Leave(queue).Count == 0 && pc.Restored, "and as they were once the queue has left");
     }
 
     static void QueueOwnGame()
