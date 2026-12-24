@@ -226,10 +226,10 @@ internal static class ScreenshotCamera
             var frame = Frame(next, unit.transform.rotation);
             var local = Quaternion.Inverse(frame) * fromRot;
             (next.FromPos, next.FromUp) = (Quaternion.Inverse(frame) * (fromPos - unit.transform.position), local * Vector3.up);
-            if (next.FromPos.sqrMagnitude < 0.01f)
+            if (next.FromPos.sqrMagnitude == 0f)
             {
                 // A start on the unit's origin has no direction to look back along: start a hair out toward the end pose instead.
-                next.FromPos = Quaternion.Inverse(frame) * End(next) * new Vector3(0f, 0f, -0.1f);
+                next.FromPos = Quaternion.Inverse(frame) * End(next) * new Vector3(0f, 0f, -Mathf.Min(0.1f, next.DistanceM));
             }
 
             var centred = Centred(next.FromPos, next.FromUp);
@@ -340,7 +340,7 @@ internal static class ScreenshotCamera
             var up = Vector3.Slerp(shot.FromUp, to * Vector3.up, f);
             if (frames > 0)
             {
-                at = Advance(shot.OrbitStep) * at.normalized * Mathf.Max(0.1f, at.magnitude + frames * shot.RadiusStep);
+                at = Advance(shot.OrbitStep) * at.normalized * CameraRules.BlendRadius(shot.FromPos.magnitude, shot.DistanceM, f, frames * shot.RadiusStep);
                 up = Advance(shot.UpStep) * up;
             }
 
@@ -376,7 +376,7 @@ internal static class ScreenshotCamera
         : Quaternion.LookRotation(Quaternion.Euler(on.Unit!.transform.eulerAngles + on.Pivot) * Vector3.forward, Vector3.up);
 
     /// <summary>A look from <paramref name="at"/> straight at the unit at the frame's origin, rolled toward <paramref name="up"/>.</summary>
-    static Quaternion Centred(Vector3 at, Vector3 up) => at.sqrMagnitude > 0.01f ? Quaternion.LookRotation(-at, up) : Quaternion.identity;
+    static Quaternion Centred(Vector3 at, Vector3 up) => at.sqrMagnitude > 0f ? Quaternion.LookRotation(-at, up) : Quaternion.identity;
 
     /// <summary>
     /// The cockpit look, set in the game's cockpit state before its LateUpdate turns the head (CameraCockpitState.UpdateState):

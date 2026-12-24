@@ -1899,10 +1899,12 @@ A `camera` step frames a shot through the game's own camera.
   game takes back the field of view.
 - `blend_s=<s>` on an orbit, an attached or a free camera moves the camera from the pose it holds to
   the step's new pose over that many sim seconds, eased in and out. On a unit the move turns round
-  the unit in its frame (the unit's own frame for `attached`, its level heading for `orbit`) with
-  the unit centred, so a chase camera swings round the tail: `hdg_deg` 180 to 225 is dead astern to
+  the unit in its frame (the unit's own frame for `attached`, its level heading for `orbit`),
+  so a chase camera swings round the tail: `hdg_deg` 180 to 225 is dead astern to
   the left rear quarter. A free camera moves in a straight line from rest. With `look_at`, it eases
-  out the angle between its starting view and the unit, so a unit already centred stays centred.
+  out the angle between its starting view and the unit. A camera already tracking the unit at
+  centre keeps it there. A camera panning past the unit carries on before turning back, even if
+  the unit crosses the centre just as the blend starts.
   A blend carries the camera's motion into the move, even midway through another blend. Allow room
   for a moving camera to turn or slow down: it can travel past the destination before settling there.
   A blend counts sim time, so it stands still under a freeze, and in a video, whose game time is

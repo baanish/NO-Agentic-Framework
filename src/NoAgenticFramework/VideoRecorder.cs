@@ -110,7 +110,6 @@ internal sealed class VideoRecorder : MonoBehaviour
         cam.targetTexture = target;
         cam.ResetAspect();
         Time.captureFramerate = fps;
-        Capturing = true;
         Application.targetFrameRate = fps;
         QualitySettings.vSyncCount = 0;
 
@@ -177,7 +176,16 @@ internal sealed class VideoRecorder : MonoBehaviour
         Plugin.Log.LogInfo($"Recording {file}: {frames} frames of {width}x{height} at {fps} fps of game time.");
         while (requested < frames && stop == null)
         {
-            yield return new WaitForEndOfFrame();
+            Capturing = true;
+            try
+            {
+                yield return new WaitForEndOfFrame();
+            }
+            finally
+            {
+                Capturing = false;
+            }
+
             if (cam == null)
             {
                 stop = "the game's camera went away (the mission ended or restarted)";
@@ -226,7 +234,6 @@ internal sealed class VideoRecorder : MonoBehaviour
         RenderPipelineManager.endCameraRendering -= OnEndCamera;
 
         Time.captureFramerate = previousCapture;
-        Capturing = false;
         Application.targetFrameRate = previousCap;
         QualitySettings.vSyncCount = previousVSync;
         AsyncGPUReadback.WaitAllRequests();

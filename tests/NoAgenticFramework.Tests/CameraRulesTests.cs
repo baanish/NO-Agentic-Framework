@@ -27,6 +27,8 @@ internal static class CameraRulesTests
         Expect(Math.Abs(Position(3.999f, 348) + 20) < 0.0002, "ease to a stop");
         Expect(Position(1, 0) == 13.75f, "a stationary start keeps the original smoothstep");
         Expect(CameraRules.Blend(0, 4) == (0, 0) && CameraRules.Blend(4, 4) == (1, 0) && CameraRules.Blend(0, 0) == (1, 0), "frozen, landed, cut");
+        Expect(CameraRules.BlendRadius(0.04f, 0.08f, 0.5f, 0) == 0.06f, "a close blend stays between its endpoints");
+        Expect(CameraRules.BlendRadius(5, 2, 0.5f, -4) == 0.1f, "inward motion stops short of the subject");
     }
 
     static string? Error(params (string Key, string Value)[] args) => CameraRules.ArgsError(args.ToDictionary(a => a.Key, a => a.Value));
