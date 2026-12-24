@@ -1445,6 +1445,8 @@ internal static class Program
             Game.ClearJoinFiles(options.Join, target: false);
         }
 
+        // Recorded before the judging, so a run whose judging throws still says what its restore did.
+        WriteRecord();
         trace.ReadNew();
         var underTest = peers.SelectMany(p => p.UnderTest).ToList();
         var gameExit = RunGame.UnexpectedExit(games, runDir, scenario.Peers);

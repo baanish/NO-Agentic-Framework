@@ -120,8 +120,7 @@ internal static class Interactive
             {
                 var running = Session.ReadMarker();
                 RefuseOtherFolder(running);
-                string run = Session.RequestStop(running);
-                return RestoreProblem(run) ? 2 : Finished($"the runner finished and verified the restore for {run}" + EndQueue(running));
+                return ConfirmRestore(Session.RequestStop(running), Console.WriteLine, endQueue: EndQueue(running));
             }
 
             if (session.Marker is not { } marker)
@@ -172,16 +171,26 @@ internal static class Interactive
         return 0;
     }
 
-    /// <summary>Prints the restore problem the runner that finished <paramref name="run"/> recorded, if it did.</summary>
-    static bool RestoreProblem(string run)
+    /// <summary>A shared run leaves confirmation to StopShared. Otherwise stop needs the runner's verdict or batch summary to confirm the restore.</summary>
+    internal static int ConfirmRestore(string run, Action<string> say, bool shared = false, string endQueue = "")
     {
-        if (Digest.Read(run)?.Steps.FirstOrDefault(r => r.Kind == StepKinds.Gate && r.Label == Verdict.RestoreLabel && r.Outcome == Outcome.Inconclusive) is not { } problem)
+        var summary = Digest.Read(run);
+        if (summary?.Steps.FirstOrDefault(r => r.Kind == StepKinds.Gate && r.Label == Verdict.RestoreLabel && r.Outcome == Outcome.Inconclusive) is { } problem)
         {
-            return false;
+            say($"the runner finished {run}, but {problem.Detail}");
+            return 2;
         }
 
-        Console.WriteLine($"the runner finished {run}, but {problem.Detail}");
-        return true;
+        if (shared) return 0;
+
+        if (summary is null && !File.Exists(Path.Combine(run, BatchRun.Summary)))
+        {
+            say($"INCONCLUSIVE harness: the runner ended {run} without a verdict, so its restore isn't confirmed; no-agentic status \"{run}\" shows what it restored and what it couldn't");
+            return 2;
+        }
+
+        say($"the runner finished and verified the restore for {run}" + endQueue);
+        return 0;
     }
 
     /// <summary>Quits a session's live game, or kills it, and records its end in <paramref name="exits"/>. Returns how it went.</summary>
@@ -216,7 +225,7 @@ internal static class Interactive
             }
 
             Session.RequestStop(run.Marker, run);
-            if (RestoreProblem(name))
+            if (ConfirmRestore(name, Console.WriteLine, shared: true) != 0)
             {
                 return 2;
             }
