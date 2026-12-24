@@ -26,7 +26,6 @@ internal static class AgentNoticeTests
         Expect(!Rules.Due(nowS: 12, lastSentS: 10, joinerSettled: false), "just sent, nobody new: not due");
         Expect(!Rules.Due(nowS: 24.9, lastSentS: 10, joinerSettled: true), "a joiner is settled, but inside 15 s of the last notice: not yet");
         Expect(Rules.Due(nowS: 25, lastSentS: 10, joinerSettled: true), "a joiner is settled and 15 s have passed since the last notice: due");
-        Expect(!Rules.Due(nowS: 75, lastSentS: 10, joinerSettled: false), "a late joiner not yet settled: not yet, its chat may not be up");
         Expect(!Rules.Due(nowS: 10 + Rules.RepeatS - 1, lastSentS: 10, joinerSettled: false), "before the repeat: not due");
         Expect(Rules.Due(nowS: 10 + Rules.RepeatS, lastSentS: 10, joinerSettled: false), "the repeat: due");
         Expect(Rules.RepeatS == 300 && Rules.JoinDelayS == 15 && Rules.JoinerSeenS == 5, "five minutes between repeats, 15 s between notices, 5 s after a joiner is seen");

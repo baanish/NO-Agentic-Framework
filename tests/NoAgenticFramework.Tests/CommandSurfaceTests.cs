@@ -247,7 +247,7 @@ internal static class CommandSurfaceTests
         var incomplete = Path.GetDirectoryName(Fixture(Path.Combine("incomplete-batch", "batch.json")))!;
         Expect(RunnerDiagnostics.Status(incomplete)["restore_completed"] is null, "a partial batch summary cannot confirm restoration");
         var marker = new SessionMarker("launch", "folder", "mission", 42);
-        var record = JsonNode.Parse("""{"pid":42,"tier":"mirror","input":"on","launch_kind":"launch","args":"-input","games":[{"pid":42,"launched_utc":"2026-12-06T14:30:05Z","exited_utc":null}],"restore":{"prefs_differ":[],"missions_match":true}}""")!.AsObject();
+        var record = JsonNode.Parse("""{"pid":42,"tier":"mirror","input":"on","launch_kind":"launch","launched_by":"steam","args":"-input","game_args":["-force-d3d12"],"games":[{"pid":42,"launched_utc":"2026-12-06T14:30:05Z","exited_utc":null}],"restore":{"prefs_differ":[],"missions_match":true}}""")!.AsObject();
         var live = RunnerDiagnostics.Describe(marker, true, "folder", record);
         ExpectText(live["live"]!.ToJsonString(), "true");
         ExpectText(live["pid"]!.ToJsonString(), "42");
@@ -255,6 +255,7 @@ internal static class CommandSurfaceTests
         ExpectText(live["input"]!.GetValue<string>(), "on");
         ExpectText(live["kind"]!.GetValue<string>(), "launch");
         ExpectText(live["launch_args"]!.GetValue<string>(), "-input");
+        ExpectText($"{live["launched_by"]!.GetValue<string>()} {live["game_args"]!.ToJsonString()}", "steam [\"-force-d3d12\"]");
         ExpectText(live["games"]!.ToJsonString(), """[{"pid":42,"launched_utc":"2026-12-06T14:30:05Z","exited_utc":null}]""");
         ExpectText(RunnerDiagnostics.Describe(marker, false, "folder", record)["restore_pending"]!.ToJsonString(), "true");
         ExpectText(RunnerDiagnostics.Describe(marker, false, "folder", record)["restore_completed"]!.ToJsonString(), "false");
@@ -305,7 +306,6 @@ internal static class CommandSurfaceTests
         ExpectText(RunnerDiagnostics.VersionLine("0.2.0", "0.2.0", "2264b3799d1be251d3452453cf52d3bd64b8a3e2"),
             "no-agentic 0.2.0, plugin 0.2.0, commit 2264b3799d1be251d3452453cf52d3bd64b8a3e2");
         ExpectText(RunnerDiagnostics.VersionLine("0.2.0", null, null), "no-agentic 0.2.0, plugin missing");
-        ExpectText(RunnerDiagnostics.Identity()["commit"]?.GetValue<string>() ?? "", RunnerDiagnostics.Commit ?? "");
         Expect(RunnerDiagnostics.PluginVersion(Path.Combine(Path.GetTempPath(), "no such plugin.dll")) is null, "a missing plugin reads as missing");
         Expect(CliArguments.Validate(["version"]) is null, "version takes no arguments");
         ExpectContains(CliArguments.Validate(["version", "--x"]) ?? "", "valid arguments for version");

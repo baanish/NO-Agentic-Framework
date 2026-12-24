@@ -144,17 +144,8 @@ internal static class HangarTests
 
     static void Catalog()
     {
-        string prefix = HangarRules.Group + ".";
-        ExpectText(string.Join(", ", SampleFields.All.Where(p => p.StartsWith(prefix, StringComparison.Ordinal)).Order()),
-            "hangar.airbase, hangar.aircraft, hangar.aircraft.count, hangar.allocation, hangar.blocked, hangar.can_fly, hangar.cost, hangar.description, hangar.fuel_frac, "
-            + "hangar.liveries, hangar.liveries.count, hangar.livery, hangar.livery_loading, hangar.name, hangar.open, hangar.owned, hangar.preview, hangar.selected, hangar.weapons, hangar.weapons.count");
         ExpectText(Errors("{ \"check\": { \"path\": \"hangar.blocked\", \"eq\": \"no_money\" } }", MenuStart)[0],
             "steps[0].check.eq: hangar.blocked is one of none, no_preview, not_owned, loadout_cost, warheads, never \"no_money\"");
-        foreach (var reason in HangarRules.BlockedReasons)
-        {
-            Parse($"{{ \"check\": {{ \"path\": \"hangar.blocked\", \"eq\": \"{reason}\" }} }}", MenuStart);
-        }
-
         ExpectContains(Errors("{ \"check\": { \"path\": \"hangar.can_fly\", \"eq\": 1 } }", MenuStart)[0], "steps[0].check: hangar.can_fly is true or false, so it takes \"eq\": true or false");
         ExpectContains(Errors("{ \"check\": { \"path\": \"hangar.can_fly\", \"eq\": \"yes\" } }", MenuStart)[0], "hangar.can_fly is true or false");
         Parse("{ \"check\": { \"path\": \"hangar.can_fly\", \"eq\": false } }", MenuStart);

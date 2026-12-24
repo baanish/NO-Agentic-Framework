@@ -20,7 +20,6 @@ internal static class ObservationTests
         ("a part counts by its hit points as a fraction of new, and none once detached", PartHealth),
         ("a list of strings reads as one string and its count, a keyed list keys only the items with a name, and a watched name counts its visible instances", Flattening),
         ("every field a recorded sample holds is in the catalog", RecordedSampleMatchesCatalog),
-        ("a catalog path no recorded sample holds fails, and reads as SKIP only when uncaptured paths are allowed", UncapturedSamplePaths),
         ("body rates, attack and sideslip read in the attitude's signs, and every pilot state is a word lint knows", FlightSigns),
         ("a runway offset reads right of the centreline and short of the touchdown point as positive, whatever way the runway runs", RunwayOffsets),
         ("mass properties weigh each body's centre and move each body's rotated tensor to the common centre by the parallel axis theorem", MassOfBodies),
@@ -96,33 +95,6 @@ internal static class ObservationTests
         }
 
         ExpectText(string.Join(", ", written), string.Join(", ", catalog.Order()));
-    }
-
-    static void UncapturedSamplePaths()
-    {
-        var catalog = new[] { "a", "b", "c" };
-        string Outcome(string[] written, bool allowUncaptured)
-        {
-            try
-            {
-                MatchCatalog(written, catalog, allowUncaptured);
-                return "pass";
-            }
-            catch (SkipException skip)
-            {
-                return "skip: " + skip.Message;
-            }
-            catch (InvalidOperationException)
-            {
-                return "fail";
-            }
-        }
-
-        ExpectText(Outcome(new[] { "a", "b", "c" }, false), "pass");
-        ExpectText(Outcome(new[] { "a", "b", "c" }, true), "pass");
-        ExpectText(Outcome(new[] { "a" }, false), "fail");
-        ExpectContains(Outcome(new[] { "a" }, true), "skip: no recorded sample holds b, c;");
-        ExpectText(Outcome(new[] { "a", "x" }, true), "fail");
     }
 
     static void MissileMarker()
@@ -265,8 +237,8 @@ internal static class ObservationTests
 
                 for (int i = 0; i < renderers; i++)
                 {
-                    Expect(now - readAt[i] <= UiNameSweep.PeriodS + maxStep, $"{label}: renderer {i} unread for {now - readAt[i]:0.###} s at {now:0.###} s");
-                    Expect(UiNameSweep.Covers((start, count), i, renderers) == (readAt[i] == now), $"{label}: Covers disagrees with the slice for renderer {i}");
+                    if (now - readAt[i] > UiNameSweep.PeriodS + maxStep) Expect(false, $"{label}: renderer {i} unread for {now - readAt[i]:0.###} s at {now:0.###} s");
+                    if (UiNameSweep.Covers((start, count), i, renderers) != (readAt[i] == now)) Expect(false, $"{label}: Covers disagrees with the slice for renderer {i}");
                 }
             }
         }

@@ -645,8 +645,12 @@ internal static class ProfileTests
         public string Game => Path.Combine(Root, "game");
         public string Framework => Path.Combine(Root, "framework", "NoAgenticFramework.dll");
 
+        // A game open on this PC would make every session here look unfinished.
+        readonly string playersGame = Runner.Game.ProcessName;
+
         public Fake()
         {
+            Runner.Game.ProcessName = "no-agentic-profile-tests";
             Write(@"game\BepInEx\core\BepInEx.Preloader.dll", "core");
             Plugin(@"game\BepInEx\plugins\NoMissileIndicators\NoMissileIndicators.dll", Indicators, "0.1.0");
             Write(@"game\BepInEx\plugins\NoMissileIndicators\meta.json", "{}");
@@ -725,7 +729,11 @@ internal static class ProfileTests
         public string InstallState() => string.Join("\n", Directory.GetFiles(Path.Combine(Game, "BepInEx"), "*", SearchOption.AllDirectories)
             .Order().Select(f => f + " " + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f)))));
 
-        public void Dispose() => Directory.Delete(Root, recursive: true);
+        public void Dispose()
+        {
+            Runner.Game.ProcessName = playersGame;
+            Directory.Delete(Root, recursive: true);
+        }
     }
 
     /// <summary>
