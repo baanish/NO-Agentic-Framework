@@ -33,6 +33,9 @@ internal sealed class VideoRecorder : MonoBehaviour
     /// <summary>A recording runs: frames are capped at its fps, so no frame-time window may span it.</summary>
     public bool Recording => recording;
 
+    /// <summary>Only while drawing the video frames, not while the last frames drain to disk.</summary>
+    public static bool Capturing { get; private set; }
+
     /// <summary>The owner took over, or the run is quitting: the recording ends at the next frame with what it wrote.</summary>
     public void Stop(string why)
     {
@@ -173,7 +176,16 @@ internal sealed class VideoRecorder : MonoBehaviour
         Plugin.Log.LogInfo($"Recording {file}: {frames} frames of {width}x{height} at {fps} fps of game time.");
         while (requested < frames && stop == null)
         {
-            yield return new WaitForEndOfFrame();
+            Capturing = true;
+            try
+            {
+                yield return new WaitForEndOfFrame();
+            }
+            finally
+            {
+                Capturing = false;
+            }
+
             if (cam == null)
             {
                 stop = "the game's camera went away (the mission ended or restarted)";

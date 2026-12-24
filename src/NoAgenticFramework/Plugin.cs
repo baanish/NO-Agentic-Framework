@@ -154,6 +154,7 @@ public sealed class Plugin : BaseUnityPlugin
         GameAi.Patch(harmony);
         SeededRun.Install(args, harmony, trace, RequestQuit);
         StepClock.Patch(harmony);
+        ScreenshotCamera.Patch(harmony);
         var restart = AccessTools.DeclaredMethod(typeof(MissionManager), nameof(MissionManager.RestartMission));
         if (PatchSite(harmony, "reporting tracks lost to a menu restart",
             () => harmony.Patch(restart, prefix: new HarmonyMethod(typeof(Plugin), nameof(RestartPrefix))), restart) == "")

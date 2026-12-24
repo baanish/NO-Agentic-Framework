@@ -12,6 +12,26 @@ namespace NoAgenticFramework.Shared;
 /// </summary>
 public static class CameraRules
 {
+    /// <summary>
+    /// Cubic Hermite weights: ease toward the destination and carry the incoming velocity for CarryS seconds.
+    /// The carry starts with slope one and lands at zero with zero slope, so neither end stops short.
+    /// </summary>
+    public static (float Ease, float CarryS) Blend(float elapsed, float duration)
+    {
+        if (duration <= 0 || elapsed >= duration)
+        {
+            return (1, 0);
+        }
+
+        elapsed = Math.Max(0, elapsed);
+        float t = elapsed / duration;
+        return (t * t * (3 - 2 * t), elapsed * (1 - t) * (1 - t));
+    }
+
+    /// <summary>Don't carry a camera through its subject, or push either endpoint farther away.</summary>
+    public static float BlendRadius(float start, float end, float ease, float carry) =>
+        Math.Max(Math.Min(0.1f, Math.Min(start, end)), start * (1 - ease) + end * ease + carry);
+
     /// <summary>Each camera mode and the arguments it takes, all of them; lint --list prints it.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Shapes = new Dictionary<string, string[]>
     {

@@ -24,8 +24,7 @@ namespace NoAgenticFramework;
 internal static class ScreenshotCamera
 {
     /// <summary>
-    /// The pose a camera step set that the framework holds over the game's camera every frame: an attached camera, a free camera
-    /// turning to a unit, a blend toward the step's pose, or a field of view. Null when the game's own camera holds.
+    /// The last outside camera step. Even when the game holds its pose, a later blend needs its motion.
     /// </summary>
     sealed class Shot
     {
@@ -45,10 +44,13 @@ internal static class ScreenshotCamera
         /// Where a blend starts: the camera's pose when the step came, in the frame of the step's unit (its own frame for attached,
         /// its level heading for an orbit) as a position, an up and the look's turn off centred on the unit, or global for a free camera.
         /// </summary>
-        public Vector3 FromPos, FromUp;
-        public Quaternion FromTurn, FromRot;
+        public Vector3 FromPos, FromUp, Travel;
+        public Quaternion FromTurn, TurnStep, OrbitStep, UpStep;
         public GlobalPosition FromAt;
-        public float Start, BlendS;
+        public float Start, BlendS, FrameS, FovStep, RadiusStep;
+
+        /// <summary>The last rendered pose, including the subject's frame so the next blend can measure motion relative to it.</summary>
+        public (float Time, GlobalPosition At, Quaternion Rotation, float Fov, Vector3 Offset, Quaternion Frame) Last;
 
         /// <summary>Whether a blend has set its last pose, which it does once before handing an orbit or a fixed free camera back to the game.</summary>
         public bool Landed;
@@ -58,6 +60,20 @@ internal static class ScreenshotCamera
     }
 
     static Shot? shot;
+
+    /// <summary>Keep the game's View Smoothing, but don't let a slow frame or a video write stall advance an orbit by wall time.</summary>
+    public static void Patch(Harmony harmony)
+    {
+        var following = AccessTools.DeclaredMethod(typeof(CameraControlledState), "UpdateFollowing");
+        Plugin.PatchSite(harmony, "orbit smoothing on video time", () =>
+            harmony.Patch(following, transpiler: new HarmonyMethod(typeof(ScreenshotCamera), nameof(OrbitClock))), following);
+    }
+
+    static IEnumerable<CodeInstruction> OrbitClock(IEnumerable<CodeInstruction> instructions) =>
+        instructions.MethodReplacer(AccessTools.DeclaredPropertyGetter(typeof(Time), nameof(Time.unscaledDeltaTime)),
+            AccessTools.DeclaredMethod(typeof(ScreenshotCamera), nameof(OrbitDeltaTime)));
+
+    static float OrbitDeltaTime() => VideoRecorder.Capturing && shot?.Mode == A.ModeOrbit ? Time.deltaTime : Time.unscaledDeltaTime;
 
     static Unit? attached => shot is { Mode: A.ModeAttached } held ? held.Unit : null;
 
@@ -88,6 +104,12 @@ internal static class ScreenshotCamera
 
         Spectate();
 
+        if (args.ContainsKey(A.BlendS))
+        {
+            Hold();
+        }
+
+        var previous = shot;
         shot = null;
         cockpit = null;
         if (args[A.Mode] == A.ModeCockpit && CockpitMissing.Length > 0)
@@ -129,6 +151,19 @@ internal static class ScreenshotCamera
             FromFovDeg = cam.mainCamera.fieldOfView,
         };
         cam.transform.GetPositionAndRotation(out var fromPos, out var fromRot);
+        var last = previous?.Last ?? default;
+        if (next.BlendS > 0 && last.Time > 0 && next.Start > last.Time)
+        {
+            next.FrameS = next.Start - last.Time;
+            next.FovStep = next.FromFovDeg - last.Fov;
+        }
+
+        var previousAt = next.FrameS > 0 ? last.At.ToLocalPosition() : fromPos;
+        var previousRot = next.FrameS > 0 ? last.Rotation : fromRot;
+        bool Tracked(Unit subject) => next.FrameS > 0 && (previous?.Unit == subject || previous?.LookAt == subject);
+        Vector3 PreviousOffset(Unit subject) => Tracked(subject) ? last.Offset : previousAt - subject.transform.position
+            + (subject.rb != null ? subject.rb.linearVelocity * next.FrameS : Vector3.zero);
+
         if (args[A.Mode] == A.ModeFree)
         {
             if (args.TryGetValue(A.LookAt, out var looked) && (next.LookAt = FindUnit(looked, out var noUnit)) == null)
@@ -138,7 +173,16 @@ internal static class ScreenshotCamera
 
             next.At = new GlobalPosition(N(A.X), N(A.AltMslM), N(A.Z));
             next.Look = next.LookAt != null ? Quaternion.LookRotation(next.LookAt.transform.position - next.At.ToLocalPosition()) : Quaternion.Euler(-N(A.PitchDeg), N(A.HdgDeg), 0f);
-            (next.FromAt, next.FromRot) = (fromPos.ToGlobalPosition(), fromRot);
+            next.FromAt = fromPos.ToGlobalPosition();
+            next.Travel = fromPos - previousAt;
+            next.FromTurn = fromRot;
+            if (next.LookAt != null && next.BlendS > 0)
+            {
+                next.FromTurn = Quaternion.Inverse(Centred(fromPos - next.LookAt.transform.position, Vector3.up)) * fromRot;
+                previousRot = Quaternion.Inverse(Centred(PreviousOffset(next.LookAt), Vector3.up)) * previousRot;
+            }
+
+            next.TurnStep = next.FromTurn * Quaternion.Inverse(previousRot);
             cam.SetCameraPosition(next.At, next.Look);
             cam.cameraVelocity = Vector3.zero; // a cockpit leaves its aircraft's velocity here, which the free camera would coast on
             Keep(next);
@@ -179,16 +223,27 @@ internal static class ScreenshotCamera
             cam.controlledState.SetCustomPivot(Vector3.zero, pivot);
             cam.controlledState.SetCustomTransform(new Vector3(0f, 0f, -N(A.DistanceM)), Vector3.zero);
             (next.Unit, next.Pivot, next.DistanceM) = (unit, pivot, N(A.DistanceM));
-            var frame = Frame(next);
+            var frame = Frame(next, unit.transform.rotation);
             var local = Quaternion.Inverse(frame) * fromRot;
             (next.FromPos, next.FromUp) = (Quaternion.Inverse(frame) * (fromPos - unit.transform.position), local * Vector3.up);
-            if (next.FromPos.sqrMagnitude < 0.01f)
+            if (next.FromPos.sqrMagnitude == 0f)
             {
                 // A start on the unit's origin has no direction to look back along: start a hair out toward the end pose instead.
-                next.FromPos = Quaternion.Inverse(frame) * End(next) * new Vector3(0f, 0f, -0.1f);
+                next.FromPos = Quaternion.Inverse(frame) * End(next) * new Vector3(0f, 0f, -Mathf.Min(0.1f, next.DistanceM));
             }
 
-            next.FromTurn = Quaternion.Inverse(Centred(next.FromPos, next.FromUp)) * local;
+            var centred = Centred(next.FromPos, next.FromUp);
+            next.FromTurn = Quaternion.Inverse(centred) * local;
+            var priorFrame = Tracked(unit) ? Frame(next, last.Frame) : frame;
+            var priorPos = Quaternion.Inverse(priorFrame) * PreviousOffset(unit);
+            var priorLook = Quaternion.Inverse(priorFrame) * previousRot;
+            var priorUp = priorLook * Vector3.up;
+            var priorCentred = Centred(priorPos, priorUp);
+            var priorTurn = Quaternion.Inverse(priorCentred) * priorLook;
+            next.RadiusStep = next.FromPos.magnitude - priorPos.magnitude;
+            next.OrbitStep = centred * Quaternion.Inverse(priorCentred);
+            next.UpStep = local * Quaternion.Inverse(priorLook);
+            next.TurnStep = next.FromTurn * Quaternion.Inverse(priorTurn);
             Keep(next);
         }
 
@@ -209,14 +264,10 @@ internal static class ScreenshotCamera
         return unit != null && !unit.disabled ? unit : null;
     }
 
-    /// <summary>Holds a step's shot every frame when it needs it: an attached camera, a free camera's look_at, a blend or a field of view.</summary>
     static void Keep(Shot next)
     {
-        if (next.Mode == A.ModeAttached || next.LookAt != null || next.BlendS > 0f || next.FovDeg != null)
-        {
-            shot = next;
-            Hold();
-        }
+        shot = next;
+        Hold();
     }
 
     /// <summary>The owner took over: a held shot or a cockpit look stops holding its pose, so the owner's own view moves.</summary>
@@ -248,10 +299,9 @@ internal static class ScreenshotCamera
 
     /// <summary>
     /// The held shot, set over whatever the game's camera eased to this frame. It lets go once the game's camera leaves the
-    /// step's state or unit (a lost track, a destroyed unit, the Switch View key), and once an orbit's or a fixed free
-    /// camera's blend ends with no field of view to hold.
+    /// step's state or unit (a lost track, a destroyed unit, the Switch View key).
     /// </summary>
-    static void Hold()
+    static void Hold(bool rendered = false)
     {
         var cam = SceneSingleton<CameraStateManager>.i;
         bool onUnit = shot?.Mode is A.ModeOrbit or A.ModeAttached;
@@ -263,10 +313,13 @@ internal static class ScreenshotCamera
             return;
         }
 
-        float f = shot.BlendS > 0f ? Mathf.SmoothStep(0f, 1f, (Time.time - shot.Start) / shot.BlendS) : 1f;
+        var (f, carry) = CameraRules.Blend(Time.time - shot.Start, shot.BlendS);
+        float frames = shot.FrameS > 0 ? carry / shot.FrameS : 0;
+        Quaternion Advance(Quaternion step) => Quaternion.SlerpUnclamped(Quaternion.identity, step, frames);
         if (shot.FovDeg is { } fov)
         {
-            cam.mainCamera.fieldOfView = Mathf.Lerp(shot.FromFovDeg, fov, f);
+            float value = Mathf.Lerp(shot.FromFovDeg, fov, f) + frames * shot.FovStep;
+            cam.mainCamera.fieldOfView = Mathf.Clamp(value, (float)CameraRules.MinFovDeg, (float)CameraRules.MaxFovDeg);
         }
 
         if (shot.Mode == A.ModeAttached && f >= 1f)
@@ -281,28 +334,39 @@ internal static class ScreenshotCamera
             // Slerped in the unit's frame round the unit, centred on it, with any turn off centre the camera started with let go
             // over the blend.
             var unit = shot.Unit!;
-            var frame = Frame(shot);
+            var frame = Frame(shot, unit.transform.rotation);
             var to = Quaternion.Inverse(frame) * End(shot);
             var at = Vector3.Slerp(shot.FromPos, to * new Vector3(0f, 0f, -shot.DistanceM), f);
             var up = Vector3.Slerp(shot.FromUp, to * Vector3.up, f);
-            cam.transform.SetPositionAndRotation(unit.transform.position + frame * at, frame * Centred(at, up) * Quaternion.Slerp(shot.FromTurn, Quaternion.identity, f));
+            if (frames > 0)
+            {
+                at = Advance(shot.OrbitStep) * at.normalized * CameraRules.BlendRadius(shot.FromPos.magnitude, shot.DistanceM, f, frames * shot.RadiusStep);
+                up = Advance(shot.UpStep) * up;
+            }
+
+            var turn = Advance(shot.TurnStep) * Quaternion.Slerp(shot.FromTurn, Quaternion.identity, f);
+            cam.transform.SetPositionAndRotation(unit.transform.position + frame * at, frame * Centred(at, up) * turn);
         }
         else if (shot.Mode == A.ModeFree && (shot.LookAt != null || (shot.BlendS > 0f && !shot.Landed)))
         {
-            var at = Vector3.Lerp(shot.FromAt.ToLocalPosition(), shot.At.ToLocalPosition(), f);
-            var look = shot.LookAt != null ? Quaternion.LookRotation(shot.LookAt.transform.position - at) : shot.Look;
-            cam.transform.SetPositionAndRotation(at, Quaternion.Slerp(shot.FromRot, look, f));
+            var at = Vector3.Lerp(shot.FromAt.ToLocalPosition(), shot.At.ToLocalPosition(), f) + frames * shot.Travel;
+            var turn = Advance(shot.TurnStep) * Quaternion.Slerp(shot.FromTurn, shot.LookAt != null ? Quaternion.identity : shot.Look, f);
+            var look = shot.LookAt != null ? Quaternion.LookRotation(shot.LookAt.transform.position - at) * turn : turn;
+            cam.transform.SetPositionAndRotation(at, look);
+        }
+
+        if (rendered)
+        {
+            var subject = shot.Unit ?? shot.LookAt;
+            shot.Last = (Time.time, cam.transform.GlobalPosition(), cam.transform.rotation, cam.mainCamera.fieldOfView,
+                subject != null ? cam.transform.position - subject.transform.position : default, subject != null ? subject.transform.rotation : Quaternion.identity);
         }
 
         shot.Landed = f >= 1f;
-        if (f >= 1f && shot.Mode != A.ModeAttached && shot.LookAt == null && shot.FovDeg == null)
-        {
-            shot = null;
-        }
     }
 
     /// <summary>The frame a blend on a unit runs in: an attached camera's unit's own, an orbit's level heading, as the game's pivots turn.</summary>
-    static Quaternion Frame(Shot on) => on.Mode == A.ModeAttached ? on.Unit!.transform.rotation : Quaternion.Euler(0f, on.Unit!.transform.eulerAngles.y, 0f);
+    static Quaternion Frame(Shot on, Quaternion rotation) => on.Mode == A.ModeAttached ? rotation : Quaternion.Euler(0f, rotation.eulerAngles.y, 0f);
 
     /// <summary>
     /// The world rotation of the step's pivot on its unit this frame, the camera sitting distance_m behind it: an attached camera's in
@@ -312,7 +376,7 @@ internal static class ScreenshotCamera
         : Quaternion.LookRotation(Quaternion.Euler(on.Unit!.transform.eulerAngles + on.Pivot) * Vector3.forward, Vector3.up);
 
     /// <summary>A look from <paramref name="at"/> straight at the unit at the frame's origin, rolled toward <paramref name="up"/>.</summary>
-    static Quaternion Centred(Vector3 at, Vector3 up) => at.sqrMagnitude > 0.01f ? Quaternion.LookRotation(-at, up) : Quaternion.identity;
+    static Quaternion Centred(Vector3 at, Vector3 up) => at.sqrMagnitude > 0f ? Quaternion.LookRotation(-at, up) : Quaternion.identity;
 
     /// <summary>
     /// The cockpit look, set in the game's cockpit state before its LateUpdate turns the head (CameraCockpitState.UpdateState):
@@ -344,7 +408,7 @@ internal static class ScreenshotCamera
     {
         void Update() => HoldCockpit();
 
-        void LateUpdate() => Hold();
+        void LateUpdate() => Hold(rendered: true);
     }
 
     /// <summary>A sample's camera block, written only while an attached camera holds (<see cref="SampleFields.Camera"/>).</summary>
