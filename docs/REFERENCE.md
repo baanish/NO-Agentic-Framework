@@ -1150,7 +1150,8 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   16 global points in order, each leg at its point's speed:
   `points=27342,-14000,3000,220;12342,-14000,3400,250`. It takes no other argument.
   - `x`, `z` and `alt_m` are metres, the altitude above sea level. `speed_mps` is metres per second
-    over the ground, needed on every point (1 knot is 0.514 m/s). `ai path` takes the same points.
+    past the ground, climb and descent included, so `own.gs_mps` reads it only in level flight. Every
+    point needs one (1 knot is 0.514 m/s). `ai path` takes the same points.
   - It steers as `mode=hold` does, through the game's own autopilot, so `bank_deg`, `max_g` and
     `floor_m` don't apply. It flies straight at the point, not along the line between two points, and
     closes about two thirds of a height difference every 5 km. It does not follow the ground: only
@@ -1159,8 +1160,8 @@ since the lock keeps it off the aircraft. `examples/actions/` and
     jet then turns for the next one. Space points well beyond the turn: a point inside the jet's
     turning circle can be circled and never reached. Don't send it straight back the way it came:
     offset the point so the turn is a few degrees short of 180.
-  - After the last point the jet flies straight on, holding its heading and that point's altitude and
-    speed, until another `fly` command or the end of the run.
+  - After the last point the jet flies straight on, holding the bearing it had to that point when it
+    reached it and the point's altitude and speed, until another `fly` command or the end of the run.
   - The throttle holds the speed as `ai path` does: half throttle at the speed asked, idle at 5 m/s
     over it and full at 5 m/s under it. A steady leg therefore sits up to 5 m/s off.
   - Each point reached writes one `fly_point` event, which `story.md` prints: `point` (from 1),

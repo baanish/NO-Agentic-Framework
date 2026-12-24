@@ -31,8 +31,9 @@ public sealed class FlightPath
         path = new FlightPath();
         if (args.TryGetValue(A.Points, out var text))
         {
-            if (AiRules.ParsePoints(text, out string why) is not { } points) return why;
-            if (points.Any(p => p.SpeedMps is null)) return $"mode={A.ModePath} needs a speed on every point: x,z,alt_m,speed_mps";
+            const string speeds = "mode=path needs a speed on every point: x,z,alt_m,speed_mps";
+            if (AiRules.ParsePoints(text, out string why) is not { } points) return $"{why}; {speeds}";
+            if (points.Any(p => p.SpeedMps is null)) return speeds;
             path.Points = points.Select(p => (p.X, p.Z, p.AltM, p.SpeedMps!.Value)).ToList();
             return null;
         }

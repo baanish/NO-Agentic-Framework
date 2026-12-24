@@ -178,6 +178,7 @@ internal static class Fly
         path = command;
         pointsReached = 0;
         speedOffS = 0;
+        if (command.Points is { } points) HeadFor(aircraft, points[0]);
     }
 
     /// <summary>Points <paramref name="station"/>, a fixed forward gun, at its lead on <paramref name="unit"/>; firing stays with <c>act fire=</c>.</summary>
@@ -330,11 +331,17 @@ internal static class Fly
             }
 
             // Not past the last point: flown over, its bearing turns to the exact reciprocal, which AutoAim can answer with a pull over the top.
-            hdgDeg = (float)ObservationRules.CompassDeg(point.X - here.x, point.Z - here.z);
-            altMslM = (float)point.AltM;
+            HeadFor(ac, point);
         }
 
         throttle = AiRules.SpeedThrottle(ac.speed, (float)point.SpeedMps);
+    }
+
+    static void HeadFor(Aircraft ac, (double X, double Z, double AltM, double SpeedMps) point)
+    {
+        var here = ac.GlobalPosition();
+        hdgDeg = (float)ObservationRules.CompassDeg(point.X - here.x, point.Z - here.z);
+        altMslM = (float)point.AltM;
     }
 
     static void FollowPath(Aircraft ac, FlightPath command, float strength)

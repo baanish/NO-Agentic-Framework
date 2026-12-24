@@ -63,7 +63,8 @@ internal static class FlightRulesTests
         string? Error(string points, out FlightPath path) => FlightPath.Parse(new Dictionary<string, string> { ["mode"] = "path", ["points"] = points }, out path);
         Expect(Error("27342,-14000,3000,220;12342.5,-14000,3400,250", out var path) is null && path.Points!.SequenceEqual(new[] { (27342d, -14000d, 3000d, 220d), (12342.5, -14000d, 3400d, 250d) }), "two points in order with their speeds");
         ExpectText(Error("1,2,3000,150;4,5,2000", out _)!, "mode=path needs a speed on every point: x,z,alt_m,speed_mps");
-        ExpectContains(Error("1,2,3000,0", out _)!, "is not a point");
+        ExpectContains(Error("1,2,3000,0", out _)!, "\"1,2,3000,0\" is not a point");
+        ExpectContains(Error("1,2,3000,0", out _)!, "; mode=path needs a speed on every point: x,z,alt_m,speed_mps");
         Expect(FlightPath.Parse(new Dictionary<string, string> { ["mode"] = "path", ["turn"] = "left", ["agl_m"] = "150", ["throttle"] = "0.6" }, out path) is null && path.Points is null, "a path over the ground has no points");
 
         Expect(AiRules.SpeedThrottle(200, 200) == 0.5f && AiRules.SpeedThrottle(195, 200) == 1 && AiRules.SpeedThrottle(205, 200) == 0

@@ -947,7 +947,7 @@ public static class EventNames
     public const string Seed = "seed";
 
     /// <summary>
-    /// The player's aircraft reached a point of <c>fly mode=path points=</c>: which one (from 1), its speed over the ground there and how far
+    /// The player's aircraft reached a point of <c>fly mode=path points=</c>: which one (from 1), its speed there (Unit.speed, climb included) and how far
     /// that and its altitude are off what the point asked, and the sim seconds of the leg its speed was off (<see cref="EventFields.SpeedOffS"/>).
     /// </summary>
     public const string FlyPoint = "fly_point";
@@ -1076,7 +1076,7 @@ public static class EventFields
     /// </summary>
     public const string Struck = "struck";
 
-    /// <summary>fly_point: the point reached, from 1; the speed over the ground there and it minus the speed asked; the altitude minus the point's.</summary>
+    /// <summary>fly_point: the point reached, from 1; the speed there and it minus the speed asked; the altitude minus the point's.</summary>
     public const string Point = "point", SpeedMps = "speed_mps", SpeedErrMps = "speed_err_mps", AltErrM = "alt_err_m";
 
     /// <summary>fly_point: the sim seconds of the leg the speed was more than <see cref="AiRules.SpeedBandMps"/> off, so the throttle sat at idle or full.</summary>
