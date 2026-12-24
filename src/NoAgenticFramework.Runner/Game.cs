@@ -93,7 +93,7 @@ public static partial class Game
 
     /// <summary>
     /// Refuses when a NuclearOption runs that this runner did not start (<paramref name="ours"/> are the PIDs it launched): a
-    /// launch would share PlayerPrefs, the Missions folder and the window with the owner's own game. Checked before every
+    /// launch would share the Missions folder and the screen with the owner's own game. Checked before every
     /// launch, since a game can start between preflight and a group client's launch.
     /// </summary>
     public static void RefuseOwnerGame(IReadOnlyCollection<int> ours, Func<IReadOnlyList<int>>? running = null)
@@ -149,13 +149,19 @@ public static partial class Game
             throw new HarnessException($"BepInEx 5 is not installed in {gameDir}");
         }
 
-        // Every tier but live roots BepInEx in the run's profile, or turns it off for a bare peer, with Doorstop 4's command
-        // line (Program's Args). Doorstop 3, in BepInEx 5.4.21 and earlier, ignores those flags and boots the install's own
-        // BepInEx and mods. Its doorstop_config.ini names the key targetAssembly where Doorstop 4's names target_assembly.
+        // Every tier gives the game its private PlayerPrefs, and every tier but live roots BepInEx in the run's profile, with
+        // Doorstop 4's command line (Program's Args). Doorstop 3, in BepInEx 5.4.21 and earlier, ignores those flags: the game
+        // would write the player's PlayerPrefs, and boot the install's own BepInEx and mods. Its doorstop_config.ini names the
+        // key targetAssembly where Doorstop 4's names target_assembly.
         string doorstopConfig = Path.Combine(gameDir, "doorstop_config.ini");
-        if (!live && !(File.Exists(doorstopConfig) && File.ReadAllText(doorstopConfig).Contains("target_assembly", StringComparison.Ordinal)))
+        if (!File.Exists(Path.Combine(gameDir, "winhttp.dll")))
         {
-            throw new HarnessException($"BepInEx 5.4.22 or later (Doorstop 4) is needed; {gameDir} runs an older Doorstop, which would ignore the run's profile and boot the install's own BepInEx");
+            throw new HarnessException($"winhttp.dll is missing from {gameDir}: it is Doorstop, which gives a test game its private PlayerPrefs and starts BepInEx; install BepInEx again");
+        }
+
+        if (!File.Exists(doorstopConfig) || !File.ReadAllText(doorstopConfig).Contains("target_assembly", StringComparison.Ordinal))
+        {
+            throw new HarnessException($"BepInEx 5.4.22 or later (Doorstop 4) is needed; {gameDir} runs an older Doorstop, which would ignore the run's private PlayerPrefs and its profile");
         }
 
         try
@@ -313,36 +319,70 @@ public static partial class Game
 
     public static void ExportPrefs(string regFile) => ExportKey(PrefsKey, regFile);
 
-    /// <summary>
-    /// Sets the game's master volume to 0 in PlayerPrefs, as its audio menu's slider does (AudioMixerVolume.SetValue), for a bare
-    /// peer, which has no plugin to silence it. Unity keeps a float pref as an 8-byte double under a REG_DWORD value, which
-    /// RegistryKey.SetValue can't write; the whole-key restore puts the player's value back.
-    /// </summary>
-    public static void MuteMasterVolume()
+    /// <summary>One registry value as it is stored, its bytes in hex: Unity keeps a float as an 8-byte double under REG_DWORD, which RegistryKey can't write back.</summary>
+    internal sealed record RegValue(uint Type, string Hex);
+
+    /// <summary>Every value under <paramref name="subKey"/>, as it is stored.</summary>
+    internal static Dictionary<string, RegValue> ReadKey(RegistryKey root, string subKey)
+    {
+        using var key = root.OpenSubKey(subKey) ?? throw new HarnessException($"{root.Name}\\{subKey} does not exist; start the game once by hand");
+        var values = new Dictionary<string, RegValue>(StringComparer.Ordinal);
+        foreach (var name in key.GetValueNames())
+        {
+            uint size = 0;
+            int err = RegQueryValueEx(key.Handle, name, IntPtr.Zero, out uint type, null, ref size);
+            var data = new byte[size];
+            if (err != 0 || (err = RegQueryValueEx(key.Handle, name, IntPtr.Zero, out type, data, ref size)) != 0)
+            {
+                throw new HarnessException($"reading {name} under {key.Name} failed: Win32 error {err}");
+            }
+
+            values[name] = new(type, Convert.ToHexString(data, 0, (int)size).ToLowerInvariant());
+        }
+
+        return values;
+    }
+
+    internal static Dictionary<string, RegValue> ReadPlayerPrefs() => ReadKey(Registry.CurrentUser, PrefsKey);
+
+    /// <summary>Every value in a test game's private PlayerPrefs (<see cref="Protocol.PrivatePrefsFile"/>), readable while the game holds them; none without the file.</summary>
+    internal static Dictionary<string, RegValue> ReadPrivatePrefs(string file)
+    {
+        if (!File.Exists(file))
+        {
+            return new();
+        }
+
+        if (RegLoadAppKey(file, out var handle, KeyRead, 0, 0) is not 0 and var err)
+        {
+            throw new HarnessException($"opening {file} failed: Win32 error {err}");
+        }
+
+        using var root = RegistryKey.FromHandle(handle);
+        return ReadKey(root, PrefsKey);
+    }
+
+    /// <summary>Writes one value into the player's PlayerPrefs, or deletes it when <paramref name="value"/> is null.</summary>
+    internal static void WritePlayerPref(string name, RegValue? value)
     {
         using var key = Registry.CurrentUser.OpenSubKey(PrefsKey, writable: true) ?? throw new HarnessException($"HKCU\\{PrefsKey} does not exist; start the game once by hand");
-        if (RegSetValueEx(key.Handle, PrefName("MasterVolume"), 0, RegDword, new byte[8], 8) is not 0 and var err)
+        if (value is null)
         {
-            throw new HarnessException($"setting MasterVolume under HKCU\\{PrefsKey} failed: Win32 error {err}");
+            key.DeleteValue(name, throwOnMissingValue: false);
+        }
+        else if (RegSetValueEx(key.Handle, name, 0, value.Type, Convert.FromHexString(value.Hex), value.Hex.Length / 2) is not 0 and var err)
+        {
+            throw new HarnessException($"writing {name} under HKCU\\{PrefsKey} failed: Win32 error {err}");
         }
     }
 
-    /// <summary>A PlayerPrefs key's registry value name as Unity writes it on Windows: the key, _h, and its djb2-xor hash.</summary>
-    internal static string PrefName(string key)
-    {
-        uint hash = 5381;
-        foreach (char c in key)
-        {
-            hash = hash * 33 ^ c;
-        }
-
-        return $"{key}_h{hash}";
-    }
-
-    const uint RegDword = 4;
+    const int KeyRead = 0x20019;
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "RegSetValueExW")]
     static extern int RegSetValueEx(SafeRegistryHandle key, string name, int reserved, uint type, byte[] data, int size);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "RegLoadAppKeyW")]
+    static extern int RegLoadAppKey(string file, out SafeRegistryHandle key, int access, int options, int reserved);
 
     /// <summary>
     /// Writes an HKCU key as a .reg file from each value's raw type and bytes. reg export stops without an error at the first
@@ -351,22 +391,13 @@ public static partial class Game
     /// </summary>
     internal static void ExportKey(string subKey, string regFile)
     {
-        using var key = Registry.CurrentUser.OpenSubKey(subKey) ?? throw new HarnessException($"HKCU\\{subKey} does not exist; start the game once by hand");
         var reg = new StringBuilder($"Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\{subKey}]\r\n");
-        foreach (var name in key.GetValueNames())
+        foreach (var (name, (type, hex)) in ReadKey(Registry.CurrentUser, subKey))
         {
-            uint size = 0;
-            int err = RegQueryValueEx(key.Handle, name, IntPtr.Zero, out uint type, null, ref size);
-            var data = new byte[size];
-            if (err != 0 || (err = RegQueryValueEx(key.Handle, name, IntPtr.Zero, out type, data, ref size)) != 0)
-            {
-                throw new HarnessException($"reading {name} under HKCU\\{subKey} failed: Win32 error {err}");
-            }
-
             reg.Append(name.Length == 0 ? "@" : "\"" + name.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"").Append(type == 3 ? "=hex:" : $"=hex({type:x}):");
-            for (int i = 0; i < size; i++)
+            for (int i = 0; i < hex.Length; i += 2)
             {
-                reg.Append(i == 0 ? "" : i % 25 == 0 ? ",\\\r\n  " : ",").Append(data[i].ToString("x2"));
+                reg.Append(i == 0 ? "" : i % 50 == 0 ? ",\\\r\n  " : ",").Append(hex, i, 2);
             }
 
             reg.Append("\r\n");
@@ -381,7 +412,7 @@ public static partial class Game
     /// <summary>
     /// Puts back what a run changed outside its folder, for the run itself and for the next call's recovery alike. PlayerPrefs,
     /// when <paramref name="prefs"/> and the run folder holds its snapshot: delete the values the run added, then import the
-    /// whole-key export. Unity keeps 29 float prefs as 8-byte REG_DWORDs, which a value-by-value write can't put back. Then
+    /// whole-key export. Unity keeps 29 float prefs as 8-byte REG_DWORDs, which RegistryKey can't write. Then
     /// the mission folder. Returns one line per thing restored.
     /// </summary>
     public static List<string> RestoreRun(string runDir, string? missionFolder, bool prefs = true)
@@ -489,9 +520,8 @@ public static partial class Game
     /// <paramref name="steam"/> (<c>--steam</c>) the process started here is Steam's, which hands the arguments to the
     /// running client and exits, and the game's own PID is the NuclearOption process that appears next.
     /// </summary>
-    public static Process Launch(string gameDir, IReadOnlyList<string> arguments, IReadOnlyCollection<int> ours, bool steam = false, Action? onLaunch = null)
+    public static Process Launch(string gameDir, IReadOnlyList<string> arguments, bool steam = false, Action? onLaunch = null)
     {
-        RefuseOwnerGame(ours);
         if (!steam)
         {
             var process = Process.Start(StartInfo(gameDir, arguments, steamExe: null)) ?? throw new HarnessException("no game process started");

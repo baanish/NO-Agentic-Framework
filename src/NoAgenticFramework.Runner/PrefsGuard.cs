@@ -1,0 +1,140 @@
+using System.Diagnostics;
+using System.Text.Json;
+using NoAgenticFramework.Shared;
+
+namespace NoAgenticFramework.Runner;
+
+/// <summary>
+/// Watches the player's PlayerPrefs key around one launch, until the game has shown that what it writes lands in its private copy
+/// (Doorstop.Entrypoint in the plugin). Before the launch the key is exported into the run or batch folder; the export goes once
+/// the copy is in place, so one still there tells <see cref="RunEnding.Restore"/> that a launch ended before that. A game that
+/// can't keep to its copy is ended at once and what it wrote is put back, whether or not the player's own game runs by then.
+/// </summary>
+internal sealed class PrefsGuard
+{
+    /// <summary>
+    /// How long a game may take to make its copy, which it does 0.2 s after it starts, before it has a window. A game without a
+    /// copy writes the player's key from about 2 s on, and those values stay there until this has passed.
+    /// </summary>
+    internal static int CopyWaitMs = 5_000;
+
+    static readonly string Mark = Protocol.PrefName(Protocol.PrivatePrefsMark);
+
+    readonly string export, dir;
+    readonly DateTime since = DateTime.UtcNow;
+    readonly Dictionary<string, Game.RegValue> before;
+
+    /// <summary>The key as it stood the last time only no-agentic's games had run since the export: what differs from <see cref="before"/> is theirs.</summary>
+    Dictionary<string, Game.RegValue> ours;
+
+    /// <summary>Exports the key into <paramref name="export"/> for the game about to start in <paramref name="dir"/>, its run or peer folder.</summary>
+    internal PrefsGuard(string export, string dir)
+    {
+        (this.export, this.dir) = (export, dir);
+        File.WriteAllText(Path.Combine(export, Runs.PrefsJson), JsonSerializer.Serialize(Game.ReadPrefs(), Runs.Json));
+
+        // Whole or absent: a runner killed while it writes the export must not owe a restore from half of one.
+        string reg = Path.Combine(export, Runs.PrefsReg);
+        Game.ExportPrefs(reg + ".tmp");
+        File.Move(reg + ".tmp", reg, overwrite: true);
+        before = ours = Game.ReadPlayerPrefs();
+    }
+
+    /// <summary>Waits until the game just started has its private copy; otherwise ends it, puts back what it wrote and throws.</summary>
+    internal Process AwaitCopy(Process game)
+    {
+        string state = Path.Combine(dir, Protocol.PrivatePrefsState), said = "";
+        bool ready = false;
+        try
+        {
+            for (var wait = Stopwatch.StartNew(); said.Length == 0 && wait.ElapsedMilliseconds < CopyWaitMs; Thread.Sleep(50))
+            {
+                Look();
+                bool exited = game.HasExited;
+                try { said = File.Exists(state) ? File.ReadAllText(state) : ""; }
+                catch (IOException) { }
+
+                if (exited)
+                {
+                    break;
+                }
+            }
+
+            if (said == Protocol.PrivatePrefsReady)
+            {
+                DeleteExport();
+                ready = true;
+                return game;
+            }
+        }
+        finally
+        {
+            // Whatever went wrong, the caller never gets this game, so nothing else would end it.
+            if (!ready)
+            {
+                game.Kill();
+                game.WaitForExit(RunEnding.ExitWaitMs);
+            }
+        }
+
+        throw new HarnessException(PutBack(said.Length > 0 ? said : "the game never made its private copy of PlayerPrefs (Doorstop did not start the framework)"));
+    }
+
+    /// <summary>
+    /// Why the game's writes don't keep to its copy, or null when nothing says so: its PID, which it writes through Unity's
+    /// PlayerPrefs, is in the player's key, or once <paramref name="marked"/> is not in the copy.
+    /// </summary>
+    internal string? Leak(int pid, bool marked)
+    {
+        Look();
+        bool Holds(Dictionary<string, Game.RegValue> values) => values.GetValueOrDefault(Mark)?.Hex == Convert.ToHexString(BitConverter.GetBytes(pid)).ToLowerInvariant();
+        return Holds(Game.ReadPlayerPrefs()) ? "the game wrote into the player's PlayerPrefs"
+            : marked && !Holds(Game.ReadPrivatePrefs(Path.Combine(dir, Protocol.PrivatePrefsFile))) ? "the game's writes to PlayerPrefs are not in its private copy"
+            : null;
+    }
+
+    /// <summary>
+    /// Once the game is gone: puts back each value that still holds what no-agentic's games wrote, and leaves every other change
+    /// to the player, whose own game may be running. Returns what happened, with <paramref name="why"/>.
+    /// </summary>
+    internal string PutBack(string why)
+    {
+        Look();
+        var now = Game.ReadPlayerPrefs();
+        var changed = before.Keys.Union(now.Keys).Where(n => now.GetValueOrDefault(n) != before.GetValueOrDefault(n)).ToList();
+        var wrote = changed.Where(n => n == Mark || ours.GetValueOrDefault(n) != before.GetValueOrDefault(n) && now.GetValueOrDefault(n) == ours.GetValueOrDefault(n)).ToList();
+        wrote.ForEach(n => Game.WritePlayerPref(n, before.GetValueOrDefault(n)));
+        ours = before;
+        var left = changed.Except(wrote).ToList();
+        if (left.Count == 0)
+        {
+            DeleteExport();
+        }
+
+        return $"{why}, so the game was ended; {wrote.Count} PlayerPrefs values it wrote were put back"
+            + (left.Count == 0 ? "" : $", and {left.Count} changed since the player's own game started were left as they are ({string.Join(", ", left)})");
+    }
+
+    /// <summary>Whether the key holds something no-agentic's games wrote, for a game that ended before it had shown where its writes land.</summary>
+    internal bool Changed()
+    {
+        Look();
+        return ours.Count != before.Count || ours.Any(v => before.GetValueOrDefault(v.Key) != v.Value) || Game.ReadPlayerPrefs().ContainsKey(Mark);
+    }
+
+    /// <summary>Read before asking whether the player has played: his game logs from its first moment, seconds before it opens PlayerPrefs.</summary>
+    void Look()
+    {
+        var now = Game.ReadPlayerPrefs();
+        if (!Interactive.PlayedSince(since))
+        {
+            ours = now;
+        }
+    }
+
+    void DeleteExport()
+    {
+        File.Delete(Path.Combine(export, Runs.PrefsReg));
+        File.Delete(Path.Combine(export, Runs.PrefsJson));
+    }
+}

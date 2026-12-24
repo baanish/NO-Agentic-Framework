@@ -765,8 +765,8 @@ internal static class Program
 
         int sampleHz = SpeedPlan.SampleHz(scenario, speed.Speed);
 
-        // A batch member: the batch holds the session, ran the preflight and restores PlayerPrefs once every member has exited. A
-        // shared run is one whose batch is the shared session, which it joins here and leaves below.
+        // A batch member: the batch holds the session and ran the preflight. A shared run is one whose batch is the shared session,
+        // which it joins here and leaves below.
         using var share = options.Share ? SharedPc.Join(kind, scenario.Name, scenario.BuiltIn ? null : scenario.MissionName,
             siblings => Game.Preflight(gameDir, live, options.Steam, siblings), Console.Error.WriteLine) : null;
         batchDir = share?.Dir ?? batchDir;
@@ -877,9 +877,8 @@ internal static class Program
             }
         }
 
-        var prefsBefore = Game.ReadPrefs();
         var missionsBefore = Game.MissionNames();
-        bool prefsSaved = false, missionOwned = false, handedOff = false;
+        bool missionOwned = false, handedOff = false;
         Process? game = null;
         Interpreter? interpreter = null;
         var started = DateTime.UtcNow;
@@ -916,13 +915,6 @@ internal static class Program
             }
 
             WriteRecord();
-            if (share is null)
-            {
-                File.WriteAllText(Path.Combine(runDir, Runs.PrefsJson), JsonSerializer.Serialize(prefsBefore, Runs.Json));
-                Game.ExportPrefs(Path.Combine(runDir, Runs.PrefsReg));
-                prefsSaved = true;
-            }
-
             missionOwned = missionFolder.Length > 0 && !Directory.Exists(missionFolder);
             string? installedMission = missionFolder.Length > 0 ? Game.InstallMission(scenario.MissionFile, missionFolder, scenario.Aircraft, scenario.Livery, scenario.Wind, batchDir) : null;
 
@@ -960,10 +952,10 @@ internal static class Program
 
             List<string> Args(RunPeer peer, bool recorded = false) => new IEnumerable<string>?[]
             {
-                peer.Bare ? ["--doorstop-enabled", "false"] : live ? null : ["--doorstop-enabled", "true", "--doorstop-target-assembly", Profile.Preloader(peer.Dir)],
-                peer.Bare ? null : [Protocol.LaunchFlag, peer.Dir], peer.Bare || inputOn ? null : [Protocol.LockInputFlag], !peer.Bare && scenario.ReadsTruth ? [Protocol.TruthFlag] : null,
+                ["--doorstop-enabled", "true", "--doorstop-target-assembly", FrameworkDll],
+                peer.Bare ? null : [Protocol.LaunchFlag, peer.Dir, Protocol.BepInExFlag, live ? Path.Combine(gameDir, "BepInEx") : Profile.BepInExDir(peer.Dir)], peer.Bare || inputOn ? null : [Protocol.LockInputFlag], !peer.Bare && scenario.ReadsTruth ? [Protocol.TruthFlag] : null,
                 !peer.Bare && sampleHz != Protocol.TraceHz ? [Protocol.SampleHzFlag, $"{sampleHz}"] : null,
-                !peer.Bare && options.Sound ? [Protocol.SoundFlag] : null,
+                options.Sound ? [Protocol.SoundFlag] : null,
                 !peer.Bare && options.NoActivate ? [Protocol.NoActivateFlag] : null, !peer.Bare && options.Potato ? [Protocol.PotatoFlag] : null, !peer.Bare && options.Headless ? [Protocol.HeadlessFlag] : null,
                 peer.Spec.SpawnAt is { } spawnAt ? [Protocol.SpawnAtFlag, spawnAt] : null,
                 peer.Bare ? null : Game.ThrottleArgs(scenario.ThrottleRelative, scenario.ThrottleNegative),
@@ -1009,20 +1001,14 @@ internal static class Program
             // The host first: each client launches once every peer before it has passed its gate (Interpreter.Run).
             void Launch(RunPeer peer)
             {
-                // A bare peer has no plugin to silence it, so the game's own master volume is 0 from its launch on; the peers
-                // before it have passed their gates with the player's volume in their mixers, so the takeover key on the host still brings
-                // the sound back. The whole-key restore puts the player's value back, after a killed run on the next command.
-                if (peer.Bare && !options.Sound)
-                {
-                    Game.MuteMasterVolume();
-                }
-
                 var args = Args(peer);
                 var ours = peers.Where(p => p.Game is not null).Select(p => p.Game!.Id).ToList();
                 Process Start(IReadOnlyCollection<int> siblings)
                 {
                     if (OperatorStop() is not null) throw new OperationCanceledException();
-                    return Game.Launch(gameDir, args, [.. ours, .. siblings], options.Steam, () => options.OnAttempt?.Invoke(runDir, true));
+                    Game.RefuseOwnerGame([.. ours, .. siblings]);
+                    peer.Prefs = new PrefsGuard(batchDir ?? runDir, peer.Dir);
+                    return peer.Prefs.AwaitCopy(Game.Launch(gameDir, args, options.Steam, () => options.OnAttempt?.Invoke(runDir, true)));
                 }
                 peer.Game = share is not null ? share.Launch(peer.Channel!.Port, Start) : batchDir is null ? Start([]) : BatchRun.LaunchMember(batchDir, Start);
                 if (peer == host)
@@ -1091,6 +1077,24 @@ internal static class Program
 
                         peer.Placed = true;
                     }
+                }
+            }
+
+            // Each game shows once where its PlayerPrefs writes land: a framework peer before its trace starts, a bare one before
+            // the steps. One that doesn't keep to its private copy ends the run, and what it wrote goes back at once.
+            void PrefsTick()
+            {
+                foreach (var peer in peers.Where(p => p.Prefs is not null && p.Game is not null))
+                {
+                    bool marked = peer.Bare ? interpreter?.Ready == true : peer.Trace.Header is not null;
+                    if (peer.Prefs!.Leak(peer.Game!.Id, marked) is { } leak)
+                    {
+                        peers.Where(p => p.Game is { HasExited: false }).Reverse().ToList().ForEach(p => p.ExitCause = RunEnding.Kill(p.Game!));
+                        Report(new StepResult(StepKinds.Gate, "player settings", Outcome.Inconclusive, null, "harness: " + peer.Prefs.PutBack(leak)));
+                        marked = true;
+                    }
+
+                    peer.Prefs = marked ? null : peer.Prefs;
                 }
             }
 
@@ -1213,6 +1217,7 @@ internal static class Program
                         return;
                     }
 
+                    PrefsTick();
                     double elapsed = Math.Round((DateTime.UtcNow - started).TotalSeconds, 1);
                     int pid = Game.ForegroundPid();
 
@@ -1298,7 +1303,7 @@ internal static class Program
             Game.KeepAwake(false);
             foregroundWatch?.Dispose();
 
-            // A launch that reached ready leaves its game, PlayerPrefs and mission to stop (or to the next command's recovery).
+            // A launch that reached ready leaves its game and mission to stop (or to the next command's recovery).
             if (!handedOff)
             {
                 // A game the runner killed earlier has exited by the time it is stopped; it keeps the kill as its cause.
@@ -1330,11 +1335,16 @@ internal static class Program
                     }
                 }
 
+                foreach (var peer in peers.Where(p => p.Prefs?.Changed() == true))
+                {
+                    Report(new StepResult(StepKinds.Gate, "player settings", Outcome.Inconclusive, null, "harness: " + peer.Prefs!.PutBack("the game wrote into the player's PlayerPrefs")));
+                }
+
                 record["duration_s"] = Math.Round((DateTime.UtcNow - started).TotalSeconds, 1);
                 record["restore"] = share is not null ? share.Leave(Report) : session is null
                     ? BatchRun.RestoreMember(batchDir!, missionOwned ? missionFolder : null, Report)
-                    : RunEnding.Restore(session.Release, prefsSaved ? prefsBefore : null, missionOwned ? missionFolder : null, missionsBefore, runDir, live ? gameDir : null, Report);
-                RunEnding.Collect(runDir, Report, batchMember: session is null);
+                    : RunEnding.Restore(session.Release, session.Marker! with { Mission = missionOwned ? missionFolder : "" }, missionsBefore, Report);
+                RunEnding.Collect(runDir, Report);
             }
 
             Game.ClearJoinFiles(options.Join, target: false);
@@ -1357,7 +1367,7 @@ internal static class Program
             Verdict = Verdict.Word(verdict.Outcome), Reason = verdict.Reason, ExitCode = verdict.ExitCode,
             Headline = $"{Verdict.Word(verdict.Outcome)} {scenario.Name}  {record["duration_s"]} s  {scenario.Tier}  focused {Format.Number(focused)} s  game build {record["game_build"]}{(tested.Length > 0 ? "  " + tested : "")}",
             Notes = new[] { Verdict.RestoreProblem(results, verdict), Verdict.PlayerLoss(results, trace.Records),
-                options.Share ? Story.ShareNote : null, ((Dictionary<string, object>)record["restore"]!).GetValueOrDefault(SharedPc.RestoreNote) as string, options.SteamMp ? "Multiplayer allowed under --steam-mp." : null,
+                options.Share ? Story.ShareNote : null, ((Dictionary<string, object>)record["restore"]!).GetValueOrDefault(RunEnding.RestoreNote) as string, options.SteamMp ? "Multiplayer allowed under --steam-mp." : null,
                 options.Headless ? Story.HeadlessNote : options.Potato ? Story.PotatoNote : null }.OfType<string>().ToList(),
             Steps = results, Records = interpreter?.Records ?? new(), Noise = noise, Speed = speedReport,
             Artifacts = artifactLines,

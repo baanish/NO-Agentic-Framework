@@ -101,37 +101,46 @@ internal static class RunEnding
     }
 
     /// <summary>
-    /// Puts the PC back: the whole PlayerPrefs key when <paramref name="prefsBefore"/> holds its snapshot, the Missions folder,
-    /// and in live the install at <paramref name="liveGameDir"/> (its log taken only with <paramref name="takeLog"/>), then
-    /// checks each against its state before the run. A restore that doesn't match is reported as INCONCLUSIVE harness, so it
-    /// can't pass unnoticed. <paramref name="released"/> runs once the restore went through and checked out; a skipped, failed or
-    /// incomplete restore leaves the session marker for the next call.
+    /// Puts the PC back: the mission folders the run made, in live the install (its log taken only with <paramref name="takeLog"/>),
+    /// and the player's PlayerPrefs when the run folder still holds their export, which means a launch ended before it had shown
+    /// that its game kept to its private copy (<see cref="PrefsGuard"/>), or that an older runner launched it. Each is then checked.
+    /// A restore that doesn't match is reported as INCONCLUSIVE harness, so it can't pass unnoticed. <paramref name="released"/>
+    /// runs once the restore went through and checked out; a skipped, failed or incomplete one leaves the session marker for the
+    /// next call. The player's own game may be running: it holds up only the install and an owed PlayerPrefs restore.
     /// </summary>
-    internal static Dictionary<string, object> Restore(Action released, IReadOnlyDictionary<string, string>? prefsBefore, string? missionFolder,
-        IReadOnlyList<string> missionsBefore, string runDir, string? liveGameDir, Action<StepResult> report, bool takeLog = true, string[]? batchMissions = null)
+    internal static Dictionary<string, object> Restore(Action released, SessionMarker marker, IReadOnlyList<string> missionsBefore, Action<StepResult> report, bool takeLog = true)
     {
-        if (Game.RunningGamePids() is { Count: > 0 } running)
+        string runDir = marker.Run, prefsFile = Path.Combine(runDir, Runs.PrefsJson);
+        string? liveGameDir = marker.LiveGameDir;
+        bool owed = File.Exists(prefsFile) && File.Exists(Path.Combine(runDir, Runs.PrefsReg)), played = owed && Interactive.PlayedSince(marker.Written);
+        var running = Game.RunningGamePids();
+        bool ours = running.Any(marker.Pids.Concat(Session.BatchGames(runDir)).Contains), waits = ours || running.Count > 0 && (liveGameDir is not null || owed && !played);
+        string still = $"Nuclear Option is still running (PID {string.Join(", ", running)})";
+        if (waits)
         {
-            string still = $"Nuclear Option is still running (PID {string.Join(", ", running)})";
-            report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null,
-                $"harness: {still}, so PlayerPrefs, the mission and a live install were left for the next no-agentic call to restore"));
-            return new() { ["completed"] = false, ["skipped"] = still };
+            report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null, $"harness: {still}, so "
+                + (ours ? "everything the run changed is" : liveGameDir is not null ? "the live install is" : "PlayerPrefs are") + " left for the next no-agentic call to restore"));
+            if (ours)
+            {
+                return new() { ["completed"] = false, ["skipped"] = still };
+            }
         }
 
+        var prefsBefore = owed && !played && !waits ? JsonSerializer.Deserialize<SortedDictionary<string, string>>(File.ReadAllText(prefsFile)) : null;
         var restored = new List<string>();
         var install = new List<string>();
         bool wentThrough = false;
         try
         {
-            restored = Game.RestoreRun(runDir, missionFolder, prefs: prefsBefore is not null);
-            if (batchMissions is not null)
+            restored = Game.RestoreRun(runDir, marker.Mission, prefs: prefsBefore is not null);
+            if (marker.BatchMissions is not null)
             {
-                var removed = Game.RestoreBatchMissions(runDir, batchMissions);
+                var removed = Game.RestoreBatchMissions(runDir, marker.BatchMissions);
                 missionsBefore = missionsBefore.Except(removed.Select(m => Path.GetFileName(m))).ToList();
                 restored.AddRange(removed.Select(m => "removed " + m));
             }
 
-            install = liveGameDir is null ? install : LiveInstall.Restore(runDir, liveGameDir, takeLog);
+            install = liveGameDir is null || waits ? install : LiveInstall.Restore(runDir, liveGameDir, takeLog);
             wentThrough = true;
         }
         catch (Exception e) when (e is HarnessException or IOException or UnauthorizedAccessException)
@@ -139,9 +148,9 @@ internal static class RunEnding
             report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null, "harness: restore failed, the next no-agentic call retries it: " + e.Message));
         }
 
-        var after = Game.ReadPrefs();
+        var after = prefsBefore is null ? null : Game.ReadPrefs();
         var prefsDiff = prefsBefore is null ? new List<string>()
-            : prefsBefore.Keys.Union(after.Keys).Where(k => !prefsBefore.TryGetValue(k, out var v) || !after.TryGetValue(k, out var w) || v != w).ToList();
+            : prefsBefore.Keys.Union(after!.Keys).Where(k => !prefsBefore.TryGetValue(k, out var v) || !after.TryGetValue(k, out var w) || v != w).ToList();
         bool missionsMatch = Game.MissionNames().SequenceEqual(missionsBefore);
         bool completed = false;
         if (prefsDiff.Count > 0 || !missionsMatch)
@@ -149,10 +158,10 @@ internal static class RunEnding
             report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null,
                 $"harness: restore incomplete, the next no-agentic call retries it: {prefsDiff.Count} PlayerPrefs values differ ({string.Join(", ", prefsDiff.Take(5))}), Missions {(missionsMatch ? "match" : "differ")}"));
         }
-        else if (wentThrough)
+        else if (wentThrough && !waits)
         {
             released();
-            completed = prefsBefore is not null && (liveGameDir is null || LiveInstall.SnapshotComplete(runDir));
+            completed = liveGameDir is null || LiveInstall.SnapshotComplete(runDir);
             if (liveGameDir is not null && LiveInstall.Unrestored(runDir, liveGameDir, takeLog) is { } unrestored)
             {
                 report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null,
@@ -160,13 +169,27 @@ internal static class RunEnding
             }
         }
 
-        if (!Game.WaitSteamCleared(Game.SteamRunningAppId, Thread.Sleep))
+        if (running.Count == 0 && !Game.WaitSteamCleared(Game.SteamRunningAppId, Thread.Sleep))
         {
             restored.Add($"Steam still named the game in RunningAppID {Game.SteamClearWaitS} s after it exited");
         }
 
-        return new() { ["completed"] = completed, ["restored"] = restored, ["install"] = install, ["prefs_values"] = after.Count, ["prefs_differ"] = prefsDiff, ["missions_match"] = missionsMatch };
+        var record = new Dictionary<string, object> { ["completed"] = completed, ["restored"] = restored, ["install"] = install, ["prefs_differ"] = prefsDiff, ["missions_match"] = missionsMatch };
+        if (waits)
+        {
+            record["skipped"] = still;
+        }
+
+        if (played)
+        {
+            record[RestoreNote] = Interactive.PlayedNote(runDir);
+        }
+
+        return record;
     }
+
+    /// <summary>In a run's <c>restore</c> record, what its story says about PlayerPrefs that were left as the player's own game had them.</summary>
+    internal const string RestoreNote = "note";
 
     /// <summary>The story's line about the install in live: every file the run wrote into it, then what <see cref="Restore"/> put back.</summary>
     internal static string InstallLine(IReadOnlyList<string> written, Dictionary<string, object> restore) => written.Count == 0 ? ""
@@ -174,15 +197,10 @@ internal static class RunEnding
 
     /// <summary>
     /// Keeps LogOutput.log beside each run's or peer's evidence, then removes its throwaway profile. After the restore,
-    /// so a locked file costs the run's evidence, never the PC's state. A live game still needs its profile.
+    /// so a locked file costs the run's evidence, never the PC's state.
     /// </summary>
-    internal static void Collect(string runDir, Action<StepResult> report, bool batchMember = false)
+    internal static void Collect(string runDir, Action<StepResult> report)
     {
-        if (!batchMember && Game.AnyGameRunning())
-        {
-            return;
-        }
-
         try
         {
             string profileLog = Profile.LogOutput(runDir);

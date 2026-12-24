@@ -130,7 +130,7 @@ To watch runs on a second monitor while you use the first, add `--monitor <w>x<h
 
 ## Privacy
 
-A run folder holds your Steam name and SteamID (in the game's logs, and in the recordings of the NOBlackBox mod if you run it), a snapshot of the game's PlayerPrefs, and in `live` a config snapshot. Run folders stay local and the runner gitignores them; don't share one as it is. The temporary `profile/` stays while the session is live. Normal completion, `stop` and abandoned-session recovery keep its `LogOutput.log` at the run root and delete the profile; groups keep each peer's log in `peers/<name>/` and delete that peer's profile too.
+A run folder holds your Steam name and SteamID (in the game's logs, and in the recordings of the NOBlackBox mod if you run it), a copy of your game settings (PlayerPrefs), and in `live` a config snapshot. Run folders stay local and the runner gitignores them; don't share one as it is. The temporary `profile/` stays while the session is live. Normal completion, `stop` and abandoned-session recovery keep its `LogOutput.log` at the run root and delete the profile; groups keep each peer's log in `peers/<name>/` and delete that peer's profile too.
 
 ## License
 

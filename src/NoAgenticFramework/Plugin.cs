@@ -110,6 +110,7 @@ public sealed class Plugin : BaseUnityPlugin
         // (the display may still turn off); Windows drops the request when the game exits.
         SetThreadExecutionState(EsContinuous | EsSystemRequired);
         runDir = args[at + 1];
+        PrivatePrefs.Mark();
         steamMp = args.Contains(Protocol.SteamMpFlag);
         airbaseSpawn = AirbaseSpawn.Load(args);
         int hz = Array.IndexOf(args, Protocol.SampleHzFlag) is int i and >= 0 && i + 1 < args.Length && int.TryParse(args[i + 1], out var asked) ? asked : Protocol.TraceHz;

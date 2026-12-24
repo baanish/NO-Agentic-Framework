@@ -11,7 +11,7 @@ public static class GroupRules
 {
     public const string Host = "host", Client = "client";
 
-    /// <summary>A client tier: no framework and no Doorstop, judged by its player.log and its process alone.</summary>
+    /// <summary>A client tier: no BepInEx and no plugin, only its private PlayerPrefs, judged by its player.log and its process alone.</summary>
     public const string Bare = "none";
 
     /// <summary>Beside a framework peer's trace: its name and role, the group's token, UDP port and head count, and the host's lag.</summary>

@@ -55,8 +55,8 @@ internal sealed record SharedRun(string File, SessionMarker Marker)
 /// <c>--share</c> on <c>run</c> and <c>launch</c>: independent commands, each in its own folder, whose games play at the same
 /// time. The shared session is a batch (<see cref="BatchRun"/>) that runs join and leave one by one. Its marker in session.json
 /// names a folder under <see cref="Session.Dir"/>, outside every run's own folder so that deleting one can't lose it, which holds
-/// the one PlayerPrefs export, taken before the first game started, and a marker file for each registered run. The last run
-/// to leave restores that export. session.lock is held only while a run joins, launches or leaves; the batch's members.lock
+/// a marker file for each registered run, and the PlayerPrefs export while a launch still needs one (<see cref="PrefsGuard"/>).
+/// The last run to leave ends the session. session.lock is held only while a run joins, launches or leaves; the batch's members.lock
 /// is held by each runner until its run leaves, which is what keeps a runner from before --share from recovering the session.
 /// </summary>
 internal sealed class SharedPc : IDisposable
@@ -148,8 +148,7 @@ internal sealed class SharedPc : IDisposable
         Session.ReadMarker() is { } marker && RunnerDiagnostics.SameFolder(dir, marker.Run) && Runs(marker).Count == 0;
 
     /// <summary>
-    /// Registers this run: starts a shared session with the PlayerPrefs export when none is live, or joins the live one, whose
-    /// export stays the only one, since by now its games have changed PlayerPrefs. <paramref name="mission"/> is null for a
+    /// Registers this run: starts a shared session when none is live, or joins the live one. <paramref name="mission"/> is null for a
     /// built-in one; <paramref name="preflight"/> gets the PIDs of the games registered runs launched.
     /// </summary>
     internal static SharedPc Join(string kind, string scenario, string? mission, Action<IReadOnlyCollection<int>> preflight, Action<string> say)
@@ -189,13 +188,7 @@ internal sealed class SharedPc : IDisposable
         var membership = Session.HoldBatch(dir, recovering: false);
         try
         {
-            if (marker is null)
-            {
-                File.WriteAllText(Path.Combine(dir, NoAgenticFramework.Runner.Runs.PrefsJson), JsonSerializer.Serialize(Game.ReadPrefs(), NoAgenticFramework.Runner.Runs.Json));
-                Game.ExportPrefs(Path.Combine(dir, NoAgenticFramework.Runner.Runs.PrefsReg));
-                marker = new SessionMarker(Kind, dir, "", BatchMissions: [], Framework: framework);
-            }
-
+            marker ??= new SessionMarker(Kind, dir, "", BatchMissions: [], Framework: framework);
             session.Write(marker with { BatchMissions = marker.BatchMissions!.Append(missionFolder).Where(m => m.Length > 0).Distinct().ToArray() });
             using var self = Process.GetCurrentProcess();
             var run = new SharedRun(file, Session.Stamp(new SessionMarker(kind, runDir, missionFolder, RunnerPid: self.Id, RunnerStarted: self.StartTime.ToUniversalTime())));
@@ -289,9 +282,8 @@ internal sealed class SharedPc : IDisposable
     }
 
     /// <summary>
-    /// Takes <paramref name="run"/> off the shared session, under session.lock: its mission folder goes, and then the settings
-    /// when it was the last one registered. Hours can pass between the export and that restore, so a game played by hand
-    /// meanwhile keeps its settings, as in <see cref="Interactive.Recover"/>.
+    /// Takes <paramref name="run"/> off the shared session, under session.lock: its mission folder goes, and the last one
+    /// registered ends the session, with whatever a launch that died left to restore.
     /// </summary>
     static Dictionary<string, object> Release(SharedRun run, Action<StepResult> report)
     {
@@ -300,18 +292,10 @@ internal sealed class SharedPc : IDisposable
         File.Delete(run.File);
         if (Runs(marker).Count > 0)
         {
-            record[RestoreNote] = "Other runs still shared the PC when this one ended, so PlayerPrefs are restored once the last of them ends.";
             return record;
         }
 
-        bool played = Interactive.PlayedSince(marker);
-        var prefs = played ? null : JsonSerializer.Deserialize<SortedDictionary<string, string>>(File.ReadAllText(Path.Combine(marker.Run, NoAgenticFramework.Runner.Runs.PrefsJson)));
-        var restore = RunEnding.Restore(Session.End, prefs, null, Game.MissionNames(), marker.Run, null, report, batchMissions: marker.BatchMissions);
-        if (played)
-        {
-            restore[RestoreNote] = Interactive.PlayedNote(marker);
-        }
-
+        var restore = RunEnding.Restore(Session.End, marker, Game.MissionNames(), report);
         SaveRestore(marker, restore);
         return restore;
     }
@@ -324,9 +308,6 @@ internal sealed class SharedPc : IDisposable
             File.WriteAllText(Path.Combine(marker.Run, BatchRun.Summary), JsonSerializer.Serialize(new Dictionary<string, object> { ["restore"] = restore }, NoAgenticFramework.Runner.Runs.Json));
         }
     }
-
-    /// <summary>In a run's <c>restore</c> record, what its story says about a restore that was left to another run or not made.</summary>
-    internal const string RestoreNote = "note";
 
     public void Dispose()
     {

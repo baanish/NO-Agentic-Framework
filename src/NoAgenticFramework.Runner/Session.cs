@@ -14,8 +14,8 @@ namespace NoAgenticFramework.Runner;
 /// batch folder it runs in, and <see cref="Runner"/> the runner that wrote it, so status from any install names the owner.
 /// <see cref="StartedIn"/> is the command's working folder, which <see cref="Session.StopRefusal"/> compares with the one stop runs
 /// in. A marker from a runner before these fields has them null. A shared session's own marker (<see cref="SharedPc.Kind"/>)
-/// holds the build its runs use in <see cref="Framework"/>, and keeps in <see cref="Written"/> when its PlayerPrefs export was
-/// taken; each of its runs has a marker file of its own with the runner's and the game's PIDs and start times.
+/// holds the build its runs use in <see cref="Framework"/>, and keeps in <see cref="Written"/> when it
+/// began; each of its runs has a marker file of its own with the runner's and the game's PIDs and start times.
 /// </summary>
 public sealed record SessionMarker(string Kind, string Run, string Mission, int GamePid = 0, int Port = 0, DateTime Written = default, string? LiveGameDir = null,
     int[]? ClientPids = null, string? Command = null, string? CommandFolder = null, string? Runner = null, string[]? BatchMissions = null, string? StartedIn = null,
@@ -188,7 +188,7 @@ public sealed class Session : IDisposable
     /// the runner names the valid ones; quit would end the game with nothing put back, which is stop's job.
     /// </summary>
     public static string? CallRefusal(string command) => command == CommandNames.Quit
-        ? "quit would end the game and leave PlayerPrefs and the mission for recovery; no-agentic stop quits, restores and writes story.md"
+        ? "quit would end the game and leave its mission for recovery; no-agentic stop quits, restores and writes story.md"
         : CallCommands.Contains(command) ? null
         : $"unknown command \"{command}\" (valid: {string.Join(", ", CallCommands)})";
 

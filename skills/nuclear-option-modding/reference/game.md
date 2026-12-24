@@ -99,7 +99,8 @@ code reading or a worker's claim not yet seen in game, as "Inferred" does elsewh
 - The game allows several instances and keeps simulating while minimized.
 - Every copy and profile under one Windows user shares `HKCU\Software\Shockfront\NuclearOption`
   (PlayerPrefs) and `%USERPROFILE%\AppData\LocalLow\Shockfront\NuclearOption`. A separate game
-  folder isolates neither. To restore after a test, export the whole key before launch and re-import
+  folder isolates neither; games the framework launches write a private copy of PlayerPrefs instead.
+  To restore after a test by hand, export the whole key before launch and re-import
   it after every game process exits; some values are 8-byte `REG_DWORD` floats that value-by-value
   restoration corrupts.
 - `-ServerRemoteCommands` starts a loopback TCP command server pumped on the main thread. Its

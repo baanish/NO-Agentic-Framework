@@ -294,7 +294,7 @@ assertions stay in SI.
   (`examples/actions/semi_active_radar_missile.scenario.jsonc`).
 - During a scripted `run` or `batch`, run `no-agentic stop` in a second shell. It writes `stop` in
   the run or batch folder. The runner that owns the session quits its games, including every group
-  peer, restores PlayerPrefs once and writes the stories. An interrupted run or batch member ends
+  peer, restores the PC once and writes the stories. An interrupted run or batch member ends
   `INCONCLUSIVE owner: stopped by no-agentic stop`. Finished members keep their verdicts. `stop`
   waits up to 120 s for the runner to confirm the restore. A timeout leaves the runner in charge.
   Check `no-agentic status` before starting another run.
@@ -484,9 +484,8 @@ is free, wait.
   missions need no folder.
 - Each game quits and prints its verdict as soon as its own scenario ends, under
   `--- m<n>: <scenario> exited <code> ---`. The batch ends when the slowest member does.
-- PlayerPrefs are exported once before the first launch and restored whole once, after every
-  member's game has exited, since every game writes the same key. The batch also checks the Missions
-  folder holds what it held before.
+- Each game has its own private PlayerPrefs, as in any run ("Never write the player's PlayerPrefs").
+  Once every member has ended, the batch checks that the Missions folder holds what it held before.
 - Every game runs at the 60 fps cap by default; `--uncapped` lifts it for every member.
 - The batch folder (`.agentic/runs/<time>-batch/`) holds each member's run folder
   (`m<n>-<scenario>`), its console output (`m<n>.log`), and `batch.json` with each member's exit
@@ -551,15 +550,10 @@ the flag. Without it a run needs the PC to itself, as before.
 - Each shared run has its own game, run folder and verdict, and its window is a lone run's:
   minimized at 1280x720 unless its own flags say otherwise. Its mission folder is
   `_agentic <mission> m<n>`, so two runs can play the same mission.
-- PlayerPrefs are exported once, before the first shared game starts, to
-  `%LOCALAPPDATA%\no-agentic\shared\<time>-<id>\`, which is kept afterwards and which `prune` leaves
-  alone, since it holds the player's settings. The last run to end restores them whole. One that
-  ends earlier removes its own mission folder, and its story says the restore waits for the others,
-  which doesn't change its verdict. Runs that keep overlapping put the restore off until none is
-  left. If the game was played by hand after the export, nothing is restored, and the last run's
-  story gives the `reg import` that would roll the settings back.
+- Each game has its own private PlayerPrefs, as in any run ("Never write the player's PlayerPrefs"),
+  and each run removes its own mission folder as it ends.
 - When a runner dies, the other runs play on. The next shared run to join or end cleans up after it
-  once its game is gone too. If none is left, the next `no-agentic` command restores.
+  once its game is gone too. If none is left, the next `no-agentic` command does.
 - A folder holds one shared run at a time, so `stop` and `call` act on the run started in their own
   folder. From any other folder both refuse and list the shared runs. `stop --any-folder` ends one
   only when it is the only live one on the PC.
@@ -763,8 +757,8 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   stays offline single player; `--steam-mp` changes how the mission is hosted. Either goes without
   the other.
 - The runner adds `-rawinput` by default. Rewired then starts with Raw Input instead of waiting
-  for DirectInput to find devices, which can delay the main menu. The game saves that choice in
-  PlayerPrefs, which the runner restores after the run. To test the saved input source, use
+  for DirectInput to find devices, which can delay the main menu. The game saves that choice in its
+  private PlayerPrefs, never in the player's. To test the saved input source, use
   `--no-rawinput` (MCP `no_rawinput=true`). An explicit `--game-arg -directinput` or
   `--game-arg -rawinput` replaces the default. `--game-arg -sdl2` (from game 0.35.4) goes after
   `-rawinput`, and the game should keep the last one (read in the code, not run).
@@ -2030,7 +2024,7 @@ A `camera` step frames a shot through the game's own camera.
 - Peer names must be unique even when compared without case. Windows would put `red` and `RED` in
   the same folder.
 - A framework client carries the framework (`clean` or `mirror`). A bare client (`"mods": "none"`)
-  runs no Doorstop, and its trace, written by the runner, holds its `player.log` lines and
+  runs no BepInEx and no plugin, only the start-up code that gives it its private PlayerPrefs. Its trace, written by the runner, holds its `player.log` lines and
   `peer.alive`.
 - A step's `"on": "<peer>"` runs it against that peer (the host by default). A bare peer takes only
   wait, require and check steps on its log and `peer.alive`.
@@ -2236,7 +2230,7 @@ carries the same fields.
   prints them with both, and `--kind e --grep mark` prints when each `mark` step ran.
 - The game writes `trace.jsonl`. Once the verdict is decided and the restore has finished, the
   runner replaces it with `trace.jsonl.gz`, about a tenth of its size; a group compresses each
-  peer's, and a batch member its own as it ends, before the batch's single PlayerPrefs restore. A
+  peer's, and a batch member its own as it ends. A
   run that ends INCONCLUSIVE `harness:`, a failed restore included, keeps its plain `trace.jsonl`
   for whoever looks into it. `no-agentic trace` reads either; `zgrep` also reads the `.gz` where it
   is installed.
@@ -2344,7 +2338,7 @@ separate entry with `min` for each required fault.
 ## Run folders
 
 - A run folder holds the player's Steam name and SteamID (in `player.log`, `LogOutput.log` and
-  NOBlackBox recordings), a PlayerPrefs snapshot, and in `live` a config snapshot. It is local and
+  NOBlackBox recordings), a copy of the player's PlayerPrefs, and in `live` a config snapshot. It is local and
   gitignored, and not meant to be shared as it is. Screenshots taken in the first 30 s show the
   Steam name too, so check any image before it leaves the PC.
 - After the game exits and restore runs, normal completion, `stop` and abandoned-session recovery
@@ -2415,9 +2409,8 @@ only the command that needs it, and `ready` names it.
 - The runner checks that no Nuclear Option runs before the host launches, launches only the group's
   own processes (the host, then each client), lists every PID in the session file, and kills only
   those PIDs.
-- PlayerPrefs and LocalLow belong to the runner for the whole group: one snapshot before the host,
-  one whole-key restore after the last peer exits, and one `Missions/_agentic <name>/` for the
-  group.
+- Every peer has its own private PlayerPrefs, a bare one too. The group shares one
+  `Missions/_agentic <name>/`.
 - A group runs `clean`, `mirror` or a bare client's `none`, never `live`.
 
 ### Never write the player's install in `clean` or `mirror`
@@ -2431,8 +2424,7 @@ only the command that needs it, and `ready` names it.
   run's handoff files, which the person names for it: the runner deletes `<file>` and `<file>.menu`
   before launch and `<file>.menu` after the run (`docs/MULTIPLAYER.md`, "The address file handoff").
 - The only writes outside the run folder are `Missions/_agentic <name>/`, removed after the run, the
-  PlayerPrefs key, the session files in `%LOCALAPPDATA%\no-agentic\` (the `--share` export among
-  them), and a `--join @<file>` run's `<file>.menu` marker. One exception:
+  session files in `%LOCALAPPDATA%\no-agentic\`, and a `--join @<file>` run's `<file>.menu` marker. One exception:
   `--save-mission`'s `Missions/<title>/`, written only on request, never over an existing folder,
   and never removed.
 
@@ -2470,17 +2462,35 @@ only the command that needs it, and `ready` names it.
   enabled installed folder or a content file already under `BepInEx/plugins`. The install waiter
   refusal identifies the PowerShell process by PID only.
 
-### Restore PlayerPrefs whole
+### Never write the player's PlayerPrefs
 
-- Export `HKCU\Software\Shockfront\NuclearOption` before launch; after exit, delete the values the
-  run added and `reg import` the export.
-- Never restore value by value: Unity's 8-byte `REG_DWORD` floats can't be written back that way.
+- Every game the framework launches, a bare peer too, reads and writes a private copy of
+  `HKCU\Software\Shockfront\NuclearOption`: the registry file `prefs.hive` in its run or peer folder.
+  The player can start the game at any moment of a run and gets their own settings. What they change
+  in it stays, and what a test game changes, a `launch --input` session's settings menu included,
+  ends with the run.
+- Doorstop starts the framework's DLL before Unity opens PlayerPrefs. It copies the key into
+  `prefs.hive`, points Unity's two calls that open the key at the copy, writes `ready` to
+  `prefs-private.txt`, and then starts BepInEx. Only the game's own key path is redirected: Steam, the
+  graphics driver and mods that use the registry see the real one.
+- The runner checks both sides of every launch. The game has 5 s to make its copy, and then writes
+  its PID through Unity's PlayerPrefs, which must be in `prefs.hive` and never in the player's key.
+  If either check fails, the runner ends the game and puts back what it wrote, and the run is
+  INCONCLUSIVE `harness:`. While the player's own game runs, it puts back only values that still hold
+  what the test game wrote, and names the others it left.
+- An export of the key, `prefs.reg` and `prefs.json` in the run, batch or shared session's folder,
+  exists only from just before a launch until that game has its copy. A session that ended with one
+  still there, because its runner was killed in that moment or was version 0.6.0 or older, owes a
+  restore: the next command deletes the values the run added and imports the export with `reg import`,
+  which keeps Unity's 8-byte `REG_DWORD` floats. If the game has been played by hand since (a newer
+  LocalLow `Player.log`), it leaves the key alone and prints that `reg import` instead.
+- The player's own game may be running when a run ends. The mission folder goes anyway; only a `live`
+  install and an owed restore wait for that game to close.
 - The session file (`%LOCALAPPDATA%\no-agentic\session.json`) lets the next call recover a crashed
   run or an abandoned launch session once its game is gone. The runner replaces it only after
   writing the complete update beside it, so a crash during the write leaves the previous marker
   readable. Once a session's restore succeeds, or its recovery ends, its marker moves to `last.json`
-  beside it, which only `status` reads. If the game has been played by hand since (a newer LocalLow
-  `Player.log`), recovery prints the `reg import` instead of rolling the player's settings back.
+  beside it, which only `status` reads.
 
 ### The framework captures only the game
 
@@ -2519,11 +2529,9 @@ the game during a recording is recorded too; any agent may run it.
   are there. The framework doesn't raise its mute to that floor, since 0.003 still reaches the
   speakers, and doesn't mute the game's own Windows audio session instead, since Windows keeps a
   session's mute for the game's next launch.
-- A bare peer has no plugin, so the runner sets the game's own master volume to 0 in PlayerPrefs
-  (`MasterVolume`, the audio menu's Master slider) right before it launches one. The peers before it
-  keep the player's volume in their game, so the takeover key on the host still brings the sound
-  back. The whole-key PlayerPrefs restore puts the player's value back at the end of the run, or on
-  the next `no-agentic` call after a killed one.
+- A bare peer has no plugin, so the game's own master volume (`MasterVolume`, the audio menu's Master
+  slider) is 0 in its private PlayerPrefs. The other peers and the player's own game keep the
+  player's volume.
 - A group's run.json gives each peer's `audio`, read from its Windows audio sessions and never set:
   when its session showed, when the player had muted it, and any sound that reached the speakers
   (`heard_s`, `peak`).

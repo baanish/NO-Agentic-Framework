@@ -14,10 +14,11 @@ internal static class SharedPcTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
-        ("three shared runs leaving in any order restore the first export once, at the last leave", LeaveInAnyOrder),
+        ("three shared runs leaving in any order end the session once, at the last leave", LeaveInAnyOrder),
         ("a runner that dies first, in the middle or last neither restores early nor costs the restore", RunnerDies),
         ("a dead runner's game keeps the restore waiting until it ends, and the next command makes it", OrphanedGame),
-        ("a game no shared run recorded refuses a join and a launch, and holds the last restore for the next command", ForeignGame),
+        ("a game no shared run recorded refuses a join and a launch, but doesn't hold up the last run's end", ForeignGame),
+        ("a launch that died before its game had its private copy leaves an export, which the next command restores once no game runs", OwedExport),
         ("a launch on a live shared run's command port is refused before its game starts", SamePort),
         ("a game under a registered PID but another start time is not a sibling", ReusedPid),
         ("a run that doesn't share is refused while shared runs live, and a shared one beside a run that doesn't", NeverMixed),
@@ -30,12 +31,12 @@ internal static class SharedPcTests
         ("stop on a shared scripted run waits for its runner to exit, and fails when it never left", StopScripted),
         ("stop on a shared scripted run whose runner died before the restore says it is pending", StopUnrestored),
         ("an unreadable run file and a dead run beside the only live one block neither the restore nor --any-folder", BrokenFile),
-        ("settings changed by hand during a shared session stay, also when a run joined after", PlayedByHand),
+        ("settings changed by hand since an export was left stay, and the export's restore command is told", PlayedByHand),
         ("a run that fails before its game starts still leaves the shared session", FailedStart),
         ("--share refuses Steam and multiplayer flags, and prune keeps every shared run", FlagsAndPrune),
     };
 
-    sealed class Pc : IDisposable
+    internal sealed class Pc : IDisposable
     {
         readonly (string Dir, string LocalLow, string PrefsKey, string ProcessName, string Cwd, string? Limit) before =
             (Session.Dir, Game.LocalLow, Game.PrefsKey, Game.ProcessName, Directory.GetCurrentDirectory(), Environment.GetEnvironmentVariable(BatchRun.LimitVariable));
@@ -43,7 +44,7 @@ internal static class SharedPcTests
         readonly List<Process> games = new();
         readonly List<SharedPc> runs = new();
         readonly string original;
-        int changes, ports;
+        int ports;
 
         public Pc()
         {
@@ -71,7 +72,21 @@ internal static class SharedPcTests
             return File.ReadAllText(file);
         }
 
-        public bool Restored => Prefs() == original;
+        /// <summary>The session has ended with nothing of any run left: no mission folder, and the player's settings as they were.</summary>
+        public bool Restored => Ended && Game.MissionNames().Count == 0 && Prefs() == original;
+
+        public static void SetPref(string name, int value)
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(Game.PrefsKey, writable: true)!;
+            key.SetValue(name, value, RegistryValueKind.DWord);
+        }
+
+        public static void PlayByHand(DateTime at)
+        {
+            string log = Path.Combine(Game.LocalLow, "Player.log");
+            File.WriteAllText(log, "");
+            File.SetLastWriteTimeUtc(log, at);
+        }
 
         public bool Ended => Session.ReadMarker() is null;
 
@@ -93,18 +108,20 @@ internal static class SharedPcTests
             return game;
         }
 
-        /// <summary>A registered game that, like the real one, changes one value of the player's and adds one of its own.</summary>
-        public Process Play(SharedPc run, int seconds = 120, int? port = null)
+        /// <summary>A registered game, which like the real one leaves the player's settings alone.</summary>
+        public Process Play(SharedPc run, int seconds = 120, int? port = null) => run.Launch(port ?? ++ports, siblings =>
         {
-            var game = run.Launch(port ?? ++ports, siblings =>
-            {
-                Game.RefuseOwnerGame(siblings);
-                return Start(seconds);
-            });
-            using var key = Registry.CurrentUser.OpenSubKey(Game.PrefsKey, writable: true)!;
-            key.SetValue("Width_h1", ++changes, RegistryValueKind.DWord);
-            key.SetValue($"Session_h{changes}", changes, RegistryValueKind.DWord);
-            return game;
+            Game.RefuseOwnerGame(siblings);
+            return Start(seconds);
+        });
+
+        /// <summary>What a launch leaves behind when its runner dies before the game has its private copy: the export, and a game's writes in the key.</summary>
+        public static void DieLaunching(SharedPc run)
+        {
+            _ = new PrefsGuard(run.Dir, run.Marker.Run);
+            SetPref("Width_h1", 1280);
+            SetPref("Session_h3", 1);
+            Die(run);
         }
 
         /// <summary>Another command's runner, which no launch or restore takes for a game.</summary>
@@ -184,7 +201,7 @@ internal static class SharedPcTests
                 Expect(!Directory.Exists(runs[i].Run.Marker.Mission), "a leaving run takes its own mission folder");
             }
 
-            Expect(pc.Restored && pc.Ended, $"the last of {string.Join(",", order)} restores the first export");
+            Expect(pc.Restored && pc.Ended, $"the last of {string.Join(",", order)} ends the session");
         }
     }
 
@@ -254,12 +271,20 @@ internal static class SharedPcTests
         ExpectRefused(() => pc.Play(late), $"(pid {owners.Id})");
         Expect(Leave(late).Count == 0, "the refused run leaves");
         Pc.Quit(game);
-        ExpectContains(Leave(run).Single().Detail, "Nuclear Option is still running");
-        Expect(!pc.Restored && !pc.Ended, "the export is kept while the owner plays");
-        Pc.Quit(owners);
-        Pc.NextCommand();
-        Expect(pc.Restored && pc.Ended, "and restored after");
+        Expect(Leave(run).Count == 0 && pc.Restored && !owners.HasExited, "the last run ends whole while the owner plays on");
         ExpectText(RunnerDiagnostics.Status()["restore_completed"]?.ToJsonString() ?? "null", "true");
+    }
+
+    static void OwedExport()
+    {
+        using var pc = new Pc();
+        Pc.DieLaunching(pc.Join("a"));
+        var running = pc.Start();
+        ExpectRefused(Pc.NextCommand, "didn't finish its restore");
+        Expect(!pc.Ended && Game.MissionNames().Count == 0, "a running game holds up the settings, not the mission folder");
+        Pc.Quit(running);
+        Pc.NextCommand();
+        Expect(pc.Restored, "the export goes back whole, the added value deleted");
     }
 
     static void SamePort()
@@ -482,24 +507,13 @@ internal static class SharedPcTests
     static void PlayedByHand()
     {
         using var pc = new Pc();
-        var a = pc.Join("a");
-        Pc.Quit(pc.Play(a));
-        string log = Path.Combine(Game.LocalLow, "Player.log");
-        File.WriteAllText(log, "");
-        File.SetLastWriteTimeUtc(log, Session.ReadMarker()!.Written.AddMilliseconds(1));
-        var b = pc.Join("b");
-        Leave(a);
-        var results = new List<StepResult>();
-        var restore = b.Leave(results.Add);
-        Expect(!pc.Restored && pc.Ended && results.Count == 0, "the owner's settings are left as he left them");
-        ExpectContains((string)restore[SharedPc.RestoreNote], "PlayerPrefs left as they are");
-
-        var last = pc.Join("c");
-        Pc.Die(last);
-        File.SetLastWriteTimeUtc(log, Session.ReadMarker()!.Written.AddMilliseconds(1));
+        Pc.DieLaunching(pc.Join("a"));
+        Pc.PlayByHand(Session.ReadMarker()!.Written.AddMilliseconds(1));
+        Pc.SetPref("Width_h1", 3840);
         var said = new List<string>();
         Session.Take(Session.Run, m => Interactive.Recover(m, said.Add)).Dispose();
-        ExpectContains(string.Join("\n", said), "To roll back to the pre-run snapshot: reg import");
+        Expect(pc.Ended && Game.ReadPlayerPrefs()["Width_h1"].Hex == "000f0000", "the owner's settings are left as he left them");
+        ExpectContains(string.Join("\n", said), "PlayerPrefs left as they are. To roll back to the pre-run snapshot: reg import");
     }
 
     static void FailedStart()
