@@ -239,9 +239,10 @@ assertions stay in SI.
   - `drag=<place> from=<place>` presses at the start, moves to the end over `frames=<count>` or
     `seconds=<sim seconds>` a step each frame, and releases there; `button=` names another button
     than left. From game 0.35.4 a left drag that starts on the open full map pans it, pixel for
-    pixel after the step that takes the pointer 10 pixels from the start. That step and those before
-    it don't move the map, so give the drag enough `frames` to keep each step small. Pixel places
-    measured before the drag no longer fit the map; `unit:` places still do.
+    pixel after the step that takes the pointer 10 pixels from the start
+    (`examples/actions/map_drag_click_zoom.scenario.jsonc`). That step and those before it don't
+    move the map, so give the drag enough `frames` to keep each step small. Pixel places measured
+    before the drag no longer fit the map; `unit:` places still do.
   - For a named UI graphic, add `anchor=<x>,<y>` to aim a `pointer` or a drag's end at a point on
     its rect. Use `from_anchor=<x>,<y>` for a drag's start. Each fraction is from 0 to 1: `0,0` is
     the rect's bottom left, `0.5,0.5` its centre, and `1,0.5` the middle of its right edge. For
