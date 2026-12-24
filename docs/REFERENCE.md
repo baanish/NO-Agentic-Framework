@@ -32,9 +32,11 @@ give the runner drive paths like `--root C:/runs`, not `--root /c/runs`.
 - The CLI refuses an unknown command, an unknown or repeated flag, and a flag missing its value, and
   lists the valid arguments for that command (`realtime=true` once ran silently at 4x).
 - `no-agentic doctor [--game-dir <dir>]` (MCP `doctor`) tries each thing a launch needs without
-  launching: the session lock under `%LOCALAPPDATA%\no-agentic`, an export of the PlayerPrefs key,
-  the game folder and its BepInEx version and Doorstop config, a test folder under the Missions
-  folder, no Nuclear Option already running, whether BepInEx has run once (its `config` folder,
+  launching: the session lock under `%LOCALAPPDATA%\no-agentic`, the PlayerPrefs key (every value
+  read, and the key opened for writing with nothing written), the game folder and its BepInEx version
+  and Doorstop config, the right to add a folder to the Missions folder (asked of Windows with no
+  folder added; while Missions is missing, asked for the nearest folder above it, where a launch
+  creates it), no Nuclear Option already running, whether BepInEx has run once (its `config` folder,
   which only `live` needs; missing reads ok with that note), Steam running, and the game build id
   from Steam's `appmanifest_2168680.acf` two folders above the game folder (a copy of the game
   outside a Steam library has none, which reads ok with the note that its runs record the build hash
