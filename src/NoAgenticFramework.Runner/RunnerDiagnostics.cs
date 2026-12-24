@@ -1,7 +1,11 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
 
 namespace NoAgenticFramework.Runner;
 
@@ -143,6 +147,29 @@ internal static class RunnerDiagnostics
         return $"{build}; hash file {hashFile}";
     }
 
+    /// <summary>
+    /// Asks Windows for the right to add a folder to <paramref name="folder"/> without adding one. A launch creates a missing
+    /// folder with the ones above it, so then the nearest folder that exists must give the right. The trailing separator refuses
+    /// a file of that name, and Directory.Exists tells a link whose target is gone, which a launch can't create, from a missing folder.
+    /// </summary>
+    internal static string AddFolderProbe(string folder)
+    {
+        for (string at = folder; ; at = Path.GetDirectoryName(at)!)
+        {
+            using var handle = CreateFile(at + Path.DirectorySeparatorChar, FileAddSubdirectory, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, FileFlagBackupSemantics, IntPtr.Zero);
+            int error = Marshal.GetLastWin32Error();
+            if (!handle.IsInvalid) return at == folder ? "a folder can be added" : $"missing, and a launch can create it in {at}";
+            if (error is not (ErrorFileNotFound or ErrorPathNotFound) || Directory.Exists(at) || Path.GetDirectoryName(at) is null)
+                throw new IOException($"can't add a folder to {at}: {new Win32Exception(error).Message}");
+        }
+    }
+
+    const uint FileAddSubdirectory = 0x4, FileFlagBackupSemantics = 0x02000000;
+    const int ErrorFileNotFound = 2, ErrorPathNotFound = 3;
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "CreateFileW", SetLastError = true)]
+    static extern SafeFileHandle CreateFile(string path, uint access, FileShare share, IntPtr security, FileMode mode, uint flags, IntPtr template);
+
     internal static int Doctor(string? gameDir)
     {
         int blocked = 0;
@@ -152,11 +179,11 @@ internal static class RunnerDiagnostics
             catch (Exception e) { blocked++; Console.WriteLine($"blocked: {path}: {e.GetType().Name}: {e.Message}"); }
         }
         Check(Session.LockPath, () => { using var held = Session.OpenLock(); return "lock taken and released"; });
-        string temp = Path.Combine(Path.GetTempPath(), $"no-agentic-doctor-{Guid.NewGuid():N}.reg");
-        Check($@"HKCU\Software\Shockfront\NuclearOption -> {temp}", () =>
+        Check($@"HKCU\{Game.PrefsKey}", () =>
         {
-            try { Game.ExportPrefs(temp); return "exported and deleted temp file"; }
-            finally { File.Delete(temp); }
+            int values = Game.ReadPlayerPrefs().Count;
+            using var key = Registry.CurrentUser.OpenSubKey(Game.PrefsKey, writable: true) ?? throw new HarnessException("the key does not open for writing");
+            return $"{values} values read, and the key opens for writing";
         });
         string? install = null;
         Check(gameDir ?? Environment.GetEnvironmentVariable("NUCLEAR_OPTION_DIR") ?? @"HKCU\Software\Valve\Steam (Steam library lookup)", () =>
@@ -176,8 +203,7 @@ internal static class RunnerDiagnostics
             if (!File.ReadAllText(config).Contains("target_assembly", StringComparison.Ordinal)) throw new IOException($"{config}: Doorstop 4 target_assembly missing");
             return version.ToString();
         });
-        string probe = Path.Combine(Game.MissionsDir, $"_agentic_doctor_{Guid.NewGuid():N}");
-        Check(probe, () => { Directory.CreateDirectory(probe); Directory.Delete(probe); return "test folder created and removed"; });
+        Check(Game.MissionsDir, () => AddFolderProbe(Game.MissionsDir));
         Check("Windows session", () =>
         {
             using var self = Process.GetCurrentProcess();

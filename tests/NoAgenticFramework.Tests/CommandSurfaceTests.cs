@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using NoAgenticFramework.Runner;
@@ -29,6 +31,7 @@ internal static class CommandSurfaceTests
         ("version prints the runner, the bundled plugin and the build's commit", Version),
         ("only a launch a person plays or --activate lets the game window activate", Activation),
         ("doctor reads a game folder with no Steam manifest as ok and blocks on a manifest it can't read or with no build id", DoctorBuildId),
+        ("doctor blocks on a Missions folder that refuses a new folder, reads a missing one from the folder above, and adds nothing", DoctorMissions),
     };
 
     static void McpRefusals()
@@ -96,9 +99,31 @@ internal static class CommandSurfaceTests
         ExpectContains(Blocked(game("unreadable")), "UnauthorizedAccessException");
     }
 
-    static string Blocked(string install)
+    static void DoctorMissions()
     {
-        try { return $"passed: {RunnerDiagnostics.BuildIdProbe(install)}"; }
+        WindowsOnly("the right to add a folder is a Windows access check");
+        var root = Directory.CreateTempSubdirectory("no-agentic-doctor-");
+        try
+        {
+            string missing = Path.Combine(root.FullName, "NuclearOption", "Missions");
+            var written = root.LastWriteTimeUtc = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            ExpectText(RunnerDiagnostics.AddFolderProbe(root.FullName), "a folder can be added");
+            ExpectText(RunnerDiagnostics.AddFolderProbe(missing), $"missing, and a launch can create it in {root.FullName}");
+            var access = root.GetAccessControl();
+            access.AddAccessRule(new(WindowsIdentity.GetCurrent().User!, FileSystemRights.CreateDirectories, AccessControlType.Deny));
+            root.SetAccessControl(access);
+            foreach (string folder in new[] { root.FullName, missing })
+                ExpectContains(Blocked(() => RunnerDiagnostics.AddFolderProbe(folder)), $"IOException: can't add a folder to {root.FullName}: ");
+            Expect(Directory.GetLastWriteTimeUtc(root.FullName) == written, "the probe adds nothing, not even for a moment");
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    static string Blocked(string install) => Blocked(() => RunnerDiagnostics.BuildIdProbe(install));
+
+    static string Blocked(Func<string> probe)
+    {
+        try { return $"passed: {probe()}"; }
         catch (Exception e) { return $"{e.GetType().Name}: {e.Message}"; }
     }
 
