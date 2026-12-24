@@ -101,6 +101,7 @@ Open the reference the moment its line applies. Each one starts by saying what i
   [reference/content.md](reference/content.md).
 - Starting or planning an aircraft, stripping a donor, or touching supply, hangars, stores, gear or
   cockpit systems: [reference/aircraft.md](reference/aircraft.md).
+- Every new aircraft: [plan the panel lines](reference/aircraft-art.md#plan-the-panel-lines) before painting.
 - Sizing or tuning how an aircraft flies, how its surfaces move, or its AI parameters:
   [reference/aircraft-flight.md](reference/aircraft-flight.md).
 - Adding or changing a part, collider, joint, mass, damage value or breakup:

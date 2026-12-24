@@ -127,6 +127,63 @@ separately.
 - Confirm in game with the framework's cockpit camera
   ([testing.md](testing.md#check-what-the-player-sees)).
 
+## Plan the panel lines
+
+1. Look at today's lines beside a stock aircraft in the same light. On a new mesh start with the
+   joints already in the model. Mark loose ends, crossings, thin strips and changes of shade that
+   follow nothing.
+2. Draw one plan on the whole aircraft, on the same triangles you export. Different diagonals
+   through a twisted face can leave a painted line hanging off the skin.
+   - Run each frame right round the body. Cut through every part it meets in airframe coordinates
+     so the back, sides and belly line up across texture cuts. Do the same for long seams and tail
+     joints. Stop at a door that opens in one piece: the frame doesn't cross the opening.
+   - Follow the wing spars along the span and ribs across the chord. Break lines at real joints
+     such as a hinge. On a large transport, keep hard crosswise breaks at the root and moving
+     surfaces. Most ribs show only as faint rows of fasteners under long sheets of skin.
+   - End a line on another line or a real edge, never in open skin. A corner or a T shows which
+     panel comes off. Don't paint a second seam beside a modelled one: it leaves a sliver.
+   - Keep hatches few. Name what each opens onto, such as the oil filler. Keep its outline inside
+     one panel so it can open without taking the next panel with it.
+   - Round the corners of hatches, doors, access panels and removable covers. Square corners
+     concentrate stress around an opening. Fixed seams can meet square. Where the mesh already
+     has a square edge, follow it.
+   - Give each shade a job, such as a heat shield or a moving surface. A random change of shade
+     reads as another joint.
+3. Show today's lines beside the plan from above, below and the side, including the wings in
+   each position. Key the hatches and shades. **Wait for the user's approval before painting.**
+4. Save the approved plan. Try the line weight and shades on one wing, up close and from flight
+   distance. Keep seams thin and low contrast: on a large transport the gaps around moving
+   surfaces, bare leading edges and dirt streaks over flaps should stand out first. Paint every
+   livery from the plan. Check the paint after each bake and stop the build on a mismatch. If
+   the layout must change, show the revised plan first.
+
+From the skill folder, use [panel_plan.py](../scripts/panel_plan.py) with Python 3.10 or later
+(Pillow for `draw`). Use metres throughout: x right, y up, z forward.
+
+```sh
+python scripts/panel_plan.py draw plan.json mesh.csv plan.png --scale 40 --depth 0.002
+python scripts/panel_plan.py check plan.json paint.csv --tolerance 0.01
+```
+
+- `plan.json` maps names to lines on the skin, for example
+  `{"spar": [[-1, 0.25, 0], [1, 0.25, 0]]}`. Follow the surface with straight segments, start
+  a new line after a break and repeat the first point to close a hatch.
+- `mesh.csv`: one `x,y,z,shade` row per baked skin sample, shade 0 to 255.
+  Pick a scale in pixels per metre low enough that the samples fill the drawing. `--depth`
+  is how far a line may lie from the front skin at a pixel, in metres. Keep it below the gap
+  between skins so a line on top of a thin wing doesn't show underneath.
+- `paint.csv`: one `x,y,z` row per skin sample in the painter's line mask, before bleed, without
+  rivets or lettering. Don't generate it from the plan as a second copy of the expected result.
+
+Both CSVs have no header. Write every position a texel covers in both files. If two wings share
+one UV island, a painted texel has a row on the left wing and another on the right.
+
+`check` samples each segment at most half the tolerance apart, including its ends. It exits 1
+if any sample has no painted texel within the tolerance, or any painted texel has no sample that
+close. Allow for line width and texel spacing. A gap shorter than twice that radius can pass,
+as can paint on a nearby surface. Check both sides by eye. Only a person can judge whether the
+plan follows the structure, the breaks and hatches make sense and the shades read well in game.
+
 ## Materials, liveries and markings
 
 - When replacing donor meshes, replace every map that depends on UVs (normal, AO, metal).
