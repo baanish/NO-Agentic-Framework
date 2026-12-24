@@ -156,32 +156,6 @@ internal sealed class Trace : ILogListener
         }
     };
 
-    /// <summary>
-    /// Queues what this game logged before the trace began to listen, since BepInEx loads some plugins before the framework
-    /// and a <c>"since": "launch"</c> check reads their startup lines too. BepInEx still has the file open for writing.
-    /// </summary>
-    public void QueueEarlierLogs()
-    {
-        if (BepInEx.Logging.Logger.Listeners.OfType<DiskLogListener>().FirstOrDefault() is not { } disk)
-        {
-            return;
-        }
-
-        try
-        {
-            disk.LogWriter?.Flush();
-            using var file = new FileStream(Path.Combine(BepInEx.Paths.BepInExRootPath, "LogOutput.log"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            foreach (var log in BepInExLog.SincePluginsLoad(new StreamReader(file).ReadToEnd()))
-            {
-                logs.Enqueue(log);
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Plugin.Log.LogWarning($"The trace lacks the lines logged before the framework loaded: {e.Message}");
-        }
-    }
-
     public void LogEvent(object sender, LogEventArgs e)
     {
         if (e.Source is UnityLogSource && (e.Level & (LogLevel.Error | LogLevel.Fatal)) == 0)

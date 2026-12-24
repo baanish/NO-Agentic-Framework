@@ -56,6 +56,12 @@ public sealed class ConditionScope(IReadOnlyList<TraceRecord> records, int from)
     public const string Launch = "launch";
 
     /// <summary>
+    /// The lines BepInEx's own log held when the ready gate passed, null when it couldn't be read. Kept apart from
+    /// <see cref="Records"/>: the trace lacks what plugins logged before the framework loaded, and only log conditions read these.
+    /// </summary>
+    public IReadOnlyList<TraceRecord>? Startup { get; init; } = Array.Empty<TraceRecord>();
+
+    /// <summary>
     /// Where the window opens for a condition with an optional <c>"since"</c> mark: <see cref="From"/>, or right after the
     /// latest <c>mark</c> event with that label at or before <paramref name="sample"/>'s frame; null when that mark isn't in the trace yet.
     /// </summary>
@@ -98,7 +104,7 @@ public sealed class ConditionScope(IReadOnlyList<TraceRecord> records, int from)
             end--;
         }
 
-        return new ConditionScope(new Prefix(Records, end), From) { ExcludeContaminated = ExcludeContaminated };
+        return new ConditionScope(new Prefix(Records, end), From) { ExcludeContaminated = ExcludeContaminated, Startup = Startup };
     }
 
     /// <summary>
@@ -411,23 +417,26 @@ public sealed class LogCondition : Condition
     public override Reading Read(TraceRecord sample, ConditionScope scope)
     {
         string what = $"/{Pattern}/{(Source.Length > 0 ? " from " + Source : "")}";
-        if ((scope.Since(Since, sample) ?? (Since == ConditionScope.Launch ? 0 : null)) is not { } from)
+        int? opened = scope.Since(Since, sample);
+        bool launch = opened is null && Since == ConditionScope.Launch;
+        if (launch && scope.Startup is null)
+        {
+            return new Reading(false, double.NegativeInfinity, "the run's LogOutput.log could not be read, so what was logged at launch is unknown");
+        }
+
+        if (opened is null && !launch)
         {
             return new Reading(false, -1, $"no mark \"{Since}\" yet");
         }
 
+        int from = opened ?? 0;
         var hit = Lines(scope, from, sample, Source).FirstOrDefault(l => Pattern.IsMatch(l.Line)).Record;
+        var startup = hit is null ? Lines(new ConditionScope(scope.Startup ?? Array.Empty<TraceRecord>(), 0), 0, sample, Source).FirstOrDefault(l => Pattern.IsMatch(l.Line)).Record : null;
+        hit ??= launch ? startup : null;
         return hit is null
-            ? new Reading(false, -1, $"no log line {what} since t={Format.Number(scope.OpenedAt(from))}" + StartupNote(scope, from, sample))
+            ? new Reading(false, -1, $"no log line {what} since {(launch ? "launch" : "t=" + Format.Number(scope.OpenedAt(from)))}"
+                + (startup is null ? "" : $"; one was logged while the game started (a check, require or wait with \"since\": \"{ConditionScope.Launch}\" reads from the game's launch)"))
             : new Reading(true, 0, $"log [{hit.Text(RecordFields.Level)} {hit.Text(RecordFields.Source)}] {hit.Text(RecordFields.Text).Split('\n')[0]} at t={Format.Number(hit.T)}");
-    }
-
-    /// <summary>A miss's note that a matching line came before the window and the first sample, as a plugin's startup line does; else "".</summary>
-    string StartupNote(ConditionScope scope, int from, TraceRecord sample)
-    {
-        var startup = new ConditionScope(scope.Records.Take(from).TakeWhile(r => r.Kind != RecordKinds.Sample).ToList(), 0);
-        return Since != ConditionScope.Launch && Lines(startup, 0, sample, Source).Any(l => Pattern.IsMatch(l.Line))
-            ? $"; one was logged while the game started (a check, require or wait with \"since\": \"{ConditionScope.Launch}\" reads from the game's launch)" : "";
     }
 
     /// <summary>Each line of the log records from <paramref name="from"/> up to <paramref name="sample"/>, from <paramref name="source"/> or any but the framework's own.</summary>

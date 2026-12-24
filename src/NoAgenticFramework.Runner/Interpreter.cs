@@ -74,6 +74,19 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// <summary>The owner has taken the run over, so the runner leaves the game window's focus alone.</summary>
     public bool TakenOver => takeover is not null;
 
+    static List<TraceRecord>? ReadStartup(RunPeer peer)
+    {
+        try
+        {
+            using var file = new FileStream(peer.BepInExLog, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return RunPeer.StartupLines(new StreamReader(file).ReadToEnd(), peer.Dir);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Runs the steps in order until one ends INCONCLUSIVE. Each step reads only records written after it began, located by
     /// position in the trace, since a pause gives every record the same t, or after a watch step on the same peer, those its
@@ -103,6 +116,10 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 }
 
                 peer.ReadyT = trace.LatestT;
+                if (peer.BepInExLog.Length > 0)
+                {
+                    peer.Startup = ReadStartup(peer);
+                }
             }
 
             Ready = true;
@@ -1136,7 +1153,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         int first = cursor;
         var condition = step.Condition!;
         string kind = condition.Paths.Any(TruthFields.IsTruthPath) ? RecordKinds.Truth : RecordKinds.Sample;
-        var scope = new ConditionScope(trace.Records, eventsFrom) { ExcludeContaminated = step.Kind == StepKinds.Record };
+        var scope = new ConditionScope(trace.Records, eventsFrom) { ExcludeContaminated = step.Kind == StepKinds.Record, Startup = current.Startup };
         double start = cursor > 0 ? Clock(trace.Records[cursor - 1]) : 0;
         var window = new Window(start, step.DeadlineS, step.HoldS, Protocol.MaxGapPeriods / (double)Math.Min(SpeedPlan.SampleHz(scenario, speed), Protocol.TraceHz));
         var records = trace.Records;

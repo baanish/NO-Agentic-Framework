@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using NoAgenticFramework.Runner;
 using NoAgenticFramework.Shared;
 using static NoAgenticFramework.Tests.Program;
 
@@ -227,21 +228,27 @@ internal static class ConditionsTests
         var steps = ScenarioFileTests.Parse("""
             { "check": { "log": "^Fixture loaded$", "source": "NO Agentic Fixture", "since": "launch" } },
             { "check": { "log": "^Fixture loaded$", "source": "NO Agentic Fixture" } },
-            { "check": { "log": "earlier session", "since": "launch" } }
+            { "check": { "log": "earlier session", "since": "launch" } },
+            { "check": { "not": { "log": "Exception", "since": "launch" } } }
             """).Steps;
-        var trace = BepInExLog.SincePluginsLoad(File.ReadAllText(Fixture("startup.LogOutput.log"))).Select(r => Log(0, r.Source, r.Text)).ToList();
-        ExpectText(string.Join(" | ", trace.Select(r => r.Text(RecordFields.Text))),
-            "2 plugins to load | Loading [NO Agentic Fixture 0.1.0] | Fixture loaded | Loading [NO Agentic Framework 0.6.0]");
-        trace.Add(Sample(4));
-        var step = new ConditionScope(trace, trace.Count);
+        string log = File.ReadAllText(Fixture("startup.LogOutput.log"));
+        var startup = RunPeer.StartupLines(log, @"C:\runs\startup")!;
+        ExpectText(string.Join(" | ", startup.Select(r => r.Text(RecordFields.Text))),
+            @"2 plugins to load | Loading [NO Agentic Fixture 0.1.0] | Fixture loaded | Loading [NO Agentic Framework 0.6.0] | Active, run folder C:\runs\startup");
+        Expect(RunPeer.StartupLines(log, @"C:\runs\earlier") is null, "a log whose last session is another run's is no log of this one");
+
+        var trace = new List<TraceRecord> { Sample(4) };
+        var step = new ConditionScope(trace, 1) { Startup = startup };
         ExpectText(steps[0].Condition!.Read(Sample(5), step).Detail, "log [Info NO Agentic Fixture] Fixture loaded at t=0");
         var missed = steps[1].Condition!.Read(Sample(5), step);
         Expect(!missed.Ok, "the default window opens at the step");
         ExpectText(missed.Detail, "no log line /^Fixture loaded$/ from NO Agentic Fixture since t=4; one was logged while the game started (a check, require or wait with \"since\": \"launch\" reads from the game's launch)");
-        Expect(!steps[2].Condition!.Read(Sample(5), step).Ok, "AppendLog keeps an earlier session's lines in the file");
+        ExpectText(steps[2].Condition!.Read(Sample(5), step).Detail, "no log line /earlier session/ since launch");
+        Expect(steps[3].Condition!.Read(Sample(5), step).Ok, "no exception since launch");
+        Expect(!steps[3].Condition!.Read(Sample(5), new ConditionScope(trace, 1) { Startup = null }).Ok, "an unread log proves no absence");
 
         trace.Add(Event(4, EventNames.Mark, (RecordFields.Label, "launch")));
-        ExpectText(steps[0].Condition!.Read(Sample(5), step).Detail, "no log line /^Fixture loaded$/ from NO Agentic Fixture since t=4");
+        Expect(!steps[0].Condition!.Read(Sample(5), step).Ok, "a mark labelled launch opens the window, as it did before the word had a meaning");
         ExpectContains(ScenarioFileTests.Errors("{ \"check\": { \"event\": \"damage\", \"since\": \"launch\" } }")[0], "no earlier mark step is labelled \"launch\"");
     }
 

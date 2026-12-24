@@ -37,6 +37,29 @@ public sealed class RunPeer(PeerSpec spec, string dir)
     public List<(string Source, string Guid, string[] FramePrefixes)> Loaded { get; } = new();
     public List<string> PluginLines { get; } = new();
 
+    /// <summary>The log BepInEx writes for its game; empty for a bare peer, whose trace holds its whole player.log.</summary>
+    public string BepInExLog { get; set; } = "";
+
+    /// <summary>What <see cref="BepInExLog"/> held when its ready gate passed (<see cref="StartupLines"/>).</summary>
+    public IReadOnlyList<TraceRecord>? Startup { get; set; } = [];
+
+    /// <summary>
+    /// This session's lines in <paramref name="log"/>, a LogOutput.log, as log records at t 0, the game's own from Error up as
+    /// the trace keeps them; null unless the framework's line there names <paramref name="runDir"/>, since with AppendLog on
+    /// the file opens with earlier sessions, and a log BepInEx couldn't open for this one still holds the last.
+    /// </summary>
+    internal static List<TraceRecord>? StartupLines(string log, string runDir)
+    {
+        var lines = Verdict.ParseBepInExLog(log);
+        lines.RemoveRange(0, lines.FindLastIndex(l => l.Source == "BepInEx" && l.Text.TrimEnd() == "Chainloader started") + 1);
+        return !lines.Any(l => l.Source == Protocol.PluginName && l.Text.TrimEnd() == "Active, run folder " + runDir) ? null
+            : lines.Where(l => l.Source != "Unity Log" || l.Level is "Error" or "Fatal").Select(l => new TraceRecord
+            {
+                Kind = RecordKinds.Log,
+                Fields = new Dictionary<string, object> { [RecordFields.Level] = l.Level, [RecordFields.Source] = l.Source, [RecordFields.Text] = l.Text },
+            }).ToList();
+    }
+
     /// <summary>Its trace's time when its ready gate passed, from which a key press in its window counts against the run.</summary>
     public double ReadyT { get; set; }
 

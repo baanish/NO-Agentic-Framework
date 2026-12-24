@@ -877,8 +877,9 @@ which reads from the game's launch:
 ```
 
 Without it the check fails, and its message names `"since": "launch"`. Only a `log` condition takes
-`"launch"`, not a `log` step; `examples/fixture/startup_log.scenario.jsonc` is one to copy. Copy each regex from a line
-the mod really emitted (from a run's `LogOutput.log`), not from the source code's format string.
+`"launch"`, not a `log` step; `examples/fixture/startup_log.scenario.jsonc` is one to copy. Copy each
+regex from a line the mod really emitted (from a run's `LogOutput.log`), not from the source code's
+format string.
 
 ## Read a mod's own state, and check it in C#
 

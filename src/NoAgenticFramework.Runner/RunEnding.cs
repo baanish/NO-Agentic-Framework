@@ -254,7 +254,7 @@ internal static class RunEnding
             return new();
         }
 
-        var log = BepInExLog.Parse(File.ReadAllText(logPath));
+        var log = Verdict.ParseBepInExLog(File.ReadAllText(logPath));
         var frameworkFrames = loaded.FirstOrDefault(p => p.Guid == Protocol.PluginGuid).FramePrefixes;
         var frameworkError = Verdict.FrameworkErrors(log, frameworkFrames);
         foreach (var (source, guid, framePrefixes) in underTest)
