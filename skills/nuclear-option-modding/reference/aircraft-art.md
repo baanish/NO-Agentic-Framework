@@ -127,6 +127,54 @@ separately.
 - Confirm in game with the framework's cockpit camera
   ([testing.md](testing.md#check-what-the-player-sees)).
 
+## Plan the panel lines
+
+1. Look at today's lines beside a stock aircraft in the same light. On a new mesh start with the
+   joints already in the model. Mark loose ends, crossings, thin strips and changes of shade that
+   follow nothing.
+2. Draw one plan on the whole aircraft, on the same triangles you export. Different diagonals
+   through a twisted face can leave a painted line hanging off the skin.
+   - Run each frame right round the body, across part and texture boundaries. Use the same cut
+     through the back, sides and belly so the ends meet.
+   - Follow the wing spars along the span and ribs across the chord. Check a real wing of the
+     same kind: a rib may show only as a faint row of fasteners, not a seam across the wing.
+     Carry lines across a blended root. Break them at real joints such as a hinge, a door or
+     a sliding wing joint, where the two skins move apart.
+   - End a line on another line or a real edge, never in open skin. A corner or a T shows which
+     panel comes off. Don't paint a second seam beside a modelled one: it leaves a sliver.
+   - Name what each hatch opens onto, such as the oil filler. Keep its outline inside one panel
+     so the hatch can open without taking the next panel with it.
+   - Give each shade a job, such as a heat shield or a moving surface. A random change of shade
+     reads as another joint.
+3. Show today's lines beside the plan from above, below and the side, including the wings in
+   each position. Key the hatches and shades. **Wait for the user's approval before painting.**
+4. Save the approved plan. Try the line weight and shades on one wing, up close and from flight
+   distance: a line heavy enough for the drawing can look like a trench in game. Paint every
+   livery from the plan. Check the paint after each bake and stop the build on a mismatch. If
+   the layout must change, show the revised plan first.
+
+From the skill folder, use [panel_plan.py](../scripts/panel_plan.py) with Python 3.10 or later
+(Pillow for `draw`). Use metres throughout: x right, y up, z forward.
+
+```sh
+python scripts/panel_plan.py draw plan.json mesh.csv plan.png --scale 40
+python scripts/panel_plan.py check plan.json paint.csv --tolerance 0.01
+```
+
+- `plan.json` maps names to lines on the skin, for example
+  `{"spar": [[-1, 0.25, 0], [1, 0.25, 0]]}`. Follow the surface with straight segments, start
+  a new line after a break and repeat the first point to close a hatch.
+- `mesh.csv`: one `x,y,z,shade` row per baked skin texel, shade 0 to 255. Both CSVs have no
+  header. Pick a scale in pixels per metre low enough that the samples fill the drawing.
+- `paint.csv`: one `x,y,z` row per texel in the painter's actual line mask, before bleed, without
+  rivets or lettering. Don't generate it from the plan as a second copy of the expected result.
+
+`check` samples each segment at most half the tolerance apart, including its ends. It exits 1
+if any sample has no painted texel within the tolerance, or any painted texel has no sample that
+close. Allow for line width and texel spacing. A gap shorter than twice that radius can pass,
+as can paint on a nearby surface. Check both sides by eye. Only a person can judge whether the
+plan follows the structure, the breaks and hatches make sense and the shades read well in game.
+
 ## Materials, liveries and markings
 
 - When replacing donor meshes, replace every map that depends on UVs (normal, AO, metal).
