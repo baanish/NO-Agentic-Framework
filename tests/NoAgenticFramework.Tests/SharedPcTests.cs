@@ -43,6 +43,7 @@ internal static class SharedPcTests
         ("a queue whose last cleanup fails exits 2 and says so, and a full PC stops it before its first run", QueueProblems),
         ("a queue that leaves last tells how to undo settings it left because the game was played by hand", QueueTellsNote),
         ("a queue's next run is refused while its own last game still runs", QueueOwnGame),
+        ("a queue stops before a line that a launch that died beside it would refuse, and runs it when started again", QueueStopsForDeadLaunch),
         ("a queue's next run puts back what a launch that died beside the queue owes before it takes its own export", QueueBesideDeadLaunch),
         ("a queue waits for a game that is slow to close before its next run", QueueSlowClose),
         ("a queue's next run removes the mission folder the one before it couldn't", QueueLeftMission),
@@ -420,6 +421,35 @@ internal static class SharedPcTests
     {
         queue.Next("check", "airborne", siblings => Game.RefuseOwnerGame(siblings));
         Game.InstallMission(Fixture("staged.mission.json"), queue.Marker.Mission, batchDir: queue.Dir);
+    }
+
+    static void QueueStopsForDeadLaunch()
+    {
+        using var pc = new Pc();
+        SharedPc? beside = null;
+        PrefsGuard? guard = null;
+        Process? game = null;
+        int ran = 0;
+        var (exit, said) = RunQueue(pc, "queue", "a\nb\nc\nd", ended: (_, _) =>
+        {
+            if (++ran == 1)
+            {
+                beside = pc.Join("beside");
+                game = pc.Play(beside);
+                guard = new PrefsGuard(beside.Dir, beside.Marker.Run, () => { });
+                File.WriteAllText(Path.Combine(beside.Dir, Runs.PrefsGame), game.Id.ToString());
+                Pc.SetPref("Width_h1", 1280);
+            }
+            else
+            {
+                guard!.LetGo();
+                Pc.Die(beside!);
+            }
+        });
+        Expect(exit == 2 && ran == 2, $"exit {exit}, {ran} lines ran: the queue goes on while the other launch's runner lives, and stops once it has died");
+        ExpectContains(said, $"Stopped before line 3: another run's runner died before its game (pid {game!.Id})");
+        Pc.Quit(game);
+        Expect(RunQueue(pc, "queue", "a\nb\nc\nd", ended: (_, _) => ran++).Exit == 0 && ran == 4 && pc.Restored, "started again, it runs the two lines left, and the settings are back");
     }
 
     static void QueueBesideDeadLaunch()

@@ -648,7 +648,10 @@ internal static class Program
             {
                 if (SharedPc.WithGames(share, games => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId, games)) is { } busy) return busy;
                 share ??= SharedPc.Join(Session.Run, "", null, sharing.Preflight, Console.Error.WriteLine, folder);
-                return null;
+
+                // Every line left would be refused for it, one after another.
+                using var held = SharedPc.Lock();
+                return PrefsGuard.Blocked(share.Dir);
             }
             catch (HarnessException e)
             {

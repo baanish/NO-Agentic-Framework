@@ -646,8 +646,10 @@ while it runs. Use it for a list of checks that grows while the first ones run.
   comma separated, with or without `.exe`. The queue stops as it does on a stop file: it writes the
   summary from the runs so far, opens it with `Stopped before line <n>:` and the check that failed,
   with the process and its PID or Steam's app id, and exits 2. It never waits for the PC to free up.
-  Started again, it resumes at that line. With `--share`, the other shared runs' games don't stop it,
-  and a full PC does before its first run.
+  Started again, it resumes at that line. With `--share`, the other shared runs' games don't stop it.
+  A full PC does before its first run. Before any run, so does a shared run that died before its
+  game had shown where its settings go, for as long as that game runs or once the game was played
+  by hand.
 - At the end or on a stop it prints and writes `summary.md`: each run's line, scenario, run folder,
   verdict and duration.
 - `--receipt` (MCP `receipt=true`) replaces progress and the summary table with at most 2,000
