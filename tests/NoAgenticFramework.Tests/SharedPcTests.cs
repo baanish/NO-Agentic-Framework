@@ -19,6 +19,9 @@ internal static class SharedPcTests
         ("a dead runner's game keeps the restore waiting until it ends, and the next command makes it", OrphanedGame),
         ("a game no shared run recorded refuses a join and a launch, but doesn't hold up the last run's end", ForeignGame),
         ("a launch that died before its game had its private copy leaves an export, which the next command restores once no game runs", OwedExport),
+        ("a launch beside a run that died owing the player's settings puts them back before it takes its own export", OwedBesideLiveRun),
+        ("after play by hand, a launch beside such a run is refused and the export kept, whose restore command the last run tells", OwedThenPlayed),
+        ("a launch is refused, and the export kept, when an owed restore doesn't go through", OwedNotRestored),
         ("a launch on a live shared run's command port is refused before its game starts", SamePort),
         ("a game under a registered PID but another start time is not a sibling", ReusedPid),
         ("a run that doesn't share is refused while shared runs live, and a shared one beside a run that doesn't", NeverMixed),
@@ -113,6 +116,15 @@ internal static class SharedPcTests
         {
             Game.RefuseOwnerGame(siblings);
             return Start(seconds);
+        });
+
+        /// <summary>The same, watched as a real launch is, by a game that has its private copy at once.</summary>
+        public Process PlayGuarded(SharedPc run) => run.Launch(++ports, siblings =>
+        {
+            Game.RefuseOwnerGame(siblings);
+            var guard = new PrefsGuard(run.Dir, run.Marker.Run);
+            File.WriteAllText(Path.Combine(run.Marker.Run, Protocol.PrivatePrefsState), Protocol.PrivatePrefsReady);
+            return guard.AwaitCopy(Start());
         });
 
         /// <summary>What a launch leaves behind when its runner dies before the game has its private copy: the export, and a game's writes in the key.</summary>
@@ -285,6 +297,45 @@ internal static class SharedPcTests
         Pc.Quit(running);
         Pc.NextCommand();
         Expect(pc.Restored, "the export goes back whole, the added value deleted");
+    }
+
+    static void OwedBesideLiveRun()
+    {
+        using var pc = new Pc();
+        var beside = pc.Join("beside");
+        Pc.DieLaunching(pc.Join("dies"));
+        var next = pc.Join("next");
+        Pc.Quit(pc.PlayGuarded(next));
+        Expect(Leave(next).Count == 0 && Leave(beside).Count == 0 && pc.Restored, "the player's own values are back, the added one deleted");
+    }
+
+    static void OwedThenPlayed()
+    {
+        using var pc = new Pc();
+        var beside = pc.Join("beside");
+        Pc.DieLaunching(pc.Join("dies"));
+        string file = Path.Combine(beside.Dir, Runner.Runs.PrefsReg), export = File.ReadAllText(file);
+        Pc.PlayByHand(DateTime.UtcNow.AddSeconds(1));
+        Pc.SetPref("Width_h1", 3840);
+        var next = pc.Join("next");
+        ExpectRefused(() => pc.PlayGuarded(next), "To roll back to the pre-run snapshot: reg import");
+        Leave(next);
+        ExpectContains((string)beside.Leave(_ => { })[RunEnding.RestoreNote], "reg import \"" + file);
+        Expect(pc.Ended && File.ReadAllText(file) == export && Game.ReadPlayerPrefs()["Width_h1"].Hex == "000f0000", "the export is whole and the player's change stays");
+    }
+
+    static void OwedNotRestored()
+    {
+        using var pc = new Pc();
+        var beside = pc.Join("beside");
+        Pc.DieLaunching(pc.Join("dies"));
+        string file = Path.Combine(beside.Dir, Runner.Runs.PrefsReg), export = File.ReadAllText(file);
+        File.WriteAllText(file, export.Replace("Width_h1", "Width_h9"));
+        var next = pc.Join("next");
+        ExpectRefused(() => pc.PlayGuarded(next), "putting them back from " + beside.Dir + " didn't work");
+        File.WriteAllText(file, export);
+        Leave(next);
+        Expect(Leave(beside).Count == 0 && pc.Restored, "the last run restores from it");
     }
 
     static void SamePort()

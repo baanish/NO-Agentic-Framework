@@ -16,6 +16,7 @@ internal static class PrefsGuardTests
         ("a game that says why it has no private PlayerPrefs has that told, and one that is ready plays on", CopyState),
         ("a game whose launch fails while it is watched, here on a locked export, is ended", WatchFails),
         ("while the player's own game runs, only values that still hold what the test game wrote are put back", PlayerRuns),
+        ("putting back what a game wrote after its launch leaves another launch's export alone", OthersExport),
         ("the player's own game holds up an owed settings restore, not the mission folder", MissionGoesAnyway),
         ("a game's PID in the player's key, or missing from its private copy, tells that its writes went astray", WhereWritesLand),
     };
@@ -94,6 +95,19 @@ internal static class PrefsGuardTests
         var now = Game.ReadPlayerPrefs();
         Expect(now["Mode_h4"].Hex == "01000000" && !now.ContainsKey("Session_h3"), "the test's own values are gone");
         Expect(now["Width_h1"].Hex == "000f0000" && now["Own_h5"].Hex == "01000000", "the player's stay");
+    }
+
+    static void OthersExport()
+    {
+        using var pc = new SharedPcTests.Pc();
+        string shared = pc.Folder("shared"), run = pc.Folder("run");
+        File.WriteAllText(Path.Combine(run, Protocol.PrivatePrefsState), Protocol.PrivatePrefsReady);
+        var guard = new PrefsGuard(shared, run);
+        guard.AwaitCopy(pc.Start());
+        _ = new PrefsGuard(shared, pc.Folder("other"));
+        SharedPcTests.Pc.SetPref(Protocol.PrefName(Protocol.PrivatePrefsMark), 42);
+        ExpectContains(guard.PutBack("why"), "1 PlayerPrefs values it wrote were put back");
+        Expect(File.Exists(Path.Combine(shared, Runs.PrefsReg)) && File.Exists(Path.Combine(shared, Runs.PrefsJson)), "the other launch's export stays");
     }
 
     static void WhereWritesLand()

@@ -2485,7 +2485,9 @@ only the command that needs it, and `ready` names it.
   still there, because its runner was killed in that moment or was version 0.6.0 or older, owes a
   restore: the next command deletes the values the run added and imports the export with `reg import`,
   which keeps Unity's 8-byte `REG_DWORD` floats. If the game has been played by hand since (a newer
-  LocalLow `Player.log`), it leaves the key alone and prints that `reg import` instead.
+  LocalLow `Player.log`), it leaves the key alone and prints that `reg import` instead. While other
+  runs keep the session open, its next launch makes that restore first, before it takes its own
+  export. After play by hand it is refused instead, and the export stays until the session ends.
 - The player's own game may be running when a run ends. The mission folder goes anyway; only a `live`
   install and an owed restore wait for that game to close.
 - The session file (`%LOCALAPPDATA%\no-agentic\session.json`) lets the next call recover a crashed
