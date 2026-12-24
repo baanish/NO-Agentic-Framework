@@ -32,8 +32,8 @@ public sealed record PluginEntry(string Source, string Location, bool Installed 
 public sealed record PluginId(string Guid, string Version);
 
 /// <summary>
-/// An installed plugins folder the mirror left out: the entry that replaces it, and the GUID they share with each side's
-/// version; for a content addon, no GUID and each side's file.
+/// An installed plugins folder, or a copy of the framework in one, the mirror left out: the entry that replaces it, and the
+/// GUID they share with each side's version; for a content addon, no GUID and each side's file.
 /// </summary>
 public sealed record PluginSwap(string By, string Guid, string InstalledVersion, string BuildVersion);
 
@@ -137,6 +137,7 @@ public static class Profile
                     foreach (string copy in bundled ? copies : [])
                     {
                         string file = Path.GetRelativePath(installedPlugins, copy);
+                        File.SetAttributes(Path.Combine(plugins, file), FileAttributes.Normal);
                         File.Delete(Path.Combine(plugins, file));
                         replaced[file.Replace('\\', '/')] = new PluginSwap("the framework", Protocol.PluginGuid, PluginIds(copy).FirstOrDefault()?.Version ?? "unknown", Protocol.PluginVersion);
                     }

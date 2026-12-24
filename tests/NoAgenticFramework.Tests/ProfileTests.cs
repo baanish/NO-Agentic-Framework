@@ -306,6 +306,7 @@ internal static class ProfileTests
         fake.Plugin(@"game\BepInEx\plugins\NoAgenticFramework\NoAgenticFramework.dll", Protocol.PluginGuid, "0.4.0");
         fake.Write(@"game\BepInEx\plugins\NoAgenticFramework\README.md", "installed by hand");
         fake.Plugin(@"game\BepInEx\plugins\MyMod\NoAgenticFramework.dll", Protocol.PluginGuid, "0.6.0");
+        File.SetAttributes(fake.P(@"game\BepInEx\plugins\NO_Tactitools\NOTT\NoAgenticFramework.dll"), FileAttributes.ReadOnly);
         string before = fake.InstallState(), run = fake.P("run");
         var built = Profile.Build(run, fake.Game, fake.Framework, Builds(fake.P("mymod")), Profile.Mirror, []);
         string plugins = Path.Combine(Profile.BepInExDir(run), "plugins");
@@ -316,6 +317,7 @@ internal static class ProfileTests
             "NoAgenticFramework/NoAgenticFramework.dll");
         ExpectText(File.ReadAllText(Path.Combine(plugins, "NoAgenticFramework", "NoAgenticFramework.dll")), "framework");
         ExpectText(fake.InstallState(), before);
+        File.SetAttributes(fake.P(@"game\BepInEx\plugins\NO_Tactitools\NOTT\NoAgenticFramework.dll"), FileAttributes.Normal);
     }
 
     static void DuplicateContent()
