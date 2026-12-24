@@ -330,9 +330,11 @@ internal static class SharedPcTests
         var beside = pc.Join("beside");
         Pc.DieLaunching(pc.Join("dies"));
         string file = Path.Combine(beside.Dir, Runner.Runs.PrefsReg), export = File.ReadAllText(file);
-        File.WriteAllText(file, export.Replace("Width_h1", "Width_h9"));
+        string broken = export.Replace("Width_h1", "Width_h9");
+        File.WriteAllText(file, broken);
         var next = pc.Join("next");
         ExpectRefused(() => pc.PlayGuarded(next), "putting them back from " + beside.Dir + " didn't work");
+        Expect(File.ReadAllText(file) == broken && File.Exists(Path.Combine(beside.Dir, Runner.Runs.PrefsJson)), "the refused launch leaves the export as it was");
         File.WriteAllText(file, export);
         Leave(next);
         Expect(Leave(beside).Count == 0 && pc.Restored, "the last run restores from it");

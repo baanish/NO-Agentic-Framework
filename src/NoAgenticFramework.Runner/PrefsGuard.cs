@@ -44,7 +44,7 @@ internal sealed class PrefsGuard
     }
 
     /// <summary>
-    /// Puts back what a launch that died before this one still owes the player, for a session its other runs keep open. Its export is
+    /// Puts back what an earlier launch that didn't finish still owes the player, for a session its other runs keep open. Its export is
     /// the only copy of the player's settings, so it goes once they are back, and until then no launch may take one over it.
     /// </summary>
     static void PutBackOwed(string export)
@@ -55,7 +55,7 @@ internal sealed class PrefsGuard
             return;
         }
 
-        string owed = "an earlier launch in this session died and may have left the player's PlayerPrefs changed";
+        string owed = "an earlier launch in this session didn't finish and may have left the player's PlayerPrefs changed";
         if (Interactive.PlayedSince(File.GetLastWriteTimeUtc(prefsFile)))
         {
             throw new HarnessException($"{owed}, so nothing was launched, and nothing can be until every run in the session has ended. {Interactive.PlayedNote(export)}");
