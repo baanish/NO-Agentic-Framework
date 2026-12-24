@@ -25,6 +25,7 @@ internal static class ScenarioFileTests
         ("the shared loader refuses a record-only scenario without measure", RecordWithoutMeasure),
         ("lint points to the last require when no assertion is a check", RequireWithoutCheck),
         ("saved loadouts validate their shape offline and their count against the game's hardpoint sets", SavedLoadoutCounts),
+        ("a loadout entry lints clean in each form the game saves or reads, and is refused in each it can't load", SavedMountForms),
         ("mods defaults to mirror; a tier this build doesn't run is refused", Tiers),
         ("a hold of an action the game doesn't have lints with a warning that names the closest ones, since a mod may add it", HeldActionNames),
         ("--seed refuses a group, an online session, --uncapped, a frame-time step and a video step, and passes an offline scenario or no seed", SeedRefusal),
@@ -1046,6 +1047,35 @@ internal static class ScenarioFileTests
             "aircraft Three (mod_jet).savedLoadout.Selected: 3 entries, but the aircraft has 4 hardpoint sets; supply one entry per hardpoint set, or [] for the default loadout");
         Expect(MissionLint.LoadoutErrors(json, _ => 3).Count == 0, "matching counts and default selections pass");
         ExpectContains(MissionLint.Errors(File.ReadAllText(Fixture("malformed_loadout.mission.json"))).Single(), "needs an array");
+    }
+
+    static void SavedMountForms()
+    {
+        string json = File.ReadAllText(Fixture("saved_mount_types.mission.json"));
+        ExpectText(string.Join(" | ", MissionLint.Errors(json)), "");
+        Expect(MissionLint.LoadoutErrors(json, _ => 4).Count == 0, "an Empty and a Cargo entry each count as one hardpoint set");
+
+        static List<string> Lint(string entry) => MissionLint.LoadoutErrors(
+            $$"""{ "aircraft": [{ "UniqueName": "A", "type": "mod_jet", "savedLoadout": { "Selected": [{ "Type": "Empty" }, {{entry}}] } }] }""");
+        foreach (string entry in new[]
+        {
+            """{ "Key": "gun" }""", """{ "Key": "" }""", """{ "Key": null }""", "{}", """{ "Type": "Weapon", "Key": "" }""",
+            """{ "Type": "empty" }""", """{ "Type": 0 }""", """{ "Type": 1, "Key": "gun" }""", """{ "Type": "Cargo" }""",
+            """{ "Type": "Cargo", "Cargo": "x" }""", """{ "Type": "Cargo", "Cargo": [1] }""", """{ "Key": 5 }""",
+        })
+        {
+            ExpectText(entry + string.Join(" | ", Lint(entry)), entry);
+        }
+
+        foreach (string entry in new[]
+        {
+            "null", "\"gun\"", """{ "Key": ["gun"] }""", """{ "Type": "Weapon" }""", """{ "Type": "Weapon", "Key": null }""", """{ "Type": "Weapon", "Key": {} }""",
+            """{ "Type": "Missile", "Key": "gun" }""", """{ "Type": 3, "Key": "gun" }""", """{ "Type": null, "Key": "gun" }""",
+            """{ "Type": "Cargo", "Cargo": [null] }""", """{ "Type": "Cargo", "Cargo": [{}] }""",
+        })
+        {
+            ExpectContains(entry + string.Join(" | ", Lint(entry)), entry + "aircraft A (mod_jet).savedLoadout.Selected[1]: the game can't load this entry");
+        }
     }
 
     static void SeedRefusal()

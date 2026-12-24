@@ -181,10 +181,12 @@ assertions stay in SI.
   `Terrain_naval` or `Ignus` (Ignus Archipelago), and `Inland` or `Terrain_inland1` (Inverno). A
   terrain's folder or scene name, such as `Terrain_inland`, matches none: the game logs
   `Failed to find map for key` and stays in the menu, and the run would wait out its ready gate.
-- A non-empty `savedLoadout.Selected` needs one entry per hardpoint set. Lint checks its structure
-  offline; the ready gate compares its count with the loaded aircraft's hardpoint sets and ends
-  INCONCLUSIVE `setup:` on a mismatch, naming both counts. An empty array asks for the default
-  loadout.
+- A non-empty `savedLoadout.Selected` needs one entry per hardpoint set, in a form the game loads:
+  `{ "Type": "Weapon", "Key": "<mount key>" }`, `{ "Type": "Empty" }` or
+  `{ "Type": "Cargo", "Cargo": ["<unit key>"] }`, as its editor saves them, or a `Key` alone (`""`
+  for an empty set). Lint checks its structure offline; the ready gate compares its count with the
+  loaded aircraft's hardpoint sets and ends INCONCLUSIVE `setup:` on a mismatch, naming both
+  counts. An empty array asks for the default loadout.
 - `--save-mission "<title>"` on `lint`, `run` or `launch` (MCP `save_mission`) also writes the
   scenario's mission as `Missions/<title>/` for a person to play. Its aircraft, vehicle and ship
   spawns become mission units timed by hidden WaitSeconds objectives; its commands are left out. It
