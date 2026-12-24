@@ -100,9 +100,10 @@ code reading or a worker's claim not yet seen in game, as "Inferred" does elsewh
 - Every copy and profile under one Windows user shares `HKCU\Software\Shockfront\NuclearOption`
   (PlayerPrefs) and `%USERPROFILE%\AppData\LocalLow\Shockfront\NuclearOption`. A separate game
   folder isolates neither; games the framework launches write a private copy of PlayerPrefs instead.
-  To restore after a test by hand, export the whole key before launch and re-import
-  it after every game process exits; some values are 8-byte `REG_DWORD` floats that value-by-value
-  restoration corrupts.
+  Run tests through the framework, so there is nothing to restore. Never save this key with
+  `reg export`: it stops without an error at the first value name over 255 characters, and Rewired's
+  saved controller maps can have longer ones, so a restore loses every value after it. Copying value
+  by value corrupts the values that are 8-byte `REG_DWORD` floats.
 - `-ServerRemoteCommands` starts a loopback TCP command server pumped on the main thread. Its
   startup line always says port 7779, whatever port it bound.
 
