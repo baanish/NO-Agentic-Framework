@@ -584,6 +584,10 @@ From `banked`, sum successive `own.hdg_deg` changes wrapped to -180 through 180 
 elapsed sim seconds. Check `own.roll_deg` over that same interval: the controller can give up
 bank to clear a rise. Use `x` and `z` instead of `turn` to steer back toward a point.
 
+To fly the player's jet along a route at set speeds, give `fly mode=path` its `points`, as the
+[example](../examples/flight/path_points.scenario.jsonc) does, and check each point's `fly_point`
+event for the speed and altitude it was reached at.
+
 To test a gun, aim it with `fly mode=gun` and fire it yourself. The
 [example](../examples/flight/gun_aim.scenario.jsonc) selects the gun, names the target to
 `analyze` for the gun's `max_range_m`, then hands the stick to the aim:

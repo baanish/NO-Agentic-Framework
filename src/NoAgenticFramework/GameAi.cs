@@ -768,10 +768,9 @@ internal sealed class AgenticPathState : PilotBaseState
             return;
         }
 
-        // The game's landing approach speed control (AIPilotLandingState), applied to this point's requested speed.
         controlInputs.throttle = speeds[Math.Min(Reached, points.Count - 1)] is { } speed
             // Full throttle, not cruise, is the ceiling: a climbing leg capped at cruise fell 17% short of its speed.
-            ? Mathf.Clamp(0.5f - (aircraft.speed - (float)speed) * 0.1f, 0f, 1f)
+            ? AiRules.SpeedThrottle(aircraft.speed, (float)speed)
             : aircraft.definition.aircraftParameters.cruiseThrottle;
         aircraft.autopilot.AutoAim(points[Math.Min(Reached, points.Count - 1)], aimVelocity: true, ignoreCollisions: false, runwayAlign: false, 0.5f, 180f,
             followTerrain: false, 0f, Vector3.zero);

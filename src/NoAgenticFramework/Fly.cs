@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HarmonyLib;
 using NoAgenticFramework.Shared;
 using UnityEngine;
@@ -23,6 +24,9 @@ internal static class Fly
 
     static Aircraft? target;
     static FlightPath? path;
+    static int pointsReached;
+    static float speedOffS;
+    static Trace? trace;
     static Unit? gunTarget;
     static WeaponStation? gunStation;
     static Vector3 gunTargetVelPrev;
@@ -84,6 +88,9 @@ internal static class Fly
     /// <summary>Flying a live aircraft: a crashed or abandoned one is the game's again, though the hold stays set until released.</summary>
     public static bool Engaged => target != null && !target.disabled;
     public static string Mode => Handoff.Mode ?? (!Engaged ? CommandArgs.ModeOff : path == null ? CommandArgs.ModeHold : path.Gun ? CommandArgs.ModeGun : CommandArgs.ModePath);
+
+    /// <summary>The height held is above the ground, not above sea level.</summary>
+    public static bool HoldsAgl => Helicopter || path is { Points: null };
     public static bool Turning => path?.Turn is -1 or 1;
     public static float AltMslM => altMslM;
     public static float HdgDeg
@@ -106,8 +113,9 @@ internal static class Fly
     /// <summary>Degrees between the nose and the line to what a face hold faces.</summary>
     public static float BoresightErrDeg(Aircraft ac) => Vector3.Angle(ac.transform.forward, FaceAim() - ac.GlobalPosition());
 
-    public static void Patch(Harmony harmony)
+    public static void Patch(Harmony harmony, Trace runTrace)
     {
+        trace = runTrace;
         var fixedUpdate = AccessTools.DeclaredMethod(typeof(PilotPlayerState), "FixedUpdateState");
         var throttleControls = AccessTools.DeclaredMethod(typeof(PilotPlayerState), "PlayerThrottleAxis1Controls");
         var controller = AccessTools.Inner(typeof(Autopilot), "ForwardFlightController");
@@ -165,9 +173,11 @@ internal static class Fly
 
     public static void EngagePath(Aircraft aircraft, FlightPath command)
     {
-        Engage(aircraft, 0, command.Heading, command.Throttle);
+        Engage(aircraft, 0, command.Heading, command.Points == null ? command.Throttle : aircraft.GetInputs().throttle);
         AltAglM = command.AglM;
         path = command;
+        pointsReached = 0;
+        speedOffS = 0;
     }
 
     /// <summary>Points <paramref name="station"/>, a fixed forward gun, at its lead on <paramref name="unit"/>; firing stays with <c>act fire=</c>.</summary>
@@ -236,7 +246,7 @@ internal static class Fly
         {
             pilotStrength!(__instance) = gloc!(__instance).SimulateGLOC(pilot.gForce);
             var ac = pilot.aircraft;
-            if (path != null)
+            if (path is { Points: null })
             {
                 if (path.Gun && (gunTarget == null || gunTarget.disabled || ac.weaponManager.currentWeaponStation != gunStation))
                 {
@@ -277,6 +287,7 @@ internal static class Fly
                 return false;
             }
 
+            if (path?.Points is { } points) FollowPoints(ac, points);
             var ahead = Quaternion.Euler(0f, hdgDeg, 0f) * Vector3.forward;
             var aim = ac.GlobalPosition() + ahead * AimAheadM;
             aimClimbDeg = (float)FlightRules.HoldAimClimbDeg(pitchDeg, altMslM - ac.GlobalPosition().y, aimClimbDeg, FlightPathDeg(ac), Time.fixedDeltaTime);
@@ -295,6 +306,35 @@ internal static class Fly
         {
             aiming = false;
         }
+    }
+
+    /// <summary>
+    /// Sets the hold's heading, altitude and throttle for the next point, and reports each one reached. Past the last, the
+    /// heading and altitude stay and the throttle still holds its speed.
+    /// </summary>
+    static void FollowPoints(Aircraft ac, List<(double X, double Z, double AltM, double SpeedMps)> points)
+    {
+        var here = ac.GlobalPosition();
+        var point = points[Math.Min(pointsReached, points.Count - 1)];
+        if (pointsReached < points.Count)
+        {
+            float speedErr = ac.speed - (float)point.SpeedMps;
+            if (Math.Abs(speedErr) > AiRules.SpeedBandMps) speedOffS += Time.fixedDeltaTime;
+            if (AiRules.Reached(point.X - here.x, point.Z - here.z))
+            {
+                pointsReached++;
+                trace!.Event(EventNames.FlyPoint, (EventFields.Point, pointsReached), (EventFields.SpeedMps, Math.Round(ac.speed, 1)), (EventFields.SpeedErrMps, Math.Round(speedErr, 1)),
+                    (EventFields.SpeedOffS, Math.Round(speedOffS, 1)), (EventFields.AltErrM, Math.Round(here.y - point.AltM, 1)));
+                speedOffS = 0;
+                point = points[Math.Min(pointsReached, points.Count - 1)];
+            }
+
+            // Not past the last point: flown over, its bearing turns to the exact reciprocal, which AutoAim can answer with a pull over the top.
+            hdgDeg = (float)ObservationRules.CompassDeg(point.X - here.x, point.Z - here.z);
+            altMslM = (float)point.AltM;
+        }
+
+        throttle = AiRules.SpeedThrottle(ac.speed, (float)point.SpeedMps);
     }
 
     static void FollowPath(Aircraft ac, FlightPath command, float strength)

@@ -13,11 +13,13 @@ public static class FlightRules
     {
         if (mode == CommandArgs.ModePath)
         {
+            if (args.Contains(CommandArgs.Points))
+                return args.All(k => k is CommandArgs.Mode or CommandArgs.Points) ? null : "mode=path with points takes no other argument: each point has its own height and speed";
             var keys = args.Where(k => k is not (CommandArgs.Mode or CommandArgs.BankDeg or CommandArgs.MaxG or CommandArgs.FloorM)).ToList();
             if (keys.Remove(CommandArgs.AglM) && keys.Remove(CommandArgs.Throttle)
                 && (keys.Count == 1 && keys[0] is CommandArgs.HdgDeg or CommandArgs.Turn
                     || keys.Count == 2 && keys.Contains(CommandArgs.X) && keys.Contains(CommandArgs.Z))) return null;
-            return "mode=path takes agl_m and throttle with hdg_deg, turn or x and z, and optional bank_deg, max_g and floor_m";
+            return "mode=path takes agl_m and throttle with hdg_deg, turn or x and z, and optional bank_deg, max_g and floor_m, or points alone";
         }
 
         if (mode == CommandArgs.ModeGun)

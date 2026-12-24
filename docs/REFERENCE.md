@@ -1146,6 +1146,35 @@ since the lock keeps it off the aircraft. `examples/actions/` and
     `fly.hdg_err_deg` is nose heading minus the requested bearing, wrapped to 180 degrees either
     way and absent in a continuous turn. Another `fly` command replaces the path. `fly mode=off`
     releases it.
+- `fly mode=path points=x,z,alt_m,speed_mps;...` flies an airborne fixed-wing aircraft through 1 to
+  16 global points in order, each leg at its point's speed:
+  `points=27342,-14000,3000,220;12342,-14000,3400,250`. It takes no other argument.
+  - `x`, `z` and `alt_m` are metres, the altitude above sea level. `speed_mps` is metres per second
+    over the ground, needed on every point (1 knot is 0.514 m/s). `ai path` takes the same points.
+  - It steers as `mode=hold` does, through the game's own autopilot, so `bank_deg`, `max_g` and
+    `floor_m` don't apply. It flies straight at the point, not along the line between two points, and
+    closes about two thirds of a height difference every 5 km. It does not follow the ground: only
+    the autopilot's own terrain avoidance acts, so give each leg an altitude that clears it.
+  - A point counts as reached within 1 km of it, measured level, whatever the altitude and speed. The
+    jet then turns for the next one. Space points well beyond the turn: a point inside the jet's
+    turning circle can be circled and never reached. Don't send it straight back the way it came:
+    offset the point so the turn is a few degrees short of 180.
+  - After the last point the jet flies straight on, holding its heading and that point's altitude and
+    speed, until another `fly` command or the end of the run.
+  - The throttle holds the speed as `ai path` does: half throttle at the speed asked, idle at 5 m/s
+    over it and full at 5 m/s under it. A steady leg therefore sits up to 5 m/s off.
+  - Each point reached writes one `fly_point` event, which `story.md` prints: `point` (from 1),
+    `speed_mps`, `speed_err_mps` (that minus the speed asked), `speed_off_s` (sim seconds of the leg
+    spent more than 5 m/s off, with the throttle at idle or full) and `alt_err_m`. A speed the jet
+    can't hold changes nothing else: it flies on at the speed it has, so check the event
+    (past the last point, `own.gs_mps`).
+    `{ "check": { "event": "fly_point", "point": 2, "speed_err_mps": { "between": [-10, 10] } }, "within": 150 }`
+    fails if point 2 is reached too fast or too slow, or not at all.
+  - `fly.mode` and `own.pilot` read `path`. `fly.alt_err_m` is `own.alt_msl_m` minus the next point's
+    altitude, and `fly.hdg_err_deg` is nose heading minus the bearing to it, or past the last point
+    minus the heading held.
+  - It is refused on a helicopter and a tiltwing, and on the ground.
+    `examples/flight/path_points.scenario.jsonc` flies a Vortex through four points.
 - `fly mode=gun target=T1 throttle=0.5` points the selected gun's lead on a unit, through the same
   stick, throttle and limits as `mode=path`, in an airborne fixed-wing aircraft with a live pilot.
   It never fires: fire with `act fire=`. Select the gun first with `act station=<i>`. The command

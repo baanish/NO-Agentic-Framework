@@ -11,6 +11,7 @@ internal static class FlightRulesTests
         ("vertical landing cleanup keeps earlier entries and other aircraft in order", LandingQueue),
         ("path takes one of a heading, turn or complete point, only on fixed wings", PathArguments),
         ("path limits bank and pull together and gives terrain clearance priority", PathLimits),
+        ("path points stand alone and each needs a speed, and the throttle reaches idle or full 5 m/s off it", PathPoints),
         ("gun takes a target and throttle with the path's limits, only on fixed wings", GunArguments),
         ("gun rolls the lead into the lift plane and pulls it onto the gun line within the bank and g limits", GunSteering),
         ("helicopter heading holds and takeoff use AGL without throttle, pitch only during hold", Helicopter),
@@ -49,6 +50,24 @@ internal static class FlightRulesTests
             var bad = new Dictionary<string, string>(args) { [key] = value };
             Expect(FlightPath.Parse(bad, out _) != null, key + " out of range");
         }
+    }
+
+    static void PathPoints()
+    {
+        ExpectText(FlightRules.ArgsError("path", new[] { "mode", "points" }) ?? "taken", "taken");
+        foreach (var other in new[] { "throttle", "agl_m", "hdg_deg", "bank_deg", "max_g", "floor_m" })
+        {
+            ExpectText(FlightRules.ArgsError("path", new[] { "mode", "points", other })!, "mode=path with points takes no other argument: each point has its own height and speed");
+        }
+
+        string? Error(string points, out FlightPath path) => FlightPath.Parse(new Dictionary<string, string> { ["mode"] = "path", ["points"] = points }, out path);
+        Expect(Error("27342,-14000,3000,220;12342.5,-14000,3400,250", out var path) is null && path.Points!.SequenceEqual(new[] { (27342d, -14000d, 3000d, 220d), (12342.5, -14000d, 3400d, 250d) }), "two points in order with their speeds");
+        ExpectText(Error("1,2,3000,150;4,5,2000", out _)!, "mode=path needs a speed on every point: x,z,alt_m,speed_mps");
+        ExpectContains(Error("1,2,3000,0", out _)!, "is not a point");
+        Expect(FlightPath.Parse(new Dictionary<string, string> { ["mode"] = "path", ["turn"] = "left", ["agl_m"] = "150", ["throttle"] = "0.6" }, out path) is null && path.Points is null, "a path over the ground has no points");
+
+        Expect(AiRules.SpeedThrottle(200, 200) == 0.5f && AiRules.SpeedThrottle(195, 200) == 1 && AiRules.SpeedThrottle(205, 200) == 0
+            && AiRules.SpeedThrottle(150, 200) == 1 && AiRules.SpeedThrottle(300, 200) == 0, "half throttle at the speed, full or idle from 5 m/s off");
     }
 
     static void GunArguments()
