@@ -22,7 +22,7 @@ internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAft
     (int Width, int Height)? Window = null, bool SteamMp = false, Display? Monitor = null,
     bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
     string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false, (int Width, int Height)? Resolution = null,
-    Action<string, bool>? OnAttempt = null, string? Units = null, int? Seed = null, bool NoRawInput = false, bool Share = false);
+    Action<string, bool>? OnAttempt = null, string? Units = null, int? Seed = null, bool NoRawInput = false, bool Share = false, SharedPc? QueueShare = null);
 
 internal static class Program
 {
@@ -192,6 +192,11 @@ internal static class Program
                 return null;
             }
 
+            if (Refused(SharedPc.Refusal(options)))
+            {
+                return null;
+            }
+
             if (GroupRun.ResolutionRefusal(scenario, args) is { } resolution)
             {
                 Console.Error.WriteLine(resolution);
@@ -210,6 +215,26 @@ internal static class Program
             }
 
             return SaveMission(scenario, saveTitle, launching: true) ? Execute(scenario, options) : null;
+        }
+
+        // Why a queue that shares the PC can't run a line. A scenario that doesn't load is left for its own run to refuse.
+        string? Unshareable(string path, IReadOnlyList<string> flags)
+        {
+            var line = LineOptions(options, RunQueue.RunFlags(args[2..], flags));
+            if (SharedPc.Refusal(line) is { } flag)
+            {
+                return flag;
+            }
+
+            try
+            {
+                var scenario = LoadRunScenario(path, line);
+                return BatchRun.Refusal(scenario, line.Headless) is { } why ? $"{scenario.Name} can't share the PC: {why}" : null;
+            }
+            catch (Exception e) when (e is ScenarioException or IOException or UnauthorizedAccessException or JsonException)
+            {
+                return null;
+            }
         }
 
         switch (args)
@@ -239,7 +264,8 @@ internal static class Program
             case ["queue", var path, ..]:
                 return RunQueueFile(path, install, CliArguments.Has(args, "receipt"), RunQueue.ProcessNames(CliArguments.Value(args, "stop-if-running")),
                     CliArguments.Has(args, "stop-on-failure"), CliArguments.Has(args, "rerun"),
-                    (scenario, flags, attempt) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags)) with { OnAttempt = attempt }));
+                    (scenario, flags, attempt, share) => RunScenario(scenario, LineOptions(options, RunQueue.RunFlags(args[2..], flags)) with { OnAttempt = attempt, QueueShare = share }),
+                    options.Share ? new QueueSharing(Unshareable, siblings => Game.Preflight(install!, live: false, steam: false, siblings)) : null);
             case ["batch", .. var rest]:
                 var paths = rest.TakeWhile(a => !a.StartsWith("--")).ToList();
                 if (BatchRun.LimitRefusal(paths.Count, Environment.GetEnvironmentVariable(BatchRun.LimitVariable)) is { } over)
@@ -547,9 +573,11 @@ internal static class Program
     /// <summary>
     /// <c>no-agentic queue</c>: each line an ordinary run (<paramref name="run"/>), the file read again before each
     /// (<see cref="RunQueue.Drive"/>), and the queue's state written after every run, so a queue cut short keeps what ran.
-    /// Before each run it checks the PC is free (<see cref="RunQueue.PcBusy"/>) and stops if not.
+    /// Before each run it checks the PC is free (<see cref="RunQueue.PcBusy"/>) and stops if not. With <c>--share</c>
+    /// (<paramref name="sharing"/>) it registers once in the shared session before its first run and leaves after its last.
     /// </summary>
-    static int RunQueueFile(string path, string? install, bool receipt, IReadOnlyList<string> stopIfRunning, bool stopOnFailure, bool rerun, Func<string, IReadOnlyList<string>, Action<string, bool>, Verdict?> run)
+    internal static int RunQueueFile(string path, string? install, bool receipt, IReadOnlyList<string> stopIfRunning, bool stopOnFailure, bool rerun,
+        Func<string, IReadOnlyList<string>, Action<string, bool>, SharedPc?, Verdict?> run, QueueSharing? sharing)
     {
         string file = Path.GetFullPath(path);
         string cwd = Directory.GetCurrentDirectory();
@@ -592,7 +620,42 @@ internal static class Program
             return 2;
         }
 
+        if (sharing is not null)
+        {
+            var refused = RunQueue.NotRun(RunQueue.Lines(ReadQueueFile(file)), rerun ? [] : done.Where(r => r.Folder.Length > 0).ToList()).Where(l => l.Error is null)
+                .Select(l => (l.Number, Why: sharing.Refusal(RunQueue.ScenarioPath(file, l), l.Flags))).Where(l => l.Why is not null).ToList();
+            if (refused.Count > 0)
+            {
+                var why = refused.Select(l => $"INCONCLUSIVE setup: line {l.Number}: {l.Why}; nothing was launched").ToList();
+                if (receipt)
+                {
+                    File.AppendAllLines(Path.Combine(folder, RunQueue.OutputFile), why);
+                    why = [$"INCONCLUSIVE setup: {why.Count} queue line(s) can't share the PC, so nothing was launched; see {Path.Combine(folder, RunQueue.OutputFile)}"];
+                }
+
+                why.ForEach(Console.WriteLine);
+                return 2;
+            }
+        }
+
         Session.CommandFolder = folder;
+        SharedPc? share = null;
+
+        string? Busy()
+        {
+            if (sharing is null) return RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId);
+            try
+            {
+                if (SharedPc.WithGames(share, games => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId, games)) is { } busy) return busy;
+                share ??= SharedPc.Join(Session.Run, "", null, sharing.Preflight, Console.Error.WriteLine, folder);
+                return null;
+            }
+            catch (HarnessException e)
+            {
+                return e.Message;
+            }
+        }
+
         int skipped = rerun ? 0 : done.Count(r => r.Folder.Length > 0);
         if (!receipt) Console.WriteLine($"queue folder {folder}: a {RunQueue.StopFile} file there ends the queue before its next run"
             + (skipped > 0 ? $"; {skipped} line(s) already ran and are skipped" : ""));
@@ -615,9 +678,10 @@ internal static class Program
                     {
                         if (launched) runDir = dir;
                         else prepared = dir;
-                    })
+                    }, share)
                     ?? new Verdict(Outcome.Inconclusive, receipt ? $"setup: refused before launch; see {RunQueue.OutputFile}"
                         : "setup: refused before launch; the queue's output above says why");
+                share?.BetweenRuns();
                 return (runDir, verdict);
             },
             runs =>
@@ -626,9 +690,20 @@ internal static class Program
                 File.Move(state + ".tmp", state, overwrite: true);
                 saved = runs;
             },
-            () => RunQueue.PcBusy(stopIfRunning, Game.ProcessPids, Game.SteamRunningAppId), stopOnFailure, () => prepared, rerun);
+            Busy, stopOnFailure, () => prepared, rerun);
 
-        var (runs, stopped) = receipt ? RunQueue.LogOutput(folder, Drive) : Drive();
+        List<QueueRun> runs;
+        string? stopped;
+        try
+        {
+            (runs, stopped) = receipt ? RunQueue.LogOutput(folder, Drive) : Drive();
+            share?.Leave(r => stopped = $"The queue's cleanup had a problem: {r.Detail} {stopped}".TrimEnd());
+        }
+        finally
+        {
+            share?.Dispose();
+        }
+
         string summary = RunQueue.Summary(file, runs, stopped);
         File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);
         if (receipt) Console.Write(RunQueue.Receipt(folder, saved, stopped, done, () => stopped is null ? lastRead! : ReadQueueFile(file), lastRead));
@@ -767,8 +842,12 @@ internal static class Program
 
         // A batch member: the batch holds the session and ran the preflight. A shared run is one whose batch is the shared session,
         // which it joins here and leaves below.
-        using var share = options.Share ? SharedPc.Join(kind, scenario.Name, scenario.BuiltIn ? null : scenario.MissionName,
-            siblings => Game.Preflight(gameDir, live, options.Steam, siblings), Console.Error.WriteLine) : null;
+        // A queue's run plays under the queue's own registration.
+        string? sharedMission = scenario.BuiltIn ? null : scenario.MissionName;
+        void SharedPreflight(IReadOnlyCollection<int> siblings) => Game.Preflight(gameDir, live, options.Steam, siblings);
+        options.QueueShare?.Next(scenario.Name, sharedMission, SharedPreflight);
+        using var joined = options.Share && options.QueueShare is null ? SharedPc.Join(kind, scenario.Name, sharedMission, SharedPreflight, Console.Error.WriteLine) : null;
+        var share = options.QueueShare ?? joined;
         batchDir = share?.Dir ?? batchDir;
         string member = share?.Name ?? Environment.GetEnvironmentVariable(BatchRun.MemberVariable) ?? "";
         if (batchDir is not null && !scenario.BuiltIn)
@@ -1354,7 +1433,7 @@ internal static class Program
                 }
 
                 record["duration_s"] = Math.Round((DateTime.UtcNow - started).TotalSeconds, 1);
-                record["restore"] = share is not null ? share.Leave(Report) : session is null
+                record["restore"] = share is not null ? share.EndRun(Report) : session is null
                     ? BatchRun.RestoreMember(batchDir!, missionOwned ? missionFolder : null, Report)
                     : RunEnding.Restore(session.Release, session.Marker! with { Mission = missionOwned ? missionFolder : "" }, missionsBefore, Report);
                 RunEnding.Collect(runDir, Report);

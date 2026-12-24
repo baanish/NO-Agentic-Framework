@@ -121,7 +121,7 @@ internal static class Interactive
                 var running = Session.ReadMarker();
                 RefuseOtherFolder(running);
                 string run = Session.RequestStop(running);
-                return RestoreProblem(run) ? 2 : Finished($"the runner finished and verified the restore for {run}");
+                return RestoreProblem(run) ? 2 : Finished($"the runner finished and verified the restore for {run}" + EndQueue(running));
             }
 
             if (session.Marker is not { } marker)
@@ -161,6 +161,10 @@ internal static class Interactive
             return 2;
         }
     }
+
+    /// <summary>stop ends one run of a queue; this says how to end the queue. Empty for any other run.</summary>
+    static string EndQueue(SessionMarker? marker) => marker is { Command: "queue", CommandFolder: { } folder }
+        ? $". A queue goes on after stop; to end it before its next run, create the file {Path.Combine(folder, RunQueue.StopFile)}" : "";
 
     static int Finished(string line)
     {
@@ -206,6 +210,11 @@ internal static class Interactive
                 throw new HarnessException($"the launch in {name} is still booting; stop it once its game is ready");
             }
 
+            if (name == run.Marker.CommandFolder)
+            {
+                return Finished($"no run of the queue in {name} is playing; nothing to stop" + EndQueue(run.Marker));
+            }
+
             Session.RequestStop(run.Marker, run);
             if (RestoreProblem(name))
             {
@@ -213,14 +222,14 @@ internal static class Interactive
             }
 
             // The lock only when it looks pending: a sibling may be restoring right now, and a run that needs the PC alone keeps the lock.
-            string left = $"the runner finished {name} and left the shared session";
+            string ended = $"the runner finished {name}";
             if (!SharedPc.RestorePending(dir))
             {
-                return Finished(left);
+                return Finished(ended + (run.Marker.CommandFolder is null ? " and left the shared session" : EndQueue(run.Marker)));
             }
 
             using var restoring = SharedPc.Lock();
-            return EndedElsewhere(dir, left);
+            return EndedElsewhere(dir, ended);
         }
 
         // Before the lock, which another run's launch or leave may be waiting for: a hung game takes over 30 s to end.
@@ -235,10 +244,7 @@ internal static class Interactive
             // Closing: it has its exit code, and the wait below sees it out of the process list.
         }
 
-        for (var wait = Stopwatch.StartNew(); run.GameAlive && wait.ElapsedMilliseconds < RunEnding.ExitWaitMs;)
-        {
-            Thread.Sleep(250);
-        }
+        run.WaitGameGone();
 
         using var held = SharedPc.Lock();
         if (!RunnerDiagnostics.SameFolder(dir, Session.ReadMarker()?.Run) || Session.Read(run.File)?.Run != name)

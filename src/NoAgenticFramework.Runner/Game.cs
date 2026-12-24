@@ -21,7 +21,7 @@ public static partial class Game
 {
     // The process, key and folder are fields so that the tests can put a stand-in in place of the player's.
     internal static string ProcessName = "NuclearOption";
-    const string SteamAppId = "2168680";
+    internal const string SteamAppId = "2168680";
     internal static string PrefsKey = @"Software\Shockfront\NuclearOption";
 
     internal static string LocalLow = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow", "Shockfront", "NuclearOption");

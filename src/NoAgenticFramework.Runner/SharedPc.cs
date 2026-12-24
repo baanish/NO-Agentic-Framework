@@ -41,6 +41,15 @@ internal sealed record SharedRun(string File, SessionMarker Marker)
 
     public bool Live => RunnerAlive || GameAlive;
 
+    /// <summary>Waits for the game to leave the process list, at most as long as a stopped game gets to exit.</summary>
+    public void WaitGameGone()
+    {
+        for (var wait = Stopwatch.StartNew(); GameAlive && wait.ElapsedMilliseconds < RunEnding.ExitWaitMs;)
+        {
+            Thread.Sleep(250);
+        }
+    }
+
     /// <summary>By start time as well as PID, so neither a reused PID nor the owner's own game ever counts as a registered run's.</summary>
     static bool Started(Process process, DateTime startedUtc)
     {
@@ -71,9 +80,16 @@ internal sealed class SharedPc : IDisposable
     SharedRun run;
     bool ended;
 
-    SharedPc(string dir, SharedRun run, FileStream membership) => (Dir, this.run, this.membership) = (dir, run, membership);
+    SharedPc(string dir, SharedRun run, FileStream membership, string? queue) => (Dir, this.run, this.membership, Queue) = (dir, run, membership, queue);
 
     internal string Dir { get; }
+
+    /// <summary>
+    /// For a queue, which registers once for all its runs so that no other run can take its place between two of them: its
+    /// folder, which the registration names while none plays. Null for a lone run.
+    /// </summary>
+    internal string? Queue { get; }
+
     internal string Name => Path.GetFileNameWithoutExtension(run.File);
     internal SessionMarker Marker => run.Marker;
 
@@ -151,7 +167,7 @@ internal sealed class SharedPc : IDisposable
     /// Registers this run: starts a shared session when none is live, or joins the live one. <paramref name="mission"/> is null for a
     /// built-in one; <paramref name="preflight"/> gets the PIDs of the games registered runs launched.
     /// </summary>
-    internal static SharedPc Join(string kind, string scenario, string? mission, Action<IReadOnlyCollection<int>> preflight, Action<string> say)
+    internal static SharedPc Join(string kind, string scenario, string? mission, Action<IReadOnlyCollection<int>> preflight, Action<string> say, string? queue = null)
     {
         using var session = WaitForLock(() => Session.TryTake(Kind, m => Interactive.Recover(m, say)));
         string framework = RunnerDiagnostics.VersionLine(), folder = Directory.GetCurrentDirectory();
@@ -176,24 +192,19 @@ internal sealed class SharedPc : IDisposable
         preflight(Games(runs));
         string dir = marker?.Run ?? Path.Combine(Session.Dir, "shared", $"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..8]}");
         string file = Enumerable.Range(1, runs.Count + 1).Select(i => Path.Combine(dir, $"m{i}.json")).First(f => runs.All(r => r.File != f));
-        string missionFolder = mission is null ? "" : Game.MissionFolder($"{mission} {Path.GetFileNameWithoutExtension(file)}");
-        if (mission is not null && new[] { missionFolder, Game.BatchStaging(missionFolder, dir) }.FirstOrDefault(Directory.Exists) is { } existing)
-        {
-            throw new HarnessException($"{existing} already exists and no session owns it; remove it by hand");
-        }
-
-        string runDir = Program.RunFolder(scenario);
+        string missionFolder = NewMission(mission, file, dir, marker);
+        string runDir = queue ?? Program.RunFolder(scenario);
         Directory.CreateDirectory(runDir);
         Directory.CreateDirectory(dir);
         var membership = Session.HoldBatch(dir, recovering: false);
         try
         {
             marker ??= new SessionMarker(Kind, dir, "", BatchMissions: [], Framework: framework);
-            session.Write(marker with { BatchMissions = marker.BatchMissions!.Append(missionFolder).Where(m => m.Length > 0).Distinct().ToArray() });
+            session.Write(Owning(marker, missionFolder));
             using var self = Process.GetCurrentProcess();
             var run = new SharedRun(file, Session.Stamp(new SessionMarker(kind, runDir, missionFolder, RunnerPid: self.Id, RunnerStarted: self.StartTime.ToUniversalTime())));
             Session.WriteMarker(run.File, run.Marker);
-            return new SharedPc(dir, run, membership);
+            return new SharedPc(dir, run, membership, queue);
         }
         catch
         {
@@ -202,19 +213,92 @@ internal sealed class SharedPc : IDisposable
         }
     }
 
+    /// <summary>The folder of this run's mission, free again when a run before it in the session couldn't remove its own.</summary>
+    static string NewMission(string? mission, string file, string dir, SessionMarker? marker)
+    {
+        if (mission is null)
+        {
+            return "";
+        }
+
+        string folder = Game.MissionFolder($"{mission} {Path.GetFileNameWithoutExtension(file)}");
+        if (marker?.BatchMissions?.Contains(folder) == true)
+        {
+            try
+            {
+                Game.RestoreBatchMissions(dir, [folder]);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                throw new HarnessException($"an earlier shared run's mission folder {folder} can't be removed yet: {e.Message}");
+            }
+        }
+
+        return new[] { folder, Game.BatchStaging(folder, dir) }.FirstOrDefault(Directory.Exists) is { } existing
+            ? throw new HarnessException($"{existing} already exists and no session owns it; remove it by hand") : folder;
+    }
+
+    static SessionMarker Owning(SessionMarker marker, string missionFolder) =>
+        marker with { BatchMissions = marker.BatchMissions!.Append(missionFolder).Where(m => m.Length > 0).Distinct().ToArray() };
+
+    /// <summary>Points a queue's registration at its next run, with a run folder of its own.</summary>
+    internal void Next(string scenario, string? mission, Action<IReadOnlyCollection<int>> preflight)
+    {
+        using var held = Hold(Dir);
+        var marker = Session.ReadMarker()!;
+        preflight(Games(Siblings(marker)));
+        string missionFolder = NewMission(mission, run.File, Dir, marker), runDir = Program.RunFolder(scenario);
+        try
+        {
+            Directory.CreateDirectory(runDir);
+            Session.WriteMarker(Session.MarkerPath, Owning(marker, missionFolder));
+            Save(run.Marker with { Run = runDir, Mission = missionFolder });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new HarnessException("the shared session couldn't record the queue's next run: " + e.Message);
+        }
+    }
+
+    /// <summary>A queue's run is over, its verdict and story written.</summary>
+    internal void BetweenRuns()
+    {
+        try
+        {
+            Save(run.Marker with { Run = Queue!, Mission = "" });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The file still names the run that ended, which only stop reads until the next one is recorded.
+        }
+    }
+
+    /// <summary>
+    /// What <paramref name="read"/> makes of the games of every registered run but <paramref name="self"/>, whose own must be gone
+    /// before its next; under session.lock so that none is launched but not yet registered.
+    /// </summary>
+    internal static T WithGames<T>(SharedPc? self, Func<IReadOnlyCollection<int>, T> read)
+    {
+        using var held = Lock();
+        var marker = Session.ReadMarker();
+        return read(Games(self?.Siblings(marker) ?? Runs(marker)));
+    }
+
+    IEnumerable<SharedRun> Siblings(SessionMarker? marker) => Runs(marker).Where(r => r.File != run.File);
+
     static List<int> Games(IEnumerable<SharedRun> runs) => runs.Where(r => r.GameAlive).Select(r => r.Marker.GamePid).ToList();
 
     /// <summary>Launches this run's game, telling <paramref name="start"/> the registered runs' games so any other refuses it, and records it before the lock goes.</summary>
     internal Process Launch(int port, Func<IReadOnlyCollection<int>, Process> start)
     {
         using var held = Hold(Dir);
-        var runs = Runs(Session.ReadMarker());
-        if (runs.FirstOrDefault(r => r.Marker.Port == port && r.GameAlive) is { } holder)
+        var siblings = Siblings(Session.ReadMarker()).ToList();
+        if (siblings.FirstOrDefault(r => r.Marker.Port == port && r.GameAlive) is { } holder)
         {
             throw new HarnessException($"command port {port} is already used by another shared run, so nothing was launched; run it again: {holder}");
         }
 
-        var game = start(Games(runs));
+        var game = start(Games(siblings));
         try
         {
             Save(run.Marker with { GamePid = game.Id, GameStarted = game.StartTime.ToUniversalTime(), Port = port });
@@ -238,6 +322,29 @@ internal sealed class SharedPc : IDisposable
     }
 
     void Save(SessionMarker marker) => Session.WriteMarker(run.File, (run = run with { Marker = marker }).Marker);
+
+    /// <summary>The end of one run, once its game is gone: a queue keeps its registration for the next one, and any other run leaves.</summary>
+    internal Dictionary<string, object> EndRun(Action<StepResult> report)
+    {
+        if (Queue is null)
+        {
+            return Leave(report);
+        }
+
+        run.WaitGameGone();
+        try
+        {
+            using var held = Hold(Dir);
+            var record = BatchRun.RestoreMember(Dir, run.Marker.Mission.Length == 0 ? null : run.Marker.Mission, report);
+            Save(run.Marker with { Mission = "" });
+            return record;
+        }
+        catch (Exception e) when (e is HarnessException or IOException or UnauthorizedAccessException or JsonException)
+        {
+            report(new StepResult(StepKinds.Gate, Verdict.RestoreLabel, Outcome.Inconclusive, null, "harness: ending this run in the shared session failed: " + e.Message));
+            return new() { ["completed"] = false, ["skipped"] = e.Message };
+        }
+    }
 
     /// <summary>This run's restore, once its game is gone (<see cref="Release"/>), after ending every run that died without leaving.</summary>
     internal Dictionary<string, object> Leave(Action<StepResult> report)

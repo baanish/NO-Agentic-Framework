@@ -12,7 +12,7 @@ internal static class CliArguments
         ["smoke"] = ["live", "game-dir", "show", "resolution", "monitor", "digest", "uncapped", "no-rawinput", "game-arg", "potato"],
         ["selftest"] = ["game-dir", "show", "resolution", "monitor", "digest", "uncapped", "no-rawinput", "game-arg", "potato"],
         ["lint"] = ["list", "game-dir", "save-mission", "steam-mp", "join"],
-        ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "units", "seed", "stop-if-running", "stop-on-failure", "rerun", "receipt"],
+        ["queue"] = ["game-dir", "show", "resolution", "monitor", "digest", "speed", "realtime", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "units", "seed", "stop-if-running", "stop-on-failure", "rerun", "receipt", "share"],
         ["batch"] = ["game-dir", "resolution", "speed", "realtime", "uncapped", "no-rawinput", "game-arg", "potato", "headless", "units", "seed"],
         ["prune"] = ["root", "older-than", "media", "all", "apply"],
         ["doctor"] = ["game-dir"], ["game-version"] = ["game-dir"], ["status"] = [], ["digest"] = [], ["trace"] = ["grep", "kind", "peer", "limit"], ["call"] = [], ["stop"] = ["any-folder"], ["mcp"] = [], ["version"] = [],
@@ -31,7 +31,7 @@ internal static class CliArguments
             [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt]
             [--speed <n>|--realtime] [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...] [--sound]
             [--activate|--no-activate] [--potato|--headless] [--units imperial|metric] [--seed <n>]
-            [--stop-if-running <name>[,<name>...]] [--stop-on-failure] [--rerun]
+            [--stop-if-running <name>[,<name>...]] [--stop-on-failure] [--rerun] [--share]
         batch <check>.scenario.jsonc ...: runs several single-player scenarios at once, each in its own game.
             [--game-dir <dir>] [--resolution <w>x<h>] [--speed <n>|--realtime] [--uncapped] [--no-rawinput]
             [--game-arg <arg> ...] [--potato|--headless] [--units imperial|metric] [--seed <n>]

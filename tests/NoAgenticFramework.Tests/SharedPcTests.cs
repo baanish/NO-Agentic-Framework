@@ -35,6 +35,16 @@ internal static class SharedPcTests
         ("stop on a shared scripted run whose runner died before the restore says it is pending", StopUnrestored),
         ("an unreadable run file and a dead run beside the only live one block neither the restore nor --any-folder", BrokenFile),
         ("settings changed by hand since an export was left stay, and the export's restore command is told", PlayedByHand),
+        ("a queue keeps its place between runs, however full the PC, and the last run to leave ends the session", QueueKeepsPlace),
+        ("a queue whose runner dies before, while starting, during or between its runs is cleaned up by the next command or the last run", QueueDies),
+        ("a queue's stop file ends it before its next run, and it leaves the shared session", QueueStopped),
+        ("stop ends a shared queue's current run alone and names the file that ends the queue", StopQueued),
+        ("a queue that shares refuses a line that can't before anything starts, but not one that already ran", QueueRefusesLine),
+        ("a queue whose last cleanup fails exits 2 and says so, and a full PC stops it before its first run", QueueProblems),
+        ("a queue's next run is refused while its own last game still runs", QueueOwnGame),
+        ("a queue waits for a game that is slow to close before its next run", QueueSlowClose),
+        ("a queue's next run removes the mission folder the one before it couldn't", QueueLeftMission),
+        ("a queue goes on when its session file is briefly held open", QueueFileHeld),
         ("a run that fails before its game starts still leaves the shared session", FailedStart),
         ("--share refuses Steam and multiplayer flags, and prune keeps every shared run", FlagsAndPrune),
     };
@@ -43,15 +53,16 @@ internal static class SharedPcTests
     {
         readonly (string Dir, string LocalLow, string PrefsKey, string ProcessName, string Cwd, string? Limit) before =
             (Session.Dir, Game.LocalLow, Game.PrefsKey, Game.ProcessName, Directory.GetCurrentDirectory(), Environment.GetEnvironmentVariable(BatchRun.LimitVariable));
-        readonly string root = Directory.CreateTempSubdirectory("no-agentic-share-").FullName;
+        readonly string root;
         readonly List<Process> games = new();
-        readonly List<SharedPc> runs = new();
+        public readonly List<SharedPc> Runs = new();
         readonly string original;
         int ports;
 
         public Pc()
         {
             WindowsOnly("PlayerPrefs are a registry key");
+            root = Directory.CreateTempSubdirectory("no-agentic-share-").FullName;
             string id = Guid.NewGuid().ToString("N")[..8];
             (Session.Dir, Game.LocalLow, Game.PrefsKey, Game.ProcessName) = (Path.Combine(root, "state"), Path.Combine(root, "locallow"), @"Software\no-agentic-tests-" + id, "standin" + id);
             Environment.SetEnvironmentVariable(BatchRun.LimitVariable, "4");
@@ -99,7 +110,7 @@ internal static class SharedPcTests
         {
             Directory.SetCurrentDirectory(Folder(folder));
             var run = SharedPc.Join(kind, "check", "airborne", siblings => Game.RefuseOwnerGame(siblings), _ => { });
-            runs.Add(run);
+            Runs.Add(run);
             Game.InstallMission(Fixture("staged.mission.json"), run.Marker.Mission, batchDir: run.Dir);
             return run;
         }
@@ -164,7 +175,7 @@ internal static class SharedPcTests
         public void Dispose()
         {
             // A failed test leaves runs registered, whose open lock would hide its message behind this folder's delete.
-            runs.ForEach(Die);
+            Runs.ForEach(Die);
             foreach (var game in games.Where(g => !g.HasExited)) Quit(game);
             Registry.CurrentUser.DeleteSubKeyTree(Game.PrefsKey, throwOnMissingSubKey: false);
             Directory.SetCurrentDirectory(before.Cwd);
@@ -172,6 +183,290 @@ internal static class SharedPcTests
             (Session.Dir, Game.LocalLow, Game.PrefsKey, Game.ProcessName) = (before.Dir, before.LocalLow, before.PrefsKey, before.ProcessName);
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    /// <summary>Runs a queue of <paramref name="lines"/> from a folder of its own: each run plays a stand-in game, with the hooks called while it plays and once it ended.</summary>
+    static (int Exit, string Said) RunQueue(Pc pc, string folder, string lines, Action<int, SharedPc>? playing = null, Action<int, SharedPc>? ended = null, Func<string, string?>? refusal = null, bool receipt = false)
+    {
+        Directory.SetCurrentDirectory(pc.Folder(folder));
+        string file = Path.Combine(pc.Folder(folder), "checks.queue");
+        File.WriteAllText(file, lines);
+        void Preflight(IReadOnlyCollection<int> siblings) => Game.RefuseOwnerGame(siblings);
+        int exit = -1, line = 0;
+        string? commandFolder = Session.CommandFolder;
+        try
+        {
+            string said = Printed(() => exit = Runner.Program.RunQueueFile(file, pc.Folder("game"), receipt, [], stopOnFailure: false, rerun: false, (_, _, attempt, share) =>
+            {
+                line++;
+                share!.Next("check", "airborne", Preflight);
+                string mission = share.Marker.Mission;
+                Game.InstallMission(Fixture("staged.mission.json"), mission, batchDir: share.Dir);
+                attempt(share.Marker.Run, true);
+                var game = pc.Play(share);
+                playing?.Invoke(line, share);
+                Pc.Quit(game);
+                var problems = new List<StepResult>();
+                share.EndRun(problems.Add);
+                Expect(problems.Count == 0 && !Directory.Exists(mission), "each run takes its own mission folder");
+                ended?.Invoke(line, share);
+                return new Verdict(Outcome.Pass, "ok");
+            }, new QueueSharing((path, _) => refusal?.Invoke(Path.GetFileName(path)), Preflight)));
+            return (exit, said);
+        }
+        finally
+        {
+            Session.CommandFolder = commandFolder;
+        }
+    }
+
+    static void QueueKeepsPlace()
+    {
+        foreach (bool queueLast in new[] { true, false })
+        {
+            using var pc = new Pc();
+            Environment.SetEnvironmentVariable(BatchRun.LimitVariable, "2");
+            SharedPc? beside = null;
+            Process? theirs = null;
+            var (exit, _) = RunQueue(pc, "queue", "a\nb\nc", (line, _) =>
+            {
+                if (line != 1) return;
+                beside = pc.Join("beside");
+                theirs = pc.Play(beside);
+            }, (line, share) =>
+            {
+                ExpectRefused(() => pc.Join("third"), "a shared session of 3 games is above this PC's limit of 2");
+                Directory.SetCurrentDirectory(pc.Folder("queue"));
+                Expect(SharedPc.Runs(Session.ReadMarker()).Count == 2, "the queue stays registered between its runs");
+                if (line != 3 || !queueLast) return;
+                Pc.Quit(theirs!);
+                Expect(Leave(beside!).Count == 0 && !pc.Ended, "the session stays while the queue is registered");
+            });
+            Expect(exit == 0, $"exit {exit}");
+            if (!queueLast)
+            {
+                Expect(!pc.Ended && !theirs!.HasExited, "the other run plays on");
+                Pc.Quit(theirs!);
+                Expect(Leave(beside!).Count == 0, "the other run leaves");
+            }
+
+            Expect(pc.Restored, "the last to leave ends the session");
+        }
+    }
+
+    static void QueueDies()
+    {
+        foreach (string when in new[] { "before", "starting", "during", "between" })
+        foreach (bool alone in new[] { true, false })
+        {
+            using var pc = new Pc();
+            Directory.SetCurrentDirectory(pc.Folder("queue"));
+            var queue = SharedPc.Join(Session.Run, "", null, siblings => Game.RefuseOwnerGame(siblings), _ => { }, pc.Folder("queue"));
+            if (when != "before")
+            {
+                queue.Next("check", "airborne", siblings => Game.RefuseOwnerGame(siblings));
+                Game.InstallMission(Fixture("staged.mission.json"), queue.Marker.Mission, batchDir: queue.Dir);
+                if (when != "starting") Pc.Quit(pc.Play(queue));
+                if (when == "between")
+                {
+                    queue.EndRun(r => throw new Exception(r.Detail));
+                    queue.BetweenRuns();
+                }
+            }
+
+            var beside = alone ? null : pc.Join("beside");
+            var game = beside is null ? null : pc.Play(beside);
+            Pc.Die(queue);
+            if (beside is null)
+            {
+                // What a power cut leaves of the queue's file; the session itself still knows the mission folder.
+                if (when == "starting") File.WriteAllText(Path.Combine(queue.Dir, queue.Name + ".json"), "\0\0");
+                Pc.NextCommand();
+            }
+            else
+            {
+                Pc.Quit(game!);
+                Expect(!pc.Ended && Leave(beside).Count == 0, "the run beside it leaves cleanly");
+            }
+
+            Expect(pc.Restored, $"nothing is left of a queue that died {when} its runs, alone: {alone}");
+        }
+    }
+
+    static void QueueStopped()
+    {
+        using var pc = new Pc();
+        int ran = 0;
+        string stopFile = Path.Combine(pc.Folder("queue"), ".agentic", "queues", "checks.queue", "stop");
+        void End(int line, SharedPc _)
+        {
+            ran = line;
+            if (line == 2) File.WriteAllText(stopFile, "");
+        }
+
+        var (exit, said) = RunQueue(pc, "queue", "a\nb\nc", ended: End);
+        Expect(exit == 2 && ran == 2 && pc.Restored, "the queue's stop file ends it, and it leaves");
+        ExpectContains(said, "Stopped before line 3:");
+        File.Delete(stopFile);
+        Expect(RunQueue(pc, "queue", "a\nb\nc", ended: End).Exit == 0 && ran == 1, "started again, it runs the line that was left");
+    }
+
+    static void StopQueued()
+    {
+        using var pc = new Pc();
+        string? commandFolder = Session.CommandFolder, command = Session.Command;
+        string folder = pc.Folder("queue");
+        try
+        {
+            (Session.CommandFolder, Session.Command) = (folder, "queue");
+            Directory.SetCurrentDirectory(folder);
+            using var queue = SharedPc.Join(Session.Run, "", null, siblings => Game.RefuseOwnerGame(siblings), _ => { }, folder);
+            string end = "create the file " + Path.Combine(folder, "stop");
+            string said = Printed(() => Expect(Interactive.Stop(anyFolder: false) == 0, "nothing plays, so nothing to stop"));
+            ExpectContains(said, "nothing to stop");
+            ExpectContains(said, end);
+            queue.Next("check", "airborne", siblings => Game.RefuseOwnerGame(siblings));
+            string run = queue.Marker.Run;
+            Expect(SharedPc.Runs(Session.ReadMarker()).Single().Marker.Run == run, "stop finds the run while its game still boots");
+            var game = pc.Play(queue);
+            var ending = Task.Run(() =>
+            {
+                while (!File.Exists(Path.Combine(run, "stop"))) Thread.Sleep(20);
+                Pc.Quit(game);
+                queue.EndRun(_ => { });
+                queue.BetweenRuns();
+            });
+            said = Printed(() => Expect(Interactive.Stop(anyFolder: false) == 0, "stop returns once the run is over, though the queue's runner lives"));
+            ending.Wait();
+            ExpectContains(said, "the runner finished " + run);
+            ExpectContains(said, end);
+            Expect(SharedPc.Runs(Session.ReadMarker()).Single().Marker.Run == folder, "the queue keeps its place");
+        }
+        finally
+        {
+            (Session.CommandFolder, Session.Command) = (commandFolder, command);
+        }
+    }
+
+    static void QueueRefusesLine()
+    {
+        using var pc = new Pc();
+        int ran = 0;
+        string? Refusal(string name) => name == "group" ? "group can't share the PC: it is a group" : null;
+        var (exit, said) = RunQueue(pc, "queue", "a\nb\ngroup", playing: (_, _) => ran++, refusal: Refusal);
+        Expect(exit == 2 && ran == 0 && Session.ReadMarker() is null, "nothing starts and nothing is registered");
+        ExpectContains(said, "line 3: group can't share the PC: it is a group; nothing was launched");
+        (exit, said) = RunQueue(pc, "queue", string.Concat(Enumerable.Repeat("group\n", 100)), refusal: Refusal, receipt: true);
+        Expect(exit == 2 && said.Length <= 2000, $"exit {exit}, a receipt of {said.Length} characters");
+        ExpectContains(said, "100 queue line(s) can't share the PC");
+        ExpectContains(File.ReadAllText(Path.Combine(pc.Folder("queue"), ".agentic", "queues", "checks.queue", "output.log")), "line 100: group can't share the PC");
+        Expect(RunQueue(pc, "queue", "group", playing: (_, _) => ran++).Exit == 0 && ran == 1, "the line runs once it may");
+        Expect(RunQueue(pc, "queue", "group\na", playing: (_, _) => ran++, refusal: Refusal).Exit == 0 && ran == 2, "a line that already ran is not checked");
+    }
+
+    static void QueueProblems()
+    {
+        using var pc = new Pc();
+        Process? owners = null;
+        var (exit, said) = RunQueue(pc, "queue", "a", ended: (_, _) =>
+        {
+            Pc.DieLaunching(pc.Join("beside"));
+            owners = pc.Start();
+        }, receipt: true);
+        Expect(exit == 2 && !pc.Ended, "the settings a launch beside it left owed wait while the owner plays");
+        ExpectContains(said, "The queue's cleanup had a problem:");
+        ExpectContains(File.ReadAllText(Path.Combine(pc.Folder("queue"), ".agentic", "queues", "checks.queue", "summary.md")), "Nuclear Option is still running");
+        Pc.Quit(owners!);
+        Pc.NextCommand();
+        Expect(pc.Restored, "and the next command puts them back");
+
+        Environment.SetEnvironmentVariable(BatchRun.LimitVariable, "1");
+        var other = pc.Join("other");
+        (exit, said) = RunQueue(pc, "full", "a\nb", playing: (_, _) => throw new Exception("a run started"));
+        Expect(exit == 2, $"exit {exit}");
+        ExpectContains(said, "Stopped before line 1: a shared session of 2 games is above this PC's limit of 1");
+        Leave(other);
+    }
+
+    /// <summary>A queue registered from a folder of its own, with its first run played and its game gone unless <paramref name="playing"/>.</summary>
+    static SharedPc QueueAfterOneRun(Pc pc, bool playing = false)
+    {
+        Directory.SetCurrentDirectory(pc.Folder("queue"));
+        var queue = SharedPc.Join(Session.Run, "", null, siblings => Game.RefuseOwnerGame(siblings), _ => { }, pc.Folder("queue"));
+        pc.Runs.Add(queue);
+        NextRun(queue);
+        var game = pc.Play(queue);
+        if (!playing) Pc.Quit(game);
+        return queue;
+    }
+
+    static void NextRun(SharedPc queue)
+    {
+        queue.Next("check", "airborne", siblings => Game.RefuseOwnerGame(siblings));
+        Game.InstallMission(Fixture("staged.mission.json"), queue.Marker.Mission, batchDir: queue.Dir);
+    }
+
+    static void QueueOwnGame()
+    {
+        using var pc = new Pc();
+        var queue = QueueAfterOneRun(pc, playing: true);
+        int hung = queue.Marker.GamePid;
+        Expect(SharedPc.WithGames(null, games => games.Contains(hung)) && !SharedPc.WithGames(queue, games => games.Contains(hung)), "it is a sibling's game to every other run only");
+        ExpectRefused(() => NextRun(queue), $"(pid {hung})");
+        ExpectRefused(() => pc.Play(queue), $"(pid {hung})");
+        Pc.Quit(Process.GetProcessById(hung));
+        Expect(Leave(queue).Count == 0 && pc.Restored, "it leaves once the game is gone");
+    }
+
+    static void QueueSlowClose()
+    {
+        using var pc = new Pc();
+        var queue = QueueAfterOneRun(pc, playing: true);
+        var game = Process.GetProcessById(queue.Marker.GamePid);
+        var closing = Task.Run(() =>
+        {
+            Thread.Sleep(1500);
+            Pc.Quit(game);
+        });
+        queue.EndRun(r => throw new Exception(r.Detail));
+        NextRun(queue);
+        closing.Wait();
+        Expect(Leave(queue).Count == 0 && pc.Restored, "the queue leaves");
+    }
+
+    static void QueueLeftMission()
+    {
+        using var pc = new Pc();
+        var queue = QueueAfterOneRun(pc);
+        string mission = queue.Marker.Mission;
+        var problems = new List<StepResult>();
+        using (File.Open(Path.Combine(mission, "meta.json"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            queue.EndRun(problems.Add);
+            queue.BetweenRuns();
+            ExpectRefused(() => NextRun(queue), "can't be removed yet");
+        }
+
+        ExpectContains(problems.Single().Detail, "the member's mission folder was not removed");
+        NextRun(queue);
+        Expect(queue.Marker.Mission == mission, "the next run takes the same folder");
+        Expect(Leave(queue).Count == 0 && pc.Restored, "and nothing is left of either");
+    }
+
+    static void QueueFileHeld()
+    {
+        using var pc = new Pc();
+        var queue = QueueAfterOneRun(pc);
+        queue.EndRun(r => throw new Exception(r.Detail));
+        using (File.Open(Path.Combine(queue.Dir, queue.Name + ".json"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            queue.BetweenRuns();
+            ExpectRefused(() => NextRun(queue), "couldn't record the queue's next run");
+        }
+
+        NextRun(queue);
+        Expect(SharedPc.Runs(Session.ReadMarker()).Single().Marker.Run == queue.Marker.Run, "the next run is recorded once the file is free");
+        Expect(Leave(queue).Count == 0 && pc.Restored, "the queue leaves");
     }
 
     static List<StepResult> Leave(SharedPc run)

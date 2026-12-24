@@ -92,7 +92,7 @@ internal static class Mcp
             + "so two runs of one seed repeat each other until the first command that changes the sim or another known split. Offline single player only; refused with uncapped and with perf or slices steps."),
         ["headless"] = ("boolean", "Potato graphics with no scene drawn: every camera culls everything, for the lightest load a check can run at. Screenshot and video are refused; frame times compare only with other headless runs. Refused with stage."),
         ["share"] = ("boolean", "Play beside other runs and launches started with share from other folders, up to this PC's NO_AGENTIC_BATCH_MAX games, instead of needing the PC alone. "
-            + "One shared run per folder; stop and call act on this folder's. Offline single player only; refused with perf or slices steps, the live tier, steam, steam_mp, join, and beside another framework build."),
+            + "One shared run per folder; stop and call act on this folder's. A queue counts as one game until it ends. Offline single player only; refused with perf or slices steps, the live tier, steam, steam_mp, join, and beside another framework build."),
         ["activate"] = ("boolean", "Turn off the plugin's refusal of the game window's activations, for a session a person plays or watches: the game may take the foreground at launch, and the runner "
             + "hands it back as usual. Without it the game's own foreground request leaves the person's window in front. input and stage on launch imply it."),
         ["no_activate"] = ("boolean", "The default, spelled out: refuse every activation of the game window but a click in it, for the whole run."),
@@ -123,7 +123,7 @@ internal static class Mcp
             + $"in {RunQueue.StateFile}, so a queue started again skips the lines already run, and {RunQueue.SummaryFile} with each run's line, run folder, verdict and duration. "
             + $"To end it before its next run, put a file named {RunQueue.StopFile} in that folder. Before each run it also stops when a Nuclear Option runs, "
             + $"when Steam reports a running game, or when a process named in stop_if_running runs, with the reason in {RunQueue.SummaryFile}; started again, it resumes at that line. Exit 0 when every run passed or measured, 1 on a FAIL, 2 on an INCONCLUSIVE, a stop, or a start that ran nothing because every line had already run. {Still}",
-            ["path", "game_dir", "show", "resolution", "monitor", "speed", "realtime", "uncapped", "steam", "no_rawinput", "game_arg", "activate", "no_activate", "sound", "potato", "headless", "units", "seed", "stop_if_running", "stop_on_failure", "rerun", "receipt"], ["path"], Verdict: true),
+            ["path", "game_dir", "show", "resolution", "monitor", "speed", "realtime", "uncapped", "steam", "no_rawinput", "game_arg", "activate", "no_activate", "sound", "potato", "headless", "units", "seed", "stop_if_running", "stop_on_failure", "rerun", "receipt", "share"], ["path"], Verdict: true),
         new("digest", "Prints a finished run's digest from its folder: the verdict line, the speed the run played at, every step that did not pass with the values that decided it, the "
             + "steps never run. A launch session's folder has none; read its story.md.", ["folder"], ["folder"], Verdict: true),
         new("launch", "Boots a scenario's mission on the real game and leaves it running for call, ignoring the scenario's steps (a draft with none "

@@ -41,7 +41,7 @@ public sealed class Session : IDisposable
 
     /// <summary>%LOCALAPPDATA%\no-agentic: the session files.</summary>
     internal static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "no-agentic");
-    static string MarkerPath => Path.Combine(Dir, "session.json");
+    internal static string MarkerPath => Path.Combine(Dir, "session.json");
     static string LastPath => Path.Combine(Dir, "last.json");
     internal static string LockPath => Path.Combine(Dir, "session.lock");
     internal static string LockHeld => $"another no-agentic command (a scripted run, a launch still booting, or a stop) holds {LockPath}; try again once it returns";
@@ -245,7 +245,8 @@ public sealed class Session : IDisposable
 
     /// <summary>
     /// Asks a scripted run's own runner to stop it and waits for its restore. A <paramref name="shared"/> run's restore may be
-    /// another run's to make, so its runner's exit is the end, and it has left when its file no longer names it.
+    /// another run's to make, so its runner's exit is the end, and it has left when its file no longer names it. A queue's
+    /// runner goes on, and its file names the queue's folder once the run is over.
     /// </summary>
     internal static string RequestStop(SessionMarker? marker, SharedRun? shared = null)
     {
@@ -254,7 +255,7 @@ public sealed class Session : IDisposable
 
         File.Open(StopFile(marker.Run), FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite).Dispose();
         var wait = Stopwatch.StartNew();
-        while (shared is null ? ReadMarker()?.Run == marker.Run : shared.RunnerAlive)
+        while (shared is null ? ReadMarker()?.Run == marker.Run : shared.RunnerAlive && (marker.CommandFolder is null || Read(shared.File)?.Run == marker.Run))
         {
             if (wait.Elapsed.TotalSeconds >= 120)
                 throw new HarnessException($"timed out after 120 s waiting for the runner to restore {marker.Run}; check no-agentic status");

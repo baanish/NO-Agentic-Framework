@@ -96,9 +96,9 @@ Options that change how a run plays (`docs/REFERENCE.md` has each in full):
   until the first command that changes the sim, or another split "Seeded runs" names. It needs
   offline single player and refuses `--uncapped` and frame-time steps;
   `python tools/compare_timelines.py` compares two runs' events.
-- `--share` on `run` or `launch` plays beside other runs that pass it too, each from its own folder,
-  up to `NO_AGENTIC_BATCH_MAX` games on the PC. `stop` and `call` act on the run started in their
-  folder. Its frame times and speed don't compare with a lone run's
+- `--share` on `run`, `launch` or `queue` plays beside other runs that pass it too, each from its own
+  folder, up to `NO_AGENTIC_BATCH_MAX` games on the PC. `stop` and `call` act on the run started in
+  their folder. Its frame times and speed don't compare with a lone run's
   (`docs/REFERENCE.md`, "Runs that share one PC").
 
 `no-agentic doctor` tries every launch prerequisite without launching (exit 0 all ok, 2 when one is
