@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using Newtonsoft.Json;
 using NoAgenticFramework.Shared;
 using TMPro;
@@ -28,6 +29,12 @@ internal sealed class UiReadback
 
     /// <summary>Seconds after a renderer first appears during which its name is read again every sample.</summary>
     const float RenameGraceS = 1f;
+
+    /// <summary>TMP_Text's internal TextInputSources, by number: the text was last set by the number form of SetText, or by SetText(StringBuilder) or a char array.</summary>
+    const int FromSetText = 1, FromSetTextArray = 2;
+
+    static readonly AccessTools.FieldRef<TMP_Text, int> InputSource = AccessTools.FieldRefAccess<TMP_Text, int>("m_inputSource");
+    static readonly AccessTools.FieldRef<TMP_Text, bool> StringDirty = AccessTools.FieldRefAccess<TMP_Text, bool>("m_IsTextBackingStringDirty");
 
     readonly Dictionary<string, List<Graphic>> watched = new();
     readonly HashSet<string> watchedContainers = new();
@@ -314,7 +321,22 @@ internal sealed class UiReadback
         w.WriteEndObject();
     }
 
-    static string? ReadText(Graphic g) => g switch { TMP_Text t => t.text ?? "", Text t => t.text ?? "", _ => null };
+    static string? ReadText(Graphic g) => g switch { TMP_Text t => ReadLabel(t), Text t => t.text ?? "", _ => null };
+
+    /// <summary>
+    /// A label's text as it was set, tags included. TMP_Text.text builds a string for text set without one only while its
+    /// dirty flag is up, and lowers it: the next read answers the last string set, stale or empty. So the flag is put up for
+    /// such text at each read, then back as found, since the setter reads it to skip a string the label already has.
+    /// </summary>
+    static string ReadLabel(TMP_Text label)
+    {
+        ref bool dirty = ref StringDirty(label);
+        bool found = dirty;
+        dirty = InputSource(label) is FromSetText or FromSetTextArray;
+        string text = label.text ?? "";
+        dirty = found;
+        return text;
+    }
 
     /// <summary>
     /// What decides whether a graphic can be seen, read live from its parent chain (canvases and CanvasGroups, nearest first)
