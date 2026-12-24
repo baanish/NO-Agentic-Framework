@@ -1,0 +1,44 @@
+// The full map driven by the input step's virtual mouse: click an enemy's icon to target it, pan with a left drag, stay
+// still on a drag under 10 pixels, zoom with the wheel. The pan needs game 0.35.4 or later.
+// The places fit the default 1280x720. They count up from the bottom, while y_px counts down from the top, so dy is negative.
+// From the repo root: no-agentic run examples/actions/map_drag_click_zoom.scenario.jsonc
+{
+  "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
+  "mods": "clean",
+  "checks": ["map_moved.cs"],
+  "timeout": 120,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.7 } },
+    { "spawn": { "kind": "aircraft", "type": "COIN", "faction": "Boscali", "back_m": -6000, "speed_mps": 150, "name": "T1" } },
+    { "ai": { "path": "T1", "points": "27342,40000,3000" } },
+    { "wait": { "path": "contacts.T1.live", "eq": true }, "timeout": 20, "label": "the player's side tracks T1" },
+    { "act": { "map": "open" } },
+    { "require": { "path": "map_open", "eq": true }, "within": 2, "label": "the full map is open" },
+    { "require": { "path": "map_zoom", "eq": 2 }, "label": "the map opens at zoom 2" },
+    { "watch": { "ui": "mapImage" } },
+
+    { "input": { "pointer": "unit:T1" } },
+    { "input": { "button": "left", "press": "tap", "frames": 3 } },
+    { "check": { "path": "own.target", "eq": "T1" }, "within": 2, "label": "a click on T1's icon targets it" },
+    { "screenshot": { "name": "before_drag" } },
+
+    { "mark": { "label": "drag" } },
+    { "input": { "drag": "860,420", "from": "560,300", "frames": 60 } },
+    { "check": { "custom": { "name": "MapImageMoved", "args": { "since": "drag", "dx": 290, "dy": -116, "tol": 8 } } }, "within": 2, "for": 0.5,
+      "label": "a 323 px left drag pans the map with the pointer, less the steps up to 10 px" },
+    { "screenshot": { "name": "after_drag" } },
+    { "mark": { "label": "short" } },
+    { "input": { "drag": "864,424", "from": "860,420", "frames": 10 } },
+    { "check": { "custom": { "name": "MapImageMoved", "args": { "since": "short", "dx": 0, "dy": 0, "tol": 1 } } }, "for": 1, "label": "a 6 px drag leaves the map where it was" },
+
+    { "input": { "pointer": "700,360" } },
+    { "input": { "scroll": 3 } },
+    { "check": { "path": "map_zoom", "near": 2.3153, "tol": 0.001 }, "within": 2, "for": 0.5, "label": "three notches up zoom in 5% each" },
+    { "input": { "scroll": -1 } },
+    { "check": { "path": "map_zoom", "near": 2.1995, "tol": 0.001 }, "within": 2, "for": 0.5, "label": "a notch down zooms back out 5%" },
+    { "input": { "pointer": "off" } },
+    { "act": { "map": "close" } },
+    { "check": { "path": "map_open", "eq": false }, "within": 2, "label": "the map closes" },
+  ],
+}
