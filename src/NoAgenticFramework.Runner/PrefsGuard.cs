@@ -21,7 +21,7 @@ internal sealed class PrefsGuard
 
     /// <summary>
     /// How long a launch waits for the game before it to show where its writes land, which takes a game 3 to 8 s from its start. Under
-    /// session.lock, so with <see cref="CopyWaitMs"/> it stays below what a shared run waits for the lock.
+    /// session.lock, so with <see cref="CopyWaitMs"/> it stays below what a shared run waits for the lock, unless the game must be ended.
     /// </summary>
     internal static int ShownWaitMs = 60_000;
 
@@ -31,17 +31,22 @@ internal sealed class PrefsGuard
 
     /// <summary>Open on <see cref="Runs.PrefsJson"/> while the export is this launch's, so that others see its runner is alive.</summary>
     FileStream? held;
-    readonly DateTime since = DateTime.UtcNow;
+    readonly DateTime since;
     readonly Dictionary<string, Game.RegValue> before;
 
     /// <summary>The key as it stood the last time only no-agentic's games had run since the export: what differs from <see cref="before"/> is theirs.</summary>
     Dictionary<string, Game.RegValue> ours;
 
-    /// <summary>Exports the key into <paramref name="export"/> for the game about to start in <paramref name="dir"/>, its run or peer folder.</summary>
-    internal PrefsGuard(string export, string dir)
+    /// <summary>
+    /// Exports the key into <paramref name="export"/> for the game about to start in <paramref name="dir"/>, its run or peer folder.
+    /// <paramref name="mayLaunch"/> throws when this launch may not go ahead; it is asked again after the wait, when much can have changed.
+    /// </summary>
+    internal PrefsGuard(string export, string dir, Action mayLaunch)
     {
         (this.export, this.dir) = (export, dir);
-        AwaitEarlierLaunch(export);
+        AwaitEarlierLaunch(export, mayLaunch);
+        mayLaunch();
+        since = DateTime.UtcNow;
         string prefsFile = Path.Combine(export, Runs.PrefsJson);
         File.WriteAllText(prefsFile, JsonSerializer.Serialize(Game.ReadPrefs(), Runs.Json));
         held = new FileStream(prefsFile, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
@@ -55,15 +60,22 @@ internal sealed class PrefsGuard
 
     /// <summary>
     /// Waits until the launch before this one, of another run in the session, has shown where its game's writes land or put them back.
-    /// One whose runner died is waited for as long as its game runs, and then <see cref="PutBackOwed"/>. Throws when the wait is over.
+    /// Nobody watches the game of one whose runner died, so this throws while it runs, and then does <see cref="PutBackOwed"/>. Throws
+    /// too when the wait is over.
     /// </summary>
-    static void AwaitEarlierLaunch(string export)
+    static void AwaitEarlierLaunch(string export, Action mayLaunch)
     {
         string prefsFile = Path.Combine(export, Runs.PrefsJson), gameFile = Path.Combine(export, Runs.PrefsGame);
         for (var wait = Stopwatch.StartNew(); File.Exists(prefsFile); Thread.Sleep(50))
         {
-            if (!Held(prefsFile) && !(File.Exists(gameFile) && int.TryParse(File.ReadAllText(gameFile), out int pid) && Game.RunningGamePids().Contains(pid)))
+            mayLaunch();
+            if (!Held(prefsFile))
             {
+                if (File.Exists(gameFile) && int.TryParse(File.ReadAllText(gameFile), out int pid) && Game.RunningGamePids().Contains(pid))
+                {
+                    throw new HarnessException($"another run's runner died before its game (pid {pid}) had shown that it leaves the player's PlayerPrefs alone, so nothing was launched; run it again once that game has closed");
+                }
+
                 PutBackOwed(export);
                 return;
             }

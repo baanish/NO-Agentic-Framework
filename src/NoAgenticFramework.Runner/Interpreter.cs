@@ -87,7 +87,15 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             foreach (var peer in peers)
             {
                 current = peer;
+                var asked = Now;
                 launch(peer);
+
+                // A launch can wait for another run's game, which is no part of this scenario's timeout.
+                if (deadline < DateTime.MaxValue)
+                {
+                    deadline += Now - asked;
+                }
+
                 if (!(peer.Bare ? AwaitJoin() : AwaitHeader() && ReadyGate(peer.Entries) && ConfigGate() && WatchUi()))
                 {
                     AwaitOwner();

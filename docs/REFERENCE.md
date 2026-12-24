@@ -2485,7 +2485,8 @@ only the command that needs it, and `ready` names it.
 - An export of the key, `prefs.reg` and `prefs.json` in the run, batch or shared session's folder,
   exists only from just before a launch until that game has shown where its writes land. Runs that
   share a session launch one after another for that: each waits up to 60 s for the game before it,
-  which takes 3 to 8 s to show it, and is refused after that. A session that ended with an export
+  which takes 3 to 8 s to show it, and is refused after that, or at once when that game's runner has
+  died. The wait doesn't count towards the scenario's `timeout`. A session that ended with an export
   still there, because its runner was killed in that time or was version 0.6.0 or older, owes a
   restore: the next command deletes the values the run added and imports the export with `reg import`,
   which keeps Unity's 8-byte `REG_DWORD` floats. If the game has been played by hand since (a newer

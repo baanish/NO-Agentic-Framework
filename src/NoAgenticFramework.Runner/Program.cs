@@ -1005,9 +1005,14 @@ internal static class Program
                 var ours = peers.Where(p => p.Game is not null).Select(p => p.Game!.Id).ToList();
                 Process Start(IReadOnlyCollection<int> siblings)
                 {
-                    if (OperatorStop() is not null) throw new OperationCanceledException();
-                    Game.RefuseOwnerGame([.. ours, .. siblings]);
-                    peer.Prefs = new PrefsGuard(batchDir ?? runDir, peer.Dir);
+                    peer.Prefs = new PrefsGuard(batchDir ?? runDir, peer.Dir, mayLaunch: () =>
+                    {
+                        // A group's peers share a runner: the peer before this one settles here, since nothing else ticks while this waits.
+                        PrefsTick();
+                        if (Cancelled()) throw new HarnessException("cancelled before launch");
+                        if (OperatorStop() is not null) throw new OperationCanceledException();
+                        Game.RefuseOwnerGame([.. ours, .. siblings]);
+                    });
                     return peer.Prefs.AwaitCopy(Game.Launch(gameDir, args, options.Steam, () => options.OnAttempt?.Invoke(runDir, true)), options.Steam);
                 }
                 peer.Game = share is not null ? share.Launch(peer.Channel!.Port, Start) : batchDir is null ? Start([]) : BatchRun.LaunchMember(batchDir, Start);
