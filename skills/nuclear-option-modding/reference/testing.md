@@ -193,9 +193,10 @@ out. What the step refuses, and what a release does, is in
   (`Terrain_naval` is Ignus; `docs/REFERENCE.md`, "Lint", lists them), the jet on the field at
   runway height plus 3.75 m, and give the airbase to the player's faction by its `UniqueName` from the asset data (Feldspar is "City Airport"). Zoom centres on the
   map, so pan with a left `input` drag (from 0.35.4; `Drive-GameWindow.ps1 -Action drag` on an older
-  game), then `call screenshot name=<name>`, and once the run's `shots/<name>.png` is written, crop
-  it at native resolution. Use a `--resolution` that fits the monitor running the game and keeps the
-  map text readable. At 1600x900, size-8 map text is unreadable. Unity can clamp an oversized
+  game). `call input` returns before the drag ends, so wait for its `input_up` event, then
+  `call screenshot name=<name>`, and once the run's `shots/<name>.png` is written, crop it at native
+  resolution. Use a `--resolution` that fits the monitor running the game and keeps the map text
+  readable. At 1600x900, size-8 map text is unreadable. Unity can clamp an oversized
   request even when the window is minimized, so check the PNG's actual dimensions before cropping.
 
 ## Hand a build to the user to play
