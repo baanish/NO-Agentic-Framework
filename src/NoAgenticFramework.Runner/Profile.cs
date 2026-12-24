@@ -81,8 +81,6 @@ public static class Profile
 
     public static string BepInExDir(string runDir) => Path.Combine(runDir, "profile", "BepInEx");
 
-    public static string Preloader(string runDir) => Path.Combine(BepInExDir(runDir), "core", "BepInEx.Preloader.dll");
-
     public static string LogOutput(string runDir) => Path.Combine(BepInExDir(runDir), "LogOutput.log");
 
     /// <summary>Builds the profile for <paramref name="tier"/>, with the scenario's <paramref name="settings"/> written over the configs it holds.</summary>

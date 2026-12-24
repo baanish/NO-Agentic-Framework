@@ -8,9 +8,9 @@ namespace NoAgenticFramework.Runner;
 
 /// <summary>
 /// <c>no-agentic batch</c>: several offline single-player runs at once on one PC, each a child <c>no-agentic run</c> with its
-/// own scenario, game, run folder and verdict. The batch holds the session, runs the preflight and snapshots PlayerPrefs and
-/// the Missions folder once; each member removes its own mission folder when its run ends, and the batch restores PlayerPrefs
-/// and checks Missions once every member has exited, since every game writes the same PlayerPrefs key.
+/// own scenario, game, run folder and verdict. The batch holds the session, runs the preflight and lists
+/// the Missions folder once; each member removes its own mission folder when its run ends, and the batch checks Missions once
+/// every member has exited.
 /// </summary>
 internal static class BatchRun
 {
@@ -94,13 +94,14 @@ internal static class BatchRun
     internal static int ExitCode(IEnumerable<int> members, bool restored) =>
         restored ? members.Select(c => c is 0 or 1 ? c : 2).DefaultIfEmpty(0).Max() : 2;
 
-    /// <summary>A member's own restore: its mission folder only, since the batch restores PlayerPrefs once every member has exited.</summary>
+    /// <summary>A member's own restore: its mission folder, which is all its run changed.</summary>
     internal static Dictionary<string, object> RestoreMember(string batchDir, string? missionFolder, Action<StepResult> report)
     {
-        var record = new Dictionary<string, object> { ["batch"] = "PlayerPrefs are restored once every member has exited" };
+        var record = new Dictionary<string, object> { ["completed"] = false, ["prefs_differ"] = new List<string>(), ["missions_match"] = false };
         try
         {
             record["restored"] = Game.RestoreBatchMissions(batchDir, missionFolder is null ? [] : [missionFolder]).Select(m => "removed " + m).ToList();
+            record["completed"] = record["missions_match"] = true;
         }
         catch (Exception e) when (e is HarnessException or IOException or UnauthorizedAccessException)
         {
@@ -128,10 +129,7 @@ internal static class BatchRun
         Game.Preflight(gameDir, live: false, steam: false);
         string batchDir = Program.RunFolder("batch");
         Directory.CreateDirectory(batchDir);
-        var prefsBefore = Game.ReadPrefs();
         var missionsBefore = Game.MissionNames();
-        File.WriteAllText(Path.Combine(batchDir, Runs.PrefsJson), JsonSerializer.Serialize(prefsBefore, Runs.Json));
-        Game.ExportPrefs(Path.Combine(batchDir, Runs.PrefsReg));
         Session.CommandFolder = batchDir;
         var missions = scenarios.Select((s, i) => s.BuiltIn ? null : Game.MissionFolder($"{s.MissionName} m{i + 1}")).OfType<string>().ToArray();
         if (missions.Concat(missions.Select(m => Game.BatchStaging(m, batchDir))).FirstOrDefault(Directory.Exists) is { } existing)
@@ -189,7 +187,7 @@ internal static class BatchRun
         }
 
         var results = new List<StepResult>();
-        var restore = RunEnding.Restore(session.Release, prefsBefore, null, missionsBefore, batchDir, null, results.Add, batchMissions: missions);
+        var restore = RunEnding.Restore(session.Release, marker, missionsBefore, results.Add);
         bool restored = results.Count == 0;
         results.ForEach(r => Console.WriteLine(RunEnding.StepLine(r)));
         int exit = ExitCode(codes, restored);

@@ -17,7 +17,7 @@ Evidence conventions. A game citation such as `NetworkAuthenticatorNuclearOption
 Terms:
 - **Mirage**: the game's networking library. One game process runs exactly one network role: a host (server plus a local player), a dedicated server (server only), or a client. `NetworkManagerNuclearOption` is a singleton, and `StartClient` throws if a client is already active (NetworkManagerNuclearOption.cs:879-913).
 - **Transport** (the game calls it `SocketType`): `Steam` (Steam peer-to-peer, addressed by SteamID), `SteamGameServer` (the same, for a Steam-registered dedicated server), `UDP` (plain IP and port), `Offline`, and two latency simulators, `LagUdp` and `LagSteam` (NetworkManagerNuclearOption.cs:915-955).
-- **Doorstop profile**: Doorstop's `--doorstop-target-assembly` points one game process at its own copy of BepInEx. The framework gives every run, and every peer of a group, its own profile (DESIGN.md decision 9).
+- **Doorstop profile**: Doorstop's `--doorstop-target-assembly` points one game process at the framework's DLL, which gives it private PlayerPrefs and starts its own copy of BepInEx. The framework gives every run, and every peer of a group, its own profile (DESIGN.md decision 9).
 - **Headless**: `-batchmode -nographics`, which leaves no graphics device. The game checks this as `GameManager.IsHeadless` (GameManager.cs:258-261).
 - **PlayerPrefs**: Unity's per-user settings store. On Windows it is the registry key `HKCU\Software\Shockfront\NuclearOption`.
 
@@ -82,21 +82,21 @@ Flying peers come from the mission's `playerControlled` slots. `group_airborne` 
 ### What the runner does with a group
 
 1. **Preflight.** As in a single-player run: no NuclearOption process may be running before the host launches.
-2. **Snapshot.** The runner snapshots the whole PlayerPrefs key once, before the host launches, and installs one `Missions/_agentic <name>/` folder, since only the host loads the mission.
-3. **Peer folders.** Each framework peer gets `<run>/peers/<peer>/` with its own profile, `player.log`, `trace.jsonl` (`trace.jsonl.gz` once the run ends, read with `no-agentic trace <run> --peer <peer>`), `LogOutput.log` and `peer.json` (name, role, run token, game port, head count, lag values). A bare peer gets a `player.log` and the trace the runner writes.
+2. **Mission.** The runner installs one `Missions/_agentic <name>/` folder, since only the host loads the mission.
+3. **Peer folders.** Each framework peer gets `<run>/peers/<peer>/` with its own profile, `player.log`, `trace.jsonl` (`trace.jsonl.gz` once the run ends, read with `no-agentic trace <run> --peer <peer>`), `LogOutput.log` and `peer.json` (name, role, run token, game port, head count, lag values). A bare peer gets a `player.log` and the trace the runner writes. Every peer also gets `prefs.hive`, its private copy of the player's PlayerPrefs.
 4. **Ports.** One free loopback UDP game port (an ephemeral one, far from 7777, so a real session can't collide) and one free loopback TCP command port per framework peer.
 5. **Launch in order.** The host first, through its ready gate; then each client once every peer before it has passed its gate. A framework client passes its own ready gate, which waits for the host's proof (below); a bare client counts once the host's `net.players` includes it. Each peer runs at `-limitframerate 60` (uncapped for a `perf` or `slices` step). The windows tile the host's monitor in a grid as normal windows with a title bar a person can drag them by, and stay restored with focus handed back, never minimized; when the host is the only windowed peer, `--resolution` sizes its borderless window (centred on the monitor) for a frame of exactly that size, and it is minimized unless `--show`, or unless that monitor shows no other app's window (DESIGN.md decision 7). A client gets a 10 s connect window: 40 attempts 0.25 s apart (NetworkManagerNuclearOption.cs:915-952).
-6. **Teardown.** The runner quits the clients (a bare one by closing its window), then the host, and kills each by PID if it is still running 30 s later. It restores PlayerPrefs once the last peer exits.
+6. **Teardown.** The runner quits the clients (a bare one by closing its window), then the host, and kills each by PID if it is still running 30 s later. It removes the mission folder once the last peer exits.
 
-PlayerPrefs are shared live: each process reads the key at boot and writes its copy at quit, so the last one to quit wins (inferred Unity behaviour). Set per-peer settings with the peer's `config` and runtime `config` steps, never through PlayerPrefs. The whole-key restore after the group exits undoes every write.
+Each peer reads and writes only its private PlayerPrefs, so no peer sees another's settings change and none reaches the player's key ([REFERENCE.md](REFERENCE.md), "Never write the player's PlayerPrefs"). Set per-peer settings with the peer's `config` and runtime `config` steps.
 
 The equivalent stock command lines, with the framework's flags kept:
 
 ```
-host:    NuclearOption.exe --doorstop-enabled true --doorstop-target-assembly <run>/peers/host/profile/BepInEx/core/BepInEx.Preloader.dll
-           -agentic <run>/peers/host -ServerRemoteCommands <tcp-port> -logFile <run>/peers/host/player.log
+host:    NuclearOption.exe --doorstop-enabled true --doorstop-target-assembly <tool>/plugin/NoAgenticFramework.dll
+           -agentic <run>/peers/host -agenticBepInEx <run>/peers/host/profile/BepInEx -ServerRemoteCommands <tcp-port> -logFile <run>/peers/host/player.log
            -autoHost -mission "_agentic <name>" -state Multiplayer -socket UDP -port <udp>
-vanilla: NuclearOption.exe --doorstop-enabled false
+vanilla: NuclearOption.exe --doorstop-enabled true --doorstop-target-assembly <tool>/plugin/NoAgenticFramework.dll
            -logFile <run>/peers/vanilla/player.log -autoConnect 127.0.0.1 <run-token> -port <udp>
 ```
 

@@ -102,6 +102,33 @@ public static class Protocol
 
     public const int AwaitKeysTimeoutS = 60;
 
+    /// <summary>
+    /// Followed by the BepInEx folder that Doorstop.Entrypoint starts once the game has its private PlayerPrefs; a bare peer has
+    /// none. Doorstop itself is given the tool's own copy of the framework's DLL, which stays when a run's profile goes.
+    /// </summary>
+    public const string BepInExFlag = "-agenticBepInEx";
+
+    /// <summary>
+    /// In the run folder, or a group peer's: the registry file that holds the game's own copy of the player's PlayerPrefs, and
+    /// the file the game writes before Unity opens PlayerPrefs: <see cref="PrivatePrefsReady"/>, or why there is no copy.
+    /// </summary>
+    public const string PrivatePrefsFile = "prefs.hive", PrivatePrefsState = "prefs-private.txt", PrivatePrefsReady = "ready";
+
+    /// <summary>The PlayerPrefs key each test game writes its PID under, which shows the runner where the game's writes land.</summary>
+    public const string PrivatePrefsMark = "NoAgenticFrameworkPid";
+
+    /// <summary>A PlayerPrefs key's registry value name as Unity writes it on Windows: the key, _h, and its djb2-xor hash.</summary>
+    public static string PrefName(string key)
+    {
+        uint hash = 5381;
+        foreach (char c in key)
+        {
+            hash = hash * 33 ^ c;
+        }
+
+        return $"{key}_h{hash}";
+    }
+
     public const string TraceFileName = "trace.jsonl";
     public const string FrameOwnersFileName = "frame-owners.json";
     public const int TraceHz = 10;

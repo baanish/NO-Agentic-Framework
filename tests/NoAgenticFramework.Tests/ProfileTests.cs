@@ -175,7 +175,7 @@ internal static class ProfileTests
 
     /// <summary>A bare peer's MasterVolume is written under this name, so it must match a value name the game itself wrote.</summary>
     static void PrefNameMatchesTheGame() =>
-        ExpectText(Game.PrefName("Screenmanager Resolution Window Width"), "Screenmanager Resolution Window Width_h2524650974");
+        ExpectText(Protocol.PrefName("Screenmanager Resolution Window Width"), "Screenmanager Resolution Window Width_h2524650974");
 
     /// <summary>reg export stopped at Rewired's 271-character controller map names, so the window size after them was never restored.</summary>
     static void PrefsSnapshotKeepsLongNames()
@@ -397,7 +397,7 @@ internal static class ProfileTests
 
             var results = new List<StepResult> { new(StepKinds.Check, "x", Outcome.Pass, null, "yes") };
             bool released = false;
-            var restore = RunEnding.Restore(() => released = true, null, null, Game.MissionNames(), run, fake.Game, results.Add);
+            var restore = RunEnding.Restore(() => released = true, new SessionMarker(Session.Run, run, "", LiveGameDir: fake.Game), Game.MissionNames(), results.Add);
             var verdict = Verdict.Decide(results, 1, []);
             ExpectText($"{lost}: {Verdict.Word(verdict.Outcome)} {verdict.Reason}", $"{lost}: " + (lost.Length == 0 ? "PASS 1 steps passed"
                 : $"INCONCLUSIVE harness: {run} doesn't hold the whole snapshot of the install, so the restore couldn't finish; check in {Path.Combine(fake.Game, "BepInEx")} by hand: {named}"));
@@ -412,7 +412,7 @@ internal static class ProfileTests
         using var refused = new Fake();
         refused.Write(@"game\BepInEx\plugins\NoAgenticFramework\NoAgenticFramework.dll", "a copy the player installed");
         var none = new List<StepResult>();
-        RunEnding.Restore(() => { }, null, null, Game.MissionNames(), Directory.CreateDirectory(refused.P("run")).FullName, refused.Game, none.Add);
+        RunEnding.Restore(() => { }, new SessionMarker(Session.Run, Directory.CreateDirectory(refused.P("run")).FullName, "", LiveGameDir: refused.Game), Game.MissionNames(), none.Add);
         ExpectText(string.Join(", ", none.Select(r => r.Detail)), "");
     }
 

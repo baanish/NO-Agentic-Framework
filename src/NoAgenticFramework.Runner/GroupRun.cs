@@ -10,7 +10,7 @@ namespace NoAgenticFramework.Runner;
 /// <summary>
 /// One game process of a run: a single-player run's only one (no name, in the run folder itself), or a peer of a private
 /// loopback group in <c>&lt;run&gt;/peers/&lt;name&gt;/</c> with its own profile, player.log, trace and command port. A bare peer
-/// runs no framework and has no command port: its trace is the runner's (<see cref="GroupRun.TickBare"/>).
+/// runs no plugin and has no command port: its trace is the runner's (<see cref="GroupRun.TickBare"/>).
 /// </summary>
 public sealed class RunPeer(PeerSpec spec, string dir)
 {
@@ -22,6 +22,9 @@ public sealed class RunPeer(PeerSpec spec, string dir)
     public TraceFile Trace { get; } = new(Path.Combine(dir, Protocol.TraceFileName));
     public Channel? Channel { get; set; }
     public Process? Game { get; set; }
+
+    /// <summary>The watch over the player's PlayerPrefs from its launch until its game has shown that it keeps to its private copy, else null.</summary>
+    internal PrefsGuard? Prefs { get; set; }
 
     /// <summary><see cref="GameExit.Killed"/> once the runner has killed its game before the run's end stops it, else null.</summary>
     public string? ExitCause { get; set; }

@@ -5,7 +5,7 @@ namespace NoAgenticFramework.Runner;
 /// <summary>
 /// A group's read of the Windows audio sessions of its peers, found by PID on every active render device (Core Audio), into
 /// run.json's <c>peers[].audio</c>. It only reads: the framework silences the game from inside it (the plugin's
-/// AudioListener, a bare peer's master volume in PlayerPrefs) and never sets a session's mute or volume, the PC's output
+/// AudioListener, the master volume in a bare peer's private PlayerPrefs) and never sets a session's mute or volume, the PC's output
 /// device or its master volume.
 /// </summary>
 internal static class AudioSession

@@ -76,9 +76,8 @@ queue skips lines already run, and a `stop` file in `.agentic/queues/<file name>
 its next run (`docs/REFERENCE.md`, "A queue of runs").
 
 `no-agentic batch <check>.scenario.jsonc ... [--resolution <w>x<h>]` runs one offline single-player
-scenario as `run`, or several at once, each in its own game with its own verdict, and restores
-PlayerPrefs once when the last game exits. It refuses more scenarios than `NO_AGENTIC_BATCH_MAX`,
-the PC's own limit, 2 when unset. Memory and CPU both limit that number and vary by PC, so measure
+scenario as `run`, or several at once, each in its own game with its own verdict. It refuses more
+scenarios than `NO_AGENTIC_BATCH_MAX`, the PC's own limit, 2 when unset. Memory and CPU both limit that number and vary by PC, so measure
 it before you raise it (`docs/REFERENCE.md`, "A batch of single-player runs").
 
 Options that change how a run plays (`docs/REFERENCE.md` has each in full):
@@ -244,26 +243,26 @@ Each has its full statement in `docs/REFERENCE.md` "What the framework guarantee
   account disconnects the player; a group never takes `--steam-mp` and stays on loopback. `--steam`
   is not `--steam-mp`: it changes only who starts the game process, keeps every launch argument, and
   leaves the run offline.
-- **A group's processes are the run's.** The runner launches and kills only its own PIDs and
-  restores PlayerPrefs once for the whole group. A group never runs `live`.
+- **A group's processes are the run's.** The runner launches and kills only its own PIDs. A
+  group never runs `live`.
 - **Never write the player's install in `clean` or `mirror`.** The framework never moves, renames or
   deletes a file it did not create, except a `--join @<file>` run's address file and its `.menu`
   marker, which the person names for that handoff. The only writes outside the run folder are
-  `Missions/_agentic <name>/` (removed after the run), the PlayerPrefs key, the session files in
-  `%LOCALAPPDATA%\no-agentic\` (the `--share` export among them), `--save-mission`'s folder on
-  request, and that `.menu` marker.
+  `Missions/_agentic <name>/` (removed after the run), the session files in
+  `%LOCALAPPDATA%\no-agentic\`, `--save-mission`'s folder on request, and that `.menu` marker.
 - **`live` writes only its own plugin and config values, and restores both, verified** byte for
   byte; anything left is INCONCLUSIVE `harness:`.
-- **Restore PlayerPrefs whole,** by `reg import` of the export taken before launch, never value by
-  value.
+- **Never write the player's PlayerPrefs.** Every test game, a bare peer too, reads and writes a
+  private copy in its run folder, so the player can start the game at any moment of a run and get
+  their own settings. The runner checks both sides on every launch; a game that doesn't keep to its
+  copy is ended, what it wrote is put back, and the run is INCONCLUSIVE `harness:`.
 - **The framework captures only the game:** its own frame from inside the game, or, through
   `tools/Drive-GameWindow.ps1 -Action record`, the screen region of the game window, started only
   while the game is in front, so a window raised over it during a recording is recorded too (any
   agent may run it).
 - **One game at a time.** The runner refuses while any Nuclear Option runs, including one it didn't
   start. There is no override. A group's or a `batch`'s own games run side by side under one
-  session, and so do runs that all pass `--share`: PlayerPrefs are exported before the first of them
-  and restored after the last.
+  session, and so do runs that all pass `--share`.
 - **Sound stays off,** muted inside the game and never at the PC's speakers, volume or mixer, unless
   `run` or `launch` is given `--sound`, and while the owner holds a takeover (the takeover key, F6
   by default).

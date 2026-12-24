@@ -265,14 +265,14 @@ internal static class Interactive
     internal const string GoneEnding = "the game exited without stop, and the next no-agentic command recovered the session";
 
     /// <summary>
-    /// Every framework game logs into its run folder, so a LocalLow Player.log newer than the marker means Nuclear Option ran
-    /// by hand since. The run's export would roll back what that play changed and delete what it added, such as a new
-    /// joystick's bindings.
+    /// Every framework game logs into its run folder, so a LocalLow Player.log written after <paramref name="utc"/> means Nuclear
+    /// Option ran by hand since. An export of PlayerPrefs from before would roll back what that play changed and delete what it
+    /// added, such as a new joystick's bindings.
     /// </summary>
-    internal static bool PlayedSince(SessionMarker marker) => File.GetLastWriteTimeUtc(Path.Combine(Game.LocalLow, "Player.log")) > marker.Written;
+    internal static bool PlayedSince(DateTime utc) => File.GetLastWriteTimeUtc(Path.Combine(Game.LocalLow, "Player.log")) > utc;
 
-    internal static string PlayedNote(SessionMarker marker) =>
-        $"Nuclear Option ran outside no-agentic since; PlayerPrefs left as they are. To roll back to the pre-run snapshot: reg import \"{Path.Combine(marker.Run, Runs.PrefsReg)}\"";
+    internal static string PlayedNote(string exportDir) =>
+        $"Nuclear Option ran outside no-agentic since; PlayerPrefs left as they are. To roll back to the pre-run snapshot: reg import \"{Path.Combine(exportDir, Runs.PrefsReg)}\"";
 
     /// <summary>
     /// Ends a session whose game is gone, for the command that found it: a scripted run whose runner died, or a launch session
@@ -284,7 +284,7 @@ internal static class Interactive
         say($"recovering the {marker.Kind} session in {marker.Run}, whose game is gone");
         if (SharedPc.Runs(marker) is { Count: > 0 } shared)
         {
-            // The last one to end restores the settings, which ends the session.
+            // The last one to end ends the session, with any settings restore a launch left owed.
             bool all = shared.Select(r => SharedPc.End(r, GoneEnding, say)).ToList().TrueForAll(ok => ok);
             return Session.ReadMarker() is null ? all : throw Unfinished(marker);
         }
@@ -295,17 +295,7 @@ internal static class Interactive
             Thread.Sleep(250);
         }
 
-        bool playedSince = PlayedSince(marker);
-        string regFile = Path.Combine(marker.Run, Runs.PrefsReg);
-        if (playedSince)
-        {
-            say("  " + PlayedNote(marker));
-        }
-        else if ((marker.GamePid != 0 || marker.Kind == SharedPc.Kind) && !(File.Exists(regFile) && File.Exists(Path.Combine(marker.Run, Runs.PrefsJson))))
-        {
-            say($"  could not restore PlayerPrefs: {regFile} or the {Runs.PrefsJson} beside it is gone; the run's window mode and resolution (the Screenmanager values) stay changed");
-        }
-
+        bool playedSince = PlayedSince(marker.Written);
         if (marker.LiveGameDir is not null && playedSince)
         {
             say($"  that play ran with the scenario's seeds and the framework's BepInEx.cfg keys, recording into {Path.Combine(marker.Run, "outputs")}; the install's configs go back "
@@ -320,7 +310,7 @@ internal static class Interactive
 
     /// <summary>
     /// The end of a session once its game is gone, for stop and recovery alike: restore and collect as a scripted run does,
-    /// leaving PlayerPrefs and the install's LogOutput.log alone when the game was <paramref name="playedSince"/> by hand. A
+    /// leaving the install's LogOutput.log alone when the game was <paramref name="playedSince"/> by hand. A
     /// launch session that reached ready also gets its built-in log checks, from the plugins its ready gate found, with every
     /// expected error's miss judged, since the calls made to a session are what provoke it, and story.md told from its trace
     /// with no verdict, since a session checks nothing. Returns whether the session is over (the restore went through, or can't
@@ -330,17 +320,15 @@ internal static class Interactive
     internal static (bool Closed, bool Whole) End(SessionMarker marker, string ended, bool playedSince, Action<string> say, IReadOnlyDictionary<int, GameEnd>? exits = null,
         Func<Action<StepResult>, Dictionary<string, object>>? release = null)
     {
-        string runDir = marker.Run, prefsFile = Path.Combine(runDir, Runs.PrefsJson), recordFile = Path.Combine(runDir, Runs.Record);
+        string runDir = marker.Run, recordFile = Path.Combine(runDir, Runs.Record);
         var results = new List<StepResult>();
         bool restored = release is not null;
-        var prefsBefore = !playedSince && File.Exists(prefsFile) ? JsonSerializer.Deserialize<SortedDictionary<string, string>>(File.ReadAllText(prefsFile)) : null;
         string mission = Path.GetFileName(marker.Mission);
-        var restore = release is not null ? release(results.Add) : RunEnding.Restore(() => restored = true, prefsBefore, marker.Mission, Game.MissionNames().Where(m => m != mission).ToList(), runDir,
-            marker.LiveGameDir, results.Add, takeLog: !playedSince, batchMissions: marker.BatchMissions);
+        var restore = release is not null ? release(results.Add) : RunEnding.Restore(() => restored = true, marker, Game.MissionNames().Where(m => m != mission).ToList(), results.Add, takeLog: !playedSince);
         bool whole = restored && results.Count == 0;
-        RunEnding.Collect(runDir, results.Add, batchMember: release is not null);
+        RunEnding.Collect(runDir, results.Add);
         new[] { "restored", "install" }.SelectMany(k => restore.GetValueOrDefault(k) as List<string> ?? new()).ToList().ForEach(line => say("  " + line));
-        if (restore.GetValueOrDefault(SharedPc.RestoreNote) is string note)
+        if (restore.GetValueOrDefault(RunEnding.RestoreNote) is string note)
         {
             say("  " + note);
         }
@@ -412,7 +400,7 @@ internal static class Interactive
             TestedSources = underTest.Select(u => (u.Source, u.FramePrefixes)).ToList(), Files = files, Noise = noise, Ended = ended,
             FrameworkFrames = loaded.FirstOrDefault(p => p.Guid == Protocol.PluginGuid).FramePrefixes ?? Verdict.FrameworkPrefixes,
             Artifacts = Field("artifact_lines") is { ValueKind: JsonValueKind.Array } a ? a.EnumerateArray().Select(l => l.GetString()!).ToList() : new(),
-            Notes = new[] { Field("share") is { ValueKind: JsonValueKind.True } ? Story.ShareNote : null, restore.GetValueOrDefault(SharedPc.RestoreNote) as string,
+            Notes = new[] { Field("share") is { ValueKind: JsonValueKind.True } ? Story.ShareNote : null, restore.GetValueOrDefault(RunEnding.RestoreNote) as string,
                 Field("steam_mp") is { ValueKind: JsonValueKind.True } ? "Multiplayer allowed under --steam-mp." : null,
                 Field("headless") is { ValueKind: JsonValueKind.True } ? Story.HeadlessNote : Field("potato") is { ValueKind: JsonValueKind.True } ? Story.PotatoNote : null }.OfType<string>().ToList(),
             Locked = Field("lock_changes") is { ValueKind: JsonValueKind.Array } lc && lc.GetArrayLength() > 0

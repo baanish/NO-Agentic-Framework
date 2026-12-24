@@ -14,6 +14,7 @@
     <Compile Include="..\..\src\NoAgenticFramework.Runner\Program.cs" Link="Runner\Program.cs" />
     <Compile Include="..\..\src\NoAgenticFramework.Runner\BatchRun.cs" Link="Runner\BatchRun.cs" />
     <Compile Include="..\..\src\NoAgenticFramework.Runner\SharedPc.cs" Link="Runner\SharedPc.cs" />
+    <Compile Include="..\..\src\NoAgenticFramework.Runner\PrefsGuard.cs" Link="Runner\PrefsGuard.cs" />
     <Compile Include="..\..\src\NoAgenticFramework.Runner\Interactive.cs" Link="Runner\Interactive.cs" />
     <Compile Include="..\..\src\NoAgenticFramework.Runner\CliArguments.cs" Link="Runner\CliArguments.cs" />
     <Compile Include="..\..\src\NoAgenticFramework.Runner\RunnerDiagnostics.cs" Link="Runner\RunnerDiagnostics.cs" />

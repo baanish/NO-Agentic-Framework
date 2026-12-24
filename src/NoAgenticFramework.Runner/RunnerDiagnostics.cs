@@ -98,8 +98,7 @@ internal static class RunnerDiagnostics
         var owner = own ?? (last is not null && SameFolder(last.Run, folder) ? last : null);
         bool ownLive = own is not null && live;
         var restore = record?["restore"] as JsonObject;
-        // A shared run that left its restore to the others can't say how that went.
-        bool? complete = restore is null || restore["batch"] is not null && record?["share"]?.GetValue<bool>() == true ? null : own is null && restore["skipped"] is null
+        bool? complete = restore is null ? null : own is null && restore["skipped"] is null
             && restore["completed"]?.GetValue<bool>() != false
             && restore["prefs_differ"] is JsonArray { Count: 0 } && restore["missions_match"]?.GetValue<bool>() == true;
         var result = new JsonObject
