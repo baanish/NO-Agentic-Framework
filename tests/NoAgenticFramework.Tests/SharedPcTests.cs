@@ -118,19 +118,20 @@ internal static class SharedPcTests
             return Start(seconds);
         });
 
-        /// <summary>The same, watched as a real launch is, by a game that has its private copy at once.</summary>
+        /// <summary>The same, watched as a real launch is, by a game that has its private copy at once and keeps to it.</summary>
         public Process PlayGuarded(SharedPc run) => run.Launch(++ports, siblings =>
         {
-            Game.RefuseOwnerGame(siblings);
-            var guard = new PrefsGuard(run.Dir, run.Marker.Run);
+            var guard = new PrefsGuard(run.Dir, run.Marker.Run, () => Game.RefuseOwnerGame(siblings));
             File.WriteAllText(Path.Combine(run.Marker.Run, Protocol.PrivatePrefsState), Protocol.PrivatePrefsReady);
-            return guard.AwaitCopy(Start());
+            var game = guard.AwaitCopy(Start());
+            guard.Settle();
+            return game;
         });
 
         /// <summary>What a launch leaves behind when its runner dies before the game has its private copy: the export, and a game's writes in the key.</summary>
         public static void DieLaunching(SharedPc run)
         {
-            _ = new PrefsGuard(run.Dir, run.Marker.Run);
+            new PrefsGuard(run.Dir, run.Marker.Run, () => { }).LetGo();
             SetPref("Width_h1", 1280);
             SetPref("Session_h3", 1);
             Die(run);
@@ -180,7 +181,7 @@ internal static class SharedPcTests
         return results;
     }
 
-    static void ExpectRefused(Action act, string text)
+    internal static void ExpectRefused(Action act, string text)
     {
         try { act(); }
         catch (HarnessException e)

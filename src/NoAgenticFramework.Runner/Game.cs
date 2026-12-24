@@ -1028,6 +1028,7 @@ public static class Runs
     public const string LogOutput = "LogOutput.log";
     public const string PrefsReg = "prefs.reg";
     public const string PrefsJson = "prefs.json";
+    public const string PrefsGame = "prefs.pid";
 
     /// <summary>The one-line JSON launch and call print, readable as it stands.</summary>
     internal static readonly JsonSerializerOptions OneLine = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
