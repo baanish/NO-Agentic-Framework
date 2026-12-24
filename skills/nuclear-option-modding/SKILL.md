@@ -138,6 +138,14 @@ Use these before you write your own. Each prints its usage with `--help`, or in 
   editor call: its own prefab, definition and parameters, the donor's hangars, a livery list that
   builds, and same-named siblings named apart. Start every aircraft that begins from a donor with
   it.
+- [scripts/gear_balance.py](scripts/gear_balance.py): from an aircraft prefab, or a numbers file
+  before there is one: weight on the nose, how far the legs squeeze, the sideways pull that tips it,
+  and any left leg that doesn't match the right one. Give it the donor too, for a column beside
+  yours.
+- [scripts/stores_fit.py](scripts/stores_fit.py): every weapon on every station against the gear,
+  doors and control surfaces through their whole travel, the ground and the next station. Give it
+  weapon boxes you measured, in your own fit file, for a first pass, then `--export` with your own
+  asset export for the real meshes. Its header shows both files it reads.
 
 The framework's own commands are in `AGENTS.md`, `docs/REFERENCE.md` and `docs/WRITING-SCENARIOS.md`
 at the root of your NO-Agentic-Framework checkout, the folder you installed `no-agentic` from

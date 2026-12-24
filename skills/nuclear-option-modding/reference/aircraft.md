@@ -49,6 +49,10 @@ example. "Inferred" marks a recipe read from the code paths but not yet proven i
   swept through its full motion. List a solver's fixed assumptions and relax the authored ones
   before reporting a limit. Label any untested option or estimate as unbuilt. Solve gear and store
   swept volumes before detailing either.
+- Run [scripts/gear_balance.py](../scripts/gear_balance.py) on the blockout beside the donor, and on
+  every prefab that moves a leg, before a flight. Run
+  [scripts/stores_fit.py](../scripts/stores_fit.py) before pylon positions are settled, with every
+  gear door and control surface in its rig file.
 - Before removing or changing a part, joint, brace or structure, list what uses it: the loads its
   joints carry, neighbours' clearance, stores, the paint bake, the damage diagram, other mods. Rerun
   those checks. Check what the change touches; regressions from elsewhere come in through their own
@@ -345,6 +349,9 @@ engages, since `IsOpen` can read false before it does (`CargoRamp.cs:125-136,160
   stop, cast point, wheel) on that same heavy part, as the stock aircraft do (mains on a wing root
   or sponson, nose on the cockpit or nose), never on a light gear-leg part of its own. `JetNozzle`
   does the same with thrust on its `part` (`JetNozzle.cs:409`).
+- Since 0.35 the tyre force acts at `castPoint` (`LandingGear.cs:660`, 0.35.4); until 0.34.6 it
+  acted where the tyre meets the ground (line 656). A low cast point on a narrow track tips more
+  easily.
 - A gear leg breaks when its compression passes `maxCompression`, or when it sinks into soft ground
   and the drag passes its limit (`LandingGear.cs:580-587,624`, 0.35.3). Most stock legs set
   `maxCompression` to 0.31 to 0.87 of `suspensionTravel`; at or above the travel, as on the Compass
