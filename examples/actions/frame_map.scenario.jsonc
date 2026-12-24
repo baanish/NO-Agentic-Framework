@@ -1,20 +1,24 @@
 // The full map framed on one unit at two zoom levels, for a picture. The map panel shows 81.92 km across divided by the zoom,
 // so zoom=16 frames 5.12 km and zoom=4 frames 20.48 km. The map stays where the step put it while the player flies on.
+// map_framed.cs works the frame out from the map image's place and size on screen and the unit's true position.
 // From the repo root: no-agentic run examples/actions/frame_map.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
   "mods": "clean",
+  "checks": ["map_framed.cs"],
+  "ui": ["mapImage", "mapBackground"],
   "timeout": 90,
   "steps": [
     { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
-    { "spawn": { "kind": "vehicle", "type": "Truck2-T", "faction": "Primeva", "back_m": -8000, "name": "Middle" } },
-    { "spawn": { "kind": "vehicle", "type": "Truck2-T", "faction": "Primeva", "back_m": -10000, "name": "North" } },
-    { "spawn": { "kind": "vehicle", "type": "Truck2-T", "faction": "Primeva", "back_m": -8000, "left_m": 2000, "name": "West" } },
-    { "act": { "map": "open", "zoom": 16, "center": "unit:Middle" } },
-    { "check": { "path": "map_zoom", "eq": 16 }, "within": 2, "label": "the map is at the zoom asked for" },
+    { "spawn": { "kind": "vehicle", "type": "Truck2-T", "faction": "Primeva", "back_m": -8000, "name": "Truck" } },
+    { "require": { "path": "truth.units.Truck.alive", "eq": true }, "within": 2, "label": "the truck to centre on is alive" },
+    { "act": { "map": "open", "zoom": 16, "center": "unit:Truck" } },
+    { "check": { "custom": { "name": "MapFramedOn", "args": { "unit": "Truck", "km": 5.12, "tol": 3 } } }, "within": 2, "for": 2,
+      "label": "zoom 16 frames 5.12 km with the truck in the middle, and stays there" },
     { "screenshot": { "name": "map_5km" } },
-    { "act": { "map": "open", "zoom": 4, "center": "unit:Middle" } },
-    { "check": { "path": "map_zoom", "eq": 4 }, "within": 2, "label": "an open map takes a new zoom" },
+    { "act": { "map": "open", "zoom": 4, "center": "unit:Truck" } },
+    { "check": { "custom": { "name": "MapFramedOn", "args": { "unit": "Truck", "km": 20.48, "tol": 3 } } }, "within": 2, "for": 2,
+      "label": "zoom 4 frames 20.48 km on the open map" },
     { "screenshot": { "name": "map_20km" } },
   ],
 }

@@ -244,6 +244,11 @@ internal static class Act
             return Plugin.Refuse("the scoreboard is open, where the Map key does nothing");
         }
 
+        if (args.TryGetValue(CommandArgs.Zoom, out var zoom) && InputController.StillRolling is { } rolling)
+        {
+            return Plugin.Refuse($"zoom={zoom}: {rolling}");
+        }
+
         Vector2? centre = null;
         if (args.TryGetValue(CommandArgs.Center, out var center))
         {
@@ -299,7 +304,7 @@ internal static class Act
             AccessTools.FieldRefAccess<DynamicMap, Vector2>("positionOffset")(map) = at - AccessTools.FieldRefAccess<DynamicMap, Vector2>("stationaryOffset")(map);
         }
 
-        if (args.TryGetValue(CommandArgs.Zoom, out var zoom))
+        if (zoom != null)
         {
             map.SetZoomLevel(float.Parse(zoom, CultureInfo.InvariantCulture));
         }
