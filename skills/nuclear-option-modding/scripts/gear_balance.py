@@ -49,7 +49,7 @@ import sys
 from pathlib import Path
 
 G = 9.81
-GRIP = 0.8  # frictionCoef of most stock jets' main legs
+PULL = 0.8  # sideways g to show the roll at: the frictionCoef of most stock jets' main legs, so about all their tyres hold
 
 
 def quat_mul(a, b):
@@ -244,7 +244,7 @@ def stand(jet, mass, centre, pull=0.0, ground=False, start=None):
 
 
 def tips_at(jet, mass, centre, ground, side):
-    """The hardest steady pull to one side (1 or -1), in g, the legs still hold, and the outward roll at the tyres' grip."""
+    """The hardest steady pull to one side (1 or -1), in g, the legs still hold, and the outward roll at PULL."""
     held, state, roll = 0.0, None, None
     for step in range(301):
         pull = step / 100
@@ -252,7 +252,7 @@ def tips_at(jet, mass, centre, ground, side):
         if rest is None or any(s > leg["max_compression"] for s, leg in zip(rest[3], jet["legs"])):
             break
         held, state = pull, (rest[0], math.radians(rest[1]), math.radians(rest[2]))
-        if step == round(GRIP * 100):
+        if step == round(PULL * 100):
             roll = side * rest[2]
     return held, roll
 
@@ -260,12 +260,14 @@ def tips_at(jet, mass, centre, ground, side):
 def uneven(jet):
     """What differs between a left leg and the right one opposite it. Any of it pulls the jet to one side on the ground."""
     found = []
-    order = lambda leg: (round(leg["cast"][2], 1), abs(leg["cast"][0]))
-    left = sorted((leg for leg in jet["legs"] if leg["cast"][0] < -0.1), key=order)
-    right = sorted((leg for leg in jet["legs"] if leg["cast"][0] > 0.1), key=order)
+    left = [leg for leg in jet["legs"] if leg["cast"][0] < -0.1]
+    right = [leg for leg in jet["legs"] if leg["cast"][0] > 0.1]
+    found += [f"{leg['name']}: castPoint {leg['cast'][0]:+.3f} m off the centreline" for leg in jet["legs"] if 0.01 < abs(leg["cast"][0]) <= 0.1]
     if len(left) != len(right):
-        return [f"{len(left)} legs left, {len(right)} right"]
-    for a, b in zip(left, right):
+        return found + [f"{len(left)} legs left, {len(right)} right"]
+    for a in left:
+        b = min(right, key=lambda leg: math.dist((-a["cast"][0], *a["cast"][1:]), leg["cast"]))
+        right.remove(b)
         pair = f"{a['name']} and {b['name']}"
         for axis, x, y in zip(("out", "up", "forward"), (-a["cast"][0], *a["cast"][1:]), b["cast"]):
             if abs(x - y) > 0.01:
@@ -293,11 +295,15 @@ def judge(jet, load, ground):
     share = (centre[2] - main_z) / (nose_z - main_z)
     row = {"mass, kg": mass, "balance point up, m": centre[1], "balance point ahead of mains, m": centre[2] - main_z,
            "track, m": 2 * half, "wheelbase, m": nose_z - main_z, "weight on nose, %": 100 * share}
-    rest = stand(jet, mass, centre)
+    rest = stand(jet, mass, centre, ground=ground)
     if rest is None:
         row["stands"] = "NO: falls over or bottoms out"
         return row
     height, pitch, _, squeeze = rest
+    if any(s > leg["max_compression"] for s, leg in zip(squeeze, jet["legs"])):
+        row["stands"] = "NO: a leg breaks at rest"
+    share = sum(jet["legs"][i]["spring"] * squeeze[i] for i in nose) / (mass * G)
+    row["weight on nose, %"] = 100 * share
     main = jet["legs"][mains[0]]
     worst = lambda group: 100 * max(squeeze[i] / jet["legs"][i]["max_compression"] for i in group)
     carried = mass * (1 - share) / len(mains)
@@ -307,13 +313,14 @@ def judge(jet, load, ground):
             "main damping, share of critical": main["damping"] / (2 * math.sqrt(main["spring"] * carried)),
             "half track / balance height": half / (centre[1] - main_y)}
     held, roll = min((tips_at(jet, mass, centre, ground, side) for side in (1, -1)), key=lambda tip: tip[0])
-    row["tips at, g sideways"] = held
-    row["roll at the tyres' 0.8 grip, deg"] = "tips first" if roll is None else roll
+    row["tips at, g sideways"] = held if held < 3 else "3 or more"
+    row[f"roll at {PULL} g sideways, deg"] = "tips first" if roll is None else roll
     tail = [(math.degrees(math.atan2(y - main_y, main_z - z)), z) for _, y, z in jet.get("low_points", []) if z < main_z - 0.5]
     if tail:
         row["tail strikes at, legs free, deg"] = min(tail)[0]
         drop = main["max_compression"]
-        row["tail strikes at, legs at limit, deg"] = min(math.degrees(math.atan2(y - main_y - drop, main_z - z)) for _, y, z in jet["low_points"] if z < main_z - 0.5)
+        rise, shift = main["up"][1] * drop, main["up"][2] * drop
+        row["tail strikes at, legs at limit, deg"] = min(math.degrees(math.atan2(y - main_y - rise, main_z + shift - z)) for _, y, z in jet["low_points"] if z < main_z - 0.5)
     return row
 
 
@@ -331,7 +338,10 @@ def main():
     for jet in jets:
         loads = jet.get("loads") or [dict(name="empty", fuel=0), dict(name="full fuel", fuel=1)]
         if args.mass and jet is jets[0]:
-            loads = loads + [json.loads(Path(args.mass).read_text(encoding="utf-8")) | dict(name="read in game")]
+            reading = json.loads(Path(args.mass).read_text(encoding="utf-8"))
+            if "mass_kg" not in reading:
+                raise SystemExit(f"{args.mass}: no mass_kg in it, so it isn't an answered call mass: {json.dumps(reading)[:200]}")
+            loads = loads + [reading | dict(name="read in game")]
         for load in loads:
             columns.append((jet["name"], load["name"], judge(jet, load, args.force_point == "ground")))
         if jet.get("guessed_centres"):

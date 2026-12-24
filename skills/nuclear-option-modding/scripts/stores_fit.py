@@ -26,8 +26,9 @@ You write the fit file. "meshes" and "rig" are files beside it:
   boxes     lowest and highest corner of each weapon with its rack, from the point it hangs by, x right, y up, z forward.
             Measure your own weapon or your own export; none are supplied. A name here reads them from another JSON file.
   stations  "at" is the hanging point in x right, y up, z forward; "socket" takes it from the rig file instead.
-  Optional: a station's "sunk_ok" (0.035), "gap" (0.05), "ground" (0.15), "ignore", a pattern of still parts to leave
-  out, and "prefabs", for a weapon whose prefab isn't named after its key, {"gunpod_20mm": "gun_20mm_pod"}.
+  Optional  in a station: "sunk_ok" (0.035). Beside "stations", for all of them: "gap" (0.05), "ground" (0.15),
+            "ignore", a pattern of still parts to leave out, and "prefabs", for a weapon whose prefab isn't named after
+            its key, {"gunpod_20mm": "gun_20mm_pod"}.
 
 The meshes are NumPy arrays in the aircraft's space, gear down and doors and surfaces as they then sit, two for each part:
 corner positions (n x 3) and triangles (m x 3 corner numbers).
@@ -65,7 +66,8 @@ Then every pair of neighbouring stations, for weapons closer than "gap" to each 
 A box is bigger than the weapon in it, so on boxes nothing fails: LOOK marks what only real meshes can settle, and sunk
 isn't judged. A line that is ok on boxes is ok on meshes, except for sunk.
 Stations hang level: a station turned against the airframe isn't handled. Neither is anything that bends or shakes, nor
-two hinges moving at once. A weapon buried whole in the still skin touches no surface, so it isn't seen as sunk.
+two hinges moving at once. A weapon wholly inside a closed part, or a real mesh inside another, touches no
+surface, so it isn't seen.
 """
 import argparse
 import itertools
@@ -172,19 +174,24 @@ class Airframe:
             low, high = np.minimum(low, moved.min(0)), np.maximum(high, moved.max(0))
         return dict(name=name, solid=solid(verts, faces), poses=poses, low=low, high=high, verts=verts)
 
+    def stroke(self, name):
+        """How far a leg's slider carries its wheel up and forward."""
+        r = self.rigs.get(name, {})
+        return (self.axes @ np.array(r["axis"], float) * r["stroke_m"])[1:] if r.get("stroke_m") else np.zeros(2)
+
     def wheels(self):
         """Ground line under the tyres, legs free and squeezed through their stroke, and the main wheels' contact."""
         found = []
         for name, r in self.rigs.items():
             if r["kind"] == "spin":
                 verts = self.join([k for k in self.parts if self.rides(k, name)])[0]
-                found.append((verts[:, 2].mean(), verts[:, 1].min(), self.rigs.get(r["parent"], {}).get("stroke_m", 0)))
+                found.append((verts[:, 2].mean(), verts[:, 1].min(), self.stroke(r["parent"])))
         if not found:
             raise SystemExit("no wheels in the rig file: the ground is found from the hinges of kind spin")
         back = min(z for z, _, _ in found)
         mains = [w for w in found if w[0] < back + 0.5]
         self.main = min(mains, key=lambda w: w[1])
-        self.ground = max(y + stroke for _, y, stroke in found)
+        self.ground = max(y + stroke[0] for _, y, stroke in found)
         self.own_strike = self.strike(self.skin[0])
 
     def strike(self, verts):
@@ -193,7 +200,7 @@ class Airframe:
         behind = verts[:, 2] < z - 0.05
         if not behind.any():
             return np.array([math.inf, math.inf])
-        return np.array([np.degrees(np.arctan2(verts[behind, 1] - y - lift, z - verts[behind, 2])).min() for lift in (0, stroke)])
+        return np.array([np.degrees(np.arctan2(verts[behind, 1] - y - up, z + ahead - verts[behind, 2])).min() for up, ahead in ((0, 0), stroke)])
 
 
 # ---- the weapons
@@ -217,7 +224,9 @@ class UnityFolder:
         root = Path(root)
         folder = lambda kind: root / kind if (root / kind).is_dir() else root  # an export sorts its assets by kind
         self.names = names
-        self.prefabs = {p.stem: p for p in folder("GameObject").rglob("*.prefab")}
+        self.prefabs = {}
+        for p in folder("GameObject").rglob("*.prefab"):
+            self.prefabs.setdefault(p.stem, []).append(p)
         self.meshes = {}
         for meta in folder("Mesh").rglob("*.asset.meta"):
             found = re.search(r"^guid: (\w+)", meta.read_text(encoding="utf-8", errors="replace"), re.M)
@@ -249,7 +258,9 @@ class UnityFolder:
         name = self.names.get(key, key)
         if name not in self.prefabs:
             raise SystemExit(f'no {name}.prefab under the --export folder; name the right one under "prefabs" in the fit file')
-        text = self.prefabs[name].read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+        if len(self.prefabs[name]) > 1:
+            raise SystemExit(f"{key}: more than one {name}.prefab under the --export folder: {', '.join(map(str, self.prefabs[name]))}")
+        text = self.prefabs[name][0].read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
         if re.search(r"^--- !u!(1001 |.* stripped$)", text, re.M):
             raise SystemExit(f"{key}: its prefab holds a nested prefab, whose meshes aren't in the file. Unpack it completely in Unity first")
         cut = re.split(r"\n--- !u!(\d+) &(-?\d+)(?: stripped)?\n", text)
@@ -258,6 +269,8 @@ class UnityFolder:
         owner = lambda body: re.search(r"m_GameObject: \{fileID: (-?\d+)", body)[1]
         home = {owner(b): k for k, (kind, b) in docs.items() if kind == "4"}
         drawn = {owner(b) for kind, b in docs.values() if kind == "23" and "m_Enabled: 1" in b}
+        if any(kind == "137" and "m_Enabled: 1" in b for kind, b in docs.values()):
+            raise SystemExit(f"{key}: its prefab draws a skinned mesh, which this reader can't place. Give it a box and run without --export")
         verts, faces, count = [], [], 0
         for kind, body in docs.values():
             mesh = re.search(r"m_Mesh: \{fileID: -?\d+, guid: (\w+)", body) if kind == "33" else None
@@ -330,6 +343,7 @@ def main():
     fit = json.loads(Path(args.fit).read_text(encoding="utf-8"))
     jet = Airframe(fit, folder)
     need, floor = fit.get("gap", 0.05), fit.get("ground", 0.15)
+    reach = max(0.5, 2 * need)
     unity = UnityFolder(args.export, fit.get("prefabs", {})) if args.export else None
     boxes = fit.get("boxes", {})
     if isinstance(boxes, str):
@@ -350,14 +364,14 @@ def main():
             verts = verts + at
             shape = solid(verts, faces)
             hung[station["name"], key] = (verts, shape)
-            gap, what = least_gap(jet, verts, shape, 0.5, not unity)
+            gap, what = least_gap(jet, verts, shape, reach, not unity)
             sink = sunk(jet, shape)
             off = verts[:, 1].min() - jet.ground
             hit = jet.strike(verts)
             bad = [w for w, wrong in (("moving", gap < need), ("sunk", unity and sink > station.get("sunk_ok", 0.035)), ("ground", off < floor), ("strike", np.any(hit < jet.own_strike))) if wrong]
             fails += bool(bad)
             if bad or args.all or gap < 2 * need:
-                moving = f"touches {what}" if not gap else f"{gap * 1000:.0f} from {what}" if what else "over 500"
+                moving = f"touches {what}" if not gap else f"{gap * 1000:.0f} from {what}" if what else f"over {reach * 1000:.0f}"
                 print(f"{word + ' ' + ','.join(bad) if bad else 'ok':22s} {station['name']:14s} {key:26s} moving {moving}; sunk {sink * 1000:.0f}; ground {off * 1000:.0f}; "
                       f"strike {'never' if hit[0] == math.inf else f'{hit[0]:.1f} deg, {hit[1]:.1f} squeezed'}")
 
