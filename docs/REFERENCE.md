@@ -737,7 +737,9 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   Set-Content run.ps1 "& '<repo>\.cache\tools\no-agentic.exe' run client.scenario.jsonc --join '@host.txt' *> run.out; exit `$LASTEXITCODE"
   $action = New-ScheduledTaskAction -Execute 'pwsh.exe' -WorkingDirectory $PWD.Path -Argument "-NoProfile -File `"$PWD\run.ps1`""
   $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive
-  Register-ScheduledTask -TaskName no-agentic-run -Action $action -Principal $principal -Force | Out-Null
+  # Without this a task runs at priority 7, below normal, and the runner and the game inherit it.
+  $settings = New-ScheduledTaskSettingsSet -Priority 4
+  Register-ScheduledTask -TaskName no-agentic-run -Action $action -Principal $principal -Settings $settings -Force | Out-Null
   Start-ScheduledTask -TaskName no-agentic-run
   # 267009 is running, 267011 not started yet; then the run's exit code, or Task Scheduler's own code when the task couldn't run.
   while ((Get-ScheduledTaskInfo -TaskName no-agentic-run).LastTaskResult -in 267009, 267011) { Start-Sleep 5 }
