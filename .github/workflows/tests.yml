@@ -10,7 +10,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - run: pwsh -File tests/Install-Local.Tests.ps1
       - run: dotnet run --project tests/NoAgenticFramework.Tests -c Release
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pwsh -File tests/Install-Local.Tests.ps1
       - run: python -m pip install Pillow
       - run: python tools/test_screenshot_strip.py

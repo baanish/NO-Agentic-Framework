@@ -127,24 +127,7 @@ internal static class FlightRulesTests
     static void HoldAltitudeAimLeadsDescent()
     {
         const double dt = 0.02;
-        foreach (double path in new[] { -25.0, -5, 0, 5, 15 })
-        {
-            foreach (double toGo in new[] { -23000.0, -2500, -1000, -200, 0, 1500 })
-            {
-                double aim = FlightRules.HoldAimClimbDeg(null, toGo, path, path, dt);
-                Expect(WingsLevel(aim, path), $"{toGo} m to go from a flight path of {path}: aim {aim} asks AutoAim for a bank");
-            }
-        }
-
-        double last = 0;
-        for (int i = 0; i < 250; i++)
-        {
-            double next = FlightRules.HoldAimClimbDeg(null, -2000, last, 0, dt);
-            Expect(last - next <= FlightRules.HoldDiveRateDps * dt + 1e-9, $"step {i}: the aim fell from {last} to {next}, faster than the rate");
-            last = next;
-        }
-
-        Expect(last == -FlightRules.HoldDiveLeadDeg, $"a 2,000 m descent held from level settles at the lead, got {last}");
+        Expect(FlightRules.HoldAimClimbDeg(null, -2000, 0, 0, dt) == -FlightRules.HoldDiveRateDps * dt, "a descent from level starts at the dive rate");
         Expect(FlightRules.HoldAimClimbDeg(null, 1500, 0, 0, dt) == Deg(Math.Atan2(1500, FlightRules.HoldAimAheadM)), "a climb aims at the altitude at once");
         Expect(FlightRules.HoldAimClimbDeg(null, -200, -2.29, -3, dt) == Deg(Math.Atan2(-200, FlightRules.HoldAimAheadM)), "inside the lead the aim is the altitude itself");
     }

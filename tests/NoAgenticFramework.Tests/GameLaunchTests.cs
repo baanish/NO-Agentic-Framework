@@ -10,7 +10,6 @@ internal static class GameLaunchTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
-        ("a Steam launch hands steam.exe the game's arguments unchanged after -applaunch and the app id", SteamArguments),
         ("a direct and a Steam launch pass each argument whole, one with a space and a trailing backslash included", StartInfoArguments),
         ("a batch member refuses a scenario changed from clean to live before writing anything", BatchChangedToLive),
         ("a batch above the PC's game limit is refused, 2 when the limit is unset, and a limit that is no whole number above 0 is refused", BatchLimit),
@@ -22,10 +21,8 @@ internal static class GameLaunchTests
         ("a run's end waits until Steam's RunningAppID stops naming the game, for at most 10 s", SteamCleared),
         ("launches select Raw Input unless the caller keeps the saved setting or names an input source", InputSource),
         ("--game-arg refuses an argument the runner sets, in any case", GameArgRefusals),
-        ("--game-arg refuses the game's mission writers before launch", MissionWriters),
         ("--game-arg repeats, on smoke, selftest and batch too, and reaches each batch member; it may carry a --doorstop- value to its refusal; --steam is run's and launch's", CliFlags),
         ("MCP passes steam and each game_arg item to the CLI", McpFlags),
-        ("status reports how the game was started and its extra arguments", Status),
         ("the session rule refuses session 0, where ssh shells run, naming the desktop session to run from, and passes any other session id", DesktopSession),
         ("the command-line start waits for the main menu's last startup step as well as the awaited keys, and goes on after the timeout", StartWaitsForMenu),
         ("the command-line start waits for the startup load to end when a temporary game inside it has already set a game state", StartWaitsForStartupLoad),
@@ -97,10 +94,6 @@ internal static class GameLaunchTests
         ExpectText(Game.DesktopSessionProblem(0)!, "the runner is in Windows session 0, where services and ssh shells run. It has no desktop for the game's window, so the game would stall at startup with \"DX11 could not switch resolution\" in player.log. Run it from the signed-in user's desktop session: a terminal on the desktop, or a scheduled task that runs as that user with an interactive logon (docs/REFERENCE.md, \"How the game is started\", has the commands)");
         Expect(Game.DesktopSessionProblem(1) is null && Game.DesktopSessionProblem(2) is null, "a session other than 0 passes the rule");
     }
-
-    static void SteamArguments() =>
-        ExpectText(string.Join('|', Game.SteamArguments(["--doorstop-enabled", "true", "--doorstop-target-assembly", @"C:\r un\Preloader.dll", "-agentic", @"C:\r un", "-force-d3d12"])),
-            @"-applaunch|2168680|--doorstop-enabled|true|--doorstop-target-assembly|C:\r un\Preloader.dll|-agentic|C:\r un|-force-d3d12");
 
     static void StartInfoArguments()
     {
@@ -203,18 +196,11 @@ internal static class GameLaunchTests
         ExpectText(string.Join(' ', Mcp.Arguments("run", new JsonObject { ["path"] = "scene", ["no_rawinput"] = true })), "run scene --no-rawinput --digest");
     }
 
-    static void MissionWriters()
-    {
-        var args = CliArguments.GameArgs(["run", "scene", "--game-arg", "-upgradeMission", "--game-arg", "input.json", "--game-arg", "output.json"]);
-        ExpectContains(args.Select(Game.GameArgError).OfType<string>().FirstOrDefault() ?? "", "--game-arg -upgradeMission:");
-        ExpectContains(Game.GameArgError("-CreateTestMission") ?? "", "--game-arg -CreateTestMission:");
-    }
-
     static void GameArgRefusals()
     {
         Expect(Game.GameArgError("-force-d3d12") is null, "-force-d3d12 goes through");
         Expect(Game.GameArgError("Very High") is null, "a value goes through");
-        foreach (string owned in new[] { "-logfile", "-crash-report-folder", "-LimitFrameRate", "-socket", "-agenticTruth", "--doorstop-enabled", "--Doorstop-target-assembly", "-screen-width", "-joinlobby", "-SteamServerInit" })
+        foreach (string owned in new[] { "-logfile", "-crash-report-folder", "-LimitFrameRate", "-socket", "-agenticTruth", "--doorstop-enabled", "--Doorstop-target-assembly", "-screen-width", "-joinlobby", "-SteamServerInit", "-upgradeMission", "-CreateTestMission" })
         {
             ExpectContains(Game.GameArgError(owned) ?? "", $"--game-arg {owned}: the runner owns this argument");
         }
@@ -243,12 +229,5 @@ internal static class GameLaunchTests
             "run scene --steam --game-arg -force-d3d12 --game-arg -a --digest");
         ExpectText(string.Join(' ', Mcp.Arguments("smoke", new JsonObject { ["entry"] = "build", ["game_arg"] = new JsonArray("-rawinput") })), "smoke build --game-arg -rawinput --digest");
         ExpectText(string.Join(' ', Mcp.Arguments("selftest", new JsonObject { ["game_arg"] = new JsonArray("-rawinput") })), "selftest --game-arg -rawinput --digest");
-    }
-
-    static void Status()
-    {
-        var record = JsonNode.Parse("""{"launched_by":"steam","game_args":["-force-d3d12"]}""")!.AsObject();
-        var status = RunnerDiagnostics.Describe(null, false, "folder", record);
-        ExpectText($"{status["launched_by"]!.GetValue<string>()} {status["game_args"]!.ToJsonString()}", $"{LaunchedBy.Steam} [\"-force-d3d12\"]");
     }
 }

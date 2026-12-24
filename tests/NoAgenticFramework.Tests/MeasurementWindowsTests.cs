@@ -5,7 +5,6 @@ using static NoAgenticFramework.Tests.Program;
 
 namespace NoAgenticFramework.Tests;
 
-// tests/Verify-MeasurementMutations.ps1 reruns these assertions with their guarded production rules broken.
 internal static class MeasurementWindowsTests
 {
     public static readonly (string Name, Action Test)[] All =

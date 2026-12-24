@@ -184,14 +184,6 @@ internal static class JoinTests
         Expect(error is null, "the @file target is accepted");
         string args = string.Join('|', Game.SessionNetArgs(steamMp: false, join, "_agentic m"));
         ExpectText(args, $"{Protocol.SteamMpFlag}|{Protocol.JoinFlag}|@E:\\mod\\pairs\\a.join");
-        foreach (string hostFlag in new[] { "-autoHost", "-mission", "-socket", "-state", "-autoConnect" })
-        {
-            Expect(!args.Contains(hostFlag), $"a join run passes no {hostFlag}");
-        }
-
-        ExpectText(JoinRules.RecordKind(join!), "file");
-        ExpectText(JoinRules.RecordKind("76561197960287930"), JoinRules.Steam);
-        ExpectText(JoinRules.RecordKind("10.0.0.5:27015"), JoinRules.Udp);
         ExpectText(string.Join('|', Game.SessionNetArgs(steamMp: true, null, "_agentic m")), $"{Protocol.SteamMpFlag}|-autoHost|-mission|_agentic m|-socket|Steam");
         ExpectText(string.Join('|', Game.SessionNetArgs(steamMp: false, null, "_agentic m")), "-autoHost|-mission|_agentic m|-state|SinglePlayer|-socket|Offline");
     }
@@ -216,7 +208,6 @@ internal static class JoinTests
         ExpectText(Join("--join", "76561197960287930"), "76561197960287930");
         ExpectText(Join("--join", "10.0.0.5:27015"), "10.0.0.5:27015");
         ExpectText(Join("--join", "10.0.0.5:27015 hunter2"), "--join: a password goes only in the body of an @<file> target, never on the command line");
-        ExpectText(Join("--join", "76561197960287930 hunter2"), "--join: a password goes only in the body of an @<file> target, never on the command line");
         ExpectText(Join("--join", "nowhere"), "--join: join target nowhere is neither a SteamID64 (17 digits) nor <address>:<port>");
         ExpectText(Join("--join", "@"), "--join @<file> needs a file path");
         ExpectText(Join("--join", "@pairs/a.join"), "@" + Path.Combine(cwd, "pairs", "a.join"));

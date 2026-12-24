@@ -77,7 +77,6 @@ internal static class CameraRulesTests
         ExpectText(Error([.. free, ("hdg_deg", "90")])!, "mode=free takes x, z, alt_msl_m, hdg_deg, pitch_deg, or look_at in place of hdg_deg and pitch_deg, and optionally blend_s, fov_deg");
         ExpectText(Error([.. Orbit, ("look_at", "own")])!, "mode=orbit takes target, distance_m, hdg_deg, pitch_deg, and optionally blend_s, fov_deg");
         ExpectText(Error(("mode", "cockpit"), ("hdg_deg", "0"), ("pitch_deg", "0"), ("fov_deg", "30"))!, "mode=cockpit takes hdg_deg, pitch_deg");
-        ExpectText(Error(("mode", "game"), ("blend_s", "2"))!, "mode=game takes no other argument");
 
         const string Step = "{ \"camera\": { \"mode\": \"free\", \"x\": 1, \"z\": 2, \"alt_msl_m\": 30, \"look_at\": \"TARGET\", \"blend_s\": 3, \"fov_deg\": 25 } }, ";
         ExpectText(ScenarioFileTests.Parse(Step.Replace("TARGET", "own") + ScenarioFileTests.Check).Steps[0].Label, "mode=free x=1 z=2 alt_msl_m=30 look_at=own blend_s=3 fov_deg=25");

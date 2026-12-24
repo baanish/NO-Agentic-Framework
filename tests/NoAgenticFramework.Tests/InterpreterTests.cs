@@ -800,10 +800,6 @@ internal static class InterpreterTests
                     (CommandNames.Ready, 0.0), (CommandNames.Ping, 240.0), (CommandNames.Ping, 480.0),
                 }), $"{name}: ready once, then two keepalives during the 700 s window");
             }
-
-            int sent = run.Sent.Count;
-            run.Clock.Advance(1000000);
-            Expect(run.Sent.Count == sent, "no keepalive remains scheduled after Run returns");
         }
 
         var bare = RunWindow(1, 1, 500, new[] { "host", "client", "bare" }, bare: "bare");

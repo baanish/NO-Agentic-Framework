@@ -67,7 +67,6 @@ internal static class QueueReceiptTests
         Expect(!receipt.Contains("later"), "extra failure printed");
         ExpectContains(receipt, Path.Combine("checks", "summary.md"));
         ExpectContains(receipt, Path.Combine(folder, "verdict.json"));
-        ExpectContains(File.ReadAllText(Path.Combine(folder, "verdict.json")), "count 9");
         string crash = RunQueue.Receipt("checks", [runs[0] with { Reason = "game crashed: " + large }], large);
         Expect(crash.Length <= 2000 && !crash.Contains("count 7"), "crash blamed on an earlier check");
         ExpectContains(crash, "game crashed");

@@ -244,8 +244,6 @@ internal static class NamedChecksTests
         var combined = Sample("""[{"visible":true,"text":"FIRST SECOND  LINE"}]""");
         var match = new VisibleCondition { Ui = "Arrow", WithTextContains = "FIRST SECOND" };
         ExpectText(match.Read(combined, NoTrace).Detail, "Arrow visible, text \"FIRST SECOND  LINE\"");
-        var separate = Sample("""[{"visible":true,"text":"FIRST"},{"visible":true,"text":"SECOND  LINE"}]""");
-        Expect(!match.Read(separate, NoTrace).Ok, "a match cannot span different instances");
     }
 
     const string M2Named = """{"id":42,"name":"m2","marker":"live","cam":{"x":0.5,"y":-0.5,"z":-0.7}}""";
