@@ -118,7 +118,7 @@ internal sealed class Observation
         : EventNames.Subscribed.Where(n => (n != EventNames.MissileEnd || detonatePatched) && (n is not (EventNames.Damage or EventNames.PartDetached) || parts.Count > 0)
             && (n != EventNames.PartDetached || attachBroken != null)))
         .Concat(finishPatched ? new[] { EventNames.MissionEnd } : Enumerable.Empty<string>())
-        .Concat(killPatched && NetworkManagerNuclearOption.i != null && NetworkManagerNuclearOption.i.Server.Active ? new[] { EventNames.Kill } : Enumerable.Empty<string>());
+        .Concat(killPatched && NetworkManagerNuclearOption.IsLoaded && NetworkManagerNuclearOption.i.Server.Active ? new[] { EventNames.Kill } : Enumerable.Empty<string>());
 
     /// <summary>The subscriptions are on this aircraft, its parts included; <c>ready</c> waits for it.</summary>
     public bool IsBound(Aircraft aircraft) => bound == aircraft && parts.Count > 0;
