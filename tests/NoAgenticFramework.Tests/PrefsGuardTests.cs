@@ -13,6 +13,8 @@ internal static class PrefsGuardTests
     {
         ("a game that writes before it has its private PlayerPrefs is ended at once, and what it wrote is put back", NoCopy),
         ("a game slow to make its private PlayerPrefs plays on, and one that never does is ended when the wait is over", SlowStart),
+        ("what the player's own game changed before Steam started the test game doesn't end the test game, and a change after it does", ChangedInSteamWait),
+        ("a game Steam started is ended when the player's settings can't be read", UnreadableAfterSteam),
         ("a game that says why it has no private PlayerPrefs has that told, and one that is ready plays on", CopyState),
         ("a game whose launch fails while it is watched, here on a locked export, is ended", WatchFails),
         ("while the player's own game runs, only values that still hold what the test game wrote are put back", PlayerRuns),
@@ -46,6 +48,43 @@ internal static class PrefsGuardTests
         late.Wait();
 
         ExpectContains(Refused(new PrefsGuard(pc.Folder("silent"), pc.Folder("silent")), pc.Start(), waitMs: 200), "0 PlayerPrefs values it wrote were put back");
+    }
+
+    static void ChangedInSteamWait()
+    {
+        using var pc = new SharedPcTests.Pc();
+        PrefsGuard Started(string run)
+        {
+            var guard = new PrefsGuard(run, run);
+            pc.Start();
+            SharedPcTests.Pc.PlayByHand(DateTime.UtcNow);
+            SharedPcTests.Pc.SetPref("Width_h1", run.Length);
+            return guard;
+        }
+
+        string run = pc.Folder("run");
+        var steam = Started(run);
+        var ready = Task.Delay(500).ContinueWith(_ => File.WriteAllText(Path.Combine(run, Protocol.PrivatePrefsState), Protocol.PrivatePrefsReady));
+        Expect(!steam.AwaitCopy(pc.Start(), steam: true).HasExited, "the test game plays on");
+        ready.Wait();
+
+        var late = Started(pc.Folder("other"));
+        var change = Task.Delay(500).ContinueWith(_ => SharedPcTests.Pc.SetPref("Session_h3", 1));
+        var took = System.Diagnostics.Stopwatch.StartNew();
+        ExpectContains(Refused(late, pc.Start(), waitMs: 20_000, steam: true), "so the game was ended");
+        change.Wait();
+        Expect(took.Elapsed.TotalSeconds < 10, "it is ended at the change");
+    }
+
+    static void UnreadableAfterSteam()
+    {
+        using var pc = new SharedPcTests.Pc();
+        string run = pc.Folder("run");
+        var guard = new PrefsGuard(run, run);
+        var game = pc.Start();
+        Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(Game.PrefsKey);
+        ExpectContains(Refused(guard, game, waitMs: 200, steam: true), "does not exist");
+        Expect(game.HasExited, "the game nobody was handed is gone");
     }
 
     static void CopyState()
@@ -151,11 +190,11 @@ internal static class PrefsGuardTests
         Expect(!Directory.Exists(mission), "the mission folder goes");
     }
 
-    static string Refused(PrefsGuard guard, System.Diagnostics.Process game, int waitMs)
+    static string Refused(PrefsGuard guard, System.Diagnostics.Process game, int waitMs, bool steam = false)
     {
         int before = PrefsGuard.CopyWaitMs;
         PrefsGuard.CopyWaitMs = waitMs;
-        try { guard.AwaitCopy(game); }
+        try { guard.AwaitCopy(game, steam); }
         catch (HarnessException e) { return e.Message; }
         finally { PrefsGuard.CopyWaitMs = before; }
         throw new Exception("the launch was not refused");

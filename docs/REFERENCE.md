@@ -751,9 +751,11 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   `steam.exe -applaunch 2168680 <the runner's arguments>`, as Steam's Play button does: Steam's
   overlay comes up with its FPS counter, and the player's own Steam launch options apply. The
   runner's arguments arrive unchanged, so the tier, mission, window, frame cap, ready gate, session
-  lock and restore are the same. The game's PID is the NuclearOption process that appears within 60
-  s of the launch; none is INCONCLUSIVE `harness:`. Refused with `peers`: Steam starts one copy of
-  the game per account.
+  lock and restore are the same. The game is the NuclearOption process whose command line names this
+  run's `player.log`, within 60 s of the launch; none is INCONCLUSIVE `harness:`. Any other game that
+  starts meanwhile, or one whose command line can't be read, counts as the player's own: the runner
+  never watches or closes it, and names it when this run's game doesn't come. Refused with `peers`:
+  Steam starts one copy of the game per account.
 - `--steam` is not `--steam-mp`. `--steam` changes only how the game process is started, and the run
   stays offline single player; `--steam-mp` changes how the mission is hosted. Either goes without
   the other.
@@ -2474,11 +2476,11 @@ only the command that needs it, and `ready` names it.
   `prefs.hive`, points Unity's two calls that open the key at the copy, writes `ready` to
   `prefs-private.txt`, and then starts BepInEx. Only the game's own key path is redirected: Steam, the
   graphics driver and mods that use the registry see the real one.
-- The runner checks both sides of every launch. If the player's key changes before the game has its
-  copy, the runner ends the game at once, and it ends one that has no copy after 30 s. The game then
-  writes its PID through Unity's PlayerPrefs, which must be in `prefs.hive` and never in the player's key.
-  If either check fails, the runner ends the game and puts back what it wrote, and the run is
-  INCONCLUSIVE `harness:`. While the player's own game runs, it puts back only values that still hold
+- The runner checks both sides of every launch. If the player's key changes after the game starts and
+  before it has its copy, the runner ends the game at once, and it ends one that has no copy after
+  30 s. The game then writes its PID through Unity's PlayerPrefs, which must be in `prefs.hive` and
+  never in the player's key. If either check fails, the runner ends the game and puts back what it
+  wrote, and the run is INCONCLUSIVE `harness:`. While the player's own game runs, it puts back only values that still hold
   what the test game wrote, and names the others it left.
 - An export of the key, `prefs.reg` and `prefs.json` in the run, batch or shared session's folder,
   exists only from just before a launch until that game has its copy. A session that ended with one
@@ -2506,8 +2508,8 @@ the game during a recording is recorded too; any agent may run it.
 ### One game at a time
 
 - The runner refuses while any Nuclear Option runs, and kills only the PID it launched (a group's or
-  a batch's, only its own PIDs). Under `--steam` that is the NuclearOption process that appeared
-  after the launch, never Steam.
+  a batch's, only its own PIDs). Under `--steam` that is the NuclearOption process whose command
+  line names the run's `player.log`, never Steam or the player's own game.
 - It checks again right before every launch for a game it didn't start, the owner's own, and refuses
   naming its PID: wait for it to end or close it. There is no override.
 - Runs that all pass `--share` play side by side ("Runs that share one PC"). A sibling's game counts

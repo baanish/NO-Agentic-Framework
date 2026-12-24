@@ -73,16 +73,21 @@ internal sealed class PrefsGuard
         DeleteExport(export);
     }
 
-    /// <summary>Waits until the game just started has its private copy; otherwise ends it, puts back what it wrote and throws.</summary>
-    internal Process AwaitCopy(Process game)
+    /// <summary>
+    /// Waits until the game just started has its private copy; otherwise ends it, puts back what it wrote and throws. Under
+    /// <paramref name="steam"/> what changed before now isn't the game's: Steam took a while to start it, the player's own game
+    /// may have run meanwhile, and Unity first opens the key seconds from now.
+    /// </summary>
+    internal Process AwaitCopy(Process game, bool steam = false)
     {
         string state = Path.Combine(dir, Protocol.PrivatePrefsState), said = "";
         bool ready = false;
         try
         {
+            var atStart = steam ? Look() : before;
             for (var wait = Stopwatch.StartNew(); said.Length == 0 && wait.ElapsedMilliseconds < CopyWaitMs; Thread.Sleep(50))
             {
-                bool changed = Differs(Look()), exited = game.HasExited;
+                bool changed = Differs(Look(), atStart), exited = game.HasExited;
                 try { said = File.Exists(state) ? File.ReadAllText(state) : ""; }
                 catch (IOException) { }
 
@@ -152,10 +157,10 @@ internal sealed class PrefsGuard
     /// <summary>Whether the key holds something no-agentic's games wrote, for a game that ended before it had shown where its writes land.</summary>
     internal bool Changed()
     {
-        return Look().ContainsKey(Mark) || Differs(ours);
+        return Look().ContainsKey(Mark) || Differs(ours, before);
     }
 
-    bool Differs(Dictionary<string, Game.RegValue> values) => values.Count != before.Count || values.Any(v => before.GetValueOrDefault(v.Key) != v.Value);
+    static bool Differs(Dictionary<string, Game.RegValue> values, Dictionary<string, Game.RegValue> from) => values.Count != from.Count || values.Any(v => from.GetValueOrDefault(v.Key) != v.Value);
 
     /// <summary>Read before asking whether the player has played: his game logs from its first moment, seconds before it opens PlayerPrefs.</summary>
     Dictionary<string, Game.RegValue> Look()

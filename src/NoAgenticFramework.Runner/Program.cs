@@ -1008,7 +1008,7 @@ internal static class Program
                     if (OperatorStop() is not null) throw new OperationCanceledException();
                     Game.RefuseOwnerGame([.. ours, .. siblings]);
                     peer.Prefs = new PrefsGuard(batchDir ?? runDir, peer.Dir);
-                    return peer.Prefs.AwaitCopy(Game.Launch(gameDir, args, options.Steam, () => options.OnAttempt?.Invoke(runDir, true)));
+                    return peer.Prefs.AwaitCopy(Game.Launch(gameDir, args, options.Steam, () => options.OnAttempt?.Invoke(runDir, true)), options.Steam);
                 }
                 peer.Game = share is not null ? share.Launch(peer.Channel!.Port, Start) : batchDir is null ? Start([]) : BatchRun.LaunchMember(batchDir, Start);
                 if (peer == host)
