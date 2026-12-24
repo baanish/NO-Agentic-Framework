@@ -232,15 +232,17 @@ internal static class ScreenshotCamera
                 next.FromPos = Quaternion.Inverse(frame) * End(next) * new Vector3(0f, 0f, -0.1f);
             }
 
-            next.FromTurn = Quaternion.Inverse(Centred(next.FromPos, next.FromUp)) * local;
+            var centred = Centred(next.FromPos, next.FromUp);
+            next.FromTurn = Quaternion.Inverse(centred) * local;
             var priorFrame = Tracked(unit) ? Frame(next, last.Frame) : frame;
             var priorPos = Quaternion.Inverse(priorFrame) * PreviousOffset(unit);
             var priorLook = Quaternion.Inverse(priorFrame) * previousRot;
             var priorUp = priorLook * Vector3.up;
-            var priorTurn = Quaternion.Inverse(Centred(priorPos, priorUp)) * priorLook;
+            var priorCentred = Centred(priorPos, priorUp);
+            var priorTurn = Quaternion.Inverse(priorCentred) * priorLook;
             next.RadiusStep = next.FromPos.magnitude - priorPos.magnitude;
-            next.OrbitStep = priorPos.sqrMagnitude > 0.01f ? Quaternion.FromToRotation(priorPos, next.FromPos) : Quaternion.identity;
-            next.UpStep = Quaternion.FromToRotation(priorUp, next.FromUp);
+            next.OrbitStep = centred * Quaternion.Inverse(priorCentred);
+            next.UpStep = local * Quaternion.Inverse(priorLook);
             next.TurnStep = next.FromTurn * Quaternion.Inverse(priorTurn);
             Keep(next);
         }
