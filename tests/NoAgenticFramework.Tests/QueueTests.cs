@@ -239,6 +239,9 @@ internal static class QueueTests
         var (runs, stopped) = RunQueue.Drive([], () => Queue("nightly.queue"), () => saved.Count > 0, () => false, Pass, r => saved.Add(r.Count));
         ExpectText(stopped ?? "null", "Stopped before line 4: the queue folder holds a stop file.");
         ExpectText(string.Join(" ", saved), "1");
+        bool asked = false;
+        ExpectText(RunQueue.Drive([], () => "last", () => asked, () => false, l => throw new Exception("the line ran"), _ => { }, () => { asked = true; return null; }).Stopped ?? "null",
+            "Stopped before line 1: the queue folder holds a stop file.");
         ExpectText(RunQueue.Summary("nightly.queue", runs.Select(r => r with { Seconds = 64.2 }).ToList(), stopped), string.Join(Environment.NewLine,
             "Queue nightly.queue: 1 run, 1 PASS.",
             "Stopped before line 4: the queue folder holds a stop file.",

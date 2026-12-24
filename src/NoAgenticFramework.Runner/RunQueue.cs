@@ -228,7 +228,8 @@ public static class RunQueue
 
     /// <summary>
     /// Runs the queue: before each run reads the file again (<paramref name="read"/>) and starts its first line not yet run, saving
-    /// every run as it ends. Ends when every line has run, or before the next run on a stop file or Ctrl+C, with why it stopped.
+    /// every run as it ends. Ends when every line has run, or before the next run on a stop file or Ctrl+C, with why it stopped; both
+    /// are looked for after <paramref name="pcBusy"/>, which can wait for another run.
     /// A queue started again that runs nothing, every line already run or none listed, ends with why too, so its exit code is 2 and not the earlier runs'.
     /// </summary>
     public static (List<QueueRun> Runs, string? Stopped) Drive(IEnumerable<QueueRun> done, Func<string> read, Func<bool> stopRequested, Func<bool> cancelled,
@@ -241,8 +242,9 @@ public static class RunQueue
         while (Next(lines = Lines(read()), runs) is { } line)
         {
             if (rerun && runs.Count == 0) save([.. pending]);
+            string? busy = pcBusy?.Invoke();
             if (stopRequested()) return (runs, $"Stopped before line {line.Number}: the queue folder holds a {StopFile} file.");
-            if (pcBusy?.Invoke() is { } busy) return (runs, $"Stopped before line {line.Number}: {busy}.");
+            if (busy is not null) return (runs, $"Stopped before line {line.Number}: {busy}.");
             if (cancelled()) return (runs, $"Stopped before line {line.Number}: Ctrl+C.");
 
             var started = DateTime.UtcNow;
