@@ -518,7 +518,7 @@ public static partial class Game
     /// Starts the game; it takes the foreground about 3 s later whatever the launch flags, which <see cref="Minimize"/> or
     /// <see cref="HandBackFocus"/> undoes. ShellExecute, so the game inherits none of the runner's handles. With
     /// <paramref name="steam"/> (<c>--steam</c>) the process started here is Steam's, which hands the arguments to the
-    /// running client and exits, and the game's own PID is the NuclearOption process that appears next.
+    /// running client and exits, and the game is the process <see cref="SteamGamePid"/> finds.
     /// </summary>
     public static Process Launch(string gameDir, IReadOnlyList<string> arguments, bool steam = false, Action? onLaunch = null)
     {
@@ -529,13 +529,12 @@ public static partial class Game
             return process;
         }
 
-        var before = RunningGamePids();
         string steamExe = Path.Combine(SteamDir() ?? throw new HarnessException(@"--steam: Steam's folder is not in HKCU\Software\Valve\Steam (SteamPath); run without --steam"), "steam.exe");
         using (Process.Start(StartInfo(gameDir, arguments, steamExe)))
         {
         }
 
-        int pid = NewGamePid(before, RunningGamePids, Thread.Sleep);
+        int pid = SteamGamePid(arguments, RunningGamePids, CommandLine, Thread.Sleep);
         onLaunch?.Invoke();
         var game = Process.GetProcessById(pid);
 
@@ -562,16 +561,26 @@ public static partial class Game
     const int SteamPollMs = 250;
 
     /// <summary>
-    /// The PID of the first NuclearOption process <paramref name="running"/> lists that <paramref name="before"/>, the list
-    /// taken before Steam was asked, did not, polled until <see cref="SteamStartWaitS"/> runs out; then a <c>harness:</c> error.
+    /// The PID of the NuclearOption process whose command line names the <c>-logFile</c> of <paramref name="arguments"/>, a path in
+    /// this run's own folder, polled until <see cref="SteamStartWaitS"/> runs out; then a <c>harness:</c> error. The player can
+    /// start the game while Steam starts this one, so any other game, or one whose command line can't be read, counts as the
+    /// player's and is never touched.
     /// </summary>
-    internal static int NewGamePid(IReadOnlyCollection<int> before, Func<IReadOnlyList<int>> running, Action<int> sleep)
+    internal static int SteamGamePid(IReadOnlyList<string> arguments, Func<IReadOnlyList<int>> running, Func<int, string?> commandLine, Action<int> sleep)
     {
+        string logFile = arguments.SkipWhile(a => a != "-logFile").ElementAt(1);
         for (int waitedMs = 0; ; waitedMs += SteamPollMs)
         {
-            if (running().FirstOrDefault(pid => !before.Contains(pid)) is var pid and not 0)
+            var games = running().Select(pid => (Pid: pid, Line: commandLine(pid))).ToList();
+            if (games.FirstOrDefault(g => g.Line?.Contains(logFile, StringComparison.OrdinalIgnoreCase) == true).Pid is var pid and not 0)
             {
                 return pid;
+            }
+
+            if (waitedMs >= SteamStartWaitS * 1000 && games.Count > 0)
+            {
+                throw new HarnessException($"--steam: this run's game did not appear within {SteamStartWaitS} s of steam.exe -applaunch {SteamAppId}. Another Nuclear Option runs and was left alone: "
+                    + string.Join(", ", games.Select(g => $"PID {g.Pid}, {(g.Line is null ? "whose command line can't be read" : "which this run did not start")}")) + ". Close it, then run again");
             }
 
             if (waitedMs >= SteamStartWaitS * 1000)
@@ -584,6 +593,30 @@ public static partial class Game
             sleep(SteamPollMs);
         }
     }
+
+    /// <summary>A process's command line, or null when Windows doesn't give it: the process has exited, or runs as another user.</summary>
+    internal static string? CommandLine(int pid)
+    {
+        const int queryLimitedInformation = 0x1000, commandLineInformation = 60, size = 16 + ushort.MaxValue;
+        using var process = OpenProcess(queryLimitedInformation, false, pid);
+        var text = Marshal.AllocHGlobal(size);
+        try
+        {
+            // A UNICODE_STRING: its length in bytes, then at offset 8 where its characters are.
+            return NtQueryInformationProcess(process, commandLineInformation, text, size, out _) != 0 ? null
+                : Marshal.PtrToStringUni(Marshal.ReadIntPtr(text, 8), (ushort)Marshal.ReadInt16(text) / 2);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(text);
+        }
+    }
+
+    [DllImport("kernel32.dll")]
+    static extern SafeProcessHandle OpenProcess(int access, bool inherit, int pid);
+
+    [DllImport("ntdll.dll")]
+    static extern int NtQueryInformationProcess(SafeProcessHandle process, int information, IntPtr result, int size, out int length);
 
     /// <summary>
     /// How long a run's end waits, once the game has exited, for Steam to stop naming it in HKCU\Software\Valve\Steam

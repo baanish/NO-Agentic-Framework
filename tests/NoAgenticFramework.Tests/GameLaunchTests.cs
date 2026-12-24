@@ -16,7 +16,9 @@ internal static class GameLaunchTests
         ("a batch above the PC's game limit is refused, 2 when the limit is unset, and a limit that is no whole number above 0 is refused", BatchLimit),
         ("the launch flag for hiding the join notice goes only to the opted-in offline game", HideJoinNotice),
         ("each throttle setting a scenario names becomes its flag with 1 or 0, and one it leaves out adds nothing", ThrottleSettings),
-        ("a Steam launch's game is the first NuclearOption process not running before it, or a harness error after the bounded wait", NewGamePid),
+        ("a Steam launch's game is the one whose command line names the run's log, whether the player's own starts before or after it", SteamGame),
+        ("a Steam launch that finds no game of its own ends harness: after the bounded wait, and leaves the player's or an unreadable one alone", NoSteamGame),
+        ("a running process's command line is read whole, and an exited one's is null", ReadsCommandLine),
         ("a run's end waits until Steam's RunningAppID stops naming the game, for at most 10 s", SteamCleared),
         ("launches select Raw Input unless the caller keeps the saved setting or names an input source", InputSource),
         ("--game-arg refuses an argument the runner sets, in any case", GameArgRefusals),
@@ -111,26 +113,68 @@ internal static class GameLaunchTests
         ExpectText(steam.Arguments, "");
     }
 
-    static void NewGamePid()
-    {
-        var lists = new Queue<int[]>([[7001], [7001], [7001, 8123]]);
-        int slept = 0;
-        ExpectText(Game.NewGamePid([7001], () => lists.Dequeue(), _ => slept++).ToString(), "8123");
-        ExpectText(slept.ToString(), "2");
+    const string SteamLog = @"C:\runs\one\player.log";
+    static readonly string[] SteamArgs = ["-agentic", @"C:\runs\one", "-logFile", SteamLog, "-nosound"];
 
-        slept = 0;
-        string? refused = null;
+    static string? GameLine(int pid) => pid switch
+    {
+        1 => $@"""C:\Nuclear Option\NuclearOption.exe"" -agentic C:\runs\one -logFile {SteamLog}",
+        2 => @"""C:\Nuclear Option\NuclearOption.exe"" -logFile C:\runs\two\player.log",
+        _ => null,
+    };
+
+    static void SteamGame()
+    {
+        void Finds(string when, params int[][] polls)
+        {
+            var lists = new Queue<int[]>(polls);
+            int pid = Game.SteamGamePid(SteamArgs, () => lists.Dequeue(), GameLine, _ => { });
+            Expect(pid == 1 && lists.Count == 0, $"{when}: took PID {pid} with {lists.Count} polls left");
+        }
+
+        Finds("alone", [], [1]);
+        Finds("the player's game first", [], [2], [2, 1]);
+        Finds("the player's game second, but listed first", [], [2, 1]);
+        Finds("an unreadable game first", [], [3], [3, 1]);
+    }
+
+    static void NoSteamGame()
+    {
+        string Refused(params int[] games)
+        {
+            int slept = 0;
+            try
+            {
+                return "took PID " + Game.SteamGamePid(SteamArgs, () => games, GameLine, _ => slept++);
+            }
+            catch (HarnessException e)
+            {
+                ExpectText(slept.ToString(), "240");
+                return e.Message;
+            }
+        }
+
+        ExpectContains(Refused(), "--steam: no new NuclearOption process appeared within 60 s of steam.exe -applaunch 2168680");
+        ExpectContains(Refused(2), "Another Nuclear Option runs and was left alone: PID 2, which this run did not start.");
+        ExpectContains(Refused(3), "Another Nuclear Option runs and was left alone: PID 3, whose command line can't be read.");
+    }
+
+    static void ReadsCommandLine()
+    {
+        WindowsOnly("a process's command line is read through ntdll");
+        string log = Path.Combine(Path.GetTempPath(), "with a space", new string('x', 300), "player.log");
+        using var game = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/d", "/c", "ping -n 30 127.0.0.1 >nul & rem", log]) { CreateNoWindow = true })!;
         try
         {
-            Game.NewGamePid([7001], () => [7001], _ => slept++);
+            ExpectContains(Game.CommandLine(game.Id) ?? "", log);
         }
-        catch (HarnessException e)
+        finally
         {
-            refused = e.Message;
+            game.Kill(entireProcessTree: true);
+            game.WaitForExit();
         }
 
-        ExpectContains(refused ?? "", "--steam: no new NuclearOption process appeared within 60 s of steam.exe -applaunch 2168680");
-        ExpectText(slept.ToString(), "240");
+        Expect(Game.CommandLine(game.Id) is null, "an exited process has none");
     }
 
     static void SteamCleared()
