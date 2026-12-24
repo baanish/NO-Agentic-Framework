@@ -65,15 +65,15 @@ internal sealed class PrefsGuard
     /// </summary>
     static void AwaitEarlierLaunch(string export, Action mayLaunch)
     {
-        string prefsFile = Path.Combine(export, Runs.PrefsJson), gameFile = Path.Combine(export, Runs.PrefsGame);
+        string prefsFile = Path.Combine(export, Runs.PrefsJson);
         for (var wait = Stopwatch.StartNew(); File.Exists(prefsFile); Thread.Sleep(50))
         {
             mayLaunch();
             if (!Held(prefsFile))
             {
-                if (File.Exists(gameFile) && int.TryParse(File.ReadAllText(gameFile), out int pid) && Game.RunningGamePids().Contains(pid))
+                if (Unfinished(export) is { } why)
                 {
-                    throw new HarnessException($"another run's runner died before its game (pid {pid}) had shown that it leaves the player's PlayerPrefs alone, so nothing was launched; run it again once that game has closed");
+                    throw new HarnessException(why);
                 }
 
                 PutBackOwed(export);
@@ -85,6 +85,23 @@ internal sealed class PrefsGuard
                 throw new HarnessException($"another run's game started before this one and hasn't shown in {ShownWaitMs / 1000} s that it leaves the player's PlayerPrefs alone, so nothing was launched; run it again once that run has ended");
             }
         }
+    }
+
+    const string Owed = "an earlier launch in this session didn't finish and may have left the player's PlayerPrefs changed";
+
+    /// <summary>Why a launch that died keeps every other one out, or null when none does. Under session.lock, so that no launch is halfway through its export.</summary>
+    internal static string? Blocked(string export) =>
+        Path.Combine(export, Runs.PrefsJson) is var prefsFile && File.Exists(prefsFile) && !Held(prefsFile) ? Unfinished(export) : null;
+
+    /// <summary>Why what a dead launch owes can't be put back now, or null: its game still runs, or the player has played since.</summary>
+    static string? Unfinished(string export)
+    {
+        string prefsFile = Path.Combine(export, Runs.PrefsJson), gameFile = Path.Combine(export, Runs.PrefsGame);
+        return File.Exists(gameFile) && int.TryParse(File.ReadAllText(gameFile), out int pid) && Game.RunningGamePids().Contains(pid)
+            ? $"another run's runner died before its game (pid {pid}) had shown that it leaves the player's PlayerPrefs alone, so nothing was launched; run it again once that game has closed"
+            : File.Exists(Path.Combine(export, Runs.PrefsReg)) && Interactive.PlayedSince(File.GetLastWriteTimeUtc(prefsFile))
+            ? $"{Owed}, so nothing was launched, and nothing can be until every run in the session has ended. {Interactive.PlayedNote(export)}"
+            : null;
     }
 
     static bool Held(string prefsFile)
@@ -112,21 +129,15 @@ internal sealed class PrefsGuard
             return;
         }
 
-        string owed = "an earlier launch in this session didn't finish and may have left the player's PlayerPrefs changed";
-        if (Interactive.PlayedSince(File.GetLastWriteTimeUtc(prefsFile)))
-        {
-            throw new HarnessException($"{owed}, so nothing was launched, and nothing can be until every run in the session has ended. {Interactive.PlayedNote(export)}");
-        }
-
         var before = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(prefsFile))!;
         Game.RestoreRun(export, null);
         var now = Game.ReadPrefs();
         if (now.Count != before.Count || before.Any(v => now.GetValueOrDefault(v.Key) != v.Value))
         {
-            throw new HarnessException($"{owed}, and putting them back from {export} didn't work, so nothing was launched");
+            throw new HarnessException($"{Owed}, and putting them back from {export} didn't work, so nothing was launched");
         }
 
-        Console.Error.WriteLine($"{owed}; they were put back before this launch");
+        Console.Error.WriteLine($"{Owed}; they were put back before this launch");
         DeleteExport(export);
     }
 

@@ -23,6 +23,9 @@ public sealed record QueueRun(int Line, string Text, int Occurrence, string Fold
     public int FailureDetailOffset { get; init; }
 }
 
+/// <summary>What <c>queue --share</c> needs: why a scenario and its line's flags can't share the PC, or null, and the check of the PC before the queue registers.</summary>
+internal sealed record QueueSharing(Func<string, IReadOnlyList<string>, string?> Refusal, Action<IReadOnlyCollection<int>> Preflight);
+
 /// <summary>
 /// <c>no-agentic queue &lt;file&gt;</c>: ordinary runs one after another, the queue file read again before each, so a line appended
 /// while the queue runs is run too. Its folder keeps each finished line's run, so a queue started again skips those lines.
@@ -215,15 +218,18 @@ public static class RunQueue
     }
 
     /// <summary>The first line no run in <paramref name="done"/> ran, by its text and occurrence, or null when every line has run.</summary>
-    public static QueueLine? Next(IReadOnlyList<QueueLine> lines, IReadOnlyList<QueueRun> done) =>
-        lines.FirstOrDefault(l => !done.Any(d => d.Text == l.Text && d.Occurrence == l.Occurrence));
+    public static QueueLine? Next(IReadOnlyList<QueueLine> lines, IReadOnlyList<QueueRun> done) => NotRun(lines, done).FirstOrDefault();
+
+    internal static IEnumerable<QueueLine> NotRun(IReadOnlyList<QueueLine> lines, IReadOnlyList<QueueRun> done) =>
+        lines.Where(l => !done.Any(d => d.Text == l.Text && d.Occurrence == l.Occurrence));
 
     /// <summary>Whether the queue in <paramref name="folder"/> holds a stop file.</summary>
     public static bool StopRequested(string folder) => File.Exists(Path.Combine(folder, StopFile));
 
     /// <summary>
     /// Runs the queue: before each run reads the file again (<paramref name="read"/>) and starts its first line not yet run, saving
-    /// every run as it ends. Ends when every line has run, or before the next run on a stop file or Ctrl+C, with why it stopped.
+    /// every run as it ends. Ends when every line has run, or before the next run on a stop file or Ctrl+C, with why it stopped; both
+    /// are looked for after <paramref name="pcBusy"/>, which can wait for another run.
     /// A queue started again that runs nothing, every line already run or none listed, ends with why too, so its exit code is 2 and not the earlier runs'.
     /// </summary>
     public static (List<QueueRun> Runs, string? Stopped) Drive(IEnumerable<QueueRun> done, Func<string> read, Func<bool> stopRequested, Func<bool> cancelled,
@@ -236,8 +242,9 @@ public static class RunQueue
         while (Next(lines = Lines(read()), runs) is { } line)
         {
             if (rerun && runs.Count == 0) save([.. pending]);
+            string? busy = pcBusy?.Invoke();
             if (stopRequested()) return (runs, $"Stopped before line {line.Number}: the queue folder holds a {StopFile} file.");
-            if (pcBusy?.Invoke() is { } busy) return (runs, $"Stopped before line {line.Number}: {busy}.");
+            if (busy is not null) return (runs, $"Stopped before line {line.Number}: {busy}.");
             if (cancelled()) return (runs, $"Stopped before line {line.Number}: Ctrl+C.");
 
             var started = DateTime.UtcNow;
@@ -294,12 +301,13 @@ public static class RunQueue
     /// Why the PC is not free for the queue's next run, or null when it is: a Nuclear Option running, Steam naming a running
     /// game in HKCU\Software\Valve\Steam RunningAppID (0 or absent when none), or a process named in
     /// <paramref name="stopIfRunning"/>, for a game outside Steam. Checked before every run and never waited out: the queue
-    /// stops, and a restart resumes at that line.
+    /// stops, and a restart resumes at that line. For a queue that shares the PC, <paramref name="shared"/> holds the registered
+    /// runs' games, which leave it free, and Steam naming Nuclear Option says nothing the process list doesn't.
     /// </summary>
-    public static string? PcBusy(IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<int>> pids, Func<object?> steamRunningAppId)
+    public static string? PcBusy(IReadOnlyList<string> stopIfRunning, Func<string, IReadOnlyList<int>> pids, Func<object?> steamRunningAppId, IReadOnlyCollection<int>? shared = null)
     {
-        if (pids(Game.ProcessName) is { Count: > 0 } game) return $"Nuclear Option is running (PID {string.Join(", ", game)})";
-        if (steamRunningAppId()?.ToString() is { } appId && appId != "0") return $"Steam reports a running game, RunningAppID {appId}";
+        if (pids(Game.ProcessName).Except(shared ?? []).ToList() is { Count: > 0 } game) return $"Nuclear Option is running (PID {string.Join(", ", game)})";
+        if (steamRunningAppId()?.ToString() is { } appId && appId != "0" && !(shared is not null && appId == Game.SteamAppId)) return $"Steam reports a running game, RunningAppID {appId}";
         foreach (string name in stopIfRunning)
         {
             if (pids(name) is { Count: > 0 } running) return $"{name} is running (PID {string.Join(", ", running)}), named in --stop-if-running";

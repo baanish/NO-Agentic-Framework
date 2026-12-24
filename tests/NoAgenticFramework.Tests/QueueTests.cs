@@ -239,6 +239,9 @@ internal static class QueueTests
         var (runs, stopped) = RunQueue.Drive([], () => Queue("nightly.queue"), () => saved.Count > 0, () => false, Pass, r => saved.Add(r.Count));
         ExpectText(stopped ?? "null", "Stopped before line 4: the queue folder holds a stop file.");
         ExpectText(string.Join(" ", saved), "1");
+        bool asked = false;
+        ExpectText(RunQueue.Drive([], () => "last", () => asked, () => false, l => throw new Exception("the line ran"), _ => { }, () => { asked = true; return null; }).Stopped ?? "null",
+            "Stopped before line 1: the queue folder holds a stop file.");
         ExpectText(RunQueue.Summary("nightly.queue", runs.Select(r => r with { Seconds = 64.2 }).ToList(), stopped), string.Join(Environment.NewLine,
             "Queue nightly.queue: 1 run, 1 PASS.",
             "Stopped before line 4: the queue folder holds a stop file.",
@@ -274,6 +277,9 @@ internal static class QueueTests
         ExpectText(RunQueue.PcBusy([], None, () => 1938090) ?? "null", "Steam reports a running game, RunningAppID 1938090");
         ExpectText(RunQueue.PcBusy(["other", "notepad"], name => name == "notepad" ? [9] : [], () => 0) ?? "null", "notepad is running (PID 9), named in --stop-if-running");
         Expect(RunQueue.PcBusy([], name => name == "notepad" ? [9] : [], () => 0) is null, "a process no check names is ignored");
+        Expect(RunQueue.PcBusy([], name => name == "NuclearOption" ? [17, 18] : [], () => 2168680, shared: [17, 18]) is null, "a queue that shares plays beside the registered runs' games");
+        ExpectText(RunQueue.PcBusy([], name => name == "NuclearOption" ? [17, 18] : [], () => 2168680, shared: [17]) ?? "null", "Nuclear Option is running (PID 18)");
+        ExpectText(RunQueue.PcBusy([], None, () => 1938090, shared: []) ?? "null", "Steam reports a running game, RunningAppID 1938090");
     }
 
     static void ProcessNames()

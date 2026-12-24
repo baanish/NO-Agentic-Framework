@@ -544,9 +544,9 @@ is free, wait.
 
 ## Runs that share one PC
 
-`--share` on `run` or `launch` (MCP `share`) lets independent commands play at the same time, each
-started in its own folder with its own scenario, mod build and start time. Every one of them needs
-the flag. Without it a run needs the PC to itself, as before.
+`--share` on `run`, `launch` or `queue` (MCP `share`) lets independent commands play at the same
+time, each started in its own folder with its own scenario, mod build and start time. Every one of
+them needs the flag. Without it a run needs the PC to itself, as before.
 
 - Each shared run has its own game, run folder and verdict, and its window is a lone run's:
   minimized at 1280x720 unless its own flags say otherwise. Its mission folder is
@@ -559,12 +559,18 @@ the flag. Without it a run needs the PC to itself, as before.
   folder. From any other folder both refuse and list the shared runs. `stop --any-folder` ends one
   only when it is the only live one on the PC.
 - `NO_AGENTIC_BATCH_MAX` (2 when unset) limits the games across every shared run. One more is refused.
+- `queue --share` plays its lines one at a time beside the other runs and counts as one game from its
+  first run to its end, so no other run takes its place between two lines. Before it starts, it
+  refuses the whole queue when a line not yet run can't share, and names the line. A line added
+  later that can't share is refused when its turn comes. `stop` from its folder ends the run that is
+  playing, and the queue goes on. The queue's `stop` file or Ctrl+C ends the queue and gives up its
+  place.
 - A game the framework can't match to a shared run, by PID and start time, refuses every launch: the
   owner's own game, or a run without `--share`.
 - It refuses what `batch` refuses (a group, `live`, a `perf` or `slices` step), and `--steam`,
   `--steam-mp` and `--join`. Only runs whose `no-agentic version` prints the same line can join each
   other. While shared runs play, every command that needs the PC to itself is refused: `batch`,
-  `queue`, `smoke`, `selftest` and an ordinary `run` or `launch`. `doctor` reports their games as
+  `smoke`, `selftest`, and `run`, `launch` or `queue` without `--share`. `doctor` reports their games as
   blocking, since it checks for a run that needs the PC alone. The `prune` of a version before
   `--share` doesn't know a live shared run's folder and can delete from it under
   `--apply --older-than 0`.
@@ -587,7 +593,7 @@ INCONCLUSIVE, prints one short report when it ends, and returns the queue's exit
 - confirm that a run's restore finished: after a failure, run `no-agentic status <run folder>` on
   the folder the receipt names.
 
-`no-agentic queue <queue file> [--rerun] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt] [--speed <n>|--realtime] [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...] [--sound] [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>] [--stop-if-running <name>[,<name>...]] [--stop-on-failure]`
+`no-agentic queue <queue file> [--rerun] [--game-dir <dir>] [--show] [--resolution <w>x<h>] [--monitor <w>x<h>|primary] [--digest] [--receipt] [--speed <n>|--realtime] [--uncapped] [--steam] [--no-rawinput] [--game-arg <arg> ...] [--sound] [--activate] [--potato|--headless] [--units imperial|metric] [--seed <n>] [--stop-if-running <name>[,<name>...]] [--stop-on-failure] [--share]`
 runs the scenarios a queue file lists one after another, one game at a time, and takes new lines
 while it runs. Use it for a list of checks that grows while the first ones run.
 
@@ -605,8 +611,8 @@ while it runs. Use it for a list of checks that grows while the first ones run.
   `--seed <n>`. Each replaces the queue's flags of the same kind for that run only: a line's
   `--realtime` replaces the queue's `--speed 4`, its `--potato` the queue's `--headless`, and its
   `--game-arg` values all of the queue's. The queue's other flags still apply. `--game-dir`,
-  `--show`, `--resolution`, `--monitor`, `--units`, `--digest` and `--stop-if-running` hold for the
-  whole queue and are refused on a line.
+  `--show`, `--resolution`, `--monitor`, `--units`, `--digest`, `--stop-if-running` and `--share` hold
+  for the whole queue and are refused on a line.
 - Each line is an ordinary `run` of its scenario with those flags, with its own run folder under
   `.agentic/runs/`. If the queue cannot read a line or the runner sees no game process start, the
   summary names the refused line and the queue continues with the next one. A refusal counts as
@@ -640,7 +646,10 @@ while it runs. Use it for a list of checks that grows while the first ones run.
   comma separated, with or without `.exe`. The queue stops as it does on a stop file: it writes the
   summary from the runs so far, opens it with `Stopped before line <n>:` and the check that failed,
   with the process and its PID or Steam's app id, and exits 2. It never waits for the PC to free up.
-  Started again, it resumes at that line.
+  Started again, it resumes at that line. With `--share`, the other shared runs' games don't stop it.
+  A full PC does before its first run. Before any run, so does a shared run that died before its
+  game had shown where its settings go, for as long as that game runs or once the game was played
+  by hand.
 - At the end or on a stop it prints and writes `summary.md`: each run's line, scenario, run folder,
   verdict and duration.
 - `--receipt` (MCP `receipt=true`) replaces progress and the summary table with at most 2,000

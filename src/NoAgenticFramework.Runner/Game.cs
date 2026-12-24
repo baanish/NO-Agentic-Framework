@@ -21,8 +21,9 @@ public static partial class Game
 {
     // The process, key and folder are fields so that the tests can put a stand-in in place of the player's.
     internal static string ProcessName = "NuclearOption";
-    const string SteamAppId = "2168680";
+    internal const string SteamAppId = "2168680";
     internal static string PrefsKey = @"Software\Shockfront\NuclearOption";
+    internal static string SteamKey = @"HKEY_CURRENT_USER\Software\Valve\Steam";
 
     internal static string LocalLow = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow", "Shockfront", "NuclearOption");
 
@@ -624,7 +625,7 @@ public static partial class Game
     /// </summary>
     internal const int SteamClearWaitS = 10;
 
-    internal static object? SteamRunningAppId() => !OperatingSystem.IsWindows() ? null : Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "RunningAppID", null);
+    internal static object? SteamRunningAppId() => !OperatingSystem.IsWindows() ? null : Registry.GetValue(SteamKey, "RunningAppID", null);
 
     /// <summary>Polls <paramref name="runningAppId"/> until it no longer names the game, for at most <see cref="SteamClearWaitS"/>; false when it still does.</summary>
     internal static bool WaitSteamCleared(Func<object?> runningAppId, Action<int> sleep)
