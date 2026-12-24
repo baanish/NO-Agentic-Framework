@@ -1297,8 +1297,9 @@ since the lock keeps it off the aircraft. `examples/actions/` and
 - `{ "time": { "scale": 4 } }` sets sim speed through the game's `TimeScaleManager.Scale`, like its
   camera tool. Any number from 0 to 4 is valid: 0 pauses, 1 is normal, 4 requests four sim seconds
   per wall second. `call time scale=4` does the same in a launch session.
-- `no-agentic run` plays at 4x by default, switching after the first `wait`, and holds 1x around
-  `perf` brackets, `screenshot`, `slices` and `restart` steps (decision 10 in `docs/DESIGN.md`).
+- `no-agentic run` plays at 4x by default, switching after the first `wait`, or at mission ready when
+  that wait's `timeout` is over 60 s or there is none. It holds 1x around `perf` brackets,
+  `screenshot`, `slices` and `restart` steps (decision 10 in `docs/DESIGN.md`).
   - Override: `--realtime` or `--speed <n>` (above 0, up to 4) on the command line, `"speed"` in a
     scenario.
   - 1x by default for `fly mode=ai`, held `act`s and groups.
@@ -1319,14 +1320,14 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   The run timeout and the 5 wall-second stall check use wall time. A group refuses `time`.
 - Lint adds up the minimum wall time for `sleep`, `hold` and `for` at the planned speed of each
   step. At 4x, a 300-second check needs at least 75 wall seconds, or 300 inside a `perf` bracket.
-  The first `wait` also runs at 1x. Leave extra time for boot and for the game to run slower than
-  requested.
+  A first `wait` with a `timeout` up to 60 s also runs at 1x. Leave extra time for boot and for the
+  game to run slower than requested.
 - Every sample's `mission.step` counts the physics steps completed since the mission started, and a
   restart starts the count again. A command acts on whatever frame the game reads its message in, so
   two runs of one scenario can act a few steps apart.
 - `{ "sleep": 3 }` waits three sim seconds without testing a condition. Give it a number above zero
   up to 18,000, optionally with a `label`. It ends on the first sample at least that many sim
-  seconds after its first sample. Unlike `wait`, it never triggers the switch to run speed.
+  seconds after its first sample. Unlike a short first `wait`, it never holds back the run speed.
 - `"sample_hz"` accepts whole numbers from 1 to 100 on wall time, default 10, capped by the game's
   physics rate. A run launches the plugin at `sample_hz` times its speed, so sim-time spacing stays
   as written.

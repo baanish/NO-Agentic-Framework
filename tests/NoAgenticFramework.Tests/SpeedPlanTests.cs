@@ -11,6 +11,7 @@ internal static class SpeedPlanTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("the speed comes in after the first wait completes, or at mission ready when there is no wait", SwitchAfterFirstWait),
+        ("a first wait with a timeout over 60 s is no settle gate, so the speed comes in at mission ready, or right after a restart", LongFirstWait),
         ("perf brackets, screenshots, slices and restarts play at 1x and the speed returns after", OneXStretches),
         ("a scenario with its own time steps, or a run at 1x, is given no switches", NoSwitches),
         ("no switch is sent after a freeze through its unfreeze, which puts back the scale the freeze found", NoSwitchWhileFrozen),
@@ -45,6 +46,17 @@ internal static class SpeedPlanTests
         ExpectText(Scales($"{Hold}, {Wait}, {Wait}, {Check}"), "1 1 4 4");
         ExpectText(Scales($"{Hold}, {Check}"), "4 4");
         ExpectText(Scales($"{Wait}, {Check}", speed: 2.5), "1 2.5");
+    }
+
+    static void LongFirstWait()
+    {
+        string gate = Wait.Replace(": 5 }", ": 60 }"), arrival = Wait.Replace(": 5 }", ": 61 }"), restart = "{ \"restart\": {} }";
+        ExpectText(Scales($"{gate}, {Check}"), "1 4");
+        ExpectText(Scales($"{arrival}, {Check}"), "4 4");
+        ExpectText(Scales($"{Hold}, {arrival}, {Wait}, {Check}"), "4 4 4 4");
+        ExpectText(Scales($"{Wait}, {restart}, {arrival}, {Check}"), "1 1 4 4");
+        ExpectText(SpeedPlan.Choose(Parse($"{arrival}, {Check}"), null).Why, "default, from mission ready: the first wait allows over 60 s");
+        ExpectText(SpeedPlan.Choose(Parse($"{gate}, {Check}"), null).Why, "default");
     }
 
     static void OneXStretches()
