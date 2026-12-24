@@ -134,22 +134,26 @@ separately.
    follow nothing.
 2. Draw one plan on the whole aircraft, on the same triangles you export. Different diagonals
    through a twisted face can leave a painted line hanging off the skin.
-   - Run each frame right round the body, across part and texture boundaries. Use the same cut
-     through the back, sides and belly so the ends meet.
-   - Follow the wing spars along the span and ribs across the chord. Check a real wing of the
-     same kind: a rib may show only as a faint row of fasteners, not a seam across the wing.
-     Carry lines across a blended root. Break them at real joints such as a hinge, a door or
-     a sliding wing joint, where the two skins move apart.
+   - Run each frame right round the body. Cut through every part it meets in airframe coordinates
+     so the back, sides and belly line up across texture cuts. Do the same for long seams and tail
+     joints. Stop at a door that opens in one piece: the frame doesn't cross the opening.
+   - Follow the wing spars along the span and ribs across the chord. Break lines at real joints
+     such as a hinge. On a large transport, keep hard crosswise breaks at the root and moving
+     surfaces. Most ribs show only as faint rows of fasteners under long sheets of skin.
    - End a line on another line or a real edge, never in open skin. A corner or a T shows which
      panel comes off. Don't paint a second seam beside a modelled one: it leaves a sliver.
-   - Name what each hatch opens onto, such as the oil filler. Keep its outline inside one panel
-     so the hatch can open without taking the next panel with it.
+   - Keep hatches few. Name what each opens onto, such as the oil filler. Keep its outline inside
+     one panel so it can open without taking the next panel with it.
+   - Round the corners of hatches, doors, access panels and removable covers. Square corners
+     concentrate stress around an opening. Fixed seams can meet square. Where the mesh already
+     has a square edge, follow it.
    - Give each shade a job, such as a heat shield or a moving surface. A random change of shade
      reads as another joint.
 3. Show today's lines beside the plan from above, below and the side, including the wings in
    each position. Key the hatches and shades. **Wait for the user's approval before painting.**
 4. Save the approved plan. Try the line weight and shades on one wing, up close and from flight
-   distance: a line heavy enough for the drawing can look like a trench in game. Paint every
+   distance. Keep seams thin and low contrast: on a large transport the gaps around moving
+   surfaces, bare leading edges and dirt streaks over flaps should stand out first. Paint every
    livery from the plan. Check the paint after each bake and stop the build on a mismatch. If
    the layout must change, show the revised plan first.
 
