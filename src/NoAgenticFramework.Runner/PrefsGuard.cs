@@ -21,6 +21,7 @@ internal sealed class PrefsGuard
     static readonly string Mark = Protocol.PrefName(Protocol.PrivatePrefsMark);
 
     readonly string export, dir;
+    bool exported;
     readonly DateTime since = DateTime.UtcNow;
     readonly Dictionary<string, Game.RegValue> before;
 
@@ -31,13 +32,45 @@ internal sealed class PrefsGuard
     internal PrefsGuard(string export, string dir)
     {
         (this.export, this.dir) = (export, dir);
+        PutBackOwed(export);
         File.WriteAllText(Path.Combine(export, Runs.PrefsJson), JsonSerializer.Serialize(Game.ReadPrefs(), Runs.Json));
 
         // Whole or absent: a runner killed while it writes the export must not owe a restore from half of one.
         string reg = Path.Combine(export, Runs.PrefsReg);
         Game.ExportPrefs(reg + ".tmp");
-        File.Move(reg + ".tmp", reg, overwrite: true);
+        File.Move(reg + ".tmp", reg);
+        exported = true;
         before = ours = Game.ReadPlayerPrefs();
+    }
+
+    /// <summary>
+    /// Puts back what an earlier launch that didn't finish still owes the player, for a session its other runs keep open. Its export is
+    /// the only copy of the player's settings, so it goes once they are back, and until then no launch may take one over it.
+    /// </summary>
+    static void PutBackOwed(string export)
+    {
+        string prefsFile = Path.Combine(export, Runs.PrefsJson);
+        if (!File.Exists(prefsFile) || !File.Exists(Path.Combine(export, Runs.PrefsReg)))
+        {
+            return;
+        }
+
+        string owed = "an earlier launch in this session didn't finish and may have left the player's PlayerPrefs changed";
+        if (Interactive.PlayedSince(File.GetLastWriteTimeUtc(prefsFile)))
+        {
+            throw new HarnessException($"{owed}, so nothing was launched, and nothing can be until every run in the session has ended. {Interactive.PlayedNote(export)}");
+        }
+
+        var before = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(prefsFile))!;
+        Game.RestoreRun(export, null);
+        var now = Game.ReadPrefs();
+        if (now.Count != before.Count || before.Any(v => now.GetValueOrDefault(v.Key) != v.Value))
+        {
+            throw new HarnessException($"{owed}, and putting them back from {export} didn't work, so nothing was launched");
+        }
+
+        Console.Error.WriteLine($"{owed}; they were put back before this launch");
+        DeleteExport(export);
     }
 
     /// <summary>Waits until the game just started has its private copy; otherwise ends it, puts back what it wrote and throws.</summary>
@@ -62,7 +95,8 @@ internal sealed class PrefsGuard
 
             if (said == Protocol.PrivatePrefsReady)
             {
-                DeleteExport();
+                DeleteExport(export);
+                exported = false;
                 ready = true;
                 return game;
             }
@@ -105,9 +139,10 @@ internal sealed class PrefsGuard
         wrote.ForEach(n => Game.WritePlayerPref(n, before.GetValueOrDefault(n)));
         ours = before;
         var left = changed.Except(wrote).ToList();
-        if (left.Count == 0)
+        if (left.Count == 0 && exported)
         {
-            DeleteExport();
+            DeleteExport(export);
+            exported = false;
         }
 
         return $"{why}, so the game was ended; {wrote.Count} PlayerPrefs values it wrote were put back"
@@ -134,7 +169,7 @@ internal sealed class PrefsGuard
         return now;
     }
 
-    void DeleteExport()
+    static void DeleteExport(string export)
     {
         File.Delete(Path.Combine(export, Runs.PrefsReg));
         File.Delete(Path.Combine(export, Runs.PrefsJson));
