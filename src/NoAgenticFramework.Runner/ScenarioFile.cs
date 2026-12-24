@@ -78,7 +78,7 @@ public sealed record Scenario
     /// <summary>The scenario's own <c>"speed"</c>, null when it names none (<see cref="SpeedPlan.Choose"/>).</summary>
     public double? Speed { get; init; }
 
-    /// <summary>The scenario's steps run beside <c>"checks"</c> files, whose code may read any record of the trace; false for a launch, which reads no steps.</summary>
+    /// <summary>The scenario's steps run beside <c>"checks"</c> files, whose code may read any record of the trace; false for an unstaged launch, which reads no steps.</summary>
     public bool HasChecks { get; init; }
 
     /// <summary>

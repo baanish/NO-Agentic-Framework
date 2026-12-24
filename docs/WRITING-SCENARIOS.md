@@ -650,7 +650,7 @@ which fly like the game's AI pilots do and vary from run to run, so check outcom
   gives it back itself.
 - **Read the AI's intent** in the truth tier: `truth.ai.own.state` (`taking off`, `Joining Pattern`,
   `Using Missiles`, `player controlled` once the pilot is back), `.target` and `.weapon`.
-  If any step reads a truth path, `story.md` tells each change through the whole run.
+  If the run records truth, `story.md` tells each change through the whole run.
 
 ## Set the wind
 

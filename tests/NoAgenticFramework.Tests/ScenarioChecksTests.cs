@@ -49,9 +49,13 @@ internal static class ScenarioChecksTests
         ExpectText(seen.Read(last, scope).Detail, "3 records, mark 2");
     }
 
-    static void ChecksRecordTruth() =>
-        Expect(Parse("{ \"check\": { \"custom\": { \"name\": \"AltAbove\", \"args\": { \"m\": 3000 } } } }", WithChecks("alt_checks.cs"), Fixture("")).ReadsTruth,
-            "a custom check alone, with no truth path in any step, records truth");
+    static void ChecksRecordTruth()
+    {
+        const string Custom = "{ \"check\": { \"custom\": { \"name\": \"AltAbove\", \"args\": { \"m\": 3000 } } } }";
+        Expect(Parse(Custom, WithChecks("alt_checks.cs"), Fixture("")).ReadsTruth, "a custom check alone, with no truth path in any step, records truth");
+        Expect(!ScenarioFile.Parse($"{{ {WithChecks("alt_checks.cs")} \"steps\": [ {Custom} ] }}", Fixture(""), "test", Templates, launch: true).ReadsTruth,
+            "a launch reads no steps, so its checks files record no truth");
+    }
 
     static void CheckLintErrors()
     {
