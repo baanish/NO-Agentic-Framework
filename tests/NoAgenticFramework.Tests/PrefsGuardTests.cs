@@ -18,7 +18,9 @@ internal static class PrefsGuardTests
         ("a game that says why it has no private PlayerPrefs has that told, and one that is ready plays on", CopyState),
         ("a game whose launch fails while it is watched, here on a locked export, is ended", WatchFails),
         ("while the player's own game runs, only values that still hold what the test game wrote are put back", PlayerRuns),
-        ("putting back what a game wrote after its launch leaves another launch's export alone", OthersExport),
+        ("a launch waits while the game before it could still write the player's settings, so two that both do lose nothing", TwoLeaks),
+        ("a launch is refused when the game before it never shows where it writes, and goes on once it has", WaitForShown),
+        ("a launch whose runner died is waited for while its game runs, and its export is then put back", DeadRunner),
         ("the player's own game holds up an owed settings restore, not the mission folder", MissionGoesAnyway),
         ("a game's PID in the player's key, or missing from its private copy, tells that its writes went astray", WhereWritesLand),
     };
@@ -96,7 +98,7 @@ internal static class PrefsGuardTests
 
         File.WriteAllText(state, Protocol.PrivatePrefsReady);
         var game = new PrefsGuard(run, run).AwaitCopy(pc.Start());
-        Expect(!game.HasExited && !File.Exists(Path.Combine(run, Runs.PrefsReg)), "with the copy in place no restore is owed");
+        Expect(!game.HasExited, "with the copy in place it plays on");
     }
 
     static void WatchFails()
@@ -106,7 +108,7 @@ internal static class PrefsGuardTests
         File.WriteAllText(Path.Combine(run, Protocol.PrivatePrefsState), Protocol.PrivatePrefsReady);
         var guard = new PrefsGuard(run, run);
         var game = pc.Start();
-        using (File.OpenRead(Path.Combine(run, Runs.PrefsReg)))
+        using (File.Create(Path.Combine(run, Runs.PrefsGame)))
         {
             try { guard.AwaitCopy(game); }
             catch (IOException) { }
@@ -134,19 +136,84 @@ internal static class PrefsGuardTests
         var now = Game.ReadPlayerPrefs();
         Expect(now["Mode_h4"].Hex == "01000000" && !now.ContainsKey("Session_h3"), "the test's own values are gone");
         Expect(now["Width_h1"].Hex == "000f0000" && now["Own_h5"].Hex == "01000000", "the player's stay");
+        using var free = File.Open(Path.Combine(run, Runs.PrefsJson), FileMode.Open, FileAccess.Read, FileShare.None);
+        Expect(File.Exists(Path.Combine(run, Runs.PrefsReg)), "the export stays, for the next launch to look at");
     }
 
-    static void OthersExport()
+    /// <summary>A launch into the folder two runs share, whose game says that its private copy is ready.</summary>
+    static (PrefsGuard Guard, System.Diagnostics.Process Game) Boot(SharedPcTests.Pc pc, string name)
+    {
+        File.WriteAllText(Path.Combine(pc.Folder(name), Protocol.PrivatePrefsState), Protocol.PrivatePrefsReady);
+        var guard = new PrefsGuard(pc.Folder("shared"), pc.Folder(name));
+        return (guard, guard.AwaitCopy(pc.Start()));
+    }
+
+    static void TwoLeaks()
     {
         using var pc = new SharedPcTests.Pc();
-        string shared = pc.Folder("shared"), run = pc.Folder("run");
-        File.WriteAllText(Path.Combine(run, Protocol.PrivatePrefsState), Protocol.PrivatePrefsReady);
-        var guard = new PrefsGuard(shared, run);
-        guard.AwaitCopy(pc.Start());
-        _ = new PrefsGuard(shared, pc.Folder("other"));
-        SharedPcTests.Pc.SetPref(Protocol.PrefName(Protocol.PrivatePrefsMark), 42);
-        ExpectContains(guard.PutBack("why"), "1 PlayerPrefs values it wrote were put back");
-        Expect(File.Exists(Path.Combine(shared, Runs.PrefsReg)) && File.Exists(Path.Combine(shared, Runs.PrefsJson)), "the other launch's export stays");
+        var first = Boot(pc, "first").Guard;
+        SharedPcTests.Pc.SetPref("Width_h1", 1280);
+        var next = Task.Run(() => Boot(pc, "next").Guard);
+        Thread.Sleep(1000);
+        first.PutBack("why");
+        var second = next.Result;
+        SharedPcTests.Pc.SetPref("Width_h1", 1366);
+        second.PutBack("why");
+        Expect(pc.Restored, "the player's own value is back, not the first game's");
+    }
+
+    static void WaitForShown()
+    {
+        using var pc = new SharedPcTests.Pc();
+        int limit = PrefsGuard.ShownWaitMs;
+        var (first, game) = Boot(pc, "first");
+        string file = Path.Combine(pc.Folder("shared"), Runs.PrefsReg), export = File.ReadAllText(file);
+        try
+        {
+            PrefsGuard.ShownWaitMs = 300;
+            SharedPcTests.ExpectRefused(() => Boot(pc, "next"), "hasn't shown");
+            SharedPcTests.Pc.Quit(game);
+            SharedPcTests.ExpectRefused(() => Boot(pc, "next"), "hasn't shown");
+            Expect(File.ReadAllText(file) == export && !first.Shown(game.Id), "its export is left alone while its runner lives");
+            Hive(pc.Folder("first"), key => key.SetValue(Protocol.PrefName(Protocol.PrivatePrefsMark), game.Id, Microsoft.Win32.RegistryValueKind.DWord));
+            Expect(first.Shown(game.Id), "its PID is in its copy");
+            first.Settle();
+            Expect(!File.Exists(file), "no restore is owed");
+            Boot(pc, "next").Guard.Settle();
+        }
+        finally
+        {
+            PrefsGuard.ShownWaitMs = limit;
+        }
+    }
+
+    static void DeadRunner()
+    {
+        using var pc = new SharedPcTests.Pc();
+        int limit = PrefsGuard.ShownWaitMs;
+        var (first, game) = Boot(pc, "first");
+        first.LetGo();
+        SharedPcTests.Pc.SetPref("Width_h1", 1280);
+        try
+        {
+            PrefsGuard.ShownWaitMs = 300;
+            SharedPcTests.ExpectRefused(() => Boot(pc, "next"), "hasn't shown");
+            SharedPcTests.Pc.Quit(game);
+            Boot(pc, "next").Guard.Settle();
+            Expect(pc.Restored, "what the dead launch owed is back");
+        }
+        finally
+        {
+            PrefsGuard.ShownWaitMs = limit;
+        }
+    }
+
+    static void Hive(string run, Action<Microsoft.Win32.RegistryKey> write)
+    {
+        Expect(RegLoadAppKey(Path.Combine(run, Protocol.PrivatePrefsFile), out var hive, 0xF003F, 0, 0) == 0, "a registry file is made");
+        using var root = Microsoft.Win32.RegistryKey.FromHandle(hive);
+        using var key = root.CreateSubKey(Game.PrefsKey);
+        write(key);
     }
 
     static void WhereWritesLand()
@@ -157,15 +224,13 @@ internal static class PrefsGuardTests
         Expect(guard.Leak(42, marked: false) is null, "a game still booting has shown nothing yet");
         ExpectContains(guard.Leak(42, marked: true) ?? "", "not in its private copy");
 
-        Expect(RegLoadAppKey(Path.Combine(run, Protocol.PrivatePrefsFile), out var hive, 0xF003F, 0, 0) == 0, "a registry file is made");
-        using (var root = Microsoft.Win32.RegistryKey.FromHandle(hive))
-        using (var key = root.CreateSubKey(Game.PrefsKey))
+        Hive(run, key =>
         {
             key.SetValue(mark, 41, Microsoft.Win32.RegistryValueKind.DWord);
             ExpectContains(guard.Leak(42, marked: true) ?? "", "not in its private copy");
             key.SetValue(mark, 42, Microsoft.Win32.RegistryValueKind.DWord);
             Expect(guard.Leak(42, marked: true) is null, "read while the game holds it, the copy has this game's PID");
-        }
+        });
 
         SharedPcTests.Pc.PlayByHand(DateTime.UtcNow);
         SharedPcTests.Pc.SetPref(mark, 42);

@@ -7,8 +7,9 @@ namespace NoAgenticFramework.Runner;
 /// <summary>
 /// Watches the player's PlayerPrefs key around one launch, until the game has shown that what it writes lands in its private copy
 /// (Doorstop.Entrypoint in the plugin). Before the launch the key is exported into the run or batch folder; the export goes once
-/// the copy is in place, so one still there tells <see cref="RunEnding.Restore"/> that a launch ended before that. A game that
-/// can't keep to its copy is ended at once and what it wrote is put back, whether or not the player's own game runs by then.
+/// the game has shown that, so one still there tells <see cref="RunEnding.Restore"/> that a launch ended before it. Until it goes
+/// no other launch exports there, since the key could hold this game's writes. A game that can't keep to its copy is ended at once
+/// and what it wrote is put back, whether or not the player's own game runs by then.
 /// </summary>
 internal sealed class PrefsGuard
 {
@@ -18,10 +19,18 @@ internal sealed class PrefsGuard
     /// </summary>
     internal static int CopyWaitMs = 30_000;
 
+    /// <summary>
+    /// How long a launch waits for the game before it to show where its writes land, which takes a game 3 to 8 s from its start. Under
+    /// session.lock, so with <see cref="CopyWaitMs"/> it stays below what a shared run waits for the lock.
+    /// </summary>
+    internal static int ShownWaitMs = 60_000;
+
     static readonly string Mark = Protocol.PrefName(Protocol.PrivatePrefsMark);
 
     readonly string export, dir;
-    bool exported;
+
+    /// <summary>Open on <see cref="Runs.PrefsJson"/> while the export is this launch's, so that others see its runner is alive.</summary>
+    FileStream? held;
     readonly DateTime since = DateTime.UtcNow;
     readonly Dictionary<string, Game.RegValue> before;
 
@@ -32,15 +41,51 @@ internal sealed class PrefsGuard
     internal PrefsGuard(string export, string dir)
     {
         (this.export, this.dir) = (export, dir);
-        PutBackOwed(export);
-        File.WriteAllText(Path.Combine(export, Runs.PrefsJson), JsonSerializer.Serialize(Game.ReadPrefs(), Runs.Json));
+        AwaitEarlierLaunch(export);
+        string prefsFile = Path.Combine(export, Runs.PrefsJson);
+        File.WriteAllText(prefsFile, JsonSerializer.Serialize(Game.ReadPrefs(), Runs.Json));
+        held = new FileStream(prefsFile, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
 
         // Whole or absent: a runner killed while it writes the export must not owe a restore from half of one.
         string reg = Path.Combine(export, Runs.PrefsReg);
         Game.ExportPrefs(reg + ".tmp");
         File.Move(reg + ".tmp", reg);
-        exported = true;
         before = ours = Game.ReadPlayerPrefs();
+    }
+
+    /// <summary>
+    /// Waits until the launch before this one, of another run in the session, has shown where its game's writes land or put them back.
+    /// One whose runner died is waited for as long as its game runs, and then <see cref="PutBackOwed"/>. Throws when the wait is over.
+    /// </summary>
+    static void AwaitEarlierLaunch(string export)
+    {
+        string prefsFile = Path.Combine(export, Runs.PrefsJson), gameFile = Path.Combine(export, Runs.PrefsGame);
+        for (var wait = Stopwatch.StartNew(); File.Exists(prefsFile); Thread.Sleep(50))
+        {
+            if (!Held(prefsFile) && !(File.Exists(gameFile) && int.TryParse(File.ReadAllText(gameFile), out int pid) && Game.RunningGamePids().Contains(pid)))
+            {
+                PutBackOwed(export);
+                return;
+            }
+
+            if (wait.ElapsedMilliseconds >= ShownWaitMs)
+            {
+                throw new HarnessException($"another run's game started before this one and hasn't shown in {ShownWaitMs / 1000} s that it leaves the player's PlayerPrefs alone, so nothing was launched; run it again once that run has ended");
+            }
+        }
+    }
+
+    static bool Held(string prefsFile)
+    {
+        try
+        {
+            using var free = new FileStream(prefsFile, FileMode.Open, FileAccess.Read, FileShare.Delete);
+            return false;
+        }
+        catch (IOException)
+        {
+            return true;
+        }
     }
 
     /// <summary>
@@ -85,6 +130,7 @@ internal sealed class PrefsGuard
         try
         {
             var atStart = steam ? Look() : before;
+            File.WriteAllText(Path.Combine(export, Runs.PrefsGame), game.Id.ToString());
             for (var wait = Stopwatch.StartNew(); said.Length == 0 && wait.ElapsedMilliseconds < CopyWaitMs; Thread.Sleep(50))
             {
                 bool changed = Differs(Look(), atStart), exited = game.HasExited;
@@ -100,8 +146,6 @@ internal sealed class PrefsGuard
 
             if (said == Protocol.PrivatePrefsReady)
             {
-                DeleteExport(export);
-                exported = false;
                 ready = true;
                 return game;
             }
@@ -126,10 +170,31 @@ internal sealed class PrefsGuard
     internal string? Leak(int pid, bool marked)
     {
         Look();
-        bool Holds(Dictionary<string, Game.RegValue> values) => values.GetValueOrDefault(Mark)?.Hex == Convert.ToHexString(BitConverter.GetBytes(pid)).ToLowerInvariant();
-        return Holds(Game.ReadPlayerPrefs()) ? "the game wrote into the player's PlayerPrefs"
-            : marked && !Holds(Game.ReadPrivatePrefs(Path.Combine(dir, Protocol.PrivatePrefsFile))) ? "the game's writes to PlayerPrefs are not in its private copy"
+        return Holds(Game.ReadPlayerPrefs(), pid) ? "the game wrote into the player's PlayerPrefs"
+            : marked && !Shown(pid) ? "the game's writes to PlayerPrefs are not in its private copy"
             : null;
+    }
+
+    /// <summary>Whether the game's PID is in its private copy, so that its writes land there.</summary>
+    internal bool Shown(int pid) => Holds(Game.ReadPrivatePrefs(Path.Combine(dir, Protocol.PrivatePrefsFile)), pid);
+
+    static bool Holds(Dictionary<string, Game.RegValue> values, int pid) => values.GetValueOrDefault(Mark)?.Hex == Convert.ToHexString(BitConverter.GetBytes(pid)).ToLowerInvariant();
+
+    /// <summary>Nothing of this launch's game is in the player's key, nor will be: the export goes, and the next launch may take its own.</summary>
+    internal void Settle()
+    {
+        if (held is not null)
+        {
+            DeleteExport(export);
+            LetGo();
+        }
+    }
+
+    /// <summary>Leaves an export still there to the next launch or command, as a runner that dies does.</summary>
+    internal void LetGo()
+    {
+        held?.Dispose();
+        held = null;
     }
 
     /// <summary>
@@ -144,11 +209,12 @@ internal sealed class PrefsGuard
         wrote.ForEach(n => Game.WritePlayerPref(n, before.GetValueOrDefault(n)));
         ours = before;
         var left = changed.Except(wrote).ToList();
-        if (left.Count == 0 && exported)
+        if (left.Count == 0)
         {
-            DeleteExport(export);
-            exported = false;
+            Settle();
         }
+
+        LetGo();
 
         return $"{why}, so the game was ended; {wrote.Count} PlayerPrefs values it wrote were put back"
             + (left.Count == 0 ? "" : $", and {left.Count} changed since the player's own game started were left as they are ({string.Join(", ", left)})");
@@ -177,6 +243,7 @@ internal sealed class PrefsGuard
     static void DeleteExport(string export)
     {
         File.Delete(Path.Combine(export, Runs.PrefsReg));
+        File.Delete(Path.Combine(export, Runs.PrefsGame));
         File.Delete(Path.Combine(export, Runs.PrefsJson));
     }
 }

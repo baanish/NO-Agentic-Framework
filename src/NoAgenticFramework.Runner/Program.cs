@@ -1080,8 +1080,8 @@ internal static class Program
                 }
             }
 
-            // Each game shows once where its PlayerPrefs writes land: a framework peer before its trace starts, a bare one before
-            // the steps. One that doesn't keep to its private copy ends the run, and what it wrote goes back at once.
+            // Each game shows once where its PlayerPrefs writes land, and by when: a framework peer before its trace starts, a bare
+            // one before the steps. One that doesn't keep to its private copy ends the run, and what it wrote goes back at once.
             void PrefsTick()
             {
                 foreach (var peer in peers.Where(p => p.Prefs is not null && p.Game is not null))
@@ -1091,10 +1091,13 @@ internal static class Program
                     {
                         peers.Where(p => p.Game is { HasExited: false }).Reverse().ToList().ForEach(p => p.ExitCause = RunEnding.Kill(p.Game!));
                         Report(new StepResult(StepKinds.Gate, "player settings", Outcome.Inconclusive, null, "harness: " + peer.Prefs.PutBack(leak)));
-                        marked = true;
+                        peer.Prefs = null;
                     }
-
-                    peer.Prefs = marked ? null : peer.Prefs;
+                    else if (peer.Prefs.Shown(peer.Game.Id))
+                    {
+                        peer.Prefs.Settle();
+                        peer.Prefs = null;
+                    }
                 }
             }
 
@@ -1335,9 +1338,14 @@ internal static class Program
                     }
                 }
 
-                foreach (var peer in peers.Where(p => p.Prefs?.Changed() == true))
+                foreach (var peer in peers.Where(p => p.Prefs is not null))
                 {
-                    Report(new StepResult(StepKinds.Gate, "player settings", Outcome.Inconclusive, null, "harness: " + peer.Prefs!.PutBack("the game wrote into the player's PlayerPrefs")));
+                    if (peer.Prefs!.Changed())
+                    {
+                        Report(new StepResult(StepKinds.Gate, "player settings", Outcome.Inconclusive, null, "harness: " + peer.Prefs.PutBack("the game wrote into the player's PlayerPrefs")));
+                    }
+
+                    peer.Prefs.Settle();
                 }
 
                 record["duration_s"] = Math.Round((DateTime.UtcNow - started).TotalSeconds, 1);
