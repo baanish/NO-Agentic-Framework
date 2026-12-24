@@ -5,13 +5,13 @@ misbehaves. Match the symptom, then confirm the cause with the check before you 
 symptom can have several causes. When nothing here fits, follow
 [game.md](game.md#logs-and-diagnosis).
 
-Citations are the decompiled 0.35.3 game (Steam build 27560655).
+Citations are the decompiled 0.35.4 game (Steam build 27635720).
 
 ## Loading and the aircraft menu
 
 | You see | Cause and check | Fix |
 | --- | --- | --- |
-| `MissingMethodException` for `add_...`, `MissingFieldException` or `TypeLoadException` | A mod built for 0.34 on 0.35 | [port-0.35.md](port-0.35.md) |
+| `MissingMethodException` for `add_...` or `RpcSyncAmmoCount`, `MissingFieldException` or `TypeLoadException` | A mod built for 0.34 on 0.35, or for 0.35.3 on 0.35.4 | [port-0.35.md](port-0.35.md) |
 | `[PatchRunner] ... Could not set` for sound clips, and stock sounds are silent | The `.nobp` was built in Unity 6 with a Blueprinter Editor older than 0.2.0 | Rebuild with 0.2.0 |
 | `Livery index for ... out of range`, or the menu throws and Fly does nothing | The livery list is empty or shorter than the index asked for (`LiveryKey.cs:141-145`, `LoadoutSelector.cs:43`) | At least one livery for each faction that flies it ([aircraft.md](aircraft.md#starting-from-a-donor-prefab)) |
 | Every spawn has the default weapons, not the chosen ones | The loadout's length differs from `hardpointSets`, so the game swaps in `DefaultPlayerLoadout` without a log line (`WeaponManager.cs:318-321`) | One mount entry per hardpoint set, in presets and missions |
@@ -44,7 +44,7 @@ Citations are the decompiled 0.35.3 game (Steam build 27560655).
 | A vehicle loses its hull collider after a sling drop | The hull box is the root's first `BoxCollider` | [ground-vehicles.md](ground-vehicles.md#colliders) |
 | A turret points the wrong way, or its gun twists | The pivots carry a rotation from the model, and the game overwrites it | [ground-vehicles.md](ground-vehicles.md#turrets) |
 | A turret never aims | No target detector or `FireControl`, or a `maxRange` of 0 on its `WeaponInfo` | [ground-vehicles.md](ground-vehicles.md#turrets) |
-| Long-range shells vanish in the air | `Gun.bulletSelfDestruct` (seconds, default 5) is shorter than the flight (`Gun.cs:186,654`) | Longer than the flight to maximum range; the destroyer's cannon has 60 |
+| Long-range shells vanish in the air | `Gun.bulletSelfDestruct` (seconds, default 5) is shorter than the flight (`Gun.cs:186,674`) | Longer than the flight to maximum range; the destroyer's cannon has 60 |
 | A vehicle has no parachute | `GroundVehicle.parachuteSystem` is null | [ground-vehicles.md](ground-vehicles.md#airdrop) |
 
 The idea for this table came from GryphusOne's Unity guide for Nuclear Option.

@@ -1213,7 +1213,9 @@ the missile ended. `examples/truth/sam_detection.scenario.jsonc` records from th
 ## When the owner watches or takes over
 
 A run locks the owner's keyboard, mouse and joysticks off the game and mutes it; each press is a
-`human_input` line in the story that never decides the verdict. The owner has two ways in
+`human_input` line in the story that never decides the verdict. From game 0.35.4 the owner's left
+drag can still pan the open full map unless the run is driving the pointer (read in the code, not
+run). The owner has two ways in
 (`docs/REFERENCE.md`, "The owner's takeover key and panel"):
 
 - **Taking the run over,** with the takeover key (F6 by default) or one of the panel's action

@@ -459,7 +459,7 @@ Screenshots:
 
 For `clean` and `mirror`, the runner builds `<run>/profile/BepInEx/`:
 - `core/`, copied from the install (1.8 MB).
-- `config/BepInEx.cfg` with `HideManagerGameObject = true`, in every profile tier. With BepInEx's default the plugin loads but never runs a frame (spike A). In `mirror` it is the install's copy with the framework's keys set over it (that one, Unity log listening, disk log on with `WriteUnityLog`), so the stack loads with the player's other BepInEx settings.
+- `config/BepInEx.cfg` with `HideManagerGameObject = true`, in every profile tier. With BepInEx's default (`false`) the plugin loaded but never ran a frame on game build 24724372 (spike A). On 0.35.4 (27635720), one run with the default and without the framework kept BepInEx's own object and `ThreadingHelper`'s alive from startup into the mission, and a mod that uses them worked. It never went back to the main menu or into a second mission, so the framework still sets `true`. In `mirror` it is the install's copy with the framework's keys set over it (that one, Unity log listening, disk log on with `WriteUnityLog`), so the stack loads with the player's other BepInEx settings.
 - `plugins/NoAgenticFramework/`.
 - In `mirror`: every enabled plugin folder under the install's `BepInEx/plugins` and all of `BepInEx/config/`, recursively (it holds `BOTE/` and `ClientSideRenamer/` subfolders). Entries in `BepInEx/disabledPlugins` load only when a plugins entry names them.
 - The plugins entries.

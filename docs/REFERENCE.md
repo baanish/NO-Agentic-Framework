@@ -210,7 +210,8 @@ assertions stay in SI.
   which a mod's hotkey reads, and while the pointer is driven a virtual Input System mouse, which
   the game's UI reads: a UI element under it gets hover, press, click, drag and scroll as from a
   person's mouse, and the cursor is unlocked while it drives. Both work with the game unfocused.
-  Each takes exactly one action, and a place is `<x>,<y>` in screen pixels from the bottom left,
+  Each takes exactly one action, and a place is `<x>,<y>` in screen pixels from the bottom left
+  (a `ui` position counts from the top left, so its `y_px` runs the other way),
   `unit:<UniqueName>` or `unit:own` for where that unit's icon sits on the open full map when the
   step runs (refused while the map is closed, the player's side shows no icon for it, or the icon is
   off the screen), or a UI graphic's name (`call ui` lists them), whose centre it means, with
@@ -237,7 +238,10 @@ assertions stay in SI.
     no tooltip. Point at another unit's unselected icon to check its tooltip.
   - `drag=<place> from=<place>` presses at the start, moves to the end over `frames=<count>` or
     `seconds=<sim seconds>` a step each frame, and releases there; `button=` names another button
-    than left.
+    than left. From game 0.35.4 a left drag that starts on the open full map pans it, pixel for
+    pixel after the step that takes the pointer 10 pixels from the start. That step and those before
+    it don't move the map, so give the drag enough `frames` to keep each step small. Pixel places
+    measured before the drag no longer fit the map; `unit:` places still do.
   - For a named UI graphic, add `anchor=<x>,<y>` to aim a `pointer` or a drag's end at a point on
     its rect. Use `from_anchor=<x>,<y>` for a drag's start. Each fraction is from 0 to 1: `0,0` is
     the rect's bottom left, `0.5,0.5` its centre, and `1,0.5` the middle of its right edge. For
@@ -762,7 +766,8 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   for DirectInput to find devices, which can delay the main menu. The game saves that choice in
   PlayerPrefs, which the runner restores after the run. To test the saved input source, use
   `--no-rawinput` (MCP `no_rawinput=true`). An explicit `--game-arg -directinput` or
-  `--game-arg -rawinput` replaces the default.
+  `--game-arg -rawinput` replaces the default. `--game-arg -sdl2` (from game 0.35.4) goes after
+  `-rawinput`, and the game should keep the last one (read in the code, not run).
 - `--game-arg <arg>` on `run`, `launch`, `smoke`, `selftest`, `batch` or `queue` (MCP `game_arg`, a
   list), once per argument, adds it to the game's command line after the runner's own (with or
   without `--steam` on `run` and `launch`):
@@ -868,8 +873,9 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   number and `]` is always read as a count. A `ui` list or `watch` refuses a count, since it reads
   every graphic of the name. A handler that cancels the press cancels the click. A Button, a Toggle
   or an airbase's map icon reacts, with the game minimized and without the foreground, and an
-  observer may click. Game code that reads the real cursor (`Input.mousePosition`) does not see it:
-  a unit's map icon, map panning and waypoints (`examples/fixture/click_button.scenario.jsonc`;
+  observer may click. Game code that reads the pointer itself does not see it: a unit's map icon and
+  waypoints (`Input.mousePosition`) and map panning (the Input System's pointer from 0.35.4)
+  (`examples/fixture/click_button.scenario.jsonc`;
   `click_by_path.scenario.jsonc` picks one of two same-named buttons, `click_by_count.scenario.jsonc`
   one of them by count).
 - `map=open|close` opens or closes the full map with the Map key's own calls (DynamicMap's Maximize
@@ -1736,7 +1742,9 @@ Truth paths read what no player sees.
   that name that gets its Graphic later, shows up within a second and one sample, or within two
   seconds and one sample when other UI objects are made, destroyed, switched on or off meanwhile.
 - Each sample then lists every instance whose Graphic is enabled and active, with `visible`,
-  position, size, rotation as drawn, alpha, `culled` and text.
+  position, size, rotation as drawn, alpha, `culled` and text. The position is the centre, `x_px`
+  and `y_px`, in pixels from the top left as in a screenshot. `input` places count from the bottom
+  left, so dragging something up by 100 pixels lowers its `y_px` by 100.
   - `visible` means canvases on, not culled by a RectMask2D, alpha above zero, partly on screen.
     Alpha is the colour's times the CanvasRenderer's (which CrossFadeAlpha fades) times the
     CanvasGroups'.

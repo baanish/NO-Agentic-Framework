@@ -16,7 +16,7 @@ source, make or replace any sound.
 ## Gun sounds
 
 A `Gun` picks how it sounds by counting the `AudioSource`s on its own GameObject
-(`Gun.cs:374-391, 536-586`, 0.35.3). It plays one of two ways, and the clips must match the count:
+(`Gun.cs:374-391, 556-606`, 0.35.4). It plays one of two ways, and the clips must match the count:
 
 | Sources on the gun | What plays | Fields to fill |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ A `Gun` picks how it sounds by counting the `AudioSource`s on its own GameObject
 - Choose by how the gun should sound, not by its rate of fire. Stock guns with one source fire up to
   750 rounds a minute, and guns with a loop fire as slowly as 550. Of the 86 stock guns, 32 have one
   source and 54 have two.
-- A wrong count fails as the shot is fired, before the bullet exists (`Gun.cs:603`). No source or an
+- A wrong count fails as the shot is fired, before the bullet exists (`Gun.cs:623`). No source or an
   empty `fireSounds` throws on the first shot. Two sources with no `fireSustained` throw once the
   gun fires twice in a row, which is what a single-shot cannon with a spare second source does.
 - The sound code is skipped when the unit is more than about 1,000 m from the camera

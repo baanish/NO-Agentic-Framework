@@ -13,7 +13,8 @@ multiplayer, sends data, or changes state other players see.
   clients, but UDP skips Steam identity, bans, family sharing, and faction or rank restoration.
 - The handshake doesn't compare mod sets; a build-hash mismatch only warns. `Application.version`
   filters only the lobby browser and `-joinLobby`, and `-autoConnect` skips both. Modded and vanilla
-  peers therefore connect.
+  peers therefore connect. 0.35.4 reports `0.35.4` and 0.35.3 reported `0.35`, so neither can join
+  the other's lobbies.
 - An unknown custom Mirage message costs its sender error points: 60 for an unknown id, 20 for a
   known id with no handler, against a 200-point bucket refilled at 50 a second. The server kicks on
   overflow by default. A client can't kick the host this way, so check the vanilla client's log when
@@ -112,6 +113,9 @@ multiplayer, sends data, or changes state other players see.
 
 - Use two PCs on two Steam accounts; the Steam transport seats one player per account. Put both on
   the same Steam build, and compare the installed DLL's SHA-256 on both before attributing a result.
+  `-autoConnect` joins across builds with only a warning, and 0.35.4 changed the ammo sync message,
+  so a 0.35.3 client on a 0.35.4 host, or the reverse, would read wrong ammo counts or throw (code
+  reading).
 - Host from the menu with a Private two-player lobby and a password, or join from the command line
   with `-autoConnect <host SteamID64>`. The autoConnect client quits on disconnect, so use the lobby
   when both games must stay open.

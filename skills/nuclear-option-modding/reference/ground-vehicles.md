@@ -4,7 +4,7 @@ Covers building or changing a tank, IFV, truck, trailer or mobile SAM: mass, sus
 turrets, detectors, and the parachute rig that lets it be airdropped. Read it before you build or
 change a ground unit, and when one sinks, floats, won't aim or can't be dropped.
 
-Citations are the decompiled 0.35.3 game (Steam build 27560655); the job files are under
+Citations are the decompiled 0.35.4 game (Steam build 27635720); the job files are under
 `NuclearOption.Jobs/`. Stock values are read from that build's vehicle prefabs. "(Computed)" marks a
 number worked out from the code and those values, not measured in game. The gun's sounds are in
 [audio.md](audio.md#gun-sounds).

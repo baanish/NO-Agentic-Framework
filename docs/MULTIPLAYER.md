@@ -1,6 +1,6 @@
 # Multiplayer tests with no-agentic
 
-This guide shows how to test a multiplayer mod for Nuclear Option with `no-agentic`, then lists what the game's networking does that a mod author needs to know. It was written against Nuclear Option 0.34.x (Steam build 24724372, build hash cb745d6c44f1), and its main points on hosting, joining, authentication, player slots and headless processes were checked again in 0.35.3 (Steam build 27560655).
+This guide shows how to test a multiplayer mod for Nuclear Option with `no-agentic`, then lists what the game's networking does that a mod author needs to know. It was written against Nuclear Option 0.34.x (Steam build 24724372, build hash cb745d6c44f1), and its main points on hosting, joining, authentication, player slots and headless processes were checked again in 0.35.3 (Steam build 27560655). 0.35.4 (27635720) changed none of them.
 
 Pick the setup that matches what you need to prove:
 
@@ -219,7 +219,7 @@ These are facts about the game itself, true for any mod, with or without this to
 
 ### Mods and versions
 
-- **The handshake checks no mods and no version.** A build-hash mismatch only flashes a warning, and auth continues (NetworkAuthenticatorNuclearOption.cs:707-714). `Application.version` filters only the Steam lobby browser and `-joinLobby` (SteamLobby.cs:129-132, 733-738), and `-autoConnect` skips both. Modded and vanilla peers therefore connect.
+- **The handshake checks no mods and no version.** A build-hash mismatch only flashes a warning, and auth continues (NetworkAuthenticatorNuclearOption.cs:707-714). `Application.version` filters only the Steam lobby browser and `-joinLobby` (SteamLobby.cs:129-132, 733-738), and `-autoConnect` skips both. Modded and vanilla peers therefore connect. So do two game versions over `-autoConnect`, while the lobbies keep 0.35.3 and 0.35.4 apart. Keep both ends on one build: 0.35.4 changed the ammo sync message, so a client on the other side of that update would read wrong ammo counts or throw (read in the code, not run).
 - **An unknown message costs the sender error points.** 60 for an unknown message id, 20 for a known one with no handler (Mirage `MessageHandler.InvokeHandler`). The server's error-rate limit is 200 points, refilled 50 a second, read at runtime from the host's config, and it is on by default (NetworkManagerNuclearOption.cs:121). So four unknown messages inside a second get a client kicked. Mirage logs an unknown message id only at Log level, so the kick (`net.error_kicks` on the host) is the dependable signal.
 - **A client never kicks the host.** The client's player for the host has no error-rate bucket: Mirage `NetworkClient.Connect` passes none, and `NetworkPlayer.SetError` returns without one.
 - **The error-rate kick's immune list holds only SteamIDs.** UDP peers have SteamID 0, so none can be made immune (NetworkManagerNuclearOption.cs:121).
