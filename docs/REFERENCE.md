@@ -902,10 +902,11 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
     outside them. The map opens at 2. The step is refused while the notches of an `input` `scroll`
     are still rolling.
   - `center` pans the map so that unit's icon is in the middle of the panel, and the map stays there
-    while the unit and the player move. A newly opened map follows the player without it. An enemy's
-    icon is where the player's side last tracked it. An observer has no `unit:own`. The step is
-    refused, with the map left as it was, when the unit is not alive, has no icon on the player's
-    map or is too far off the map for the game to pan to.
+    while the unit and the player move. Without it, a newly opened map follows a point 5 km ahead of
+    the player's aircraft, which puts the aircraft itself off the panel above about zoom 8: pass
+    `center=unit:own` to see it. An enemy's icon is where the player's side last tracked it. An
+    observer has no `unit:own`. The step is refused, with the map left as it was, when the unit is
+    not alive, has no icon on the player's map or is too far off the map for the game to pan to.
   - `input` pans and zooms the same map from there: a left `drag` pans it (game 0.35.4 or later) and
     a `scroll` zooms it about the middle of the panel, 5% a notch, so a centred unit stays centred.
     Use `input` when the check is about the mouse, and this step when it only needs the view.

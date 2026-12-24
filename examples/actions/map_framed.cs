@@ -13,7 +13,8 @@ public static class MapFramed
     /// <summary>
     /// Whether the full map's panel shows km across, within 1%, with a unit's true position within tol pixels of its middle:
     /// args unit (a UniqueName or own), km, tol. For Heartland, whose image is 81,920 m wide. Needs watches on mapImage and
-    /// mapBackground and, for a unit other than own, a step that reads a truth path.
+    /// mapBackground and, for a unit other than own, a step that reads a truth path. An enemy with an old track reads off
+    /// the middle, since its icon is where the player's side last tracked it.
     /// </summary>
     public static Reading MapFramedOn(TraceRecord sample, ConditionScope scope, JsonElement args)
     {
