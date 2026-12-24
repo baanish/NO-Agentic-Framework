@@ -63,8 +63,17 @@ before you build a release, and before anything reaches a public repo or channel
   archive.
 - Let one release script refuse a dirty tree, check that versions and release notes agree, run the
   game version check ([below](#the-game-version-a-release-names)), run tests, build clean from the
-  release commit, embed the commit, and fail if game or BepInEx assemblies were copied. Repackage
-  after any README or doc edit.
+  release commit, print that commit for the GitHub release body, and fail if game or BepInEx
+  assemblies were copied. Repackage after an edit to anything the package holds.
+- Publish the files you tested. Build them from the release PR's head, and after a squash merge
+  compare the git trees: `git rev-parse '<commit>^{tree}'` prints the same id for the PR head and
+  the merge commit when their contents match, and then a rebuild adds nothing.
+- Set two properties to `false` in the `.csproj`, so a docs-only commit doesn't change the DLL.
+  `IncludeSourceRevisionInInformationalVersion` stops the build writing the commit id into the DLL's
+  version text. `EnableSourceLink` stops it writing a source link with that id into the PDB, which
+  changes the DLL too, even when you don't ship the PDB. You need both unless `DebugType` is `none`
+  (no PDB), where the first is enough. The DLL then no longer names its commit: the release body
+  does.
 - Before publish day, dry-run the release script on a clean checkout of the exact release commit: it
   treats generated files as outputs, not dirty inputs; copies rebuilt texture maps into the Unity
   project and refreshes source manifests; ignores editor-generated files; syncs public source from
