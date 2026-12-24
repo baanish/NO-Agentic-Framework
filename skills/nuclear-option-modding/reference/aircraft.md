@@ -278,14 +278,14 @@ them. Two causes are known:
   random livery when nothing is saved. The release pass walks the real menu
   ([release.md](release.md#release-pass-the-players-real-path)).
 
-## Bay doors (0.35.3)
+## Bay doors (0.35.4)
 
 - `BayDoor` turns its own transform about local Z from 0 to `hingeAngle` and drops any Z rotation
   the model had (`BayDoor.cs:52`). Put it on a hinge empty whose Z runs along the hinge.
 - A weapon opens its hardpoint's doors for `Hardpoint.doorOpenDuration` seconds. Two exceptions: a
   `MountedMissile` with `bayDoors` of its own opens those instead, for its own `doorOpenDuration`
   (`MountedMissile.cs:112-123`), and a gun opens doors only with `useWeaponDoors` set on its
-  `WeaponInfo` (`Gun.cs:690`). At 0, the value a new entry starts with, they never open
+  `WeaponInfo` (`Gun.cs:710`). At 0, the value a new entry starts with, they never open
   (`Hardpoint.cs:152-162`, `BayDoor.cs:55-77`). All 51 stock hardpoints with bay doors set it: 0.3
   to 1 s on the fighters and bombers, 2 to 12 s on the transports and the Ibis.
 

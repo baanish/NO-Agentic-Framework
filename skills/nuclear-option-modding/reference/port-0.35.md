@@ -1,12 +1,13 @@
 # Moving a mod from 0.34 to 0.35
 
-Covers what changed between game 0.34.6 and 0.35.3 that breaks a mod, and what replaces it. Read it
+Covers what changed between game 0.34.6 and 0.35.4 that breaks a mod, and what replaces it. Read it
 before you update a mod last built for 0.34, and when an old mod throws `MissingMethodException`,
-`MissingFieldException` or `TypeLoadException`.
+`MissingFieldException` or `TypeLoadException`. For a mod built for 0.35.3, only the changes
+marked "(0.35.4)" are new.
 
-Read from a comparison of the two decompiles (Steam builds 26327221 and 27560655). Citations are
-0.35.3. It lists what mods are known or likely to use, not every change: search your own patches'
-targets in the new decompile too.
+Read from a comparison of the decompiles (Steam builds 26327221, 27560655 and 27635720). Citations
+are 0.35.4. It lists what mods are known or likely to use, not every change: search your own
+patches' targets in the new decompile too.
 
 ## Order of work
 
@@ -58,7 +59,7 @@ protected `attachInfo`. In simple physics a part that goes with its parent then 
 
 ## Types and members
 
-| 0.34.6 | 0.35.3 |
+| 0.34.6 | 0.35.4 |
 | --- | --- |
 | `Loadout.weapons`, a list of `WeaponMount` | `Loadout.mounts`, a list of `Loadout.Mount` structs. Change an entry by writing a whole new struct back to the list. |
 | `AircraftParameters.loadouts` | `DefaultPlayerLoadout`, one loadout |
@@ -71,6 +72,8 @@ protected `attachInfo`. In simple physics a part that goes with its parent then 
 | `JetNozzle` thrust sound fields | an afterburner `source` and a `distantSource`, with interior and exterior clips |
 | `NightVision.nightVisActive` | gone |
 | `ControlsFilter`'s `AoALimiter` | gone; `alphaLimiter` in the fly-by-wire settings remains |
+| `Unit.RpcSyncAmmoCount(byte, int)`, the station's total | `RpcSyncAmmoCount(byte, Span<int>)`, one count for each weapon in the station; its `UserCode_` and `Skeleton_` methods end in `_624105824` (0.35.4). To sync a station, call `Unit.SendRpcSyncAmmoCount(int stationIndex)` on the server (`Unit.cs:1312-1331`). |
+| `DynamicMap.clickTime` | gone; `isPointerDown` and `isDragging`, both private (0.35.4) |
 
 Build a mount with `new Loadout.Mount(weaponMount)`, or `Loadout.Mount.FromWeaponMountSafe` when it
 may be null or cargo. The one-argument constructor logs an error for cargo
@@ -99,6 +102,11 @@ may be null or cargo. The one-argument constructor logs an error for cargo
   copied tac screen whose `bootSequence` is null throws in `Start` after it has hidden the displays,
   and they stay blank. Point it at the stock `BootSequence` named `Default`, or at your own
   (`BootHandler.cs:71-96`).
+- **A left drag pans the full map from the Input System's pointer (0.35.4)**, not from
+  `Input.GetMouseButton` and Rewired axes. Blocking either one no longer holds the map still, and
+  nothing logs it ([ui.md](ui.md#input-for-ui)).
+- **`Gun.GetAmmoLoaded()` returns `ammo` for a gun with no spare magazines (0.35.4)**, not
+  `bulletsLoaded` (`Gun.cs:487-494`). Check any use on a multiplayer client.
 - **Lasers.** The distance is doubled before the damage curve is read for any target that isn't a
   missile, and a unit whose Rigidbody is missing or kinematic takes no damage
   (`Laser.cs:283-293,355-363`).

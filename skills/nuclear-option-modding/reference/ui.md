@@ -185,6 +185,10 @@ All additive.
 - Do switch off the player's Rewired maps while you own a device, as `ChatBox` does, and re-enable
   only the maps you switched off. Switch them off again each frame while a button is held, since
   closing chat re-enables every map.
+- Do hold the full map still yourself while your tool takes a left drag (0.35.4). The game pans from
+  the Input System's `Pointer.current` once a drag that starts on the map passes 10 pixels, whatever
+  Rewired's maps are set to. Clear the private `DynamicMap.isPointerDown` in each `LateUpdate` until
+  the button is up.
 - Do restore input only after the key or button is released; Rewired reads a held key as a new
   press. Take the keyboard in the same frame the click starts typing.
 - Do mirror chat while typing: `GameplayUI.AllowPauseKeybind = false` and `CursorFlags.Chat` set.

@@ -116,7 +116,12 @@ code reading or a worker's claim not yet seen in game, as "Inferred" does elsewh
 - Rewired keeps feeding physical keyboard and joystick input to an unfocused or minimized game. A
   synthetic `CustomController` hold is dropped while `ignoreInputWhenAppNotInFocus` is set.
 - Escape reaches the pause menu through Unity Input, outside Rewired, and BepInEx `KeyboardShortcut`
-  hotkeys bypass Rewired maps. Disabling maps stops neither.
+  hotkeys bypass Rewired maps. Disabling maps stops neither, nor a left-drag pan of the full map
+  from 0.35.4 ([ui.md](ui.md#input-for-ui)).
+- On Windows the player picks Rewired's input source in the Controls settings: DirectInput (the
+  default), Raw Input or, from 0.35.4, SDL2. `-directinput`, `-rawinput` and `-sdl2` pick it at
+  launch and save the choice. Inferred: a joystick may show other hardware ids or axis order under
+  SDL2, so test a mod that matches devices.
 - A synthetic hold appears from the next frame and releases the frame after it ends. Two taps need a
   gap, or they merge into one hold.
 - Desktop automation sends key taps, while Rewired samples held state across frames. A detent or any
@@ -189,9 +194,10 @@ code reading or a worker's claim not yet seen in game, as "Inferred" does elsewh
   `NetworkMission Unloaded -> Running`, `FinishGame`, `Application_quitting`.
 - Blueprinter rewrites `Application.version` (for example
   `0.34.1_com.nikkorap.blueprinter-v2.0.1_NOBUNDLES`), and `Application.version` has lagged the
-  menu label (0.34.1 against 0.34.2). Identify a game build by its Steam build id, and read the game
-  version a label names with `no-agentic game-version`, which reads both from the game's files and
-  refuses when they disagree ([release.md](release.md#the-game-version-a-release-names)).
+  menu label (0.34.1 against 0.34.2, 0.35 against 0.35.3); in 0.35.4 both read 0.35.4. Identify a
+  game build by its Steam build id, and read the game version a label names with
+  `no-agentic game-version`, which reads both from the game's files and refuses when they disagree
+  ([release.md](release.md#the-game-version-a-release-names)).
 - When something fails, read `LogOutput.log` before guessing. One `Disabled after an error` line
   located a "worked once, never again" bug.
 - When a failure's cause is not yet shown, write the suspected cause as a hypothesis with the
