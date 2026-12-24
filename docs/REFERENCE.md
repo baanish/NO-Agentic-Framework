@@ -1399,8 +1399,10 @@ score a plan over a fixed set of seeds with several runs each rather than one se
   among others), and any other is refused.
 - **Recorded.** `run.json` holds `seed`. The story's header names the seed and the sim time of each
   mission start that pinned it. Each pin writes a `seed` event (`seed`, `cosmetic_sites`,
-  `slow_updates`, and `missing`, the methods it should have changed that this game build lacks, any
-  of which can split two runs).
+  `slow_updates`, and `missing`, the methods it should have changed that this game build lacks or
+  that no longer hold the call to change, any of which may split two runs). When `missing`
+  isn't empty, after a game update for example, the run's result and its story carry a note that
+  names them.
 - **Compare two runs.** `python tools/compare_timelines.py <run folder> <run folder>` lists each
   run's game events (warnings, launches, missile ends, damage, destruction, kills and the like, not
   the framework's own) by physics step since its `seed` event, and prints the first difference.

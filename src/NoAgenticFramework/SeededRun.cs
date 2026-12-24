@@ -55,20 +55,22 @@ internal static class SeededRun
     };
 
     /// <summary>
-    /// Methods with a call that <see cref="Repeatable"/> takes over. The capture check of a building waits in wall time. A
-    /// fire hurts what Physics.OverlapSphereNonAlloc finds in the order it happens to return. The Steam check waits in wall
-    /// time too, and UniTask moves its last waiting task into the place of one that ends, so it reorders the fires that burn
-    /// on the same step.
+    /// Methods with a call that <see cref="Repeatable"/> takes over, as Type:Method:Call. The capture check of a building waits
+    /// in wall time. A fire hurts what Physics.OverlapSphereNonAlloc finds in the order it happens to return. The Steam check
+    /// waits in wall time too, and UniTask moves its last waiting task into the place of one that ends, so it reorders the
+    /// fires that burn on the same step.
     /// </summary>
     static readonly string[] Unrepeatable =
     {
-        "Building:CheckForCapture", "FuelTank:FuelTankFire", "NetworkAuthenticatorNuclearOption:OnStartServer",
+        "Building:CheckForCapture:Delay", "FuelTank:FuelTankFire:OverlapSphereNonAlloc",
+        "NetworkAuthenticatorNuclearOption:OnStartServer:CheckSteamSessionDisconnectsLoop",
     };
 
     static int? seed;
     static float frameSpeed = 1f;
     static readonly Dictionary<MethodBase, int> cosmeticSites = new();
     static readonly SortedSet<string> missing = new();
+    static readonly HashSet<string> changedCalls = new();
     static Trace? trace;
 
     internal static bool Active => seed is not null;
@@ -145,10 +147,15 @@ internal static class SeededRun
             string[] parts = name.Split(':');
             var type = AccessTools.TypeByName(parts[0]);
             var methods = type is null ? new List<MethodInfo>() : AccessTools.GetDeclaredMethods(type).Where(m => m.Name == parts[1] && m.GetMethodBody() != null).Select(Body).ToList();
+            changedCalls.Clear();
             if (methods.Count == 0 || Plugin.PatchSite(harmony, name + ": " + what,
                     () => methods.ForEach(m => harmony.Patch(m, transpiler: new HarmonyMethod(typeof(SeededRun), transpiler))), methods.ToArray()) != "")
             {
-                missing.Add(name);
+                missing.Add($"{parts[0]}:{parts[1]}");
+            }
+            else if (parts.Length > 2 ? !changedCalls.Contains(parts[2]) : changedCalls.Count == 0)
+            {
+                missing.Add($"{parts[0]}:{parts[1]} (found but has no {(parts.Length > 2 ? parts[2] : "random")} call it can change)");
             }
         }
 
@@ -285,6 +292,7 @@ internal static class SeededRun
             {
                 ins.opcode = OpCodes.Call;
                 ins.operand = standIn;
+                changedCalls.Add(m.Name);
             }
 
             yield return ins;
@@ -303,6 +311,7 @@ internal static class SeededRun
                 {
                     ins.operand = standIn;
                     sites++;
+                    changedCalls.Add(m.Name);
                 }
                 else
                 {
