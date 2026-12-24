@@ -41,6 +41,7 @@ internal static class SharedPcTests
         ("stop ends a shared queue's current run alone and names the file that ends the queue", StopQueued),
         ("a queue that shares refuses a line that can't before anything starts, but not one that already ran", QueueRefusesLine),
         ("a queue whose last cleanup fails exits 2 and says so, and a full PC stops it before its first run", QueueProblems),
+        ("a queue that leaves last tells how to undo settings it left because the game was played by hand", QueueTellsNote),
         ("a queue's next run is refused while its own last game still runs", QueueOwnGame),
         ("a queue waits for a game that is slow to close before its next run", QueueSlowClose),
         ("a queue's next run removes the mission folder the one before it couldn't", QueueLeftMission),
@@ -51,8 +52,8 @@ internal static class SharedPcTests
 
     internal sealed class Pc : IDisposable
     {
-        readonly (string Dir, string LocalLow, string PrefsKey, string ProcessName, string Cwd, string? Limit) before =
-            (Session.Dir, Game.LocalLow, Game.PrefsKey, Game.ProcessName, Directory.GetCurrentDirectory(), Environment.GetEnvironmentVariable(BatchRun.LimitVariable));
+        readonly (string Dir, string LocalLow, string PrefsKey, string SteamKey, string ProcessName, string Cwd, string? Limit) before =
+            (Session.Dir, Game.LocalLow, Game.PrefsKey, Game.SteamKey, Game.ProcessName, Directory.GetCurrentDirectory(), Environment.GetEnvironmentVariable(BatchRun.LimitVariable));
         readonly string root;
         readonly List<Process> games = new();
         public readonly List<SharedPc> Runs = new();
@@ -65,6 +66,7 @@ internal static class SharedPcTests
             root = Directory.CreateTempSubdirectory("no-agentic-share-").FullName;
             string id = Guid.NewGuid().ToString("N")[..8];
             (Session.Dir, Game.LocalLow, Game.PrefsKey, Game.ProcessName) = (Path.Combine(root, "state"), Path.Combine(root, "locallow"), @"Software\no-agentic-tests-" + id, "standin" + id);
+            Game.SteamKey = @"HKEY_CURRENT_USER\" + Game.PrefsKey;
             Environment.SetEnvironmentVariable(BatchRun.LimitVariable, "4");
             Directory.CreateDirectory(Game.MissionsDir);
             File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), Exe);
@@ -180,7 +182,7 @@ internal static class SharedPcTests
             Registry.CurrentUser.DeleteSubKeyTree(Game.PrefsKey, throwOnMissingSubKey: false);
             Directory.SetCurrentDirectory(before.Cwd);
             Environment.SetEnvironmentVariable(BatchRun.LimitVariable, before.Limit);
-            (Session.Dir, Game.LocalLow, Game.PrefsKey, Game.ProcessName) = (before.Dir, before.LocalLow, before.PrefsKey, before.ProcessName);
+            (Session.Dir, Game.LocalLow, Game.PrefsKey, Game.SteamKey, Game.ProcessName) = (before.Dir, before.LocalLow, before.PrefsKey, before.SteamKey, before.ProcessName);
             Directory.Delete(root, recursive: true);
         }
     }
@@ -386,6 +388,19 @@ internal static class SharedPcTests
         Expect(exit == 2, $"exit {exit}");
         ExpectContains(said, "Stopped before line 1: a shared session of 2 games is above this PC's limit of 1");
         Leave(other);
+    }
+
+    static void QueueTellsNote()
+    {
+        using var pc = new Pc();
+        var (exit, said) = RunQueue(pc, "queue", "a", ended: (_, _) =>
+        {
+            Pc.DieLaunching(pc.Join("beside"));
+            Pc.PlayByHand(DateTime.UtcNow);
+        });
+        Expect(exit == 0 && pc.Ended, $"exit {exit}: leaving the player's settings alone is no problem");
+        ExpectContains(said, "To roll back to the pre-run snapshot: reg import");
+        ExpectContains(File.ReadAllText(Path.Combine(pc.Folder("queue"), ".agentic", "queues", "checks.queue", "summary.md")), "To roll back to the pre-run snapshot: reg import");
     }
 
     /// <summary>A queue registered from a folder of its own, with its first run played and its game gone unless <paramref name="playing"/>.</summary>

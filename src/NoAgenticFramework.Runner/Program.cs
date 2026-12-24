@@ -693,18 +693,18 @@ internal static class Program
             Busy, stopOnFailure, () => prepared, rerun);
 
         List<QueueRun> runs;
-        string? stopped;
+        string? stopped, note;
         try
         {
             (runs, stopped) = receipt ? RunQueue.LogOutput(folder, Drive) : Drive();
-            share?.Leave(r => stopped = $"The queue's cleanup had a problem: {r.Detail} {stopped}".TrimEnd());
+            note = share?.Leave(r => stopped = $"The queue's cleanup had a problem: {r.Detail} {stopped}".TrimEnd()).GetValueOrDefault(RunEnding.RestoreNote) as string;
         }
         finally
         {
             share?.Dispose();
         }
 
-        string summary = RunQueue.Summary(file, runs, stopped);
+        string summary = RunQueue.Summary(file, runs, stopped) + (note is null ? "" : Environment.NewLine + note + Environment.NewLine);
         File.WriteAllText(Path.Combine(folder, RunQueue.SummaryFile), summary);
         if (receipt) Console.Write(RunQueue.Receipt(folder, saved, stopped, done, () => stopped is null ? lastRead! : ReadQueueFile(file), lastRead));
         else
