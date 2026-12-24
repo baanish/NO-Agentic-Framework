@@ -157,7 +157,7 @@ internal static class GameLaunchTests
         ExpectContains(Refused(), "--steam: no new NuclearOption process appeared within 60 s of steam.exe -applaunch 2168680");
         ExpectContains(Refused(), "A \"Game already running\" dialog means it still counts an earlier game as running: close the dialog");
         ExpectContains(Refused(2), "Another Nuclear Option runs and was left alone: PID 2, which this run did not start.");
-        ExpectContains(Refused(2), "refuses a second with a \"Game already running\" dialog: close that game and the dialog, then run again");
+        ExpectContains(Refused(2), "refuses a second with a \"Game already running\" dialog: close that game and any Steam dialog, then run again");
         ExpectContains(Refused(3), "Another Nuclear Option runs and was left alone: PID 3, whose command line can't be read.");
     }
 

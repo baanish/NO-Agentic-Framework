@@ -582,7 +582,7 @@ public static partial class Game
             {
                 throw new HarnessException($"--steam: this run's game did not appear within {SteamStartWaitS} s of steam.exe -applaunch {SteamAppId}. Another Nuclear Option runs and was left alone: "
                     + string.Join(", ", games.Select(g => $"PID {g.Pid}, {(g.Line is null ? "whose command line can't be read" : "which this run did not start")}"))
-                    + ". Steam runs one copy at a time and refuses a second with a \"Game already running\" dialog: close that game and the dialog, then run again");
+                    + ". Steam runs one copy at a time and refuses a second with a \"Game already running\" dialog: close that game and any Steam dialog, then run again");
             }
 
             if (waitedMs >= SteamStartWaitS * 1000)
