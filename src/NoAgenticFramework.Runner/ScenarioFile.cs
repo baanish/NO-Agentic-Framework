@@ -78,7 +78,7 @@ public sealed record Scenario
     /// <summary>The scenario's own <c>"speed"</c>, null when it names none (<see cref="SpeedPlan.Choose"/>).</summary>
     public double? Speed { get; init; }
 
-    /// <summary>The scenario lists <c>"checks"</c> files, whose code may read any record of the trace.</summary>
+    /// <summary>The scenario's steps run beside <c>"checks"</c> files, whose code may read any record of the trace; false for a launch, which reads no steps.</summary>
     public bool HasChecks { get; init; }
 
     /// <summary>
@@ -653,7 +653,7 @@ public static class ScenarioFile
             Aircraft = playerAircraft, Livery = livery, Wind = wind, Name = name, MissionName = missionName, MissionFile = missionFile, BuiltIn = builtIn, Observe = observe, Tier =peers.Count > 0 ? string.Join("+", peers.Select(p => p.Tier)) : tier,
             Plugins = plugins, TimeoutS = timeout, Steps = steps, RepoDir = baseDir, Ui = ui, Config = config, Measure = measure, Peers = peers, Lag = lag,
             SampleHz = sampleHz, Speed = speed, HideJoinNotice = hideJoinNotice, ExpectedErrors = expectedErrors,
-            ThrottleRelative = throttleRelative, ThrottleNegative = throttleNegative, HasChecks = checks.Count > 0,
+            ThrottleRelative = throttleRelative, ThrottleNegative = throttleNegative, HasChecks = steps.Count > 0 && checks.Count > 0,
         };
     }
 

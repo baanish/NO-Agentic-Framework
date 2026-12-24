@@ -1148,6 +1148,12 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             for (; cursor < end; cursor++)
             {
                 var sample = records[cursor];
+                // The plugin writes a sample's truth record right after it, so the newest sample waits until a custom check can read both.
+                if (scenario.HasChecks && !current.Bare && sample.Kind == RecordKinds.Sample && cursor + 1 == records.Count)
+                {
+                    break;
+                }
+
                 if (!frozen && sample.Kind == RecordKinds.Event && sample.Text(RecordFields.Name) == EventNames.TimeScale && sample.Fields.GetValueOrDefault(RecordFields.To) is double changed)
                 {
                     window.TimeScale(sample.T, changed);

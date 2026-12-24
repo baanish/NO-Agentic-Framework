@@ -923,7 +923,8 @@ them and `sample.Lists` its lists (UI instances, missiles); `scope.Records` is t
 sample's frame, `scope.From` where the step's window opened (after command steps, where the first of
 them was sent), and `scope.Since(mark, sample.T)` where a mark's window opens. A run whose scenario
 lists a checks file always records truth, so a check can read the truth tier, the records of kind
-`RecordKinds.Truth` in `scope.Records`, with no truth path in any step. While the game is
+`RecordKinds.Truth` in `scope.Records`, with no truth path in any step. Filter `scope.Records` by `Kind`: its last
+record may be a truth record, not the sample. While the game is
 frozen every record carries one sim time, so a record from a frame after the sample's is left out of
 `scope.Records`. Lint compiles the files with Roslyn, so a compile error is a lint error with its
 file and line, and a check that throws ends the run INCONCLUSIVE `setup:` with the exception and its
