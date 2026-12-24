@@ -22,6 +22,7 @@ internal static class PrefsGuardTests
         ("a launch is refused when the game before it never shows where it writes, and goes on once it has", WaitForShown),
         ("a launch whose runner died refuses the next while its game runs, and its export is then put back", DeadRunner),
         ("a launch asks again whether it may go ahead while it waits and before its export, so a game the player started meanwhile stops it", OwnerStarts),
+        ("a launch whose export fails doesn't hold up the next one", ExportFails),
         ("a group's peer settles the peer launched before it, which the same runner watches, while it waits", PeerSettlesPeer),
         ("the player's own game holds up an owed settings restore, not the mission folder", MissionGoesAnyway),
         ("a game's PID in the player's key, or missing from its private copy, tells that its writes went astray", WhereWritesLand),
@@ -117,6 +118,21 @@ internal static class PrefsGuardTests
         }
 
         Expect(game.HasExited, "the game nobody was handed is gone");
+    }
+
+    static void ExportFails()
+    {
+        using var pc = new SharedPcTests.Pc();
+        string run = pc.Folder("run");
+        bool failed = false;
+        using (File.Create(Path.Combine(run, Runs.PrefsReg + ".tmp")))
+        {
+            try { _ = new PrefsGuard(run, run, () => { }); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or HarnessException) { failed = true; }
+        }
+
+        Expect(failed, "the locked file fails the export");
+        using var free = File.Open(Path.Combine(run, Runs.PrefsJson), FileMode.Open, FileAccess.Read, FileShare.None);
     }
 
     static void PlayerRuns()

@@ -26,6 +26,9 @@ public sealed class RunPeer(PeerSpec spec, string dir)
     /// <summary>The watch over the player's PlayerPrefs from its launch until its game has shown that it keeps to its private copy, else null.</summary>
     internal PrefsGuard? Prefs { get; set; }
 
+    /// <summary>How long its launch waited before it could start its game, for the launches of other runs, which is no part of the scenario's timeout.</summary>
+    public TimeSpan LaunchWait { get; set; }
+
     /// <summary><see cref="GameExit.Killed"/> once the runner has killed its game before the run's end stops it, else null.</summary>
     public string? ExitCause { get; set; }
 

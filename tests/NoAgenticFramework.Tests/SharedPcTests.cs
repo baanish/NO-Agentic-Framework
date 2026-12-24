@@ -372,14 +372,18 @@ internal static class SharedPcTests
     {
         using var pc = new Pc();
         Process? owners = null;
+        string besideMission = "";
         var (exit, said) = RunQueue(pc, "queue", "a", ended: (_, _) =>
         {
-            Pc.DieLaunching(pc.Join("beside"));
+            var beside = pc.Join("beside");
+            besideMission = beside.Marker.Mission;
+            Pc.DieLaunching(beside);
             owners = pc.Start();
         }, receipt: true);
         Expect(exit == 2 && !pc.Ended, "the settings a launch beside it left owed wait while the owner plays");
         ExpectContains(said, "The queue's cleanup had a problem:");
         ExpectContains(File.ReadAllText(Path.Combine(pc.Folder("queue"), ".agentic", "queues", "checks.queue", "summary.md")), "Nuclear Option is still running");
+        ExpectContains(File.ReadAllText(Path.Combine(pc.Folder("queue"), ".agentic", "queues", "checks.queue", "output.log")), "removed " + besideMission);
         Pc.Quit(owners!);
         Pc.NextCommand();
         Expect(pc.Restored, "and the next command puts them back");
