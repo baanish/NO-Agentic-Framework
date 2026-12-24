@@ -130,6 +130,12 @@ assertions stay in SI.
 - `installed:<id>`: a plugin folder in the install's `BepInEx/plugins`, then `disabledPlugins`, by
   its NOMM `meta.json` id where it has one, else its name. Lint lists the ids it can see when one is
   wrong, and refuses a folder holding no plugin (a content addon).
+- A build or installed folder that holds its own copy of `NoAgenticFramework.dll`, at any depth, is
+  refused by lint and before launch, naming the file: with two copies in the game, the mod can talk
+  to the idle one with no error. Reference the framework with `Private="false"`, so the build doesn't
+  copy it, and delete the copy. In `mirror`, an installed mod that no entry names is loaded without
+  its copy, and the runner prints which file the framework replaced: the player can't rebuild that
+  mod, and it isn't the one under test.
 - For a build or installed folder, the ready gate checks that every plugin GUID declared in it
   loaded from that folder's copy for the run. A copy loaded elsewhere, a process filter that
   excludes the game or a missing dependency makes the run INCONCLUSIVE `setup:`. Any other load

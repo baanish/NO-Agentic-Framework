@@ -2301,7 +2301,7 @@ public static class ScenarioFile
                 // The ready gate looks for plugins loaded from the folder, so one with none would read as a broken build.
                 if (Profile.Declared(found).Count > 0)
                 {
-                    return new PluginEntry(raw, found, Installed: true);
+                    return CarriesFramework(found, at, errors) ? null : new PluginEntry(raw, found, Installed: true);
                 }
 
                 errors.Add($"{at}: {raw} holds no BepInEx plugin, so it is a content addon: name its file as {Content}<file> host=<guid> keys=<jsonKey>[,...]");
@@ -2338,7 +2338,16 @@ public static class ScenarioFile
             return null;
         }
 
-        return new PluginEntry(folder, folder);
+        return CarriesFramework(folder, at, errors) ? null : new PluginEntry(folder, folder);
+    }
+
+    /// <summary>Whether an entry's folder holds a copy of the framework (<see cref="Profile.FrameworkCopies"/>), each one an error.</summary>
+    static bool CarriesFramework(string folder, string at, List<string> errors)
+    {
+        var copies = Profile.FrameworkCopies(folder);
+        errors.AddRange(copies.Select(copy => $"{at}: {copy} is a second copy of the framework, and the mod could talk to that idle copy with no error: "
+            + "delete it, and have the mod's project reference NoAgenticFramework without copying it to the output (Private=\"false\" on the Reference)"));
+        return copies.Length > 0;
     }
 
     /// <summary>

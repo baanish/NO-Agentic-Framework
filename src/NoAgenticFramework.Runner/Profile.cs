@@ -103,7 +103,8 @@ public static class Profile
         // it never swaps a folder. An installed: entry copies its own folder below. disabledPlugins is never mirrored: those
         // were disabled on purpose, and load only when an entry names one. A content entry's addon, installed and enabled,
         // would load twice, and Blueprinter skips a duplicate bundle on a version tie and keeps the newer otherwise, so the
-        // installed folder holding it is left out as a build's is.
+        // installed folder holding it is left out as a build's is. A mod's folder that carries a copy of the framework keeps the
+        // mod and loses only the copy: the player can't rebuild that mod, and without it the run would not test their stack.
         var declared = entries.ToDictionary(e => e, e => e.IsContent ? new List<PluginId>() : Declared(e.Location));
         var mirrored = new List<string>();
         var replaced = new SortedDictionary<string, PluginSwap>(StringComparer.OrdinalIgnoreCase);
@@ -118,7 +119,9 @@ public static class Profile
                 .Where(item => !entries.Any(e => e.Installed && e.Location.Equals(item, StringComparison.OrdinalIgnoreCase))))
             {
                 var dlls = Directory.Exists(item) ? Directory.GetFiles(item, "*.dll", SearchOption.AllDirectories) : new[] { item };
-                var swap = dlls.SelectMany(PluginIds).Join(builds, i => i.Guid, b => b.Id.Guid, (i, b) => new PluginSwap(b.By, i.Guid, i.Version, b.Id.Version)).FirstOrDefault()
+                var copies = Directory.Exists(item) ? FrameworkCopies(item) : [];
+                bool bundled = copies.Length > 0 && dlls.Except(copies).SelectMany(PluginIds).Any();
+                var swap = dlls.Except(bundled ? copies : []).SelectMany(PluginIds).Join(builds, i => i.Guid, b => b.Id.Guid, (i, b) => new PluginSwap(b.By, i.Guid, i.Version, b.Id.Version)).FirstOrDefault()
                     ?? entries.Where(e => e.IsContent).SelectMany(e => (Directory.Exists(item) ? Directory.GetFiles(item, "*", SearchOption.AllDirectories) : new[] { item })
                         .Where(f => AddonName(f).Equals(AddonName(e.Location), StringComparison.OrdinalIgnoreCase))
                         .Select(f => new PluginSwap(e.Source, "", Path.GetFileName(f), Path.GetFileName(e.Location)))).FirstOrDefault();
@@ -131,6 +134,12 @@ public static class Profile
                 {
                     Copy(item, Path.Combine(plugins, name));
                     mirrored.Add(name);
+                    foreach (string copy in bundled ? copies : [])
+                    {
+                        string file = Path.GetRelativePath(installedPlugins, copy);
+                        File.Delete(Path.Combine(plugins, file));
+                        replaced[file.Replace('\\', '/')] = new PluginSwap("the framework", Protocol.PluginGuid, PluginIds(copy).FirstOrDefault()?.Version ?? "unknown", Protocol.PluginVersion);
+                    }
                 }
             }
 
@@ -197,6 +206,13 @@ public static class Profile
 
         return errors;
     }
+
+    /// <summary>
+    /// The copies of the framework's DLL in <paramref name="folder"/>, at any depth, which a build makes when its project
+    /// references the framework without <c>Private="false"</c>. Beside the run's own framework one is a second assembly of the
+    /// same name, and a mod's reference, lookup or patch can reach whichever of the two is idle.
+    /// </summary>
+    internal static string[] FrameworkCopies(string folder) => Directory.GetFiles(folder, "NoAgenticFramework.dll", SearchOption.AllDirectories);
 
     /// <summary>The plugins every DLL in <paramref name="folder"/> declares, at any depth, as BepInEx scans a plugins folder.</summary>
     public static List<PluginId> Declared(string folder) => Directory.GetFiles(folder, "*.dll", SearchOption.AllDirectories).SelectMany(PluginIds).ToList();
