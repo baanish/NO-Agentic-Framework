@@ -50,7 +50,7 @@ public sealed class RunPeer(PeerSpec spec, string dir)
     /// </summary>
     internal static List<TraceRecord>? StartupLines(string log, string runDir)
     {
-        var lines = Verdict.ParseBepInExLog(log);
+        var lines = Verdict.ParseBepInExLog(log.TrimEnd());
         lines.RemoveRange(0, lines.FindLastIndex(l => l.Source == "BepInEx" && l.Text.TrimEnd() == "Chainloader started") + 1);
         return !lines.Any(l => l.Source == Protocol.PluginName && l.Text.TrimEnd() == "Active, run folder " + runDir) ? null
             : lines.Where(l => l.Source != "Unity Log" || l.Level is "Error" or "Fatal").Select(l => new TraceRecord

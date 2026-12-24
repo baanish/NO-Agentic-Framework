@@ -1355,12 +1355,12 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   from the reload after an intervening `require`, put a `mark` before `restart` and use
   `{ "check": { "log": "aircraft bound", "source": "My Mod", "since": "reload" } }`
   with that mark's label. The window starts just after the latest matching mark.
-- `"since": "launch"` on a `log` condition reads from the game's launch, a plugin's startup line
-  included, unless an earlier `mark` has the label `launch`, which then counts instead. The trace
-  starts when the framework loads, so lines from before that come from `LogOutput.log`, which keeps
-  no Debug lines. If that log can't be read, the condition holds neither way, and nor does `not` over
-  it. Without `since` a log condition reads only its own window, and a miss names `"since": "launch"`
-  when a matching line was logged while the game started.
+- `"since": "launch"` on a `log` condition reads from when BepInEx starts loading plugins, a plugin's
+  startup line included, unless an earlier `mark` has the label `launch`, which then counts instead.
+  The trace starts when the framework loads, so lines from before that come from `LogOutput.log`,
+  which keeps no Debug lines. If that log can't be read or is over 64 MB, the condition holds
+  neither way, and nor does `not` over it. Without `since` a log condition reads only its own window,
+  and a miss names `"since": "launch"` when a matching line was logged while the game started.
 - In a group, a command on one peer can make another peer log or fire an event before that peer's
   next step begins, so that step's events and log lines start where the first command on another
   peer since its own last step was sent, unless that step is a command, which opens its own window.

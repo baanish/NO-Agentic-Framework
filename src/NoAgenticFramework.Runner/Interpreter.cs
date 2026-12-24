@@ -74,12 +74,15 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// <summary>The owner has taken the run over, so the runner leaves the game window's focus alone.</summary>
     public bool TakenOver => takeover is not null;
 
+    /// <summary>A live install that appends every session to one log can grow it past what is worth reading whole at each run's start.</summary>
+    const long MaxStartupLogBytes = 64 << 20;
+
     static List<TraceRecord>? ReadStartup(RunPeer peer)
     {
         try
         {
             using var file = new FileStream(peer.BepInExLog, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            return RunPeer.StartupLines(new StreamReader(file).ReadToEnd(), peer.Dir);
+            return file.Length > MaxStartupLogBytes ? null : RunPeer.StartupLines(new StreamReader(file).ReadToEnd(), peer.Dir);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
