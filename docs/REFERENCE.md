@@ -976,6 +976,12 @@ mission unit facing the player's heading (`catalog kind=vehicle` and `kind=ship`
   targets, and the ship still fires at ships and ground units. `true`, the default, leaves it as the
   game spawns it. `--save-mission` carries the ship with its air defence on
   (`examples/actions/ship_air_defence_off.scenario.jsonc`).
+- A supply vehicle or ship also takes `supply_kg=<kg>`, what is left in its ammunition store, from 0
+  to the full store its type spawns with. A type with no store is refused by name, with the types
+  that have one. `truth.units.<name>.supply_kg` reads it back
+  (`examples/actions/low_supply_truck.scenario.jsonc`). The game sends the store only when it
+  changes, so a client that joins after the spawn sees a full one. A unit `--save-mission` carries
+  has a full store too.
 - Its name keys `contacts.<name>` and `act target=` like a mission unit's.
 
 `track unit=<UniqueName>` gives the player's side a live track on that unit from now on, at any
@@ -1696,7 +1702,8 @@ Truth paths read what no player sees.
   In either case, entries whose unit no longer exists come last. A missing path does not prove the
   unit despawned: 32 nearer units can push it out of the sample. Fields: `pos`, `alive`, `side`,
   `type`, `vel_mps` for movers, `range_m` from the player, `track_error_m` from where the player
-  tier shows it, `seen_by_enemy`.
+  tier shows it, `seen_by_enemy`, and for a supplier `supply_kg`, what is left in its ammunition
+  store.
 - `truth.missiles.<spawn name>`: `owner`, `target`, `seeker`, `seeker_mode`, `range_m` to its
   target.
 - `truth.own_missiles.<launch number>`: the player's missiles in flight, keyed and listed as

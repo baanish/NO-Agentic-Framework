@@ -564,6 +564,20 @@ internal static class Act
         Number(args, CommandArgs.LeftM, ref left);
         Number(args, CommandArgs.DownM, ref down);
         Number(args, CommandArgs.SpeedMps, ref speed);
+        float? supplyKg = null;
+        if (args.ContainsKey(CommandArgs.SupplyKg))
+        {
+            if (!definition!.unitPrefab.TryGetComponent<Rearmer>(out var store))
+            {
+                var suppliers = Encyclopedia.Lookup!.Values.Where(d => OfKind(d, kind) && d.unitPrefab != null && d.unitPrefab.TryGetComponent<Rearmer>(out _)).Select(d => d.jsonKey);
+                return Plugin.Refuse($"{type} has no ammunition store for {CommandArgs.SupplyKg} (a {kind} with one: {string.Join(", ", suppliers.DefaultIfEmpty("none"))})");
+            }
+
+            float kg = 0;
+            Number(args, CommandArgs.SupplyKg, ref kg);
+            if (kg > store.Capacity) return Plugin.Refuse($"{CommandArgs.SupplyKg}={kg} is more than {type}'s full store, {store.Capacity} kg");
+            supplyKg = kg;
+        }
 
         Vector3 forward = own.transform.forward;
         forward.y = 0f;
@@ -577,7 +591,7 @@ internal static class Act
         string name = args.TryGetValue(CommandArgs.Name, out var given) ? given : "";
         return kind == CommandArgs.KindMissile ? SpawnMissile(args, (MissileDefinition)definition!, hq!, own, at, forward, speed, name, observation)
             : SpawnUnit(kind, definition!, hq, own, at, forward, speed, name, args.TryGetValue(CommandArgs.HoldFire, out var hold) && hold == "true",
-                args.TryGetValue(CommandArgs.Livery, out var livery) ? livery : null, nearestSea == "true", airDefence == "false");
+                args.TryGetValue(CommandArgs.Livery, out var livery) ? livery : null, nearestSea == "true", airDefence == "false", supplyKg);
     }
 
     /// <summary>
@@ -631,7 +645,7 @@ internal static class Act
     /// registers its name as a mission UniqueName. Ground and sea are told apart by a cast straight down onto the statics, as
     /// the radar altimeter does.
     /// </summary>
-    static Dictionary<string, object?> SpawnUnit(string kind, UnitDefinition definition, FactionHQ? hq, Aircraft own, GlobalPosition at, Vector3 forward, float speed, string name, bool holdFire, string? livery, bool nearestSea, bool airDefenceOff)
+    static Dictionary<string, object?> SpawnUnit(string kind, UnitDefinition definition, FactionHQ? hq, Aircraft own, GlobalPosition at, Vector3 forward, float speed, string name, bool holdFire, string? livery, bool nearestSea, bool airDefenceOff, float? supplyKg)
     {
         // The game's name registry keeps a dead unit's name, and keeps the first unit under a name (UnitRegistry.cs), so
         // a reused name would have truth.units read the dead one; own already means the player.
@@ -694,6 +708,7 @@ internal static class Act
         }
         if (saved.Unit is Aircraft aircraft) GameAi.HoldFire(aircraft, holdFire);
         if (airDefenceOff && saved.Unit is Ship ship) GameAi.AirDefenceOff(ship);
+        if (supplyKg is { } left) saved.Unit.RpcUpdateRearmerCapacity(left); // the game's own call after a rearm, so a group's clients see it too
 
         return Plugin.Ok(
             (ReplyFields.Id, saved.Unit.persistentID.Id),

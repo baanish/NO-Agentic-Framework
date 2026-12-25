@@ -11,7 +11,7 @@ internal static class ActRulesTests
         ("nearest sea keeps water, takes the first wet ring and stops at 25 km", NearestSea),
         ("act's arguments: one action, or hold with any action name and dir + or -, or an axis action and a value from -1 to 1, and seconds above 0 up to 30; fire and the countermeasures take the same seconds", Args),
         ("act fire's refusal of a guided missile with no target names the spawn, contact and target steps that give it one", NoTarget),
-        ("spawn's arguments: an aircraft or missile needs speed_mps, offsets are finite numbers, a vehicle or ship takes no height or speed, and only a missile a target or guide", SpawnArgs),
+        ("spawn's arguments: an aircraft or missile needs speed_mps, offsets are finite numbers, a vehicle or ship takes no height or speed, only a missile a target or guide, and only a vehicle or ship a store", SpawnArgs),
         ("act targets preserve exact names and order, accept each all-kind, and refuse empty names, duplicates and unknown kinds", Targets),
     };
 
@@ -62,6 +62,13 @@ internal static class ActRulesTests
         Expect(Spawn("missile", ("speed_mps", "500"), ("target", "own"), ("guide", "R1")) is null, "a missile takes a target and a guide");
         ExpectText(Spawn("aircraft", ("speed_mps", "150"), ("target", "own")) ?? "", "target aims a kind=missile; leave it out for other kinds");
         ExpectText(Spawn("vehicle", ("guide", "R1")) ?? "", "guide names the radar unit that launches a kind=missile; leave it out for other kinds");
+
+        const string Store = "supply_kg is the kg left in a supply vehicle's or ship's ammunition store, 0 or more; leave it out for other kinds";
+        Expect(Spawn("vehicle", ("supply_kg", "10")) is null && Spawn("ship", ("supply_kg", "0")) is null, "a vehicle or ship takes a store");
+        foreach (var bad in new[] { "low", "", "NaN", "-1", " -1" })
+            ExpectText(Spawn("vehicle", ("supply_kg", bad)) ?? "", Store);
+        foreach (var kind in new[] { "aircraft", "missile" })
+            ExpectText(Spawn(kind, ("speed_mps", "150"), ("supply_kg", "10")) ?? "", Store);
     }
 
     static void Targets()

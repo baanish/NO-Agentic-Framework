@@ -38,7 +38,7 @@ public static class ActRules
         return null;
     }
 
-    /// <summary>Why a <c>spawn</c> of <paramref name="kind"/> can't take its offsets, speed, target or guide, or null when it can.</summary>
+    /// <summary>Why a <c>spawn</c> of <paramref name="kind"/> can't take its offsets, speed, target, guide or store, or null when it can.</summary>
     public static string? SpawnArgsError(string kind, IReadOnlyDictionary<string, string> args)
     {
         bool flies = kind is CommandArgs.KindMissile or CommandArgs.KindAircraft;
@@ -51,6 +51,9 @@ public static class ActRules
             || !new[] { CommandArgs.BackM, CommandArgs.LeftM, CommandArgs.DownM, CommandArgs.SpeedMps }.All(Finite))
             return flies ? $"{CommandArgs.SpeedMps} is a required number, and {CommandArgs.BackM}, {CommandArgs.LeftM} and {CommandArgs.DownM} are numbers (0 when left out)"
                 : $"{CommandArgs.BackM} and {CommandArgs.LeftM} are numbers (0 when left out)";
+
+        if (args.TryGetValue(CommandArgs.SupplyKg, out var supply) && (flies || !Finite(CommandArgs.SupplyKg) || float.Parse(supply, NumberStyles.Float, CultureInfo.InvariantCulture) < 0))
+            return $"{CommandArgs.SupplyKg} is the kg left in a supply vehicle's or ship's ammunition store, 0 or more; leave it out for other kinds";
 
         return kind == CommandArgs.KindMissile ? null
             : args.ContainsKey(CommandArgs.Target) ? $"{CommandArgs.Target} aims a kind=missile; leave it out for other kinds"

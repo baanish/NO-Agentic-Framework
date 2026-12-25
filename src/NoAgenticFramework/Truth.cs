@@ -101,6 +101,11 @@ internal static class Truth
                 Observation.Field(w, T.TrackErrorM, Math.Round(FastMath.Distance(known, pos), 1));
             }
 
+            if (unit.TryGetComponent<Rearmer>(out var store))
+            {
+                Observation.Field(w, T.SupplyKg, Math.Round(store.Capacity, 1));
+            }
+
             SeenByEnemy(w, unit, hq);
             w.WriteEndObject();
         }
