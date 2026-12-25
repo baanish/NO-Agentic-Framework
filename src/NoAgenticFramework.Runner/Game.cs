@@ -581,14 +581,15 @@ public static partial class Game
             if (waitedMs >= SteamStartWaitS * 1000 && games.Count > 0)
             {
                 throw new HarnessException($"--steam: this run's game did not appear within {SteamStartWaitS} s of steam.exe -applaunch {SteamAppId}. Another Nuclear Option runs and was left alone: "
-                    + string.Join(", ", games.Select(g => $"PID {g.Pid}, {(g.Line is null ? "whose command line can't be read" : "which this run did not start")}")) + ". Close it, then run again");
+                    + string.Join(", ", games.Select(g => $"PID {g.Pid}, {(g.Line is null ? "whose command line can't be read" : "which this run did not start")}"))
+                    + ". Steam runs one copy at a time and refuses a second with a \"Game already running\" dialog: close that game and any Steam dialog, then run again");
             }
 
             if (waitedMs >= SteamStartWaitS * 1000)
             {
                 throw new HarnessException($"--steam: no new NuclearOption process appeared within {SteamStartWaitS} s of steam.exe -applaunch {SteamAppId}. "
-                    + "A Steam window may be waiting for a person (an update, a cloud sync conflict), or Steam already counts the game as running; "
-                    + "look at Steam, or run without --steam");
+                    + "Look at Steam. A \"Game already running\" dialog means it still counts an earlier game as running: close the dialog, wait until the game's button in Steam's library reads Play instead of Stop, then run again; "
+                    + "if it stays on Stop, restart Steam. Any other Steam window (an update, a cloud sync conflict) waits for a person's answer. Or run without --steam");
             }
 
             sleep(SteamPollMs);
