@@ -112,6 +112,20 @@ internal static class ActRulesTests
                 $"two actions, a hold's argument alone, or none: {notOne}");
         }
 
+        Expect(Error(("map", "open"), ("zoom", "1"), ("center", "unit:Truck 2")) is null && Error(("map", "open"), ("zoom", "40")) is null && Error(("map", "open"), ("center", "unit:own")) is null,
+            "map=open takes a zoom at either limit, a unit to centre on, or both");
+        foreach (var zoom in new[] { "0.99", "40.01", "NaN", "close" })
+        {
+            ExpectText(Error(("map", "open"), ("zoom", zoom))!, $"zoom={zoom}: the full map's zoom level, a number from 1 to 40 as the game's own wheel stops there");
+        }
+        foreach (var center in new[] { "Truck", "unit:", "100,100" })
+        {
+            ExpectText(Error(("map", "open"), ("center", center))!, $"center={center}: name a unit, center=unit:<UniqueName> or center=unit:own");
+        }
+        ExpectText(Error(("map", "close"), ("zoom", "4"))!, "map=close takes no other argument, not zoom");
+        ExpectText(Error(("map", "open"), ("fire", "1"))!, "map=open takes only zoom and center, not fire");
+        Expect(Error(("zoom", "4"))!.StartsWith("takes exactly one action (valid: station, "), "a zoom alone opens nothing");
+
         ExpectText(Error(("hold", "Throttle"), ("dir", "+"), ("seconds", "3"), ("fire", "1"))!, "hold takes dir or value, and seconds, not fire");
         Expect(Error(("hold", "Some Mod: Open Menu"), ("dir", "+"), ("seconds", "0.2")) is null, "a name outside the game's own is left to the game, which knows its mods' actions");
         ExpectText(Error(("hold", " "), ("dir", "+"), ("seconds", "3"))!, "hold=<action>: name an action (lint --list prints the game's own)");

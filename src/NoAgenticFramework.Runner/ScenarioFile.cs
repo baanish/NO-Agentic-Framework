@@ -918,6 +918,7 @@ public static class ScenarioFile
             Line($"  {command} arguments", args);
         }
 
+        Line($"  act {CommandArgs.Map}={CommandArgs.Open} view, each optional", new[] { $"{CommandArgs.Zoom}={ActRules.MinMapZoom}..{ActRules.MaxMapZoom}", $"{CommandArgs.Center}=unit:<UniqueName>|unit:own" });
         Line("  act service=true (single player or host)", new[] { "resupply while parked near a friendly base" });
         Line("  respawn after leaving the aircraft (single player or host)", new[] { "airbase=<name> aircraft=<owned jsonKey>, waits for respawned" });
         Line("  ai unit=<UniqueName> idle route", new[] { "route=true points=x,z,alt_m;...", "route=false" });
@@ -1563,7 +1564,7 @@ public static class ScenarioFile
         string? Arg(string key) => step.Args.FirstOrDefault(a => a.StartsWith(key + "=", StringComparison.Ordinal))?[(key.Length + 1)..];
         string[] ownPaths = { SampleFields.Own + ".", SampleFields.Contacts + ".", SampleFields.Threats + ".", SampleFields.Fly + ".", $"{TruthFields.AiList}.{TruthFields.Own}.", TruthFields.SeenByEnemyPath, TruthFields.OwnMissileList + "." };
         return step.Kind is CommandNames.Fly or CommandNames.Spawn or CommandNames.Analyze or CommandNames.Respawn or CommandNames.Restart or CommandNames.Mass
-            || step.Kind == CommandNames.Act && Arg(CommandArgs.Click) is null && Arg(CommandArgs.Map) is null
+            || step.Kind == CommandNames.Act && Arg(CommandArgs.Click) is null && (Arg(CommandArgs.Map) is null || Arg(CommandArgs.Center) == InputRules.UnitPlace + CommandArgs.Own)
             || step.Kind == CommandNames.Camera && (Arg(CommandArgs.Target) == CommandArgs.Own || Arg(CommandArgs.LookAt) == CommandArgs.Own || Arg(CommandArgs.Mode) is CommandArgs.ModeGame or CommandArgs.ModeCockpit)
             || step.Kind == CommandNames.Ai && Arg(CommandArgs.Target) == CommandArgs.Own
             ? $"{string.Join(" ", step.Args.Prepend(step.Kind))} needs the player's aircraft, and an observer has none"
@@ -1664,6 +1665,11 @@ public static class ScenarioFile
         {
             if (body.TryGetProperty(action, out var flag) && flag.ValueKind != JsonValueKind.True)
                 errors.Add($"{at}.act.{action}: is true (\"{action}\": true)");
+        }
+
+        if (Str(body, CommandArgs.Center, $"{at}.act.center", errors) is { } center && InputRules.MapIconUnit(center) is { Length: > 0 } centred && centred != CommandArgs.Own)
+        {
+            Known(Ref.Unit, centred, $"{at}.act.center", errors, earlier);
         }
 
         if ((earlier.Peer is not null || earlier.Networked) && body.TryGetProperty(CommandArgs.Rearm, out _))

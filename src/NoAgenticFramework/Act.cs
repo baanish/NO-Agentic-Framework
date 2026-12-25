@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
+using HarmonyLib;
 using Newtonsoft.Json;
 using NoAgenticFramework.Shared;
 using NuclearOption.SavedMission;
@@ -43,7 +44,7 @@ internal static class Act
 
         if (args.TryGetValue(CommandArgs.Map, out var mapState))
         {
-            return Map(mapState == CommandArgs.Open);
+            return Map(mapState == CommandArgs.Open, args);
         }
 
         if (!GameManager.GetLocalAircraft(out var ac) || ac.disabled)
@@ -226,9 +227,11 @@ internal static class Act
 
     /// <summary>
     /// <c>map=open|close</c>: the Map key's own calls (ExtraUiInput.Update), DynamicMap.Maximize or Minimize, refused where the
-    /// key would do nothing: the scoreboard open, or the map not allowed to open (DynamicMap.AllowedToOpen).
+    /// key would do nothing: the scoreboard open, or the map not allowed to open (DynamicMap.AllowedToOpen). <c>center=</c>
+    /// sets the player's own pan, since the map stops following the camera once it is panned, and SetMapTarget's glide to a
+    /// place runs on sim time, so it never arrives in a frozen scene.
     /// </summary>
-    static Dictionary<string, object?> Map(bool open)
+    static Dictionary<string, object?> Map(bool open, Dictionary<string, string> args)
     {
         var map = SceneSingleton<DynamicMap>.i;
         if (map == null)
@@ -241,6 +244,46 @@ internal static class Act
             return Plugin.Refuse("the scoreboard is open, where the Map key does nothing");
         }
 
+        if (args.TryGetValue(CommandArgs.Zoom, out var zoom) && InputController.StillRolling is { } rolling)
+        {
+            return Plugin.Refuse($"zoom={zoom}: {rolling}");
+        }
+
+        Vector2? centre = null;
+        if (args.TryGetValue(CommandArgs.Center, out var center))
+        {
+            if (MapPanMissing.Length > 0)
+            {
+                return Plugin.Refuse($"act map center is disabled: {MapPanMissing} is missing in this game build");
+            }
+
+            string name = InputRules.MapIconUnit(center)!;
+            var unit = name == CommandArgs.Own ? (GameManager.GetLocalAircraft(out var own) ? own : null) : GameAi.LiveUnit(name);
+            if (unit == null || unit.disabled)
+            {
+                return Plugin.Refuse($"center={center}: {name} is not a live unit's UniqueName (own is the player)");
+            }
+
+            // The icon's own place, which for an enemy is the last one the player's side tracked. It stands still while the map is hidden.
+            if (DynamicMap.TryGetMapIcon(unit, out var icon))
+            {
+                icon.UpdateIcon(map.mapScaleMaximized / map.mapDimension, 1f / map.mapImage.transform.localScale.x, map.mapImage.transform, true);
+            }
+
+            if (icon == null || !icon.gameObject.activeSelf || !icon.iconImage.enabled)
+            {
+                return Plugin.Refuse($"center={center}: {name} has no icon on the player's map");
+            }
+
+            Vector2 place = icon.iconImage.transform.localPosition;
+            if (Mathf.Max(Mathf.Abs(place.x), Mathf.Abs(place.y)) > map.mapScaleMaximized)
+            {
+                return Plugin.Refuse($"center={center}: {name} is farther off the map than the game pans it");
+            }
+
+            centre = place;
+        }
+
         if (open)
         {
             map.Maximize();
@@ -250,8 +293,40 @@ internal static class Act
             map.Minimize();
         }
 
-        return DynamicMap.mapMaximized == open ? Plugin.Ok() : Plugin.Refuse($"the map stayed {(open ? "closed" : "open")}: the game doesn't allow it to open now");
+        if (DynamicMap.mapMaximized != open)
+        {
+            return Plugin.Refuse($"the map stayed {(open ? "closed" : "open")}: the game doesn't allow it to open now");
+        }
+
+        if (centre is { } at)
+        {
+            AccessTools.FieldRefAccess<DynamicMap, bool>("isJumping")(map) = false;
+            AccessTools.FieldRefAccess<DynamicMap, Vector2>("positionOffset")(map) = at - AccessTools.FieldRefAccess<DynamicMap, Vector2>("stationaryOffset")(map);
+        }
+
+        if (zoom != null)
+        {
+            map.SetZoomLevel(float.Parse(zoom, CultureInfo.InvariantCulture));
+        }
+
+        if (args.Count > 1)
+        {
+            // The game refreshes a fifth of the icons a frame and the airbases ten times a second, so a shot taken at once would mix
+            // old places and sizes with new ones. Maximize leaves the map turned to the player's heading until its next Update.
+            map.mapImage.transform.localEulerAngles = Vector3.zero;
+            foreach (var icon in map.mapIcons)
+            {
+                icon.UpdateIcon(map.mapDisplayFactor, 1f / map.mapImage.transform.localScale.x, map.mapImage.transform, true);
+            }
+
+            map.mapLastUpdated = 0f;
+        }
+
+        return Plugin.Ok();
     }
+
+    static readonly string MapPanMissing = Fly.MissingField(typeof(DynamicMap), "positionOffset") ?? Fly.MissingField(typeof(DynamicMap), "stationaryOffset")
+        ?? Fly.MissingField(typeof(DynamicMap), "isJumping") ?? "";
 
     internal static Dictionary<string, object?> Damage(Aircraft ac, string name, string amount)
     {

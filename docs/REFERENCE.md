@@ -901,6 +901,24 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   and Minimize), with the game minimized and without the foreground, and an observer may use it;
   `map_open` reads which (`examples/actions/open_map.scenario.jsonc`). It is refused while the
   scoreboard is open or when the game doesn't let the map open.
+- `map=open zoom=<1..40> center=unit:<UniqueName>|unit:own` sets the full map's zoom and pan at
+  once, to frame an area for a picture. Each is optional, and the map may be closed or already open
+  (`examples/actions/frame_map.scenario.jsonc`).
+  - `zoom` is the zoom level `map_zoom` reads: the map panel shows 81.92 km across divided by it, so
+    1 shows 81.92 km, 4 shows 20.48 km, 16 shows 5.12 km and 40 shows 2.05 km. To frame an area,
+    divide 81.92 by its width in km. The game's wheel stops at 1 and 40, so lint refuses a value
+    outside them. The map opens at 2. The step is refused while the notches of an `input` `scroll`
+    are still rolling.
+  - `center` pans the map so that unit's icon is in the middle of the panel, and the map stays there
+    while the unit and the player move. Without it, a newly opened map follows a point 5 km ahead of
+    the player's aircraft, which puts the aircraft itself off the panel above about zoom 8: pass
+    `center=unit:own` to see it. An enemy's icon is where the player's side last tracked it. An
+    observer has no `unit:own`. The step is refused, with the map left as it was, when the unit is
+    not alive, has no icon on the player's map or is too far off the map for the game to pan to.
+  - `input` pans and zooms the same map from there: a left `drag` pans it (game 0.35.4 or later) and
+    a `scroll` zooms it about the middle of the panel, 5% a notch, so a centred unit stays centred.
+    Use `input` when the check is about the mouse, and this step when it only needs the view.
+  - Pass both for a picture that repeats: an open map keeps whichever one a step leaves out.
 - `hold=<action> dir=+|- seconds=<s>` holds a button on the framework's Rewired controller, for a
   check whose subject is the input path itself. Any of the game's Rewired actions holds as a button,
   one per direction. The game and any mod read it through `GetAxisRaw` and `GetCurrentInputSources`
@@ -1945,8 +1963,8 @@ and come from how Unity behaves:
 - The cockpit HUD redraws every frame and shows the frozen state: its speed, altitude, pitch ladder
   and heading tape draw as at 1x. A HUD part the game animates on scaled time, such as a blinking
   warning or a smoothed gauge, holds where it stood (inferred).
-- The full map (`camera mode=map`) opens and draws. Its pan and zoom easing has not been checked at
-  time scale 0, so look at the shot (inferred).
+- The full map opens and draws (`camera mode=map` or `act` `map=open`), and `act`'s `zoom` and
+  `center` frame it as at 1x, with no easing to wait for.
 - A mod's UI animates while frozen only when it runs on unscaled time (`Time.unscaledDeltaTime`,
   `WaitForSecondsRealtime`, an Animator in Unscaled Time mode). On scaled time (`Time.deltaTime`,
   `WaitForSeconds`, a default Animator, a particle system) it holds where it stood, so let it finish

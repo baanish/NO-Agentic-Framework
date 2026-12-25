@@ -77,6 +77,10 @@ internal static class InputController
         return null;
     }
 
+    /// <summary>Why a new zoom of the full map would mix with notches the game has yet to read, or null.</summary>
+    public static string? StillRolling => scrollFramesLeft > 0 || ReInput.isReady && ReInput.players.GetPlayer(0).GetAxis(ZoomView) != 0
+        ? "Zoom View is still rolling the last scroll; wait for it, as a check with a within does" : null;
+
     /// <summary>
     /// <paramref name="notches"/> on Zoom View, the action the game binds the mouse wheel to, since InputLock keeps the
     /// physical mouse off; why not, or null. <paramref name="zoomView"/> says whether they went to Zoom View: only while a
@@ -86,9 +90,9 @@ internal static class InputController
     public static string? Scroll(float notches, out bool zoomView)
     {
         zoomView = false;
-        if (scrollFramesLeft > 0 || ReInput.isReady && ReInput.players.GetPlayer(0).GetAxis(ZoomView) != 0)
+        if (StillRolling is { } rolling)
         {
-            return "Zoom View is still rolling the last scroll; wait for it, as a check with a within does";
+            return rolling;
         }
 
         if (ReInput.isReady)

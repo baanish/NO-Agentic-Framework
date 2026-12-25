@@ -541,6 +541,8 @@ internal static class ScenarioFileTests
         ExpectContains(Errors(T1 + "{ \"act\": { \"target\": \"T1,T2\" } }, " + Check)[0], "steps[1].act.target: no unit in the mission or an earlier spawn is named \"T2\"");
         Expect(Parse("{ \"act\": { \"target\": \"all:missiles\" } }, " + Check).Steps.Count == 2, "an all-kind needs no named unit in lint");
         ExpectContains(Errors("{ \"act\": { \"target\": \"all:tanks\" } }, " + Check)[0], "steps[0].act.target: target=all:tanks: use all:<kind>");
+        ExpectText(string.Join(" ", Parse(T1 + "{ \"act\": { \"map\": \"open\", \"zoom\": 16.5, \"center\": \"unit:T1\" } }, { \"act\": { \"map\": \"open\", \"center\": \"unit:own\" } }, " + Check).Steps[1].Args), "map=open zoom=16.5 center=unit:T1");
+        ExpectContains(Errors(T1 + "{ \"act\": { \"map\": \"open\", \"center\": \"unit:T2\" } }, " + Check)[0], "steps[1].act.center: no unit in the mission or an earlier spawn is named \"T2\"");
         ExpectContains(ScenarioFile.List(Templates), "target=<UniqueName>[,<UniqueName>...] in order, or target=all:<kind>");
     }
 
@@ -880,6 +882,7 @@ internal static class ScenarioFileTests
             ("{ \"restart\": {} }", "restart needs the player's aircraft"),
             ("{ \"camera\": { \"mode\": \"orbit\", \"target\": \"own\", \"distance_m\": 40, \"hdg_deg\": 0, \"pitch_deg\": 0 } }", "camera mode=orbit target=own distance_m=40 hdg_deg=0 pitch_deg=0 needs the player's aircraft"),
             ("{ \"camera\": { \"mode\": \"cockpit\", \"hdg_deg\": 0, \"pitch_deg\": 0 } }", "camera mode=cockpit hdg_deg=0 pitch_deg=0 needs the player's aircraft"),
+            ("{ \"act\": { \"map\": \"open\", \"center\": \"unit:own\" } }", "act map=open center=unit:own needs the player's aircraft"),
             ("{ \"camera\": { \"mode\": \"free\", \"x\": 0, \"z\": 0, \"alt_msl_m\": 100, \"look_at\": \"own\" } }", "camera mode=free x=0 z=0 alt_msl_m=100 look_at=own needs the player's aircraft"),
             ("{ \"ai\": { \"pin\": \"Bandit1\", \"target\": \"own\" } }", "ai pin=Bandit1 target=own needs the player's aircraft"),
             ("{ \"wait\": { \"path\": \"own.alive\", \"eq\": true }, \"timeout\": 5 }", "own.alive reads the player's aircraft"),
