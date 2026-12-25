@@ -145,7 +145,7 @@ public sealed class Plugin : BaseUnityPlugin
 
         HeadlessClient.Patch(harmony);
         ContentWait.Patch(harmony, runDir);
-        Fly.Patch(harmony);
+        Fly.Patch(harmony, trace);
         Handoff.Patch(harmony);
         VirtualInput.Patch(harmony);
         InputLock.Patch(harmony);

@@ -325,7 +325,7 @@ public static class CommandNames
     public static readonly IReadOnlyDictionary<string, string[]> StepArgs = new Dictionary<string, string[]>
     {
         [Fly] = new[] { CommandArgs.Mode, CommandArgs.AltMslM, CommandArgs.PitchDeg, CommandArgs.HdgDeg, CommandArgs.Throttle, CommandArgs.ThrottleRampS, CommandArgs.Target,
-            CommandArgs.Face, CommandArgs.X, CommandArgs.Z, CommandArgs.AltAglM, CommandArgs.AglM, CommandArgs.Turn,
+            CommandArgs.Face, CommandArgs.X, CommandArgs.Z, CommandArgs.AltAglM, CommandArgs.AglM, CommandArgs.Turn, CommandArgs.Points,
             CommandArgs.BankDeg, CommandArgs.MaxG, CommandArgs.FloorM },
         [Mark] = new[] { CommandArgs.Label },
         [Time] = new[] { CommandArgs.Scale },
@@ -449,7 +449,7 @@ public static class CommandArgs
     public const string AltAglM = "alt_agl_m";
 
     public const string Route = "route";
-    /// <summary><c>x,z,alt_m;...</c>, global metres, flown in order, each reached within <see cref="AiRules.PointReachedM"/> metres measured level (a helicopter's within <see cref="AiRules.HelicopterPointReachedM"/>), then round the last.</summary>
+    /// <summary><c>x,z,alt_m;...</c>, global metres, flown in order, each reached within <see cref="AiRules.PointReachedM"/> metres measured level (a helicopter's within <see cref="AiRules.HelicopterPointReachedM"/>), then round the last. <c>fly mode=path</c> takes them with a speed on every point.</summary>
     public const string Points = "points";
     public const string Pin = "pin";
     public const string Path = "path";
@@ -951,6 +951,12 @@ public static class EventNames
     /// </summary>
     public const string Seed = "seed";
 
+    /// <summary>
+    /// The player's aircraft reached a point of <c>fly mode=path points=</c>: which one (from 1), its speed there (Unit.speed, climb included) and how far
+    /// that and its altitude are off what the point asked, and the sim seconds of the leg its speed was off (<see cref="EventFields.SpeedOffS"/>).
+    /// </summary>
+    public const string FlyPoint = "fly_point";
+
     /// <summary>Every event the plugin writes, with the fields an event condition may filter on.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Fields = new Dictionary<string, string[]>
     {
@@ -990,6 +996,7 @@ public static class EventNames
         [Video] = new[] { EventFields.File, EventFields.Frames, EventFields.WPx, EventFields.HPx, EventFields.Fps, EventFields.WallS, EventFields.Stopped },
         [Potato] = new[] { EventFields.Overrides },
         [InputUp] = new[] { EventFields.Key },
+        [FlyPoint] = new[] { EventFields.Point, EventFields.SpeedMps, EventFields.SpeedErrMps, EventFields.SpeedOffS, EventFields.AltErrM },
         [Seed] = new[] { EventFields.Seed, EventFields.CosmeticSites, EventFields.SlowUpdates, EventFields.Missing },
         [OwnerView] = new[] { EventFields.View, RecordFields.By },
         [Handoff] = new[] { EventFields.MissionTimeS, RecordFields.By },
@@ -1014,6 +1021,7 @@ public static class EventNames
         EventFields.MissionTimeS, EventFields.Fps, EventFields.WallS, EventFields.MassKg, EventFields.ComXM, EventFields.ComYM, EventFields.ComZM,
         EventFields.IxxKgm2, EventFields.IyyKgm2, EventFields.IzzKgm2, EventFields.IxyKgm2, EventFields.IxzKgm2, EventFields.IyzKgm2, EventFields.Bodies,
         EventFields.Seed, EventFields.CosmeticSites, EventFields.SlowUpdates,
+        EventFields.Point, EventFields.SpeedMps, EventFields.SpeedErrMps, EventFields.SpeedOffS, EventFields.AltErrM,
     };
 
     /// <summary>String fields with a fixed set of values; lint refuses a filter outside the set, since it could never match.</summary>
@@ -1072,6 +1080,12 @@ public static class EventFields
     /// couldn't patch there.
     /// </summary>
     public const string Struck = "struck";
+
+    /// <summary>fly_point: the point reached, from 1; the speed there and it minus the speed asked; the altitude minus the point's.</summary>
+    public const string Point = "point", SpeedMps = "speed_mps", SpeedErrMps = "speed_err_mps", AltErrM = "alt_err_m";
+
+    /// <summary>fly_point: the sim seconds of the leg the speed was more than <see cref="AiRules.SpeedBandMps"/> off, so the throttle sat at idle or full.</summary>
+    public const string SpeedOffS = "speed_off_s";
 
     /// <summary>Damage summed over the parts hit, in part hit points (a fresh part has 100).</summary>
     public const string Amount = "amount";

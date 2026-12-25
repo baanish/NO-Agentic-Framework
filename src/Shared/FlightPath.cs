@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using A = NoAgenticFramework.Shared.CommandArgs;
 
 namespace NoAgenticFramework.Shared;
@@ -13,6 +14,12 @@ public sealed class FlightPath
     public string Target = "";
 
     /// <summary>
+    /// The points to fly in order at their speeds, or null for a height above the ground. The hold's AutoAim flies them, so
+    /// every other field but the mode is unused.
+    /// </summary>
+    public List<(double X, double Z, double AltM, double SpeedMps)>? Points;
+
+    /// <summary>
     /// A gun aim's pitch loop: the pitch rate it asks for per radian of elevation error, and the integral that removes the
     /// steady error of tracking a line of sight that keeps turning (and any shortfall between the asked and flown load).
     /// The integral runs within <see cref="GunIntegralDeg"/> of the lead point and resets outside it.
@@ -22,6 +29,15 @@ public sealed class FlightPath
     public static string? Parse(IReadOnlyDictionary<string, string> args, out FlightPath path)
     {
         path = new FlightPath();
+        if (args.TryGetValue(A.Points, out var text))
+        {
+            const string speeds = "mode=path needs a speed on every point: x,z,alt_m,speed_mps";
+            if (AiRules.ParsePoints(text, out string why) is not { } points) return $"{why}; {speeds}";
+            if (points.Any(p => p.SpeedMps is null)) return speeds;
+            path.Points = points.Select(p => (p.X, p.Z, p.AltM, p.SpeedMps!.Value)).ToList();
+            return null;
+        }
+
         string? error = null;
         float Number(string key, float fallback, float min, float max)
         {

@@ -1,0 +1,21 @@
+// The player's aircraft along points at set speeds, with fly mode=path points=: a Vortex flies north, turns left twice, then
+// right, climbs 400 m, comes back down and changes speed on the way. Each fly_point event carries how far off the point's
+// speed and altitude the jet was, so a speed it can't hold fails here by its number. The vanilla game alone: clean tier.
+// From the repo root: no-agentic run examples/flight/path_points.scenario.jsonc
+{
+  "mission": "airborne",   // 3,000 m MSL at x 27342, z -25992, heading 0, 220 m/s
+  "aircraft": "SmallFighter1",
+  "mods": "clean",
+  "timeout": 600,
+  "steps": [
+    { "require": { "all": [ { "path": "own.alive", "eq": true }, { "path": "own.type", "eq": "SmallFighter1" } ] },
+      "label": "the player flies a live Vortex" },
+    { "fly": { "mode": "path", "points": "27342,-14000,3000,220;12342,-14000,3400,250;12342,-29000,3000,220;-2658,-29000,3000,220" } },
+    { "check": { "event": "fly_point", "point": 1, "speed_err_mps": { "between": [-10, 10] }, "alt_err_m": { "between": [-100, 100] } }, "within": 120, "label": "point 1 at 220 m/s and 3,000 m" },
+    { "check": { "event": "fly_point", "point": 2, "speed_err_mps": { "between": [-10, 10] }, "alt_err_m": { "between": [-100, 100] } }, "within": 150, "label": "point 2 after a left turn, faster and 400 m higher" },
+    { "check": { "event": "fly_point", "point": 3, "speed_err_mps": { "between": [-10, 10] }, "alt_err_m": { "between": [-100, 100] } }, "within": 150, "label": "point 3 after a left turn, slower and back down" },
+    { "check": { "event": "fly_point", "point": 4, "speed_err_mps": { "between": [-10, 10] }, "alt_err_m": { "between": [-100, 100] } }, "within": 150, "label": "point 4 after a right turn" },
+    { "check": { "all": [ { "path": "fly.mode", "eq": "path" }, { "path": "own.alt_msl_m", "near": 3000, "tol": 100 }, { "path": "own.gs_mps", "near": 220, "tol": 10 }, { "path": "fly.hdg_err_deg", "near": 0, "tol": 5 } ] },
+      "for": 20, "label": "past the last point it flies straight on at that altitude and speed" }
+  ]
+}

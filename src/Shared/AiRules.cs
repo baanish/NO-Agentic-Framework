@@ -23,6 +23,12 @@ public static class AiRules
     /// </summary>
     public const double HelicopterPointReachedM = 100;
 
+    /// <summary>How far off its speed <see cref="SpeedThrottle"/> reaches idle or full, so a steady leg sits within this many m/s.</summary>
+    public const float SpeedBandMps = 5;
+
+    /// <summary>The game's landing approach speed control (AIPilotLandingState), applied to a point's requested speed.</summary>
+    public static float SpeedThrottle(float speedMps, float wantedMps) => Math.Clamp(0.5f - (speedMps - wantedMps) * 0.1f, 0f, 1f);
+
     /// <summary>
     /// <c>points=x,z,alt_m[,speed_mps];...</c>: global metres and optional speed for the leg to each point.
     /// Omitting speed uses cruise throttle. Null, with <paramref name="why"/>, for invalid or nonfinite numbers.
