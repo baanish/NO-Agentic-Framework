@@ -437,7 +437,7 @@ public sealed class LogCondition : Condition
         bool launch = opened is null && Since == ConditionScope.Launch;
         if (launch && scope.Startup is null)
         {
-            return new Reading(false, double.NegativeInfinity, StartupUnread + " for what was logged at launch (missing, locked, over 64 MB, another run's, or a log source's name has an unpaired bracket or a space at either end)");
+            return new Reading(false, double.NegativeInfinity, StartupUnread + " for what was logged at launch (missing, locked, over 64 MB, another run's, or a line's source can't be told from its text: an unpaired bracket, or a space at either end of its name)");
         }
 
         if (opened is null && !launch)
@@ -464,7 +464,7 @@ public sealed class LogCondition : Condition
             .SelectMany(r => r.Text(RecordFields.Text).Split('\n').Select(line => (r, line)));
 }
 
-/// <summary>Every part holds; the margin is the worst part's.</summary>
+/// <summary>Every part holds; the margin is the worst part's. False parts come first in the detail, an unread startup log last of them, since the others are false whatever it says.</summary>
 public sealed class AllCondition(IReadOnlyList<Condition> parts) : Condition
 {
     public IReadOnlyList<Condition> Parts { get; } = parts;
@@ -479,7 +479,7 @@ public sealed class AllCondition(IReadOnlyList<Condition> parts) : Condition
     {
         var readings = Parts.Select(p => p.Read(sample, scope)).ToList();
         bool ok = readings.All(r => r.Ok);
-        IEnumerable<Reading> decisiveFirst = ok ? readings : readings.OrderBy(r => r.Ok).ThenByDescending(r => double.IsNegativeInfinity(r.Margin));
+        IEnumerable<Reading> decisiveFirst = ok ? readings : readings.OrderBy(r => r.Ok).ThenBy(r => r.Detail.Contains(LogCondition.StartupUnread)).ThenByDescending(r => double.IsNegativeInfinity(r.Margin));
         return new Reading(ok, readings.Min(r => r.Margin), string.Join(", ", decisiveFirst.Select(r => r.Detail)));
     }
 }

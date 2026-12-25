@@ -238,6 +238,7 @@ internal static class ConditionsTests
         var startup = RunPeer.StartupLines(log, @"C:\runs\startup", [])!;
         ExpectText(string.Join(" | ", startup.Select(r => r.Text(RecordFields.Text))),
             @"2 plugins to load | Loading [NO Agentic Fixture 0.1.0] | Fixture loaded | Loading [NO Agentic Framework 0.6.0] | Active, run folder C:\runs\startup");
+        Expect(RunPeer.StartupLines(log + "[Info   :My Mo", @"C:\runs\startup", [])?.Count == startup.Count, "a last line caught half written is left to the trace");
         Expect(RunPeer.StartupLines(log, @"C:\runs\earlier", []) is null, "a log whose last session is another run's is no log of this one");
 
         var trace = new List<TraceRecord> { Sample(4) };

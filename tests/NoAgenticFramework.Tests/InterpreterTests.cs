@@ -913,6 +913,11 @@ internal static class InterpreterTests
         ExpectText(result.Outcome.ToString(), "Inconclusive");
         ExpectContains(result.Detail, "harness: ");
         ExpectContains(result.Detail, "LogOutput.log could not be read");
+
+        var dead = new FieldCondition { Path = "own.alive", Op = Comparator.Eq, Value = false };
+        var both = none with { Condition = new AllCondition([none.Condition!, dead]) };
+        var missed = RunWindow(1, 1, 30, ["host"], steps: [both], bepInExLog: Fixture("startup.LogOutput.log")).Results.Last();
+        Expect(missed.Outcome == Outcome.Fail, "a part that is false whatever the log says still fails the check: " + missed.Detail);
     }
 
     static void ClientLogAfterHostCommand()

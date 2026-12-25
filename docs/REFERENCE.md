@@ -1358,7 +1358,7 @@ since the lock keeps it off the aircraft. `examples/actions/` and
 - `"since": "launch"` on a `log` condition reads from when BepInEx starts loading plugins, a plugin's
   startup line included, unless an earlier `mark` has the label `launch`, which then counts instead.
   The trace starts when the framework loads, so lines from before that come from `LogOutput.log`,
-  which keeps no Debug lines. If that log can't be read, is over 64 MB, or a log source's name has an
+  which keeps no Debug lines. If that log can't be read, is over 64 MB, or a plugin's name has an
   unpaired `[` or `]` or a space at either end, a step that needs it ends INCONCLUSIVE `harness:`.
   Without `since` a log condition reads only its own window, and a miss names `"since": "launch"`
   when a matching line was logged while the game started.
