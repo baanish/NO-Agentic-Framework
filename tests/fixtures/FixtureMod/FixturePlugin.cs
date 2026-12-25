@@ -77,6 +77,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
 
     void Awake()
     {
+        Logger.LogInfo("Fixture loaded");
         hide = Config.Bind("Fixture", "Hide", HideMode.None, "How the arrow and label are hidden: None, Enabled, Alpha, Canvas, OffScreen or CrossFade");
         label = Config.Bind("Fixture", "Label", "AGENTIC FIXTURE", "The label's text");
         splitLabel = Config.Bind("Fixture", "SplitLabel", false, "Build a hint with two visible labels when the HUD is created");

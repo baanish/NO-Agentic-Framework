@@ -19,6 +19,7 @@ internal static class InterpreterTests
         ("respawn waits for the binding event and stops on refusal or timeout", Respawn),
         ("client damage as the first step waits for the client's aircraft and sends its name to the host", ClientDamage),
         ("a client's log require reads the line the client logged after the host's command, not one logged before it", ClientLogAfterHostCommand),
+        ("a log check since launch is inconclusive on a LogOutput.log another run wrote", AnotherRunsLog),
         ("long windows keep every framework peer alive at 240 s intervals, including while a bare peer's window runs", LongWindows),
         ("low-rate windows allow three sample periods while rates of 10 Hz or more retain the 0.3 s gap limit", SampleGaps),
         ("4x windows pass at 10 wall Hz in both tiers and refuse a real sampling gap", AcceleratedWindows),
@@ -922,6 +923,20 @@ internal static class InterpreterTests
             "a takeover on the client's first sample must stop the host damage command");
     }
 
+    static void AnotherRunsLog()
+    {
+        var none = new Step { On = "host", Kind = StepKinds.Check, Condition = new NotCondition(new LogCondition { Pattern = new Regex("Exception"), Since = ConditionScope.Launch }) };
+        var result = RunWindow(1, 1, 30, ["host"], steps: [none], bepInExLog: Fixture("startup.LogOutput.log")).Results.Last();
+        ExpectText(result.Outcome.ToString(), "Inconclusive");
+        ExpectContains(result.Detail, "harness: ");
+        ExpectContains(result.Detail, "LogOutput.log could not be read");
+
+        var dead = new FieldCondition { Path = "own.alive", Op = Comparator.Eq, Value = false };
+        var both = none with { Condition = new AllCondition([none.Condition!, dead]) };
+        var missed = RunWindow(1, 1, 30, ["host"], steps: [both], bepInExLog: Fixture("startup.LogOutput.log")).Results.Last();
+        Expect(missed.Outcome == Outcome.Fail, "a part that is false whatever the log says still fails the check: " + missed.Detail);
+    }
+
     static void ClientLogAfterHostCommand()
     {
         var flies = new FieldCondition { Path = "own.alive", Op = Comparator.Eq, Value = true };
@@ -959,14 +974,14 @@ internal static class InterpreterTests
     static (List<StepResult> Results, List<(string Peer, string Command, double WallS)> Sent, TestClock Clock) RunWindow(
         int hz, double sampleEveryS, double holdS, string[] names, string? bare = null, double? takeoverS = null, bool delayedClient = false, double? dropPingS = null,
         double scale = 1, bool truth = false, double? resumeAtS = null, double? handBackS = null, IReadOnlyList<Step>? steps = null, string? bareLog = null,
-        IReadOnlyList<TraceRecord>? clientLog = null)
+        IReadOnlyList<TraceRecord>? clientLog = null, string bepInExLog = "")
     {
         var clock = new TestClock();
         var sent = new List<(string Peer, string Command, double WallS)>();
         using var process = Process.GetCurrentProcess();
         var peers = names.Select(name => new RunPeer(new PeerSpec(name, name == names[0] ? GroupRules.Host : GroupRules.Client,
             name == bare ? GroupRules.Bare : "clean", Array.Empty<PluginEntry>(), Array.Empty<ConfigSetting>()),
-            Path.GetDirectoryName(Program.Fixture(delayedClient && name == names[1] ? "long_run_delayed/trace.jsonl" : "long_run/trace.jsonl"))!)).ToList();
+            Path.GetDirectoryName(Program.Fixture(delayedClient && name == names[1] ? "long_run_delayed/trace.jsonl" : "long_run/trace.jsonl"))!) { BepInExLog = bepInExLog }).ToList();
         var scenario = new Scenario
         {
             MissionName = "long_run", TimeoutS = holdS + (delayedClient ? 300 : 10), SampleHz = hz,

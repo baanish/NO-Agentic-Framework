@@ -52,6 +52,15 @@ public sealed class ConditionScope(IReadOnlyList<TraceRecord> records, int from)
     public int From { get; } = from;
     public bool ExcludeContaminated { get; init; }
 
+    /// <summary>The <c>"since"</c> of a log condition that reads from the game's launch, unless a mark step has that label.</summary>
+    public const string Launch = "launch";
+
+    /// <summary>
+    /// The lines BepInEx's own log held when the ready gate passed, null when it couldn't be read. Kept apart from
+    /// <see cref="Records"/>: the trace lacks what plugins logged before the framework loaded, and only log conditions read these.
+    /// </summary>
+    public IReadOnlyList<TraceRecord>? Startup { get; init; } = Array.Empty<TraceRecord>();
+
     /// <summary>
     /// Where the window opens for a condition with an optional <c>"since"</c> mark: <see cref="From"/>, or right after the
     /// latest <c>mark</c> event with that label at or before <paramref name="sample"/>'s frame; null when that mark isn't in the trace yet.
@@ -95,7 +104,7 @@ public sealed class ConditionScope(IReadOnlyList<TraceRecord> records, int from)
             end--;
         }
 
-        return new ConditionScope(new Prefix(Records, end), From) { ExcludeContaminated = ExcludeContaminated };
+        return new ConditionScope(new Prefix(Records, end), From) { ExcludeContaminated = ExcludeContaminated, Startup = Startup };
     }
 
     /// <summary>
@@ -405,17 +414,46 @@ public sealed class LogCondition : Condition
 
     public override IEnumerable<string> Sources => Source.Length > 0 ? new[] { Source } : Array.Empty<string>();
 
+    /// <summary>Opens the detail of a reading since launch with no startup log, which decides nothing about the mod.</summary>
+    public const string StartupUnread = "the run's LogOutput.log could not be read";
+
+    /// <summary>The last <see cref="ConditionScope.Startup"/> searched and its matching line: it never changes in a run, and a check reads on every sample.</summary>
+    (IReadOnlyList<TraceRecord> Lines, TraceRecord? Hit)? searched;
+
+    TraceRecord? StartupHit(IReadOnlyList<TraceRecord> startup, TraceRecord sample)
+    {
+        if (searched?.Lines != startup)
+        {
+            searched = (startup, Lines(new ConditionScope(startup, 0), 0, sample, Source).FirstOrDefault(l => Pattern.IsMatch(l.Line)).Record);
+        }
+
+        return searched.Value.Hit;
+    }
+
     public override Reading Read(TraceRecord sample, ConditionScope scope)
     {
         string what = $"/{Pattern}/{(Source.Length > 0 ? " from " + Source : "")}";
-        if (scope.Since(Since, sample) is not { } from)
+        int? opened = scope.Since(Since, sample);
+        bool launch = opened is null && Since == ConditionScope.Launch;
+        if (launch && scope.Startup is null)
+        {
+            return new Reading(false, double.NegativeInfinity, StartupUnread + " for what was logged at launch (missing, locked, over 64 MB, another run's, or a line's source can't be told from its text: an unpaired bracket, or a space at either end of its name)");
+        }
+
+        if (opened is null && !launch)
         {
             return new Reading(false, -1, $"no mark \"{Since}\" yet");
         }
 
+        int from = opened ?? 0;
         var hit = Lines(scope, from, sample, Source).FirstOrDefault(l => Pattern.IsMatch(l.Line)).Record;
+        var startup = hit is null && scope.Startup is { } lines ? StartupHit(lines, sample) : null;
+        hit ??= launch ? startup : null;
         return hit is null
-            ? new Reading(false, -1, $"no log line {what} since t={Format.Number(scope.OpenedAt(from))}")
+            ? new Reading(false, -1, $"no log line {what} since {(launch ? "launch" : "t=" + Format.Number(scope.OpenedAt(from)))}"
+                + (startup is null ? "" : "; one was logged while the game started " + (scope.Since(ConditionScope.Launch, sample) is null
+                    ? $"(a check, require or wait with \"since\": \"{ConditionScope.Launch}\" reads from the game's launch)"
+                    : $"(rename the mark \"{ConditionScope.Launch}\", then a check, require or wait with \"since\": \"{ConditionScope.Launch}\" reads from the game's launch)")))
             : new Reading(true, 0, $"log [{hit.Text(RecordFields.Level)} {hit.Text(RecordFields.Source)}] {hit.Text(RecordFields.Text).Split('\n')[0]} at t={Format.Number(hit.T)}");
     }
 
@@ -426,7 +464,7 @@ public sealed class LogCondition : Condition
             .SelectMany(r => r.Text(RecordFields.Text).Split('\n').Select(line => (r, line)));
 }
 
-/// <summary>Every part holds; the margin is the worst part's.</summary>
+/// <summary>Every part holds; the margin is the worst part's. False parts come first in the detail, an unread startup log last of them, since the others are false whatever it says.</summary>
 public sealed class AllCondition(IReadOnlyList<Condition> parts) : Condition
 {
     public IReadOnlyList<Condition> Parts { get; } = parts;
@@ -441,7 +479,7 @@ public sealed class AllCondition(IReadOnlyList<Condition> parts) : Condition
     {
         var readings = Parts.Select(p => p.Read(sample, scope)).ToList();
         bool ok = readings.All(r => r.Ok);
-        IEnumerable<Reading> decisiveFirst = ok ? readings : readings.OrderBy(r => r.Ok).ThenByDescending(r => double.IsNegativeInfinity(r.Margin));
+        IEnumerable<Reading> decisiveFirst = ok ? readings : readings.OrderBy(r => r.Ok).ThenBy(r => r.Detail.Contains(LogCondition.StartupUnread)).ThenByDescending(r => double.IsNegativeInfinity(r.Margin));
         return new Reading(ok, readings.Min(r => r.Margin), string.Join(", ", decisiveFirst.Select(r => r.Detail)));
     }
 }

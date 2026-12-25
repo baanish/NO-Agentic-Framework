@@ -1,0 +1,15 @@
+[Message:   BepInEx] BepInEx 5.4.23.4 - NuclearOption (12/20/2026 11:53:18 PM)
+[Message:   BepInEx] Chainloader started
+[Info   :   BepInEx] 2 plugins to load
+[Info   :   BepInEx] Loading [NO Agentic Fixture 0.0.9]
+[Info   :NO Agentic Fixture] Fixture from an earlier session
+[Info   :NO Agentic Framework] Active, run folder C:\runs\earlier
+[Message:   BepInEx] Chainloader startup complete
+[Message:   BepInEx] BepInEx 5.4.23.4 - NuclearOption (12/21/2026 11:53:18 PM)
+[Message:   BepInEx] Chainloader started
+[Info   :   BepInEx] 2 plugins to load
+[Info   :   BepInEx] Loading [NO Agentic Fixture 0.1.0]
+[Info   :NO Agentic Fixture] Fixture loaded
+[Warning: Unity Log] UnitRegistry.Reinitialize Called
+[Info   :   BepInEx] Loading [NO Agentic Framework 0.6.0]
+[Info   :NO Agentic Framework] Active, run folder C:\runs\startup

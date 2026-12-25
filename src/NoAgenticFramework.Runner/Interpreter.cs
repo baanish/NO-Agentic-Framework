@@ -77,6 +77,23 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// <summary>The owner has taken the run over, so the runner leaves the game window's focus alone.</summary>
     public bool TakenOver => takeover is not null;
 
+    /// <summary>A live install that appends every session to one log can grow it past what is worth reading whole at each run's start.</summary>
+    const long MaxStartupLogBytes = 64 << 20;
+
+    static List<TraceRecord>? ReadStartup(RunPeer peer)
+    {
+        try
+        {
+            using var file = new FileStream(peer.BepInExLog, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return file.Length > MaxStartupLogBytes ? null : RunPeer.StartupLines(new StreamReader(file).ReadToEnd(), peer.Dir,
+                peer.Loaded.Select(p => p.Source).Concat(peer.Trace.Records.Where(r => r.Kind == RecordKinds.Log).Select(r => r.Text(RecordFields.Source))).Distinct());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Runs the steps in order until one ends INCONCLUSIVE. Each step reads only records written after it began, located by
     /// position in the trace, since a pause gives every record the same t, or after a watch step on the same peer, those its
@@ -103,6 +120,10 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 }
 
                 peer.ReadyT = trace.LatestT;
+                if (peer.BepInExLog.Length > 0)
+                {
+                    peer.Startup = ReadStartup(peer);
+                }
             }
 
             Ready = true;
@@ -1140,7 +1161,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     sealed record Handoff(RunPeer Peer, int Samples, int Events);
 
     /// <summary>
-    /// Decides a wait, log, require or check on sim time. Met is PASS; a window with a hole is INCONCLUSIVE harness; not met
+    /// Decides a wait, log, require or check on sim time. Met is PASS; a window with a hole, or a check since launch with no startup log, is INCONCLUSIVE harness; not met
     /// is FAIL for a check and INCONCLUSIVE setup for the rest, which stops the run. A record reads once and is MEASURED, its
     /// value kept for verdict.json. A condition on truth paths is read on the truth records, any other on the samples
     /// (decision 5; lint keeps a condition to one tier).
@@ -1150,7 +1171,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         int first = cursor;
         var condition = step.Condition!;
         string kind = condition.Paths.Any(TruthFields.IsTruthPath) ? RecordKinds.Truth : RecordKinds.Sample;
-        var scope = new ConditionScope(trace.Records, eventsFrom) { ExcludeContaminated = step.Kind == StepKinds.Record };
+        var scope = new ConditionScope(trace.Records, eventsFrom) { ExcludeContaminated = step.Kind == StepKinds.Record, Startup = current.Startup };
         double start = cursor > 0 ? Clock(trace.Records[cursor - 1]) : 0;
         var window = new Window(start, step.DeadlineS, step.HoldS, Protocol.MaxGapPeriods / (double)Math.Min(SpeedPlan.SampleHz(scenario, speed), Protocol.TraceHz));
         var records = trace.Records;
@@ -1354,6 +1375,8 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             WindowState.Met when step.Kind == StepKinds.Sleep => (Outcome.Pass, $"waited {Format.Number(window.HeldFor)} sim seconds"),
             WindowState.Met => (Outcome.Pass, (step.HoldS > 0 ? "worst " : "") + detail + held),
             WindowState.Gap => (Outcome.Inconclusive, "harness: " + detail),
+            // Only when it comes first: an "all" puts a part that is false whatever the log says before it, and that part decides.
+            _ when detail.Replace("not (", "").StartsWith(LogCondition.StartupUnread) => (Outcome.Inconclusive, "harness: " + detail),
             _ when step.Kind == StepKinds.Check => (Outcome.Fail, $"{detail} at t={Format.Number(at)}"),
             _ when step.Kind == StepKinds.Require => (Outcome.Inconclusive, $"setup: require not met: {detail} at t={Format.Number(at)}"),
             _ => (Outcome.Inconclusive, $"setup: not met within {Format.Number(step.DeadlineS)} s: {detail}"),

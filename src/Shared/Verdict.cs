@@ -247,13 +247,14 @@ public sealed record Verdict(Outcome Outcome, string Reason)
     /// <summary>
     /// BepInEx's LogOutput.log as (level, source, text) records; a record's continuation lines (a stack trace) stay in its text.
     /// It is complete for every source from the first line, unlike the trace, which starts at the framework's Awake.
+    /// <paramref name="recordStart"/> replaces the pattern of a record's first line: level, source, text.
     /// </summary>
-    public static List<(string Level, string Source, string Text)> ParseBepInExLog(string log)
+    public static List<(string Level, string Source, string Text)> ParseBepInExLog(string log, Regex? recordStart = null)
     {
         var records = new List<(string Level, string Source, string Text)>();
         foreach (var line in log.Split('\n'))
         {
-            var m = RecordStart.Match(line.TrimEnd('\r'));
+            var m = (recordStart ?? RecordStart).Match(line.TrimEnd('\r'));
             if (m.Success)
             {
                 records.Add((m.Groups[1].Value, m.Groups[2].Value.Trim(), m.Groups[3].Value));

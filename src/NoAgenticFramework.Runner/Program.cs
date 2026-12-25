@@ -980,6 +980,7 @@ internal static class Program
                         scenario.Steps.Where(s => s.Kind is CommandNames.Config or StepKinds.Slices).SelectMany(s => s.Args).Where(a => a.StartsWith(CommandArgs.Guid + "=")).Select(a => a[(CommandArgs.Guid.Length + 1)..]))
                     : Profile.Build(peer.Dir, gameDir, FrameworkDll, peer.Spec.Plugins, peer.Spec.Tier, peer.Spec.Config);
                 peer.Entries = profile.Entries;
+                peer.BepInExLog = live ? Path.Combine(gameDir, "BepInEx", Runs.LogOutput) : Profile.LogOutput(peer.Dir);
                 var manifest = ArtifactManifest.Capture(profile, Path.Combine(live ? Path.Combine(gameDir, "BepInEx") : Profile.BepInExDir(peer.Dir), "plugins"));
                 artifacts[group ? peer.Name : "own"] = manifest;
                 artifactLines.AddRange(manifest.Lines().Select(line => group ? $"{peer.Name}: {line}" : line));
