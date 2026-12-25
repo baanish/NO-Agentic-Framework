@@ -21,6 +21,7 @@ internal static class GameLaunchTests
         ("a run's end waits until Steam's RunningAppID stops naming the game, for at most 10 s", SteamCleared),
         ("launches select Raw Input unless the caller keeps the saved setting or names an input source", InputSource),
         ("--game-arg refuses an argument the runner sets, in any case", GameArgRefusals),
+        ("a raw Tacview destination is refused in favor of --tacview", TacviewRefusal),
         ("--game-arg repeats, on smoke, selftest and batch too, and reaches each batch member; it may carry a --doorstop- value to its refusal; --steam is run's and launch's", CliFlags),
         ("MCP passes steam and each game_arg item to the CLI", McpFlags),
         ("the session rule refuses session 0, where ssh shells run, naming the desktop session to run from, and passes any other session id", DesktopSession),
@@ -196,6 +197,11 @@ internal static class GameLaunchTests
             ExpectText(string.Join(' ', Game.LaunchArgs([source], false)), source);
         ExpectText(string.Join(' ', BatchRun.MemberFlags(["batch", "a", "b", "--no-rawinput"])), "--no-rawinput");
         ExpectText(string.Join(' ', Mcp.Arguments("run", new JsonObject { ["path"] = "scene", ["no_rawinput"] = true })), "run scene --no-rawinput --digest");
+    }
+
+    static void TacviewRefusal()
+    {
+        ExpectContains(Game.GameArgError("-recordTACVIEW") ?? "", "the runner owns this argument; use --tacview");
     }
 
     static void GameArgRefusals()

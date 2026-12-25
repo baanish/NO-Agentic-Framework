@@ -33,6 +33,56 @@ public static class RunPrune
     public const string NoVerdict = "no verdict";
     public const string SessionKept = "the session's run";
 
+    static IEnumerable<string> Recordings(string run) =>
+        Files(run, "tacview", "Tacview-*").Where(f => f.EndsWith(".zip.acmi", StringComparison.Ordinal)
+            || f.EndsWith(".tmp.acmi", StringComparison.Ordinal) || f.EndsWith(".zip.acmi.part", StringComparison.Ordinal));
+
+    internal static void NoteTacview(string run, Dictionary<string, object?> record)
+    {
+        if (!record.ContainsKey("tacview")) return;
+        try
+        {
+            record["tacview"] = Recordings(run).Select(Path.GetFileName).ToArray();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    internal static void ExpireTacview(string root, DateTime nowUtc)
+    {
+        try
+        {
+            for (var dir = new DirectoryInfo(root); dir is not null; dir = dir.Parent)
+            {
+                if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) return;
+            }
+            foreach (var run in Directory.EnumerateDirectories(root, "*", new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint }))
+            {
+                try
+                {
+                    string path = Path.Combine(run, Runs.Record);
+                    if (!Directory.Exists(Path.Combine(run, "tacview")) || !File.Exists(path) || IsLink(path)) continue;
+                    using var record = JsonDocument.Parse(File.ReadAllText(path));
+                    if (record.RootElement.ValueKind != JsonValueKind.Object || !record.RootElement.TryGetProperty("framework", out _)
+                        || !record.RootElement.TryGetProperty("tacview", out var names) || names.ValueKind != JsonValueKind.Array) continue;
+                    var owned = names.EnumerateArray().Where(n => n.ValueKind == JsonValueKind.String).Select(n => n.GetString()).ToHashSet();
+                    foreach (var file in Recordings(run).Where(f => owned.Contains(Path.GetFileName(f))))
+                        DeleteExpired(file, nowUtc.AddDays(-2));
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    static void DeleteExpired(string file, DateTime cutoff)
+    {
+        try
+        {
+            if (File.GetLastWriteTimeUtc(file) < cutoff) File.Delete(file);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     static readonly EnumerationOptions NoLinks = new() { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
 
     /// <summary>Every run folder under <paramref name="root"/> whose run.json is at least <paramref name="olderThanDays"/> old.</summary>

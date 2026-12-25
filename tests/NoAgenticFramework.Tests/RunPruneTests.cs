@@ -12,6 +12,7 @@ internal static class RunPruneTests
         ("prune keeps the session's run whole, and a batch member when the session is its batch", SessionRun),
         ("prune selects by run.json age, and --apply deletes only the plan's targets", ApplyByAge),
         ("prune never follows a link out of the root or out of a run folder", Links),
+        ("only a run's own Tacview recordings older than two days expire", Tacview),
         ("prune takes --root, --older-than, --media, --all and --apply", Arguments),
         ("prune takes a run folder as its root, lists an empty target and skips one already gone", Edges),
     };
@@ -87,6 +88,38 @@ internal static class RunPruneTests
         }
 
         return RunPrune.RealPath(dir);
+    }
+
+    static void Tacview()
+    {
+        string root = Copy();
+        try
+        {
+            string run = Path.Combine(root, "20261101-100000-solo");
+            string dir = Directory.CreateDirectory(Path.Combine(run, "tacview")).FullName;
+            string record = Path.Combine(run, Runs.Record);
+            File.Copy(Fixture("tacview.run.json"), record, overwrite: true);
+            var now = new DateTime(2026, 11, 4, 12, 0, 0, DateTimeKind.Utc);
+            foreach (var name in new[] { "Tacview-old.zip.acmi", "Tacview-old.tmp.acmi", "Tacview-old.zip.acmi.part", "Tacview-new.zip.acmi", "Tacview-other.zip.acmi" })
+            {
+                string file = Path.Combine(dir, name);
+                File.Copy(record, file);
+                File.SetLastWriteTimeUtc(file, now.AddDays(name.Contains("new") ? -2 : -3));
+            }
+
+            string notes = Directory.CreateDirectory(Path.Combine(root, "notes", "tacview")).FullName;
+            File.Copy(Path.Combine(dir, "Tacview-old.zip.acmi"), Path.Combine(notes, "Tacview-old.zip.acmi"));
+            string clean = Directory.CreateDirectory(Path.Combine(root, "20261104-080000-clean", "tacview")).FullName;
+            File.Copy(Path.Combine(dir, "Tacview-old.zip.acmi"), Path.Combine(clean, "Tacview-old.zip.acmi"));
+            var before = Directory.GetFiles(root, "*", SearchOption.AllDirectories);
+            RunPrune.ExpireTacview(root, now);
+            ExpectText(string.Join(",", before.Where(f => !File.Exists(f)).Select(f => Path.GetRelativePath(dir, f)).Order()),
+                "Tacview-old.tmp.acmi,Tacview-old.zip.acmi,Tacview-old.zip.acmi.part");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     static void ApplyByAge()
