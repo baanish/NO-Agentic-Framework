@@ -82,7 +82,8 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
         try
         {
             using var file = new FileStream(peer.BepInExLog, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            return file.Length > MaxStartupLogBytes ? null : RunPeer.StartupLines(new StreamReader(file).ReadToEnd(), peer.Dir);
+            return file.Length > MaxStartupLogBytes ? null : RunPeer.StartupLines(new StreamReader(file).ReadToEnd(), peer.Dir,
+                peer.Loaded.Select(p => p.Source).Concat(peer.Trace.Records.Where(r => r.Kind == RecordKinds.Log).Select(r => r.Text(RecordFields.Source))).Distinct());
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

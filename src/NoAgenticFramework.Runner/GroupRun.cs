@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using NoAgenticFramework.Shared;
 
 namespace NoAgenticFramework.Runner;
@@ -43,14 +44,24 @@ public sealed class RunPeer(PeerSpec spec, string dir)
     /// <summary>What <see cref="BepInExLog"/> held when its ready gate passed (<see cref="StartupLines"/>).</summary>
     public IReadOnlyList<TraceRecord>? Startup { get; set; } = [];
 
+    /// <summary>A log record's first line, its source ending at the first "]" with no "[" of its own open: "[Dev] My Mod" is one name.</summary>
+    static readonly Regex PairedBrackets = new(@"^\[(Fatal|Error|Warning|Message|Info|Debug)\s*:\s*((?:[^\[\]]|(?<open>\[)|(?<-open>\]))*?(?(open)(?!)))\] ?(.*)$");
+
     /// <summary>
     /// This session's lines in <paramref name="log"/>, a LogOutput.log, as log records at t 0, the game's own from Error up as
     /// the trace keeps them; null unless the framework's line there names <paramref name="runDir"/>, since with AppendLog on
-    /// the file opens with earlier sessions, and a log BepInEx couldn't open for this one still holds the last.
+    /// the file opens with earlier sessions, and a log BepInEx couldn't open for this one still holds the last. Null too when
+    /// one of <paramref name="sources"/>, the names a check may give, doesn't read back from a line, since its lines would
+    /// pass for absent.
     /// </summary>
-    internal static List<TraceRecord>? StartupLines(string log, string runDir)
+    internal static List<TraceRecord>? StartupLines(string log, string runDir, IEnumerable<string> sources)
     {
-        var lines = Verdict.ParseBepInExLog(log.TrimEnd());
+        if (sources.Any(s => Verdict.ParseBepInExLog($"[Info   :{s}] x", PairedBrackets) is not [var line] || line.Source != s))
+        {
+            return null;
+        }
+
+        var lines = Verdict.ParseBepInExLog(log.TrimEnd(), PairedBrackets);
         lines.RemoveRange(0, lines.FindLastIndex(l => l.Source == "BepInEx" && l.Text.TrimEnd() == "Chainloader started") + 1);
         return !lines.Any(l => l.Source == Protocol.PluginName && l.Text.TrimEnd() == "Active, run folder " + runDir) ? null
             : lines.Where(l => l.Source != "Unity Log" || l.Level is "Error" or "Fatal").Select(l => new TraceRecord

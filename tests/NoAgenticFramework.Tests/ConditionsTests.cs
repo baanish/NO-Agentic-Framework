@@ -21,6 +21,9 @@ internal static class ConditionsTests
         ("since opens the window at the latest mark with that label", SinceMark),
         ("a log check since a pre-restart mark sees the reload but not the first load", RestartLog),
         ("a log check since launch sees a line logged before its step and before the framework loaded, no earlier session's; without since the miss names launch", StartupLog),
+        ("a not log since launch fails when a plugin with brackets in its name logged the line, and when its name can't be read back", StartupBrackets),
+        ("startup lines are searched once per condition, not on every sample", StartupSearchedOnce),
+        ("a missed startup line says to rename an earlier mark labelled launch, which since would read instead", StartupNoteWithLaunchMark),
         ("a log condition matches per line, from one source, or any but the framework's", LogPerLine),
         ("a number event filter may compare, and a miss names the closest event's value", EventNumberBound),
         ("a record reads a path's value, or a field of the latest matching event since its mark, and says so when either is absent", RecordReadings),
@@ -232,10 +235,10 @@ internal static class ConditionsTests
             { "check": { "not": { "log": "Exception", "since": "launch" } } }
             """).Steps;
         string log = File.ReadAllText(Fixture("startup.LogOutput.log"));
-        var startup = RunPeer.StartupLines(log, @"C:\runs\startup")!;
+        var startup = RunPeer.StartupLines(log, @"C:\runs\startup", [])!;
         ExpectText(string.Join(" | ", startup.Select(r => r.Text(RecordFields.Text))),
             @"2 plugins to load | Loading [NO Agentic Fixture 0.1.0] | Fixture loaded | Loading [NO Agentic Framework 0.6.0] | Active, run folder C:\runs\startup");
-        Expect(RunPeer.StartupLines(log, @"C:\runs\earlier") is null, "a log whose last session is another run's is no log of this one");
+        Expect(RunPeer.StartupLines(log, @"C:\runs\earlier", []) is null, "a log whose last session is another run's is no log of this one");
 
         var trace = new List<TraceRecord> { Sample(4) };
         var step = new ConditionScope(trace, 1) { Startup = startup };
@@ -250,6 +253,47 @@ internal static class ConditionsTests
         trace.Add(Event(4, EventNames.Mark, (RecordFields.Label, "launch")));
         Expect(!steps[0].Condition!.Read(Sample(5), step).Ok, "a mark labelled launch opens the window, as it did before the word had a meaning");
         ExpectContains(ScenarioFileTests.Errors("{ \"check\": { \"event\": \"damage\", \"since\": \"launch\" } }")[0], "no earlier mark step is labelled \"launch\"");
+    }
+
+    static void StartupBrackets()
+    {
+        string log = File.ReadAllText(Fixture("startup_brackets.LogOutput.log"));
+        Reading Absent(string source, string text, string name)
+        {
+            var absent = new NotCondition(new LogCondition { Pattern = new Regex("^Fixture loaded$"), Source = source, Since = ConditionScope.Launch });
+            return absent.Read(Sample(5), new ConditionScope([Sample(4)], 1) { Startup = RunPeer.StartupLines(text, @"C:\runs\startup", [name, Protocol.PluginName]) });
+        }
+
+        const string dev = "[Dev] NO Agentic Fixture";
+        ExpectText(Absent(dev, log, dev).Detail, "not (log [Info [Dev] NO Agentic Fixture] Fixture loaded at t=0)");
+        Expect(!Absent("", log, dev).Ok, "the line is whole without a source too");
+        const string unpaired = "Dev] NO Agentic Fixture";
+        Expect(!Absent(unpaired, log.Replace(dev, unpaired), unpaired).Ok, "a source the log can't tell from its text proves no absence");
+    }
+
+    static void StartupSearchedOnce()
+    {
+        var absent = new NotCondition(new LogCondition { Pattern = new Regex("Exception") });
+        var step = new ConditionScope([Sample(4)], 1) { Startup = Enumerable.Range(0, 10_000).Select(i => Log(0, "Fixture", $"line {i}")).ToList() };
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 200; i++)
+        {
+            Expect(absent.Read(Sample(5), step).Ok, "no exception");
+        }
+
+        long mb = (GC.GetAllocatedBytesForCurrentThread() - before) >> 20;
+        Expect(mb < 10, $"200 samples over 10,000 startup lines allocated {mb} MB");
+    }
+
+    static void StartupNoteWithLaunchMark()
+    {
+        var step = new ConditionScope([Event(3, EventNames.Mark, (RecordFields.Label, "launch")), Sample(4)], 2) { Startup = [Log(0, "Fixture", "Fixture loaded")] };
+        foreach (string? since in new[] { null, ConditionScope.Launch })
+        {
+            var missed = new LogCondition { Pattern = new Regex("^Fixture loaded$"), Since = since }.Read(Sample(5), step);
+            Expect(!missed.Ok, "the mark or the step opens the window");
+            ExpectContains(missed.Detail, "; one was logged while the game started (rename the mark \"launch\": \"since\": \"launch\" reads from that mark while it has the label)");
+        }
     }
 
     static void LogPerLine()

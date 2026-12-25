@@ -414,6 +414,19 @@ public sealed class LogCondition : Condition
 
     public override IEnumerable<string> Sources => Source.Length > 0 ? new[] { Source } : Array.Empty<string>();
 
+    /// <summary>The last <see cref="ConditionScope.Startup"/> searched and its matching line: it never changes in a run, and a check reads on every sample.</summary>
+    (IReadOnlyList<TraceRecord> Lines, TraceRecord? Hit)? searched;
+
+    TraceRecord? StartupHit(IReadOnlyList<TraceRecord> startup, TraceRecord sample)
+    {
+        if (searched?.Lines != startup)
+        {
+            searched = (startup, Lines(new ConditionScope(startup, 0), 0, sample, Source).FirstOrDefault(l => Pattern.IsMatch(l.Line)).Record);
+        }
+
+        return searched.Value.Hit;
+    }
+
     public override Reading Read(TraceRecord sample, ConditionScope scope)
     {
         string what = $"/{Pattern}/{(Source.Length > 0 ? " from " + Source : "")}";
@@ -421,7 +434,7 @@ public sealed class LogCondition : Condition
         bool launch = opened is null && Since == ConditionScope.Launch;
         if (launch && scope.Startup is null)
         {
-            return new Reading(false, double.NegativeInfinity, "the run's LogOutput.log could not be read, so what was logged at launch is unknown");
+            return new Reading(false, double.NegativeInfinity, "the run's LogOutput.log could not be read for what was logged at launch (missing, locked, over 64 MB, another run's, or a log source's name has an unpaired bracket or a space at its end)");
         }
 
         if (opened is null && !launch)
@@ -431,11 +444,13 @@ public sealed class LogCondition : Condition
 
         int from = opened ?? 0;
         var hit = Lines(scope, from, sample, Source).FirstOrDefault(l => Pattern.IsMatch(l.Line)).Record;
-        var startup = hit is null ? Lines(new ConditionScope(scope.Startup ?? Array.Empty<TraceRecord>(), 0), 0, sample, Source).FirstOrDefault(l => Pattern.IsMatch(l.Line)).Record : null;
+        var startup = hit is null && scope.Startup is { } lines ? StartupHit(lines, sample) : null;
         hit ??= launch ? startup : null;
         return hit is null
             ? new Reading(false, -1, $"no log line {what} since {(launch ? "launch" : "t=" + Format.Number(scope.OpenedAt(from)))}"
-                + (startup is null ? "" : $"; one was logged while the game started (a check, require or wait with \"since\": \"{ConditionScope.Launch}\" reads from the game's launch)"))
+                + (startup is null ? "" : "; one was logged while the game started " + (scope.Since(ConditionScope.Launch, sample) is null
+                    ? $"(a check, require or wait with \"since\": \"{ConditionScope.Launch}\" reads from the game's launch)"
+                    : $"(rename the mark \"{ConditionScope.Launch}\": \"since\": \"{ConditionScope.Launch}\" reads from that mark while it has the label)")))
             : new Reading(true, 0, $"log [{hit.Text(RecordFields.Level)} {hit.Text(RecordFields.Source)}] {hit.Text(RecordFields.Text).Split('\n')[0]} at t={Format.Number(hit.T)}");
     }
 
