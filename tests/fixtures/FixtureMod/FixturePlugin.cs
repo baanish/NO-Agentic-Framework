@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using BepInEx;
 using BepInEx.Configuration;
 using HarmonyLib;
@@ -49,6 +50,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
     ConfigEntry<HideMode> hide = null!;
     ConfigEntry<string> label = null!;
     ConfigEntry<bool> splitLabel = null!;
+    ConfigEntry<string> builtText = null!;
     ConfigEntry<HeldMode> heldReader = null!;
     ConfigEntry<float> busyMs = null!;
     ConfigEntry<bool> button = null!;
@@ -71,6 +73,8 @@ public sealed class FixturePlugin : BaseUnityPlugin
     Canvas? canvas;
     Image? arrow;
     TextMeshProUGUI? text;
+    TextMeshProUGUI? builtLabel;
+    string builtShown = "";
     readonly List<(Transform Line, float Height)> splitLines = new();
     string state = "";
     float heldS;
@@ -81,6 +85,7 @@ public sealed class FixturePlugin : BaseUnityPlugin
         hide = Config.Bind("Fixture", "Hide", HideMode.None, "How the arrow and label are hidden: None, Enabled, Alpha, Canvas, OffScreen or CrossFade");
         label = Config.Bind("Fixture", "Label", "AGENTIC FIXTURE", "The label's text");
         splitLabel = Config.Bind("Fixture", "SplitLabel", false, "Build a hint with two visible labels when the HUD is created");
+        builtText = Config.Bind("Fixture", "BuiltText", "", "Text a label of its own, AgenticFixtureBuiltLabel, takes through SetText(StringBuilder) after a first text set as a string; empty clears it with SetText(string.Empty), as the game's message feed does");
         heldReader = Config.Bind("Fixture", "HeldReader", HeldMode.Held, "How the held-input reader reads the Throttle action: Held (known good) or Taps (known bad)");
         busyMs = Config.Bind("Fixture", "BusyMs", 0f, "Milliseconds the mod busy-waits every frame: a known per-frame cost for frame-time checks");
         button = Config.Bind("Fixture", "Button", false, "Show a button at the screen's centre that logs each click, for act click");
@@ -347,6 +352,11 @@ public sealed class FixturePlugin : BaseUnityPlugin
         }
 
         text.text = label.Value;
+        if (builtShown != builtText.Value)
+        {
+            ShowBuiltText(builtText.Value);
+        }
+
         arrow.enabled = text.enabled = mode != HideMode.Enabled;
         arrow.color = WithAlpha(arrow.color, mode == HideMode.Alpha ? 0f : 1f);
         text.color = WithAlpha(text.color, mode == HideMode.Alpha ? 0f : 1f);
@@ -432,6 +442,32 @@ public sealed class FixturePlugin : BaseUnityPlugin
         return holder;
     }
 
+    /// <summary>The label is made with the first text, under the arrow's Canvas, so Hide's Canvas hides it too.</summary>
+    void ShowBuiltText(string shown)
+    {
+        if (builtLabel == null)
+        {
+            builtLabel = Instantiate(text!, canvas!.transform);
+            builtLabel.name = "AgenticFixtureBuiltLabel";
+            builtLabel.enabled = true;
+            builtLabel.color = WithAlpha(builtLabel.color, 1f);
+            builtLabel.transform.position = new Vector3(Screen.width * 0.5f, Screen.height * 0.65f, 0f);
+            builtLabel.text = "SET AS A STRING";
+        }
+
+        if (shown.Length > 0)
+        {
+            builtLabel.SetText(new StringBuilder(shown));
+        }
+        else
+        {
+            builtLabel.SetText(string.Empty);
+        }
+
+        builtShown = shown;
+        Logger.LogInfo($"Fixture built text set to \"{shown}\"");
+    }
+
     /// <summary>The copies go under a GameObject with its own Canvas beside the target arrow, so hiding by canvas hides only them.</summary>
     void Build(CombatHUD current)
     {
@@ -455,6 +491,8 @@ public sealed class FixturePlugin : BaseUnityPlugin
         text = Instantiate(TargetText(current), holder.transform);
         text.name = "AgenticFixtureLabel";
         text.raycastTarget = false;
+        builtLabel = null;
+        builtShown = "";
         splitLines.Clear();
         if (splitLabel.Value)
         {

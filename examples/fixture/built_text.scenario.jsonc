@@ -1,0 +1,40 @@
+// A label whose text is set with SetText(StringBuilder), as the game's message feed sets its own: TMP_Text.text answers
+// that text once and then the last text set as a string, here "SET AS A STRING", or nothing once the label was cleared.
+// Every sample reads the text on screen, tags included, through a change, a clear and a second set, and a cleared or
+// hidden label has no text to match. At 1x each two-second check reads about 20 samples.
+// Clean tier: the framework and the fixture mod alone.
+// From the repo root, after pwsh ./build/Build.ps1: no-agentic run examples/fixture/built_text.scenario.jsonc
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "plugins": ["../../tests/fixtures/FixtureMod/bin/Release/netstandard2.1/"],
+  "config": { "com.baanish.nuclearoption.agenticfixture": { "Fixture": { "BuiltText": "<color=#FF8000>FIRST</color> LINE" } } },
+  "speed": 1,
+  "timeout": 90,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true }, "label": "the player's aircraft is alive" },
+    { "watch": { "ui": "AgenticFixtureBuiltLabel" } },
+    { "check": { "visible": "AgenticFixtureBuiltLabel", "with_text": "<color=#FF8000>FIRST</color> LINE" }, "within": 2,
+      "label": "the first text reads, tags included" },
+    { "check": { "visible": "AgenticFixtureBuiltLabel", "with_text": "<color=#FF8000>FIRST</color> LINE" }, "for": 2,
+      "label": "and the first text reads the same in every sample" },
+
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "BuiltText", "value": "SECOND LINE" } },
+    { "check": { "visible": "AgenticFixtureBuiltLabel", "with_text": "SECOND LINE" }, "within": 0.5, "label": "the changed text reads" },
+    { "check": { "visible": "AgenticFixtureBuiltLabel", "with_text": "SECOND LINE" }, "for": 2, "label": "and reads the same in every sample" },
+
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "BuiltText", "value": "" } },
+    { "check": { "not": { "visible": "AgenticFixtureBuiltLabel", "with_text": true } }, "within": 0.5, "label": "the cleared label reads empty" },
+    { "check": { "all": [ { "not": { "visible": "AgenticFixtureBuiltLabel", "with_text": true } },
+                          { "path": "ui.AgenticFixtureBuiltLabel.enabled_count", "eq": 1 } ] },
+      "for": 2, "label": "and stays empty in every sample, still listed" },
+
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "BuiltText", "value": "THIRD LINE" } },
+    { "check": { "visible": "AgenticFixtureBuiltLabel", "with_text": "THIRD LINE" }, "within": 0.5, "label": "text set after a clear reads" },
+    { "check": { "visible": "AgenticFixtureBuiltLabel", "with_text": "THIRD LINE" }, "for": 2, "label": "and reads the same in every sample" },
+
+    { "config": { "guid": "com.baanish.nuclearoption.agenticfixture", "section": "Fixture", "key": "Hide", "value": "Canvas" } },
+    { "check": { "not": { "visible": "AgenticFixtureBuiltLabel", "with_text": true } }, "within": 0.5, "label": "the hidden label has no text to match" },
+    { "check": { "not": { "visible": "AgenticFixtureBuiltLabel", "with_text": true } }, "for": 2, "label": "in any sample" },
+  ],
+}

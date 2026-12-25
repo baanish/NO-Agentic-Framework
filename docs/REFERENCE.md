@@ -1784,6 +1784,10 @@ Truth paths read what no player sees.
   position, size, rotation as drawn, alpha, `culled` and text. The position is the centre, `x_px`
   and `y_px`, in pixels from the top left as in a screenshot. `input` places count from the bottom
   left, so dragging something up by 100 pixels lowers its `y_px` by 100.
+  - `text` is the label's text as the mod or the game set it, TextMeshPro tags such as `<color>`
+    included, whether set as a string or with `SetText` from a StringBuilder, a char array or a
+    format with numbers. It reads the same in every sample until the text changes, and empty once
+    cleared (`examples/fixture/built_text.scenario.jsonc`).
   - `visible` means canvases on, not culled by a RectMask2D, alpha above zero, partly on screen.
     Alpha is the colour's times the CanvasRenderer's (which CrossFadeAlpha fades) times the
     CanvasGroups'.
