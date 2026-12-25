@@ -98,15 +98,21 @@ internal static class RunPruneTests
             string run = Path.Combine(root, "20261101-100000-solo");
             string dir = Directory.CreateDirectory(Path.Combine(run, "tacview")).FullName;
             string record = Path.Combine(run, Runs.Record);
-            File.Copy(Fixture("tacview.run.json"), record, overwrite: true);
             var now = new DateTime(2026, 11, 4, 12, 0, 0, DateTimeKind.Utc);
-            foreach (var name in new[] { "Tacview-old.zip.acmi", "Tacview-old.tmp.acmi", "Tacview-old.zip.acmi.part", "Tacview-new.zip.acmi", "Tacview-other.zip.acmi" })
+            foreach (var name in new[] { "Tacview-old.zip.acmi", "Tacview-old.tmp.acmi", "Tacview-old.zip.acmi.part", "Tacview-new.zip.acmi", "Tacview-replaced.zip.acmi" })
             {
                 string file = Path.Combine(dir, name);
                 File.Copy(record, file);
                 File.SetLastWriteTimeUtc(file, now.AddDays(name.Contains("new") ? -2 : -3));
             }
 
+            var inventory = new Dictionary<string, object?> { ["framework"] = "0.6.0", ["tacview"] = true };
+            RunPrune.NoteTacview(run, inventory);
+            File.WriteAllText(record, System.Text.Json.JsonSerializer.Serialize(inventory));
+            string replaced = Path.Combine(dir, "Tacview-replaced.zip.acmi");
+            File.Copy(Path.Combine(run, "story.md"), replaced, overwrite: true);
+            File.SetLastWriteTimeUtc(replaced, now.AddDays(-3));
+            File.Copy(Path.Combine(dir, "Tacview-old.zip.acmi"), Path.Combine(dir, "Tacview-other.zip.acmi"));
             string notes = Directory.CreateDirectory(Path.Combine(root, "notes", "tacview")).FullName;
             File.Copy(Path.Combine(dir, "Tacview-old.zip.acmi"), Path.Combine(notes, "Tacview-old.zip.acmi"));
             string clean = Directory.CreateDirectory(Path.Combine(root, "20261104-080000-clean", "tacview")).FullName;

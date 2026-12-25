@@ -918,7 +918,7 @@ internal static class Program
             ["share"] = options.Share, ["game_args"] = gameArgs, ["potato"] = options.Potato, ["headless"] = options.Headless, ["seed"] = options.Seed,
             ["join"] = options.Join is { } joinTarget ? JoinRules.RecordKind(joinTarget) : null,
         };
-        if (options.Tacview) record["tacview"] = Array.Empty<string>();
+        if (options.Tacview) record["tacview"] = true;
         var results = new List<StepResult>();
         var progress = options.Digest ? TextWriter.Null : Console.Out;
         var artifacts = new Dictionary<string, ArtifactManifest>();
