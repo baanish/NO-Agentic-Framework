@@ -21,7 +21,7 @@ internal static class StoryTests
         ("the owner's panel and takeover key are told in time order: the takeover, views and hand-back by human, and each command the panel sent as the owner's", OwnerPanel),
         ("the header tells the run's speed line right under the reason, and a session's story has none", SpeedHeader),
         ("the header tells how the game was started, its extra arguments and how it ended, and a run folder that recorded none tells nothing", LaunchHeader),
-        ("a seeded run's header names its seed, each mission start that pinned it and the cosmetic methods the build lacked; one that never pinned says so", SeedHeader),
+        ("a seeded run's header names its seed and each mission start that pinned it, a note names the methods the build lacked, and one that never pinned says so", SeedHeader),
         ("a video's encoded MP4 is told with its frames, wall time and size, though a passed command is otherwise told by its sent line", VideoLine),
     };
 
@@ -65,10 +65,11 @@ internal static class StoryTests
         var pins = new[]
         {
             """{"k":"e","t":12.5,"name":"seed","seed":7,"cosmetic_sites":90,"slow_updates":18,"missing":""}""",
-            """{"k":"e","t":80.25,"name":"seed","seed":7,"cosmetic_sites":90,"slow_updates":18,"missing":"CloudLayer:Update,Gun:Awake"}""",
+            """{"k":"e","t":80.25,"name":"seed","seed":7,"cosmetic_sites":90,"slow_updates":18,"missing":"CloudLayer:Update,Gun:Awake (found but has no random call it can change)"}""",
         }.Select(TraceFile.Parse).ToList();
-        ExpectContains(Header(Run with { Seed = 7 }, pins), "\nSeed: 7 (--seed), pinned at t=12.5, 80.25, one physics step a frame. A run of the same seed repeats this one until a split point (docs/REFERENCE.md, \"Seeded runs\")."
-            + " Missing in this build, so two runs may split sooner: CloudLayer:Update, Gun:Awake.\n");
+        ExpectContains(Header(Run with { Seed = 7 }, pins), "\nSeed: 7 (--seed), pinned at t=12.5, 80.25, one physics step a frame. A run of the same seed repeats this one until a split point (docs/REFERENCE.md, \"Seeded runs\").\n");
+        ExpectText(Story.StaleSeedNote(pins) ?? "", "--seed is out of date for this game build, so two runs of one seed may split sooner. Methods it could not find or change: CloudLayer:Update, Gun:Awake (found but has no random call it can change).");
+        Expect(Story.StaleSeedNote(pins.Take(1).ToList()) is null, "a seed that changed every method has no note");
         ExpectContains(Header(Run with { Seed = 7 }, pins.Take(1).ToList()), "split point (docs/REFERENCE.md, \"Seeded runs\").\n");
         ExpectContains(Header(Run with { Seed = 0 }, Array.Empty<TraceRecord>()), "\nSeed: 0 (--seed), never pinned: no mission started.\n");
         Expect(!Header(Run, pins).Contains("Seed:", StringComparison.Ordinal), "a run without --seed has no seed line");

@@ -1476,7 +1476,7 @@ internal static class Program
             Headline = $"{Verdict.Word(verdict.Outcome)} {scenario.Name}  {record["duration_s"]} s  {scenario.Tier}  focused {Format.Number(focused)} s  game build {record["game_build"]}{(tested.Length > 0 ? "  " + tested : "")}",
             Notes = new[] { Verdict.RestoreProblem(results, verdict), Verdict.PlayerLoss(results, trace.Records),
                 options.Share ? Story.ShareNote : null, ((Dictionary<string, object>)record["restore"]!).GetValueOrDefault(RunEnding.RestoreNote) as string, options.SteamMp ? "Multiplayer allowed under --steam-mp." : null,
-                options.Headless ? Story.HeadlessNote : options.Potato ? Story.PotatoNote : null }.OfType<string>().ToList(),
+                options.Headless ? Story.HeadlessNote : options.Potato ? Story.PotatoNote : null, Story.StaleSeedNote(trace.Records) }.OfType<string>().ToList(),
             Steps = results, Records = interpreter?.Records ?? new(), Noise = noise, Speed = speedReport,
             Artifacts = artifactLines,
             NotRun = scenario.Steps.Skip(results.Count(r => StepKinds.IsScenarioStep(r.Kind))).Select(s => $"{s.Kind,-7} {s.Label}".TrimEnd()).ToList(),

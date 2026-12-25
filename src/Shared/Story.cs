@@ -114,9 +114,14 @@ public static class Story
         + (gameArgs.Count > 0 ? " Extra game arguments: " + string.Join(" ", gameArgs) + "." : "");
 
     /// <summary>
-    /// A <c>--seed</c> run's header line: the seed, where it was pinned (each mission start's seed event), and the methods
-    /// it should have changed that the game build lacked.
+    /// The note that names the methods <c>--seed</c> should have changed and could not in this game build, from the last
+    /// mission start's seed event; null when it changed them all.
     /// </summary>
+    public static string? StaleSeedNote(IReadOnlyList<TraceRecord> trace) =>
+        trace.LastOrDefault(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == EventNames.Seed)?.Text(EventFields.Missing) is { Length: > 0 } missing
+            ? $"--seed is out of date for this game build, so two runs of one seed may split sooner. Methods it could not find or change: {missing.Replace(",", ", ")}." : null;
+
+    /// <summary>A <c>--seed</c> run's header line: the seed and where it was pinned (each mission start's seed event).</summary>
     public static string SeedLine(int seed, IReadOnlyList<TraceRecord> trace)
     {
         var pins = trace.Where(r => r.Kind == RecordKinds.Event && r.Text(RecordFields.Name) == EventNames.Seed).ToList();
@@ -125,9 +130,7 @@ public static class Story
             return $"Seed: {seed} (--seed), never pinned: no mission started.";
         }
 
-        string missing = pins[^1].Text(EventFields.Missing);
-        return $"Seed: {seed} (--seed), pinned at t={string.Join(", ", pins.Select(p => Format.Number(p.T)))}, one physics step a frame. A run of the same seed repeats this one until a split point (docs/REFERENCE.md, \"Seeded runs\")."
-            + (missing.Length > 0 ? $" Missing in this build, so two runs may split sooner: {missing.Replace(",", ", ")}." : "");
+        return $"Seed: {seed} (--seed), pinned at t={string.Join(", ", pins.Select(p => Format.Number(p.T)))}, one physics step a frame. A run of the same seed repeats this one until a split point (docs/REFERENCE.md, \"Seeded runs\").";
     }
 
     /// <summary>A null <paramref name="verdict"/> tells an interactive session, which checks nothing: it says how it ended instead.</summary>
