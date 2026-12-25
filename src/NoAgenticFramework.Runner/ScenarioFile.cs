@@ -78,8 +78,14 @@ public sealed record Scenario
     /// <summary>The scenario's own <c>"speed"</c>, null when it names none (<see cref="SpeedPlan.Choose"/>).</summary>
     public double? Speed { get; init; }
 
-    /// <summary>A step reads a truth path or waits on ai_launch, a truth-tier event, so the run records truth (<see cref="Protocol.TruthFlag"/>).</summary>
-    public bool ReadsTruth => Steps.Any(s => s.Condition is not null && (s.Condition.Paths.Any(TruthFields.IsTruthPath) || s.Condition.Events.Contains(EventNames.AiLaunch)));
+    /// <summary>The scenario's steps run beside <c>"checks"</c> files, whose code may read any record of the trace; false for an unstaged launch, which reads no steps.</summary>
+    public bool HasChecks { get; init; }
+
+    /// <summary>
+    /// A step reads a truth path or waits on ai_launch, a truth-tier event, or the scenario has checks files, whose reads no step
+    /// states, so the run records truth (<see cref="Protocol.TruthFlag"/>).
+    /// </summary>
+    public bool ReadsTruth => HasChecks || Steps.Any(s => s.Condition is not null && (s.Condition.Paths.Any(TruthFields.IsTruthPath) || s.Condition.Events.Contains(EventNames.AiLaunch)));
 
     /// <summary>A private loopback group's peers (decision 11), the host first; empty for a single-player run.</summary>
     public IReadOnlyList<PeerSpec> Peers { get; init; } = new List<PeerSpec>();
@@ -647,7 +653,7 @@ public static class ScenarioFile
             Aircraft = playerAircraft, Livery = livery, Wind = wind, Name = name, MissionName = missionName, MissionFile = missionFile, BuiltIn = builtIn, Observe = observe, Tier =peers.Count > 0 ? string.Join("+", peers.Select(p => p.Tier)) : tier,
             Plugins = plugins, TimeoutS = timeout, Steps = steps, RepoDir = baseDir, Ui = ui, Config = config, Measure = measure, Peers = peers, Lag = lag,
             SampleHz = sampleHz, Speed = speed, HideJoinNotice = hideJoinNotice, ExpectedErrors = expectedErrors,
-            ThrottleRelative = throttleRelative, ThrottleNegative = throttleNegative,
+            ThrottleRelative = throttleRelative, ThrottleNegative = throttleNegative, HasChecks = steps.Count > 0 && checks.Count > 0,
         };
     }
 
@@ -969,7 +975,7 @@ public static class ScenarioFile
             + $" a station's index from 0, the number act station= takes, under {SampleFields.OwnStations}, a launch number from 1 under {SampleFields.OwnMissiles})", SampleFields.All.Select(p => p + Kind(p)));
         Line($"Truth paths ({SampleFields.AnyKey} is an AI aircraft's UniqueName or {TruthFields.Own} for the player's own pilot under {TruthFields.AiList}, a mission unit's UniqueName"
             + $" under {TruthFields.UnitList}, a missile spawn step's name under {TruthFields.MissileList}, a launch number from 1 under {TruthFields.OwnMissileList}, a faction's name then a unit type under {TruthFields.FactionList}; a condition reads player paths or truth paths, never both, and a run records"
-            + $" truth, the {EventNames.AiLaunch} event included, only when a step reads a truth path or waits on {EventNames.AiLaunch})", TruthFields.All.Select(p => p + Kind(p)));
+            + $" truth, the {EventNames.AiLaunch} event included, only when a step reads a truth path or waits on {EventNames.AiLaunch}, or the scenario has a \"checks\" file)", TruthFields.All.Select(p => p + Kind(p)));
         Line("Events", EventNames.Fields.Select(e => $"{e.Key} ({string.Join(", ", e.Value.Select(f => f + (EventNames.NumberFields.Contains(f) ? " (number)" : EventNames.BoolFields.Contains(f) ? " (boolean)" : "")
             + (EventNames.FieldChoices(e.Key, f) is { } values ? $" (one of {string.Join(" ", values)})" : "")))})"));
         Line("Spawn kinds", CommandArgs.SpawnKinds);

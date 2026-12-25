@@ -12,6 +12,7 @@ internal static class InterpreterTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
+        ("a custom check reads a sample only once its truth record is in, though every poll lands between the two", CustomCheckWaitsForTruth),
         ("the ready gate refuses a seed, config step or slices value the plugin doesn't bind or can't convert, and a seed the game doesn't hold, and never sets", ConfigGate),
         ("the ready gate refuses an expected error whose source is no plugin under test, naming the ones that are, or a name more than one loaded plugin has", UntestedExpectedError),
         ("the ready gate refuses a log or log_value source that is no loaded plugin's name, a source the game logged from or Unity Log, under not, all and a record too", UnknownLogSource),
@@ -221,6 +222,32 @@ internal static class InterpreterTests
             });
             return results.Any(r => r.Kind == StepKinds.Check && r.Outcome == Outcome.Pass);
         }
+    }
+
+    static void CustomCheckWaitsForTruth()
+    {
+        var clock = new TestClock();
+        using var process = Process.GetCurrentProcess();
+        var peer = new RunPeer(new PeerSpec("", GroupRules.Host, "clean", [], []), Path.GetDirectoryName(Program.Fixture("long_run/trace.jsonl"))!);
+        var records = (List<TraceRecord>)peer.Trace.Records;
+        var paired = new CustomCondition("Paired", (sample, scope, _) =>
+            new Reading(scope.Records.Any(r => r.Kind == RecordKinds.Truth && r.T == sample.T), 0, $"truth beside the sample at t={Format.Number(sample.T)}"), default);
+        var scenario = new Scenario { MissionName = "long_run", HasChecks = true, Steps = [new Step { Kind = StepKinds.Check, Condition = paired }] };
+        double t = 1000;
+        var results = new List<StepResult>();
+        new Interpreter(scenario, [peer], clock.GetUtcNow().UtcDateTime.AddSeconds(30), () =>
+        {
+            // Every poll lands between a sample and its truth record.
+            records.Add(Record(RecordKinds.Truth, t));
+            records.Add(Record(RecordKinds.Sample, t += 0.1, ("own.alive", true)));
+        }, results.Add, () => false, clock, clock.Advance).Run(p =>
+        {
+            p.Game = process;
+            p.Channel = new TestChannel(clock, (_, _) => { }, process.Id, () => p.Trace.Header is not null);
+            p.Trace.ReadNew();
+        });
+        var check = results.Single(r => r.Kind == StepKinds.Check);
+        Expect(check.Outcome == Outcome.Pass, $"{check.Outcome}: {check.Detail}");
     }
 
     static void ObserverGate()

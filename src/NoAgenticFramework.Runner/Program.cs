@@ -1016,7 +1016,7 @@ internal static class Program
 
             // A launch session has no end time to give -closeafter: the plugin's idle watchdog ends one nobody calls. Physical
             // input is locked in every run and session (decision 7), unless launch --input leaves it on for a person to take over.
-            // Truth records are written only for a scenario whose steps read truth paths (decision 5). A group's peers run at 60 fps, which several
+            // Truth records are written only for a scenario that reads truth (Scenario.ReadsTruth, decision 5). A group's peers run at 60 fps, which several
             // rendered processes need, unless a slices step measures frame times.
             bool inputOn = options.Launch && !options.Stage && options.Input;
             Rect? hostArea = options.Monitor?.Work;
