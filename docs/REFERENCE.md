@@ -2520,6 +2520,11 @@ only the command that needs it, and `ready` names it.
   `prefs.hive`, points Unity's two calls that open the key at the copy, writes `ready` to
   `prefs-private.txt`, and then starts BepInEx. Only the game's own key path is redirected: Steam, the
   graphics driver and mods that use the registry see the real one.
+- The copy starts with the game's Tacview auto-start setting off, so a player who turned it on gets no
+  test recordings in their own Tacview folder. `--game-arg -RecordTacview --game-arg <folder>` still
+  records, into that folder. In a session with input on, a person can still press the game's record
+  key, or turn auto-start on in its menu for the next mission. Without `-RecordTacview` those
+  recordings go to their own Tacview folder.
 - The runner checks both sides of every launch. If the player's key changes after the game starts and
   before it has its copy, the runner ends the game at once, and it ends one that has no copy after
   30 s. The game then writes its PID through Unity's PlayerPrefs, which must be in `prefs.hive` and

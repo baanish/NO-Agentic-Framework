@@ -116,7 +116,7 @@ namespace NoAgenticFramework
         static IntPtr For(IntPtr key, IntPtr path) =>
             key == CurrentUser && Marshal.PtrToStringUni(path) is { } name && name.StartsWith(Company, StringComparison.OrdinalIgnoreCase) ? copy : key;
 
-        /// <summary>Copies the player's values into <paramref name="file"/> and points Unity at them; with <paramref name="mute"/> the copy's master volume is 0.</summary>
+        /// <summary>Copies the player's values into <paramref name="file"/>, with the game's Tacview auto-start off, and points Unity at them; with <paramref name="mute"/> the copy's master volume is 0.</summary>
         internal static void Hold(string file, bool mute)
         {
             Check(RegLoadAppKey(file, out copy, AllAccess, 0, 0), "creating " + file);
@@ -138,6 +138,8 @@ namespace NoAgenticFramework
             }
 
             RegCloseKey(from);
+            // With the player's auto-start on, the game would record every mission into their own Tacview folder. Its -RecordTacview argument still records.
+            Check(RegSetValueEx(to, Protocol.PrefName("TacviewAutoStartRecording"), 0, Dword, new byte[sizeof(int)], sizeof(int)), "turning Tacview auto-start off in the copy");
             if (mute)
             {
                 // As the audio menu's slider sets it (AudioMixerVolume.SetValue): Unity keeps a float as an 8-byte double under REG_DWORD.
