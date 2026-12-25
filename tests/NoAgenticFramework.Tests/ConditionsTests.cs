@@ -269,6 +269,7 @@ internal static class ConditionsTests
         Expect(!Absent("", log, dev).Ok, "the line is whole without a source too");
         const string unpaired = "Dev] NO Agentic Fixture";
         Expect(!Absent(unpaired, log.Replace(dev, unpaired), unpaired).Ok, "a source the log can't tell from its text proves no absence");
+        Expect(!Absent("", log.Replace(dev, "Sub [Dev"), "NO Agentic Fixture").Ok, "nor does a line of a source no plugin has the name of");
     }
 
     static void StartupSearchedOnce()
@@ -292,7 +293,7 @@ internal static class ConditionsTests
         {
             var missed = new LogCondition { Pattern = new Regex("^Fixture loaded$"), Since = since }.Read(Sample(5), step);
             Expect(!missed.Ok, "the mark or the step opens the window");
-            ExpectContains(missed.Detail, "; one was logged while the game started (rename the mark \"launch\": \"since\": \"launch\" reads from that mark while it has the label)");
+            ExpectContains(missed.Detail, "; one was logged while the game started (rename the mark \"launch\", then a check, require or wait with \"since\": \"launch\" reads from the game's launch)");
         }
     }
 

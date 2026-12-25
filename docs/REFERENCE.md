@@ -1359,8 +1359,9 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   startup line included, unless an earlier `mark` has the label `launch`, which then counts instead.
   The trace starts when the framework loads, so lines from before that come from `LogOutput.log`,
   which keeps no Debug lines. If that log can't be read, is over 64 MB, or a log source's name has an
-  unpaired `[` or `]`, the condition holds neither way, and nor does `not` over it. Without `since` a log condition reads only its own window,
-  and a miss names `"since": "launch"` when a matching line was logged while the game started.
+  unpaired `[` or `]` or a space at either end, a step that needs it ends INCONCLUSIVE `harness:`.
+  Without `since` a log condition reads only its own window, and a miss names `"since": "launch"`
+  when a matching line was logged while the game started.
 - In a group, a command on one peer can make another peer log or fire an event before that peer's
   next step begins, so that step's events and log lines start where the first command on another
   peer since its own last step was sent, unless that step is a command, which opens its own window.

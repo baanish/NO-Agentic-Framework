@@ -51,8 +51,8 @@ public sealed class RunPeer(PeerSpec spec, string dir)
     /// This session's lines in <paramref name="log"/>, a LogOutput.log, as log records at t 0, the game's own from Error up as
     /// the trace keeps them; null unless the framework's line there names <paramref name="runDir"/>, since with AppendLog on
     /// the file opens with earlier sessions, and a log BepInEx couldn't open for this one still holds the last. Null too when
-    /// one of <paramref name="sources"/>, the names a check may give, doesn't read back from a line, since its lines would
-    /// pass for absent.
+    /// one of <paramref name="sources"/>, the names a check may give, doesn't read back from a line, or a line that opens as a
+    /// record's has no source that ends, since such lines would pass for absent.
     /// </summary>
     internal static List<TraceRecord>? StartupLines(string log, string runDir, IEnumerable<string> sources)
     {
@@ -63,7 +63,8 @@ public sealed class RunPeer(PeerSpec spec, string dir)
 
         var lines = Verdict.ParseBepInExLog(log.TrimEnd(), PairedBrackets);
         lines.RemoveRange(0, lines.FindLastIndex(l => l.Source == "BepInEx" && l.Text.TrimEnd() == "Chainloader started") + 1);
-        return !lines.Any(l => l.Source == Protocol.PluginName && l.Text.TrimEnd() == "Active, run folder " + runDir) ? null
+        return !lines.Any(l => l.Source == Protocol.PluginName && l.Text.TrimEnd() == "Active, run folder " + runDir)
+            || lines.Any(l => Regex.IsMatch(l.Text, @"\n\[(Fatal|Error|Warning|Message|Info|Debug)\s*:")) ? null
             : lines.Where(l => l.Source != "Unity Log" || l.Level is "Error" or "Fatal").Select(l => new TraceRecord
             {
                 Kind = RecordKinds.Log,

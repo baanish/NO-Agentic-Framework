@@ -414,6 +414,9 @@ public sealed class LogCondition : Condition
 
     public override IEnumerable<string> Sources => Source.Length > 0 ? new[] { Source } : Array.Empty<string>();
 
+    /// <summary>Opens the detail of a reading since launch with no startup log, which decides nothing about the mod.</summary>
+    public const string StartupUnread = "the run's LogOutput.log could not be read";
+
     /// <summary>The last <see cref="ConditionScope.Startup"/> searched and its matching line: it never changes in a run, and a check reads on every sample.</summary>
     (IReadOnlyList<TraceRecord> Lines, TraceRecord? Hit)? searched;
 
@@ -434,7 +437,7 @@ public sealed class LogCondition : Condition
         bool launch = opened is null && Since == ConditionScope.Launch;
         if (launch && scope.Startup is null)
         {
-            return new Reading(false, double.NegativeInfinity, "the run's LogOutput.log could not be read for what was logged at launch (missing, locked, over 64 MB, another run's, or a log source's name has an unpaired bracket or a space at its end)");
+            return new Reading(false, double.NegativeInfinity, StartupUnread + " for what was logged at launch (missing, locked, over 64 MB, another run's, or a log source's name has an unpaired bracket or a space at either end)");
         }
 
         if (opened is null && !launch)
@@ -450,7 +453,7 @@ public sealed class LogCondition : Condition
             ? new Reading(false, -1, $"no log line {what} since {(launch ? "launch" : "t=" + Format.Number(scope.OpenedAt(from)))}"
                 + (startup is null ? "" : "; one was logged while the game started " + (scope.Since(ConditionScope.Launch, sample) is null
                     ? $"(a check, require or wait with \"since\": \"{ConditionScope.Launch}\" reads from the game's launch)"
-                    : $"(rename the mark \"{ConditionScope.Launch}\": \"since\": \"{ConditionScope.Launch}\" reads from that mark while it has the label)")))
+                    : $"(rename the mark \"{ConditionScope.Launch}\", then a check, require or wait with \"since\": \"{ConditionScope.Launch}\" reads from the game's launch)")))
             : new Reading(true, 0, $"log [{hit.Text(RecordFields.Level)} {hit.Text(RecordFields.Source)}] {hit.Text(RecordFields.Text).Split('\n')[0]} at t={Format.Number(hit.T)}");
     }
 

@@ -19,7 +19,7 @@ internal static class InterpreterTests
         ("respawn waits for the binding event and stops on refusal or timeout", Respawn),
         ("client damage as the first step waits for the client's aircraft and sends its name to the host", ClientDamage),
         ("a client's log require reads the line the client logged after the host's command, not one logged before it", ClientLogAfterHostCommand),
-        ("a log check since launch never passes on a LogOutput.log another run wrote", AnotherRunsLog),
+        ("a log check since launch is inconclusive on a LogOutput.log another run wrote", AnotherRunsLog),
         ("long windows keep every framework peer alive at 240 s intervals, including while a bare peer's window runs", LongWindows),
         ("low-rate windows allow three sample periods while rates of 10 Hz or more retain the 0.3 s gap limit", SampleGaps),
         ("4x windows pass at 10 wall Hz in both tiers and refuse a real sampling gap", AcceleratedWindows),
@@ -910,7 +910,8 @@ internal static class InterpreterTests
     {
         var none = new Step { On = "host", Kind = StepKinds.Check, Condition = new NotCondition(new LogCondition { Pattern = new Regex("Exception"), Since = ConditionScope.Launch }) };
         var result = RunWindow(1, 1, 30, ["host"], steps: [none], bepInExLog: Fixture("startup.LogOutput.log")).Results.Last();
-        Expect(result.Outcome != Outcome.Pass, result.Detail);
+        ExpectText(result.Outcome.ToString(), "Inconclusive");
+        ExpectContains(result.Detail, "harness: ");
         ExpectContains(result.Detail, "LogOutput.log could not be read");
     }
 

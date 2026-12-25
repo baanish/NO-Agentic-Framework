@@ -1147,7 +1147,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     sealed record Handoff(RunPeer Peer, int Samples, int Events);
 
     /// <summary>
-    /// Decides a wait, log, require or check on sim time. Met is PASS; a window with a hole is INCONCLUSIVE harness; not met
+    /// Decides a wait, log, require or check on sim time. Met is PASS; a window with a hole, or a check since launch with no startup log, is INCONCLUSIVE harness; not met
     /// is FAIL for a check and INCONCLUSIVE setup for the rest, which stops the run. A record reads once and is MEASURED, its
     /// value kept for verdict.json. A condition on truth paths is read on the truth records, any other on the samples
     /// (decision 5; lint keeps a condition to one tier).
@@ -1361,6 +1361,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
             WindowState.Met when step.Kind == StepKinds.Sleep => (Outcome.Pass, $"waited {Format.Number(window.HeldFor)} sim seconds"),
             WindowState.Met => (Outcome.Pass, (step.HoldS > 0 ? "worst " : "") + detail + held),
             WindowState.Gap => (Outcome.Inconclusive, "harness: " + detail),
+            _ when detail.Contains(LogCondition.StartupUnread) => (Outcome.Inconclusive, "harness: " + detail),
             _ when step.Kind == StepKinds.Check => (Outcome.Fail, $"{detail} at t={Format.Number(at)}"),
             _ when step.Kind == StepKinds.Require => (Outcome.Inconclusive, $"setup: require not met: {detail} at t={Format.Number(at)}"),
             _ => (Outcome.Inconclusive, $"setup: not met within {Format.Number(step.DeadlineS)} s: {detail}"),
