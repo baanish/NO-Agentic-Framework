@@ -20,6 +20,7 @@ public sealed class TraceFile(string path)
 
     readonly List<TraceRecord> records = new();
     readonly Dictionary<string, ModBlock> modsWritten = new();
+    readonly UnpackedLists unpacked = new();
     long offset;
 
     public IReadOnlyList<TraceRecord> Records => records;
@@ -37,33 +38,33 @@ public sealed class TraceFile(string path)
             if (stream.Length > offset)
             {
                 stream.Position = offset;
-                ReadFrom(stream);
+                ReadFrom(stream, stream.Length - offset);
             }
         }
         else if (offset == 0 && File.Exists(path + GzSuffix))
         {
             using var gzip = new GZipStream(File.OpenRead(path + GzSuffix), CompressionMode.Decompress);
-            ReadFrom(gzip);
+            ReadFrom(gzip, long.MaxValue);
         }
     }
 
-    void ReadFrom(Stream stream)
+    /// <summary>At most <paramref name="left"/> bytes, a live file's length as the read began, so a game that writes on can't hold the runner here.</summary>
+    void ReadFrom(Stream stream, long left)
     {
         var buffer = new byte[1 << 16];
         int held = 0;
-        for (int n; (n = stream.Read(buffer, held, buffer.Length - held)) > 0;)
+        for (int n; (n = stream.Read(buffer, held, (int)Math.Min(buffer.Length - held, left))) > 0; left -= n)
         {
             int start = 0, end = held + n, from = held;
             for (int newline; (newline = Array.IndexOf(buffer, (byte)'\n', from, end - from)) >= 0; from = start)
             {
                 var line = buffer.AsMemory(start, newline - start);
-                if (!line.Span.Trim(" \t\r"u8).IsEmpty)
-                {
-                    records.Add(Parse(line, modsWritten));
-                }
-
                 offset += newline + 1 - start;
                 start = newline + 1;
+                if (!line.Span.Trim(" \t\r"u8).IsEmpty)
+                {
+                    records.Add(Parse(line, modsWritten, unpacked));
+                }
             }
 
             held = end - start;
@@ -188,18 +189,18 @@ public sealed class TraceFile(string path)
     }
 
     /// <summary>One record read alone, with no earlier mod blocks to carry forward.</summary>
-    public static TraceRecord Parse(string line) => Parse(Encoding.UTF8.GetBytes(line), new());
+    public static TraceRecord Parse(string line) => Parse(Encoding.UTF8.GetBytes(line), new(), new());
 
     /// <summary>
     /// One record; <paramref name="modsWritten"/> holds each mod's block as the trace last wrote it, which this record's
     /// <c>mods</c> updates and its <c>mods_unchanged</c> reads.
     /// </summary>
-    static TraceRecord Parse(ReadOnlyMemory<byte> line, Dictionary<string, ModBlock> modsWritten)
+    static TraceRecord Parse(ReadOnlyMemory<byte> line, Dictionary<string, ModBlock> modsWritten, UnpackedLists unpacked)
     {
         using var doc = JsonDocument.Parse(line);
         var fields = new Dictionary<string, object>();
         var lists = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>>();
-        var packed = new List<KeyedList>();
+        var packed = new List<(string Path, JsonElement List)>();
         List<string>? nonScalarModPaths = null;
         var root = doc.RootElement;
         foreach (var p in root.EnumerateObject())
@@ -231,12 +232,13 @@ public sealed class TraceFile(string path)
 
         // The same paths come in every sample, so the records share one string for each.
         var shared = fields.ToDictionary(f => string.Intern(f.Key), f => f.Value);
+        var keyed = packed.ConvertAll(l => new KeyedList(l.Path, l.List, unpacked));
         return new TraceRecord
         {
             Kind = root.TryGetProperty(RecordFields.Kind, out var k) ? k.GetString() ?? "" : "",
             T = root.TryGetProperty(RecordFields.SimTime, out var t) ? t.GetDouble() : 0,
-            Fields = packed.Count == 0 ? shared : new PackedPaths<object>(shared, packed, list => list.Read().Fields, (list, path) => list.Field(path)),
-            Lists = packed.Count == 0 ? lists : new PackedPaths<IReadOnlyList<IReadOnlyDictionary<string, object>>>(lists, packed, list => list.Read().Lists, (list, path) => list.Read().Lists.GetValueOrDefault(path)),
+            Fields = keyed.Count == 0 ? shared : new PackedPaths<object>(shared, keyed, list => list.Read().Fields, (list, path) => list.Field(path)),
+            Lists = keyed.Count == 0 ? lists : new PackedPaths<IReadOnlyList<IReadOnlyDictionary<string, object>>>(lists, keyed, list => list.Read().Lists, (list, path) => list.Read().Lists.GetValueOrDefault(path)),
             NonScalarModPaths = nonScalarModPaths is null ? Array.Empty<string>() : nonScalarModPaths,
         };
     }
@@ -262,7 +264,7 @@ public sealed class TraceFile(string path)
         Flatten(e.EnumerateObject(), prefix, into, lists);
 
     static void Flatten(IEnumerable<JsonProperty> properties, string prefix, Dictionary<string, object> into, Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> lists,
-        List<string>? nonScalarPaths = null, List<KeyedList>? packed = null)
+        List<string>? nonScalarPaths = null, List<(string Path, JsonElement List)>? packed = null)
     {
         foreach (var p in properties)
         {
@@ -293,17 +295,13 @@ public sealed class TraceFile(string path)
                         into[path] = string.Join(" ", items.Select(i => i.GetString()));
                     }
 
-                    if (packed is null || !SampleFields.KeyedLists.ContainsKey(path))
+                    if (packed is not null && objects.Count > 0 && SampleFields.KeyedLists.ContainsKey(path))
                     {
-                        lists[path] = Items(objects);
-                    }
-                    else if (objects.Count == 0)
-                    {
-                        lists[path] = Array.Empty<IReadOnlyDictionary<string, object>>();
+                        packed.Add((path, p.Value));
                     }
                     else
                     {
-                        packed.Add(new KeyedList(path, p.Value));
+                        FlattenList(path, objects, into, lists);
                     }
 
                     if (path == TruthFields.AiList && Items(objects).Where(i => !Equals(i.GetValueOrDefault(SampleFields.Name), TruthFields.Own))
@@ -324,6 +322,19 @@ public sealed class TraceFile(string path)
         }
     }
 
+    /// <summary>A list's objects, and when it is a keyed one, each named item's fields under its key.</summary>
+    static void FlattenList(string path, List<JsonElement> objects, Dictionary<string, object> into, Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object>>> lists)
+    {
+        lists[path] = Items(objects);
+        foreach (var item in SampleFields.KeyedLists.TryGetValue(path, out var key) ? objects : new List<JsonElement>())
+        {
+            if (item.TryGetProperty(key!, out var name) && name.ValueKind == JsonValueKind.String && name.GetString() is { Length: > 0 } named)
+            {
+                Flatten(item, $"{path}.{named}.", into, lists);
+            }
+        }
+    }
+
     static List<IReadOnlyDictionary<string, object>> Items(IEnumerable<JsonElement> objects) => objects.Select(item =>
     {
         var fields = new Dictionary<string, object>();
@@ -333,18 +344,20 @@ public sealed class TraceFile(string path)
 
     /// <summary>
     /// One of a record's <see cref="SampleFields.KeyedLists"/>, kept as its JSON, compressed when long, and flattened when a
-    /// path in it is read. A flattened list takes about 16 times its JSON, so it is held weakly.
+    /// path in it is read: flattened, it takes about 16 times its JSON.
     /// </summary>
     sealed class KeyedList
     {
         const int CompressedFrom = 4096;
         readonly byte[] json;
         readonly int length;
-        readonly WeakReference<Flattened> flattened = new(null!);
+        readonly UnpackedLists unpacked;
+        Flattened? flattened;
         Dictionary<string, object?>? asked;
 
-        public KeyedList(string path, JsonElement list)
+        public KeyedList(string path, JsonElement list, UnpackedLists unpacked)
         {
+            this.unpacked = unpacked;
             Path = string.Intern(path);
             json = Encoding.UTF8.GetBytes(list.GetRawText());
             length = json.Length;
@@ -378,9 +391,9 @@ public sealed class TraceFile(string path)
 
         public Flattened Read()
         {
-            if (flattened.TryGetTarget(out var read))
+            if (flattened is not null)
             {
-                return read;
+                return flattened;
             }
 
             var text = json;
@@ -391,17 +404,34 @@ public sealed class TraceFile(string path)
 
             using var doc = JsonDocument.Parse(text);
             var objects = doc.RootElement.EnumerateArray().Where(i => i.ValueKind == JsonValueKind.Object).ToList();
-            read = new Flattened(new(), new() { [Path] = Items(objects) });
-            foreach (var item in objects)
-            {
-                if (item.TryGetProperty(SampleFields.KeyedLists[Path], out var name) && name.ValueKind == JsonValueKind.String && name.GetString() is { Length: > 0 } named)
-                {
-                    Flatten(item, $"{Path}.{named}.", read.Fields, read.Lists);
-                }
-            }
-
-            flattened.SetTarget(read);
+            var read = flattened = new Flattened(new(), new());
+            FlattenList(Path, objects, read.Fields, read.Lists);
+            unpacked.Add(this, length);
             return read;
+        }
+
+        public void Drop() => flattened = null;
+    }
+
+    /// <summary>
+    /// The lists last flattened, kept up to 16 MB of JSON: a custom check may read the lists of its whole window at every
+    /// sample, and a check that reads one list twice gets the same items.
+    /// </summary>
+    sealed class UnpackedLists
+    {
+        const long MostJson = 16_000_000;
+        readonly Queue<(KeyedList List, int Length)> kept = new();
+        long json;
+
+        public void Add(KeyedList list, int length)
+        {
+            kept.Enqueue((list, length));
+            for (json += length; json > MostJson && kept.Count > 1;)
+            {
+                var (oldest, freed) = kept.Dequeue();
+                oldest.Drop();
+                json -= freed;
+            }
         }
     }
 

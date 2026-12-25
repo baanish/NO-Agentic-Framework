@@ -17,6 +17,8 @@ internal static class TraceFileTests
         ("trace prints the lines of a kind that contain the text, from a peer's compressed or plain trace", Search),
         ("a trace with 100 missiles in every sample is kept in less memory than its own size, and every missile still reads", ManyMissiles),
         ("a trace read as the game writes it, in pieces that cut its lines, reads as the whole one", ReadInPieces),
+        ("a line longer than several read buffers reads whole, and so does the record after it", LongLine),
+        ("a contacts list in a mod's own list item keeps its paths by name", NestedKeyedList),
         ("trace leaves out a last record the game has not finished writing", Unfinished),
     };
 
@@ -85,6 +87,9 @@ internal static class TraceFileTests
         Expect(last.Text("own.missiles.count") == "100" && last.Text("own.missiles.100.type") == "bomb_glide1", "the count, and a missile by its key");
         Expect(last.Lists["own.missiles"].Count == 100 && last.Lists["own.missiles"][99]["name"] is "100", "the missiles as a list");
         Expect(last.Fields.Count(f => f.Key.StartsWith("own.missiles.", StringComparison.Ordinal)) == 801, "every path of every missile, and the count");
+        var first = last.Lists["own.missiles"][0];
+        GC.Collect();
+        Expect(ReferenceEquals(first, last.Lists["own.missiles"][0]), "a list read twice in a row gives the same items, which ui_on_edge compares");
         Expect(!last.Fields.ContainsKey("own.missiles.101.mach") && !last.Fields.ContainsKey("own.missilesx"), "no path the sample lacks");
         var (speed, from) = new MaxCondition { Path = "own.missiles.1.speed_mps" }.Value(last, new ConditionScope(records, 1));
         Expect(speed == 450, $"the highest speed over the whole window, got {speed}");
@@ -114,6 +119,30 @@ internal static class TraceFileTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    static void LongLine()
+    {
+        string folder = Directory.CreateTempSubdirectory("no-agentic-trace-").FullName;
+        try
+        {
+            string path = Path.Combine(folder, Protocol.TraceFileName);
+            File.WriteAllLines(path, ["""{"k":"e","t":1}""", $$"""{"k":"l","t":2,"text":"{{new string('x', 300_000)}}"}""", """{"k":"e","t":3}"""]);
+            var trace = new TraceFile(path);
+            trace.ReadNew();
+            ExpectText(Shape(trace.Records), "e@1 l@2 e@3");
+            Expect(trace.Records[1].Text("text").Length == 300_000, "the whole text");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    static void NestedKeyedList()
+    {
+        var sample = TraceFile.Parse("""{"mods":{"example":{"pilots":[{"name":"p","contacts":[{"name":"T1","range_m":5}]}]}}}""");
+        Expect(sample.Lists["mods.example.pilots"][0].GetValueOrDefault("contacts.T1.range_m") is 5.0, "the contact's range by its name");
     }
 
     static void Search()
