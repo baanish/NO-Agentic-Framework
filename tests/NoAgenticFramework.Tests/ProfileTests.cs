@@ -30,6 +30,8 @@ internal static class ProfileTests
         ("a content entry reads its file, host and keys, and live refuses a build folder, a content file and a disabled folder", ContentAndLiveEntries),
         ("an installed folder holding no plugin, a clean run's unlisted content host, are refused; live takes an installed content file in place", AddonEntries),
         ("mirror leaves out the installed copy of a content entry's addon, at any version", MirrorLeavesOutInstalledAddon),
+        ("lint, a group's peers and smoke refuse a build or installed folder that carries its own copy of the framework, naming the file and the fix", FrameworkCopyRefused),
+        ("mirror keeps an installed mod that carries a copy of the framework and leaves out only the copy; a folder with nothing but the framework is left out whole", MirrorLeavesOutFrameworkCopies),
         ("lint refuses a bundle supplied by both a build folder and a content entry, or two content files", DuplicateContent),
         ("live snapshots the install before writing, and its restore puts back every file the run changed and deletes what it created", LiveRestoresTheInstall),
         ("a lost snapshot of a mod-written file prevents a verified live restore", LostSnapshot),
@@ -279,6 +281,43 @@ internal static class ProfileTests
         ExpectText($"{swap.By} | {swap.Guid} | {swap.InstalledVersion} | {swap.BuildVersion}", $"{nobp} |  | baanish-armory_0.1.9.nobp | baanish-armory_0.2.0.nobp");
         ExpectText(string.Join(", ", Directory.GetFileSystemEntries(Path.Combine(Profile.BepInExDir(run), "plugins"), "*.nobp", SearchOption.AllDirectories).Select(Path.GetFileName)),
             "baanish-armory_0.2.0.nobp");
+    }
+
+    static void FrameworkCopyRefused()
+    {
+        using var fake = new Fake();
+        fake.Plugin(@"zebra\lib\NoAgenticFramework.dll", Protocol.PluginGuid, "0.6.0");
+        fake.Plugin(@"game\BepInEx\plugins\MyMod\NoAgenticFramework.dll", Protocol.PluginGuid, "0.6.0");
+        string zebra = fake.P("zebra").Replace('\\', '/');
+        string Error(string at, string copy) => $"{at}: {fake.P(copy)} is a second copy of the framework, and the mod could talk to that idle copy with no error: "
+            + "delete it, and have the mod's project reference NoAgenticFramework without copying it to the output (Private=\"false\" on the Reference)";
+        string build = Error("plugins[0]", @"zebra\lib\NoAgenticFramework.dll"), installed = Error("plugins[1]", @"game\BepInEx\plugins\MyMod\NoAgenticFramework.dll");
+        ExpectText(string.Join("\n", LintErrors(fake, $"\"{zebra}\", \"installed:MyMod\"")), $"{build}\n{installed}");
+        ExpectText(LintErrors(fake, $"\"{zebra}/ZebraMod.dll\"", Profile.Clean).Single(), build);
+        ExpectText(ScenarioFileTests.Refused(() => ScenarioFile.Smoke(zebra, Templates, fake.Game)).Single(), Error("smoke", @"zebra\lib\NoAgenticFramework.dll"));
+        string peers = $"{{ \"mission\": \"group_airborne\", \"peers\": {{ \"h\": {{ \"role\": \"host\", \"mods\": \"clean\" }}, \"wing\": {{ \"role\": \"client\", \"mods\": \"clean\", \"plugins\": [\"{zebra}\"] }} }}, \"steps\": [ {{ \"check\": {{ \"path\": \"own.alive\", \"eq\": true }} }} ] }}";
+        ExpectContains(string.Join("\n", ScenarioFileTests.Refused(() => ScenarioFile.Parse(peers, Templates, "t", Templates, gameDir: fake.Game))), Error("peers.wing.plugins[0]", @"zebra\lib\NoAgenticFramework.dll"));
+    }
+
+    static void MirrorLeavesOutFrameworkCopies()
+    {
+        using var fake = new Fake();
+        fake.Plugin(@"game\BepInEx\plugins\NO_Tactitools\NOTT\NoAgenticFramework.dll", Protocol.PluginGuid, "0.5.0");
+        fake.Plugin(@"game\BepInEx\plugins\NoAgenticFramework\NoAgenticFramework.dll", Protocol.PluginGuid, "0.4.0");
+        fake.Write(@"game\BepInEx\plugins\NoAgenticFramework\README.md", "installed by hand");
+        fake.Plugin(@"game\BepInEx\plugins\MyMod\NoAgenticFramework.dll", Protocol.PluginGuid, "0.6.0");
+        File.SetAttributes(fake.P(@"game\BepInEx\plugins\NO_Tactitools\NOTT\NoAgenticFramework.dll"), FileAttributes.ReadOnly);
+        string before = fake.InstallState(), run = fake.P("run");
+        var built = Profile.Build(run, fake.Game, fake.Framework, Builds(fake.P("mymod")), Profile.Mirror, []);
+        string plugins = Path.Combine(Profile.BepInExDir(run), "plugins");
+        ExpectText(string.Join(", ", built.Replaced.Select(r => $"{r.Key} {r.Value.InstalledVersion} by {Path.GetFileName(r.Value.By)}")),
+            "MyMod 1.2.0 by mymod, NoAgenticFramework 0.4.0 by the framework, NO_Tactitools/NOTT/NoAgenticFramework.dll 0.5.0 by the framework");
+        Expect(File.Exists(Path.Combine(plugins, "NO_Tactitools", "NOTT", "NO_Tactitools.dll")) && built.Mirrored.Contains("NO_Tactitools"), "the mod is still mirrored");
+        ExpectText(string.Join(", ", Directory.GetFiles(plugins, "NoAgenticFramework.dll", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(plugins, f).Replace('\\', '/'))),
+            "NoAgenticFramework/NoAgenticFramework.dll");
+        ExpectText(File.ReadAllText(Path.Combine(plugins, "NoAgenticFramework", "NoAgenticFramework.dll")), "framework");
+        ExpectText(fake.InstallState(), before);
+        File.SetAttributes(fake.P(@"game\BepInEx\plugins\NO_Tactitools\NOTT\NoAgenticFramework.dll"), FileAttributes.Normal);
     }
 
     static void DuplicateContent()
@@ -690,7 +729,7 @@ internal static class ProfileTests
         }
 
         /// <summary>A real, tiny assembly with one type, carrying [BepInEx.BepInPlugin(guid, name, version)] unless guid is null (a library).</summary>
-        void Plugin(string relative, string? guid, string version = "1.0.0")
+        public void Plugin(string relative, string? guid, string version = "1.0.0")
         {
             string name = Path.GetFileNameWithoutExtension(relative);
             var md = new MetadataBuilder();
