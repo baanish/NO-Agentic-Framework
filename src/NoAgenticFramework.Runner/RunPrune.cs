@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace NoAgenticFramework.Runner;
@@ -32,6 +33,64 @@ public static class RunPrune
     public const double DefaultOlderThanDays = 7;
     public const string NoVerdict = "no verdict";
     public const string SessionKept = "the session's run";
+
+    static IEnumerable<string> Recordings(string run) =>
+        Files(run, "tacview", "Tacview-*").Where(f => f.EndsWith(".zip.acmi", StringComparison.Ordinal)
+            || f.EndsWith(".tmp.acmi", StringComparison.Ordinal) || f.EndsWith(".zip.acmi.part", StringComparison.Ordinal));
+
+    static string RecordingHash(string path)
+    {
+        using var file = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(file));
+    }
+
+    internal static void NoteTacview(string run, Dictionary<string, object?> record)
+    {
+        if (record.GetValueOrDefault("tacview") is not (true or JsonElement { ValueKind: JsonValueKind.True })) return;
+        try
+        {
+            record["tacview"] = Recordings(run).ToDictionary(f => Path.GetFileName(f), RecordingHash);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    internal static void ExpireTacview(string root, DateTime nowUtc)
+    {
+        try
+        {
+            for (var dir = new DirectoryInfo(root); dir is not null; dir = dir.Parent)
+            {
+                if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) return;
+            }
+            foreach (var run in Directory.EnumerateDirectories(root, "*", new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint }))
+            {
+                try
+                {
+                    string path = Path.Combine(run, Runs.Record);
+                    if (!Directory.Exists(Path.Combine(run, "tacview")) || !File.Exists(path) || IsLink(path)) continue;
+                    using var record = JsonDocument.Parse(File.ReadAllText(path));
+                    if (record.RootElement.ValueKind != JsonValueKind.Object || !record.RootElement.TryGetProperty("framework", out _)
+                        || !record.RootElement.TryGetProperty("tacview", out var hashes) || hashes.ValueKind != JsonValueKind.Object) continue;
+                    foreach (var file in Recordings(run))
+                    {
+                        if (hashes.TryGetProperty(Path.GetFileName(file), out var hash) && hash.ValueKind == JsonValueKind.String)
+                            DeleteExpired(file, nowUtc.AddDays(-2), hash.GetString()!);
+                    }
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    static void DeleteExpired(string file, DateTime cutoff, string hash)
+    {
+        try
+        {
+            if (File.GetLastWriteTimeUtc(file) < cutoff && RecordingHash(file) == hash) File.Delete(file);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
 
     static readonly EnumerationOptions NoLinks = new() { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
 

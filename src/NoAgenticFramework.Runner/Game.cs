@@ -793,7 +793,9 @@ public static partial class Game
 
     /// <summary>Why a <c>--game-arg</c> is refused, or null: one the runner sets (<see cref="RunnerArgs"/>, in any case).</summary>
     internal static string? GameArgError(string arg) =>
-        RunnerArgs.Contains(arg, StringComparer.OrdinalIgnoreCase) || RunnerArgPrefixes.Any(p => arg.StartsWith(p, StringComparison.OrdinalIgnoreCase))
+        arg.Equals("-RecordTacview", StringComparison.OrdinalIgnoreCase)
+            ? $"--game-arg {arg}: the runner owns this argument; use --tacview on run or launch to record in the run folder"
+        : RunnerArgs.Contains(arg, StringComparer.OrdinalIgnoreCase) || RunnerArgPrefixes.Any(p => arg.StartsWith(p, StringComparison.OrdinalIgnoreCase))
             ? $"--game-arg {arg}: the runner owns this argument (it sets or keeps out {string.Join(" ", RunnerArgs)}, every -agentic flag and every --doorstop- flag); drop it"
         : null;
 

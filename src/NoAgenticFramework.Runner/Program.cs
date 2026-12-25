@@ -20,7 +20,7 @@ namespace NoAgenticFramework.Runner;
 /// </summary>
 internal sealed record RunOptions(string? GameDir, bool Show, string? EndGameAfterMark = null, bool Launch = false, bool Input = false, bool Digest = false,
     (int Width, int Height)? Window = null, bool SteamMp = false, Display? Monitor = null,
-    bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Sound = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
+    bool Uncapped = false, SpeedFlag? Speed = null, bool Stage = false, bool Sound = false, bool Tacview = false, bool Steam = false, IReadOnlyList<string>? GameArgs = null,
     string? Join = null, bool NoActivate = false, bool Potato = false, bool Headless = false, (int Width, int Height)? Resolution = null,
     Action<string, bool>? OnAttempt = null, string? Units = null, int? Seed = null, bool NoRawInput = false, bool Share = false, SharedPc? QueueShare = null);
 
@@ -137,7 +137,7 @@ internal static class Program
             Digest: CliArguments.Has(args, "digest"), Window: window ?? monitor?.Bounds.Size, SteamMp: steamMp, Monitor: monitor,
             Uncapped: CliArguments.Has(args, "uncapped"), Speed: speedFlag, Stage: CliArguments.Has(args, "stage"),
             Sound: CliArguments.Has(args, "sound"), Steam: CliArguments.Has(args, "steam"), GameArgs: gameArgs, Join: join, NoActivate: CliArguments.NoActivate(args),
-            NoRawInput: CliArguments.Has(args, "no-rawinput"),
+            NoRawInput: CliArguments.Has(args, "no-rawinput"), Tacview: CliArguments.Has(args, "tacview"),
             Potato: CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"), Headless: CliArguments.Has(args, "headless"), Resolution: window,
             Units: CliArguments.Value(args, "units"), Seed: CliArguments.Seed(args), Share: CliArguments.Has(args, "share"));
         if (Refused(SharedPc.Refusal(options)))
@@ -900,6 +900,7 @@ internal static class Program
         }
 
         Directory.CreateDirectory(runDir);
+        RunPrune.ExpireTacview(Path.GetDirectoryName(share is null ? batchDir ?? runDir : runDir)!, DateTime.UtcNow);
         session?.Write(new SessionMarker(kind, runDir, missionFolder, LiveGameDir: live ? gameDir : null));
         options.OnAttempt?.Invoke(runDir, false);
         StepResult? OperatorStop() => options.Launch ? null : Session.OperatorStop(runDir, share is null ? batchDir : null);
@@ -917,6 +918,7 @@ internal static class Program
             ["share"] = options.Share, ["game_args"] = gameArgs, ["potato"] = options.Potato, ["headless"] = options.Headless, ["seed"] = options.Seed,
             ["join"] = options.Join is { } joinTarget ? JoinRules.RecordKind(joinTarget) : null,
         };
+        if (options.Tacview) record["tacview"] = true;
         var results = new List<StepResult>();
         var progress = options.Digest ? TextWriter.Null : Console.Out;
         var artifacts = new Dictionary<string, ArtifactManifest>();
@@ -1061,6 +1063,7 @@ internal static class Program
                     ? ["-popupwindow", "-screen-width", $"{size.Width}", "-screen-height", $"{size.Height}"] : ["-screen-width", "1280", "-screen-height", "720"],
                 ["-logFile", Path.Combine(peer.Dir, Runs.PlayerLog)],
                 ["-crash-report-folder", Path.Combine(peer.Dir, Runs.Crashes)],
+                options.Tacview && peer == host ? ["-RecordTacview", Path.Combine(runDir, "tacview")] : null,
                 gameArgs,
             }.OfType<IEnumerable<string>>().SelectMany(a => a).ToList();
             record["args"] = Args(host, recorded: true);
@@ -1452,6 +1455,7 @@ internal static class Program
                     ? BatchRun.RestoreMember(batchDir!, missionOwned ? missionFolder : null, Report)
                     : RunEnding.Restore(session.Release, session.Marker! with { Mission = missionOwned ? missionFolder : "" }, missionsBefore, Report);
                 RunEnding.Collect(runDir, Report);
+                RunPrune.NoteTacview(runDir, record);
             }
 
             Game.ClearJoinFiles(options.Join, target: false);

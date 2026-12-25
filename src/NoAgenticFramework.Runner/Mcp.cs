@@ -63,6 +63,7 @@ internal static class Mcp
             + "The window is borderless at that monitor's size unless resolution names another, and stays shown there with focus handed back, as show does."),
         ["input"] = ("boolean", "Leave physical input on, so a person can take over the game window."),
         ["sound"] = ("boolean", "Leave the game's sound on, for a person listening; every run and session is silent without it."),
+        ["tacview"] = ("boolean", "Record the mission in the run's tacview folder. Later runs remove recordings older than two days."),
         ["stage"] = ("boolean", "Run every scenario step with input locked, then freeze at 0x and hand the person the game's free camera. A failed step ends the session."),
         ["steam_mp"] = ("boolean", "Host the scenario's mission as a Steam game instead of offline single player, and allow Steam or UDP multiplayer; "
             + "another PC joins with -autoConnect <host SteamID64> from a different Steam account (the same account disconnects the player). "
@@ -111,7 +112,7 @@ internal static class Mcp
             + "lints, launches Nuclear Option minimized with physical input locked, runs the steps on sim time at 4x by default (realtime=true for 1x, in a final check), restores the PC and returns the digest: the "
             + $"verdict line, every step that did not pass with the values that decided it, and the run folder under {RunsDir}, whose story.md tells the "
             + $"whole run. INCONCLUSIVE setup: means fix the scenario; harness: means the framework or the PC. A run takes one to five minutes. {Still}",
-            ["path", "game_dir", "show", "resolution", "monitor", "save_mission", "steam_mp", "speed", "realtime", "uncapped", "steam", "no_rawinput", "game_arg", "join", "activate", "no_activate", "sound", "potato", "headless", "units", "seed", "share"], ["path"], Verdict: true),
+            ["path", "game_dir", "show", "resolution", "monitor", "save_mission", "steam_mp", "speed", "realtime", "uncapped", "steam", "no_rawinput", "game_arg", "join", "activate", "no_activate", "sound", "tacview", "potato", "headless", "units", "seed", "share"], ["path"], Verdict: true),
         new("smoke", "Smoke-tests a mod with no scenario: loads it with the installed mod stack, holds 3,000 m for 60 s and checks its log for errors; "
             + $"returns the digest, the run folder under {RunsDir}. Takes about 90 s. {Still}", ["entry", "live", "game_dir", "show", "resolution", "monitor", "uncapped", "no_rawinput", "game_arg", "potato"], ["entry"], Verdict: true),
         new("selftest", "Runs the framework's six self-test scenarios on the real game (six launches, about six minutes) and prints each one's expected and "
@@ -129,7 +130,7 @@ internal static class Mcp
         new("launch", "Boots a scenario's mission on the real game and leaves it running for call, ignoring the scenario's steps (a draft with none "
             + "launches). Prints {\"pid\", \"port\", \"run\"} once the mission is ready, usually within 30 s; when it takes longer, result returns that line. "
             + "While the session is live, run, smoke and launch refuse. End it with stop; a session with no call for 600 s quits by itself, and the next "
-            + "run, smoke, selftest, launch, call or stop restores the PC. input=true or stage=true never idle-quits. stage=true runs the steps first and hands over only if every step passes.", ["path", "game_dir", "show", "resolution", "monitor", "input", "stage", "sound", "save_mission", "steam_mp", "uncapped", "steam", "no_rawinput", "game_arg", "activate", "potato", "headless", "units", "seed", "share"], ["path"]),
+            + "run, smoke, selftest, launch, call or stop restores the PC. input=true or stage=true never idle-quits. stage=true runs the steps first and hands over only if every step passes.", ["path", "game_dir", "show", "resolution", "monitor", "input", "stage", "sound", "tacview", "save_mission", "steam_mp", "uncapped", "steam", "no_rawinput", "game_arg", "activate", "potato", "headless", "units", "seed", "share"], ["path"]),
         new("trace", "Prints the lines of a run's trace (trace.jsonl, or the trace.jsonl.gz a finished run leaves) that contain grep and are records of "
             + "kind, one JSON object per line; give at least one, since a whole trace runs to hundreds of megabytes. A group's run takes peer.", ["folder", "grep", "kind", "peer", "limit"], ["folder"]),
         new("doctor", "Tests the session lock, PlayerPrefs read and write access (writing nothing), game and BepInEx files, the right to add a Missions folder (adding none), Steam and game build id without launching. Each probe reports ok or blocked with its path and error; exit 0 all ok, 2 otherwise.", ["game_dir"], []),

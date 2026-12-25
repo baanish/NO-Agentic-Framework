@@ -787,6 +787,11 @@ launches) and prints each one's expected and actual exit code; exit 0 when all m
   `--no-rawinput` (MCP `no_rawinput=true`). An explicit `--game-arg -directinput` or
   `--game-arg -rawinput` replaces the default. `--game-arg -sdl2` (from game 0.35.4) goes after
   `-rawinput`, and the game should keep the last one (read in the code, not run).
+- `--tacview` on `run` or `launch` (MCP `tacview=true`) asks the game to record the mission in
+  `tacview/` under the run folder. In a group only the host records. Open the `.zip.acmi` file in
+  Tacview after the game closes. A restart makes a separate file. Recordings can contain player
+  names. Copy any you want to keep elsewhere: each new run removes recordings more than two days
+  old from nearby runs, including unfinished `.tmp.acmi` files. The trace, logs and verdict stay.
 - `--game-arg <arg>` on `run`, `launch`, `smoke`, `selftest`, `batch` or `queue` (MCP `game_arg`, a
   list), once per argument, adds it to the game's command line after the runner's own (with or
   without `--steam` on `run` and `launch`):
@@ -2583,9 +2588,9 @@ only the command that needs it, and `ready` names it.
   `prefs-private.txt`, and then starts BepInEx. Only the game's own key path is redirected: Steam, the
   graphics driver and mods that use the registry see the real one.
 - The copy starts with the game's Tacview auto-start setting off, so a player who turned it on gets no
-  test recordings in their own Tacview folder. `--game-arg -RecordTacview --game-arg <folder>` still
-  records, into that folder. In a session with input on, a person can still press the game's record
-  key, or turn auto-start on in its menu for the next mission. Without `-RecordTacview` those
+  test recordings in their own Tacview folder. Use `--tacview` to record in the run folder.
+  The runner refuses `--game-arg -RecordTacview`. In a session with input on, a person can still
+  press the game's record key or turn auto-start on in its menu for the next mission. Without `--tacview` those
   recordings go to their own Tacview folder.
 - The runner checks both sides of every launch. If the player's key changes after the game starts and
   before it has its copy, the runner ends the game at once, and it ends one that has no copy after
