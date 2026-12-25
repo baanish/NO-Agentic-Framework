@@ -596,6 +596,9 @@ public static class ReplyFields
 {
     public const string Ok = "ok";
     public const string Refused = "refused";
+
+    /// <summary>True on a refusal that only comes too early, which the runner asks again (<c>hangar open=</c> before the game's first screen); absent otherwise.</summary>
+    public const string Pending = "pending";
     public const string RoundsSupplied = "rounds_supplied";
 
     /// <summary>The frame (Time.frameCount) an input change shows on.</summary>

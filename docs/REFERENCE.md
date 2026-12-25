@@ -2115,6 +2115,12 @@ it. Players who join an observing host come in through the menu.
   none (the faction screen's Join), then opens the menu there (GameplayUI.SelectAirbase and
   SelectAircraft). It is refused where the map's own click on the airbase opens nothing: after a
   defeat, and at a base with no working hangar (AirbaseMapIcon.ClickIcon).
+- `open` waits for the game's first screen: 1 s of sim time after the player joins, the game opens
+  the faction screen, or the map for a player who already has a faction (Player.WaitShowJoinMenu). A
+  menu opened before it leaves the full map over the cockpit after Fly. The plugin refuses such an
+  `open` with `"pending": true`, and the runner asks again until the screen is up. After 30 wall
+  seconds the step ends INCONCLUSIVE `setup:`, as it does when time is frozen that early. A `call`
+  gets the refusal and has to ask again itself.
 - `select=<aircraft jsonKey>` picks an aircraft as a click in the list does
   (AircraftInventoryMenu.SetSelectedType). `buy=true` is the Buy button (BuyAirframe).
 - `livery=<name>` picks a livery by the name the dropdown shows.
