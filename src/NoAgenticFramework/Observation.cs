@@ -35,6 +35,8 @@ internal sealed class Observation
     /// <summary>The missile inside Missile.TakeDamage, so a detonation there reads as shot down.</summary>
     static Missile? damaging;
 
+    static AccessTools.FieldRef<LandingGear, Aircraft>? gearAircraft;
+
     // Private in the game (Airbrake.cs, ControlSurface.cs); null when this game build lacks one, which leaves own.airbrake out.
     static AccessTools.FieldRef<Airbrake, float>? airbrakeOpen;
     static AccessTools.FieldRef<Airbrake, UnitPart>? airbrakePart;
@@ -116,7 +118,7 @@ internal sealed class Observation
     /// </summary>
     public IEnumerable<string> Bound => (bound is null ? Enumerable.Empty<string>()
         : EventNames.Subscribed.Where(n => (n != EventNames.MissileEnd || detonatePatched) && (n is not (EventNames.Damage or EventNames.PartDetached) || parts.Count > 0)
-            && (n != EventNames.PartDetached || attachBroken != null)))
+            && (n != EventNames.Damage || gearAircraft != null) && (n != EventNames.PartDetached || attachBroken != null)))
         .Concat(finishPatched ? new[] { EventNames.MissionEnd } : Enumerable.Empty<string>())
         .Concat(killPatched && NetworkManagerNuclearOption.IsLoaded && NetworkManagerNuclearOption.i.Server.Active ? new[] { EventNames.Kill } : Enumerable.Empty<string>());
 
@@ -153,6 +155,15 @@ internal sealed class Observation
     /// </summary>
     public static void Patch(Harmony harmony)
     {
+        try
+        {
+            gearAircraft = AccessTools.FieldRefAccess<LandingGear, Aircraft>("aircraft");
+        }
+        catch (Exception e)
+        {
+            Plugin.Log.LogWarning($"damage is unbound: cannot read LandingGear.aircraft: {e.Message}");
+        }
+
         try
         {
             airbrakePart = AccessTools.FieldRefAccess<Airbrake, UnitPart>("part");
@@ -292,12 +303,15 @@ internal sealed class Observation
         ac.onSetGear += Gear;
         ac.onRadarWarning += Ping;
         pings.Clear();
-        gears.AddRange(ac.GetComponentsInChildren<LandingGear>(includeInactive: true));
-        gears.ForEach(g => g.onGearBreak += GearBroke);
+        // Search by owner: Aircraft.SetComplexPhysics unparents the player's jointed parts (AeroPart.CreateRB).
+        if (gearAircraft != null)
+        {
+            gears.AddRange(UnityEngine.Object.FindObjectsByType<LandingGear>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID).Where(g => gearAircraft(g) == ac));
+            gears.ForEach(g => g.onGearBreak += GearBroke);
+        }
+
         if (airbrakeOpen != null)
         {
-            // A scene-wide search by owner, not the aircraft's hierarchy: a locally simulated aircraft's jointed parts are
-            // unparented (Aircraft.SetComplexPhysics, AeroPart.cs), and its split surfaces with them.
             airbrakes.AddRange(UnityEngine.Object.FindObjectsByType<Airbrake>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID).Where(a => airbrakePart!(a) != null && airbrakePart!(a).parentUnit == ac));
             splits.AddRange(UnityEngine.Object.FindObjectsByType<ControlSurface>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID).Where(s => surfaceAircraft!(s) == ac && maxSplit!(s) > 0f));
             Plugin.Log.LogInfo($"own.airbrake reads {airbrakes.Count} Airbrake components and {splits.Count} split surfaces on {ac.definition.jsonKey}.");
