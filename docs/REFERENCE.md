@@ -618,12 +618,13 @@ while it runs. Use it for a list of checks that grows while the first ones run.
   skipped. A path listed twice runs twice. A path that holds spaces goes in double quotes, as on the
   command line: `"my checks/perf.scenario.jsonc" --realtime`.
 - A line takes `--speed <n>` or `--realtime`, `--uncapped`, `--steam`, `--no-rawinput`, `--game-arg <arg>`
-  (repeatable), `--activate` or `--no-activate`, `--sound`, `--potato` or `--headless`, and
-  `--seed <n>`. Each replaces the queue's flags of the same kind for that run only: a line's
-  `--realtime` replaces the queue's `--speed 4`, its `--potato` the queue's `--headless`, and its
-  `--game-arg` values all of the queue's. The queue's other flags still apply. `--game-dir`,
-  `--show`, `--resolution`, `--monitor`, `--units`, `--digest`, `--stop-if-running` and `--share` hold
-  for the whole queue and are refused on a line.
+  (repeatable), `--activate` or `--no-activate`, `--sound`, `--potato` or `--headless`, `--seed <n>`,
+  `--resolution <w>x<h>` and `--units imperial|metric`. Each replaces the queue's flags of the same
+  kind for that run only: a line's `--realtime` replaces the queue's `--speed 4`, its `--potato`
+  the queue's `--headless`, and its `--game-arg` values all of the queue's. A line with
+  `--resolution 1920x1080` but no `--units` keeps the queue's HUD units. `--game-dir`, `--show`,
+  `--monitor`, `--digest`, `--stop-if-running` and `--share` hold for the whole queue and are
+  refused on a line.
 - Each line is an ordinary `run` of its scenario with those flags, with its own run folder under
   `.agentic/runs/`. If the queue cannot read a line or the runner sees no game process start, the
   summary names the refused line and the queue continues with the next one. A refusal counts as

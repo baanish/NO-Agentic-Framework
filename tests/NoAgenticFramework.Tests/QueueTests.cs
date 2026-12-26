@@ -20,6 +20,7 @@ internal static class QueueTests
         ("queue lint refuses a missing queue file and a queue with only comments", LintMissingOrEmpty),
         ("a queue started again skips a line that ran though its flags changed since", RestartFlagsChanged),
         ("a line's run flags replace the queue's flags of the same group and keep the rest", RunFlags),
+        ("each queue line inherits or replaces the window resolution and HUD units independently", ResolutionAndUnits),
         ("a queue reads its file again before each run, so a line appended while it runs is run too", Appended),
         ("--stop-on-failure saves the failed line and keeps its exit code without starting another", StopOnFailure),
         ("a queue started again skips the lines its state says ran, and refuses the state of another queue file of the same name", Restart),
@@ -66,8 +67,8 @@ internal static class QueueTests
         var lines = RunQueue.Lines(Queue("refused.queue"));
         ExpectText(string.Join("\n", lines.Select(l => $"{l.Number} {l.Text} #{l.Occurrence} [{string.Join(" ", l.Flags)}] {l.Error}")), string.Join("\n",
             "2 own_aircraft.scenario.jsonc #1 [] --monitor holds for the whole queue; give it on the queue command",
-            "3 own_aircraft.scenario.jsonc #2 [] --steam-mp is not a run flag a queue line takes; a queue line takes --speed, --realtime, --uncapped, --steam, --no-rawinput, --game-arg, --activate, --no-activate, --sound, --potato, --headless, --seed",
-            "4 own_aircraft.scenario.jsonc #3 [] --fast is not a run flag a queue line takes; a queue line takes --speed, --realtime, --uncapped, --steam, --no-rawinput, --game-arg, --activate, --no-activate, --sound, --potato, --headless, --seed",
+            "3 own_aircraft.scenario.jsonc #2 [] --steam-mp is not a run flag a queue line takes; a queue line takes --speed, --realtime, --uncapped, --steam, --no-rawinput, --game-arg, --activate, --no-activate, --sound, --potato, --headless, --seed, --resolution, --units",
+            "4 own_aircraft.scenario.jsonc #3 [] --fast is not a run flag a queue line takes; a queue line takes --speed, --realtime, --uncapped, --steam, --no-rawinput, --game-arg, --activate, --no-activate, --sound, --potato, --headless, --seed, --resolution, --units",
             "5 my #1 [] 'checks/hud.scenario.jsonc' is not a flag; a path that holds spaces goes in double quotes",
             "6 \"my checks/hud.scenario.jsonc --realtime #1 [] a double quote is not closed",
             "7 --realtime own_aircraft.scenario.jsonc #1 [] a queue line starts with its scenario path, then the run's flags",
@@ -93,7 +94,7 @@ internal static class QueueTests
     static void LintQueue()
     {
         var errors = RunQueue.LintErrors(Fixture("queue/lint.queue"), Templates, gameDir: null);
-        Expect(errors.Count == 11, string.Join("\n", errors));
+        Expect(errors.Count == 14, string.Join("\n", errors));
         ExpectContains(errors[0], "line 4: a double quote");
         ExpectContains(errors[1], "line 5: --monitor");
         ExpectContains(errors[2], "line 6 (missing.scenario.jsonc):");
@@ -105,6 +106,9 @@ internal static class QueueTests
         ExpectContains(errors[8], "line 11 (bad_video.scenario.jsonc):");
         ExpectContains(errors[9], "line 12 (group.scenario.jsonc): --steam");
         ExpectContains(errors[10], "line 13 (group.scenario.jsonc): a group refuses time");
+        ExpectContains(errors[11], "line 16: --resolution takes");
+        ExpectText(errors[12], "line 17: --units must be imperial or metric");
+        ExpectContains(errors[13], "line 18 (group.scenario.jsonc): --resolution");
     }
 
     static void LintMissingOrEmpty()
@@ -133,6 +137,23 @@ internal static class QueueTests
         ExpectText(string.Join(" ", RunQueue.RunFlags(["--no-activate"], ["--activate"])), "--activate");
         ExpectText(string.Join(" ", RunQueue.RunFlags(["--seed", "1", "--sound"], ["--seed", "2"])), "--sound --seed 2");
         ExpectText(string.Join(" ", RunQueue.RunFlags(["--speed", "4"], ["--game-arg", "--realtime"])), "--speed 4 --game-arg --realtime");
+    }
+
+    static void ResolutionAndUnits()
+    {
+        string[] defaults = ["--resolution", "1280x720", "--units", "metric"];
+        var queue = new RunOptions(null, false, Window: (1280, 720), Resolution: (1280, 720), Units: "metric");
+        void Check(string flags, (int, int) size, string units)
+        {
+            var line = RunQueue.Lines("a " + flags).Single();
+            var run = Runner.Program.LineOptions(queue, RunQueue.RunFlags(defaults, line.Flags));
+            Expect(run.Window == size && run.Resolution == size && run.Units == units, $"'{flags}' should give {size} and {units}");
+        }
+
+        Check("--resolution 1920x1080 --units imperial", (1920, 1080), "imperial");
+        Check("--units imperial", (1280, 720), "imperial");
+        Check("--resolution 1920x1080", (1920, 1080), "metric");
+        Check("", (1280, 720), "metric");
     }
 
     static void Appended()

@@ -102,6 +102,11 @@ internal static class CliArguments
     /// <summary><c>--seed</c>'s value, which <see cref="Validate"/> has already checked is a whole number; null without it.</summary>
     internal static int? Seed(string[] args) => Value(args, "seed") is { } seed ? int.Parse(seed, CultureInfo.InvariantCulture) : null;
 
+    internal static (int Width, int Height)? Resolution(string[] args) =>
+        Value(args, "resolution")?.Split('x') is [var w, var h]
+        && int.TryParse(w, out int width) && width > 0 && int.TryParse(h, out int height) && height > 0
+            ? (width, height) : null;
+
     /// <summary>The value after <c>--&lt;flag&gt;</c>, null without one.</summary>
     internal static string? Value(string[] args, string flag) => IndexOf(args, flag) is >= 0 and var at && at + 1 < args.Length ? args[at + 1] : null;
 
