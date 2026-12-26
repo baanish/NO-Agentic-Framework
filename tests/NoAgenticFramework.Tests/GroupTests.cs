@@ -196,11 +196,11 @@ internal static class GroupTests
         var group = Parse(Check, "\"mission\": \"group_airborne\", \"peers\": { \"h\": { \"role\": \"host\" }, \"c\": { \"role\": \"client\" } },");
         var single = Parse(Check, "\"mission\": \"airborne\",");
         var oneWindow = Parse(Check, "\"mission\": \"group_airborne\", \"peers\": { \"h\": { \"role\": \"host\" }, \"c\": { \"role\": \"client\", \"headless\": true } },");
-        ExpectText(GroupRun.ResolutionRefusal(group, ["run", "g", "--resolution", "2560x1440"]) ?? "",
+        ExpectText(GroupRun.ResolutionRefusal(group, CliArguments.Resolution(["run", "g", "--resolution", "2560x1440"])) ?? "",
             "--resolution sizes one game's window, but this group's 2 windowed peers tile the monitor's work area, one cell per peer; drop --resolution, or give every client \"headless\": true");
-        Expect(GroupRun.ResolutionRefusal(oneWindow, ["run", "g", "--resolution", "3840x2160"]) is null, "a group whose only windowed peer is the host takes --resolution");
-        Expect(GroupRun.ResolutionRefusal(group, ["run", "g", "--monitor", "primary"]) is null, "a group takes --monitor");
-        Expect(GroupRun.ResolutionRefusal(single, ["run", "s", "--resolution", "2560x1440"]) is null, "a single-player run takes --resolution");
+        Expect(GroupRun.ResolutionRefusal(oneWindow, CliArguments.Resolution(["run", "g", "--resolution", "3840x2160"])) is null, "a group whose only windowed peer is the host takes --resolution");
+        Expect(GroupRun.ResolutionRefusal(group, CliArguments.Resolution(["run", "g", "--monitor", "primary"])) is null, "a group takes --monitor");
+        Expect(GroupRun.ResolutionRefusal(single, CliArguments.Resolution(["run", "s", "--resolution", "2560x1440"])) is null, "a single-player run takes --resolution");
     }
 
     static void PeerFolderCase()

@@ -49,13 +49,13 @@ public static class RunQueue
     public static string Folder(string cwd, string file) => Path.Combine(cwd, ".agentic", "queues", Path.GetFileName(file));
 
     /// <summary>
-    /// The run flags a queue line may carry after its path: those that change how one run plays. The queue's display and output
+    /// The run flags a queue line may carry after its path: those that change how one run plays. The queue's monitor, output
     /// flags and stop conditions hold for the whole queue.
     /// </summary>
-    public static readonly string[] LineFlags = ["speed", "realtime", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "seed"];
+    public static readonly string[] LineFlags = ["speed", "realtime", "uncapped", "steam", "no-rawinput", "game-arg", "activate", "no-activate", "sound", "potato", "headless", "seed", "resolution", "units"];
 
     /// <summary>Line flags that set one thing between them: a line giving any of a group replaces the queue's flags of that group.</summary>
-    static readonly string[][] FlagGroups = [["speed", "realtime"], ["potato", "headless"], ["activate", "no-activate"], ["no-rawinput"], ["game-arg"], ["uncapped"], ["steam"], ["sound"], ["seed"]];
+    static readonly string[][] FlagGroups = [["speed", "realtime"], ["potato", "headless"], ["activate", "no-activate"], ["no-rawinput"], ["game-arg"], ["uncapped"], ["steam"], ["sound"], ["seed"], ["resolution"], ["units"]];
 
     /// <summary>
     /// The scenario lines of a queue file: every line but blank ones and those starting with #, each a scenario path and then its
@@ -133,6 +133,7 @@ public static class RunQueue
             string? refusal = ScenarioFile.HeadlessRefusal(scenario, CliArguments.Has(args, "headless"))
                 ?? GroupRun.SteamRefusal(group, CliArguments.Has(args, "steam"))
                 ?? GroupRun.SpeedRefusal(group, speed)
+                ?? GroupRun.ResolutionRefusal(scenario, CliArguments.Resolution(args))
                 ?? ScenarioFile.SeedRefusal(scenario, CliArguments.Seed(args), CliArguments.Has(args, "uncapped"), online: false);
             if (refusal is not null) errors.Add($"{at}: {refusal}");
         }
@@ -183,7 +184,8 @@ public static class RunQueue
             if (!seen.Add(flag) && flag != CliArguments.GameArg) return $"{flags[i]} is given twice";
             if (CliArguments.Values.Contains(flag) && ++i == flags.Length) return $"--{flag} needs a value";
             if (flag == "game-arg" && Game.GameArgError(flags[i]) is { } gameArgError) return gameArgError;
-            if (flag == "seed" && CliArguments.Validate(["run", "a", "--seed", flags[i]]) is { } seedError) return seedError;
+            if (flag is "seed" or "units" && CliArguments.Validate(["run", "a", "--" + flag, flags[i]]) is { } valueError) return valueError;
+            if (flag == "resolution" && CliArguments.Resolution(flags) is null) return "--resolution takes <width>x<height> with positive whole numbers";
         }
 
         if (seen.Contains("activate") && seen.Contains("no-activate")) return "--activate and --no-activate contradict each other; give one";

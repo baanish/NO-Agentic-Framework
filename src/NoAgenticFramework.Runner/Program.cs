@@ -77,17 +77,11 @@ internal static class Program
         if (args[0] == "prune") return Prune(args);
         if (args[0] == "doctor") return RunnerDiagnostics.Doctor(args.Length > 1 ? args[2] : null);
 
-        (int, int)? window = null;
-        if (CliArguments.Value(args, "resolution") is { } resolution)
+        var window = CliArguments.Resolution(args);
+        if (window is null && CliArguments.Has(args, "resolution"))
         {
-            if (!(resolution.Split('x') is [var w, var h]
-                && int.TryParse(w, out int width) && width > 0 && int.TryParse(h, out int height) && height > 0))
-            {
-                Console.WriteLine(CliArguments.Usage);
-                return 2;
-            }
-
-            window = (width, height);
+            Console.WriteLine(CliArguments.Usage);
+            return 2;
         }
 
         Display? monitor = null;
@@ -197,7 +191,7 @@ internal static class Program
                 return null;
             }
 
-            if (GroupRun.ResolutionRefusal(scenario, args) is { } resolution)
+            if (GroupRun.ResolutionRefusal(scenario, options.Resolution) is { } resolution)
             {
                 Console.Error.WriteLine(resolution);
                 return null;
@@ -730,11 +724,13 @@ internal static class Program
     }
 
     /// <summary>The queue's options with one line's run flags (<see cref="RunQueue.RunFlags"/>, merged with the queue's) setting what they set.</summary>
-    static RunOptions LineOptions(RunOptions queue, List<string> flags)
+    internal static RunOptions LineOptions(RunOptions queue, List<string> flags)
     {
         string[] args = ["run", "", .. flags];
+        var resolution = CliArguments.Resolution(args);
         return queue with
         {
+            Resolution = resolution, Window = resolution ?? queue.Window, Units = CliArguments.Value(args, "units"),
             Speed = SpeedPlan.ParseFlag(args).Flag, Uncapped = CliArguments.Has(args, "uncapped"), Steam = CliArguments.Has(args, "steam"), GameArgs = CliArguments.GameArgs(args),
             NoRawInput = CliArguments.Has(args, "no-rawinput"),
             NoActivate = CliArguments.NoActivate(args), Sound = CliArguments.Has(args, "sound"), Potato = CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"),

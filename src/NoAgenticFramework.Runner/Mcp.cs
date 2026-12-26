@@ -118,7 +118,7 @@ internal static class Mcp
         new("selftest", "Runs the framework's six self-test scenarios on the real game (six launches, about six minutes) and prints each one's expected and "
             + $"actual exit code, exit 0 when all match: use it when verdicts look wrong or after a game update. {Still}", ["game_dir", "show", "resolution", "monitor", "uncapped", "no_rawinput", "game_arg", "potato"], [], Verdict: true),
         new("queue", "Runs the scenarios a queue file lists, one path a line relative to the file (blank lines and lines starting with # skipped), one ordinary run after another, "
-            + "each line optionally followed by its own run flags (--speed, --realtime, --uncapped, --steam, --no-rawinput, --game-arg, --activate, --no-activate, --sound, --potato, --headless), "
+            + "each line optionally followed by its own run flags (--speed, --realtime, --uncapped, --steam, --no-rawinput, --game-arg, --activate, --no-activate, --sound, --potato, --headless, --seed, --resolution, --units), "
             + "which replace the queue's of the same kind for that run; a path holding spaces goes in double quotes. "
             + "reading the file again before each run, so a line appended while the queue runs is run too. .agentic/queues/<file name>/ keeps each line's run folder and verdict "
             + $"in {RunQueue.StateFile}, so a queue started again skips the lines already run, and {RunQueue.SummaryFile} with each run's line, run folder, verdict and duration. "

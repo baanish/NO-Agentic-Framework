@@ -107,8 +107,8 @@ public static class GroupRun
     /// Why a group run refuses <c>--resolution</c>, or null: two or more windowed peers tile the host monitor's work area, so
     /// the size would be dropped. A group whose only windowed peer is the host takes it.
     /// </summary>
-    public static string? ResolutionRefusal(Scenario scenario, string[] args) =>
-        scenario.Peers.Count(p => !p.Headless) is var windowed and > 1 && CliArguments.Has(args, "resolution")
+    public static string? ResolutionRefusal(Scenario scenario, (int Width, int Height)? resolution) =>
+        scenario.Peers.Count(p => !p.Headless) is var windowed and > 1 && resolution is not null
         ? $"--resolution sizes one game's window, but this group's {windowed} windowed peers tile the monitor's work area, one cell per peer; drop --resolution, or give every client \"headless\": true"
         : null;
 

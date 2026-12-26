@@ -12,3 +12,7 @@ bad_video.scenario.jsonc
 group.scenario.jsonc --steam
 group.scenario.jsonc --speed 2
 group.scenario.jsonc --realtime
+"lint capture.scenario.jsonc" --resolution 1920x1080 --units imperial
+"lint capture.scenario.jsonc" --resolution 1920x0
+"lint capture.scenario.jsonc" --units feet
+group.scenario.jsonc --resolution 1280x720
