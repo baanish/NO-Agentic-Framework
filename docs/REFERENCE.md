@@ -2357,6 +2357,38 @@ carries the same fields.
   itself, and `no-agentic trace` prints it as it is, `repeat` included. `LogOutput.log` keeps every
   line.
 
+### Draw a flight sheet
+
+On Windows with Python 3.12, point `tools/flight_sheet.py` at a run folder. It reads the
+installed game's terrain without launching the game. To see what changed, give `--compare`
+two runs of the same test, earlier one first. Both maps and altitude plots use the same scales.
+
+```powershell
+python -m pip install UnityPy numpy Pillow scipy threadpoolctl
+python tools/flight_sheet.py .agentic/runs/<run> --output sheets
+python tools/flight_sheet.py --compare .agentic/runs/<before> .agentic/runs/<after> --output sheets
+```
+
+The 1920 by 1080 PNG is named after the run, or `comparison.png`. The tool refuses to replace
+an existing file.
+
+The tool needs `run.json`, the mission file (a copy in the run folder works)
+and `trace.jsonl` or `trace.jsonl.gz`, not just Tacview. Use `--game "<game folder>"` if the
+install moved. It supports Heartland and Inverno, one player aircraft and at most one weapon
+type and target. After a restart it draws only the first attempt.
+
+Time starts at the first aircraft sample. For a shot, the sheet follows the flight through the
+last weapon end, using `contacts` for weapon and target tracks. Marks use sampled positions.
+Release range is the straight-line distance between interpolated positions. A nearby explosion
+alone does not confirm a strike. For takeoff the estimate is the first sample above 3 m over
+ground in a flight that starts on the ground and uses `fly mode=takeoff`.
+
+Use `--name "TYPE=Display name"` for an aircraft or target key. If you know a weapon's launch
+limits, `--rule "WEAPON=60000,20"` gives the `own_launch` type, altitude threshold in feet
+and minimum nose pitch in degrees. A single-run sheet can compare the last three fire commands
+with those limits for a single shot. A comparison shows only the altitude line. The tool does
+not infer a mod's rules from the flight. Use short display names that fit beside the tracks.
+
 ### Expected errors
 
 A test that injects a fault into a mod expects the mod to log an error. The header's
