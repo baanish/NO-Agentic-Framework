@@ -99,6 +99,14 @@ The user brings the vision; you help make it buildable. Before writing code or a
 - Put a number in a README, a changelog, a release gate or a question that asks the user to decide
   only when it was measured in game, and name the run. Label every other number an estimate, with
   what it came from.
+- When the user needs to follow a flight (a missile's path, a before and after, something odd a
+  player reported), send a flight sheet instead of describing it in words. Skip the sheet for
+  routine passes.
+  Keep recording until the hit or miss. Stop earlier and the sheet shows no result.
+  From the NO-Agentic-Framework checkout (tested on Windows), run
+  `uv run --no-project --python 3.13 --with UnityPy,numpy,pillow,scipy,threadpoolctl python tools/flight_sheet.py <run folder> --output <new folder>`.
+  For two runs, replace `<run folder>` with `--compare <before> <after>`. For limits, see
+  [Draw a flight sheet](https://github.com/baanish/NO-Agentic-Framework/blob/main/docs/REFERENCE.md#draw-a-flight-sheet).
 - Fix the acceptance criteria before work starts.
 - At every hand-back, list each acceptance item as passed, failed, blocked (with the blocker),
   deferred (with why) or awaiting a decision. One blocked item never ends the others.
