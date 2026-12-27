@@ -9,6 +9,7 @@ internal static class ActRulesTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("nearest sea keeps water, takes the first wet ring and stops at 25 km", NearestSea),
+        ("a ship must spawn at rest within a tenth of a metre of the chosen sea point", ShipSpawn),
         ("act's arguments: one action, or hold with any action name and dir + or -, or an axis action and a value from -1 to 1, and seconds above 0 up to 30; fire and the countermeasures take the same seconds", Args),
         ("act fire's refusal of a guided missile with no target names the spawn, contact and target steps that give it one", NoTarget),
         ("spawn's arguments: an aircraft or missile needs speed_mps, offsets are finite numbers, a vehicle or ship takes no height or speed, only a missile a target or guide, and only a vehicle or ship a store", SpawnArgs),
@@ -21,6 +22,15 @@ internal static class ActRulesTests
         Expect(ActRules.NearestSea((x, z) => z >= 500 || x >= 750) is { Z: 500 } point && Math.Abs(point.X) < 0.01, "north is closer than east");
         Expect(ActRules.NearestSea((x, z) => x >= 25000) == (25000, 0), "the last ring is included");
         Expect(ActRules.NearestSea((x, z) => x > 25000) is null, "no sea in range");
+    }
+
+    static void ShipSpawn()
+    {
+        Expect(ActRules.ShipSpawnError(0.1f, 0, 0) is null, "within the range reply's precision");
+        foreach (float offset in new[] { 0.11f, 30000f, float.NaN, float.PositiveInfinity })
+            Expect(ActRules.ShipSpawnError(offset, 0, 0) is not null, $"off station by {offset} m");
+        Expect(ActRules.ShipSpawnError(0, 29, 0) is not null, "falling");
+        Expect(ActRules.ShipSpawnError(0, 0, 1) is not null, "turning");
     }
 
     static string? Error(params (string Key, string Value)[] args) => ActRules.ArgsError(args.ToDictionary(a => a.Key, a => a.Value));

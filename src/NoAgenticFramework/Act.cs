@@ -782,7 +782,19 @@ internal static class Act
             return Plugin.Refuse($"the game didn't spawn the {kind} (see LogOutput.log)");
         }
         if (saved.Unit is Aircraft aircraft) GameAi.HoldFire(aircraft, holdFire);
-        if (airDefenceOff && saved.Unit is Ship ship) GameAi.AirDefenceOff(ship);
+        if (saved.Unit is Ship ship)
+        {
+            var body = ship.rb;
+            body.position = ship.transform.position;
+            body.rotation = ship.transform.rotation;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            var position = body.position;
+            if (ActRules.ShipSpawnError(Vector3.Distance(position, at.ToLocalPosition()), body.linearVelocity.magnitude, body.angularVelocity.magnitude) is { } error)
+                return Plugin.Refuse(error);
+            at = position.ToGlobalPosition();
+            if (airDefenceOff) GameAi.AirDefenceOff(ship);
+        }
         if (supplyKg is { } left) saved.Unit.RpcUpdateRearmerCapacity(left); // the game's own call after a rearm, so a group's clients see it too
 
         return Plugin.Ok(
