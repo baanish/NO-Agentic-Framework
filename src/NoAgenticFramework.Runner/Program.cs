@@ -107,23 +107,13 @@ internal static class Program
 
         bool steamMp = CliArguments.Has(args, "steam-mp");
         var (join, joinError) = CliArguments.Join(args, Directory.GetCurrentDirectory());
-        if (joinError is not null || join is not null && steamMp)
-        {
-            Console.Error.WriteLine(joinError ?? "--join is the client half and --steam-mp the host's; give one");
-            return 2;
-        }
-
         var (speedFlag, speedError) = SpeedPlan.ParseFlag(args);
-        if (speedError is not null)
-        {
-            Console.Error.WriteLine(speedError);
-            return 2;
-        }
-
         var gameArgs = CliArguments.GameArgs(args);
-        if (gameArgs.Select(Game.GameArgError).OfType<string>().FirstOrDefault() is { } gameArgError)
+        if (Refused(joinError
+            ?? (join is not null && steamMp ? "--join is the client half and --steam-mp the host's; give one" : null)
+            ?? speedError
+            ?? gameArgs.Select(Game.GameArgError).OfType<string>().FirstOrDefault()))
         {
-            Console.Error.WriteLine(gameArgError);
             return 2;
         }
 
@@ -134,19 +124,11 @@ internal static class Program
             NoRawInput: CliArguments.Has(args, "no-rawinput"), Tacview: CliArguments.Has(args, "tacview"),
             Potato: CliArguments.Has(args, "potato") || CliArguments.Has(args, "headless"), Headless: CliArguments.Has(args, "headless"), Resolution: window,
             Units: CliArguments.Value(args, "units"), Seed: CliArguments.Seed(args), Share: CliArguments.Has(args, "share"));
-        if (Refused(SharedPc.Refusal(options)))
+        string qualityFlag = options.Headless ? "--headless" : "--potato";
+        if (Refused(SharedPc.Refusal(options)
+            ?? (options.Stage && steamMp ? "--stage needs offline single player and hands control to a person; drop --steam-mp" : null)
+            ?? (options.Stage && options.Potato ? $"--stage stages a scene for a picture, which {qualityFlag} would spoil; drop {qualityFlag}" : null)))
         {
-            return 2;
-        }
-        if (options.Stage && steamMp)
-        {
-            Console.Error.WriteLine("--stage needs offline single player and hands control to a person; drop --steam-mp");
-            return 2;
-        }
-        if (options.Stage && options.Potato)
-        {
-            string flag = options.Headless ? "--headless" : "--potato";
-            Console.Error.WriteLine($"--stage stages a scene for a picture, which {flag} would spoil; drop {flag}");
             return 2;
         }
         Console.CancelKeyPress += (_, e) =>
@@ -186,24 +168,10 @@ internal static class Program
                 return null;
             }
 
-            if (Refused(SharedPc.Refusal(options)))
-            {
-                return null;
-            }
-
-            if (GroupRun.ResolutionRefusal(scenario, options.Resolution) is { } resolution)
-            {
-                Console.Error.WriteLine(resolution);
-                return null;
-            }
-
-            if (ScenarioFile.HeadlessRefusal(scenario, options.Headless) is { } headless)
-            {
-                Console.Error.WriteLine(headless);
-                return null;
-            }
-
-            if (Refused(ScenarioFile.SeedRefusal(scenario, options.Seed, options.Uncapped, options.SteamMp || options.Join is not null)))
+            if (Refused(SharedPc.Refusal(options)
+                ?? GroupRun.ResolutionRefusal(scenario, options.Resolution)
+                ?? ScenarioFile.HeadlessRefusal(scenario, options.Headless)
+                ?? ScenarioFile.SeedRefusal(scenario, options.Seed, options.Uncapped, options.SteamMp || options.Join is not null)))
             {
                 return null;
             }

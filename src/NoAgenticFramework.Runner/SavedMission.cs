@@ -10,15 +10,15 @@ namespace NoAgenticFramework.Runner;
 /// <summary>What <see cref="SavedMission.WithSpawns"/> made: the mission's JSON, each unit it added with when it spawns, and the steps it left out.</summary>
 public sealed record SpawnsCarried(string Json, IReadOnlyList<string> Units, IReadOnlyList<string> LeftOut);
 
+/// <summary>A scenario's <c>"wind"</c>: its speed in metres per second and the compass bearing in degrees it blows from, as a weather report gives it.</summary>
+public sealed record MissionWind(double SpeedMps, double FromDeg);
+
 /// <summary>
 /// <c>--save-mission &lt;title&gt;</c>: the scenario's mission as a mission the player keeps, under a title the game would save
 /// unchanged, with the scenario's aircraft, vehicle and ship spawns as mission units. A unit an outcome spawns is held back at
 /// mission start (MissionObjectivesFactory.GetUnspawnedUnits), so a spawn the steps run later comes from a hidden WaitSeconds
 /// objective, started with Mission Start, whose SpawnUnit outcome spawns it, the pattern the game's own missions use.
 /// </summary>
-/// <summary>A scenario's <c>"wind"</c>: its speed in metres per second and the compass bearing in degrees it blows from, as a weather report gives it.</summary>
-public sealed record MissionWind(double SpeedMps, double FromDeg);
-
 public static class SavedMission
 {
     /// <summary>
@@ -60,10 +60,7 @@ public static class SavedMission
         "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     };
 
-    /// <summary>
-    /// Command steps that act on the game and that a mission can't hold, named in the left-out list. The others only observe
-    /// (mark, watch, screenshot, catalog, analyze, perf, camera).
-    /// </summary>
+    /// <summary>Command steps that act on the game and that a mission can't hold, named in the left-out list.</summary>
     static readonly string[] Commands = { CommandNames.Fly, CommandNames.Act, CommandNames.Ai, CommandNames.Config, CommandNames.Time, CommandNames.Restart, CommandNames.Respawn, CommandNames.Hangar, CommandNames.Input, CommandNames.Track, StepKinds.Slices };
 
     /// <summary>The characters Windows refuses in a file name. The game is a Windows program, under Proton too, so these hold whatever OS the runner is on.</summary>
@@ -76,9 +73,8 @@ public static class SavedMission
     /// </summary>
     public static string? TitleError(string title)
     {
-        char[] invalid = WindowsInvalidNameChars;
         return title.Trim().Length == 0 ? "--save-mission needs a title"
-            : title.IndexOfAny(invalid) is >= 0 and var at ? $"--save-mission \"{title}\": a title can't hold {(char.IsControl(title[at]) ? "a control character" : $"'{title[at]}'")}, since it names a folder"
+            : title.IndexOfAny(WindowsInvalidNameChars) is >= 0 and var at ? $"--save-mission \"{title}\": a title can't hold {(char.IsControl(title[at]) ? "a control character" : $"'{title[at]}'")}, since it names a folder"
             : title[0] is '.' or ' ' || title[^1] is '.' or ' ' ? $"--save-mission \"{title}\": a title can't start or end with a dot or a space, which the game trims from a mission's name"
             : Reserved.Contains(title, StringComparer.OrdinalIgnoreCase) ? $"--save-mission \"{title}\": {title} is a name Windows keeps for a device"
             : title.StartsWith(TemporaryPrefix, StringComparison.OrdinalIgnoreCase) ? $"--save-mission \"{title}\": a title starting with {TemporaryPrefix} names the framework's temporary mission folders, which a run removes; pick another"

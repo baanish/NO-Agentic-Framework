@@ -53,11 +53,6 @@ public static class SpeedPlan
             return (null, null);
         }
 
-        if (args is not ["run" or "batch" or "queue", ..])
-        {
-            return (null, "--speed and --realtime apply to run, batch and queue only");
-        }
-
         if (at >= 0 && realtime)
         {
             return (null, "--realtime is --speed 1; give one of them");

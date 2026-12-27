@@ -405,6 +405,7 @@ internal static class Interactive
         RunEnding.CompressTraces([runDir], results, null);
 
         var files = RunEnding.Files(runDir, verdict: false);
+        var artifacts = Field("artifact_lines") is { ValueKind: JsonValueKind.Array } a ? a.EnumerateArray().Select(l => l.GetString()!).ToList() : new();
         File.WriteAllText(Path.Combine(runDir, Runs.Story), Story.Build(new StoryRun
         {
             Scenario = Field("scenario").GetString()!, Tier = Field("tier").GetString()!, GameBuild = Field("game_build").GetString()!, Folder = runDir,
@@ -416,7 +417,7 @@ internal static class Interactive
             GameArgs = Field("game_args") is { ValueKind: JsonValueKind.Array } ga ? ga.EnumerateArray().Select(a => a.GetString()!).ToList() : new(),
             TestedSources = underTest.Select(u => (u.Source, u.FramePrefixes)).ToList(), Files = files, Noise = noise, Ended = ended,
             FrameworkFrames = loaded.FirstOrDefault(p => p.Guid == Protocol.PluginGuid).FramePrefixes ?? Verdict.FrameworkPrefixes,
-            Artifacts = Field("artifact_lines") is { ValueKind: JsonValueKind.Array } a ? a.EnumerateArray().Select(l => l.GetString()!).ToList() : new(),
+            Artifacts = artifacts,
             Notes = new[] { Field("share") is { ValueKind: JsonValueKind.True } ? Story.ShareNote : null, restore.GetValueOrDefault(RunEnding.RestoreNote) as string,
                 Field("steam_mp") is { ValueKind: JsonValueKind.True } ? "Multiplayer allowed under --steam-mp." : null,
                 Field("headless") is { ValueKind: JsonValueKind.True } ? Story.HeadlessNote : Field("potato") is { ValueKind: JsonValueKind.True } ? Story.PotatoNote : null, Story.StaleSeedNote(trace.Records) }.OfType<string>().ToList(),
@@ -425,13 +426,7 @@ internal static class Interactive
             Install = RunEnding.InstallLine(Field("install_writes") is { ValueKind: JsonValueKind.Array } w ? w.EnumerateArray().Select(f => f.GetString()!).ToList() : new(), restore),
         }, null, results, trace.Records));
         say($"session {Field("scenario").GetString()} ended: {ended}");
-        if (Field("artifact_lines") is { ValueKind: JsonValueKind.Array } lines)
-        {
-            foreach (var line in lines.EnumerateArray())
-            {
-                say(line.GetString()!);
-            }
-        }
+        foreach (var line in artifacts) say(line);
         say($"{runDir}  {string.Join(" ", files)}");
         return (restored, whole);
     }

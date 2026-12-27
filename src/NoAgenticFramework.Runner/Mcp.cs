@@ -35,9 +35,6 @@ internal static class Mcp
     /// <summary>The verbs that may outlast a tool call, and so answer through <c>result</c>.</summary>
     static readonly string[] Outlasting = { "run", "smoke", "selftest", "queue", "launch", "stop" };
 
-    /// <summary>The verbs that run one game after another, releasing the session lock between runs.</summary>
-    static readonly string[] Sequences = { "queue" };
-
     /// <summary>A tool: its verb, what it tells an agent, its parameters, the required ones, and whether its exit code is a verdict rather than a refusal.</summary>
     sealed record Tool(string Name, string Description, string[] Args, string[] Required, bool Verdict = false);
 
@@ -278,7 +275,7 @@ internal static class Mcp
         lock (Gate)
         {
             liveJobs.RemoveAll(j => j.Process.HasExited);
-            if (tool.Name != "result" && Outlasting.Contains(tool.Name) && liveJobs.FirstOrDefault(j => Sequences.Contains(j.Tool.Name) || Sequences.Contains(tool.Name)) is { } running)
+            if (tool.Name != "result" && Outlasting.Contains(tool.Name) && liveJobs.FirstOrDefault(j => j.Tool.Name == "queue" || tool.Name == "queue") is { } running)
             {
                 refused = $"{running.Tool.Name} is running (no-agentic pid {running.Process.Id}), so {tool.Name} did not start: call it again once {running.Tool.Name} ends";
             }
@@ -288,7 +285,7 @@ internal static class Mcp
                 if (Outlasting.Contains(tool.Name))
                 {
                     liveJobs.Add(job!);
-                    if (Sequences.Contains(tool.Name) || pending is not { Process.HasExited: false, QueueLint: false })
+                    if (tool.Name == "queue" || pending is not { Process.HasExited: false, QueueLint: false })
                     {
                         pending = job;
                     }
@@ -358,7 +355,7 @@ internal static class Mcp
                 pending = job;
             }
             else if (!ended && Outlasting.Contains(job.Tool.Name) && job.Tool.Name != "stop"
-                && (pending == job || pending is not { Process.HasExited: false } running || !Sequences.Contains(running.Tool.Name)))
+                && (pending == job || pending is not { Process.HasExited: false } running || running.Tool.Name != "queue"))
             {
                 pending = job;
             }
