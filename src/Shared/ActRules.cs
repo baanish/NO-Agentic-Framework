@@ -27,6 +27,11 @@ public static class ActRules
         return null;
     }
 
+    public static string? ShipSpawnError(float offsetM, float speedMps, float spinRadS) =>
+        !(offsetM <= 0.1f) ? $"the ship spawned {offsetM} m from the chosen sea point"
+        : speedMps != 0 || spinRadS != 0 ? $"the ship spawned moving at {speedMps} m/s and turning at {spinRadS} rad/s"
+        : null;
+
     public static string? PoseError(IReadOnlyDictionary<string, string> args)
     {
         foreach (var key in new[] { CommandArgs.PitchDeg, CommandArgs.HdgDeg })
