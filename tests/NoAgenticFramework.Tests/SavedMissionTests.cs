@@ -14,6 +14,7 @@ internal static class SavedMissionTests
         ("from a runway start, an aircraft spawn is placed at start and a vehicle after a hold spawns from a timed objective; a missile is left out", RunwaySpawns),
         ("from a hangar start facing 069, a ship spawn sits on the sea along the player's heading", HeadingFrame),
         ("a saved mission leaves out a ship that needs terrain to find the sea", NearestSea),
+        ("a saved mission names the aircraft settings it cannot carry", AircraftSettings),
         ("from an airborne start a vehicle spawn is left out, and with nothing carried the mission comes back as given", AirborneVehicle),
     };
 
@@ -55,6 +56,15 @@ internal static class SavedMissionTests
 
     static JsonObject Unit(JsonNode root, string list, string name) =>
         root[list]!.AsArray().OfType<JsonObject>().Single(u => (string?)u["UniqueName"] == name);
+
+    static void AircraftSettings()
+    {
+        var carried = Carry("airborne", """
+            { "spawn": { "kind": "aircraft", "type": "Fighter1", "faction": "Boscali", "speed_mps": 200, "name": "B1", "hold_fire": true, "livery": "Grey" } },
+            """);
+        ExpectText(string.Join(", ", carried.Units), "B1 at start");
+        ExpectText(string.Join(", ", carried.LeftOut), "B1 hold_fire=true (the pilot can fire), B1 livery=Grey (uses the default livery)");
+    }
 
     static void RunwaySpawns()
     {

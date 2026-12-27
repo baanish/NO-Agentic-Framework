@@ -713,7 +713,7 @@ internal static class Program
             Console.WriteLine(summary);
             Console.WriteLine(Path.Combine(folder, RunQueue.SummaryFile));
         }
-        return RunQueue.ExitCode(runs, stopped is not null);
+        return RunQueue.ExitCode(runs, stopped is not null, rerun && stopOnFailure);
     }
 
     /// <summary>Prints why a launch is refused, if it is.</summary>
@@ -800,12 +800,6 @@ internal static class Program
         if ((cwd + Path.DirectorySeparatorChar).StartsWith(Path.GetFullPath(gameDir).TrimEnd('\\') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
         {
             throw new HarnessException($"the current directory {cwd} is inside the game install; run from the mod repo, since BepInEx would load the run folders' plugin copies");
-        }
-
-        if (scenario.Plugins.Concat(scenario.Peers.SelectMany(p => p.Plugins))
-            .FirstOrDefault(p => (cwd + Path.DirectorySeparatorChar).StartsWith(p.Location + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) is { } inside)
-        {
-            throw new HarnessException($"the current directory {cwd} is inside the plugins entry {inside.Source}; run from the mod repo root, or the run folder is copied into its own profile");
         }
 
         string kind = options.Launch ? Session.Launch : Session.Run;

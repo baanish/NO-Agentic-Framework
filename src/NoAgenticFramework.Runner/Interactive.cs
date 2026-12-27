@@ -372,6 +372,7 @@ internal static class Interactive
         var record = JsonSerializer.Deserialize<Dictionary<string, object?>>(File.ReadAllText(recordFile))!;
         RunPrune.NoteTacview(runDir, record);
         var games = RunGame.StampExits(record, exits ?? new Dictionary<int, GameEnd>(), runDir);
+        record["restore"] = restore;
         // The ready gate saves under_test at handoff. A launch interrupted during boot has only the artifact record.
         if (!record.ContainsKey("under_test"))
         {
@@ -400,7 +401,6 @@ internal static class Interactive
 
         record["ended"] = ended;
         record["duration_s"] = duration;
-        record["restore"] = restore;
         File.WriteAllText(recordFile, JsonSerializer.Serialize(record, Runs.Json));
         RunEnding.CompressTraces([runDir], results, null);
 

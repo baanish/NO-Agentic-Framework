@@ -11,7 +11,7 @@ namespace NoAgenticFramework.Runner;
 public static class MissionLint
 {
     const int JsonVersion = 6;
-    const int DialogueBox = 7, EndGame = 8;
+    const int DialogueBox = 6, EndGame = 8;
     enum MountType { Empty, Weapon, Cargo }
 
     /// <summary>

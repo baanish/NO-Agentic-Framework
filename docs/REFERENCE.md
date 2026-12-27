@@ -195,8 +195,10 @@ assertions stay in SI.
   counts. An empty array asks for the default loadout.
 - `--save-mission "<title>"` on `lint`, `run` or `launch` (MCP `save_mission`) also writes the
   scenario's mission as `Missions/<title>/` for a person to play. Its aircraft, vehicle and ship
-  spawns become mission units timed by hidden WaitSeconds objectives; its commands are left out. It
-  refuses an existing folder, an `_agentic` prefix and path characters. `docs/WRITING-SCENARIOS.md`
+  spawns become mission units timed by hidden WaitSeconds objectives; its commands are left out.
+  The save message names spawned aircraft that lose `hold_fire=true` or a named `livery`: their
+  pilots can fire and they use the default livery. The command refuses an existing folder, an
+  `_agentic` prefix and path characters. `docs/WRITING-SCENARIOS.md`
   "Save the mission for a person to play" has the detail.
 
 ## Launch sessions
@@ -1040,7 +1042,8 @@ When a held track ends without a release, `track_end` records `unit` and `reason
 the disabled unit reports that state, `disabled` otherwise, `despawned` if the unit is already gone,
 or `restart` when a restart is requested. An explicit release writes no `track_end`. A restart from
 the menu or a step writes `mission_restart` after the old tracks end. Their losses stay in the trace
-but checks and records see only losses after that boundary.
+but checks and records see only losses after that boundary unless they ask for `reason=restart`.
+That filter sees the holds ended by the latest restart in the check's window.
 
 After leaving the aircraft, `respawn` puts the player in a new one at a friendly airbase. Use
 `no-agentic call respawn "airbase=Sandrift Airbase" aircraft=Multirole1`, or this scenario step:

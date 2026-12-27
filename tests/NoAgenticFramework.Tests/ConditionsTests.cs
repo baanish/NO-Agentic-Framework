@@ -40,6 +40,10 @@ internal static class ConditionsTests
         var end = new EventCondition { Name = EventNames.TrackEnd };
         Expect(!end.Read(Sample(3), scope).Ok, "the previous hold ended, not the current one");
         Expect(end.Latest(Sample(5), scope) is { Count: 1, Latest.T: 4 }, "only the new loss counts");
+        var restart = new EventCondition { Name = EventNames.TrackEnd, Filters = new Dictionary<string, object> { ["reason"] = "restart", ["unit"] = "S1" } };
+        Expect(restart.Read(Sample(3), scope).Ok, "the restart ended the named hold");
+        var next = new ConditionScope([.. scope.Records, Event(5, "mission_restart")], 0);
+        Expect(!restart.Read(Sample(6), next).Ok, "a second restart ended no holds");
         var observer = new ConditionScope([
             Event(1, EventNames.Mark, (RecordFields.Label, "watch")),
             Event(2, EventNames.TrackEnd, (EventFields.Reason, "disabled")),

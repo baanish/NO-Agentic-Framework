@@ -10,6 +10,24 @@ $guard = $ast.Find({ param($node)
 if (-not $guard) { throw 'Missing capture foreground check.' }
 Invoke-Expression $guard.Extent.Text
 
+$select = $ast.Find({ param($node)
+    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-GameWindow'
+}, $true)
+if (-not $select) { throw 'Missing game window selection.' }
+Invoke-Expression $select.Extent.Text
+function Get-Process {
+    [pscustomobject]@{ Id = 10; MainWindowHandle = 123 }
+    [pscustomobject]@{ Id = 20; MainWindowHandle = 456 }
+}
+$GamePid = 20
+if ((Get-GameWindow) -ne 456) { throw 'Did not select the requested window.' }
+foreach ($GamePid in 0, 30) {
+    $failure = $null
+    try { Get-GameWindow } catch { $failure = $_.Exception.Message }
+    if ($failure -notmatch 'GamePid') { throw "Expected a window selection refusal, got: $failure" }
+}
+'PASS multiple windows require a matching game PID'
+
 # Simulate user32 without changing focus or capturing the desktop.
 Add-Type @'
 using System;

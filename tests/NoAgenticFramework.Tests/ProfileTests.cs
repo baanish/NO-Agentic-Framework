@@ -233,6 +233,16 @@ internal static class ProfileTests
         string folder = fake.P("zebra").Replace('\\', '/');
         ExpectText(LintErrors(fake, $"\"{folder}/Missing.dll\"").Single(), $"plugins[0]: no file {fake.P(@"zebra\Missing.dll")} (build the mod first)");
         ExpectText(Lint(fake, $"\"{folder}/ZebraMod.dll\"").Plugins.Single().Location, fake.P("zebra"));
+        string cwd = Directory.GetCurrentDirectory();
+        try
+        {
+            Directory.SetCurrentDirectory(folder);
+            ExpectContains(LintErrors(fake, $"\"{folder}/ZebraMod.dll\"").Single(), "move the plugin into its own subfolder");
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(cwd);
+        }
     }
 
     static void ContentAndLiveEntries()
@@ -478,7 +488,9 @@ internal static class ProfileTests
 
             var said = new List<string>();
             var marker = new SessionMarker(Session.Launch, run, "", Written: DateTime.UtcNow, LiveGameDir: fake.Game);
+            if (lost == "") fake.Write(@"run\run.json", "{}");
             bool told = recovered ? Interactive.Recover(marker, said.Add) : Interactive.End(marker, "stop, quit", handPlay, said.Add) is (true, true);
+            if (lost == "") ExpectText(RunnerDiagnostics.Status(run)["restore_completed"]?.ToJsonString() ?? "null", "true");
             string at = $"lost '{lost}', recovered {recovered}, hand play {handPlay}";
             ExpectText($"{at}: whole {told}, INCONCLUSIVE {said.Any(l => l.Contains("INCONCLUSIVE"))}", $"{at}: whole {whole}, INCONCLUSIVE {!whole}");
         }

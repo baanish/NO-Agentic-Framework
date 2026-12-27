@@ -155,6 +155,7 @@ internal static class CommandSurfaceTests
             "launch scene.jsonc --stage --monitor 3840x2160 --sound");
         ExpectText(string.Join(' ', CliArguments.PositionalFirst(["launch", "--stage", "scene.jsonc"])), "launch scene.jsonc --stage");
         ExpectText(string.Join(' ', CliArguments.PositionalFirst(["lint", "--list"])), "lint --list");
+        ExpectText(string.Join(' ', CliArguments.PositionalFirst(["lint", "--game-dir", "game", "--list"])), "lint --list --game-dir game");
     }
 
     static void MissingInputFile(string command, string file)

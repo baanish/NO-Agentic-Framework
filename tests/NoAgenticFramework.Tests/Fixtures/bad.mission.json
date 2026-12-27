@@ -1,5 +1,6 @@
 { "JsonVersion": 5,
   "aircraft": [ { "playerControlled": true }, { "playerControlled": true } ],
   "objectives": [ { "Type": "None", "UniqueName": "Start", "Faction": "", "Outcomes": ["win"] },
-                  { "Type": 7, "UniqueName": "Briefing", "Faction": "Primeva", "Outcomes": [] } ],
+                  { "Type": 6, "UniqueName": "Briefing", "Faction": "Primeva", "Outcomes": [] },
+                  { "Type": 7, "UniqueName": "Complete", "Faction": "Primeva", "Outcomes": [] } ],
   "outcomes": [ { "Type": "EndGame", "UniqueName": "win" } ] }

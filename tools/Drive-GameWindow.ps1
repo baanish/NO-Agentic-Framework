@@ -9,6 +9,7 @@ makes, clips the game's highlights to white on a display with Windows HDR on.
 
 .EXAMPLE
 pwsh tools/Drive-GameWindow.ps1 -Action key -Key 0x4D            # M: open the full map
+pwsh tools/Drive-GameWindow.ps1 -GamePid 1234 -Action key -Key 0x4D   # use the pid from launch when several windows are open
 pwsh tools/Drive-GameWindow.ps1 -Action key -Key 0x32 -Shift     # Shift+2
 pwsh tools/Drive-GameWindow.ps1 -Action click -X 560 -Y 200      # a click, in pixels from the window's top-left
 pwsh tools/Drive-GameWindow.ps1 -Action click -X 560 -Y 200 -Right   # a right-click, such as a leaderboard player's menu
@@ -28,7 +29,8 @@ param(
     [int]$Key = 0, [switch]$Shift,
     [int]$Notches = -3,
     [int]$Seconds = 10, [int]$Fps = 30,
-    [string]$Out = '.cache/clips/take.mp4'
+    [string]$Out = '.cache/clips/take.mp4',
+    [ValidateRange(1, 2147483647)] [int]$GamePid
 )
 
 Add-Type @'
@@ -52,8 +54,13 @@ public static class NoWindowInput {
 }
 '@
 [NoWindowInput]::SetProcessDPIAware() | Out-Null
-$window = (Get-Process NuclearOption -ErrorAction Stop | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1).MainWindowHandle
-if (-not $window) { throw 'No Nuclear Option window.' }
+function Get-GameWindow {
+    $games = @(Get-Process NuclearOption -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and (!$GamePid -or $_.Id -eq $GamePid) })
+    if (!$games.Count) { throw 'No matching Nuclear Option window. Check -GamePid against the pid from launch.' }
+    if ($games.Count -gt 1) { throw "Several Nuclear Option windows are open. Pass -GamePid with one of: $($games.Id -join ', ')." }
+    $games[0].MainWindowHandle
+}
+$window = Get-GameWindow
 if ([NoWindowInput]::IsIconic($window)) { [NoWindowInput]::ShowWindow($window, 9) | Out-Null; Start-Sleep -Milliseconds 800 }
 
 function Focus {
