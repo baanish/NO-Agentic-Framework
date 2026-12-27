@@ -231,7 +231,9 @@ assertions stay in SI.
     row), or `button=left|right|middle`, with `press=down`, `up` or `tap`. A tap holds for
     `frames=<count>` or `seconds=<sim seconds>`; a down holds until its up. A press of a key already
     down, or an up of one not down, is refused. A mod that reads a key by name
-    (`Input.GetKey("left shift")`) sees it too.
+    (`Input.GetKey("left shift")`) sees it too. This doesn't press a key on Rewired's keyboard.
+    For example, to select the Pen in Map Overhaul, use `act click=Menu/Tools` then
+    `act click=Main/Pen`, not `input key=4`.
   - A `frames=` tap repeats with `taps=<count>` and `gap=<frames>`, the frames each key stays up
     between taps (2 or more), all in one step, so a double tap lands inside a mod's window:
     `{ "input": { "key": "Space", "press": "tap", "frames": 2, "taps": 2, "gap": 3 } }` holds Space
@@ -268,7 +270,11 @@ assertions stay in SI.
     person's wheel does: while the game's chat box or a mod has switched the Mouse maps off, for
     example to take the wheel for its own UI, the notches reach only the UI and `UnityEngine.Input`.
     The reply's `zoom_view` says whether Zoom View got them.
-  - `text=<characters>` types them in one frame through `Input.inputString`.
+  - `text=<characters>` types them in one frame through `Input.inputString`. An `ok` reply means
+    the text is scheduled, not that a mod read it. For a note in Map Overhaul, select Text, move
+    the pointer onto the map, tap the left button, then send `{ "input": { "text": "Hold east\n" } }`.
+    No wait is needed between the move and the tap. `\r` works too, and the line ending can go
+    in the next `input` step.
     Add `field=<name>` to send the characters instead to the selected TextMeshPro or Unity UI
     input field. Use the exact GameObject name, not a path or the name of its text child. The
     field must have editing focus, but the game window need not be in front. Each character goes

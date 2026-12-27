@@ -34,8 +34,7 @@ internal static class VirtualInput
     static int pointerOffFrame = int.MaxValue;
     static float scroll;
     static int scrollFrame = -1;
-    static string typed = "";
-    static int typedFrame = -1;
+    static TypedText typed;
 
     /// <summary>Taps timed in seconds, let go once the game's clock reaches At.</summary>
     static readonly List<(KeyCode[] Codes, float At)> releases = new();
@@ -83,7 +82,8 @@ internal static class VirtualInput
         letGo.Clear();
         repeats.Clear();
         ReleasePointer();
-        scrollFrame = typedFrame = -1;
+        scrollFrame = -1;
+        typed = default;
     }
 
     /// <summary>Gives the pointer back: removes the virtual mouse, so it is never the game's mouse after, and restores the cursor lock.</summary>
@@ -168,8 +168,7 @@ internal static class VirtualInput
                 return TypeIntoField(field, text);
             }
 
-            typed = text;
-            typedFrame = next;
+            typed.Schedule(next, text);
             return Plugin.Ok((ReplyFields.Frame, next));
         }
 
@@ -506,7 +505,11 @@ internal static class VirtualInput
 
     static bool GetKeyUpNamePrefix(string __0, ref bool __result) => Answer(Named(__0) is { } key && Up(key), true, ref __result);
 
-    static bool InputStringPrefix(ref string __result) => Answer(typedFrame == Frame, typed, ref __result);
+    static bool InputStringPrefix(ref string __result)
+    {
+        var text = typed.At(Frame);
+        return Answer(text != null, text ?? "", ref __result);
+    }
 
     static bool GetMouseButtonPrefix(int __0, ref bool __result) => Answer(Held(KeyCode.Mouse0 + __0), true, ref __result);
 
