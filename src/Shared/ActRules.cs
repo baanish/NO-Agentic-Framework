@@ -37,7 +37,7 @@ public static class ActRules
         foreach (var key in new[] { CommandArgs.PitchDeg, CommandArgs.HdgDeg })
         {
             if (args.TryGetValue(key, out var value) && (!float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var n)
-                || float.IsNaN(n) || float.IsInfinity(n) || (key == CommandArgs.PitchDeg && (n < -89 || n > 89))))
+                || !float.IsFinite(n) || (key == CommandArgs.PitchDeg && (n < -89 || n > 89))))
                 return $"{key}={value}: use finite degrees, pitch_deg from -89 to 89";
         }
         return null;
@@ -51,7 +51,7 @@ public static class ActRules
             return $"a {kind} sits on the {(kind == CommandArgs.KindShip ? "sea" : "ground")} at rest: leave out {CommandArgs.DownM} and {CommandArgs.SpeedMps}";
 
         bool Finite(string key) => !args.TryGetValue(key, out var value)
-            || (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && !float.IsNaN(n) && !float.IsInfinity(n));
+            || (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && float.IsFinite(n));
         if ((flies && !args.ContainsKey(CommandArgs.SpeedMps))
             || !new[] { CommandArgs.BackM, CommandArgs.LeftM, CommandArgs.DownM, CommandArgs.SpeedMps }.All(Finite))
             return flies ? $"{CommandArgs.SpeedMps} is a required number, and {CommandArgs.BackM}, {CommandArgs.LeftM} and {CommandArgs.DownM} are numbers (0 when left out)"

@@ -16,7 +16,6 @@ internal static class InputRulesTests
         ("a combo names Unity KeyCodes, Shift and a bare digit as the left shift and the number row; a by-name read maps Unity's key names onto them", Keys),
         ("a pointer move or pointer=off sent while a mouse button is due to go up takes effect the frame after it goes up, so the click lands; else the next frame", PointerFrame),
         ("scheduling Enter leaves this frame's text available to a late reader", TextFrames),
-        ("a scroll reaches Zoom View only while a Mouse map that binds it is on, so a mod or the chat box switching the Mouse maps off stops it", WheelZoomsView),
         ("a taps= tap repeats its frames= hold with gap= frames up between, and its last tap's up frame ends the plan", TapFrames),
     };
 
@@ -111,14 +110,6 @@ internal static class InputRulesTests
         var taps = InputRules.TapFrames(101, 2, 3, 3);
         ExpectText(string.Join(" ", taps.Select(t => $"{t.Down}-{t.Up}")), "101-103 106-108 111-113");
         Expect(InputRules.TapFrames(101, 2, 2, 2) is [(101, 103), (105, 107)], "the shortest gap: up on 103 and 104, down again on 105");
-    }
-
-    static void WheelZoomsView()
-    {
-        Expect(InputRules.WheelZoomsView(new[] { (true, false), (true, true) }), "an enabled Mouse map binds Zoom View");
-        Expect(!InputRules.WheelZoomsView(new[] { (false, true), (false, false) }), "every Mouse map switched off, as a mod or the chat box does");
-        Expect(!InputRules.WheelZoomsView(new[] { (false, true), (true, false) }), "the map that binds Zoom View is off while another is on");
-        Expect(!InputRules.WheelZoomsView(new (bool, bool)[0]), "the player has no Mouse map");
     }
 
     static void UnitIcon()

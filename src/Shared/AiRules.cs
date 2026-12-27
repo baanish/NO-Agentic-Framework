@@ -183,8 +183,8 @@ public static class AiRules
     public static string? HoldFireError(string value) => value is "true" or "false" ? null : "hold_fire takes true or false; use false to restore combat AI firing";
 
     static bool Number(string text, out double value) => double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-        && !double.IsNaN(value) && !double.IsInfinity(value) && Math.Abs(value) <= float.MaxValue;
+        && Math.Abs(value) <= float.MaxValue;
 
-    /// <summary>Format.Number's style, which the plugin can't call: it compiles Protocol, ObservationRules and this file only.</summary>
+    /// <summary>Format.Number's style without Conditions.cs, which the plugin doesn't compile.</summary>
     static string N(double v) => v.ToString("#,0.##", CultureInfo.InvariantCulture);
 }

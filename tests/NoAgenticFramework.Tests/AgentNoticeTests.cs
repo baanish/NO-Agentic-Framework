@@ -17,7 +17,7 @@ internal static class AgentNoticeTests
     static void Text()
     {
         ExpectText(Rules.Text, "This player is driven by an AI agent testing a mod. If this is a real match, it should not be here: please vote to kick it.");
-        Expect(Rules.Text.Length <= Rules.MaxChatLength && Rules.MaxChatLength == 128, "the notice fits one chat message of 128 characters");
+        Expect(Rules.Text.Length <= 128, "the notice fits one chat message of 128 characters");
     }
 
     static void Due()

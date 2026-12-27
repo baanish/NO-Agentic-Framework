@@ -9,9 +9,6 @@ namespace NoAgenticFramework.Shared;
 /// </summary>
 public static class AgentNoticeRules
 {
-    /// <summary>The game refuses a longer chat message (ChatManager.CmdSendChatMessage, MaxLength 128), and the notice is one message.</summary>
-    public const int MaxChatLength = 128;
-
     /// <summary>The notice, one chat message sent to every player.</summary>
     public const string Text = "This player is driven by an AI agent testing a mod. If this is a real match, it should not be here: please vote to kick it.";
 

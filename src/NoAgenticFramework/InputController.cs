@@ -92,8 +92,8 @@ internal static class InputController
     /// <summary>
     /// <paramref name="notches"/> on Zoom View, the action the game binds the mouse wheel to, since InputLock keeps the
     /// physical mouse off; why not, or null. <paramref name="zoomView"/> says whether they went to Zoom View: only while a
-    /// Mouse map that binds it is on (<see cref="InputRules.WheelZoomsView"/>). The axis holds at most one notch, so the
-    /// notches spread over one frame each.
+    /// Mouse map that binds it is on. The chat box and mods can switch every Mouse map off to take the wheel for their own UI.
+    /// The axis holds at most one notch, so the notches spread over one frame each.
     /// </summary>
     public static string? Scroll(float notches, out bool zoomView)
     {
@@ -106,7 +106,7 @@ internal static class InputController
         if (ReInput.isReady)
         {
             int action = ReInput.mapping.GetActionId(ZoomView);
-            if (!InputRules.WheelZoomsView(ReInput.players.GetPlayer(0).controllers.maps.GetAllMaps(ControllerType.Mouse).Select(m => (m.enabled, m.ContainsAction(action)))))
+            if (!ReInput.players.GetPlayer(0).controllers.maps.GetAllMaps(ControllerType.Mouse).Any(m => m.enabled && m.ContainsAction(action)))
             {
                 return null;
             }

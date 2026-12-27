@@ -451,17 +451,12 @@ internal static class Act
         }
 
         var want = value == CommandArgs.Down ? LandingGear.GearState.LockedExtended : LandingGear.GearState.LockedRetracted;
-        string now = Rules.GearWord(ac.gearState.ToString());
-        return ac.radarAlt <= 0.2f ? Plugin.Refuse("the gear moves only in the air, as the game's own gear button")
-            : ac.gearState == want ? Plugin.Refuse($"the gear is already {value}")
-            : ac.gearState is not (LandingGear.GearState.LockedExtended or LandingGear.GearState.LockedRetracted)
-                ? Plugin.Refuse($"the gear is {now}: wait for own.gear to read up or down")
-            : SetGear(ac, value == CommandArgs.Down);
-    }
+        if (ac.radarAlt <= 0.2f) return Plugin.Refuse("the gear moves only in the air, as the game's own gear button");
+        if (ac.gearState == want) return Plugin.Refuse($"the gear is already {value}");
+        if (ac.gearState is not (LandingGear.GearState.LockedExtended or LandingGear.GearState.LockedRetracted))
+            return Plugin.Refuse($"the gear is {Rules.GearWord(ac.gearState.ToString())}: wait for own.gear to read up or down");
 
-    static Dictionary<string, object?> SetGear(Aircraft ac, bool down)
-    {
-        ac.SetGear(deployed: down);
+        ac.SetGear(deployed: value == CommandArgs.Down);
         return Plugin.Ok();
     }
 

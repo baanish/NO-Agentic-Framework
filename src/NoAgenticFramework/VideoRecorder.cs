@@ -177,14 +177,8 @@ internal sealed class VideoRecorder : MonoBehaviour
         while (requested < frames && stop == null)
         {
             Capturing = true;
-            try
-            {
-                yield return new WaitForEndOfFrame();
-            }
-            finally
-            {
-                Capturing = false;
-            }
+            yield return new WaitForEndOfFrame();
+            Capturing = false;
 
             if (cam == null)
             {

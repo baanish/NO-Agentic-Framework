@@ -1027,10 +1027,6 @@ internal sealed class Observation
     }
 
     /// <summary>
-    /// Runs as Missile.Detonate starts, before the missile disables, with the arguments that say what it hit. The game passes
-    /// hitTerrain false for the sea: below its surface and within 0.2 m of a hit below it.
-    /// </summary>
-    /// <summary>
     /// mission_end as the game decides the mission (GameManager.cs): once, since the game ignores a second FinishGame until
     /// the next mission resets it. Its log line is at Info, which never reaches the trace.
     /// </summary>
@@ -1063,6 +1059,10 @@ internal sealed class Observation
     string KillName(PersistentID id, PersistentUnit unit) => unit.unit != null ? GameAi.ShownName(unit.unit)
         : killedNames.TryGetValue(id, out var name) ? name : $"{unit.unitName} ({unit.definition.jsonKey})";
 
+    /// <summary>
+    /// Runs as Missile.Detonate starts, before the missile disables, with the arguments that say what it hit. The game passes
+    /// hitTerrain false for the sea: below its surface and within 0.2 m of a hit below it.
+    /// </summary>
     static void DetonatePrefix(Missile __instance, bool hitArmor, bool hitTerrain)
     {
         if (!__instance.disabled)

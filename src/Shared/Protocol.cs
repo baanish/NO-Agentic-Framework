@@ -607,7 +607,7 @@ public static class ReplyFields
     /// <summary>The frame (Time.frameCount) an input change shows on.</summary>
     public const string Frame = "frame";
 
-    /// <summary>A scroll reply: whether its notches went to Zoom View as well as the UI (<see cref="InputRules.WheelZoomsView"/>).</summary>
+    /// <summary>A scroll reply: whether its notches went to Zoom View as well as the UI.</summary>
     public const string ZoomView = "zoom_view";
 
     /// <summary><c>mass</c>: each attached part of the player's aircraft, its GameObject name, mass and centre of mass in aircraft axes.</summary>
