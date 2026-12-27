@@ -101,8 +101,6 @@ public static class GroupRun
         ? new() { new RunPeer(new PeerSpec("", GroupRules.Host, scenario.Tier, scenario.Plugins, scenario.Config), runDir) }
         : scenario.Peers.Select(p => new RunPeer(p, Directory.CreateDirectory(Path.Combine(runDir, "peers", p.Name)).FullName)).ToList();
 
-    /// <summary>The arguments that make a peer the group's host, on loopback UDP (LagUdp with <c>"lag"</c>), or one of its
-    /// clients, with the run token as password.</summary>
     /// <summary>
     /// Why a group run refuses <c>--resolution</c>, or null: two or more windowed peers tile the host monitor's work area, so
     /// the size would be dropped. A group whose only windowed peer is the host takes it.
@@ -120,6 +118,8 @@ public static class GroupRun
         ? $"a group refuses time, so {speed.Why} cannot speed it up; drop it or run with --realtime"
         : null;
 
+    /// <summary>The arguments that make a peer the group's host, on loopback UDP (LagUdp with <c>"lag"</c>), or one of its
+    /// clients, with the run token as password.</summary>
     public static string[] NetArgs(RunPeer peer, string mission, int port, string token, bool lag) => peer.Spec.Role == GroupRules.Host
         ? ["-autoHost", "-mission", mission, "-state", "Multiplayer", "-socket", lag ? GroupRules.LagUdp : GroupRules.Udp, "-port", $"{port}"]
         : ["-autoConnect", GroupRules.BindAddress, token, "-port", $"{port}"];

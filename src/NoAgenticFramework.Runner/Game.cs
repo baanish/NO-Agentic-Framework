@@ -73,8 +73,6 @@ public static partial class Game
     /// <summary>Steam's manifest for the game, two folders up in a Steam library; a copy of the game elsewhere has none.</summary>
     public static string ManifestPath(string gameDir) => Path.GetFullPath(Path.Combine(gameDir, "..", "..", $"appmanifest_{SteamAppId}.acf"));
 
-    public static bool AnyGameRunning() => RunningGamePids().Count > 0;
-
     /// <summary>The PIDs of every NuclearOption process, whoever started it.</summary>
     public static IReadOnlyList<int> RunningGamePids() => ProcessPids(ProcessName);
 
@@ -317,8 +315,6 @@ public static partial class Game
 
         return values;
     }
-
-    public static void ExportPrefs(string regFile) => ExportKey(PrefsKey, regFile);
 
     /// <summary>One registry value as it is stored, its bytes in hex: Unity keeps a float as an 8-byte double under REG_DWORD, which RegistryKey can't write back.</summary>
     internal sealed record RegValue(uint Type, string Hex);

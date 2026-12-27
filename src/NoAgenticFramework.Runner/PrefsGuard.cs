@@ -55,7 +55,7 @@ internal sealed class PrefsGuard
         {
             // Whole or absent: a runner killed while it writes the export must not owe a restore from half of one.
             string reg = Path.Combine(export, Runs.PrefsReg);
-            Game.ExportPrefs(reg + ".tmp");
+            Game.ExportKey(Game.PrefsKey, reg + ".tmp");
             File.Move(reg + ".tmp", reg);
             before = ours = Game.ReadPlayerPrefs();
         }

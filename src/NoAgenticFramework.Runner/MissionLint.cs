@@ -208,7 +208,7 @@ public static class MissionLint
 
     /// <summary>Whether the mission has the "environment" object a scenario's wind is written into.</summary>
     public static bool HasEnvironment(string json) =>
-        JsonDocument.Parse(json).RootElement is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("environment", out var env) && env.ValueKind == JsonValueKind.Object;
+        JsonDocument.Parse(json).RootElement.TryGetProperty("environment", out var env) && env.ValueKind == JsonValueKind.Object;
 
     /// <summary>The types of the aircraft, vehicles and ships the mission places, which the game looks up in its Encyclopedia as it spawns them.</summary>
     public static List<string> UnitTypes(string json)
@@ -221,7 +221,7 @@ public static class MissionLint
     {
         using var doc = JsonDocument.Parse(json);
         var players = List(doc.RootElement, "aircraft")
-            .Where(a => a.ValueKind == JsonValueKind.Object && a.TryGetProperty("playerControlled", out var p) && p.ValueKind == JsonValueKind.True).ToList();
+            .Where(a => a.TryGetProperty("playerControlled", out var p) && p.ValueKind == JsonValueKind.True).ToList();
         return (players.Count, players.Count == 1 ? Text(players[0], "type") : null);
     }
 

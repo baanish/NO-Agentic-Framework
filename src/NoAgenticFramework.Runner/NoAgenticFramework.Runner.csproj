@@ -5,8 +5,6 @@
     <!-- A machine with only a newer .NET runtime still runs the tool. -->
     <RollForward>Major</RollForward>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <AssemblyName>NoAgenticFramework.Runner</AssemblyName>
-    <RootNamespace>NoAgenticFramework.Runner</RootNamespace>
     <Version>0.7.0</Version>
     <Description>Runs agent playtest scenarios against Nuclear Option and returns PASS, FAIL or INCONCLUSIVE.</Description>
     <Authors>baanish</Authors>
@@ -18,7 +16,6 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>no-agentic</ToolCommandName>
-    <PackageId>NoAgenticFramework.Runner</PackageId>
     <PackageOutputPath>$(MSBuildThisFileDirectory)..\..\artifacts</PackageOutputPath>
   </PropertyGroup>
 

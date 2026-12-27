@@ -86,7 +86,7 @@ internal static class SharedPcTests
         string Prefs()
         {
             string file = Path.Combine(root, "now.reg");
-            Game.ExportPrefs(file);
+            Game.ExportKey(Game.PrefsKey, file);
             return File.ReadAllText(file);
         }
 

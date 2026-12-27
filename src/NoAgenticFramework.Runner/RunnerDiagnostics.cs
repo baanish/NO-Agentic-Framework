@@ -211,9 +211,8 @@ internal static class RunnerDiagnostics
         });
         Check("process: NuclearOption.exe", () =>
         {
-            var games = Process.GetProcessesByName("NuclearOption");
-            try { return games.Length == 0 ? "not running" : throw new IOException($"already running (pid {string.Join(", ", games.Select(p => p.Id))}); one game at a time"); }
-            finally { Array.ForEach(games, p => p.Dispose()); }
+            var games = Game.RunningGamePids();
+            return games.Count == 0 ? "not running" : throw new IOException($"already running (pid {string.Join(", ", games)}); one game at a time");
         });
         // Only the live tier refuses an install BepInEx never ran (Profile.cs); clean and mirror run without its config folder.
         Check(install is null ? "BepInEx/config (game lookup blocked)" : Path.Combine(install, "BepInEx", "config"), () =>

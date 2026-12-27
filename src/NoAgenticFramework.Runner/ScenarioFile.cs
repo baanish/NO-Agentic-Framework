@@ -323,32 +323,24 @@ public static class ScenarioFile
             }
         }
 
-        bool observe = false;
-        if (root.TryGetProperty("observe", out var observeJson))
+        bool observe = root.TryGetProperty("observe", out var observeJson) && observeJson.ValueKind == JsonValueKind.True;
+        if (observeJson.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.True or JsonValueKind.False))
         {
-            observe = observeJson.ValueKind == JsonValueKind.True;
-            if (observeJson.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-            {
-                errors.Add("observe: true or false");
-            }
-            else if (observe && peers.Count > 0)
-            {
-                errors.Add("observe: a group's peers each fly a slot of their own, so only a single-player run observes");
-            }
+            errors.Add("observe: true or false");
+        }
+        else if (observe && peers.Count > 0)
+        {
+            errors.Add("observe: a group's peers each fly a slot of their own, so only a single-player run observes");
         }
 
-        bool hideJoinNotice = false;
-        if (root.TryGetProperty("hide_join_notice", out var hideNotice))
+        bool hideJoinNotice = root.TryGetProperty("hide_join_notice", out var hideNotice) && hideNotice.ValueKind == JsonValueKind.True;
+        if (hideNotice.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.True or JsonValueKind.False))
         {
-            hideJoinNotice = hideNotice.ValueKind == JsonValueKind.True;
-            if (hideNotice.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-            {
-                errors.Add("hide_join_notice: true or false");
-            }
-            else if (hideJoinNotice && (peers.Count > 0 || steamHost || joined))
-            {
-                errors.Add("hide_join_notice: only offline single player can hide the join notice");
-            }
+            errors.Add("hide_join_notice: true or false");
+        }
+        else if (hideJoinNotice && (peers.Count > 0 || steamHost || joined))
+        {
+            errors.Add("hide_join_notice: only offline single player can hide the join notice");
         }
 
         string missionName = "", missionFile = "";
@@ -474,14 +466,10 @@ public static class ScenarioFile
         var checks = ScenarioChecks.Compile(UniqueEntries(root, "checks", "a checks entry is a C# file beside the scenario", (raw, _) => raw, f => f, StringComparer.OrdinalIgnoreCase,
             f => $"\"{f}\" is already listed", errors), baseDir, errors);
 
-        bool measure = false;
-        if (root.TryGetProperty("measure", out var measureJson))
+        bool measure = root.TryGetProperty("measure", out var measureJson) && measureJson.ValueKind == JsonValueKind.True;
+        if (measureJson.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.True or JsonValueKind.False))
         {
-            measure = measureJson.ValueKind == JsonValueKind.True;
-            if (measureJson.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-            {
-                errors.Add("measure: true or false");
-            }
+            errors.Add("measure: true or false");
         }
 
         int sampleHz = Protocol.TraceHz;
@@ -813,20 +801,18 @@ public static class ScenarioFile
                 }
             }
 
-            if (p.Value.TryGetProperty("sortie", out var sortieJson))
+            bool sortie = p.Value.TryGetProperty("sortie", out var sortieJson) && sortieJson.ValueKind == JsonValueKind.True;
+            if (sortieJson.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.True or JsonValueKind.False))
             {
-                if (sortieJson.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-                {
-                    errors.Add($"{at}.sortie: true or false");
-                }
-                else if (sortieJson.ValueKind == JsonValueKind.True && spawnAt is null)
-                {
-                    errors.Add($"{at}.sortie: a sortie starts from the airbase spawn_at names, so it needs one");
-                }
-                else if (sortieJson.ValueKind == JsonValueKind.True)
-                {
-                    spawnAt += "|" + Protocol.SpawnAtSortie;
-                }
+                errors.Add($"{at}.sortie: true or false");
+            }
+            else if (sortie && spawnAt is null)
+            {
+                errors.Add($"{at}.sortie: a sortie starts from the airbase spawn_at names, so it needs one");
+            }
+            else if (sortie)
+            {
+                spawnAt += "|" + Protocol.SpawnAtSortie;
             }
 
             peers.Add(new PeerSpec(p.Name, role, tier, plugins, config, headless, spawnAt));
@@ -1317,7 +1303,7 @@ public static class ScenarioFile
 
         if (kind == CommandNames.Video)
         {
-            if (VideoRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrong)
+            if (VideoRules.ArgsError(body.EnumerateObject().ToDictionary(p => p.Name, p => ArgText(p.Value))) is { } wrong)
             {
                 errors.Add($"{at}.video: {wrong}");
             }
@@ -1420,7 +1406,7 @@ public static class ScenarioFile
 
         if (kind is CommandNames.Fly or CommandNames.Spawn)
         {
-            var fields = body.EnumerateObject().ToLookup(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value));
+            var fields = body.EnumerateObject().ToDictionary(p => p.Name, p => ArgText(p.Value));
             if (ActRules.PoseError(fields) is { } poseError)
             {
                 errors.Add($"{at}.{kind}: {poseError}");
@@ -1460,7 +1446,7 @@ public static class ScenarioFile
 
         if (kind == CommandNames.Track)
         {
-            if (CommandArgs.TrackArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrongTrack)
+            if (CommandArgs.TrackArgsError(body.EnumerateObject().ToDictionary(p => p.Name, p => ArgText(p.Value))) is { } wrongTrack)
             {
                 errors.Add($"{at}.track: {wrongTrack}");
             }
@@ -1473,7 +1459,7 @@ public static class ScenarioFile
 
         if (kind == CommandNames.Hangar)
         {
-            if (HangarRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrongHangar)
+            if (HangarRules.ArgsError(body.EnumerateObject().ToDictionary(p => p.Name, p => ArgText(p.Value))) is { } wrongHangar)
             {
                 errors.Add($"{at}.hangar: {wrongHangar}");
             }
@@ -1494,20 +1480,20 @@ public static class ScenarioFile
         }
 
         if (kind == CommandNames.Input
-            && InputRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrongInput)
+            && InputRules.ArgsError(body.EnumerateObject().ToDictionary(p => p.Name, p => ArgText(p.Value))) is { } wrongInput)
         {
             errors.Add($"{at}.{CommandNames.Input}: {wrongInput}");
         }
 
         if (kind == CommandNames.ConfigMenu
-            && CommandArgs.ConfigMenuArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrongMenu)
+            && CommandArgs.ConfigMenuArgsError(body.EnumerateObject().ToDictionary(p => p.Name, p => ArgText(p.Value))) is { } wrongMenu)
         {
             errors.Add($"{at}.{CommandNames.ConfigMenu}: {wrongMenu}");
         }
 
         if (kind == CommandNames.Camera)
         {
-            if (CameraRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrong)
+            if (CameraRules.ArgsError(body.EnumerateObject().ToDictionary(p => p.Name, p => ArgText(p.Value))) is { } wrong)
             {
                 errors.Add($"{at}.camera: {wrong}");
             }
@@ -1658,7 +1644,7 @@ public static class ScenarioFile
     /// <summary>An act step does one thing or holds an input (<see cref="ActRules"/>); <c>eject</c> is <c>true</c>, and targets name known units in order or all of a HUD-marked kind.</summary>
     static void ActTarget(JsonElement body, string at, List<string> errors, Earlier earlier)
     {
-        if (ActRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrong)
+        if (ActRules.ArgsError(body.EnumerateObject().ToDictionary(p => p.Name, p => ArgText(p.Value))) is { } wrong)
         {
             errors.Add($"{at}.act: {wrong}");
         }
@@ -1699,7 +1685,7 @@ public static class ScenarioFile
     /// </summary>
     static void AiStep(JsonElement body, string at, List<string> errors, Earlier earlier)
     {
-        if (AiRules.ArgsError(body.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => ArgText(g.First().Value))) is { } wrong)
+        if (AiRules.ArgsError(body.EnumerateObject().ToDictionary(p => p.Name, p => ArgText(p.Value))) is { } wrong)
         {
             errors.Add($"{at}.ai: {wrong}");
             return;
