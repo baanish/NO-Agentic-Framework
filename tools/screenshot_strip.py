@@ -7,12 +7,6 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 
-def save(image, path):
-    with path.open("xb") as stream:
-        image.save(stream, format="PNG")
-    return str(path)
-
-
 def prepare(output, sources, crop):
     x, y, width, height = crop
     if min(x, y) < 0 or min(width, height) < 1:
@@ -32,12 +26,15 @@ def prepare(output, sources, crop):
         top = (number - 1) * 300
         draw.text((8, top + 6), label, fill="white")
         with Image.open(path, formats=["PNG"]) as image:
-            detail = save(image.crop(box), output / f"crop-{number}.png")
+            detail = output / f"crop-{number}.png"
+            image.crop(box).save(detail)
             preview = image.convert("RGBA")
             preview.thumbnail((480, 270))
             strip.paste(preview, (0, top + 30), preview)
-        frames.append(dict(label=label, original=str(path.absolute()), crop=detail))
-    return dict(strip=save(strip, output / "strip.png"), frames=frames)
+        frames.append(dict(label=label, original=str(path.absolute()), crop=str(detail)))
+    overview = output / "strip.png"
+    strip.save(overview)
+    return dict(strip=str(overview), frames=frames)
 
 
 def main():

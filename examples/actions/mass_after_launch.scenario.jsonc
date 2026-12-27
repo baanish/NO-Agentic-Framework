@@ -1,7 +1,6 @@
 // Mass properties: the player's KR-67 on the custom loadout mission beside this file reads its mass, centre of mass and
 // inertia, fires one MMR-S3 at a spawned hostile aircraft, and reads them again, so the second reading is lighter by the
 // missile. The vanilla game alone: clean tier, no mod under test.
-// From the repo root: no-agentic run examples/actions/mass_after_launch.scenario.jsonc
 {
   "mission": "custom_loadout.mission.json",   // airborne's start with four MMR-S3 on the outer pylons
   "mods": "clean",

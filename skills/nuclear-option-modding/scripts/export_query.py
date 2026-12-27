@@ -274,13 +274,11 @@ class Export:
         root_key = hashlib.sha256(os.fsencode(self.root)).hexdigest()
         cache = Path(tempfile.gettempdir(), f"no-export-query-v1-{root_key}.json")
         signature = hashlib.sha256()
-        newest = 0
         for meta in metas:
             stat = (self.root / meta).stat()
-            newest = max(newest, stat.st_mtime_ns)
             signature.update(os.fsencode(meta.as_posix()) + b"\0")
             signature.update(f"{stat.st_mtime_ns}/{stat.st_size}\n".encode())
-        stamp = [newest, signature.hexdigest()]
+        stamp = signature.hexdigest()
         try:
             cached_stamp, entries = json.loads(cache.read_bytes())
             if cached_stamp == stamp:

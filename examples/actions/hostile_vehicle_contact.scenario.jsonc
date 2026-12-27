@@ -1,6 +1,5 @@
 // Actions: a hostile truck spawned on the ground ahead becomes a contact once the player's HQ spots it,
 // keyed by the name the spawn gave it, as a mission unit's UniqueName keys its contact. The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/actions/hostile_vehicle_contact.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1 for Primeva, 3,000 m MSL, heading 0, over land; Boscali present for the truck's faction
   "mods": "clean",

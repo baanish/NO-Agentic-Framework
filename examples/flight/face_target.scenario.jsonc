@@ -2,7 +2,6 @@
 // SAH-46 Chicane starts at rest 150 m over Sandrift Airbase's runway facing north, with a truck spawned on the ground about
 // 100 degrees to its right; the hold yaws the nose onto the truck and keeps it there, then turns it about 155 degrees onto a
 // ground point 2 km west of the start. The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/flight/face_target.scenario.jsonc
 {
   "mission": "face_target.mission.json",   // AttackHelo1, 150 m over the runway at x 27877, z -19300, heading 0, at rest
   "mods": "clean",

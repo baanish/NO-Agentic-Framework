@@ -3,7 +3,6 @@
 // heading 0. Each descent starts with the hold's aim, 5 km ahead at the altitude, far more than 7.6 degrees below the flight
 // path, and the one from the climb pushes at -1.5 to -2 g for several seconds. Roll is checked on every sample from each
 // command until the jet levels off. The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/flight/altitude_hold.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1, 3,000 m MSL over land (about 400 m of ground below), heading 0, 220 m/s
   "mods": "clean",

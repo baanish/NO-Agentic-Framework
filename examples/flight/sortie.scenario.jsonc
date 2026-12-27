@@ -6,7 +6,6 @@
 // final rather than flying a circuit; fly mode=taxi takes the jet on to the service point; and act eject=true, stopped at the
 // airbase, returns the aircraft to its side's inventory (returned). The vanilla game alone: clean tier. About 290 sim
 // seconds.
-// From the repo root: no-agentic run examples/flight/sortie.scenario.jsonc
 {
   "mission": "hangar_strike",   // hangar_start's Multirole1 (shelter1 (1), facing 069, doors shut) with stations 0 gun, 1 AAM-29 (AAM2) x6, 2 IRM-S2 (AAM3) x2, 3 GPO-500 x8; Cricket1 19 km south
   "mods": "clean",

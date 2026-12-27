@@ -3,7 +3,6 @@
 // stays where it is when the axis comes back to 0. throttle_settings holds relative mode, with no negative range, for this run
 // only; the player's own settings stay in PlayerPrefs. own.afterburner shows the burner lighting and going out. The airborne
 // template's Multirole1 has an afterburner. The vanilla game alone: clean tier, no mod under test.
-// From the repo root: no-agentic run examples/actions/relative_throttle.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
   "mods": "clean",

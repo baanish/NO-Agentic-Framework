@@ -1,5 +1,4 @@
-// Selftest, must PASS (exit 0): every step kind 1b adds, each with a condition that holds. Fly levels off, the agent
-// pauses and resumes, and Fly still holds afterwards.
+// Selftest, must PASS (exit 0): Fly levels off, the agent pauses and resumes, and Fly still holds afterwards.
 {
   "mission": "airborne",
   "mods": "clean",

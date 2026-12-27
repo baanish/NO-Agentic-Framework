@@ -3,7 +3,6 @@
 // struck the ship. Each record reads its own truth record, so a range and a closing speed recorded one after the other
 // come from consecutive records; for both from one instant, read that truth line in the trace.
 // The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/truth/own_missile_range.scenario.jsonc
 {
   "mission": "../actions/anti_ship_loadout.mission.json",   // airborne's start: x 27342, 3,000 m MSL, heading north, 220 m/s; AShM1_single on the inner wing pylons
   "mods": "clean",

@@ -2,7 +2,6 @@
 // air_defence=false keeps the ship's point defence guns and SAMs off aircraft and missiles, so the shot lands and its
 // flight time is a real time to the hit. A ship spawned without it shoots the same missile down.
 // The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/actions/ship_air_defence_off.scenario.jsonc
 {
   "mission": "anti_ship_loadout.mission.json",   // airborne's start: x 27342, 3,000 m MSL, heading north, 220 m/s; AShM1_single on the inner wing pylons
   "mods": "clean",

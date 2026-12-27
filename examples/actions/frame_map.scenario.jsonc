@@ -1,7 +1,6 @@
 // The full map framed on one unit at two zoom levels, for a picture. The map panel shows 81.92 km across divided by the zoom,
 // so zoom=16 frames 5.12 km and zoom=4 frames 20.48 km. The map stays where the step put it while the player flies on.
 // map_framed.cs works the frame out from the map image's place and size on screen and the unit's true position.
-// From the repo root: no-agentic run examples/actions/frame_map.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
   "mods": "clean",

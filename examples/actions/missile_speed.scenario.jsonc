@@ -1,7 +1,6 @@
 // Missile speed: the player fires one IRM-S2 at a spawned hostile aircraft, and the run records the missile's launch speed
 // and Mach and their highest values over its flight, read with max once it has hit.
 // The vanilla game alone: clean tier, no mod under test.
-// From the repo root: no-agentic run examples/actions/missile_speed.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1 at x 27342, 3,000 m MSL, heading north, 220 m/s: station 2 is IRM-S2 (AAM3, IR)
   "mods": "clean",

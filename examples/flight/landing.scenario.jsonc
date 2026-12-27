@@ -6,7 +6,6 @@
 // up, and the hold works again on the ground. The hold first takes the jet 19 km south of Sandrift Airbase and back onto
 // north at 1,200 m, a straight-in approach to its north-facing runway: from the airborne start itself, 7 km out at 3,000 m,
 // the game's landing state can spiral down and stall. The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/flight/landing.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1 for Primeva at 3,000 m MSL, heading north, 7 km south of Sandrift Airbase (Primeva)
   "mods": "clean",

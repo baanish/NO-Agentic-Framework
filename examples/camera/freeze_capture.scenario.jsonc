@@ -4,7 +4,6 @@
 // same own.pos, and the check after them finds the aircraft within half a metre of where it froze: at 220 m/s one frame of
 // sim time at 60 fps would move it about 4 m. The unfreeze puts back the scale the freeze found, and the last check finds
 // the aircraft flying on. The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/camera/freeze_capture.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1 for Primeva, 3,000 m MSL, heading 0, 220 m/s
   "mods": "clean",

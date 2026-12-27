@@ -2,7 +2,6 @@
 // flare, so the game's warning ends while the missile still flies (warning_off naming it, before its missile_end), and the
 // missile misses without touching the player. A missile that hits ends first and takes its warning with it.
 // The vanilla game alone: clean tier, no mod under test.
-// From the repo root: no-agentic run examples/actions/flares_decoy_ir_missile.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1 with IR flares and a radar ECM, no chaff (act chaff says so); Boscali has an HQ to fire for
   "mods": "clean",

@@ -2,7 +2,6 @@
 // (custom_loadout.mission.json) holds the gun, AAM-29 Scythe x6, IRM-S2 x2 and MMR-S3 x4, numbered as act station= takes them.
 // One MMR-S3 shot then shows the list follows the ammo, and loadout_stations.cs holds every sample to the whole list and
 // the sample's cost to a p95 budget. The vanilla game alone: clean tier, no mod under test.
-// From the repo root: no-agentic run examples/actions/loadout_stations.scenario.jsonc
 {
   "mission": "custom_loadout.mission.json",   // airborne's start: x 27342, 3,000 m MSL, heading north, 220 m/s
   "mods": "clean",

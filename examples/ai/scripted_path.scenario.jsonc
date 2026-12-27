@@ -2,7 +2,6 @@
 // combat AI on release. The path is a pilot state of the framework's (AutoAim to each point in turn) that neither fights nor
 // evades; the pilot's decision ticks run on meanwhile, so the fresh combat state it is handed back to picks a target within
 // its next assessment. The truth tier traces it all. The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/ai/scripted_path.scenario.jsonc
 {
   "mission": "hostile_fighter",   // the airborne start at x 27342, z -25992, heading north; Bandit1 9.2 nm ahead at z -8992, flying south
   "mods": "clean",

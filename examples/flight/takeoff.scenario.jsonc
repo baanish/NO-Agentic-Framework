@@ -2,7 +2,6 @@
 // takeoff state, which lines up, runs and lifts off; at 75 m above the ground it would hand over to its combat AI, and the
 // framework turns that into the stated hold instead: gear up, the pilot back in its own state. No eject on the way, the flight
 // HUD up throughout, and the hold works again on a new heading afterwards. The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/flight/takeoff.scenario.jsonc
 {
   "mission": "runway_start",   // Multirole1 parked on Sandrift Airbase's runway (the player's side), facing north
   "mods": "clean",

@@ -4,7 +4,6 @@
 // missile; shot_valid reads that answer. A slow COIN close ahead is a valid shot and the missile hits; a Fighter1 running
 // away 7 km out is within the missile's 10 km but it can't catch it, and the missile misses. Both targets fly a scripted
 // path straight on, so neither fights back nor evades. The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/ai/shot_oracle.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1 at x 27342, 3,000 m MSL, heading north: stations 0 gun, 1 AAM-29 (AAM2, radar), 2 IRM-S2 (AAM3, IR)
   "mods": "clean",
