@@ -283,3 +283,22 @@ public static class InputRules
     public static (int Down, int Up)[] TapFrames(int next, int frames, int taps, int gap) =>
         Enumerable.Range(0, taps).Select(i => next + i * (frames + gap)).Select(down => (down, down + frames)).ToArray();
 }
+
+internal struct TypedText
+{
+    (int Frame, string Text) previous, latest;
+
+    public void Schedule(int frame, string text)
+    {
+        if (latest.Frame == frame)
+        {
+            latest.Text += text;
+            return;
+        }
+
+        previous = latest;
+        latest = (frame, text);
+    }
+
+    public string? At(int frame) => latest.Frame == frame ? latest.Text : previous.Frame == frame ? previous.Text : null;
+}
