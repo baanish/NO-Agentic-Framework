@@ -15,6 +15,9 @@ multiplayer, sends data, or changes state other players see.
   filters only the lobby browser and `-joinLobby`, and `-autoConnect` skips both. Modded and vanilla
   peers therefore connect. 0.35.4 reports `0.35.4` and 0.35.3 reported `0.35`, so neither can join
   the other's lobbies.
+- Blueprinter mods, and any mod that adds units, weapons or aircraft, require every player in the
+  game to have them installed. A player joining without one isn't a supported case: don't test it,
+  fix it, add a version check for it or report it as a bug.
 - An unknown custom Mirage message costs its sender error points: 60 for an unknown id, 20 for a
   known id with no handler, against a 200-point bucket refilled at 50 a second. The server kicks on
   overflow by default. A client can't kick the host this way, so check the vanilla client's log when
