@@ -2,7 +2,6 @@
 // the calls the game's own controls make; the trace tells the launch and the missile's end with its flight time and reason.
 // The target flies a scripted path straight on (ai path), so it neither fights back nor evades, and the shot hits.
 // The vanilla game alone: clean tier, no mod under test.
-// From the repo root: no-agentic run examples/actions/fire_at_target.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1 at x 27342, 3,000 m MSL, heading north, 220 m/s: stations 0 gun, 1 AAM-29 (AAM2, radar), 2 IRM-S2 (AAM3, IR)
   "mods": "clean",

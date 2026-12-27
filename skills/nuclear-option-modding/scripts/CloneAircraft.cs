@@ -179,7 +179,6 @@ namespace CloneAircraftTool
             Apply(so, clone.Definition);
         }
 
-        // Points every reference to the donor's own prefab (or anything inside it), definition or parameters at the clone's.
         // Blueprinter relinks a stock reference by the object's path from the prefab root (Transform.Find), which reaches only
         // the first of two siblings with one name. The second keeps null references: a stock gun under a repeated name throws
         // in Gun.Awake, and the exception ends the aircraft's initialization, so it spawns unable to fly.
@@ -206,6 +205,7 @@ namespace CloneAircraftTool
             }
         }
 
+        // Points every reference to the donor's own prefab (or anything inside it), definition or parameters at the clone's.
         static void RemapDonorReferences(Donor donor, CloneAssets clone)
         {
             foreach (var target in CloneObjects(clone))

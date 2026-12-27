@@ -4,7 +4,6 @@
 // has the player in reach from there), so the run measures no detection range. It ends MEASURED with the two values, judged
 // by nobody; the waits still fail closed, so a site that never tracks or never fires ends INCONCLUSIVE. The vanilla game
 // alone: clean tier.
-// From the repo root: no-agentic run examples/truth/sam_detection.scenario.jsonc
 {
   "mission": "ground_threats",   // the airborne start, SAM1 (RadarSAM1) 10.3 km ahead and AAA1 (SPAAG1), both Boscali, holding position
   "mods": "clean",

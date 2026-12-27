@@ -4,7 +4,6 @@
 // template with one mount key per hardpoint set in its player's savedLoadout, each from
 // no-agentic call catalog kind=hardpoints type=Multirole1.
 // The vanilla game alone: clean tier, no mod under test.
-// From the repo root: no-agentic run examples/actions/custom_loadout.scenario.jsonc
 {
   "mission": "custom_loadout.mission.json",   // airborne's start: x 27342, 3,000 m MSL, heading north, 220 m/s
   "mods": "clean",

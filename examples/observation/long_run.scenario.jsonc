@@ -1,5 +1,4 @@
 // A continuous window longer than the idle watchdog, with a low-volume trace.
-// From the repo root: no-agentic run examples/observation/long_run.scenario.jsonc
 {
   "mission": "airborne",
   "mods": "clean",

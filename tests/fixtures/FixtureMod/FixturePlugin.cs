@@ -374,13 +374,6 @@ public sealed class FixturePlugin : BaseUnityPlugin
         }
     }
 
-    /// <summary>
-    /// A Unity UI Button named AgenticFixtureButton <paramref name="x"/> pixels right of the screen's centre, on an overlay Canvas
-    /// of its own named <paramref name="canvasName"/> with a GraphicRaycaster, above the game's UI, which logs
-    /// <paramref name="clicked"/> on each click. With Button on, one at the centre that also logs "Fixture pointer ..." on each
-    /// pointer event the EventSystem sends it; with Twin on too, a second of the same name left of it, so only a path tells
-    /// them apart.
-    /// </summary>
     /// <summary>The LateName setting's canvas: a white square that takes its watched name later, and a bare CanvasRenderer beside it that takes an Image later.</summary>
     static GameObject BuildLate()
     {
@@ -431,6 +424,13 @@ public sealed class FixturePlugin : BaseUnityPlugin
         return holder;
     }
 
+    /// <summary>
+    /// A Unity UI Button named AgenticFixtureButton <paramref name="x"/> pixels right of the screen's centre, on an overlay Canvas
+    /// of its own named <paramref name="canvasName"/> with a GraphicRaycaster, above the game's UI, which logs
+    /// <paramref name="clicked"/> on each click. With Button on, one at the centre that also logs "Fixture pointer ..." on each
+    /// pointer event the EventSystem sends it; with Twin on too, a second of the same name left of it, so only a path tells
+    /// them apart.
+    /// </summary>
     GameObject BuildButton(string canvasName, float x, string clicked)
     {
         var holder = Overlay(canvasName);

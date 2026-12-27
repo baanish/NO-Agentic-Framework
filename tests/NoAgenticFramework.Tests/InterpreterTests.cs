@@ -676,7 +676,6 @@ internal static class InterpreterTests
         return results.Where(r => StepKinds.IsScenarioStep(r.Kind)).ToList();
     }
 
-    /// <summary>The single-player scenario <paramref name="steps"/> run at <paramref name="speed"/> against a channel that answers time and screenshot as the plugin does.</summary>
     static void StagingCompletion()
     {
         foreach (string kind in new[] { "check", "require" })
@@ -700,6 +699,7 @@ internal static class InterpreterTests
         }
     }
 
+    /// <summary>The single-player scenario <paramref name="steps"/> run at <paramref name="speed"/> against a channel that answers time and screenshot as the plugin does.</summary>
     static (List<string> Sent, List<StepResult> Results, IReadOnlyList<TraceRecord> Trace) RunSteps(string steps, double speed, int vsync = 0, int cap = 1000, bool stage = false, Action<Interpreter>? finished = null,
         double recordingHoldS = 0, bool stopAfterScreenshot = false, string[]? respawnEvents = null, bool endScreenAfterFirst = false,
         List<(string Args, double T)>? inputs = null)

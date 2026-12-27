@@ -4,7 +4,6 @@
 // and the line to the lead point each sample; read its distribution from the trace while contacts.T1.range_m is within
 // the gun's range, which analyze names (max_range_m). The aim never avoids T1, which is slower, so at 300 m the hold
 // climbs away before a collision. The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/flight/gun_aim.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1 at x 27342, 3,000 m MSL, heading north, 220 m/s: stations 0 gun, 1 AAM-29, 2 IRM-S2
   "mods": "clean",

@@ -1,7 +1,6 @@
 // Observation of a threat: a Boscali AAM2 spawned 3,000 m behind and 1,500 m left of the player, flying north
 // at 3,000 m, raises the game's missile warning, shows a live HUD marker behind and to the left, closes, and ends at the
 // player, which takes the hit. The vanilla game alone: clean tier, no mod under test.
-// From the repo root: no-agentic run examples/observation/spawned_missile.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1 for Primeva, 3,000 m MSL, heading 0; Boscali present, so it has an HQ to fire for
   "mods": "clean",

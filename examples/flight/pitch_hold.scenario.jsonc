@@ -2,7 +2,6 @@
 // 3,000 m, dives at -20 degrees, climbs at 20 and dives at -20 again, each held on heading 0. Roll is checked on every sample
 // from each command until its angle holds. The hold holds a flight-path angle, which flight_path.cs, beside this file, reads
 // from the ground velocity. The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/flight/pitch_hold.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
   "mods": "clean",

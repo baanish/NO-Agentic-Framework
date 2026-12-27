@@ -357,15 +357,10 @@ namespace BlueprinterBatchTool
         {
             var helper = Type.GetType("Cysharp.Threading.Tasks.PlayerLoopHelper, UniTask");
             Require(helper != null, $"the game's UniTask.dll is not loaded from {GameAssemblies.GeneratedPackagePath}; rerun ImportGameAssemblies");
-            NonPublicStatic(helper, "Init").Invoke(null, null);
-        }
-
-        static MethodInfo NonPublicStatic(Type type, string name)
-        {
-            var method = type.GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
+            var method = helper.GetMethod("Init", BindingFlags.Static | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
             if (method == null)
-                throw new MissingMethodException($"the game's UniTask changed: {type.FullName}.{name}() not found");
-            return method;
+                throw new MissingMethodException($"the game's UniTask changed: {helper.FullName}.Init() not found");
+            method.Invoke(null, null);
         }
 
         static void RequireGameAssets()

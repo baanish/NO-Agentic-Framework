@@ -3,7 +3,6 @@
 // camera. Under the 3D HUD the marker reads outdated only once the player's side has not spotted the missile for 4 s; a
 // missile closing on the player is spotted again until it ends, so this check stays on the live side.
 // The vanilla game alone: clean tier, no mod under test.
-// From the repo root: no-agentic run examples/observation/missile_marker_3d_hud.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1 for Primeva, 3,000 m MSL, heading 0; Boscali present, so it has an HQ to fire for
   "mods": "clean",

@@ -1,6 +1,5 @@
 // The full map without OS input: act map=open and map=close make the Map key's own calls, so they work with the game
 // minimized and without the foreground, and map_open reads whether the map is open.
-// From the repo root: no-agentic run examples/actions/open_map.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
   "mods": "clean",

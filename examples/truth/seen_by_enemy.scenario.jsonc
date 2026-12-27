@@ -4,7 +4,6 @@
 // finds the player's KR-67 only inside about 15.7 km, so the template starts it 17 km out: its scans find the KR-67 4 to 8 s
 // in, before it would turn for home about 10 s in. A pin then holds its combat AI on the player, but never gives its side a
 // track, so the live track at the launch is the side's own. The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/truth/seen_by_enemy.scenario.jsonc
 {
   "mission": "hostile_fighter",   // the airborne start and Bandit1, a Boscali Fighter1 9.2 nm ahead, flying at the player
   "mods": "clean",

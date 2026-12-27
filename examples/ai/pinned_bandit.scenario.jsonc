@@ -2,7 +2,6 @@
 // Bandit1's combat AI to one target; the truth tier traces its intent (state, target, weapon) and its launch with the range
 // it fired from (ai_launch), and the player tier sees the missile the way the HUD does, through the game's own warning.
 // The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/ai/pinned_bandit.scenario.jsonc
 {
   "mission": "hostile_fighter",   // the airborne start, and Bandit1 (Boscali Fighter1) 9.2 nm ahead, flying at the player
   "mods": "clean",

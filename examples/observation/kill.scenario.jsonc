@@ -3,7 +3,6 @@
 // does. 15 km to the left, Blue1, a Primeva Multirole1, and Red1, a Boscali COIN, fight on their own combat AI. Each kill
 // names the unit killed, its jsonKey, and in by the unit the game credits with it.
 // The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/observation/kill.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1 at x 27342, 3,000 m MSL, heading north, 220 m/s: stations 0 gun, 1 AAM-29 (AAM2, radar), 2 IRM-S2 (AAM3, IR)
   "mods": "clean",

@@ -1,7 +1,6 @@
 // The flight fields on a stock jet: Fly holds the airborne template's Multirole1 level at 3,000 m on 090, sampled at 50 Hz,
 // and each flight field reads what level flight in a hold means. The vanilla game alone: clean tier, no mod under test.
 // The story header's Sampling line gives the rate the plugin took and what sampling cost.
-// From the repo root: no-agentic run examples/observation/flight_telemetry.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
   "mods": "clean",

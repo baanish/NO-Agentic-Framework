@@ -4,7 +4,6 @@
 // truth.units.Bandit1.track_error_m, how far the truth is from where the player tier shows it, grows. A condition reads one
 // tier, so the player tier's side and the truth's side are separate checks, and the records put both positions in the story.
 // The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/truth/outdated_track.scenario.jsonc
 {
   "mission": "hostile_fighter",   // the airborne start (x 27342, heading north) and Bandit1, a Boscali Fighter1 9.2 nm ahead at z -8992
   "mods": "clean",

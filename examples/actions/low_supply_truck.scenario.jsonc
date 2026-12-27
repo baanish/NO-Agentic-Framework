@@ -1,7 +1,6 @@
 // Actions: a munitions truck spawned nearly empty beside one left as the game spawns it, each store read back.
 // supply_kg takes 0 to the type's full store; a unit with no store, such as the transport truck Truck2-T, is refused by name.
 // The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/actions/low_supply_truck.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1 for Primeva, 3,000 m MSL, heading 0, over land
   "mods": "clean",

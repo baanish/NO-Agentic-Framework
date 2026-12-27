@@ -2,7 +2,6 @@
 // last, then goes back to its own combat AI on release. On a path a helicopter flies the helicopter autopilot its combat AI
 // flies with, at its own speed, each point reached within 100 m measured level. Its height and position at each point vary
 // with the game's autopilot, so they are recorded, not checked. The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/ai/helicopter_path.scenario.jsonc
 {
   "mission": "airborne",   // x 27342, z -25992, 3,000 m MSL, heading north; east of the start is the sea
   "mods": "clean",

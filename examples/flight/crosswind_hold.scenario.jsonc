@@ -1,6 +1,5 @@
 // Fly's hold in a 20 m/s crosswind: the airborne template's Multirole1 holds north at 3,000 m with the wind from the west, and
 // crabs into it with the wings level, its track on the heading and no sideslip. The vanilla game alone: clean tier.
-// From the repo root: no-agentic run examples/flight/crosswind_hold.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
   "mods": "clean",

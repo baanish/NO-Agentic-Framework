@@ -1,5 +1,4 @@
 // Stock Fighter1 holds combat fire, flies a climb and slow pass, then fires on order last, since its missile may kill the player.
-// The lead must run this before treating the aircraft controls as game-verified.
 {
   "mission": "hostile_fighter",
   "mods": "clean",

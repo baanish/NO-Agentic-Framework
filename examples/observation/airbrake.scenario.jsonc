@@ -2,7 +2,6 @@
 // shut, though own.inputs.throttle reads 0 to three decimals either way. own.airbrake reads the brake itself. The airborne
 // template's Multirole1 brakes with split flaps; for a jet with an Airbrake component, set "aircraft": "Fighter1" and the
 // own.type require to match. The vanilla game alone: clean tier, no mod under test.
-// From the repo root: no-agentic run examples/observation/airbrake.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
   "mods": "clean",

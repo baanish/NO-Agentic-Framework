@@ -1,6 +1,5 @@
 // Observation of the player's own aircraft: Fly turns the airborne template's Multirole1 onto 090 at 3,000 m,
 // and the sample's own-aircraft fields agree with that hold. The vanilla game alone: clean tier, no mod under test.
-// From the repo root: no-agentic run examples/observation/own_aircraft.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s
   "mods": "clean",

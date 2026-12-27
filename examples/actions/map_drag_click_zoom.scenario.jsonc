@@ -1,7 +1,6 @@
 // The full map driven by the input step's virtual mouse: click an enemy's icon to target it, pan with a left drag, stay
 // still on a drag under 10 pixels, zoom with the wheel. The pan needs game 0.35.4 or later.
 // The places fit the default 1280x720. They count up from the bottom, while y_px counts down from the top, so dy is negative.
-// From the repo root: no-agentic run examples/actions/map_drag_click_zoom.scenario.jsonc
 {
   "mission": "airborne",   // Multirole1, 3,000 m MSL, heading 0, 220 m/s, throttle 0.7
   "mods": "clean",
