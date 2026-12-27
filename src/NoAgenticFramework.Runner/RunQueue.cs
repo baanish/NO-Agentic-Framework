@@ -319,8 +319,10 @@ public static class RunQueue
     }
 
     /// <summary>The exit code: 2 when the queue stopped or ran nothing (<see cref="Drive"/> reports a restart that ran nothing as a stop), else the worst run's (0 PASS or MEASURED, 1 FAIL, 2 INCONCLUSIVE).</summary>
-    public static int ExitCode(IReadOnlyList<QueueRun> runs, bool stopped) =>
-        stopped || runs.Count == 0 ? 2 : runs.Max(r => r.Verdict switch { "PASS" or "MEASURED" => 0, "FAIL" => 1, _ => 2 });
+    public static int ExitCode(IReadOnlyList<QueueRun> runs, bool stopped, bool rerunUntilFailure = false) =>
+        stopped || runs.Count == 0 ? 2
+        : rerunUntilFailure && runs.Any(r => r.Verdict == "FAIL") ? 1
+        : runs.Max(r => r.Verdict switch { "PASS" or "MEASURED" => 0, "FAIL" => 1, _ => 2 });
 
     // Preserve diagnostics even for lines refused before a run folder exists.
     internal static (List<QueueRun>, string?) LogOutput(string folder, Func<(List<QueueRun>, string?)> drive)

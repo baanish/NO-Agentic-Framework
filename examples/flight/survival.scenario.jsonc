@@ -50,7 +50,7 @@
 
     // Hand-off and hand-back on a fresh jet, whatever the shot did
     { "restart": {} },
-    { "check": { "event": "mission_ready", "bound": "warning_on warning_off own_launch missile_end damage destroyed eject returned touchdown gear part_detached" },
+    { "check": { "event": "mission_ready", "bound": "warning_on warning_off own_launch missile_end damage destroyed eject returned touchdown gear part_detached mission_end kill" },
       "label": "after the restart, every subscription is bound on the new aircraft" },
     { "fly": { "mode": "ai" } },
     { "check": { "path": "fly.mode", "eq": "ai" }, "within": 1, "label": "the game's combat AI flies the fresh jet" },

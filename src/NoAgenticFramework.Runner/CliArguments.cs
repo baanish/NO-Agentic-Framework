@@ -144,7 +144,8 @@ internal static class CliArguments
         if (args.Length < 3 || args[0] is "call" or "batch" or "game-version" || !Flags.ContainsKey(args[0]) || !args[1].StartsWith("--")) return args;
         for (int i = 1; i < args.Length; i++)
         {
-            if (!args[i].StartsWith("--")) return args.Take(1).Append(args[i]).Concat(args.Skip(1).Take(i - 1)).Concat(args.Skip(i + 1)).ToArray();
+            if (!args[i].StartsWith("--") || args[0] == "lint" && args[i] == "--list")
+                return args.Take(1).Append(args[i]).Concat(args.Skip(1).Take(i - 1)).Concat(args.Skip(i + 1)).ToArray();
             if (Values.Contains(args[i][2..])) i++;
         }
         return args;

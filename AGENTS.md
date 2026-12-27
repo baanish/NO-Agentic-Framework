@@ -31,8 +31,7 @@ story code that both halves and the tests share.
 - **Build:** `pwsh ./build/Build.ps1` builds the plugin and the fixture mod against the installed
   game, runs the tests, and packs the runner (with the plugin DLL and `templates/` inside) into
   `artifacts/`. Pass `-GameDir '<game>'` if the Steam lookup fails.
-- **Test:** `dotnet run --project tests/NoAgenticFramework.Tests -c Release`. Run it with the game
-  closed: four profile tests fail while any Nuclear Option process runs.
+- **Test:** `dotnet run --project tests/NoAgenticFramework.Tests -c Release`.
 - **Install and run from this repo:** with the game closed, `pwsh -File tools/Install-Local.ps1`
   (`-GameDir '<game folder>'` if the Steam lookup fails) builds against the installed game, runs the
   unit tests and installs the tool into `.cache/tools`, nothing global. Only the local install

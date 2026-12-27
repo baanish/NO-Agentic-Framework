@@ -1389,5 +1389,7 @@ internal static class ScenarioFileTests
         ExpectContains(Errors(Check, "\"mission\": \"bad.mission.json\", \"mods\": \"clean\",", FixturesDir)[0], "mission bad.mission.json: JsonVersion is 5");
         Expect(!MissionLint.Errors(File.ReadAllText(Fixture("bad.mission.json")), steamHost: true).Any(e => e.Contains("playerControlled")),
             "a Steam host may carry a slot for each player joining from another PC");
+        var host = $$"""{ "mission": "group_airborne", "aircraft": "Fighter1", "steps": [{{Check}}] }""";
+        ExpectContains(Refused(() => ScenarioFile.Parse(host, Templates, "test", Templates, steamHost: true)).Single(), "exactly one playerControlled aircraft");
     }
 }

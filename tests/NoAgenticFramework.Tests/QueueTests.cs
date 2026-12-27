@@ -227,6 +227,10 @@ internal static class QueueTests
             _ => ("runs/2", new Verdict(Outcome.Fail, "failed")), _ => { }, stopOnFailure: true);
         ExpectText(string.Join(" ", failed.Select(r => r.Line)), "2 4 6");
         Expect(RunQueue.ExitCode(failed, stopped is not null) == 2, "the pending refusals still count");
+        var retry = RunQueue.Drive(prior, () => Queue("nightly.queue"), () => false, () => false,
+            _ => ("runs/2", new Verdict(Outcome.Fail, "failed")), _ => { }, stopOnFailure: true, rerun: true);
+        ExpectText(string.Join(" ", retry.Runs.Select(r => r.Line)), "2 4 6");
+        Expect(RunQueue.ExitCode(retry.Runs, retry.Stopped is not null, rerunUntilFailure: true) == 1, "a rerun stops on the new failure, not the old refusals");
     }
 
     static void RestartAllRan()

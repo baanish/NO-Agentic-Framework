@@ -355,6 +355,8 @@ internal static class VerdictTests
         var other = Verdict.LogCheck(Log(Fault + "[Error  :NO Missile Indicators] Disabled after an error\n"), "NO Missile Indicators", Indicators, FaultExpected);
         Expect(other.Outcome == Outcome.Fail, $"expected FAIL, got {other}");
         ExpectText(other.Detail, "1 error line besides 1 expected, first: [Error NO Missile Indicators] Disabled after an error");
+        var blank = Verdict.LogCheck(Log("[Error  :NO Missile Indicators] \r\n  Disabled after an error\n"), "NO Missile Indicators", Indicators);
+        ExpectText(blank.Detail, "1 error line, first: [Error NO Missile Indicators] Disabled after an error");
         Expect(Verdict.LogCheck(Log(Fault), "NO Missile Indicators", Indicators, new[] { new ExpectedError("Other Mod", "Injected fault", 1) }).Outcome == Outcome.Fail,
             "an expected error from another plugin excuses nothing here");
     }

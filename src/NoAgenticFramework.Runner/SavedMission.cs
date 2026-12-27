@@ -146,6 +146,8 @@ public static class SavedMission
                     Items(root, kind == CommandArgs.KindAircraft ? "aircraft" : kind == CommandArgs.KindVehicle ? "vehicles" : "ships").Add(unit);
                     taken.Add(name);
                     units.Add(t > 0 ? $"{name} at {Format.Number(t)} s" : $"{name} at start");
+                    if (args.GetValueOrDefault(CommandArgs.HoldFire) == "true") leftOut.Add($"{name} hold_fire=true (the pilot can fire)");
+                    if (args.TryGetValue(CommandArgs.Livery, out var paint)) leftOut.Add($"{name} livery={paint} (uses the default livery)");
                     if (t > 0)
                     {
                         (timed.TryGetValue(t, out var at) ? at : timed[t] = new List<string>()).Add(name);

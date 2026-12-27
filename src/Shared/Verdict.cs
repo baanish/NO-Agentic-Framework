@@ -292,11 +292,11 @@ public sealed record Verdict(Outcome Outcome, string Reason)
         var uncredited = shared ? log.Where(r => r.Level is "Error" or "Fatal" && r.Source == source && !(r.Source == "Unity Log" && HasFrameIn(r.Text, framePrefixes))).ToList() : new();
         return bad.Count > 0
             ? new StepResult(StepKinds.Builtin, label, Outcome.Fail, null,
-                $"{bad.Count} error line{(bad.Count == 1 ? "" : "s")}{besides}, first: [{bad[0].Level} {bad[0].Source}] {FirstLine(bad[0].Text)}")
+                $"{bad.Count} error line{(bad.Count == 1 ? "" : "s")}{besides}, first: [{bad[0].Level} {bad[0].Source}] {Headline(bad[0].Text)}")
             : uncredited.Count > 0
             ? new StepResult(StepKinds.Builtin, label, Outcome.Inconclusive, null,
                 $"setup: {uncredited.Count} error line{(uncredited.Count == 1 ? "" : "s")} under \"{source}\", the name of loaded plugins {string.Join(", ", namesakes!)}, "
-                + $"so none is credited to {guid}; first: [{uncredited[0].Level} {uncredited[0].Source}] {FirstLine(uncredited[0].Text)}")
+                + $"so none is credited to {guid}; first: [{uncredited[0].Level} {uncredited[0].Source}] {Headline(uncredited[0].Text)}")
             : new StepResult(StepKinds.Builtin, label, Outcome.Pass, null, "0 lines" + besides);
     }
 
@@ -487,8 +487,6 @@ public sealed record Verdict(Outcome Outcome, string Reason)
             if (dot > 0) yield return (method[..dot].TrimEnd('.'), method + "()");
         }
     }
-
-    public static string FirstLine(string text) => text.Split('\n')[0].TrimEnd('\r');
 
     /// <summary>The first line with any text, for a record whose message starts with a blank line (the game logs some that way).</summary>
     public static string Headline(string text) => text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "(no message)";

@@ -408,6 +408,8 @@ public static class ScenarioFile
                         .Select(e => $"mission {mission}: {e}"));
                     units = MissionLint.ContactNames(missionJson, group: peers.Count > 0 || steamHost && !joined);
                     if (!observe && !joined) slots = MissionLint.PlayerSlots(missionJson);
+                    if (steamHost && playerAircraft is not null && slots.Count > 1)
+                        errors.Add("aircraft: an override needs exactly one playerControlled aircraft in the mission; remove the override or the extra slots");
                     aircraft = MissionLint.AircraftNames(missionJson);
                     landings = MissionLint.LandingNames(missionJson);
                     airbases = MissionLint.LandingNames(missionJson, includeShips: false);
@@ -2345,7 +2347,9 @@ public static class ScenarioFile
         string folder = dll ? Path.GetDirectoryName(full)! : full.TrimEnd('\\', '/');
         string? why = raw.Contains(':') && !Path.IsPathRooted(raw) ? $"{at}: \"{raw}\" is not a build folder, {Installed}<id> or {Content}<file> host=<guid> keys=<jsonKey>[,...]"
             : dll && !File.Exists(full) ? $"{at}: no file {full} (build the mod first)"
-            : !Directory.Exists(folder) || Directory.GetFiles(folder, "*.dll").Length == 0 ? $"{at}: no .dll in {folder} (build the mod first)" : null;
+            : !Directory.Exists(folder) || Directory.GetFiles(folder, "*.dll").Length == 0 ? $"{at}: no .dll in {folder} (build the mod first)"
+            : (Directory.GetCurrentDirectory() + Path.DirectorySeparatorChar).StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                ? $"{at}: copying {folder} would copy the run folder into its own profile; move the plugin into its own subfolder and update the path, or run from outside {folder}" : null;
         if (why is not null)
         {
             errors.Add(why);

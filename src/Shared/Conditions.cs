@@ -327,6 +327,8 @@ public sealed class EventCondition : Condition
         int end = scope.Records.Count;
         if (Name == EventNames.TrackEnd)
         {
+            bool restart = Filters.TryGetValue(EventFields.Reason, out var reason) && reason is CommandNames.Restart;
+            int missionStart = from;
             for (int i = from; i < end; i++)
             {
                 var record = scope.Records[i];
@@ -336,7 +338,10 @@ public sealed class EventCondition : Condition
                     break;
                 }
                 if (record.Kind == RecordKinds.Event && record.Text(RecordFields.Name) == EventNames.MissionRestart && record.AtOrBefore(sample))
-                    from = i + 1;
+                {
+                    from = restart ? missionStart : i + 1;
+                    missionStart = i + 1;
+                }
             }
         }
         return scope.Records.Skip(from).Take(end - from).Where(r => r.Kind == RecordKinds.Event && r.AtOrBefore(sample)
