@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using HarmonyLib;
 using NoAgenticFramework.Shared;
@@ -77,6 +78,8 @@ internal static class Handoff
 
     /// <summary>The pilot whose decision ticks the framework started; each pilot gets them once.</summary>
     static Pilot? ticking;
+    static bool soloMenu;
+    static CancellationTokenSource? decisionTicks;
 
     /// <summary>The airbase <c>fly mode=land target=</c> named, for the landing it flies; null lands at the nearest, as the game picks.</summary>
     static Airbase? landAt;
@@ -101,9 +104,11 @@ internal static class Handoff
 
     /// <summary>ai, takeoff, land or taxi while a game AI state flies the player's pilot; null while its own state does.</summary>
     public static string? Mode => pilot != null ? mode : null;
+    internal static bool Parked => parked != null;
 
-    public static void Patch(Harmony harmony)
+    public static void Patch(Harmony harmony, bool forSoloMenu = false)
     {
+        soloMenu = forSoloMenu;
         var switchState = AccessTools.DeclaredMethod(typeof(Pilot), nameof(Pilot.SwitchState));
         var eject = AccessTools.DeclaredMethod(typeof(Aircraft), nameof(Aircraft.StartEjectionSequence));
         var evade = AccessTools.DeclaredMethod(typeof(AIPilotCombatModes), "ChooseEvadeMode");
@@ -134,6 +139,11 @@ internal static class Handoff
 
         Missing = Plugin.PatchSite(harmony, "fly mode=ai|takeoff|land|taxi", () =>
         {
+            if (soloMenu)
+            {
+                Fly.gloc = AccessTools.FieldRefAccess<PilotPlayerState, GLOC>("gloc");
+                Fly.simulatedThrottle = AccessTools.FieldRefAccess<PilotPlayerState, float>("simulatedThrottle");
+            }
             usedThrottle = AccessTools.FieldRefAccess<PilotPlayerState, bool>("hasUsedThrottle");
             firstThrottleUse = AccessTools.FieldRefAccess<PilotPlayerState, Action<bool>?>("OnFirstThrottleUse");
             lastDetectionCheck = AccessTools.FieldRefAccess<MissileWarning, float>("lastDetectionCheck");
@@ -146,13 +156,15 @@ internal static class Handoff
             pathNodes = AccessTools.FieldRefAccess<PathfindingAgent, List<RoadPathfinding.Node>>("nodes");
             harmony.Patch(switchState, prefix: new HarmonyMethod(typeof(Handoff), nameof(SwitchPrefix)));
             harmony.Patch(eject, prefix: new HarmonyMethod(typeof(Handoff), nameof(EjectPrefix)));
-            harmony.Patch(evade, prefix: new HarmonyMethod(typeof(Handoff), nameof(EvadePrefix)));
             harmony.Patch(tilt, prefix: new HarmonyMethod(typeof(Handoff), nameof(TiltPrefix)));
             harmony.Patch(taxiUpdate, postfix: new HarmonyMethod(typeof(Handoff), nameof(TaxiCapPostfix)));
+            if (soloMenu) return;
+            harmony.Patch(evade, prefix: new HarmonyMethod(typeof(Handoff), nameof(EvadePrefix)));
             harmony.Patch(landSearch, prefix: new HarmonyMethod(typeof(Handoff), nameof(LandSearchPrefix)), finalizer: new HarmonyMethod(typeof(Handoff), nameof(LandSearchFinalizer)));
             harmony.Patch(nearestAirbase, postfix: new HarmonyMethod(typeof(Handoff), nameof(NearestAirbasePostfix)));
         }, switchState, eject, evade, tilt, taxiUpdate, landSearch, nearestAirbase);
 
+        if (soloMenu) return;
         var usage = AccessTools.DeclaredMethod(typeof(Airbase), nameof(Airbase.RpcRegisterUsage));
         var usageLocal = typeof(Airbase).GetMethods(AccessTools.all).FirstOrDefault(m => m.Name.StartsWith("UserCode_RpcRegisterUsage", StringComparison.Ordinal));
         Plugin.PatchSite(harmony, "the game's taxi AI on a client (Airbase.RpcRegisterUsage or its UserCode method)", () =>
@@ -478,6 +490,13 @@ internal static class Handoff
         var p = pilot ?? parked;
         pilot = parked = null;
         landAt = null;
+        if (decisionTicks != null)
+        {
+            decisionTicks.Cancel();
+            decisionTicks.Dispose();
+            decisionTicks = null;
+            ticking = null;
+        }
         try
         {
             if (p == null || p.aircraft == null) return;
@@ -613,9 +632,11 @@ internal static class Handoff
         }
 
         ticking = p;
+        if (soloMenu) decisionTicks = CancellationTokenSource.CreateLinkedTokenSource(p.destroyCancellationToken);
         foreach (var (interval, method) in Ticks)
         {
-            p.StartSlowUpdateDelayed(interval, AccessTools.MethodDelegate<Action>(AccessTools.DeclaredMethod(typeof(Pilot), method), p));
+            p.StartSlowUpdateDelayed(interval, AccessTools.MethodDelegate<Action>(AccessTools.DeclaredMethod(typeof(Pilot), method), p),
+                decisionTicks?.Token ?? default);
         }
     }
 
@@ -638,7 +659,7 @@ internal static class Handoff
     {
         if (pilot == null || __instance != pilot)
         {
-            return state is not AIPilotLandingState || !GameAi.Guiding(__instance);
+            return soloMenu || state is not AIPilotLandingState || !GameAi.Guiding(__instance);
         }
 
         string from = __instance.GetCurrentState(), to = state?.GetType().Name ?? "no state";
@@ -681,7 +702,7 @@ internal static class Handoff
                     ac.SetGear(deployed: false);
                 }
 
-                Fly.Engage(ac, hold.Alt, hold.Hdg, hold.Throttle);
+                if (!soloMenu) Fly.Engage(ac, hold.Alt, hold.Hdg, hold.Throttle);
                 return false;
             case (CommandArgs.ModeLand, AIPilotTaxiState):
             case (CommandArgs.ModeTaxi, AIPilotTakeoffState or PilotParkedState):
