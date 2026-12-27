@@ -32,6 +32,7 @@ internal static class InputController
     static CustomController? controller;
     static string[] actions = new string[0];
     static bool ignoredUnfocused;
+    static int activePresses;
     static Action? firstWrite;
     static int madeFrame;
     static int scrollFramesLeft;
@@ -58,7 +59,8 @@ internal static class InputController
         }
 
         // InputLock keeps the physical maps off while the focus gate is lifted.
-        ReInput.configuration.ignoreInputWhenAppNotInFocus = !down && ignoredUnfocused;
+        activePresses += down ? 1 : -1;
+        ReInput.configuration.ignoreInputWhenAppNotInFocus = activePresses == 0 && ignoredUnfocused;
         Action write = axis
             ? () => controller!.SetAxisValue(Array.IndexOf(ActRules.AxisActions, action), down ? value : 0)
             : () => controller!.SetButtonValue(index * 2 + (value > 0 ? 0 : 1), down);
