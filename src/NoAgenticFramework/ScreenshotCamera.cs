@@ -110,8 +110,6 @@ internal static class ScreenshotCamera
         }
 
         var previous = shot;
-        shot = null;
-        cockpit = null;
         if (args[A.Mode] == A.ModeCockpit && CockpitMissing.Length > 0)
         {
             return Plugin.Refuse($"camera mode=cockpit is disabled: {CockpitMissing} is missing in this game build");
@@ -131,6 +129,7 @@ internal static class ScreenshotCamera
                 return Plugin.Refuse("the game's map isn't loaded: wait for ready");
             }
 
+            LetGo();
             map.Maximize();
             return Plugin.Ok();
         }
@@ -183,6 +182,7 @@ internal static class ScreenshotCamera
             }
 
             next.TurnStep = next.FromTurn * Quaternion.Inverse(previousRot);
+            LetGo();
             cam.SetCameraPosition(next.At, next.Look);
             cam.cameraVelocity = Vector3.zero; // a cockpit leaves its aircraft's velocity here, which the free camera would coast on
             Keep(next);
@@ -202,6 +202,7 @@ internal static class ScreenshotCamera
         }
 
         bool inCockpit = args[A.Mode] is A.ModeGame or A.ModeCockpit;
+        LetGo();
         cam.SetFollowingUnit(unit);
         cam.SwitchState(inCockpit ? cam.cockpitState : cam.controlledState);
         if (args[A.Mode] == A.ModeCockpit)

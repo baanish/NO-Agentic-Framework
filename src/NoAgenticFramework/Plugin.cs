@@ -528,6 +528,7 @@ public sealed class Plugin : BaseUnityPlugin
     void BeginRestart()
     {
         restarting = true;
+        frozenFrom = null;
         Tracking.Forget(trace!);
     }
 
@@ -1101,7 +1102,7 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         // The owner's own panel buttons still go; the runner's would fight the owner's hands.
-        if (handedOff && name is CommandNames.Respawn or CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Time or CommandNames.Freeze or CommandNames.Unfreeze or CommandNames.Hangar or CommandNames.Input)
+        if (handedOff && !Panel.Sending && name is CommandNames.Respawn or CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Time or CommandNames.Freeze or CommandNames.Unfreeze or CommandNames.Hangar or CommandNames.Input)
             return Refuse($"the person has the staged scene, so {name} is disabled; use the game's controls, or stop and launch --stage again");
         if (takenOver && !Panel.Sending && name is CommandNames.Respawn or CommandNames.Fly or CommandNames.Act or CommandNames.Camera or CommandNames.Video or CommandNames.Hangar or CommandNames.ConfigMenu or CommandNames.Input)
         {

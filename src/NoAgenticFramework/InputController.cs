@@ -32,6 +32,8 @@ internal static class InputController
     static CustomController? controller;
     static string[] actions = new string[0];
     static bool ignoredUnfocused;
+    static int activePresses;
+    static bool zoomPressed;
     static Action? firstWrite;
     static int madeFrame;
     static int scrollFramesLeft;
@@ -57,19 +59,25 @@ internal static class InputController
             return $"hold={action} is not an action of this game build's Rewired (valid: {string.Join(", ", actions)})";
         }
 
+        if (action == ZoomView)
+        {
+            if (down && zoomPressed) return "Zoom View is in use: wait for the hold or scroll to end";
+            zoomPressed = down;
+        }
+
         // InputLock keeps the physical maps off while the focus gate is lifted.
-        ReInput.configuration.ignoreInputWhenAppNotInFocus = !down && ignoredUnfocused;
+        activePresses += down ? 1 : -1;
+        ReInput.configuration.ignoreInputWhenAppNotInFocus = activePresses == 0 && ignoredUnfocused;
         Action write = axis
             ? () => controller!.SetAxisValue(Array.IndexOf(ActRules.AxisActions, action), down ? value : 0)
             : () => controller!.SetButtonValue(index * 2 + (value > 0 ? 0 : 1), down);
 
         // Rewired never reports a press written in the frame its controller was made (GetButtonDown stays false), so the
         // first press waits for the next frame.
-        firstWrite = null;
-        if (made)
+        if (made || firstWrite != null)
         {
-            madeFrame = UnityEngine.Time.frameCount;
-            firstWrite = write;
+            if (made) madeFrame = UnityEngine.Time.frameCount;
+            firstWrite += write;
             return null;
         }
 
