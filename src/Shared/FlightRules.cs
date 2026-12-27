@@ -103,7 +103,7 @@ public static class FlightRules
 
         // Read as the plugin reads them, as floats, so a number past a float's range or too small for one is refused here.
         static bool Finite(string text, out float n) =>
-            float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out n) && !float.IsNaN(n) && !float.IsInfinity(n);
+            float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out n) && float.IsFinite(n);
 
         if (!Finite(agl, out float aglM) || aglM <= 0 || aglM > FaceMaxAglM)
         {

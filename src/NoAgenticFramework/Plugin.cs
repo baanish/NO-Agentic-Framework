@@ -1077,24 +1077,12 @@ public sealed class Plugin : BaseUnityPlugin
             return Refuse($"unknown argument {unknown} (valid: {string.Join(", ", valid)})");
         }
 
-        if ((group?.Role == GroupRules.Client || remote is { Joining: true })
-            && CommandNames.ClientRefusal(name, args.ContainsKey(CommandArgs.Service)) is { } clientError)
-            return Refuse(clientError);
-
-        if (group != null && GroupRules.Refusal(group.Role, name) is { } refused)
-        {
-            return Refuse(refused);
-        }
-
-        if (remote is { Joining: true } && JoinRules.Refusal(name) is { } refusedJoined)
-        {
-            return Refuse(refusedJoined);
-        }
-
-        if (remote is { Joining: false } && name == CommandNames.Restart)
-        {
-            return Refuse(JoinRules.SteamHostRestartRefusal);
-        }
+        string? refusal = (group?.Role == GroupRules.Client || remote is { Joining: true }
+            ? CommandNames.ClientRefusal(name, args.ContainsKey(CommandArgs.Service)) : null)
+            ?? (group != null ? GroupRules.Refusal(group.Role, name) : null)
+            ?? (remote is { Joining: true } ? JoinRules.Refusal(name) : null)
+            ?? (remote is { Joining: false } && name == CommandNames.Restart ? JoinRules.SteamHostRestartRefusal : null);
+        if (refusal != null) return Refuse(refusal);
 
         if (name != CommandNames.Ready && name != CommandNames.Ping && name != CommandNames.Quit && Gate(out string why) != GateStates.Active)
         {

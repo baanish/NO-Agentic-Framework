@@ -69,7 +69,7 @@ public static class HangarRules
         P(Aircraft, SampleFields.Count), P(Liveries, SampleFields.Count), P(Weapons, SampleFields.Count), P(FuelFrac), P(Allocation), P(Cost),
     };
 
-    public static readonly string BlockedPath = P(Blocked), OpenPath = P(IsOpen), LiveryLoadingPath = P(LiveryLoading);
+    public static readonly string BlockedPath = P(Blocked), LiveryLoadingPath = P(LiveryLoading);
 
     /// <summary>Why <paramref name="args"/> are not one whole hangar action, or null when they are.</summary>
     public static string? ArgsError(IReadOnlyDictionary<string, string> args)

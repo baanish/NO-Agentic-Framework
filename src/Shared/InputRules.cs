@@ -120,13 +120,6 @@ public static class InputRules
     public static int PointerFrame(int frame, IEnumerable<int> mouseUps) =>
         mouseUps.Where(up => up != int.MaxValue && up > frame).Select(up => up + 1).DefaultIfEmpty(frame + 1).Max();
 
-    /// <summary>
-    /// Whether a scroll reaches Zoom View, the game's wheel action: only while one of the player's Rewired Mouse maps is on and
-    /// binds it, as a person's wheel does. The game's chat box switches every Mouse map off while it is open
-    /// (ChatBox.OnEnable), and a mod that takes the wheel for its own UI does the same.
-    /// </summary>
-    public static bool WheelZoomsView(IEnumerable<(bool Enabled, bool BindsZoomView)> mouseMaps) => mouseMaps.Any(m => m.Enabled && m.BindsZoomView);
-
     /// <summary>A place as screen pixels, or null for a UI graphic's name.</summary>
     public static (float X, float Y)? Pixels(string at)
     {
@@ -208,19 +201,15 @@ public static class InputRules
             return drag ? "drag=<x>,<y>|unit:<name>|<UI name> takes from=<x>,<y>|unit:<name>|<UI name>" : "pointer=<x>,<y>|unit:<name>|<UI name>|off";
         }
 
-        if ((action == CommandArgs.Pointer || drag) && new[] { value, args.TryGetValue(CommandArgs.From, out var on) ? on : "" }.FirstOrDefault(at => MapIconUnit(at) == "") is { } noUnit)
+        if (action == CommandArgs.Pointer || drag)
         {
-            return $"{noUnit} names no unit: unit:<UniqueName> or unit:own";
-        }
-
-        if ((action == CommandArgs.Pointer || drag) && new[] { value, args.TryGetValue(CommandArgs.From, out var start) ? start : "" }.FirstOrDefault(at => at.Contains(',') && Pixels(at) is null) is { } bad)
-        {
-            return $"{bad}: <x>,<y> in screen pixels, or a UI graphic's name";
-        }
-
-        if ((action == CommandArgs.Pointer || drag) && new[] { value, args.TryGetValue(CommandArgs.From, out var named) ? named : "" }.Select(NthError).FirstOrDefault(e => e is not null) is { } uncounted)
-        {
-            return uncounted;
+            var places = new[] { value, args.TryGetValue(CommandArgs.From, out var start) ? start : "" };
+            if (places.FirstOrDefault(at => MapIconUnit(at) == "") is { } noUnit)
+                return $"{noUnit} names no unit: unit:<UniqueName> or unit:own";
+            if (places.FirstOrDefault(at => at.Contains(',') && Pixels(at) is null) is { } bad)
+                return $"{bad}: <x>,<y> in screen pixels, or a UI graphic's name";
+            if (places.Select(NthError).FirstOrDefault(e => e is not null) is { } uncounted)
+                return uncounted;
         }
 
         foreach (var (modifier, endpoint) in new[] { (CommandArgs.Anchor, action), (CommandArgs.FromAnchor, CommandArgs.From) })

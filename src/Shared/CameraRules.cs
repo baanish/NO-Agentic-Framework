@@ -23,7 +23,6 @@ public static class CameraRules
             return (1, 0);
         }
 
-        elapsed = Math.Max(0, elapsed);
         float t = elapsed / duration;
         return (t * t * (3 - 2 * t), elapsed * (1 - t) * (1 - t));
     }

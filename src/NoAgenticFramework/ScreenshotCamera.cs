@@ -185,7 +185,8 @@ internal static class ScreenshotCamera
             LetGo();
             cam.SetCameraPosition(next.At, next.Look);
             cam.cameraVelocity = Vector3.zero; // a cockpit leaves its aircraft's velocity here, which the free camera would coast on
-            Keep(next);
+            shot = next;
+            Hold();
             return Plugin.Ok();
         }
 
@@ -227,12 +228,6 @@ internal static class ScreenshotCamera
             var frame = Frame(next, unit.transform.rotation);
             var local = Quaternion.Inverse(frame) * fromRot;
             (next.FromPos, next.FromUp) = (Quaternion.Inverse(frame) * (fromPos - unit.transform.position), local * Vector3.up);
-            if (next.FromPos.sqrMagnitude == 0f)
-            {
-                // A start on the unit's origin has no direction to look back along: start a hair out toward the end pose instead.
-                next.FromPos = Quaternion.Inverse(frame) * End(next) * new Vector3(0f, 0f, -Mathf.Min(0.1f, next.DistanceM));
-            }
-
             var centred = Centred(next.FromPos, next.FromUp);
             next.FromTurn = Quaternion.Inverse(centred) * local;
             var priorFrame = Tracked(unit) ? Frame(next, last.Frame) : frame;
@@ -245,7 +240,8 @@ internal static class ScreenshotCamera
             next.OrbitStep = centred * Quaternion.Inverse(priorCentred);
             next.UpStep = local * Quaternion.Inverse(priorLook);
             next.TurnStep = next.FromTurn * Quaternion.Inverse(priorTurn);
-            Keep(next);
+            shot = next;
+            Hold();
         }
 
         return Plugin.Ok();
@@ -263,12 +259,6 @@ internal static class ScreenshotCamera
             : pick is { } none ? $"{none.Faction} has no live {none.Type} (truth.factions.{none.Faction}.alive lists what it has)"
             : "not a live unit's UniqueName (own is the player)";
         return unit != null && !unit.disabled ? unit : null;
-    }
-
-    static void Keep(Shot next)
-    {
-        shot = next;
-        Hold();
     }
 
     /// <summary>The owner took over: a held shot or a cockpit look stops holding its pose, so the owner's own view moves.</summary>
