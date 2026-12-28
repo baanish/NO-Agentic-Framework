@@ -43,7 +43,9 @@ For new installs, use Blueprinter 2.2.1 and Unity 6000.3.28f1 ([setup.md](refere
    not after every push. A change with nothing to look at needs no screenshot. For your own review,
    run `python tools/screenshot_strip.py <run>/review <before.png> <after.png> --crop 100 50 240 80`
    from the framework checkout (Pillow; left, top, width, height in pixels). Open the returned
-   strip first, then the native crops. Open an original only for detail they miss. Offline success
+   strip first, then the native crops. Open an original only for detail they miss.
+   To compare the same views across builds, make
+   [labelled sheets](reference/finishing-a-model.md#4-check-it-in-game). Offline success
    proves logic only. When NO-Agentic-Framework can't run on the machine, follow
    [reference/testing.md](reference/testing.md#when-the-framework-cant-run-here).
 9. **Cite, then change.** Name the decompiled `file:line` or asset behind every game fact you state.

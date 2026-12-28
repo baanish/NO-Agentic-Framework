@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 
 def fixture(name):
@@ -61,6 +61,54 @@ class ScreenshotStripTests(unittest.TestCase):
         result = self.invoke(output, self.source, small)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Crop exceeds", result.stderr)
+        self.assertFalse(output.exists())
+
+    def test_named_sheets_preserve_labels_order_and_native_pixels(self):
+        tool = Path(__file__).with_name("screenshot_strip.py")
+        runs = []
+        labels = ["Old", "New", "Stock"]
+        names = ["tail.png", "nose.png"]
+        for index, label in enumerate(labels):
+            run = self.root / label
+            (run / "shots").mkdir(parents=True)
+            runs.extend(["--run", label, run])
+            for view, name in enumerate(names):
+                image = Image.new("RGB", (110, 12), (index, view, 128))
+                image.putpixel((8, 5), (255, 255, 255))
+                image.save(run / "shots" / name)
+
+        for folder, flags, box in [("full", [], (0, 0, 110, 12)),
+                                   ("detail", ["--crop", "5", "3", "100", "6"], (5, 3, 105, 9))]:
+            output = self.root / folder
+            result = subprocess.run([sys.executable, tool, output, *runs, *flags],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            width, height = box[2] - box[0], box[3] - box[1]
+            for name in names:
+                with Image.open(output / name) as sheet:
+                    self.assertEqual(sheet.size, (3 * width, 48 + height))
+                    for index, label in enumerate(labels):
+                        left = index * width
+                        header = Image.new("RGB", (width, 48))
+                        ImageDraw.Draw(header).text((8, 8), label, font=ImageFont.load_default(size=24))
+                        self.assertEqual(sheet.crop((left, 0, left + width, 48)), header)
+                        with Image.open(self.root / label / "shots" / name) as source:
+                            self.assertEqual(sheet.crop((left, 48, left + width, sheet.height)), source.crop(box))
+
+    def test_shot_only_in_second_run_names_the_missing_run(self):
+        for run in ["first", "second"]:
+            shots = self.root / run / "shots"
+            shots.mkdir(parents=True)
+            Image.new("RGB", (10, 10)).save(shots / "nose.png")
+        Image.new("RGB", (10, 10)).save(self.root / "second" / "shots" / "tail.png")
+        output = self.root / "review"
+        result = subprocess.run(
+            [sys.executable, Path(__file__).with_name("screenshot_strip.py"), output,
+             "--run", "Old", self.root / "first", "--run", "New", self.root / "second"],
+            capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("first", result.stderr)
+        self.assertIn("tail.png", result.stderr)
         self.assertFalse(output.exists())
 
 

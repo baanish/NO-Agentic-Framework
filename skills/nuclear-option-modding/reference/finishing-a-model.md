@@ -170,7 +170,8 @@ Use Blender renders to compare ideas, then judge the result in game. Joints that
 renders were hard to see in flight.
 
 1. Write one scenario to freeze the unit and capture every view. Run it on the old build, the new
-   build and the stock unit. Change only the build folder, or the `aircraft` key for the stock unit.
+   build and the stock unit. Change the build path in `plugins` between runs. For stock, remove
+   the mod entry and set `aircraft` to the stock key. Keep the shot names and cameras the same.
 
    ```jsonc
    { "freeze": {} },
@@ -190,16 +191,17 @@ renders were hard to see in flight.
 3. Start at the player's usual viewing distance, then take close shots. The twin jet used 22 m and
    13 m. The small jet used 25 m, 8 m and about 3 m. The bombers used 150 m, whole-aircraft views
    and close views.
-4. To crop every shot the same way, use
+4. Compare two or three finished runs side by side with
    [screenshot_strip.py](https://github.com/baanish/NO-Agentic-Framework/blob/main/tools/screenshot_strip.py)
-   in the framework checkout. Give the left edge, top edge, width and height in pixels.
-   The crop must fit inside the shots. This one is for shots taken with `--resolution 3840x2160`:
+   in the framework checkout (Pillow 10.1+). Give each run a label and its folder. This example
+   crops shots taken at `--resolution 3840x2160` (left, top, width and height in pixels):
 
    ```sh
-   python tools/screenshot_strip.py <run>/review <old.png> <new.png> <stock.png> --crop 1352 500 1136 1160
+   python tools/screenshot_strip.py review --run Old <old-run> --run New <new-run> --run Stock <stock-run> --crop 1352 500 1136 1160
    ```
 
-   Check the native crops at 100%. Two checks missed bad seams in smaller pictures.
+   Open `review/rear_quarter.png` and the other sheets at 100%. Omit `--crop` for whole frames.
+   Two checks missed bad seams in smaller pictures.
 5. Compare the new maps with the old ones. List every texel that changed outside the intended areas.
 6. Do the [blind check](aircraft-art.md#blind-check-before-the-user-sees-art), then show the user.
 7. Compare triangle counts with the [stock table](aircraft-art.md#whole-aircraft-triangle-counts).

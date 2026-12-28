@@ -1891,6 +1891,11 @@ Truth paths read what no player sees.
   with the `original` and `crop` paths. Open `strip.png` first: each numbered preview fits 480 by
   270 pixels. Check detail in the matching native crops. The full-size originals stay in the run
   folder for anything the crops miss.
+- To compare two or three finished runs (Pillow 10.1+), use
+  `python tools/screenshot_strip.py review --run Old <old-run> --run New <new-run>`.
+  For each `shots/<name>.png`, this writes `review/<name>.png` with labelled columns in command
+  order at native size. Every run must have the same shot names. Add `--crop X Y WIDTH HEIGHT`
+  to show the same area of every shot.
 - Screenshots include chat by default. Use `{ "screenshot": { "name": "map", "hide_chat": true } }`
   or `no-agentic call screenshot name=map hide_chat=true` to omit the local message panel (chat,
   game messages and kill feed) for that frame. The panel returns as soon as the frame is captured.
