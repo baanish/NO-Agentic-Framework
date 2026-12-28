@@ -192,7 +192,8 @@ renders were hard to see in flight.
    and close views.
 4. To crop every shot the same way, use
    [screenshot_strip.py](https://github.com/baanish/NO-Agentic-Framework/blob/main/tools/screenshot_strip.py)
-   in the framework checkout. Give the left edge, top edge, width and height in pixels:
+   in the framework checkout. Give the left edge, top edge, width and height in pixels.
+   The crop must fit inside the shots. This one is for shots taken with `--resolution 3840x2160`:
 
    ```sh
    python tools/screenshot_strip.py <run>/review <old.png> <new.png> <stock.png> --crop 1352 500 1136 1160
