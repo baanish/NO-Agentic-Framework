@@ -110,6 +110,8 @@ Open the reference the moment its line applies. Each one starts by saying what i
   [reference/ground-vehicles.md](reference/ground-vehicles.md).
 - Modelling, detailing, texturing, baking or exporting art, an art pass that runs longer than 10
   minutes, or showing art to the user: [reference/aircraft-art.md](reference/aircraft-art.md).
+- Taking a plain model to a finished one, or a finished one still looks low poly, too clean or too
+  dirty: [reference/finishing-a-model.md](reference/finishing-a-model.md).
 - Sourcing, making or replacing any sound: [reference/audio.md](reference/audio.md).
 - Testing in game, writing or trusting a test, or handing a build to the user to play:
   [reference/testing.md](reference/testing.md).

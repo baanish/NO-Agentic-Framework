@@ -6,6 +6,9 @@ bakes, the time one art pass takes, review images, the blind check before the us
 exports. Read it before you model, detail, texture, bake or export anything, when an art pass runs
 longer than 10 minutes, and before you show art to the user.
 
+The order of work after the shape is approved, with the numbers and mistakes from four aircraft, is in
+[finishing-a-model.md](finishing-a-model.md).
+
 ## Approve the shape before detail
 
 - When a request adds or changes a shape, layout, mechanism motion or deployable system, first send
