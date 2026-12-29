@@ -132,7 +132,8 @@ code reading or a worker's claim not yet seen in game, as "Inferred" does elsewh
 ## Game AI
 
 - An airborne aircraft with a faction starts combat AI; a factionless one is an inert target.
-  Aircraft ignore the waypoint orders ground vehicles and ships take.
+  Aircraft ignore the waypoint orders [ground vehicles](ground-vehicles.md#roads-and-firing-spots)
+  and [ships](ships.md#orders-and-speed) take.
 - The combat AI's real target is its `currentTarget`. `Pilot.GetPrimaryTarget` stays null because
   nothing calls `SetPrimaryTarget`.
 - Give a combat AI under test a target and a usable runway: with no target for 15 s it heads home,

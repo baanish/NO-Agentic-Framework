@@ -4,20 +4,19 @@ Use these steps to finish an approved plain model and compare it with a stock un
 you add detail, paint or weather the model. If it still looks low poly, too clean or too dirty,
 check the mistakes at the end.
 
-Every number is what worked on one of four aircraft, not a rule:
+The aircraft settings are examples, not rules:
 
 - The small jet is a single-engine fighter.
 - The twin jet is a twin-engine fighter with canards.
 - The large bomber and the larger bomber both have big bays and wheel wells. The larger bomber has
   six engines.
 
-For a vehicle or boat, the order should still work, but take your own measurements. All four
-examples are aircraft. See [aircraft-art.md](aircraft-art.md) for shape approval, panel lines,
-baking and export.
+For a [truck or ship](#truck-and-ship-surfaces), compare with the stock meshes below. See
+[aircraft-art.md](aircraft-art.md) for shape approval, panel lines, baking and export.
 
 ## The order
 
-1. Get the plain shape approved, then fly or drive it in game.
+1. Get the plain shape approved, then fly, drive or sail it in game.
 2. Fix shading, gaps and facets on the plain model.
 3. Measure texture density, smoothness and brightness on a stock unit of the same class.
 4. List each detail and its purpose on one sheet. Get it approved with the panel plan.
@@ -115,6 +114,38 @@ The result tells you how much detail the texture can show:
   used heads near 23 mm and let the rows fade with distance.
 - Stock jets measured 108 to 132 texels per metre.
 
+### Truck and ship surfaces
+
+Measure each material separately. These are stock mesh sections in `resources.assets` on 0.35.4
+(build 27635720), not whole units or settings tested in game. For each mesh and material pair,
+sum triangle area in UV0 scaled to colour-map pixels, divide by summed triangle area in square
+metres at prefab scale, then take the square root. Count reused UVs on every face. This gives an
+average density; use the edge method above for a particular seam.
+
+| Prefab | Mesh / material | Colour map | Texels per metre | Triangles |
+| --- | --- | ---: | ---: | ---: |
+| `HLT-M` | `HLT_chassis` / `HLT_skin` | 1024 square | 95 | 2,094 |
+| `HLT-M` | `HLT_container` / `HLT_container` | 512 square | 61 | 924 |
+| `Truck2-MLRS` | `truck2_3axle` / `truck2` | 1024 square | 90 | 2,122 |
+| `Truck2-MLRS` | `truck2_wheels` / `truck2` | 1024 square | 103 | 200 |
+| `Truck2-MLRS` | `truck2_wheels` / `truck_tire1` | 256 x 512 | 300 | 400 |
+| `PatrolBoat1` | `patrolBoat1_main` / `PatrolBoat1` | 1024 square | 35 | 732 |
+| `Destroyer1` | `destroyer1_hull_CF` / `destroyer1_plating` | 1024 square | 105 | 408 |
+| `Destroyer1` | `destroyer1_hull_CF` / `destroyer1_deck` | 1024 square | 55 | 10 |
+
+Use those differences to plan the close and far views (suggested checks, not tested finishes):
+
+- **Wheels.** `Truck2-MLRS` draws the wheel mesh three times. The table counts one pair. Keep the
+  tyre outline round, put tread relief on the tyre map and check all axles at
+  [rest height](ground-vehicles.md#suspension). A larger cab map won't sharpen the tread.
+- **Plates and decks.** Keep a real plate corner sharp instead of smoothing it like a wing join.
+  A 20 mm line on the two destroyer sections above averages 2.1 texels on the plating but only
+  1.1 on deck. Check the deck from above before darkening every joint.
+- **Railings and waterline.** Model the gaps you see against the sky. At the
+  [far model switch](ships.md#far-model-and-texture-budget), check whether the rails turn into a
+  solid stripe. Check the waterline broadside at rest and in a turn before painting a wear band.
+  Use the [floating hull](ships.md#float-the-hull), not the model origin, as the reference.
+
 ### Build the finish in this order
 
 1. **Flat faces.** Keep panel faces flat in the normal map. Turning paint grain into bumps made a
@@ -171,7 +202,12 @@ renders were hard to see in flight.
 
 1. Write one scenario to freeze the unit and capture every view. Run it on the old build, the new
    build and the stock unit. Change the build path in `plugins` between runs. For stock, remove
-   the mod entry and set `aircraft` to the stock key. Keep the shot names and cameras the same.
+   the mod entry and set `aircraft` to the stock key for a player aircraft. For a truck or ship,
+   change the type in the mission or `spawn` step instead. Use its `UniqueName` or spawn name
+   as the camera `target` and check `truth.units.<name>.alive` instead of `own.alive`. Keep the
+   comparison mission to 32 named units or fewer. In a larger mission, `truth.units` can omit
+   the target even if the camera finds it, so the wait below can time out. Keep the shot names
+   and cameras the same.
 
    ```jsonc
    { "freeze": {} },
@@ -183,8 +219,10 @@ renders were hard to see in flight.
    ```
 
    [freeze_capture.scenario.jsonc](https://github.com/baanish/NO-Agentic-Framework/blob/main/examples/camera/freeze_capture.scenario.jsonc)
-   is a complete example. An attached camera always looks at the unit's origin. To frame one part,
-   narrow `fov_deg` and crop.
+   is a complete example. For an enemy, wait for an accurate track before attaching the camera.
+   An attached camera looks at the unit's origin. For an off-centre part
+   on a frozen unit, place a `free` camera by global position, heading and pitch instead. To keep
+   the view after a unit dies, leave `look_at` out.
 2. Use noon light, clear weather and High textures. Set `timeOfDay` in the mission file. Low
    textures and shade have both made good paint look wrong. For a belly or bay, turn the unit to
    the sun and leave the paint alone.
@@ -204,7 +242,8 @@ renders were hard to see in flight.
    Two checks missed bad seams in smaller pictures.
 5. Compare the new maps with the old ones. List every texel that changed outside the intended areas.
 6. Do the [blind check](aircraft-art.md#blind-check-before-the-user-sees-art), then show the user.
-7. Compare triangle counts with the [stock table](aircraft-art.md#whole-aircraft-triangle-counts).
+7. Compare like counts: [whole aircraft](aircraft-art.md#whole-aircraft-triangle-counts) or
+   [matching truck or ship sections](#truck-and-ship-surfaces).
    Measure frame time once on the final build. See [performance.md](performance.md).
    The bombers ran uncapped with 12 aircraft for 15 seconds with the bays shut and 15 with them
    open. The build order was old, new, new, old. The test showed no clear cost. Two runs of the same

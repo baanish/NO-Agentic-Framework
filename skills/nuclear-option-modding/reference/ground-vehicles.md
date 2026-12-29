@@ -1,18 +1,19 @@
 # Ground vehicles
 
-Covers building or changing a tank, IFV, truck, trailer or mobile SAM: mass, suspension, colliders,
-turrets, detectors, and the parachute rig that lets it be airdropped. Read it before you build or
-change a ground unit, and when one sinks, floats, won't aim or can't be dropped.
+Covers building or changing a tank, IFV, truck, trailer or mobile SAM. Read it when one rides wrong,
+won't move, fire or reload, or can't be dropped. [Ships and boats](ships.md) use the same turrets
+and launchers but different movement and damage rules.
 
 Citations are the decompiled 0.35.4 game (Steam build 27635720); the job files are under
 `NuclearOption.Jobs/`. Stock values are read from that build's vehicle prefabs. "(Computed)" marks a
-number worked out from the code and those values, not measured in game. The gun's sounds are in
-[audio.md](audio.md#gun-sounds).
+number worked out from the code and those values, not measured in game. The clearance, rack,
+driving, convoy and rearm checks below are based on code and prefabs, not in-game tests.
+For gun sounds see [audio.md](audio.md#gun-sounds).
 
 ## Mass is the sum of the parts
 
 - `GroundVehicle` has no mass field. When the game loads, each definition's `mass` is overwritten
-  with the sum of every `UnitPart.mass` in its prefab, and at spawn the vehicle writes that number
+  with the sum of `UnitPart.mass` on the prefab root and active children. The vehicle writes it
   to its Rigidbody (`Encyclopedia.cs:107-126`, `UnitDefinition.cs:165-168`, `Unit.cs:691-700`,
   `GroundVehicle.cs:1236`). Blueprinter runs the same step for a mod's units and logs
   `CacheMass failed for <name>` when it throws.
@@ -96,10 +97,10 @@ on the elevation pivot.
   (`Turret.cs:191-204`).
 - The gun elevates only once the turret is within 45 degrees of the target, and never when
   `minElevation` equals `maxElevation` (`Turret.cs:793`).
-- It fires when the total aiming error is under 1 degree for longer than `lockTime`, the target is
-  inside the weapon's `targetRequirements.maxRange`, and nothing blocks the first 200 m along the
-  barrel (`Turret.cs:814,899-906`). `firesWithoutAiming` skips the obstacle check.
-- Crew skill divides `lockTime` and multiplies `traverseRate` (`Turret.cs:205-215`).
+- For an aimed shot, keep the total error under 1 degree for longer than `lockTime`. The station
+  must be ready and the enemy inside `targetRequirements.maxRange` (`Turret.cs:814,891-906`).
+  Skill divides `lockTime` and multiplies `traverseRate`, with floors on skill of 0.1 and 0.33
+  respectively (`Turret.cs:205-215`).
 - A turret switches itself off with no target detectors and no `FireControl`, unless its mode is
   `datalink` or `fireSupport` (`Turret.cs:863-868`). 25 of the 36 stock turrets use
   `assignedTargetDetectors`.
@@ -107,6 +108,90 @@ on the elevation pivot.
 Typical stock gun turret: 45 deg/s traverse, 30 deg/s elevation, -15 to 45 degrees for an
 anti-aircraft gun and -5 to 30 for a machine gun. `HLT-MArt`, the artillery truck, turns at 25 and
 20 deg/s, elevates from -2 to 60 degrees and finds targets by `datalink`.
+
+### Muzzle and cab clearance
+
+Sweep the barrel past both cab corners at the lowest permitted elevation and through recoil. Keep
+blocked directions out of `firingCones`: the turret checks the target direction before scoring it,
+then checks the aim vector (`Turret.cs:471-480,766-779`). Check a second, clear target too.
+
+The last obstacle check is a line, not the barrel's volume. It starts at `elevationTransform`,
+looks 200 m forward and blocks only a hit closer than `targetRange - target.maxRadius - 50` metres.
+`firesWithoutAiming` skips both aiming and that line (`Turret.cs:759-765,903-906`). Place the
+`Gun.muzzles` at the bore exits, facing along the barrels. Check the flash separately: the gun plays
+`muzzleParticles` but fires from the muzzle transforms (`Gun.cs:636-674`).
+
+## Launcher racks
+
+Start with `Truck2-MLRS`: one `MissileLauncher` on `launcherElevation`, 18 rounds, 18 launch points.
+Use one launcher for a rack that fires one round at a time. `WeaponStation.Fire` calls **every**
+attached weapon in the station (`WeaponStation.cs:592-624`).
+
+- Set `ammo` before enabling the launcher. It saves that as full capacity and deactivates every
+  `launchTransforms` object. Use empty markers, not the tubes or covers
+  (`MissileLauncher.cs:55-79`).
+- Put the markers in firing order. They wrap independently of ammo. An empty array uses the
+  launcher's local XY grid, starting at the origin, columns first. Set positive `cellColumns` and
+  `cellRows` and the game's spelling `cellSeperation`. The grid resets **after** the index exceeds
+  the cell count, so the first cell repeats at the wrap (`MissileLauncher.cs:95-112`).
+- Check the [exit from each tube](ships.md#check-the-exit), including the shot after a partial
+  reload. Reloading clears `reloadingAmmo` before subtracting it from `currentCell`, so it doesn't
+  rewind the rack (`MissileLauncher.cs:161-163`).
+
+## Roads and firing spots
+
+Give a moving truck a destination through `UnitCommand.SetDestination`. The vehicle uses the road
+network, ignores a new destination on a bridge and adjusts a player's point to dry ground
+(`GroundVehicle.cs:1036-1055`). Check these separately:
+
+- **Hold position.** `SetHoldPosition(true)` clears the route and blocks automatic objective
+  selection. It doesn't lock the wheels. The player toggle reads `GetHoldOrderedByPlayer()`, not
+  `GetHoldPosition()`. A player's destination clears hold; an AI destination doesn't
+  (`GroundVehicle.cs:495-498,580-602,904-924`, `UnitCommand.cs:107-112,157-162`).
+- **Stopped and deployed.** On ordinary ground the job needs over 5 s below 0.3 m/s in absolute
+  forward speed, a ground hit without a Rigidbody and zero throttle at the check. Going stationary
+  starts `DeployParts`; linked turrets get their stow state at the end, not the start
+  (`GroundVehicleJob_Math1.cs:50-72`, `GroundVehicle.cs:107-116,668-675,861-895`).
+- **In range.** `MobileArtilleryAI` on `HLT-MArt` and `Truck2-MLRS` reads the first weapon's
+  minimum and maximum range. Held at target search, it goes straight to attack. Otherwise it can
+  attack from spawn or look for a road point around 67% of maximum range back from the target
+  towards the truck, with up to 3 km of scatter. On approach it calls `LeaveRoad(250)` before
+  attacking. Check the actual stop, not the road point (`MobileArtilleryAI.cs:50-55,68-146,246-260`,
+  `GroundVehicle.cs:384-456`).
+
+## Munitions trucks and rearming
+
+Use `HLT-M` as the supplier: `Rearmer` with 10,000 kg and 300 m range, plus `RearmVehicleAI`.
+If a rack stays empty, follow one refill in order:
+
+1. **Request.** For a single rearmable weapon, `WeaponStation.Fire` requests supply when total
+   rounds divided by full capacity falls **below** `RequestRearmLevel` (default 0.5). At exactly
+   half it won't ask (`Weapon.cs:27-29`, `WeaponStation.cs:592-624`).
+2. **Dispatch.** A supplier that starts held skips the driving AI. A later spawn can stay in
+   `Leaving Depot` until it moves 20 m. Check `AvailableForMission`, not just stock. The dispatcher
+   can change the match (`RearmVehicleAI.cs:68-75,87-133,144-190`,
+   `RearmMissionController.cs:193-251`).
+   Empty mobile artillery seeks supply only when not held (`MobileArtilleryAI.cs:153-205`).
+3. **Transfer.** A parked supplier still works. The requester checks every 5 s. For a truck,
+   `speed` and `radarAlt` must each be at most 1 (m/s and m). Of the stocked suppliers in range
+   of their `accessTransform`, the one with most capacity wins, not necessarily the one dispatched.
+   A round costs `massPerRound` kg. Cargo and zero-mass rounds are skipped (`Unit.cs:77-98`,
+   `RearmMissionController.cs:296-319`, `Rearmer.cs:57-69,158-204`).
+4. **Reload.** `GetAmmoTotal()` includes deliveries still loading. `GetAmmoLoaded()` doesn't.
+   The request can close while the rack is empty. The launcher waits for `reloadTime` after the
+   last shot, not a fresh interval after delivery. Check the next launch, not just a drop in
+   supplier stock (`Unit.cs:2036-2070`, `MissileLauncher.cs:141-178,188-201`).
+
+## Depots and convoys
+
+Set each `Faction.ConvoyGroup.Constituents` entry's `Type` and `Count` before the first `GetCost()`.
+It caches the price including ammo. `FactionHQ.AddConvoy` adds supply, not a column of trucks on the
+road. HQ dispatches only stock above `reserveVehicles` and charges one unit of stock per successful
+spawn (`Faction.cs:10-42`, `FactionHQ.cs:697-708,1136-1167`).
+
+Leave the exit clear. An enabled depot off cooldown spawns the truck without hold, pushes it along
+`spawnTransform.forward` until 25 m out and gives it a destination 60 m ahead. Don't replace that
+first order with a firing spot at the door (`VehicleDepot.cs:83-115`, `GroundVehicle.cs:575-578`).
 
 ## Airdrop
 
