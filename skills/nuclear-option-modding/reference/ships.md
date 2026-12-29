@@ -38,7 +38,9 @@ its offset from the leader's destination (`Ship.cs:374-398`, `ShipAI.cs:138-165,
   selection, not steering or turret fire. Left to itself, `ShipAI` compares HQ targets with the
   nearest objective. In attack it switches to holding inside `standoffDistance`: 2,000 m on
   `PatrolBoat1`, 10,000 m on `Frigate1`. That's a movement setting, not weapon range
-  (`ShipAI.cs:181-209,241-245,349-365,522-529`).
+  (`ShipAI.cs:181-209,241-245,349-365,522-529`). On the host, compare `hold_position` with
+  `ship_ai_state` under `truth.units.<name>`. Read `hdg_deg`, `pitch_deg` and `roll_deg` there
+  through a turn. A sample can miss the peak between frames.
 - **The propeller spins but the ship won't move.** With `underwater` set, check that
   `thrustTransform` is in water. The propeller can animate with no thrust. The component's forward
   and right axes set the two force directions; `thrustTransform` sets where they act

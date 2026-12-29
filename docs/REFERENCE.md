@@ -1781,9 +1781,21 @@ Truth paths read what no player sees.
   though `alive` is false. Without a live player aircraft, registry order replaces distance order.
   In either case, entries whose unit no longer exists come last. A missing path does not prove the
   unit despawned: 32 nearer units can push it out of the sample. Fields: `pos`, `alive`, `side`,
-  `type`, `vel_mps` for movers, `range_m` from the player, `track_error_m` from where the player
-  tier shows it, `seen_by_enemy`, and for a supplier `supply_kg`, what is left in its ammunition
-  store.
+  `type`, `hdg_deg`, `pitch_deg` and `roll_deg` as for `own`, `vel_mps` for movers, `range_m` from
+  the player, `track_error_m` from where the player tier shows it, `seen_by_enemy`, and for a
+  supplier `supply_kg`, what is left in its ammunition store.
+  - A ground vehicle has three flags: `hold_position`, `hold_ordered_by_player` and `stationary`.
+    The first is the order, the second says who gave it, and the last is the game's stationary
+    flag, not a test of speed or whether deployment has finished.
+  - On the host (including single player), a ship has `hold_position` and, with a ShipAI,
+    `ship_ai_state`, the game's state name such as `holding` or `navigating`. Neither field is
+    sent to a client.
+  - For a unit simulated on the host, read `stations.<index>.loaded` and `stations.<index>.total`
+    there. `truth.units.SAM1.stations.0.loaded` counts loaded rounds on the first station. `total`
+    includes rounds still loading, not empty spaces. Neither count says the weapon can fire.
+- `truth.factions.<faction>.vehicle_supply.<type>` counts vehicles in HQ stock by `jsonKey`.
+  `supply.<type>` counts aircraft in stock and `alive.<type>` counts live units, not stock.
+  A type with no entry is absent.
 - `truth.missiles.<spawn name>`: `owner`, `target`, `seeker`, `seeker_mode`, `range_m` to its
   target.
 - `truth.own_missiles.<launch number>`: the player's missiles in flight, keyed and listed as
@@ -1809,8 +1821,8 @@ Truth paths read what no player sees.
 - A condition reads player paths or truth paths, never both. The run records truth only when a step
   reads a truth path or waits on `ai_launch`, or the scenario has a `"checks"` file. Lint can't see
   which records a check's code reads, so any checks file turns truth on. That adds one truth record
-  to each sample, about 1 KB with one unit and about 10 KB in a battle with 32, and its writing
-  time to the frame times `perf` and `slices` steps measure.
+  to each sample. Its size grows with the number of named units, their weapon stations and the
+  types in stock. Its writing time counts in the frame times `perf` and `slices` steps measure.
 - `state` is the game's own name for what the pilot is doing: `No Target`, `Flying To Target`,
   `Using Missiles`, `Using Guns`, `Breaking Off Attack`, `Retreating to Standoff` and the other
   attack modes, `agentic path` on a path, and `Joining Pattern` and other landing states once it
@@ -2194,8 +2206,8 @@ A `camera` step frames a shot through the game's own camera.
 - `"mission": "builtin:Escalation"` with `"observe": true` loads one of the game's own missions by
   name and flies nothing: ready once the mission's clock runs, with no aircraft. Lint refuses every
   step that needs the player's aircraft until a `hangar fly=true` step after an `open` gives it one.
-- An observer reads `mission.time_s`, `truth.factions.<faction>.supply.<type>` (the HQ's
-  AircraftSupply) and `truth.factions.<faction>.alive.<type>`.
+- An observer reads `mission.time_s` and, under `truth.factions.<faction>`, `supply.<type>`,
+  `vehicle_supply.<type>` and `alive.<type>`.
 - A camera target `<type>@<faction>` frames that faction's unit of that type.
 - `docs/WRITING-SCENARIOS.md` "Watch one of the game's own missions as an observer",
   `examples/observation/escalation_observer.scenario.jsonc`.

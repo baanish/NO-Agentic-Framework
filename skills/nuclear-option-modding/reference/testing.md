@@ -106,6 +106,13 @@ ask it for only the receipt, and judge that against the criteria you set beforeh
   game, and a framework regression silently changes every mod's verdict, a bug players wouldn't
   notice. A framework change still runs only the in-game checks its diff can affect.
 
+## Check a named truck or ship
+
+Read `truth.units.<name>` for attitude and hold, not `contacts`, which follows the player's
+tracks. On the host, `stations.0.loaded` and `stations.0.total` there distinguish rounds in the
+first station from deliveries still loading. Compare a truck's `stationary` with the mod's own
+deployment state from `AgenticState()`. For a ship, check `ship_ai_state` on the host.
+
 ## Test a long-range weapon or a shot at a distant ship
 
 When a check fires at a target the player's own sensors may not reach, such as a ship 30 or 55 km

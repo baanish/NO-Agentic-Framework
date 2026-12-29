@@ -147,7 +147,8 @@ network, ignores a new destination on a bridge and adjusts a player's point to d
 - **Hold position.** `SetHoldPosition(true)` clears the route and blocks automatic objective
   selection. It doesn't lock the wheels. The player toggle reads `GetHoldOrderedByPlayer()`, not
   `GetHoldPosition()`. A player's destination clears hold; an AI destination doesn't
-  (`GroundVehicle.cs:495-498,580-602,904-924`, `UnitCommand.cs:107-112,157-162`).
+  (`GroundVehicle.cs:495-498,580-602,904-924`, `UnitCommand.cs:107-112,157-162`). Compare
+  `hold_position`, `hold_ordered_by_player` and `stationary` under `truth.units.<name>`.
 - **Stopped and deployed.** On ordinary ground the job needs over 5 s below 0.3 m/s in absolute
   forward speed, a ground hit without a Rigidbody and zero throttle at the check. Going stationary
   starts `DeployParts`; linked turrets get their stow state at the end, not the start
@@ -180,7 +181,8 @@ If a rack stays empty, follow one refill in order:
 4. **Reload.** `GetAmmoTotal()` includes deliveries still loading. `GetAmmoLoaded()` doesn't.
    The request can close while the rack is empty. The launcher waits for `reloadTime` after the
    last shot, not a fresh interval after delivery. Check the next launch, not just a drop in
-   supplier stock (`Unit.cs:2036-2070`, `MissileLauncher.cs:141-178,188-201`).
+   supplier stock (`Unit.cs:2036-2070`, `MissileLauncher.cs:141-178,188-201`). On the host,
+   compare `total` with `loaded` under `truth.units.<name>.stations.0` for the first station.
 
 ## Depots and convoys
 
@@ -188,6 +190,7 @@ Set each `Faction.ConvoyGroup.Constituents` entry's `Type` and `Count` before th
 It caches the price including ammo. `FactionHQ.AddConvoy` adds supply, not a column of trucks on the
 road. HQ dispatches only stock above `reserveVehicles` and charges one unit of stock per successful
 spawn (`Faction.cs:10-42`, `FactionHQ.cs:697-708,1136-1167`).
+Compare `vehicle_supply.<type>` with `alive.<type>` under `truth.factions.<faction>`.
 
 Leave the exit clear. An enabled depot off cooldown spawns the truck without hold, pushes it along
 `spawnTransform.forward` until 25 m out and gives it a destination 60 m ahead. Don't replace that
