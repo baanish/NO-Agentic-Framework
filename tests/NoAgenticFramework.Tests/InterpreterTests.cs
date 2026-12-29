@@ -47,6 +47,7 @@ internal static class InterpreterTests
         ("a freeze a failed step leaves standing is ended after the steps", ThawAfterFailure),
         ("a watch step starts at the sample after the previous one decided, so an excursion in the rest of that batch fails it, an event the previous one read is not read again but a touch is, and a bare peer's log is still read whole", WatchHandoff),
         ("at one frozen sim time a watch step reads events only up to its sample's frame, and the next step reads those of the frames after it", FrozenFrameHandoff),
+        ("a truth step after a player step starts at the next sample's truth record, whether or not one read holds both of the deciding sample's records", TruthHandoff),
     };
 
     static void Respawn()
@@ -633,11 +634,35 @@ internal static class InterpreterTests
         ExpectText(string.Join(", ", results.Select(r => r.Outcome)), "Pass, Pass");
     }
 
+    /// <summary>The missile flies on in sample 1 and is gone from sample 2 on, 0.1 s later.</summary>
+    static void TruthHandoff()
+    {
+        const string steps = """
+            { "check": { "path": "own.missiles.count", "eq": 1 } },
+            { "check": { "path": "truth.own_missiles.count", "eq": 1 } }
+            """;
+        TraceRecord Sample(int n, double t) => Record(RecordKinds.Sample, t, ("own.missiles.count", n == 1 ? 1.0 : 0.0), (RecordFields.Frame, (double)n));
+        TraceRecord Truth(int n, double t) => Record(RecordKinds.Truth, t, ("truth.own_missiles.count", n == 1 ? 1.0 : 0.0), (RecordFields.Frame, (double)n));
+        var together = RunBatch(steps, (n, t) => [Sample(n, t), Truth(n, t)]);
+        ExpectText(string.Join(", ", together.Select(r => r.Outcome)), "Pass, Fail");
+        Expect(Math.Abs(together[1].T!.Value - together[0].T!.Value - 0.1) < 1e-6, $"one sample apart, not t={together[0].T} and t={together[1].T}");
+
+        // The first read ends between sample 1 and its truth record.
+        TraceRecord? late = null;
+        var split = RunBatch(steps, (n, t) =>
+        {
+            TraceRecord[] records = late is null ? [Sample(n, t)] : [late, Sample(n, t)];
+            late = Truth(n, t);
+            return records;
+        }, firstRead: 1);
+        ExpectText(string.Join(", ", split.Select(r => r.Outcome)), "Pass, Fail");
+    }
+
     /// <summary>
-    /// <paramref name="steps"/> against samples the game writes 0.1 s apart: the first 30, from <paramref name="sample"/> by
+    /// <paramref name="steps"/> against samples the game writes 0.1 s apart: the first <paramref name="firstRead"/>, from <paramref name="sample"/> by
     /// number and time since the first step began, land in one read inside the first step's window, then one a read.
     /// </summary>
-    internal static List<StepResult> RunBatch(string steps, Func<int, double, TraceRecord[]> sample, bool measure = false)
+    internal static List<StepResult> RunBatch(string steps, Func<int, double, TraceRecord[]> sample, bool measure = false, int firstRead = 30)
     {
         var clock = new TestClock();
         using var process = Process.GetCurrentProcess();
@@ -659,7 +684,7 @@ internal static class InterpreterTests
             }
 
             t0 = readyTicks == 2 ? records[^1].T : t0;
-            for (int i = 0; i < (readyTicks == 2 ? 30 : 1); i++)
+            for (int i = 0; i < (readyTicks == 2 ? firstRead : 1); i++)
             {
                 n++;
                 records.AddRange(sample(n, t0 + Math.Round(n * 0.1, 3)));
