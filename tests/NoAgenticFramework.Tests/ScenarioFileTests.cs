@@ -1268,6 +1268,8 @@ internal static class ScenarioFileTests
         Expect(Parse("{ \"check\": { \"event\": \"time_scale\", \"to\": 0, \"by\": \"agentic\" } }").Steps[0].Condition is EventCondition { Filters.Count: 2 }, "to 0 by agentic is valid");
         Expect(Parse("{ \"check\": { \"event\": \"ai_launch\", \"range_nm\": { \"between\": [10, 20] }, \"type\": \"AAM2\" } }").Steps[0].Condition
             is EventCondition { Filters: var f } && f[EventFields.RangeNm] is NumberBound { Op: Comparator.Between, Low: 10, High: 20 }, "a number field compares");
+        Expect(Parse("""{ "check": { "event": "ai_launch", "missile_id": 42 } }""").Steps[0].Condition
+            is EventCondition launch && Equals(launch.Filters[EventFields.MissileId], 42d), "an AI launch filters by the missile's numeric ID");
         foreach (var bad in new[] { "{ \"lt\": \"5\" }", "{ \"between\": [20, 10] }", "{ \"lt\": 1, \"gt\": 0 }", "{ \"near\": 5 }", "{}" })
         {
             ExpectContains(Errors($"{{ \"check\": {{ \"event\": \"ai_launch\", \"range_m\": {bad} }} }}")[0],

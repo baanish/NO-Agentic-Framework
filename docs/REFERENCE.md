@@ -1815,8 +1815,10 @@ Truth paths read what no player sees.
   `Using Missiles`, `Using Guns`, `Breaking Off Attack`, `Retreating to Standoff` and the other
   attack modes, `agentic path` on a path, and `Joining Pattern` and other landing states once it
   heads home. There is no evade state: a fixed-wing AI evades inside whatever attack mode it is in.
-- The truth-tier event `ai_launch` (`shooter`, `type`, `target`, `range_m`, `range_nm`) tells each
-  launch by a game AI's aircraft, vehicle or ship with its range to the target. A number event field
+- The truth-tier event `ai_launch` (`shooter`, `missile_id`, `type`, `target`, `range_m`, `range_nm`)
+  tells each launch by a game AI's aircraft, vehicle or ship. Match `missile_id` to `id` in the
+  truth record's `missiles` list or to `missile_id` in a warning or `missile_end` in the same
+  mission. A launch alone doesn't put the missile on watch. A number event field
   may compare: `{ "event": "ai_launch", "shooter": "Bandit1", "range_nm": { "between": [10, 20] } }`
   (or `lt`, `gt`). A player's aircraft never writes one, on any peer, not even while `fly mode=ai`
   flies it: that player's own peer has its `own_launch`.

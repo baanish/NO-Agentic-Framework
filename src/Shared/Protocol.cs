@@ -988,7 +988,7 @@ public static class EventNames
         [FocusChanged] = new[] { SampleFields.Focused },
         [InputLocked] = new[] { EventFields.Maps },
         [InputReleased] = new[] { EventFields.Maps },
-        [AiLaunch] = new[] { EventFields.Shooter, EventFields.Type, EventFields.Target, EventFields.RangeM, EventFields.RangeNm },
+        [AiLaunch] = new[] { EventFields.Shooter, EventFields.MissileId, EventFields.Type, EventFields.Target, EventFields.RangeM, EventFields.RangeNm },
         [Frames] = new[] { RecordFields.Label, EventFields.Frames, EventFields.MeanMs, EventFields.P95Ms, EventFields.P99Ms, EventFields.GcCount, EventFields.TraceMs, EventFields.Vsync, EventFields.FpsCap },
         [PartDetached] = new[] { EventFields.Part },
         [Mass] = new[]
