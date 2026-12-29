@@ -240,7 +240,9 @@ public static class ScenarioFile
         : null;
 
     static string? ClientRefusal(Step step) =>
-        CommandNames.ClientRefusal(step.Kind, step.Args.Contains($"{CommandArgs.Service}=true"));
+        step.Condition?.Events.Contains(EventNames.MissileEnd) == true
+            ? "a client can't read missile_end: the game tells a client that a missile went off, not whether it was shot down, so a client can't tell a hit from a miss. Check missile_end on the host instead"
+        : CommandNames.ClientRefusal(step.Kind, step.Args.Contains($"{CommandArgs.Service}=true"));
 
     /// <summary>Checks a joined client's scenario for commands the client refuses (<see cref="JoinRules.Refusal"/>).</summary>
     public static Scenario Joined(Scenario scenario)

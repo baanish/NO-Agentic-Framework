@@ -1159,6 +1159,8 @@ refuses.
   commands came first, put a `mark` on the receiving peer just before the sending step and read the
   receiver's log `since` it with a `within`: `examples/group/fixture_message.scenario.jsonc` marks
   the client, sets the host's `Net.Send`, and checks the client's log within 10 s.
+- Check how a missile ended on the host: a client can't read `missile_end`, since the game doesn't
+  tell it whether a missile was shot down.
 - For a vanilla peer, check `peer.alive` with a `for` (a bare `-autoConnect` client quits on any
   disconnect) and `not` an `Exception` in its log. On the host, `net.error_kicks` stays 0 unless a
   client sent messages the host can't handle. A client never kicks the host, so a mod's stray

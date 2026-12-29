@@ -18,6 +18,7 @@ internal static class GroupTests
         ("the peer proof is the token's HMAC of the nonce, and a group refuses time, freeze, unfreeze and restart on every peer and spawn on a client", ProofAndRefusals),
         ("the outside check passes the game port on 127.0.0.1 alone, a dual-stack socket on ::ffff:127.0.0.1 among them, and names any other bind", OutsideBind),
         ("peers name one host and its clients; on names a step's peer; a bare peer reads only its log and peer.alive", PeersAndOn),
+        ("a step can't read missile_end on a client, in a group or joined, and is sent to the host, which can", ClientMissileEnd),
         ("a bare client cannot share its host's folder by changing case", PeerFolderCase),
         ("groups accept five hours, a bare peer's too", TimeoutCaps),
         ("a group with two windowed peers refuses --resolution, which their tiled windows would drop; one with a single windowed peer takes it, and a group still takes --monitor", ResolutionRefused),
@@ -63,6 +64,17 @@ internal static class GroupTests
         var half = ScenarioFile.Parse($"{{ {Top} \"steps\": [ {steps} ] }}", Templates, "test", Templates, steamHost: true);
         ExpectText(string.Join(" ", half.Steps.Select(s => s.Condition!.Paths.Single())), "net.connections net.players");
         ExpectContains(Errors(steps)[0], "steps[0].require.path: unknown path \"net.connections\"");
+    }
+
+    static void ClientMissileEnd()
+    {
+        const string group = "\"mission\": \"group_airborne\", \"peers\": { \"h\": { \"role\": \"host\" }, \"c\": { \"role\": \"client\" } },";
+        const string missed = "\"check\": { \"not\": { \"event\": \"missile_end\", \"result\": \"hit\" } }, \"for\": 5";
+        Parse($"{{ {missed} }}", group);
+        string refused = Errors($"{{ \"on\": \"c\", {missed} }}, " + Check, group).Single();
+        ExpectContains(refused, "steps[0].check: a client can't read missile_end");
+        ExpectContains(refused, "Check missile_end on the host instead");
+        ExpectContains(Refused(() => ScenarioFile.Joined(Parse($"{{ {missed} }}"))).Single(), "steps[0].check: a client can't read missile_end");
     }
 
     static void SteamHostDamagesPeerSlot()

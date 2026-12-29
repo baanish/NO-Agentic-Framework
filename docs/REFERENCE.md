@@ -1799,6 +1799,11 @@ Truth paths read what no player sees.
   its fuse or struck nothing that belongs to a unit, such as a map building or the ground, and
   absent when the plugin couldn't patch `Missile.PenetrateObject` in this game build (its log says
   so), so a filter on it never matches.
+- Only the game that hosts the mission writes `missile_end`. The game sends a client the detonation but
+  not whether the missile was shot down, so a client can't tell a hit from a miss. Lint refuses a step
+  that reads `missile_end` on a group's client or under `--join`. Read it on the host, which writes one
+  for a missile the host's player launched or was warned about, or a step spawned. For a client's
+  missile at another unit, read the host's `kill`.
 - `truth.seen_by_enemy` and `truth.seen_by_enemy_age_s`: whether and how freshly a side hostile to
   the player tracks the player's aircraft (`examples/truth/`).
 - A condition reads player paths or truth paths, never both. The run records truth only when a step
