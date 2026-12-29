@@ -2,8 +2,8 @@
 
 Covers Blueprinter content mods: weapons, mounts, identities, models, icons, materials and balance.
 Read it before you build or change a `.nobp` content mod. Installing the toolchain is in
-[setup.md](setup.md#blueprinter-content-mods-unity-blueprinter-and-blender); aircraft are in
-[aircraft.md](aircraft.md) and ground vehicles in [ground-vehicles.md](ground-vehicles.md).
+[setup.md](setup.md#blueprinter-content-mods-unity-blueprinter-and-blender). For units, see
+[aircraft](aircraft.md), [ground vehicles](ground-vehicles.md) or [ships and boats](ships.md).
 
 Observed with Blueprinter 2.0.1 to 2.1.1 and Unity 2022.3.62f2 on game 0.34.2 and 0.34.3. From 0.35
 the toolchain is Blueprinter 2.2.1 and Unity 6000.3.28f1; moving a mod to it is in
@@ -68,6 +68,9 @@ the toolchain is Blueprinter 2.2.1 and Unity 6000.3.28f1; moving a mod to it is 
 - Write equipment descriptions in the game's terse style.
 
 ## Missile mounts and rails
+
+For a `MissileLauncher` on a truck or ship, use [launcher racks](ground-vehicles.md#launcher-racks)
+instead. The slide below is for `MountedMissile`.
 
 - `MountedMissile` rail direction, length, speed and delay set the slide before the missile spawns;
   a stock-style downward rail gives ejection before ignition. Motor delay is set per missile type.

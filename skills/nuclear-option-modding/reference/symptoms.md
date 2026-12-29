@@ -33,7 +33,7 @@ Citations are the decompiled 0.35.4 game (Steam build 27635720).
 | Cockpit displays stay blank after a ground start | The tac screen's `BootHandler.bootSequence` is null | [port-0.35.md](port-0.35.md#behaviour-that-changed-under-the-same-name) |
 | The afterburner flame ignores its scale | The game sets the flame renderer's `localScale` every frame (`JetNozzle.cs:94`) | Scale an empty parent |
 
-## Guns and ground vehicles
+## Guns, ground vehicles and ships
 
 | You see | Cause and check | Fix |
 | --- | --- | --- |
@@ -43,7 +43,10 @@ Citations are the decompiled 0.35.4 game (Steam build 27635720).
 | A vehicle drops or jumps as it spawns | `spawnOffset.y` isn't its rest height | [ground-vehicles.md](ground-vehicles.md#suspension) |
 | A vehicle loses its hull collider after a sling drop | The hull box is the root's first `BoxCollider` | [ground-vehicles.md](ground-vehicles.md#colliders) |
 | A turret points the wrong way, or its gun twists | The pivots carry a rotation from the model, and the game overwrites it | [ground-vehicles.md](ground-vehicles.md#turrets) |
-| A turret never aims | No target detector or `FireControl`, or a `maxRange` of 0 on its `WeaponInfo` | [ground-vehicles.md](ground-vehicles.md#turrets) |
+| A turret never aims | Check its acquisition mode, detectors, `FireControl`, stow state and `WeaponInfo.targetRequirements.maxRange` | [ground-vehicles.md](ground-vehicles.md#turrets) |
+| A full supply truck sits idle | Check dispatch separately from transfer range and the reload timer | [ground-vehicles.md](ground-vehicles.md#munitions-trucks-and-rearming) |
+| A ship lists or sinks intact | Check each part's force point and collider height, then the root's depth and tilt | [ships.md](ships.md#float-the-hull) |
+| A missile crosses the tube wall without a hit | It can start on a collision mask that misses the hull | [ships.md](ships.md#check-the-exit) |
 | Long-range shells vanish in the air | `Gun.bulletSelfDestruct` (seconds, default 5) is shorter than the flight (`Gun.cs:186,674`) | Longer than the flight to maximum range; the destroyer's cannon has 60 |
 | A vehicle has no parachute | `GroundVehicle.parachuteSystem` is null | [ground-vehicles.md](ground-vehicles.md#airdrop) |
 

@@ -106,10 +106,12 @@ Open the reference the moment its line applies. Each one starts by saying what i
 - Every new aircraft: [plan the panel lines](reference/aircraft-art.md#plan-the-panel-lines) before painting.
 - Sizing or tuning how an aircraft flies, how its surfaces move, or its AI parameters:
   [reference/aircraft-flight.md](reference/aircraft-flight.md).
-- Adding or changing a part, collider, joint, mass, damage value or breakup:
+- Adding or changing an aircraft part, collider, joint, mass, damage value or breakup:
   [reference/aircraft-damage.md](reference/aircraft-damage.md).
-- Building or changing a tank, truck, SAM or other ground vehicle, a turret, or a parachute rig:
+- A tank, truck, SAM or other ground vehicle, a turret, launcher or parachute rig:
   [reference/ground-vehicles.md](reference/ground-vehicles.md).
+- Building or changing a ship or boat, its waterline, propulsion, fire control or sinking:
+  [reference/ships.md](reference/ships.md).
 - Modelling, detailing, texturing, baking or exporting art, an art pass that runs longer than 10
   minutes, or showing art to the user: [reference/aircraft-art.md](reference/aircraft-art.md).
 - Taking a plain model to a finished one, or a finished one still looks low poly, too clean or too
