@@ -661,7 +661,10 @@ internal static class GameAi
             return;
         }
 
-        var fields = new List<(string Field, object Value)> { (E.Shooter, shooter.UniqueName ?? ""), (E.Type, missile.definition.jsonKey) };
+        var fields = new List<(string Field, object Value)>
+        {
+            (E.Shooter, shooter.UniqueName ?? ""), (E.MissileId, missile.persistentID.Id), (E.Type, missile.definition.jsonKey),
+        };
         if (UnitRegistry.TryGetUnit(missile.targetID, out var target) && target != null)
         {
             double range = FastMath.Distance(shooter.GlobalPosition(), target.GlobalPosition());

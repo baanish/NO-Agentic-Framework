@@ -66,7 +66,8 @@ subscribes its stations to the ship's `FireControl`, which uses `datalink`
    time, then rechecks each target and fires valid orders at `salvoInterval`. It calls
    `WeaponStation.Fire` directly, not the gun turret's obstacle check
    (`FireControl.cs:118-132,472-524,578-596`). In a scenario, check `ai_launch` for missile
-   departures, not hits.
+   departures, not hits. To tell shots in a salvo apart, match each event's `missile_id` to
+   `id` in the truth record's `missiles` list while the missile is in the sample.
 
 ## Check the exit
 
