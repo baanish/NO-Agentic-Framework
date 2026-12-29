@@ -182,7 +182,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                 }
 
                 StepResult result;
-                (result, handoff) = !watch ? (step.IsCommand ? Command(step, clientDamage) : Slices(step, from), null) : Watch(step, from, commandFrom ?? carried?.Events ?? from);
+                (result, handoff) = !watch ? (step.IsCommand ? Command(step, clientDamage) : Slices(step, from), null) : Watch(step, from, commandFrom ?? carried?.Events ?? from, carried?.Decided);
                 Report(result);
                 CheckStop();
                 if (result.Outcome == Outcome.Pass && step.Kind is CommandNames.Freeze or CommandNames.Unfreeze)
@@ -1157,8 +1157,9 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// Where a watch step leaves the trace for the next watch step on <paramref name="Peer"/>: its samples from the one after
     /// the sample that decided, so the rest of the batch read with it is judged by the next step and not skipped; its events
     /// from the first record past the decisive sample's frame, since an event condition reads every event up to that frame.
+    /// <paramref name="Decided"/> is that sample: its truth record comes after it, maybe only in a later read, and is not a new sample.
     /// </summary>
-    sealed record Handoff(RunPeer Peer, int Samples, int Events);
+    sealed record Handoff(RunPeer Peer, int Samples, int Events, TraceRecord? Decided = null);
 
     /// <summary>
     /// Decides a wait, log, require or check on sim time. Met is PASS; a window with a hole, or a check since launch with no startup log, is INCONCLUSIVE harness; not met
@@ -1166,7 +1167,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
     /// value kept for verdict.json. A condition on truth paths is read on the truth records, any other on the samples
     /// (decision 5; lint keeps a condition to one tier).
     /// </summary>
-    (StepResult, Handoff) Watch(Step step, int cursor, int eventsFrom)
+    (StepResult, Handoff) Watch(Step step, int cursor, int eventsFrom, TraceRecord? decided)
     {
         int first = cursor;
         var condition = step.Condition!;
@@ -1197,6 +1198,11 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                     window.TimeScale(sample.T, changed);
                 }
 
+                if (sample.Kind == RecordKinds.Truth && decided is not null && sample.AtOrBefore(decided))
+                {
+                    continue;
+                }
+
                 if (sample.Kind == kind && window.Feed(Clock(sample), condition.Read(sample, scope)) is var state and not WindowState.Pending)
                 {
                     int events = cursor + 1;
@@ -1205,7 +1211,7 @@ public sealed class Interpreter(Scenario scenario, IReadOnlyList<RunPeer> peers,
                         events++;
                     }
 
-                    var next = new Handoff(current, cursor + 1, events);
+                    var next = new Handoff(current, cursor + 1, events, sample);
                     if (state == WindowState.Met && condition is RecordCondition record)
                     {
                         // With no mark a touch counts from the step's first sample, though a handoff starts its events later.

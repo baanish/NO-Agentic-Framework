@@ -1424,9 +1424,11 @@ since the lock keeps it off the aircraft. `examples/actions/` and
   (`examples/observation/long_run.scenario.jsonc`: a 700 s window at 1 Hz).
 - A `check`, `require`, `wait`, `sleep`, `log` or `record` step right after another of those on the
   same game starts at the sample after the one that decided the step before, so every sample between
-  two consecutive steps is judged by one of them. Its events start after the last record of that
-  sample's frame, which the step before could read; a bare client's log conditions still read its
-  whole log. After any other step, sampling starts at the first record written after the step begins.
+  two consecutive steps is judged by one of them. That holds across tiers: a step on a truth path
+  right after a step on player paths or events reads the next sample's truth record, 0.1 s later at
+  the default rate. A step's events start after the last record of the sample's frame that decided the
+  step before, which that step could read; a bare client's log conditions still read its whole log.
+  After any other step, sampling starts at the first record written after the step begins.
 - After consecutive commands, event and log conditions read from the first command in the sequence.
   `restart` opens a fresh window at the restart command, not at `mission_ready`. To check a line
   from the reload after an intervening `require`, put a `mark` before `restart` and use
