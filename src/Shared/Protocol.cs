@@ -905,7 +905,7 @@ public static class EventNames
     public const string InputReleased = "input_released";
 
     /// <summary>
-    /// Truth tier: a unit the game's AI fights with (an aircraft, vehicle or ship of a faction, never the player's) launched a
+    /// Truth tier: a unit the game's AI fights with (an aircraft, vehicle or ship of a faction, never a player's) launched a
     /// missile, with the range to its target at launch. Written only while the run records truth, which a condition on this
     /// event asks for as a truth path does.
     /// </summary>
