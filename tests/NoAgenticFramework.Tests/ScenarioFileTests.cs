@@ -77,6 +77,7 @@ internal static class ScenarioFileTests
         ("ai and analyze steps name units, shot_valid an earlier analysis, and a condition reads the player tier or the truth tier, never both", AiStepsAndTruthTier),
         ("a record step reads a path, or an event's field since a mark; a measurement needs a record and no check, any other scenario a check", RecordsAndMeasure),
         ("truth.units, truth.missiles and seen_by_enemy are truth paths, keyed by mission unit and missile spawn, typed, with fixed values", TruthPaths),
+        ("named units have attitude, hold flags and indexed ammunition, with vehicle stock separate from live counts", SurfaceTruth),
         ("a slices step names a setting, its on and off values and its timing, count a multiple of 4, and holds for the time it takes", Slices),
         ("a named value takes its fields and in a condition one comparator; a record of one, or on_minus_off or change anywhere, needs since; log_value needs a group; change reads a number path", NamedValues),
         ("sample_hz is a whole number from 1 to 100, and an engine path keys an engine by its index", SampleRateAndEngines),
@@ -425,6 +426,31 @@ internal static class ScenarioFileTests
             "no earlier missile spawn step is named \"m1\" (earlier spawns: none)");
         ExpectContains(Errors(SpawnM1 + "{ \"check\": { \"path\": \"truth.missiles.m1.seeker_mode\", \"eq\": \"locked\" } }", Units, FixturesDir)[0],
             "truth.missiles.m1.seeker_mode is one of active_lock, active_search, passive, never \"locked\"");
+    }
+
+    static void SurfaceTruth()
+    {
+        var s = Parse("""
+            { "check": { "all": [
+                { "path": "truth.units.SAM1.hdg_deg", "gt": 0 },
+                { "path": "truth.units.SAM1.pitch_deg", "lt": 5 },
+                { "path": "truth.units.SAM1.roll_deg", "near": 0, "tol": 1 },
+                { "path": "truth.units.SAM1.hold_position", "eq": true },
+                { "path": "truth.units.SAM1.hold_ordered_by_player", "eq": false },
+                { "path": "truth.units.SAM1.stationary", "eq": true },
+                { "path": "truth.units.SAM1.ship_ai_state", "missing": true },
+                { "path": "truth.units.SAM1.stations.0.loaded", "eq": 0 },
+                { "path": "truth.units.Bandit 1.A.stations.12.total", "gt": 0 },
+                { "path": "truth.factions.Primeva.vehicle_supply.RadarSAM1", "eq": 2 }
+            ] } }
+            """, Units, FixturesDir);
+        Expect(s.ReadsTruth, "the surface readings turn on truth");
+        foreach (string index in new[] { "01", "-1", "*", "gun" })
+            ExpectContains(Errors($$"""{ "check": { "path": "truth.units.SAM1.stations.{{index}}.loaded", "gt": 0 } }""", Units, FixturesDir)[0],
+                "a station is keyed by its index from 0");
+        ExpectContains(Errors("""{ "check": { "path": "truth.units.SAM9.stations.0.total", "gt": 0 } }""", Units, FixturesDir)[0], "no unit");
+        ExpectContains(Errors("""{ "check": { "path": "truth.factions.Primeva.vehicle_supply.*", "gt": 0 } }""", Observer)[0],
+            "a run reads truth.factions.Primeva.vehicle_supply.<unit type>");
     }
 
     static void ServiceAndRespawn()

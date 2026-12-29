@@ -1653,6 +1653,12 @@ public static class TruthFields
     public const string OwnMissiles = "own_missiles";
     public const string Factions = "factions";
     public const string Supply = "supply";
+    public const string VehicleSupply = "vehicle_supply";
+    public const string HoldPosition = "hold_position";
+    public const string HoldOrderedByPlayer = "hold_ordered_by_player";
+    public const string Stationary = "stationary";
+    public const string ShipAiState = "ship_ai_state";
+    public const string Loaded = "loaded", Total = "total";
 
     /// <summary>The player's own pilot's key in the AI list: <c>truth.ai.own.state</c>.</summary>
     public const string Own = "own";
@@ -1730,13 +1736,17 @@ public static class TruthFields
     public static readonly IReadOnlyList<string> Strings = new[]
     {
         P(AiList, SampleFields.Name), P(AiList, SampleFields.Type), P(AiList, State), P(AiList, Target), P(AiList, Weapon),
-        P(UnitList, SampleFields.Name), P(UnitList, SampleFields.Type), P(UnitList, SampleFields.Side),
+        P(UnitList, SampleFields.Name), P(UnitList, SampleFields.Type), P(UnitList, SampleFields.Side), P(UnitList, ShipAiState),
         P(MissileList, SampleFields.Name), P(MissileList, SampleFields.Type), P(MissileList, Owner), P(MissileList, Target), P(MissileList, Seeker),
         P(MissileList, SeekerMode), P(OwnMissileList, SampleFields.Name), P(OwnMissileList, Target),
     };
 
     /// <summary>Truth paths written as true/false.</summary>
-    public static readonly IReadOnlyList<string> Bools = new[] { P(UnitList, SampleFields.Alive), P(UnitList, SeenByEnemy), SeenByEnemyPath };
+    public static readonly IReadOnlyList<string> Bools = new[]
+    {
+        P(UnitList, SampleFields.Alive), P(UnitList, SeenByEnemy), SeenByEnemyPath,
+        P(UnitList, HoldPosition), P(UnitList, HoldOrderedByPlayer), P(UnitList, Stationary),
+    };
 
     /// <summary>Truth paths written as numbers.</summary>
     public static readonly IReadOnlyList<string> Numbers = new[]
@@ -1746,10 +1756,12 @@ public static class TruthFields
         UnitList + "." + SampleFields.Count, P(UnitList, SampleFields.Id), P(UnitList, SampleFields.Pos, SampleFields.X), P(UnitList, SampleFields.Pos, SampleFields.Y),
         P(UnitList, SampleFields.Pos, SampleFields.Z), P(UnitList, SampleFields.VelMps, SampleFields.X), P(UnitList, SampleFields.VelMps, SampleFields.Y),
         P(UnitList, SampleFields.VelMps, SampleFields.Z), P(UnitList, SampleFields.RangeM), P(UnitList, TrackErrorM), P(UnitList, SeenByEnemyAgeS), P(UnitList, SupplyKg),
+        P(UnitList, SampleFields.HdgDeg), P(UnitList, SampleFields.PitchDeg), P(UnitList, SampleFields.RollDeg),
+        P(UnitList, SampleFields.Stations, SampleFields.AnyKey, Loaded), P(UnitList, SampleFields.Stations, SampleFields.AnyKey, Total),
         MissileList + "." + SampleFields.Count, P(MissileList, SampleFields.Id), P(MissileList, SampleFields.RangeM), SeenByEnemyAgePath,
         OwnMissileList + "." + SampleFields.Count, P(OwnMissileList, SampleFields.Id), P(OwnMissileList, SampleFields.Pos, SampleFields.X),
         P(OwnMissileList, SampleFields.Pos, SampleFields.Y), P(OwnMissileList, SampleFields.Pos, SampleFields.Z), P(OwnMissileList, SampleFields.RangeM), P(OwnMissileList, ClosingMps),
-        P(FactionList, Supply, SampleFields.AnyKey), P(FactionList, SampleFields.Alive, SampleFields.AnyKey),
+        P(FactionList, Supply, SampleFields.AnyKey), P(FactionList, VehicleSupply, SampleFields.AnyKey), P(FactionList, SampleFields.Alive, SampleFields.AnyKey),
     };
 
     /// <summary>Every truth path a condition may read, each list's items with <see cref="SampleFields.AnyKey"/> for the key.</summary>

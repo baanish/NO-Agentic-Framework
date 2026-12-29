@@ -966,7 +966,7 @@ public static class ScenarioFile
             + $" a watched UI name under {SampleFields.Ui}, an engine's index from 0 under {SampleFields.OwnEngines},"
             + $" a station's index from 0, the number act station= takes, under {SampleFields.OwnStations}, a launch number from 1 under {SampleFields.OwnMissiles})", SampleFields.All.Select(p => p + Kind(p)));
         Line($"Truth paths ({SampleFields.AnyKey} is an AI aircraft's UniqueName or {TruthFields.Own} for the player's own pilot under {TruthFields.AiList}, a mission unit's UniqueName"
-            + $" under {TruthFields.UnitList}, a missile spawn step's name under {TruthFields.MissileList}, a launch number from 1 under {TruthFields.OwnMissileList}, a faction's name then a unit type under {TruthFields.FactionList}; a condition reads player paths or truth paths, never both, and a run records"
+            + $" under {TruthFields.UnitList} then a station index from 0 under {SampleFields.Stations}, a missile spawn step's name under {TruthFields.MissileList}, a launch number from 1 under {TruthFields.OwnMissileList}, a faction's name then a unit type under {TruthFields.FactionList}; a condition reads player paths or truth paths, never both, and a run records"
             + $" truth, the {EventNames.AiLaunch} event included, only when a step reads a truth path or waits on {EventNames.AiLaunch}, or the scenario has a \"checks\" file)", TruthFields.All.Select(p => p + Kind(p)));
         Line("Events", EventNames.Fields.Select(e => $"{e.Key} ({string.Join(", ", e.Value.Select(f => f + (EventNames.NumberFields.Contains(f) ? " (number)" : EventNames.BoolFields.Contains(f) ? " (boolean)" : "")
             + (EventNames.FieldChoices(e.Key, f) is { } values ? $" (one of {string.Join(" ", values)})" : "")))})"));
@@ -2058,7 +2058,7 @@ public static class ScenarioFile
         }
 
         // A faction's name and a unit type's jsonKey key the faction block; a built-in mission's are unknown to lint, so neither is checked.
-        if (TruthFields.IsTruthPath(path) && path.Split('.') is [_, TruthFields.Factions, { Length: > 0 }, TruthFields.Supply or SampleFields.Alive, { Length: > 0 }] parts)
+        if (TruthFields.IsTruthPath(path) && path.Split('.') is [_, TruthFields.Factions, { Length: > 0 }, TruthFields.Supply or TruthFields.VehicleSupply or SampleFields.Alive, { Length: > 0 }] parts)
         {
             string factionTemplate = $"{TruthFields.FactionList}.{SampleFields.AnyKey}.{parts[3]}.{SampleFields.AnyKey}";
             if (parts[2] == SampleFields.AnyKey || parts[4] == SampleFields.AnyKey)
@@ -2094,6 +2094,12 @@ public static class ScenarioFile
         string rest = path[(list.Length + 1)..];
         string key = keys.FirstOrDefault(k => rest.StartsWith(k + ".", StringComparison.Ordinal)) ?? rest.Split('.')[0];
         string template = rest.Length <= key.Length ? "" : $"{list}.{SampleFields.AnyKey}.{rest[(key.Length + 1)..]}";
+        if (list == TruthFields.UnitList && template.Split('.') is [_, _, _, SampleFields.Stations, var station, var field])
+        {
+            CheckStation(station);
+            template = $"{list}.{SampleFields.AnyKey}.{SampleFields.Stations}.{SampleFields.AnyKey}.{field}";
+        }
+
         if (!catalog.Contains(template))
         {
             errors.Add($"{at}.path: unknown path \"{path}\" (valid: {string.Join(", ", catalog)})");
@@ -2112,10 +2118,7 @@ public static class ScenarioFile
         }
         else if (list == SampleFields.OwnStations)
         {
-            if (!int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out int index) || key != index.ToString(CultureInfo.InvariantCulture))
-            {
-                errors.Add($"{at}.path: a station is keyed by its index from 0, the number act station= takes, never \"{key}\"");
-            }
+            CheckStation(key);
         }
         else if (!int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out int launch) || launch < 1 || key != launch.ToString(CultureInfo.InvariantCulture))
         {
@@ -2123,6 +2126,14 @@ public static class ScenarioFile
         }
 
         return template;
+
+        void CheckStation(string stationKey)
+        {
+            if (!int.TryParse(stationKey, NumberStyles.None, CultureInfo.InvariantCulture, out int index) || stationKey != index.ToString(CultureInfo.InvariantCulture))
+            {
+                errors.Add($"{at}.path: a station is keyed by its index from 0, the number act station= takes, never \"{stationKey}\"");
+            }
+        }
     }
 
     /// <summary>What a run reads in place of each <see cref="SampleFields.AnyKey"/> in a catalog path, by the path up to it.</summary>
@@ -2132,6 +2143,8 @@ public static class ScenarioFile
         [SampleFields.OwnEngines] = "<engine index>", [SampleFields.OwnStations] = "<station index>", [SampleFields.OwnMissiles] = "<launch number>", [TruthFields.AiList] = "<aircraft name>",
         [TruthFields.UnitList] = "<unit name>", [TruthFields.MissileList] = "<spawn name>", [TruthFields.OwnMissileList] = "<launch number>", [TruthFields.FactionList] = "<faction>",
         [$"{TruthFields.FactionList}.{SampleFields.AnyKey}.{TruthFields.Supply}"] = "<unit type>",
+        [$"{TruthFields.FactionList}.{SampleFields.AnyKey}.{TruthFields.VehicleSupply}"] = "<unit type>",
+        [$"{TruthFields.UnitList}.{SampleFields.AnyKey}.{SampleFields.Stations}"] = "<station index>",
         [$"{TruthFields.FactionList}.{SampleFields.AnyKey}.{SampleFields.Alive}"] = "<unit type>",
     };
 

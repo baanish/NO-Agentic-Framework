@@ -472,6 +472,13 @@ internal sealed class Observation
         return manager != null && manager.Identity.World != null ? Round(manager.MissionTime) : null;
     }
 
+    internal static void WriteAttitude(JsonTextWriter w, Transform t, double heading)
+    {
+        Field(w, F.HdgDeg, heading);
+        Field(w, F.PitchDeg, Math.Round(Rules.PitchDeg(t.forward.y), 2));
+        Field(w, F.RollDeg, Math.Round(Rules.RollDeg(t.right.y, t.up.y), 2));
+    }
+
     void WriteOwn(JsonTextWriter w, Aircraft ac, double heading)
     {
         var t = ac.transform;
@@ -490,10 +497,8 @@ internal sealed class Observation
         Field(w, F.TasMps, Round((v - ac.GetWindVelocity()).magnitude));
         Field(w, F.GsMps, Round(new Vector2(v.x, v.z).magnitude));
         Field(w, F.Mach, Math.Round(ac.speed / LevelInfo.GetSpeedOfSound(pos.y), 3));
-        Field(w, F.HdgDeg, heading);
+        WriteAttitude(w, t, heading);
         Field(w, F.TrackDeg, Rules.CompassDeg(v.x, v.z));
-        Field(w, F.PitchDeg, Math.Round(Rules.PitchDeg(t.forward.y), 2));
-        Field(w, F.RollDeg, Math.Round(Rules.RollDeg(t.right.y, t.up.y), 2));
         Field(w, F.VsMps, Round(v.y));
         Vector(w, F.VelMps, v.x, v.y, v.z, 2);
         Field(w, F.GKin, Round(ac.gForce));

@@ -79,6 +79,8 @@ internal static class Truth
             Observation.Field(w, F.Type, unit.definition.jsonKey);
             Observation.Field(w, F.Side, unit.NetworkHQ == null ? F.Neutral : hq != null && unit.NetworkHQ == hq ? F.Friendly : F.Hostile);
             Observation.Vector(w, F.Pos, pos.x, pos.y, pos.z, 1);
+            var forward = unit.transform.forward;
+            Observation.WriteAttitude(w, unit.transform, ObservationRules.CompassDeg(forward.x, forward.z));
             if (unit is Aircraft or GroundVehicle or Ship && unit.rb != null)
             {
                 var v = unit.rb.linearVelocity;
@@ -99,6 +101,35 @@ internal static class Truth
             else if (hq != null && hq.TryGetKnownPosition(unit, out var known))
             {
                 Observation.Field(w, T.TrackErrorM, Math.Round(FastMath.Distance(known, pos), 1));
+            }
+
+            if (unit is GroundVehicle vehicle)
+            {
+                Observation.Field(w, T.HoldPosition, vehicle.GetHoldPosition());
+                Observation.Field(w, T.HoldOrderedByPlayer, vehicle.GetHoldOrderedByPlayer());
+                Observation.Field(w, T.Stationary, vehicle.NetworknetworkStationary);
+            }
+            else if (unit is Ship ship && ship.IsServer)
+            {
+                Observation.Field(w, T.HoldPosition, ship.holdPosition);
+                if (ship.unitAI is ShipAI ai && ai != null)
+                    Observation.Field(w, T.ShipAiState, ai.state.ToString());
+            }
+
+            if (unit.IsServer && unit.LocalSim && unit.weaponStations.Count > 0)
+            {
+                w.WritePropertyName(F.Stations);
+                w.WriteStartObject();
+                for (int i = 0; i < unit.weaponStations.Count; i++)
+                {
+                    var station = unit.weaponStations[i];
+                    w.WritePropertyName(i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    w.WriteStartObject();
+                    Observation.Field(w, T.Loaded, station.GetAmmoLoaded());
+                    Observation.Field(w, T.Total, station.GetAmmoTotal());
+                    w.WriteEndObject();
+                }
+                w.WriteEndObject();
             }
 
             if (unit.TryGetComponent<Rearmer>(out var store))
@@ -186,7 +217,7 @@ internal static class Truth
     }
 
     /// <summary>
-    /// The <c>factions</c> block of <see cref="TruthFields"/>: per faction HQ, its AircraftSupply counts and its live units (every
+    /// The <c>factions</c> block of <see cref="TruthFields"/>: per faction HQ, its aircraft and vehicle stocks and its live units (every
     /// unit of UnitRegistry.allUnits on that HQ, missiles and scenery left out) by type, each in key order.
     /// </summary>
     static void WriteFactions(JsonTextWriter w)
@@ -200,6 +231,14 @@ internal static class Truth
             w.WritePropertyName(T.Supply);
             w.WriteStartObject();
             foreach (var supply in hq.AircraftSupply.OrderBy(s => s.Key.jsonKey, StringComparer.Ordinal))
+            {
+                Observation.Field(w, supply.Key.jsonKey, (long)supply.Value.Count);
+            }
+
+            w.WriteEndObject();
+            w.WritePropertyName(T.VehicleSupply);
+            w.WriteStartObject();
+            foreach (var supply in hq.VehicleSupply.OrderBy(s => s.Key.jsonKey, StringComparer.Ordinal))
             {
                 Observation.Field(w, supply.Key.jsonKey, (long)supply.Value.Count);
             }
