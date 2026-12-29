@@ -205,7 +205,9 @@ renders were hard to see in flight.
    the mod entry and set `aircraft` to the stock key for a player aircraft. For a truck or ship,
    change the type in the mission or `spawn` step instead. Use its `UniqueName` or spawn name
    as the camera `target` and check `truth.units.<name>.alive` instead of `own.alive`. Keep the
-   shot names and cameras the same.
+   comparison mission to 32 named units or fewer. In a larger mission, `truth.units` can omit
+   the target even if the camera finds it, so the wait below can time out. Keep the shot names
+   and cameras the same.
 
    ```jsonc
    { "freeze": {} },
