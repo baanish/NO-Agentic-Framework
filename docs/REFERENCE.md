@@ -2014,7 +2014,10 @@ A `camera` step frames a shot through the game's own camera.
 - `mode=attached` takes the same arguments in the unit's own frame (off its nose, above its wing
   plane) and holds that pose every frame, turning with the unit's heading, pitch and roll and
   unsmoothed, until another camera step, with `camera.*` in every sample meanwhile, a blend's moving
-  pose included.
+  pose included. To centre a detail, add `aim_x_m`, `aim_y_m` or `aim_z_m` (metres right, up and
+  forward from the unit's origin, each zero by default). The point moves and turns with the unit
+  every frame. Distance and angles in the step and in `camera.*` are relative to that point.
+  For example, `aim_y_m=2 aim_z_m=-3` frames a point 2 m up and 3 m aft.
 - `mode=free x= z= alt_msl_m= hdg_deg= pitch_deg=` holds a global pose looking `hdg_deg` from north
   and `pitch_deg` up (negative looks down).
 - `mode=free x= z= alt_msl_m= look_at=<UniqueName|own>` holds the camera at that point and turns it

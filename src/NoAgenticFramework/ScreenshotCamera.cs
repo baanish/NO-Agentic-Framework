@@ -32,7 +32,7 @@ internal static class ScreenshotCamera
 
         /// <summary>An orbit's or an attached camera's unit, and the pivot angles and distance the camera command set on it.</summary>
         public Unit? Unit;
-        public Vector3 Pivot;
+        public Vector3 Pivot, Aim;
         public float DistanceM;
 
         /// <summary>A free camera's global point, and its fixed look or the unit it turns to.</summary>
@@ -222,16 +222,18 @@ internal static class ScreenshotCamera
             // down, so turned hdg_deg + 180 from the nose and dipped pitch_deg, it puts the camera behind it hdg_deg round and
             // pitch_deg up.
             var pivot = new Vector3(N(A.PitchDeg), N(A.HdgDeg) + 180f, 0f);
-            cam.controlledState.SetCustomPivot(Vector3.zero, pivot);
+            float Offset(string key) => args.ContainsKey(key) ? N(key) : 0f;
+            next.Aim = new Vector3(Offset(A.AimXM), Offset(A.AimYM), Offset(A.AimZM));
+            cam.controlledState.SetCustomPivot(next.Aim, pivot);
             cam.controlledState.SetCustomTransform(new Vector3(0f, 0f, -N(A.DistanceM)), Vector3.zero);
             (next.Unit, next.Pivot, next.DistanceM) = (unit, pivot, N(A.DistanceM));
             var frame = Frame(next, unit.transform.rotation);
             var local = Quaternion.Inverse(frame) * fromRot;
-            (next.FromPos, next.FromUp) = (Quaternion.Inverse(frame) * (fromPos - unit.transform.position), local * Vector3.up);
+            (next.FromPos, next.FromUp) = (Quaternion.Inverse(frame) * (fromPos - unit.transform.position) - next.Aim, local * Vector3.up);
             var centred = Centred(next.FromPos, next.FromUp);
             next.FromTurn = Quaternion.Inverse(centred) * local;
             var priorFrame = Tracked(unit) ? Frame(next, last.Frame) : frame;
-            var priorPos = Quaternion.Inverse(priorFrame) * PreviousOffset(unit);
+            var priorPos = Quaternion.Inverse(priorFrame) * PreviousOffset(unit) - next.Aim;
             var priorLook = Quaternion.Inverse(priorFrame) * previousRot;
             var priorUp = priorLook * Vector3.up;
             var priorCentred = Centred(priorPos, priorUp);
@@ -315,7 +317,7 @@ internal static class ScreenshotCamera
 
         if (shot.Mode == A.ModeAttached && f >= 1f)
         {
-            cam.cameraPivot.localPosition = Vector3.zero;
+            cam.cameraPivot.localPosition = shot.Aim;
             cam.cameraPivot.localEulerAngles = shot.Pivot;
             cam.transform.localPosition = new Vector3(0f, 0f, -shot.DistanceM);
             cam.transform.localRotation = Quaternion.identity;
@@ -336,7 +338,7 @@ internal static class ScreenshotCamera
             }
 
             var turn = Advance(shot.TurnStep) * Quaternion.Slerp(shot.FromTurn, Quaternion.identity, f);
-            cam.transform.SetPositionAndRotation(unit.transform.position + frame * at, frame * Centred(at, up) * turn);
+            cam.transform.SetPositionAndRotation(unit.transform.position + frame * (shot.Aim + at), frame * Centred(at, up) * turn);
         }
         else if (shot.Mode == A.ModeFree && (shot.LookAt != null || (shot.BlendS > 0f && !shot.Landed)))
         {
@@ -422,7 +424,7 @@ internal static class ScreenshotCamera
         if (attached != null && unit == attached)
         {
             // From the two transforms, not the pivot's angles: the unit's frame holds the nose on +z and the wing plane level.
-            var at = unit.transform.InverseTransformDirection(t.position - unit.transform.position);
+            var at = unit.transform.InverseTransformDirection(t.position - unit.transform.position) - shot!.Aim;
             Observation.Field(w, A.Mode, A.ModeAttached);
             Observation.Field(w, A.Target, GameManager.IsLocalAircraft(unit) ? A.Own : unit.UniqueName);
             Observation.Field(w, A.DistanceM, Math.Round(at.magnitude, 2));
