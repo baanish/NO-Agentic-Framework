@@ -14,7 +14,7 @@ internal static class ObservationTests
         ("a relative bearing is clockwise from the nose, so behind-left reads about 210", Relative),
         ("pitch is nose up positive and roll is right wing down positive", Attitude),
         ("the gear's game states read as up, down, extending, retracting or unknown", Gear),
-        ("a missile ends as a hit only within 200 m of its target, and its reason follows Detonate's arguments", MissileEnd),
+        ("a missile ends as a hit only within 200 m of its target, its reason follows Detonate's arguments, and only the host writes its end", MissileEnd),
         ("a missile's closing speed is its velocity relative to its target along the line to it, negative while the range opens", ClosingSpeed),
         ("a missile's marker is outdated by the 2D marker's flag under the 2D HUD and by an unobserved track under the 3D HUD", MissileMarker),
         ("a part counts by its hit points as a fraction of new, and none once detached", PartHealth),
@@ -198,6 +198,9 @@ internal static class ObservationTests
         };
         ExpectText(string.Join(" ", reasons), "proximity impact terrain terrain self_destruct self_destruct removed shot_down shot_down");
         Expect(reasons.All(EventNames.Choices[EventFields.Reason].Contains), "every reason is one lint knows");
+        ExpectText(string.Join(" ", new[] { EventNames.MissileEnd, EventNames.Kill, EventNames.WarningOn, EventNames.OwnLaunch }.Where(n => EventNames.WrittenBy(n, host: false))),
+            "warning_on own_launch");
+        Expect(EventNames.WrittenBy(EventNames.MissileEnd, host: true), "the host writes missile_end");
     }
 
     static void ClosingSpeed()

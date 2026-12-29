@@ -113,14 +113,17 @@ internal sealed class Observation
     }
 
     /// <summary>
-    /// The events bound to the current player aircraft, then mission_end once its patch holds, and kill once its patch holds in
-    /// the game that hosts the mission, the only one that reports kills, for <c>ready</c>.
+    /// The events bound to the current player aircraft, then mission_end and kill once their patches hold, for <c>ready</c>;
+    /// a client leaves out those only the host writes (<see cref="EventNames.WrittenBy"/>).
     /// </summary>
     public IEnumerable<string> Bound => (bound is null ? Enumerable.Empty<string>()
-        : EventNames.Subscribed.Where(n => (n != EventNames.MissileEnd || detonatePatched) && (n is not (EventNames.Damage or EventNames.PartDetached) || parts.Count > 0)
+        : EventNames.Subscribed.Where(n => EventNames.WrittenBy(n, Hosts) && (n != EventNames.MissileEnd || detonatePatched) && (n is not (EventNames.Damage or EventNames.PartDetached) || parts.Count > 0)
             && (n != EventNames.Damage || gearAircraft != null) && (n != EventNames.PartDetached || attachBroken != null)))
         .Concat(finishPatched ? new[] { EventNames.MissionEnd } : Enumerable.Empty<string>())
-        .Concat(killPatched && NetworkManagerNuclearOption.IsLoaded && NetworkManagerNuclearOption.i.Server.Active ? new[] { EventNames.Kill } : Enumerable.Empty<string>());
+        .Concat(killPatched && EventNames.WrittenBy(EventNames.Kill, Hosts) ? new[] { EventNames.Kill } : Enumerable.Empty<string>());
+
+    /// <summary>This game hosts the mission, as it does in single player.</summary>
+    static bool Hosts => NetworkManagerNuclearOption.IsLoaded && NetworkManagerNuclearOption.i.Server.Active;
 
     /// <summary>The subscriptions are on this aircraft, its parts included; <c>ready</c> waits for it.</summary>
     public bool IsBound(Aircraft aircraft) => bound == aircraft && parts.Count > 0;
@@ -267,7 +270,7 @@ internal sealed class Observation
     /// <summary>The name a spawn gave this missile, or null; the truth tier keys a missile by it.</summary>
     public string? SpawnName(Missile missile) => names.TryGetValue(missile, out var name) ? name : null;
 
-    /// <summary>A missile gets a missile_end; one a spawn named also carries its name in the sample and its events.</summary>
+    /// <summary>On the host a missile gets a missile_end; one a spawn named also carries its name in the sample and its events.</summary>
     public void Watch(Missile missile, string name)
     {
         if (name.Length > 0)
@@ -275,7 +278,7 @@ internal sealed class Observation
             names[missile] = name;
         }
 
-        if (watched.Add(missile))
+        if (EventNames.WrittenBy(EventNames.MissileEnd, Hosts) && watched.Add(missile))
         {
             missile.onDisableUnit += MissileDisabled;
         }

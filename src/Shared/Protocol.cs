@@ -1013,6 +1013,12 @@ public static class EventNames
     /// </summary>
     public static readonly IReadOnlyList<string> Subscribed = new[] { WarningOn, WarningOff, OwnLaunch, MissileEnd, Damage, Destroyed, Eject, Returned, Touchdown, Gear, PartDetached };
 
+    /// <summary>
+    /// Whether a peer writes the event. Only the game that hosts the mission reports kills and runs Missile.Detonate: a client
+    /// can't tell a missile that hit from one shot down near its target, so it writes no missile_end.
+    /// </summary>
+    public static bool WrittenBy(string name, bool host) => host || name is not (MissileEnd or Kill);
+
     public static readonly IReadOnlyList<string> BoolFields = new[] { SampleFields.Focused };
 
     /// <summary>Event fields outside BoolFields and NumberFields are strings.</summary>
