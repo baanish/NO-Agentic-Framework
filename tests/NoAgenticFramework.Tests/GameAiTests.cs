@@ -18,10 +18,18 @@ internal static class GameAiTests
         ("AI orders validate duration, station, target lists and hold-fire switches", AircraftOrders),
         ("the shot verdict names the first limit a planned shot breaks, and only an intercept the weapon has counts", ShotVerdict),
         ("shot_valid judges the latest analyze reply for its target, and with none it is unreadable, so not stays false", ShotValidCheck),
+        ("ai_launch tells a launch by an aircraft no player holds, never the local player's or another peer's", LaunchesCounted),
         ("a truth record keys AI aircraft, units and spawned missiles by name, counts any other missile, and holds whether the enemy tracks the player", TruthRecordPaths),
         ("a truth record gives each AI aircraft its position and its range from the player, the player's own pilot range 0, and the nearest AI aircraft's range leaving the own pilot out", TruthAiRangeAndPos),
         ("story.md tells, labelled truth, an AI aircraft's intent, a missile in flight and whether the enemy tracks the player, each when it changes", StoryTruthLines),
     };
+
+    static void LaunchesCounted()
+    {
+        Expect(AiRules.AiLaunched(ownAircraft: false, hasPlayer: false), "an AI unit's launch counts");
+        Expect(!AiRules.AiLaunched(ownAircraft: true, hasPlayer: true), "the local player's launch does not");
+        Expect(!AiRules.AiLaunched(ownAircraft: false, hasPlayer: true), "another peer's player's launch does not");
+    }
 
     static void RouteArgs()
     {

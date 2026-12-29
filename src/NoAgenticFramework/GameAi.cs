@@ -638,7 +638,7 @@ internal static class GameAi
 
     /// <summary>
     /// ai_launch, written only while truth is recorded (the caller's rule): every unit the game's AI fights with (an aircraft,
-    /// vehicle or ship of a faction, never the player's) is subscribed to onRegisterMissile, which the game raises for the
+    /// vehicle or ship of a faction, never a player's) is subscribed to onRegisterMissile, which the game raises for the
     /// launching owner (Unit.cs, Missile.cs), once it appears. Each launch is told with its range to the target.
     /// </summary>
     public static void WatchLaunches(Trace trace)
@@ -655,8 +655,8 @@ internal static class GameAi
 
     static void AiLaunch(Trace trace, Unit shooter, Missile missile)
     {
-        // The player's aircraft registers before the game calls it the player's, so it can be subscribed; own_launch tells its launches.
-        if (missile == null || (GameManager.GetLocalAircraft(out var own) && own == shooter))
+        // A player's aircraft can register before the game calls it a player's, so it can be subscribed.
+        if (missile == null || !AiRules.AiLaunched(GameManager.GetLocalAircraft(out var own) && own == shooter, shooter is Aircraft ac && ac.playerRef.Valid()))
         {
             return;
         }

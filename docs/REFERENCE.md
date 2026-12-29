@@ -1818,7 +1818,8 @@ Truth paths read what no player sees.
 - The truth-tier event `ai_launch` (`shooter`, `type`, `target`, `range_m`, `range_nm`) tells each
   launch by a game AI's aircraft, vehicle or ship with its range to the target. A number event field
   may compare: `{ "event": "ai_launch", "shooter": "Bandit1", "range_nm": { "between": [10, 20] } }`
-  (or `lt`, `gt`).
+  (or `lt`, `gt`). A player's aircraft never writes one, on any peer, not even while `fly mode=ai`
+  flies it: that player's own peer has its `own_launch`.
 - `examples/observation/` holds vanilla-game scenarios to copy from.
 
 ## A mod's UI, config and screenshots

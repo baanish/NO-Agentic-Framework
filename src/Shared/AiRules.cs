@@ -122,6 +122,12 @@ public static class AiRules
         }
     }
 
+    /// <summary>
+    /// Whether a launch is the game AI's, for ai_launch: never this peer's own aircraft's, nor one another player holds, even
+    /// while <c>fly mode=ai</c> flies it. Each has its own_launch on its player's peer.
+    /// </summary>
+    public static bool AiLaunched(bool ownAircraft, bool hasPlayer) => !ownAircraft && !hasPlayer;
+
     /// <summary>A nautical mile, for ai_launch's range_nm.</summary>
     public const double MetresPerNm = 1852;
 
