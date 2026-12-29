@@ -42,7 +42,11 @@ internal static class CameraRulesTests
         ExpectText(Error(("mode", "pan"))!, "mode=pan is not a camera mode: use mode=orbit|attached|free|game|cockpit|map");
         (string, string)[] attached = [("mode", "attached"), .. Orbit[1..]];
         Expect(Error(attached) is null, "a whole attached camera");
-        ExpectText(Error(attached[..4])!, "mode=attached takes target, distance_m, hdg_deg, pitch_deg, and optionally blend_s, fov_deg");
+        Expect(Error([.. attached, ("aim_y_m", "1.5")]) is null, "an attached shot can move just its aim height");
+        ExpectText(Error([.. attached, ("aim_x_m", "NaN")])!, "aim_x_m=NaN is not a number");
+        ExpectText(Error([.. attached, ("aim_y_m", "1e40")])!, "aim_y_m=1e40 is outside the camera's numeric range");
+        ExpectContains(Error([.. Orbit, ("aim_z_m", "5")])!, "mode=orbit takes");
+        ExpectText(Error(attached[..4])!, "mode=attached takes target, distance_m, hdg_deg, pitch_deg, and optionally blend_s, fov_deg, aim_x_m, aim_y_m, aim_z_m");
         ExpectText(Error([.. attached[..2], ("distance_m", "-5"), .. attached[3..]])!, "distance_m=-5: the camera's distance from the unit in metres, above 0");
         ExpectText(Error([.. attached[..4], ("pitch_deg", "-90")])!, "pitch_deg=-90: the camera's degrees above the unit's wing plane, inside -90 to 90");
         ExpectText(Error(Orbit[..4])!, "mode=orbit takes target, distance_m, hdg_deg, pitch_deg, and optionally blend_s, fov_deg");
@@ -59,6 +63,10 @@ internal static class CameraRulesTests
 
         const string Step = "{ \"camera\": { \"mode\": \"orbit\", \"target\": \"TARGET\", \"distance_m\": 40, \"hdg_deg\": 150, \"pitch_deg\": -10 } }, ";
         ScenarioFileTests.Parse(Step.Replace("TARGET", "own") + ScenarioFileTests.Check);
+        ScenarioFileTests.Parse("""
+            { "camera": { "mode": "attached", "target": "own", "distance_m": 5, "hdg_deg": 90, "pitch_deg": 10,
+                          "aim_x_m": -2, "aim_y_m": 1, "aim_z_m": 3, "blend_s": 2, "fov_deg": 20 } },
+            """ + ScenarioFileTests.Check);
         ExpectContains(ScenarioFileTests.Errors(Step.Replace("TARGET", "Nobody") + ScenarioFileTests.Check)[0], "steps[0].camera.target: no unit in the mission or an earlier spawn is named \"Nobody\"");
         ExpectText(ScenarioFileTests.Errors("{ \"camera\": { \"mode\": \"game\", \"distance_m\": 40 } }, " + ScenarioFileTests.Check)[0], "steps[0].camera: mode=game takes no other argument");
     }

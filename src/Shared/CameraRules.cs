@@ -53,7 +53,7 @@ public static class CameraRules
     public static readonly IReadOnlyDictionary<string, string[]> Optional = new Dictionary<string, string[]>
     {
         [CommandArgs.ModeOrbit] = new[] { CommandArgs.BlendS, CommandArgs.FovDeg },
-        [CommandArgs.ModeAttached] = new[] { CommandArgs.BlendS, CommandArgs.FovDeg },
+        [CommandArgs.ModeAttached] = new[] { CommandArgs.BlendS, CommandArgs.FovDeg, CommandArgs.AimXM, CommandArgs.AimYM, CommandArgs.AimZM },
         [CommandArgs.ModeFree] = new[] { CommandArgs.BlendS, CommandArgs.FovDeg },
     };
 
@@ -99,6 +99,7 @@ public static class CameraRules
 
         double Number(string key) => double.TryParse(args[key], NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && !double.IsInfinity(v) ? v : double.NaN;
         return given.Where(k => k is not (CommandArgs.Target or CommandArgs.LookAt)).FirstOrDefault(k => double.IsNaN(Number(k))) is { } text ? $"{text}={args[text]} is not a number"
+            : given.FirstOrDefault(k => k is CommandArgs.AimXM or CommandArgs.AimYM or CommandArgs.AimZM && !float.IsFinite((float)Number(k))) is { } axis ? $"{axis}={args[axis]} is outside the camera's numeric range"
             : given.Contains(CommandArgs.BlendS) && !(Number(CommandArgs.BlendS) > 0) ? $"{CommandArgs.BlendS}={args[CommandArgs.BlendS]}: the sim seconds the camera takes to move to this pose, above 0"
             : given.Contains(CommandArgs.FovDeg) && !(Number(CommandArgs.FovDeg) >= MinFovDeg && Number(CommandArgs.FovDeg) <= MaxFovDeg) ? $"{CommandArgs.FovDeg}={args[CommandArgs.FovDeg]}: the vertical field of view in degrees, {MinFovDeg} to {MaxFovDeg} as the game's camera takes it"
             : shape.Contains(CommandArgs.DistanceM) && !(Number(CommandArgs.DistanceM) > 0) ? $"{CommandArgs.DistanceM}={args[CommandArgs.DistanceM]}: the camera's distance from the unit in metres, above 0"

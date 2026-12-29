@@ -353,7 +353,7 @@ public static class CommandNames
         [Perf] = new[] { CommandArgs.Label },
         [Mass] = new[] { CommandArgs.Label },
         [Camera] = new[] { CommandArgs.Mode, CommandArgs.Target, CommandArgs.DistanceM, CommandArgs.HdgDeg, CommandArgs.PitchDeg, CommandArgs.X, CommandArgs.Z, CommandArgs.AltMslM,
-            CommandArgs.LookAt, CommandArgs.BlendS, CommandArgs.FovDeg },
+            CommandArgs.LookAt, CommandArgs.BlendS, CommandArgs.FovDeg, CommandArgs.AimXM, CommandArgs.AimYM, CommandArgs.AimZM },
         [Video] = new[] { CommandArgs.Name, CommandArgs.Seconds, CommandArgs.Fps, CommandArgs.Resolution, CommandArgs.Crf },
         [Hangar] = HangarRules.Args,
         [Input] = InputRules.Args,
@@ -580,6 +580,7 @@ public static class CommandArgs
 
     /// <summary>A camera held at a fixed pose in its unit's own frame (nose, wing plane and roll), set every frame after the game's camera.</summary>
     public const string ModeAttached = "attached";
+    public const string AimXM = "aim_x_m", AimYM = "aim_y_m", AimZM = "aim_z_m";
 
     /// <summary>The cockpit view with the pilot's head turned, held every frame through the game's own cockpit look.</summary>
     public const string ModeCockpit = "cockpit";

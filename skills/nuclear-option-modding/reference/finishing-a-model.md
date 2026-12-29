@@ -220,9 +220,10 @@ renders were hard to see in flight.
 
    [freeze_capture.scenario.jsonc](https://github.com/baanish/NO-Agentic-Framework/blob/main/examples/camera/freeze_capture.scenario.jsonc)
    is a complete example. For an enemy, wait for an accurate track before attaching the camera.
-   An attached camera looks at the unit's origin. For an off-centre part
-   on a frozen unit, place a `free` camera by global position, heading and pitch instead. To keep
-   the view after a unit dies, leave `look_at` out.
+   To centre a part, give `attached` its position in metres from the unit's origin: `aim_x_m`
+   right, `aim_y_m` up, `aim_z_m` forward. Omitted axes are zero. The camera follows that point
+   as the unit turns, not a turret's own rotation. To keep the view after a unit dies, use a
+   `free` camera without `look_at`.
 2. Use noon light, clear weather and High textures. Set `timeOfDay` in the mission file. Low
    textures and shade have both made good paint look wrong. For a belly or bay, turn the unit to
    the sun and leave the paint alone.
