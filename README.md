@@ -63,7 +63,7 @@ The tool is not on a public package feed yet. Build its package (this needs the 
 
 ```
 pwsh ./build/Build.ps1
-dotnet tool install -g NoAgenticFramework.Runner --version 0.7.0 --add-source ./artifacts
+dotnet tool install -g NoAgenticFramework.Runner --version 0.8.0 --add-source ./artifacts
 ```
 
 `Build.ps1` builds the plugin and the framework's test mod, runs the tests and packs `artifacts/NoAgenticFramework.Runner.<version>.nupkg`; pass `-GameDir '<game folder>'` if it can't find the game. The tool finds the game in any Steam library; otherwise pass `--game-dir <game folder>` or set `NUCLEAR_OPTION_DIR`. To reinstall the same version, `dotnet tool uninstall -g NoAgenticFramework.Runner` first.
@@ -135,3 +135,7 @@ A run folder holds your Steam name and SteamID (in the game's logs, and in the r
 ## License
 
 MIT, see `LICENSE`. The third-party components the tool package carries are listed in `THIRD_PARTY_NOTICES.md`.
+
+## Legal notice
+
+This project is an unofficial community modification and is not affiliated with, sponsored by, or endorsed by Shockfront Studios Pty Ltd. Original Nuclear Option assets, vehicle designs, audio, and code are Copyright Shockfront Studios Pty Ltd 2026. All rights reserved. Nuclear Option, the Nuclear Option logo, Shockfront Studios, the Shockfront Studios logo, and all associated logos, illustrations, images, names, vehicles, aircraft, locations, weapons, characters, and the distinctive likeness thereof, are either ® or ™, and/or © Shockfront Studios Pty Ltd, variably registered around the world. Developed and published by Shockfront Studios Pty Ltd. All other trademarks, logos, and copyrights are property of their respective owners.
