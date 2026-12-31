@@ -22,6 +22,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="SoloFlight" />
     <Compile Include="..\Shared\Protocol.cs" Link="Shared\Protocol.cs" />
     <Compile Include="..\Shared\FrameOwners.cs" Link="Shared\FrameOwners.cs" />
     <Compile Include="..\Shared\ObservationRules.cs" Link="Shared\ObservationRules.cs" />

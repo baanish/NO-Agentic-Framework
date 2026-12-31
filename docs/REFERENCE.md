@@ -2512,6 +2512,26 @@ separate entry with `min` for each required fault.
   `owner: taken over by the player at mission time <s> s (t=<t>) with <key>, ...; run the scenario again for a verdict`,
   whatever else passed or failed.
 
+## Solo Flight for games you start yourself
+
+For a fixed-wing playtest without the runner, build the optional menu from the repo root:
+
+```powershell
+dotnet build src/SoloFlight -c Release "-p:GameDir=$(./build/Find-NuclearOption.ps1)"
+```
+
+With the game closed, copy `SoloFlight.dll` and `NoAgenticFramework.dll` from
+`src/SoloFlight/bin/Release/netstandard2.1/` into `BepInEx/plugins/SoloFlight/`. Start the game
+normally. The framework stays off. In a runner session the menu stays off instead.
+
+Press **F7** to open or close the menu (`Solo Flight` > `Controls` > `Menu key`). Turn off any
+other autopilot first. **Taxi to runway** stops at the runway. **Take off** hands back at 75 m
+above ground. **Land at nearest friendly base** looks for a suitable runway and holds the brakes
+once stopped. Closing the menu leaves the pilot flying. To take over, move the stick, rudder or
+throttle, press a flight control or choose **Give me control back**.
+
+The menu works in single player or while you host alone. If anyone joins, it hands back and closes.
+
 ## A locked or idle PC
 
 - Runs work with the PC locked or idle. The runner, and the game for a launch session, keep Windows

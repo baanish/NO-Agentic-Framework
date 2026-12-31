@@ -116,6 +116,7 @@ To watch runs on a second monitor while you use the first, add `--monitor <w>x<h
 
 ## Docs
 
+- [Solo Flight](docs/REFERENCE.md#solo-flight-for-games-you-start-yourself): an optional menu for fixed-wing playtests you fly yourself. Taxi, take off or land with the game's pilot while alone.
 - `docs/WRITING-SCENARIOS.md`: how to write a scenario whose verdict means what it says.
 - `no-agentic lint --list`: every step, condition, sample path and event the format accepts.
 - `examples/`: scenarios to copy, by subject (UI readback, actions, the game's AI, flight, the aircraft selection menu, groups, measurements).
