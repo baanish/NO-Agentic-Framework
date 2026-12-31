@@ -5,7 +5,7 @@
     <!-- A machine with only a newer .NET runtime still runs the tool. -->
     <RollForward>Major</RollForward>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
     <Description>Runs agent playtest scenarios against Nuclear Option and returns PASS, FAIL or INCONCLUSIVE.</Description>
     <Authors>baanish</Authors>
     <LangVersion>latest</LangVersion>
